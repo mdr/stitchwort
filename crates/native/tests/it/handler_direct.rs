@@ -23,15 +23,20 @@ fn session(source: &str) -> Session {
 }
 
 /// `session`'s `main` lowered, with the pass on or off.
-fn lowered(session: &mut Session, direct: bool) -> (Program, Limits) {
+/// The program lowered with the pass on or off, and with or without
+/// closures' direct entries (`STITCHWORT_DIRECT_ENTRY=1`).
+fn lowered(session: &mut Session, direct: bool, entries: bool) -> (Program, Limits) {
+    use stitchwort_rt::direct::handlers::{with_entries, with_switch};
     let main = session.main().expect("`main` has the right type");
-    let program = stitchwort_rt::direct::handlers::with_switch(direct, || {
-        lower_main(
-            &session.elab.ev(),
-            session.elab.options.limits,
-            main.term(),
-            main.row,
-        )
+    let program = with_switch(direct, || {
+        with_entries(entries, || {
+            lower_main(
+                &session.elab.ev(),
+                session.elab.options.limits,
+                main.term(),
+                main.row,
+            )
+        })
     })
     .expect("lowers");
     program.validate().expect("well formed");
@@ -104,18 +109,19 @@ fn agrees_with(source: &str, expected: &str, twinned: Option<bool>, with_referen
         if with_reference {
             assert_eq!(reference(&mut session), expected, "reference");
         }
-        for direct in [true, false] {
-            let (program, limits) = lowered(&mut session, direct);
+        for (direct, entries) in [(true, false), (true, true), (false, false)] {
+            let (program, limits) = lowered(&mut session, direct, entries);
             let made = twins(&program);
-            if direct {
+            if direct && !entries {
                 if let Some(twinned) = twinned {
                     assert_eq!(made > 0, twinned, "twins made: {made}");
                 }
-            } else {
+            } else if !direct {
                 assert_eq!(made, 0, "twins with the pass off");
             }
-            assert_eq!(machine(&program, limits), expected, "machine, on: {direct}");
-            assert_eq!(native(&program, limits), expected, "native, on: {direct}");
+            let on = format!("on: {direct}, entries: {entries}");
+            assert_eq!(machine(&program, limits), expected, "machine, {on}");
+            assert_eq!(native(&program, limits), expected, "native, {on}");
         }
     });
 }

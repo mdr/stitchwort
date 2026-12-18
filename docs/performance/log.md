@@ -95,6 +95,16 @@ in [../proposals/README.md](../proposals/README.md).
   line. A probe whose parsers are called directly (`fw.sw`: `item` and
   `pair` with `optional`) runs with no residual fold left. The second
   entry is lane 2's, and is where the gain is expected.
+- **First try at the second entry: four times slower, so off by
+  default.** Lane 1 also built closures' direct entries
+  (`%directEntry`, a constant table of lambda twins per arity; on with
+  `STITCHWORT_DIRECT_ENTRY=1`). With them on, expressions took **646.2 G**
+  gross (two runs, same answers), against 152.4 G off. 82 lambda twins are
+  made, but most still hold residual folds (`chainLeft`'s lambda has 50),
+  and each one now starts a new handler on every call, where the closure
+  called on the effect runtime ran inside the one handler already there.
+  Entries pay only for lambdas whose twins are wholly direct; choosing
+  those is lane 2's first job.
 
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 

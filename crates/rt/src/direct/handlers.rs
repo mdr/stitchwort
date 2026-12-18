@@ -65,15 +65,26 @@
 //! skip those clauses; it is transparent only for a convention whose row
 //! has the one ability, the inner handler's.
 //!
-//! **Not yet** (stage 1's second lane): closures' direct entries
-//! (`%applyDirect`, §2.6), so a parser that is a function value runs by the
-//! residual fold; twins of row-generic functions with the row put in first
-//! (§2.7); a second run of the optimiser over the twins.
+//! **Closures' direct entries** (§2.6), off unless
+//! `STITCHWORT_DIRECT_ENTRY=1` ([`entries_enabled`]): a function value
+//! applied under the handler is looked up with [`PrimOp::DirectEntry`] in
+//! a constant table of lambda twins (captures, parameters, then the state);
+//! a closure of a listed lambda runs its twin, anything else the residual
+//! fold. Off, every such apply is the residual fold.
+//!
+//! **Not yet** (stage 1's second lane): entries only for lambdas whose
+//! twins are wholly direct (today a twin's own residual folds make Day 18
+//! four times slower with entries on); twins of row-generic functions with
+//! the row put in first (§2.7); a second run of the optimiser over the
+//! twins.
 //!
 //! **Its own depth.** Like the rest of [`super`], the pass bounds its
 //! recursion over the IR ([`MAX_DEPTH`]): past it, that computation is a
 //! residual fold, and its walks over whole bodies are iterative.
 
+use std::rc::Rc;
+
+use stitchwort_core::DefId;
 use stitchwort_core::collections::HashMap;
 
 use super::{MAX_DEPTH, rename, with_lets};
@@ -82,6 +93,8 @@ use crate::ir::{
     Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, LambdaId, Lit, MatchKind, PrimOp,
     Program, Reuse, Slot, TypeId, TypeInfo,
 };
+use crate::value::{Fun, Value};
+use crate::value_census::new_fun;
 
 /// The marker in a handler twin's name: `Std.Parse.many[handled]`.
 /// Profiles name it by its function ([`crate::shared::source_name`]).
@@ -112,6 +125,26 @@ pub fn enabled() -> bool {
 
 thread_local! {
     static SWITCH: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static ENTRIES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether closures get direct entries (§2.6): off unless
+/// `STITCHWORT_DIRECT_ENTRY=1`, as so far they make Day 18 about four
+/// times slower: a lambda twin that isn't wholly direct starts a residual
+/// fold, a new handler, on every call, where the closure called on the
+/// effect runtime stayed inside the one handler (SW-7250, lane 1).
+pub fn entries_enabled() -> bool {
+    ENTRIES
+        .get()
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_ENTRY").is_some_and(|v| v == "1"))
+}
+
+/// `f`, with direct entries on or off on this thread.
+pub fn with_entries<R>(on: bool, f: impl FnOnce() -> R) -> R {
+    let old = ENTRIES.replace(Some(on));
+    let out = f();
+    ENTRIES.set(old);
+    out
 }
 
 /// `f`, with the pass on or off on this thread whatever the environment
@@ -150,15 +183,77 @@ struct Cx<'a> {
     comp: TypeId,
     plus: TypeId,
     step: TypeId,
+    /// `Direct.Table`, whose constructors are the tables of direct entries.
+    table: TypeId,
     conventions: &'a [Convention],
+    /// The lambdas the program makes closures of, with where one is made
+    /// (for a twin's name and definition), in order.
+    closures: Vec<(LambdaId, DefId, Rc<str>)>,
 }
 
 /// The twins asked for so far: `(function, convention)` to the twin's id,
 /// and those not yet made.
 struct Twins {
-    ids: HashMap<(GlobalId, usize), GlobalId>,
-    todo: Vec<(GlobalId, usize, GlobalId)>,
+    ids: HashMap<(Of, usize), GlobalId>,
+    todo: Vec<(Of, usize, GlobalId)>,
     next: u32,
+    /// Globals made already: the tables of direct entries.
+    ready: Vec<(GlobalId, Global)>,
+    /// The table of direct entries for a convention and an arity: its
+    /// constant and its index ([`entry`]); `None` if no lambda qualifies.
+    tables: HashMap<(usize, u32), Option<Table>>,
+    /// How many twins each table holds, in the order of `Direct.Table`'s
+    /// constructors.
+    table_sizes: Vec<usize>,
+}
+
+/// A table of direct entries: its constant, and its index by lambda.
+type Table = (GlobalId, Rc<str>);
+
+/// What a twin is of.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+enum Of {
+    Fun(GlobalId),
+    Lambda(LambdaId),
+}
+
+/// The most twins one table of direct entries holds; a lambda past it has
+/// no direct entry.
+const MAX_TABLE: usize = 250;
+
+/// `Direct.Step`'s constructors for [`PrimOp::DirectEntry`]'s result.
+pub const ENTRY: u32 = 2;
+pub const NO_ENTRY: u32 = 3;
+
+/// [`PrimOp::DirectEntry`] on function value `g`: if it is a closure of a
+/// lambda that `index` lists (four hex digits per lambda, by its number:
+/// its twin's place in `table`, or `----`), `Entry` of that twin with the
+/// closure's captures applied; otherwise `NoEntry`. The twin takes the
+/// captures, then the lambda's parameters, then the state.
+pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
+    let found = || -> Option<Value> {
+        let (Value::Fun(f), Value::Text(index), Value::Data(_, twins)) = (g, index, table) else {
+            return None;
+        };
+        let Fun::Closure { lambda, captures } = &**f else {
+            return None;
+        };
+        let at = *lambda as usize * 4;
+        let place = hex(index.ascii()?.as_bytes().get(at..at + 4)?)?;
+        let twin = twins.get(place as usize)?.clone();
+        Some(if captures.is_empty() {
+            twin
+        } else {
+            Value::Fun(new_fun(Fun::Pap {
+                head: twin,
+                args: captures.clone(),
+            }))
+        })
+    };
+    match found() {
+        Some(twin) => Value::data(ENTRY, [twin]),
+        None => Value::Tag(NO_ENTRY),
+    }
 }
 
 /// Where a body lives.
@@ -190,7 +285,8 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     if pairs.is_empty() {
         return;
     }
-    let step = add_step(program, comp);
+    let closures = closures(program);
+    let (step, table) = add_types(program, comp);
     let mut conventions = Vec::new();
     for (ret, dispatch) in pairs {
         conventions.push(convention(program, plus, step, ret, dispatch));
@@ -201,13 +297,18 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         ids: HashMap::default(),
         todo: Vec::new(),
         next: n as u32,
+        ready: Vec::new(),
+        tables: HashMap::default(),
+        table_sizes: Vec::new(),
     };
     let cx = Cx {
         program,
         comp,
         plus,
         step,
+        table,
         conventions: &conventions,
+        closures,
     };
     let mut places = vec![Place::Entry];
     places.extend((0..program.globals.len()).map(Place::Global));
@@ -228,14 +329,32 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     }
     // The twins they call, and those calls.
     let mut made: Vec<Option<Global>> = Vec::new();
-    while let Some((g, conv, id)) = twins.todo.pop() {
-        let twin = make_twin(&cx, &mut twins, g, conv);
+    let mut put = |id: GlobalId, global: Global| {
         let at = (id.0 as usize) - n;
         if made.len() <= at {
             made.resize_with(at + 1, || None);
         }
-        made[at] = Some(twin);
+        made[at] = Some(global);
+    };
+    while let Some((of, conv, id)) = twins.todo.pop() {
+        let twin = match of {
+            Of::Fun(g) => make_twin(&cx, &mut twins, g, conv),
+            Of::Lambda(l) => make_lambda_twin(&cx, &mut twins, l, conv),
+        };
+        put(id, twin);
     }
+    for (id, global) in std::mem::take(&mut twins.ready) {
+        put(id, global);
+    }
+    let sizes = std::mem::take(&mut twins.table_sizes);
+    program.types[table.0 as usize].ctors = (sizes.iter().enumerate())
+        .map(|(i, size)| CtorInfo {
+            name: format!("Table{i}").into(),
+            fields: (0..*size).map(|j| format!("twin{j}").into()).collect(),
+            #[cfg(feature = "value-census")]
+            enum_fields: vec![false; *size],
+        })
+        .collect();
     for (place, body) in rewritten {
         match place {
             Place::Entry => program.entry = body,
@@ -436,6 +555,15 @@ fn mentions(e: &Expr, s: Slot) -> bool {
     false
 }
 
+/// An arm of a match on `Direct.Step` that no run reaches.
+fn unreachable(ctor: u32) -> Arm {
+    Arm {
+        ctor,
+        fields: vec![],
+        body: Expr::Unreachable,
+    }
+}
+
 /// How many times `e` reads slot `s` (a closure's captures included, not
 /// looking into lambdas' bodies).
 fn uses(e: &Expr, s: Slot) -> usize {
@@ -460,22 +588,101 @@ fn with_used_lets(lets: Vec<(Slot, Expr)>, body: Expr) -> Expr {
 
 /// Adds `Direct.Step` (`Done(value, state)`, `Raised(op, state)`) to the
 /// program's types.
-fn add_step(program: &mut Program, comp: TypeId) -> TypeId {
-    let ctor = |name: &str, first: &str| CtorInfo {
+fn add_types(program: &mut Program, comp: TypeId) -> (TypeId, TypeId) {
+    let ctor = |name: &str, fields: &[&str]| CtorInfo {
         name: name.into(),
-        fields: vec![first.into(), "state".into()],
+        fields: fields.iter().map(|f| (*f).into()).collect(),
         #[cfg(feature = "value-census")]
-        enum_fields: vec![false, false],
+        enum_fields: vec![false; fields.len()],
     };
-    let t = TypeId(u32::try_from(program.types.len()).expect("types fit"));
+    let step = TypeId(u32::try_from(program.types.len()).expect("types fit"));
     let data = program.types[comp.0 as usize].data;
     program.types.push(TypeInfo {
         data,
         name: "Direct.Step".into(),
         record: false,
-        ctors: vec![ctor("Done", "value"), ctor("Raised", "op")],
+        ctors: vec![
+            ctor("Done", &["value", "state"]),
+            ctor("Raised", &["op", "state"]),
+            ctor("Entry", &["twin"]),
+            ctor("NoEntry", &[]),
+        ],
     });
-    t
+    // Its constructors, one per table, are added once the tables are made.
+    program.types.push(TypeInfo {
+        data,
+        name: "Direct.Table".into(),
+        record: false,
+        ctors: Vec::new(),
+    });
+    (step, TypeId(step.0 + 1))
+}
+
+/// The lambdas `program` makes closures of, each with the definition and
+/// name of a global whose code makes one (the first global's if only
+/// lambdas do), in order.
+fn closures(program: &Program) -> Vec<(LambdaId, DefId, Rc<str>)> {
+    let Some(first) = program.globals.first() else {
+        return Vec::new();
+    };
+    let mut found: HashMap<LambdaId, (DefId, Rc<str>)> = HashMap::default();
+    for global in &program.globals {
+        if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } = &global.kind {
+            super::walk_expr(&body.expr, |e| {
+                if let Expr::Closure(l, _) = e {
+                    found
+                        .entry(*l)
+                        .or_insert_with(|| (global.def, global.name.clone()));
+                }
+            });
+        }
+    }
+    super::walk_all(program, |e| {
+        if let Expr::Closure(l, _) = e {
+            found
+                .entry(*l)
+                .or_insert_with(|| (first.def, first.name.clone()));
+        }
+    });
+    let mut out: Vec<(LambdaId, DefId, Rc<str>)> =
+        found.into_iter().map(|(l, (d, n))| (l, d, n)).collect();
+    out.sort_by_key(|(l, _, _)| l.0);
+    out
+}
+
+/// Whether every result of a lambda's body is positively a value, not a
+/// computation (SW-7256 §1): such a lambda gets no direct entry. A call, an
+/// apply or a variable may be either, so it counts as a computation.
+fn gives_a_value(body: &Expr, comp: TypeId) -> bool {
+    let mut stack = vec![body];
+    while let Some(e) = stack.pop() {
+        match e {
+            Expr::Let(_, _, b) => stack.push(b),
+            Expr::Match(_, _, arms) => stack.extend(arms.iter().map(|a| &a.body)),
+            Expr::If(_, t, f) => stack.extend([&**t, &**f]),
+            Expr::NumSwitch(_, cases, default) => {
+                stack.extend(cases.iter().map(|(_, e)| e));
+                stack.push(default);
+            }
+            Expr::Ctor(t, _, _) if *t == comp => return false,
+            Expr::Prim(PrimOp::Effect(EffectOp::RunPure), _) => {}
+            Expr::Prim(PrimOp::Effect(_), _) => return false,
+            Expr::Ctor(..)
+            | Expr::Lit(_)
+            | Expr::PartialApp(..)
+            | Expr::Closure(..)
+            | Expr::Prim(..)
+            | Expr::Unreachable => {}
+            Expr::Call(..)
+            | Expr::Apply(..)
+            | Expr::Local(_)
+            | Expr::Captured(_)
+            | Expr::Global(_)
+            | Expr::Erased
+            | Expr::DoneK => return false,
+        }
+    }
+    true
 }
 
 /// The residual fold's lambdas for a convention, and its abort-only
@@ -724,6 +931,51 @@ fn make_twin(cx: &Cx, twins: &mut Twins, g: GlobalId, conv: usize) -> Global {
     }
 }
 
+/// Lambda `l`'s twin for convention `conv`, its direct entry: its captures,
+/// then its parameters, then the state; its body `T` of the lambda's.
+fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> Global {
+    let lambda = &cx.program.lambdas[l.0 as usize];
+    let (caps, p) = (lambda.captures, lambda.params);
+    let state = caps + p;
+    let mut t = T {
+        cx,
+        twins,
+        conv,
+        next: state + 1 + lambda.body.frame,
+        known: HashMap::default(),
+    };
+    let captured: Vec<Slot> = (0..caps).collect();
+    let moved = |x: Slot| Some(if x < p { caps + x } else { state + 1 + x });
+    let expr = match rename(&lambda.body.expr, &moved, &captured, 0) {
+        Some(e) => t.comp(&e, state, 0),
+        None => {
+            let closure = Expr::Closure(l, (0..caps).map(Expr::Local).collect());
+            let args = (caps..state).map(Expr::Local).collect();
+            t.residual(&Expr::Apply(Box::new(closure), args), state)
+        }
+    };
+    let (_, def, name) = (cx.closures.iter())
+        .find(|(m, _, _)| *m == l)
+        .cloned()
+        .unwrap_or((
+            l,
+            cx.program.globals[0].def,
+            cx.program.globals[0].name.clone(),
+        ));
+    Global {
+        name: format!("{name}.λ{}{MARK}", l.0).into(),
+        def,
+        kind: GlobalKind::Function {
+            params: state + 1,
+            body: Body {
+                frame: t.next,
+                expr,
+            },
+        },
+        reuse: Reuse::None,
+    }
+}
+
 /// The translation of one body: its frame grows by the lambdas and clauses
 /// it inlines.
 struct T<'a, 'b> {
@@ -906,6 +1158,8 @@ impl T<'_, '_> {
                                 body: rest,
                             },
                             raised,
+                            unreachable(ENTRY),
+                            unreachable(NO_ENTRY),
                         ],
                     )),
                 )
@@ -1015,7 +1269,7 @@ impl T<'_, '_> {
                     }
                     None => self.residual(c, s),
                 },
-                _ => self.residual(c, s),
+                _ => self.apply_direct(f, args, s),
             },
             Expr::Unreachable => Expr::Unreachable,
             _ => self.residual(c, s),
@@ -1095,7 +1349,7 @@ impl T<'_, '_> {
             _ => {}
         }
         let x = self.fresh();
-        let rest = self.residual(&Expr::Apply(Box::new(k.clone()), vec![Expr::Local(x)]), s1);
+        let rest = self.apply_direct(k, &[Expr::Local(x)], s1);
         self.seq(head, x, s1, rest, None)
     }
 
@@ -1285,16 +1539,137 @@ impl T<'_, '_> {
         ) {
             return None;
         }
-        if let Some(id) = self.twins.ids.get(&(g, self.conv)) {
+        self.twin_of(Of::Fun(g))
+    }
+
+    fn twin_of(&mut self, of: Of) -> Option<GlobalId> {
+        if let Some(id) = self.twins.ids.get(&(of, self.conv)) {
             return Some(*id);
         }
         if self.twins.ids.len() >= MAX_TWINS {
             return None;
         }
-        let id = GlobalId(self.twins.next);
-        self.twins.next += 1;
-        self.twins.ids.insert((g, self.conv), id);
-        self.twins.todo.push((g, self.conv, id));
+        let id = self.global_id();
+        self.twins.ids.insert((of, self.conv), id);
+        self.twins.todo.push((of, self.conv, id));
         Some(id)
+    }
+
+    fn global_id(&mut self) -> GlobalId {
+        self.twins.next += 1;
+        GlobalId(self.twins.next - 1)
+    }
+
+    /// This convention's table of direct entries for closures applied to
+    /// `arity` arguments: its constant and index, made on first use, with
+    /// a twin asked for every lambda of that arity the program makes
+    /// closures of whose body may be a computation. `None` if there is no
+    /// such lambda.
+    fn table(&mut self, arity: u32) -> Option<Table> {
+        let key = (self.conv, arity);
+        if let Some(table) = self.twins.tables.get(&key) {
+            return table.clone();
+        }
+        let program = self.cx.program;
+        let lambdas: Vec<LambdaId> = (self.cx.closures.iter())
+            .map(|(l, _, _)| *l)
+            .filter(|l| {
+                let lambda = &program.lambdas[l.0 as usize];
+                !lambda.dispatch
+                    && lambda.params == arity
+                    && !gives_a_value(&lambda.body.expr, self.cx.comp)
+            })
+            .take(MAX_TABLE)
+            .collect();
+        let mut index = String::new();
+        let mut fields = Vec::new();
+        for l in lambdas {
+            let Some(twin) = self.twin_of(Of::Lambda(l)) else {
+                break;
+            };
+            let at = l.0 as usize * 4;
+            if index.len() < at {
+                index.push_str(&"-".repeat(at - index.len()));
+            }
+            index.push_str(&format!("{:04x}", fields.len()));
+            fields.push(Expr::Global(twin));
+        }
+        let table = if fields.is_empty() {
+            None
+        } else {
+            let id = self.global_id();
+            let ctor = self.twins.table_sizes.len() as u32;
+            self.twins.table_sizes.push(fields.len());
+            let (def, name) = (program.globals[0].def, program.globals[0].name.clone());
+            self.twins.ready.push((
+                id,
+                Global {
+                    name: format!("{name}.%directEntries{ctor}{MARK}").into(),
+                    def,
+                    kind: GlobalKind::Constant {
+                        body: Body {
+                            frame: 0,
+                            expr: Expr::Ctor(self.cx.table, ctor, fields),
+                        },
+                    },
+                    reuse: Reuse::None,
+                },
+            ));
+            Some((id, Rc::from(index)))
+        };
+        self.twins.tables.insert(key, table.clone());
+        table
+    }
+
+    /// `T(apply g(args), s)` for a function value `g` not known here: its
+    /// direct entry, if its closure's lambda has one, with the arguments
+    /// and the state; otherwise the residual fold (§2.6).
+    fn apply_direct(&mut self, g: &Expr, args: &[Expr], s: Slot) -> Expr {
+        let apply = |g: Expr, args: Vec<Expr>| Expr::Apply(Box::new(g), args);
+        let table = if entries_enabled() {
+            self.table(args.len() as u32)
+        } else {
+            None
+        };
+        let Some((table, index)) = table else {
+            return self.residual(&apply(g.clone(), args.to_vec()), s);
+        };
+        let f = self.fresh();
+        let slots: Vec<Slot> = args.iter().map(|_| self.fresh()).collect();
+        let (entry, twin) = (self.fresh(), self.fresh());
+        let locals: Vec<Expr> = slots.iter().map(|x| Expr::Local(*x)).collect();
+        let mut direct = locals.clone();
+        direct.push(Expr::Local(s));
+        let fallback = self.residual(&apply(Expr::Local(f), locals), s);
+        let lookup = Expr::Prim(
+            PrimOp::DirectEntry,
+            vec![
+                Expr::Local(f),
+                Expr::Lit(Lit::Text(index)),
+                Expr::Global(table),
+            ],
+        );
+        let choose = Expr::Match(
+            Box::new(Expr::Local(entry)),
+            MatchKind::Data(self.cx.step),
+            vec![
+                unreachable(DONE),
+                unreachable(RAISED),
+                Arm {
+                    ctor: ENTRY,
+                    fields: vec![(0, twin)],
+                    body: apply(Expr::Local(twin), direct),
+                },
+                Arm {
+                    ctor: NO_ENTRY,
+                    fields: vec![],
+                    body: fallback,
+                },
+            ],
+        );
+        let mut lets = vec![(f, g.clone())];
+        lets.extend(slots.into_iter().zip(args.iter().cloned()));
+        lets.push((entry, lookup));
+        with_lets(lets, choose)
     }
 }

@@ -515,6 +515,7 @@ pub fn eval(s: &Shapes, op: PrimOp, args: &[&Value]) -> Value {
         }
         PrimOp::Hole(op) => hole(op, args),
         PrimOp::Tick => panic!("internal error: `%tick()` is the machine's and native code's"),
+        PrimOp::DirectEntry => crate::direct::handlers::entry(args[0], args[1], args[2]),
         PrimOp::Array(a) if a.consumes() => {
             // Given only a reference, the array is shared: the operation
             // copies it, and the copy is counted. The machine and native

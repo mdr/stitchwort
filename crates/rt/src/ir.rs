@@ -484,6 +484,12 @@ pub enum PrimOp {
     /// Its result is the unit value. Never dropped or moved: `validate`
     /// checks it is only ever a `let`'s value or in tail position.
     Tick,
+    /// `%directEntry(g, index, table)`: function value `g`'s direct entry
+    /// for a handler ([`crate::direct::handlers`], handler-removal.md
+    /// §2.6): if `g` is a closure whose lambda `index` lists, the twin
+    /// `table` holds for it with `g`'s captures applied, as
+    /// `Direct.Step`'s `Entry`; otherwise `NoEntry`.
+    DirectEntry,
 }
 
 /// The operations on a chain of constructor cells that a loop links one
@@ -561,6 +567,7 @@ impl PrimOp {
             },
             PrimOp::Array(op) => op.arity(),
             PrimOp::Tick => 0,
+            PrimOp::DirectEntry => 3,
         }
     }
 
@@ -579,6 +586,7 @@ impl PrimOp {
             PrimOp::Hole(op) => format!("Hole{op:?}"),
             PrimOp::Array(op) => format!("Array{op:?}"),
             PrimOp::Tick => "tick".into(),
+            PrimOp::DirectEntry => "directEntry".into(),
         }
     }
 }
