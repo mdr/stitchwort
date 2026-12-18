@@ -552,15 +552,17 @@ impl Elaborator {
             // A `new` type's text is its value's (D3830: `${guard}` is
             // `10`); its source, inside a list or a test's output, is
             // `GuardId 10`.
+            // When the value holds a type of the group, its `Show` isn't
+            // declared yet (`Rose = new (List Wrap2)`), so the text is the
+            // value's member function's, which shows a container or a
+            // derived type as its text and source alike.
             let to_text = if self.kernel.data(plan.members[m].data).new_type() {
-                Expr::Lam(
-                    vec![n("%r")],
-                    Box::new(apps(
-                        var("Std.Show.toText"),
-                        vec![apps(var(&format!("{ty_name}.value")), vec![var("%r")])],
-                    )),
-                    span,
-                )
+                let value = apps(var(&format!("{ty_name}.value")), vec![var("%r")]);
+                let shown = match plan.fields[m][0][0] {
+                    Field::Recursive(t) => apps(var(&show_of(t)), vec![value]),
+                    _ => apps(var("Std.Show.toText"), vec![value]),
+                };
+                Expr::Lam(vec![n("%r")], Box::new(shown), span)
             } else {
                 var(&show_name)
             };
