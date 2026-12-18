@@ -46,6 +46,47 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7245: `{Partial}` recursion as ordinary recursion (stage 1); Collatz 25 times faster natively
+
+- **Status:** in review (`crates/rt/src/direct.rs`, `%tick()` on the
+  machine and in native code; stage 1 of
+  [../proposals/partial-as-recursion.md](../proposals/partial-as-recursion.md),
+  D4109, D4112).
+- **Problem.** Each recursive call of a `{Partial}` function was a request
+  routed through the runner, about 7,000 instructions natively against
+  about 190 for the same call written on fuel (the note's §1).
+- **Change.** After the optimiser, every definition whose only ability is
+  `Partial` and that translates gets a direct twin: an ordinary function in
+  which each recursive call is `%tick()` (refuse at the tick limit, count,
+  new stretch of steps: what the runner did) then a plain call, to the
+  member's description or to the group body's arm for that request (its
+  fields as arguments, so no request cell). Code that builds `pfix(G.body,
+  r)` builds `bindD(now(r), G.body[run])` instead, entering the twin
+  when the runner steps it. A definition that doesn't translate (another
+  ability, a partial call through a function value, nested past 200
+  levels) keeps today's path. Tick counts are unchanged at every limit.
+- **Measured** (Speedwell, load 15 to 25, `nice -n 15`; release binaries of
+  `88cf753157` and of the lane, interleaved, three rounds after a
+  discarded warm-up run each, median; start-up, the same file at N = 1 or
+  three lines of input, taken off):
+
+  | probe | before | after | prediction | change |
+  |---|---:|---:|---:|---:|
+  | Collatz, N = 300,000, native | 250.8 G, 19.3 s | 10.0 G, 0.87 s | ≤ 13.5 G | 25× |
+  | expressions-partial, input × 90, native | 27.1 G, 2.4 s | 8.4 G, 0.78 s | ≤ 9.5 G | 3.2× |
+  | Collatz, N = 20,000, machine (start-up not taken off) | 18.7 G, 1.33 s | 4.87 G, 0.31 s | ≥ 2.5× | 3.9× |
+
+  The fuel ceilings (the note's stage 0) are 6.76 G and 6.8 G: Collatz
+  ends 1.5 times its fuel twin, expressions 1.2 times.
+- **What moved for users.** A runaway non-tail partial recursion now stops
+  at the ordinary depth limit with the ordinary note naming the function
+  (`Runaway.sw` natively: 3.8 s instead of 10 s and 4.6 GB); a long single
+  stretch of total code reaches the 10-billion step budget a little later.
+- **Not done.** Partial code with other abilities (stage 3), partial calls
+  through function values (stage 2); the twins are kept out of `sums` and
+  `trmc`, which drop a `let` of a call a branch doesn't read, so a partial
+  non-tail recursion holds a frame per level (the depth limit, D4112).
+
 ### SW-7233: a type value's arguments are shared, so long `∨` and `∧` goals check in time that follows their steps
 
 - **Status:** in review (`crates/core/src/value.rs`: `DataArgs`, `identical`'s

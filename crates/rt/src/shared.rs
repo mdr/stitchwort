@@ -12,6 +12,33 @@ use stitchwort_core::Limits as CoreLimits;
 use crate::ir::Program;
 use crate::value::{Fun, Value};
 
+/// A run's ticks (docs/proposals/partial.md §7.4.3): one per recursive
+/// call of partial code, whether the runner answers it (a recursion
+/// request) or the code makes it itself (`%tick()`, [`crate::direct`]).
+/// Kept by the executor, so that both kinds add up to one count.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ticks {
+    pub count: u64,
+    /// A limit of `n` allows exactly `n` ticks.
+    pub max: Option<u64>,
+    /// Set when a tick was refused: the run ends as out of ticks
+    /// (inconclusive), whatever error the executor stopped with.
+    pub out: bool,
+}
+
+impl Ticks {
+    /// Takes the next tick: false, with [`Ticks::out`] set, if the limit
+    /// doesn't allow it.
+    pub fn take(&mut self) -> bool {
+        if self.max.is_some_and(|max| self.count >= max) {
+            self.out = true;
+            return false;
+        }
+        self.count += 1;
+        true
+    }
+}
+
 /// How much a run may use.
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -171,6 +198,24 @@ pub(crate) fn source_name(name: &str) -> Option<String> {
             Some(end) if end > 0 && after[..end].bytes().all(|b| b.is_ascii_digit()) => {
                 rest = &after[end + 1..];
             }
+            // A direct twin of a partial group's code (`crate::direct`), and
+            // its entry: named by the member, `Main.f` for
+            // `Main.f.description[direct]`, and for the arm of group body
+            // `Main.f.body` for `g`'s requests, `Main.f.body.g.request[direct]`.
+            Some(end) if matches!(&after[..end], "direct" | "run") => {
+                if let Some((group, member)) = out.split_once(".body.") {
+                    let member = member.strip_suffix(".request").unwrap_or(member);
+                    out = match group.rsplit_once('.') {
+                        Some((namespace, _)) => format!("{namespace}.{member}"),
+                        None => member.to_string(),
+                    };
+                } else if let Some(at) = out.find(".description") {
+                    out.truncate(at);
+                } else if let Some(member) = out.strip_suffix(".body") {
+                    out.truncate(member.len());
+                }
+                rest = &after[end + 1..];
+            }
             _ => {
                 out.push('[');
                 rest = after;
@@ -251,5 +296,22 @@ mod tests {
         assert_eq!(source_name("Main.f.λ12"), None);
         assert_eq!(source_name("Main.f.λ12[3]"), None);
         assert_eq!(source_name("Main.f[]").as_deref(), Some("Main.f[]"));
+        // Direct twins of partial code are named by their member.
+        assert_eq!(
+            source_name("Main.f.description[direct]").as_deref(),
+            Some("Main.f")
+        );
+        assert_eq!(
+            source_name("Main.f.description.λ3[direct][2]").as_deref(),
+            Some("Main.f")
+        );
+        assert_eq!(
+            source_name("Main.f.body.g.request[direct]").as_deref(),
+            Some("Main.g")
+        );
+        assert_eq!(
+            source_name("Main.f.body[direct][run]").as_deref(),
+            Some("Main.f")
+        );
     }
 }

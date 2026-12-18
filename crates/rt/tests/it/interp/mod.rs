@@ -772,7 +772,9 @@ impl<'p> Interp<'p> {
                     }
                 }
             }
-            PrimOp::Delay(_) => return Err("unsupported: a partial computation".into()),
+            PrimOp::Delay(_) | PrimOp::Tick => {
+                return Err("unsupported: a partial computation".into());
+            }
             PrimOp::Effect(op) => return self.effect(op, args),
             PrimOp::Hole(op) => hole(op, &args)?,
             PrimOp::Array(a) => array(op, a, &args)?,

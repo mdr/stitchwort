@@ -25,6 +25,12 @@ pub struct DefShape {
     pub result_erased: bool,
     /// Whether its result is a partial computation (`Delay op res a`).
     pub partial: bool,
+    /// Whether its result is a partial computation whose only ability is
+    /// `Partial`: `op` is `NoOp` (a whole partial function, row
+    /// `{Partial}`) or `Plus (Rec R) NoOp` (a part of a group, whose only
+    /// operations are the group's recursion requests). Such code can run
+    /// as ordinary recursion ([`crate::direct`]).
+    pub pure_partial: bool,
 }
 
 impl DefShape {
@@ -45,12 +51,18 @@ impl DefShape {
 pub fn def_shape(g: &Ev, id: DefId, primitives_whole: bool) -> Result<DefShape, Diagnostic> {
     let def = g.def(id);
     let tel = def_telescope(g, id)?;
-    let partial = match (
+    let (partial, pure_partial) = match (
         force(g, tel.result)?,
         g.env.builtins().primitive_id(Primitive::Delay),
     ) {
-        (Value::Neutral(Head::Def(d), spine), Some(delay)) => d == delay && spine.len() == 3,
-        _ => false,
+        (Value::Neutral(Head::Def(d), spine), Some(delay)) if d == delay && spine.len() == 3 => {
+            let pure = match &spine[0] {
+                stitchwort_core::value::Elim::App(ops, _) => only_recursion(g, ops)?,
+                _ => false,
+            };
+            (true, pure)
+        }
+        _ => (false, false),
     };
     let params: Vec<bool> = tel.params.iter().map(|(_, _, erased)| *erased).collect();
     // A float primitive has no body either, and no parameter to erase.
@@ -66,6 +78,28 @@ pub fn def_shape(g: &Ev, id: DefId, primitives_whole: bool) -> Result<DefShape, 
         mask_len,
         result_erased: tel.result_erased,
         partial,
+        pure_partial,
+    })
+}
+
+/// Whether the signature `ops` of a `Delay` is `NoOp` or `Plus (Rec R)
+/// NoOp`: nothing but a group's recursion requests.
+fn only_recursion(g: &Ev, ops: &Value) -> Result<bool, Diagnostic> {
+    let r = g.env.registry();
+    let (Some(no_op), Some(plus), Some(rec)) = (
+        r.loaded_data(Builtin::NoOp),
+        r.loaded_data(Builtin::Plus),
+        r.loaded_data(Builtin::Rec),
+    ) else {
+        return Ok(false);
+    };
+    let is = |v: &Value, d: DataId| matches!(v, Value::Data(e, _) if *e == d);
+    Ok(match force(g, ops.clone())? {
+        v if is(&v, no_op) => true,
+        Value::Data(d, args) if d == plus && args.len() == 2 => {
+            is(&force(g, args[0].clone())?, rec) && is(&force(g, args[1].clone())?, no_op)
+        }
+        _ => false,
     })
 }
 

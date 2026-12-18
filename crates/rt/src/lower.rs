@@ -225,7 +225,32 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
     if let Ok(spec) = std::env::var("STITCHWORT_DUMP_IR_RAW") {
         eprint!("{}", program.display_named(&spec));
     }
+    let type_of = |b: Builtin| (g.env.registry().data(b)).and_then(|d| cx.type_of.get(&d).copied());
+    let (comp, plus, rec) = (
+        type_of(Builtin::Comp),
+        type_of(Builtin::Plus),
+        type_of(Builtin::Rec),
+    );
     optimize(&mut program, types);
+    // After the optimiser, which assumes everything is total; before the
+    // passes after it, which keep every `let` (`crate::direct`).
+    let mut pure: HashMap<DefId, bool> = HashMap::default();
+    let pure_partial = (program.globals.iter())
+        .map(|global| {
+            matches!(global.kind, GlobalKind::Function { .. })
+                && *pure.entry(global.def).or_insert_with(|| {
+                    def_shape(g, global.def, true).is_ok_and(|shape| shape.pure_partial)
+                })
+        })
+        .collect();
+    let facts = crate::direct::Facts {
+        pure_partial,
+        comp,
+        plus,
+        rec,
+        from_no: g.env.registry().loaded_def(Builtin::SigFromNo),
+    };
+    crate::direct::apply(&mut program, &facts);
     crate::sums::apply(&mut program);
     crate::trmc::apply(&mut program);
     crate::dead_params::apply(&mut program);

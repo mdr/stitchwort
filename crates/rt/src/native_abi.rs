@@ -69,7 +69,7 @@ use crate::code::{Image, Instr, NO_REG};
 use crate::effect::{EffectCounts, EffectOp, Handler, Resume};
 use crate::ir::{MainRow, PrimOp, Program, Shapes};
 use crate::linked::{Kind, Outline};
-use crate::shared::{Limits, NumTable};
+use crate::shared::{Limits, NumTable, Ticks};
 use crate::text::Text;
 use crate::value::{Fields, Fun, Value};
 
@@ -760,6 +760,8 @@ pub(crate) struct NativeRun<'a> {
     pub counts: &'a mut EffectCounts,
     /// Steps so far in this stretch; native code's steps are added.
     pub steps: u64,
+    /// The run's ticks, which `%tick()` takes ([`sw_prim`]).
+    pub ticks: &'a mut Ticks,
     /// Frames pending, the called body's included.
     pub frames: u64,
     pub limits: Limits,
@@ -1243,6 +1245,7 @@ pub struct NativeExecutor {
     statics: Vec<Option<Value>>,
     counts: EffectCounts,
     steps: u64,
+    ticks: Ticks,
     limits: Limits,
     /// The stack native code runs on, in bytes ([`native_stack`]).
     stack_size: usize,
@@ -1278,6 +1281,7 @@ impl NativeExecutor {
             code,
             counts: EffectCounts::default(),
             steps: 0,
+            ticks: Ticks::default(),
             limits,
             stack_size,
             stack_floor: None,
@@ -1401,6 +1405,7 @@ impl NativeExecutor {
             statics: &mut self.statics,
             counts: &mut self.counts,
             steps: self.steps,
+            ticks: &mut self.ticks,
             frames,
             limits: self.limits,
             unwound: Vec::new(),
@@ -1468,6 +1473,10 @@ impl crate::run::Executor for NativeExecutor {
 
     fn reset_steps(&mut self) {
         self.steps = 0;
+    }
+
+    fn ticks(&mut self) -> &mut Ticks {
+        &mut self.ticks
     }
 
     fn shapes(&self) -> &Shapes {
@@ -1940,6 +1949,19 @@ pub unsafe extern "C" fn sw_prim(
         let number = op;
         let (shapes, op) = shapes_and_op(context, op);
         crate::call_counts::hit_op(number, op, false);
+        if op == PrimOp::Tick {
+            // As the machine's: refused at the limit (the runner then ends
+            // the run as out of ticks), else counted, and a new stretch.
+            let context = &mut *context.cast_mut();
+            if !(*context.run).ticks.take() {
+                context.steps = context.step_limit;
+                context.error = OUT_OF_STEPS;
+                return;
+            }
+            context.steps = 0;
+            *dst = Value::Tag(shapes.unit);
+            return;
+        }
         let refs: Vec<&Value> = (0..n as usize).map(|i| &**args.add(i)).collect();
         if !charge_prim(&mut *context.cast_mut(), shapes, op, &refs) {
             return;
@@ -2001,6 +2023,7 @@ pub fn charges_steps(op: PrimOp) -> bool {
             | PrimOp::Int(_)
             | PrimOp::NegSucc
             | PrimOp::IntEqual
+            | PrimOp::Tick
     )
 }
 

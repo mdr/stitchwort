@@ -435,7 +435,7 @@ def main(): {IO, Partial} () := IO.print "27 takes ${collatzSteps 27} steps"
 27 takes 111 steps
 ```
 
-Only `stitchwort run`, `stitchwort test` and the playground run partial code; the type checker never does. A test can call `collatzSteps` like any other function, with nothing extra to write:
+Only `stitchwort run`, `stitchwort test` and the playground run partial code; the type checker never does. A function whose only ability is `Partial` runs about as fast as the same function written with fuel, and its recursion has the same depth limit as any other ([chapter 11](11-running-and-shipping.md)): a partial recursion that never ends and isn't a tail call stops with "recursed more deeply than allowed", naming the function, while one that is a tail call runs until you stop it. A test can call `collatzSteps` like any other function, with nothing extra to write:
 
 <!-- snippet: partial-test.sw -->
 ```stitchwort
