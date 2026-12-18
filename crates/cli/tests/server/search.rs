@@ -598,9 +598,17 @@ fn a_text_only_query_ranks_the_exact_name_first() {
     let dir = folder("exact");
     let (code, report) = json(&dir, &["\"filterMap\""]);
     assert_eq!(code, 0, "{report}");
+    // Which `filterMap` comes first among the three is the usual order (type
+    // size), which moves whenever one of their signatures does.
+    let mut exact = names(&report)[..3].to_vec();
+    exact.sort();
     assert_eq!(
-        names(&report)[..2],
-        ["Std.Map.filterMap", "Std.List.filterMap"]
+        exact,
+        [
+            "Std.List.filterMap",
+            "Std.Map.filterMap",
+            "Std.NonEmptyList.filterMap"
+        ]
     );
     // A qualified text names the declaration too.
     let (_, report) = json(&dir, &["\"List.filterMap\""]);
