@@ -90,6 +90,17 @@ pub(crate) const NAMES: &[&str] = &[
     "afterBefore",
 ];
 
+/// The `Std.Nat` lemmas the derived `after` and `before` lemmas use.
+const CYCLE_LEMMAS: &[&str] = &[
+    "cycleIndex",
+    "cycleCount",
+    "cycleNone",
+    "cycleTwice",
+    "cycleReduce",
+    "cycleBeforeAfter",
+    "cycleAfterBefore",
+];
+
 impl Elaborator {
     /// After data type `d` is admitted, with its `==`, `<` and `Finite`
     /// derived: its index, count and inverse, with their lemmas, if it's an
@@ -109,6 +120,16 @@ impl Elaborator {
             return Ok(());
         }
         if self.declares_index_name() {
+            return Ok(());
+        }
+        // The `after` and `before` lemmas are proved with the cycle lemmas
+        // of std's `Nat/Cycle.sw`. A session of std's core alone (no full
+        // std) legitimately lacks them, so it derives no index family; a
+        // failure with them present is still a bug.
+        if CYCLE_LEMMAS
+            .iter()
+            .any(|l| self.lookup_def(&format!("Std.Nat.{l}")).is_none())
+        {
             return Ok(());
         }
         let n = data.ctors().len();
