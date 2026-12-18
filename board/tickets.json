@@ -7059,7 +7059,7 @@
     {
       "id": 2007,
       "title": "[Sonnet] Std lane G: Set.fromList and Map.range speedups",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -7068,10 +7068,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts\n\nStarted 18 Dec 09:35, Sonnet, est. 35 min. Precheck: Set.fromList still folds insert; Map.range still filters.",
+      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts\n\nStarted 18 Dec 09:35, Sonnet, est. 35 min. Precheck: Set.fromList still folds insert; Map.range still filters.\n\nModel result: Sonnet, worked (measured, no change), ~5 min (est. 35). Set.fromList via fromListFast: 20,000 keys no gain; 400,000 sorted 0.58→0.28 s, shuffled no gain; Map.range at 20,000 entries ~0.1 s over start-up. Both need new proofs (fromListFast has no time theorem; no tree split in Map.Raw). Closed on the numbers; performance-log entry added.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "11c4577c77"
+      ]
     },
     {
       "id": 2010,
@@ -64426,7 +64428,7 @@
     {
       "id": 7206,
       "title": "[DeepSeek] std: general Nat lemmas live in Std.Float.Theory (atLeastOf: Nat.leq a b = True → a ≤ b; leOfLeqFalse: Nat.leq v u = False → u ≤ v; others): move to Nat (or point at the existing Nat lemma if one states the same and drop the copy), update the Float proofs that use them (SW-7202 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64434,10 +64436,14 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 08:46, DeepSeek, est. 25 min.\n\nDeepSeek run 18 Dec (~25 min): 127 of Float.Theory's lemmas state only Nat/Int facts; 10 deleted for existing lemmas (ltPow→Nat.ltPowTwo, orCase→Or.elim, mulPos→Nat.mulPos, succMul→Nat.mul.eq2, …, atLeastOf an identity), 71 moved to Nat/Bits.sw, 46 to Int/Lemmas.sw, some renamed. Not merged: Float's import cost 30.8M → 52.0M steps (Nat/Bits.sw pulled in), Rust tests/comments still name old lemmas. Rerun on Sonnet from that branch (ds/SW-7206, fdbe8b8259) with new small files and import cost within bounds. Orchestrator's call.",
+      "body": "Started 18 Dec 08:46, DeepSeek, est. 25 min.\n\nDeepSeek run 18 Dec (~25 min): 127 of Float.Theory's lemmas state only Nat/Int facts; 10 deleted for existing lemmas (ltPow→Nat.ltPowTwo, orCase→Or.elim, mulPos→Nat.mulPos, succMul→Nat.mul.eq2, …, atLeastOf an identity), 71 moved to Nat/Bits.sw, 46 to Int/Lemmas.sw, some renamed. Not merged: Float's import cost 30.8M → 52.0M steps (Nat/Bits.sw pulled in), Rust tests/comments still name old lemmas. Rerun on Sonnet from that branch (ds/SW-7206, fdbe8b8259) with new small files and import cost within bounds. Orchestrator's call.\n\nModel result: DeepSeek then Sonnet. DeepSeek (~25 min) did the survey and a first move but put Nat lemmas in Nat/Bits.sw (Float import cost +69%) and renamed loosely; Sonnet (~15 + ~25 min, est. 45) moved general facts to new Nat/Order.sw, Nat/Scaling.sw, Int/Order.sw, Int/Signed.sw (37 lemmas), folded 14 into existing std lemmas, kept Float-specific helpers in Float.Theory (orchestrator's call), Float import cost 30.77M (within bound).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "fdbe8b8259",
+        "0a85ca2141",
+        "26d625f107"
+      ]
     },
     {
       "id": 7207,
