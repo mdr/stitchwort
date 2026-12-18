@@ -20,10 +20,8 @@
 //! its time, as it ends, to find the slow ones while it runs.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use stitchwort_driver::driver::{Session, Tier, par_map, par_map_with_at_most, tier};
 use stitchwort_driver::project::{DiskFiles, Entry, Files, project_sources};
@@ -695,6 +693,9 @@ fn run_real(real: &Real, files: &dyn Files, cache: &Path) -> RealOutcome {
 struct RealGroup {
     label: &'static str,
     prefixes: &'static [&'static str],
+    /// Measured on 18 Dec 2026; together they are 22 of 26 goals, the old 84%
+    /// bar.
+    min_hits: usize,
 }
 
 const DAYS_09_TO_12: usize = 0;
@@ -705,14 +706,17 @@ const REAL_GROUPS: &[RealGroup] = &[
     RealGroup {
         label: "days 9 to 12",
         prefixes: &["Day09/", "Day10/", "Day11/", "Day12/"],
+        min_hits: 8,
     },
     RealGroup {
         label: "Aoc.Common and days 13 to 16",
         prefixes: &["../Common/", "Day13/", "Day14/", "Day16/"],
+        min_hits: 5,
     },
     RealGroup {
         label: "days 17 and 18",
         prefixes: &["Day17/", "Day18/"],
+        min_hits: 9,
     },
 ];
 
@@ -732,58 +736,6 @@ fn check_goals_are_split() {
     }
 }
 
-fn real_goals_run_dir() -> &'static PathBuf {
-    static DIR: OnceLock<PathBuf> = OnceLock::new();
-    DIR.get_or_init(|| {
-        let id = std::env::var("NEXTEST_RUN_ID").unwrap_or_else(|_| {
-            let nanos = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos());
-            format!("{}-{nanos}", std::process::id())
-        });
-        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("real-2021-goals-{id}"))
-    })
-}
-
-fn store_real_goals_summary(group: usize, n: usize, hits: usize) {
-    let dir = real_goals_run_dir();
-    fs::create_dir_all(dir).expect("the run folder is writable");
-    let tmp = dir.join(format!("group-{group}.tmp-{}", std::process::id()));
-    fs::write(&tmp, format!("{n} {hits}\n")).expect("a summary writes");
-    fs::rename(&tmp, dir.join(format!("group-{group}.txt"))).expect("a summary renames");
-}
-
-fn check_real_goals_hit_rate() {
-    let dir = real_goals_run_dir();
-    let mut total_n = 0;
-    let mut total_hits = 0;
-    for group in 0..REAL_GROUPS.len() {
-        let Ok(text) = fs::read_to_string(dir.join(format!("group-{group}.txt"))) else {
-            // Not every split test is running in this invocation.
-            return;
-        };
-        let mut parts = text.split_whitespace();
-        let n: usize = (parts.next().and_then(|s| s.parse().ok())).expect("a goal count");
-        let hits: usize = (parts.next().and_then(|s| s.parse().ok())).expect("a hit count");
-        total_n += n;
-        total_hits += hits;
-    }
-    // 1 November 2026: none refused, 23 of 29 (SW-989); 27 of 29 (SW-993).
-    // 11 December 2026 (SW-2049): the search stops at a budget of work, not
-    // of time, so the count is the same on every run: 22 of 26, and the bar
-    // is that (84%), with no slack for a loaded machine.
-    // 17 December 2026 (SW-7153): 20 of 26 (76.9%) after SW-6862 rewrote
-    // `visitsMember`'s arms (its `Inr later` arm now needs two facts, and the
-    // search spends its whole work budget before it tries the induction
-    // hypothesis, so that goal was a miss). SW-7155: the induction
-    // hypothesis's stage has a tenth of the budget reserved, and that goal is
-    // found again: 22 of 26, as before.
-    assert!(
-        total_hits * 100 >= total_n * 84,
-        "the hit rate fell below 84%: {total_hits}/{total_n}"
-    );
-}
-
 /// The benchmark of real goals (SW-989): AoC 2021 days 9 to 18, in the
 /// project (`Aoc.Common`, the 2021 days, and 2024 day 24, which day 12
 /// imports). Split by day group so no test comes near the nextest timeout.
@@ -791,9 +743,8 @@ fn check_real_goals_hit_rate() {
 /// many are refused, read and closed, and how many are closed (or offered a
 /// step) by what their proof used; the time of each.
 ///
-/// The split tests each check that none of their goals is refused; the last
-/// to finish also checks the hit rate over all of them, from the summaries
-/// in [`real_goals_run_dir`].
+/// Each split test checks that none of its goals is refused and that it meets
+/// its group's [`RealGroup::min_hits`].
 fn real_2021_goals_group(group: usize) {
     if matches!(tier(), Tier::Lane | Tier::Quick) {
         eprintln!("skipped: broad and all tiers only");
@@ -872,8 +823,12 @@ fn real_2021_goals_group(group: usize) {
     }
     if only.is_none() {
         assert_eq!(count(&|o| o.refused.is_some()), 0, "a goal was refused");
-        store_real_goals_summary(group, n, hits);
-        check_real_goals_hit_rate();
+        let min_hits = REAL_GROUPS[group].min_hits;
+        assert!(
+            hits >= min_hits,
+            "real 2021 goals ({}): hit rate fell below {min_hits}/{n}: {hits}/{n}",
+            REAL_GROUPS[group].label
+        );
     }
 }
 
