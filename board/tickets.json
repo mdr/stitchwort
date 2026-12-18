@@ -64578,7 +64578,7 @@
     {
       "id": 7214,
       "title": "[Sonnet] A whole readsThen step written as _ can't be solved and the errors don't say so: first step _ → E-UNSOLVED 'can't work out an implicit argument'; every step _ → E-REWRITE-RULE 'this has type _, which isn't an equation' at rewrite made after a 250,000,000-step note; say the step's parser is unknown and to write it (SW-1316 finding; probe in its scratch)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64586,7 +64586,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 11:10, Sonnet, est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
