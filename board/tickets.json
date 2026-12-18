@@ -14528,7 +14528,7 @@
     {
       "id": 3076,
       "title": "[DeepSeek] auto's 64-test-fact limit counts facts that give nothing, so whether an older fact is seen depends on later ones; count only facts that read; E-AUTO-STUCK could mention a reading that failed to check (SW-3059 review L3, L4)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -14536,9 +14536,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): auto 64-fact limit counts facts that read nothing Size S. Evidence: SW-3059 L3/L4",
+      "body": "Triage (D3799, 2026-11-29): auto 64-fact limit counts facts that read nothing Size S. Evidence: SW-3059 L3/L4\n\nStarted 18 Dec 14:06, DeepSeek, est. 25 min. L3 only (L4 optional note).",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
