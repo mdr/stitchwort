@@ -343,7 +343,7 @@ only the level that made an unknown may default it is I1.
 3. **Document the two decisions left alone** (`close_inferred_row`, the
    divergence default in `lift`): one paragraph each on why closing or
    defaulting there is safe or accepted. **Sonnet**, 20 min, docs only. It can
-   go with 1.
+   go with 1. **Done (SW-1994).**
 
 ## What this note doesn't cover
 
