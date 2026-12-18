@@ -5793,7 +5793,7 @@
     {
       "id": 1904,
       "title": "[Sonnet] Split check.rs (7,228 lines), pure move: ctx, messages, apply, the match-equation transport",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -5802,10 +5802,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 4; F6). D2652: one file at a time, when no lane touches it. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/check.rs is now 11,514 lines (was 7,228), so the split matters more; D2652: one file at a time when no lane touches it.\n\nTriage (D3799, 2026-11-29): Pure move split; D2652 quiet window Size M. Evidence: check.rs is now 11.5k lines\n\nStarted 18 Dec 14:37, Sonnet, est. 40 min.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 4; F6). D2652: one file at a time, when no lane touches it. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/check.rs is now 11,514 lines (was 7,228), so the split matters more; D2652: one file at a time when no lane touches it.\n\nTriage (D3799, 2026-11-29): Pure move split; D2652 quiet window Size M. Evidence: check.rs is now 11.5k lines\n\nStarted 18 Dec 14:37, Sonnet, est. 40 min.\n\nDone 18 Dec 15:03: check.rs split into check/{ctx,messages,transport,infer,apply,checking,compare}.rs (pure move, pub(super) where used across files); scan allowlists (elab scan_tests, core recursion.rs) updated. Tests pass.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3867c4ec17"
+      ]
     },
     {
       "id": 1905,
