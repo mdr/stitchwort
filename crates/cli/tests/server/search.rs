@@ -846,6 +846,44 @@ fn a_closing_tactic_leads_and_unrelated_lemmas_follow() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `search --at --lemmas` leaves out closing proofs that only detour through
+/// a closer or a hypothesis that is the goal (SW-7201): not a lemma whose
+/// premise `byComputing` proves beside the hypothesis `h`, nor one that ends
+/// in a tactic which closes the goal alone.
+#[test]
+fn closing_lemmas_that_only_detour_through_a_closer_are_left_out() {
+    let dir = folder("at-detour");
+    std::fs::write(dir.join("stitchwort.yaml"), "# for the search --at tests\n").unwrap();
+    let file = dir.join("src/Zoo/Pen/Pen.sw");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        "namespace Zoo.Pen\n\
+         import Std (Nat)\n\n\
+         theorem plain (a: Nat) (b: Nat) (h: a ≤ b): a ≤ b := ?\n",
+    )
+    .unwrap();
+    let (code, out, err) = search(
+        &dir,
+        &[
+            "--at",
+            "src/Zoo/Pen/Pen.sw:4",
+            "--lemmas",
+            "--time",
+            AT_TIME,
+        ],
+    );
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("Nat.leLessSucc a b h"), "{out}");
+    assert!(!out.contains("Nat.leCongLeft"), "{out}");
+    assert!(
+        !out.contains("arithmetic  [afterObligations]")
+            && !out.contains("cases  [afterObligations]"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `search` in a project reads the files through the scan cache, as `check`
 /// does (SW-4953), so a search leaves a scan entry behind.
 #[test]

@@ -2507,6 +2507,27 @@ fn debug_time(phase: &str, started: Instant) {
     }
 }
 
+/// Whether `s` only detours through something that closes the goal on its
+/// own: a lemma applied and then handed to a tactic that closes the goal
+/// (`Std.Bool.notFalse (a <= b) cases`), or one whose premises a closer
+/// discharges before a hypothesis that is the goal (`Nat.leCongLeft a a b
+/// byComputing h`). It has no use to a reader.
+pub fn detours_through_a_closer(report: &AtReport, s: &Suggestion) -> bool {
+    if report
+        .tactics
+        .iter()
+        .any(|t| s.proof.ends_with(&format!(" {t}")))
+    {
+        return true;
+    }
+    !s.obligations.is_empty()
+        && report.results.iter().any(|c| {
+            c.kind == "hypothesis"
+                && c.class != "applicable"
+                && s.proof.ends_with(&format!(" {}", c.name))
+        })
+}
+
 /// The report as text.
 pub fn render_text(report: &AtReport) -> String {
     let mut out = String::new();
@@ -2526,7 +2547,7 @@ pub fn render_text(report: &AtReport) -> String {
         ));
     }
     let closing: Vec<&Suggestion> = (report.results.iter())
-        .filter(|s| s.class != "applicable")
+        .filter(|s| s.class != "applicable" && !detours_through_a_closer(report, s))
         .collect();
     let applicable: Vec<&Suggestion> = (report.results.iter())
         .filter(|s| s.class == "applicable")

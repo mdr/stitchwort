@@ -20,8 +20,8 @@ use crate::live::{FileAnswers, LiveRef, Place, ScopeName};
 use crate::nav::Range;
 use crate::project::Files;
 use crate::search_at::{
-    AtOptions, AtReport, GoalAt, ProjectGoal, paste_text, search_at_text, search_at_text_in,
-    tactic_proof,
+    AtOptions, AtReport, GoalAt, ProjectGoal, detours_through_a_closer, paste_text, search_at_text,
+    search_at_text_in, tactic_proof,
 };
 
 // ---- text positions -----------------------------------------------------
@@ -714,17 +714,6 @@ pub fn action_options(wanted: usize) -> AtOptions {
     }
 }
 
-/// Whether `proof` is a lemma applied to the goal and then handed to a
-/// tactic that closes the goal on its own (`Std.Bool.notFalse (a <= b)
-/// cases`, `rewrite p then arithmetic`): it is the tactic's own proof with
-/// a detour in front, no use to a reader.
-fn detours_through_a_closer(report: &AtReport, proof: &str) -> bool {
-    report
-        .tactics
-        .iter()
-        .any(|t| proof.ends_with(&format!(" {t}")))
-}
-
 /// The quick fixes for what `search --at` found at the `?` at `range` of
 /// `text`: each tactic that closes it alone, then the top three closing
 /// proofs, written as they go there (in brackets where the `?` is an
@@ -753,7 +742,7 @@ pub fn actions_from(report: &AtReport, text: &str, range: Range) -> Vec<Action> 
         .results
         .iter()
         .filter(|s| s.class != "applicable")
-        .filter(|s| !detours_through_a_closer(report, &s.proof))
+        .filter(|s| !detours_through_a_closer(report, s))
         .take(3)
     {
         actions.push(action(
