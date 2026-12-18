@@ -170,6 +170,17 @@ pub(crate) struct Unrefined {
 /// starts afresh), since a metavariable's number is reused afterwards.
 pub(crate) type Arounds = HashMap<usize, (usize, usize, Vec<crate::unify::Around>)>;
 
+/// While one batch is resolved, the unrefined body or goal of a draft
+/// ([`Elaborator::unrefine_before`]), by the draft's metavariable, which of
+/// the two, the depth, whether `let`s stay variables and the `let` level
+/// folded to; with the length of the metavariable trail it was made at, so
+/// a solution made since discards it. Only a read-back that never asked
+/// which unsolved metavariables to keep is stored, so it doesn't depend on
+/// the `keep` of the call that made it. `lift` reads each draft back
+/// several times (`captures`, `parts`, `proof_in_spine`), and a long
+/// proof is large.
+pub(crate) type ReadBacks = HashMap<(usize, bool, usize, bool, usize), (usize, Term)>;
+
 /// Which helpers a batch's `match`es may turn out to be
 /// ([`Elaborator::reuse_helper`]).
 #[derive(Clone, Copy)]
@@ -1675,6 +1686,20 @@ impl Elaborator {
         others: &[Numbered],
         reach: Reach,
     ) -> Result<Batch> {
+        let outer = self.decl.read_backs.replace(Some(ReadBacks::default()));
+        let batch = self.resolve_batch_reading_back(owner, drafts, join, others, reach);
+        *self.decl.read_backs.borrow_mut() = outer;
+        batch
+    }
+
+    fn resolve_batch_reading_back(
+        &mut self,
+        owner: &str,
+        drafts: Vec<Draft>,
+        join: bool,
+        others: &[Numbered],
+        reach: Reach,
+    ) -> Result<Batch> {
         self.decl.arounds.borrow_mut().clear();
         let keys = keys(
             owner,
@@ -2352,6 +2377,47 @@ impl Elaborator {
     /// [`Elaborator::unrefine_as`], folding solutions back only to the
     /// `let`s at levels before `before`.
     fn unrefine_before(
+        &self,
+        draft: &Draft,
+        term: &Term,
+        depth: usize,
+        keep: &dyn Fn(usize) -> bool,
+        lets: bool,
+        before: usize,
+    ) -> Result<Term> {
+        // Which of the draft's own terms this is, if it is one.
+        let which = if std::ptr::eq(term, &draft.body) {
+            Some(false)
+        } else if std::ptr::eq(term, &draft.goal) {
+            Some(true)
+        } else {
+            None
+        };
+        let trail = self.metas().meta_trail.borrow().len();
+        let key = which.map(|goal| (draft.meta, goal, depth, lets, before));
+        if let Some(key) = &key
+            && let Some(Some((made, t))) =
+                self.decl.read_backs.borrow().as_ref().map(|m| m.get(key))
+            && *made == trail
+        {
+            return Ok(t.clone());
+        }
+        let asked = std::cell::Cell::new(false);
+        let keep = |m: usize| {
+            asked.set(true);
+            keep(m)
+        };
+        let t = self.unrefine_before_uncached(draft, term, depth, &keep, lets, before)?;
+        if let Some(key) = key
+            && !asked.get()
+            && let Some(memo) = self.decl.read_backs.borrow_mut().as_mut()
+        {
+            memo.insert(key, (trail, t.clone()));
+        }
+        Ok(t)
+    }
+
+    fn unrefine_before_uncached(
         &self,
         draft: &Draft,
         term: &Term,
