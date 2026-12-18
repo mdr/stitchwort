@@ -1,5 +1,5 @@
 {
-  "next": 7237,
+  "next": 7238,
   "tickets": [
     {
       "id": 47,
@@ -65003,6 +65003,23 @@
         "sev:major"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7237,
+      "title": "Settled-call notes (SW-5202): a restore straight through cx.e.attempt.restore (reading.rs and any other caller outside undo::Snapshot::restore) doesn't mark Decl::settled entries undone, so settled_call_failed could still print dropped metavariables; route those restores through the marking or mark in attempt.restore's callers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "state:needs-repro"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
