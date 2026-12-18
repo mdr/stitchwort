@@ -56,6 +56,14 @@ use crate::construct_needs::{self, Construct};
 use crate::project::SourceUnit;
 use crate::{BrokenTest, Elaborator, Global, error, goals, interfaces};
 
+/// The public codes the report's filters and de-dups key on (SW-1975).
+const UNKNOWN_NAME: &str = "E-UNKNOWN-NAME";
+const FAILED_DEPENDENCY: &str = "E-FAILED-DEPENDENCY";
+const USES_FAILED: &str = "E-USES-FAILED";
+const AMBIGUOUS: &str = "E-AMBIGUOUS";
+const DUPLICATE: &str = "E-DUPLICATE";
+const PARSE: &str = "E-PARSE";
+
 thread_local! {
     /// The declaration (or the names of a mutually recursive group) this
     /// thread is checking: still set when a panic unwinds out of it.
@@ -358,7 +366,7 @@ fn is_steps_or_depth(kind: ErrorKind) -> bool {
 fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
     let mut counts: HashMap<(FileId, String), usize> = HashMap::default();
     for d in &diagnostics {
-        if d.code == "E-AMBIGUOUS"
+        if d.code == AMBIGUOUS
             && let Some(span) = d.primary_span()
         {
             *counts.entry((span.file, d.message.clone())).or_default() += 1;
@@ -367,7 +375,7 @@ fn report_each_ambiguity_once(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
     let mut seen: HashSet<(FileId, String)> = HashSet::default();
     let mut out = Vec::with_capacity(diagnostics.len());
     for mut d in diagnostics {
-        if d.code == "E-AMBIGUOUS"
+        if d.code == AMBIGUOUS
             && let Some(span) = d.primary_span()
         {
             let key = (span.file, d.message.clone());
@@ -781,7 +789,7 @@ impl Elaborator {
         // An `import` that didn't parse (and was reported by the parser)
         // brought in nothing, so an unknown name in its file may be from it.
         for d in &mut diagnostics {
-            if d.code != "E-UNKNOWN-NAME" {
+            if d.code != UNKNOWN_NAME {
                 continue;
             }
             let at = d.primary_span();
@@ -802,9 +810,9 @@ impl Elaborator {
         // that failure is reported too.
         if diagnostics
             .iter()
-            .any(|d| d.severity == Severity::Error && d.code != "E-FAILED-DEPENDENCY")
+            .any(|d| d.severity == Severity::Error && d.code != FAILED_DEPENDENCY)
         {
-            diagnostics.retain(|d| d.code != "E-FAILED-DEPENDENCY");
+            diagnostics.retain(|d| d.code != FAILED_DEPENDENCY);
         }
         // An ambiguous name is one error per file, not one for each use
         // (SW-3685). Every use was still an error while checking, so the file
@@ -840,7 +848,7 @@ impl Elaborator {
     /// import lost).
     fn is_own_error(&self, d: &Diagnostic) -> bool {
         d.severity == Severity::Error
-            && !matches!(d.code, "E-FAILED-DEPENDENCY" | "E-USES-FAILED")
+            && !matches!(d.code, FAILED_DEPENDENCY | USES_FAILED)
             && !self.lost_to_a_failed_import(d)
     }
 
@@ -850,13 +858,12 @@ impl Elaborator {
     /// reports it is the import, so the declaration that uses it has no
     /// error of its own; it waits.
     fn lost_to_a_failed_import(&self, d: &Diagnostic) -> bool {
-        if d.code != "E-UNKNOWN-NAME" {
+        if d.code != UNKNOWN_NAME {
             return false;
         }
         let failed = &self.scope.import_failed;
-        failed
-            .iter()
-            .any(|n| d.message == format!("unknown name `{n}`"))
+        d.unknown_name_data()
+            .is_some_and(|name| failed.iter().any(|n| n.as_str() == name))
             || self.lost_to_a_failed_wildcard(d).is_some()
     }
 
@@ -865,7 +872,7 @@ impl Elaborator {
     /// may be a name that import would have brought, or a real typo; the
     /// import is the error reported.
     fn lost_to_a_failed_wildcard(&self, d: &Diagnostic) -> Option<(String, Span)> {
-        if d.code != "E-UNKNOWN-NAME" || d.message.contains('.') {
+        if d.code != UNKNOWN_NAME || d.unknown_name_data().is_none_or(|name| name.contains('.')) {
             return None;
         }
         let at = d.labels.first()?.span.file;
@@ -963,7 +970,7 @@ impl Elaborator {
                 .filter(|(_, d)| d.severity == Severity::Error)
         };
         errors().next().is_some()
-            && errors().all(|(_, d)| d.code == "E-FAILED-DEPENDENCY")
+            && errors().all(|(_, d)| d.code == FAILED_DEPENDENCY)
             && component
                 .iter()
                 .flat_map(|i| &self.unit.module.items[*i].deps)
@@ -1225,14 +1232,14 @@ impl Elaborator {
         if let Some(key) = elsewhere {
             let text = key.rsplit('.').next().unwrap_or(&key).to_string();
             for (_, d) in &mut diagnostics[before..] {
-                if d.severity == Severity::Error && d.code != "E-UNKNOWN-NAME" {
+                if d.severity == Severity::Error && d.code != UNKNOWN_NAME {
                     *d = match d.primary_span() {
                         Some(span) => failed_name(&ast::Name {
                             text: text.clone(),
                             span,
                         }),
                         None => {
-                            Diagnostic::error("E-FAILED-DEPENDENCY", format!("`{text}` has errors"))
+                            Diagnostic::error(FAILED_DEPENDENCY, format!("`{text}` has errors"))
                         }
                     };
                 }
@@ -1249,8 +1256,8 @@ impl Elaborator {
             .filter(|_| blamed);
         for (_, d) in &mut diagnostics[before..] {
             if d.severity != Severity::Error
-                || d.code == "E-UNKNOWN-NAME"
-                || d.code == "E-FAILED-DEPENDENCY"
+                || d.code == UNKNOWN_NAME
+                || d.code == FAILED_DEPENDENCY
             {
                 continue;
             }
@@ -1411,7 +1418,7 @@ impl Elaborator {
                 Some((key, at)) => (at, label(key)),
                 None => (module.items[items[0]].span, label(keys[0])),
             };
-            let mut d = Diagnostic::error("E-USES-FAILED", message).with_label(at, label);
+            let mut d = Diagnostic::error(USES_FAILED, message).with_label(at, label);
             if let Some(error_at) = error_at {
                 d = d.with_label(error_at, "the error is here");
             }
@@ -1485,12 +1492,12 @@ impl Elaborator {
     /// fails far from the cause (SW-6327).
     fn note_hidden_imports(&mut self, component: &[usize], found: &mut [(usize, Diagnostic)]) {
         const NOT_ABOUT_MEANING: &[&str] = &[
-            "E-UNKNOWN-NAME",
-            "E-FAILED-DEPENDENCY",
-            "E-USES-FAILED",
-            "E-PARSE",
-            "E-DUPLICATE",
-            "E-AMBIGUOUS",
+            UNKNOWN_NAME,
+            FAILED_DEPENDENCY,
+            USES_FAILED,
+            PARSE,
+            DUPLICATE,
+            AMBIGUOUS,
         ];
         let about_meaning = |d: &Diagnostic| {
             d.severity == Severity::Error
@@ -1536,7 +1543,7 @@ impl Elaborator {
         let lost = (errors.iter()).find(|d| self.lost_to_a_failed_import(d));
         let only_dependencies = errors
             .iter()
-            .all(|d| d.code == "E-FAILED-DEPENDENCY" || self.lost_to_a_failed_import(d));
+            .all(|d| d.code == FAILED_DEPENDENCY || self.lost_to_a_failed_import(d));
         let module = &self.unit.module;
         // What it uses that failed: (its name, the source of its error,
         // and the key of the other namespace's declaration it waits for).
@@ -1585,20 +1592,15 @@ impl Elaborator {
             let d = lost.filter(|_| only_dependencies)?;
             // A name a failed `(..)` import may have brought is waiting for
             // that import, which is where the error is printed.
-            if !self
-                .scope
-                .import_failed
-                .iter()
-                .any(|n| d.message == format!("unknown name `{n}`"))
+            if !d
+                .unknown_name_data()
+                .is_some_and(|name| self.scope.import_failed.iter().any(|n| n.as_str() == name))
                 && let Some((namespace, at)) = self.lost_to_a_failed_wildcard(d)
             {
                 let import = format!("import {namespace} (..)");
                 return Some((import.clone(), (import, Some(at)), None));
             }
-            let name = d
-                .message
-                .strip_prefix("unknown name `")?
-                .strip_suffix('`')?;
+            let name = d.unknown_name_data()?;
             Some((name.to_string(), (name.to_string(), d.primary_span()), None))
         });
         // The member of a group whose error it is, not just the first.
@@ -1751,7 +1753,7 @@ impl Elaborator {
                         diagnostics.push((
                             position,
                             error(
-                                "E-DUPLICATE",
+                                DUPLICATE,
                                 *span,
                                 format!("there's already a test called \"{name}\""),
                             )
@@ -1821,7 +1823,7 @@ impl Elaborator {
                     && let Err(d) = self.register(index, item.decl)
                 {
                     let (d, fatal) = *d;
-                    let duplicate = d.code == "E-DUPLICATE" && fatal;
+                    let duplicate = d.code == DUPLICATE && fatal;
                     let error_at = d.primary_span();
                     diagnostics.push((item.position, d));
                     if fatal {
@@ -2069,7 +2071,7 @@ impl Elaborator {
             let member_key = Self::member_key(&key, &member.text);
             let checked = match within {
                 Some((earlier, _)) => Err(error(
-                    "E-DUPLICATE",
+                    DUPLICATE,
                     member.span,
                     format!("`{}` is already defined", member.text),
                 )
@@ -2117,7 +2119,7 @@ impl Elaborator {
                 && let Some((_, previous)) = self.scope.get(follower)
             {
                 return Err(error(
-                    "E-DUPLICATE",
+                    DUPLICATE,
                     main.span,
                     format!(
                         "`{}` is already a constructor of `{}`",
@@ -2153,7 +2155,7 @@ impl Elaborator {
             && self.unit.module.names.contains(&key)
         {
             return Err(error(
-                "E-DUPLICATE",
+                DUPLICATE,
                 member.span,
                 format!("`{}` is already defined", member.text),
             )
@@ -2181,14 +2183,14 @@ impl Elaborator {
     fn new_module_name(&self, key: &str, n: &ast::Name) -> crate::Result<()> {
         if self.is_reserved(&n.text) {
             return Err(error(
-                "E-DUPLICATE",
+                DUPLICATE,
                 n.span,
                 format!("`{}` is built in and can't be redefined", n.text),
             ));
         }
         if let Some(previous) = self.taken(key) {
             return Err(error(
-                "E-DUPLICATE",
+                DUPLICATE,
                 n.span,
                 format!("`{}` is already defined", n.text),
             )
@@ -4202,7 +4204,7 @@ pub fn with_syntax_errors(
     let mut all = parse_errors;
     let mut recovered = Vec::new();
     for d in checked {
-        if d.code == "E-FAILED-DEPENDENCY" {
+        if d.code == FAILED_DEPENDENCY {
             continue;
         }
         // A body that didn't parse fails with its own error, which isn't
@@ -4312,7 +4314,7 @@ fn import_of(imports: &[ast::Import], key: &str) -> Option<Span> {
 
 /// The error for using a declaration that failed.
 pub(crate) fn failed_name(name: &ast::Name) -> Diagnostic {
-    Diagnostic::error("E-FAILED-DEPENDENCY", format!("`{}` has errors", name.text))
+    Diagnostic::error(FAILED_DEPENDENCY, format!("`{}` has errors", name.text))
         .with_label(name.span, format!("`{}` has errors", name.text))
         .with_note(format!(
             "this can't be accepted until the errors in `{}` are fixed",

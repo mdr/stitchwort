@@ -43,13 +43,13 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
                     |(_, _, why)| format!("its induction principle isn't generated: {why}"),
                 );
             return Some(
-                Diagnostic::unknown_name(format!("unknown name `{written}.induct`"))
+                Diagnostic::bare_unknown_name(format!("{written}.induct"))
                     .with_label(name.span, "no such induction principle")
                     .with_note(format!("`{written}` calls itself, but {why}")),
             );
         }
         return Some(
-            Diagnostic::unknown_name(format!("unknown name `{written}.induct`"))
+            Diagnostic::bare_unknown_name(format!("{written}.induct"))
                 .with_label(name.span, "no such induction principle")
                 .with_note(format!(
                     "`{written}` doesn't call itself, so it has no `{written}.induct`: a proof \
@@ -108,7 +108,7 @@ pub(crate) fn unknown_equation(cx: &Ctx, name: &ast::Name) -> Option<Diagnostic>
         ""
     };
     Some(
-        Diagnostic::unknown_name(format!("unknown name `{written}.{suffix}`"))
+        Diagnostic::bare_unknown_name(format!("{written}.{suffix}"))
             .with_label(name.span, "no such equation")
             .with_note(format!("{have}{numbering}"))
             .with_note(format!(

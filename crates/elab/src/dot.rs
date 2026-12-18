@@ -1157,7 +1157,7 @@ fn no_update_lemma(cx: &Ctx, recv: &Expr, field: &AstName, owner: &str) -> Diagn
         Expr::Var(n) => n.span.to(field.span),
         _ => field.span,
     };
-    Diagnostic::unknown_name(format!("unknown name `{shown_owner}.update…`"))
+    Diagnostic::bare_unknown_name(format!("{shown_owner}.update…"))
         .with_label(span, "no such update lemma")
         .with_note(note)
 }

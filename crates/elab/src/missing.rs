@@ -32,9 +32,9 @@ pub(crate) struct Arm {
     /// The condition of a guarded arm this case is reached through when it
     /// fails, if any: that arm covers nothing.
     pub guard: Option<GuardAt>,
-    /// For the numbers no arm of a number case matches: the message that
-    /// lists the ones that are matched, which says more than a pattern `_`.
-    pub other_numbers: Option<String>,
+    /// For the numbers or texts no arm matches: what the message says after
+    /// `no arm matches `, which says more than a pattern `_`.
+    pub other_words: Option<String>,
     /// For a case of texts no arm matches: what kind of values they are,
     /// `"text"` or `"character list"`, which the note names.
     pub texts: Option<&'static str>,
@@ -54,24 +54,24 @@ pub(crate) struct Arm {
 }
 
 impl Arm {
-    /// The case of the numbers a number case has no arm for, which `message`
-    /// describes.
-    pub(crate) fn other_numbers(message: String, level: usize) -> Arm {
+    /// The case of the numbers a number case has no arm for, which `what`
+    /// describes (the words after `no arm matches `).
+    pub(crate) fn other_numbers(what: String, level: usize) -> Arm {
         Arm {
             definite: true,
             gap_level: Some(level),
-            other_numbers: Some(message),
+            other_words: Some(what),
             ..Arm::default()
         }
     }
 
     /// The case of the texts (or character lists) no arm matches, which
-    /// `message` describes.
-    pub(crate) fn other_texts(message: String, what: &'static str, level: usize) -> Arm {
+    /// `what` describes.
+    pub(crate) fn other_texts(what: String, kind: &'static str, level: usize) -> Arm {
         Arm {
             definite: true,
-            other_numbers: Some(message),
-            texts: Some(what),
+            other_words: Some(what),
+            texts: Some(kind),
             gap_level: Some(level),
             ..Arm::default()
         }
@@ -79,27 +79,29 @@ impl Arm {
 
     /// The error for this case alone, at the `match` at `span`.
     pub(crate) fn diagnostic(&self, span: Span) -> Diagnostic {
-        let message = self.other_numbers.as_ref().map(|message| {
+        let message = self.other_words.as_ref().map(|what| {
             // In a row of several patterns (or inside a constructor) the
             // gap is only in the case that row stands for.
             let row = unmarked(&self.pattern);
-            let message = &self.in_list_terms(message);
+            let what = self.in_list_terms(what);
             if row == "_" || row.is_empty() {
-                message.clone()
+                what
             } else {
-                format!("{message}, in the case `{row}`")
+                format!("{what}, in the case `{row}`")
             }
         });
         let mut d = match &message {
-            Some(message) if let Some(what) = self.texts => {
+            Some(what) if let Some(kind) = self.texts => {
+                let message = format!("missing case: no arm matches {what}");
                 Diagnostic::error("E-NONEXHAUSTIVE", message.clone())
-                    .with_label(span, message.clone())
+                    .with_label(span, message)
                     .with_note(format!(
-                        "text patterns can't list every {what}: add an arm with a variable or \
+                        "text patterns can't list every {kind}: add an arm with a variable or \
                          `_` in that position, such as a last arm `| _ => …`"
                     ))
+                    .with_missing_words(what.clone(), true)
             }
-            Some(message) => number_diagnostic(span, message.clone()),
+            Some(what) => number_diagnostic(span, what.clone()),
             None => return diagnostic(span, vec![(self.order.clone(), self.pattern.clone())]),
         };
         // The case as an arm, so that [`fold`] lists it with the constructors
@@ -112,18 +114,17 @@ impl Arm {
         d
     }
 
-    /// `message`, which lists the characters no arm matches, said of a
-    /// list whose element they are.
-    fn in_list_terms(&self, message: &str) -> String {
-        const WHAT: &str = "no arm matches characters other than";
-        let (Some(before), Some((head, listed))) = (self.char_in_list, message.split_once(WHAT))
-        else {
-            return message.to_string();
+    /// `what`, which lists the characters no arm matches, said of a list
+    /// whose element they are.
+    fn in_list_terms(&self, what: &str) -> String {
+        const WHAT: &str = "characters other than";
+        let (Some(before), Some(listed)) = (self.char_in_list, what.strip_prefix(WHAT)) else {
+            return what.to_string();
         };
         match before {
-            0 => format!("{head}no arm matches lists starting with a character other than{listed}"),
+            0 => format!("lists starting with a character other than{listed}"),
             n => format!(
-                "{head}no arm matches lists whose character number {} is other than{listed}",
+                "lists whose character number {} is other than{listed}",
                 n + 1
             ),
         }
@@ -213,10 +214,12 @@ enum Shape {
     },
 }
 
-fn number_diagnostic(span: Span, message: String) -> Diagnostic {
+fn number_diagnostic(span: Span, what: String) -> Diagnostic {
+    let message = format!("missing case: no arm matches {what}");
     Diagnostic::error("E-NONEXHAUSTIVE", message.clone())
         .with_label(span, message)
         .with_note("add an arm with a variable or `_` in that position")
+        .with_missing_words(what, true)
 }
 
 /// The error for the cases `cases` (each with its place in the tree): one
@@ -240,9 +243,15 @@ fn describe(d: &mut Diagnostic, mut cases: Vec<(Vec<usize>, String)>) {
         patterns: cases.iter().map(|(_, p)| unmarked(p)).collect(),
         fills: cases.into_iter().map(|(_, p)| p).collect(),
     };
-    let headline = match missing.patterns.as_slice() {
-        [one] => format!("missing case: no arm matches `{one}`"),
-        many => format!("missing cases: no arm matches {} patterns", many.len()),
+    let (headline, what) = match missing.patterns.as_slice() {
+        [one] => (
+            format!("missing case: no arm matches `{one}`"),
+            format!("`{one}`"),
+        ),
+        many => (
+            format!("missing cases: no arm matches {} patterns", many.len()),
+            format!("{} patterns", many.len()),
+        ),
     };
     let mut message = headline.clone();
     for p in missing.shown() {
@@ -256,6 +265,10 @@ fn describe(d: &mut Diagnostic, mut cases: Vec<(Vec<usize>, String)>) {
         label.message = headline;
     }
     d.detail_mut().missing = Some(missing);
+    d.detail_mut().missing_words = Some(stitchwort_syntax::MissingWords {
+        what,
+        own_words: false,
+    });
 }
 
 /// Folds the `E-NONEXHAUSTIVE` errors that list missing cases and are for
@@ -849,13 +862,13 @@ pub(crate) fn definite(tree: &Tree, span: Span) -> Option<Diagnostic> {
         match tree {
             Tree::Leaf { .. } | Tree::Absurd { .. } => None,
             Tree::Guard { otherwise, .. } => numbers(otherwise),
-            Tree::Missing { arm, .. } => arm.other_numbers.as_ref().map(|_| arm),
+            Tree::Missing { arm, .. } => arm.other_words.as_ref().map(|_| arm),
             Tree::Case { branches, .. } => branches.iter().find_map(|(_, t)| numbers(t)),
             // A default that is itself missing names every number the arms
             // leave out ("other than 0 and 1"); an arm's own nested gap
             // ("other than 5") would hide that.
             Tree::NumCase { arms, default, .. } => match &**default {
-                Tree::Missing { arm, .. } if arm.other_numbers.is_some() => Some(arm),
+                Tree::Missing { arm, .. } if arm.other_words.is_some() => Some(arm),
                 _ => (arms.iter())
                     .find_map(|(_, t)| numbers(t))
                     .or_else(|| numbers(default)),
@@ -878,7 +891,7 @@ pub(crate) fn definite(tree: &Tree, span: Span) -> Option<Diagnostic> {
                 if arm.definite {
                     out.push((arm.order.clone(), arm.pattern.clone()));
                     guards.extend(arm.guard.clone());
-                    *other |= arm.other_numbers.is_none();
+                    *other |= arm.other_words.is_none();
                 }
             }
             Tree::Case { branches, .. } => branches

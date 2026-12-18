@@ -10,6 +10,8 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::{Elaborator, Row, Tree};
 
+pub(crate) const CODE: &str = "W-REDUNDANT";
+
 impl Elaborator {
     /// Warns about each of `rows` (the arms as written, before or-patterns
     /// are expanded), and each alternative of their or-patterns, that no
@@ -39,7 +41,7 @@ impl Elaborator {
                 }
                 self.note_lint_redundant_arm(row.span);
                 let mut warning = Diagnostic::warning(
-                    "W-REDUNDANT",
+                    CODE,
                     "this arm can never be chosen: earlier arms match everything it matches",
                 )
                 .with_label(patterns_span(row), "never chosen");
@@ -132,7 +134,7 @@ fn never_reached_rest(row: &Row) -> Option<Diagnostic> {
 /// matches every value.
 fn else_never_reached(rows: &[Row], row: &Row) -> Diagnostic {
     let mut warning = Diagnostic::warning(
-        "W-REDUNDANT",
+        CODE,
         "this `else` can never happen: the pattern matches every value",
     )
     .with_label(row.span, "never happens");
@@ -205,7 +207,7 @@ fn redundant_alternatives<'r>(
                     continue;
                 }
                 let mut warning = Diagnostic::warning(
-                    "W-REDUNDANT",
+                    CODE,
                     "this alternative can never be chosen: earlier arms or alternatives match \
                      everything it matches",
                 )

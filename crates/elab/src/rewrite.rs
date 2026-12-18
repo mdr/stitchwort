@@ -520,7 +520,7 @@ fn rewrite_goal_once(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
     let span = expr.span();
     let warnings = cx.e.attempt.lambda_warnings.borrow();
     let unconfirmed = warnings.iter().find(|w| {
-        w.code == "W-REWRITE-UNCONFIRMED"
+        w.code == as_written::UNCONFIRMED
             && (w.labels.first())
                 .is_some_and(|l| span.start <= l.span.start && l.span.end <= span.end)
     });

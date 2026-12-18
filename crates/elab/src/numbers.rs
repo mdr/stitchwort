@@ -1138,7 +1138,7 @@ pub(crate) fn explain_header_default(
     expected: &Value,
     found: &Value,
 ) -> Diagnostic {
-    if d.code != "E-TYPE-MISMATCH" || d.notes.iter().any(|n| n.contains("defaulted to")) {
+    if d.code != "E-TYPE-MISMATCH" || d.has_header_literal_default_note() {
         return d;
     }
     let literals = cx.e.decl.header_literals.borrow();
@@ -1171,13 +1171,14 @@ pub(crate) fn explain_header_default(
             "this literal in the type defaulted to `{made}` before the body was checked; \
              write `({k}: {other})` in the type if {article} `{other}` was meant"
         ))
+        .with_header_literal_default_note()
 }
 
 /// Adds the "defaulted literal" explanation to `d` if one of `types` is a
 /// metavariable that a literal made `Nat`.
 #[inline(never)]
 pub(crate) fn explain_default(cx: &Ctx, d: Diagnostic, types: &[&Value]) -> Diagnostic {
-    if d.code != "E-TYPE-MISMATCH" || d.notes.iter().any(|n| n.contains("because of the literal")) {
+    if d.code != "E-TYPE-MISMATCH" || d.has_literal_default_note() {
         return d;
     }
     let defaulted = cx.e.attempt.defaulted.borrow();
@@ -1203,7 +1204,8 @@ pub(crate) fn explain_default(cx: &Ctx, d: Diagnostic, types: &[&Value]) -> Diag
                     "this type became `{made}` because of the literal `{k}`, checked before \
                      anything said otherwise; write `({k}: {other})` if {article} `{other}` \
                      was meant"
-                ));
+                ))
+                .with_literal_default_note();
         }
     }
     d

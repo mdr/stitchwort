@@ -315,7 +315,7 @@ fn in_context(
     patterns: &[Pattern],
     columns: &[usize],
 ) -> Diagnostic {
-    if d.code != "E-NONEXHAUSTIVE" || !d.message.contains("no arm matches") {
+    if d.code != "E-NONEXHAUSTIVE" || d.missing_words().is_none() {
         return d;
     }
     match kind {
@@ -327,6 +327,7 @@ fn in_context(
             for label in &mut d.labels {
                 label.message = reword(&label.message);
             }
+            d.clear_missing_words();
             d
         }
         // The hidden last alternative of the others covers whatever is left.
@@ -347,13 +348,12 @@ fn refutable(
     patterns: &[Pattern],
     columns: &[usize],
 ) -> Diagnostic {
-    // The message's first line, which for several cases is a count: the
-    // cases themselves, as patterns, when it lists them.
+    // For several cases the message's first line is a count: the cases
+    // themselves, as patterns, when it lists them.
     // A literal miss ("numbers other than 0 and 1") says more in its own
     // words than as the arm `_` that covers it.
-    let own_words = (missing.message.lines().next().unwrap_or_default())
-        .split_once("no arm matches ")
-        .is_some_and(|(_, what)| !what.starts_with('`') && !what.contains(" patterns"));
+    let words = missing.missing_words();
+    let own_words = words.is_some_and(|w| w.own_words);
     let listed = missing.missing_data().filter(|_| !own_words).map(|m| {
         let mut shown: Vec<String> = m.shown().iter().map(|p| format!("`{p}`")).collect();
         if m.more() > 0 {
@@ -361,11 +361,9 @@ fn refutable(
         }
         shown.join(", ")
     });
-    let what = listed.as_deref().unwrap_or_else(|| {
-        (missing.message.lines().next().unwrap_or_default())
-            .split_once("no arm matches ")
-            .map_or("every case", |(_, what)| what)
-    });
+    let what = listed
+        .as_deref()
+        .unwrap_or_else(|| words.map_or("every case", |w| w.what.as_str()));
     let span = patterns[0].span().to(patterns[patterns.len() - 1].span());
     let message = match columns {
         [column] => match stitchwort_core::value::force(&cx.g(), cx.types[*column].clone()) {

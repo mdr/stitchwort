@@ -287,6 +287,9 @@ fn steps_at_once(cx: &mut Ctx, goal: &Value) -> Result<bool> {
     }
 }
 
+/// The code of `W-REWRITE-UNCONFIRMED`.
+pub(crate) const UNCONFIRMED: &str = "W-REWRITE-UNCONFIRMED";
+
 /// `W-REWRITE-UNCONFIRMED`, for a rule used by [`unconfirmed`].
 pub(super) fn unconfirmed_warning(
     rule: &RewriteRule,
@@ -304,7 +307,7 @@ pub(super) fn unconfirmed_warning(
         ),
     };
     let warning = Diagnostic::warning(
-        "W-REWRITE-UNCONFIRMED",
+        UNCONFIRMED,
         "`rewrite` rewrote where the rule's left side is shown, without checking for copies of \
          it hidden inside calls",
     )

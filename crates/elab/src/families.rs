@@ -819,25 +819,26 @@ impl FinMissing {
     fn diagnostic(&self, span: Span) -> Diagnostic {
         let k = self.number;
         if self.exact {
+            let what = k.to_string();
             error(
                 "E-NONEXHAUSTIVE",
                 span,
-                format!("missing case: no arm matches {k}"),
+                format!("missing case: no arm matches {what}"),
             )
+            .with_missing_words(what, true)
             .with_note(format!(
                 "here {} has type `{}`, so it can be {k}",
                 self.subject, self.ty
             ))
         } else {
             let listed = crate::list_numbers((0..=k).map(|i| i.to_string()), k + 1);
+            let what = format!("numbers other than {listed}, such as {}", k + 1);
             error(
                 "E-NONEXHAUSTIVE",
                 span,
-                format!(
-                    "missing case: no arm matches numbers other than {listed}, such as {}",
-                    k + 1
-                ),
+                format!("missing case: no arm matches {what}"),
             )
+            .with_missing_words(what, true)
             .with_note("add an arm with a variable or `_` in that position")
         }
     }

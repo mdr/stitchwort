@@ -10652,6 +10652,9 @@ fn char_term(cx: &Ctx, c: char) -> Result<Term> {
 /// get the generic wording.
 const RANGE_QUOTE_MAX: usize = 40;
 
+/// The code of `W-RANGE-IN-BRACKETS`.
+const RANGE_IN_BRACKETS: &str = "W-RANGE-IN-BRACKETS";
+
 /// `W-RANGE-IN-BRACKETS`: a list literal whose only item is a range is a
 /// list of one list, which is almost never meant (docs/proposals/ranges.md
 /// §5). `[(0 ..< n)]` says it is.
@@ -10661,9 +10664,10 @@ fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
     };
     let span = items[0].span();
     let mut seen = cx.e.attempt.lambda_warnings.borrow_mut();
-    if seen.iter().any(|w| {
-        w.code == "W-RANGE-IN-BRACKETS" && w.labels.first().is_some_and(|l| l.span == span)
-    }) {
+    if seen
+        .iter()
+        .any(|w| w.code == RANGE_IN_BRACKETS && w.labels.first().is_some_and(|l| l.span == span))
+    {
         return;
     }
     // The elaborator has no source text (`negative_argument_note`), so the
@@ -10679,7 +10683,7 @@ fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
     };
     seen.push(
         Diagnostic::warning(
-            "W-RANGE-IN-BRACKETS",
+            RANGE_IN_BRACKETS,
             "this is a list with one element, the range inside the brackets; a range is already a list, so drop the brackets",
         )
         .with_label(span, "this range is the list's only element")
