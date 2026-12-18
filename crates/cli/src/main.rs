@@ -3363,7 +3363,10 @@ fn write_index(
 #[inline(never)]
 fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode {
     use_index_cache(cache, Path::new("."));
-    let mut session = new_session(false);
+    // The lints of the library files are what a file's author sees, as a
+    // program's lints are in a plain `check`; the library's own files are
+    // pinned to none, so a real file stays quiet.
+    let mut session = started(Session::try_linting_library_for_stack(STACK));
     if !warnings {
         use_cache(&mut session, cache, Path::new("."));
     }
@@ -3382,19 +3385,21 @@ fn check_std(targets: &[String], warnings: bool, cache: &CacheArgs) -> ExitCode 
         .collect();
     match session.elab.check_library_targets(&library_targets) {
         Ok(files) => {
-            let plural = if files.len() == 1 { "" } else { "s" };
-            eprintln!("checked {} standard library file{plural}", files.len());
+            if warnings {
+                report_library_warnings(&session, &files);
+            } else {
+                report_library_findings(&session, &files);
+            }
+            if !files.is_empty() {
+                let plural = if files.len() == 1 { "" } else { "s" };
+                eprintln!("checked {} standard library file{plural}", files.len());
+            }
             if !core.is_empty() {
                 let plural = if core.len() == 1 { "" } else { "s" };
                 eprintln!(
                     "checked {} core file{plural} (the core is checked as every session starts)",
                     core.len()
                 );
-            }
-            if warnings {
-                report_library_warnings(&session, &files);
-            } else {
-                report_library_doc_links(&session, &files);
             }
             discard(session);
             ExitCode::SUCCESS
@@ -3440,13 +3445,16 @@ fn named_library_warnings(session: &Session, named: &[String]) -> Vec<Diagnostic
     all
 }
 
-/// `check --std` without `--warnings`: the broken doc links of the files
-/// named, the one warning that is a mistake in the library rather than a
-/// style note.
-fn report_library_doc_links(session: &Session, named: &[String]) {
-    let mut links = named_library_warnings(session, named);
-    links.retain(|d| d.code == "W-DOC-LINK");
-    report(&session.sources, &links);
+/// `check --std` without `--warnings`: the warnings of the files named and
+/// the lint-hint count, rendered as `check FILE` renders them (hint lints
+/// themselves are only counted).
+fn report_library_findings(session: &Session, named: &[String]) {
+    let all = named_library_warnings(session, named);
+    report(&session.sources, &all);
+    let (_, lint_line) = lint_summary(&all, true);
+    if let Some(line) = lint_line {
+        eprintln!("{line}");
+    }
 }
 
 /// `check --std --warnings`: each warning the library gave, then a count

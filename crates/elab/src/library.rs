@@ -2113,9 +2113,10 @@ impl Elaborator {
                 || d.code == crate::redundant::CODE
                 || d.code == crate::no_effect::CODE
         });
-        // A file with a broken doc link is a warning for its author but
-        // isn't cached, so every `check --std` of it says so again.
-        let clean = ok && !diagnostics.iter().any(|d| d.code == crate::doc_links::CODE);
+        // A file with a warning or hint (a broken doc link among them) is
+        // for its author, so it isn't cached: every `check --std` of it
+        // says so again.
+        let clean = ok && diagnostics.is_empty();
         if let (Some(before), Some((unit, key))) = (before, &cached) {
             self.cache_after(f, before, clean, unit, key);
         }
