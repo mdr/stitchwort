@@ -65482,7 +65482,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "18 Dec: no recorded duration for examples_agree / every_example_lowers anywhere (never run by the rolling cycle or an all-heavy run in Overmind's logs). Both timed out at 600 s on b9a71eca04 (default profile). Overmind runs them after cycle b9a71eca0 (~23:00) on 88cf753157 (before SW-7257) then b9a71eca04, all-heavy profile, 40 min cap each: expected by ~00:30.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
