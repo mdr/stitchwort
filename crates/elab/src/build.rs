@@ -13,6 +13,7 @@
 //!
 //! [`Elaborator::with_local_retries`]: crate::Elaborator
 
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force};
 use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
@@ -22,6 +23,11 @@ use crate::reading::Candidates;
 
 /// The most places one body builds at: past it, the error is reported.
 pub(crate) const CAP: usize = 8;
+
+/// The longest a test fact or its reading is quoted in a build note: same
+/// limit as `RANGE_QUOTE_MAX` in check.rs (a note's quoted source) and
+/// `SHOWN_ITEM` in shown.rs (an item in a list excerpt).
+const FACT_QUOTE_MAX: usize = 40;
 
 /// [`crate::state::Decl::builds`].
 #[derive(Default)]
@@ -261,10 +267,16 @@ fn no_fit_note(cx: &Ctx, candidates: &Candidates) -> Result<Option<String>> {
         return Ok(None);
     };
     let fact = cx.show(&candidates.fact);
+    let reading = cx.show(first);
+    if fact.chars().count() > FACT_QUOTE_MAX
+        || reading.chars().count() > FACT_QUOTE_MAX
+        || closed_false_fact(cx, &candidates.fact)?
+    {
+        return Ok(None);
+    }
     if candidates.plain && k + 1 == candidates.list.len() {
         return Ok(Some(format!(
-            "this expects the test fact `{fact}`: a proof of `{}` is accepted here",
-            cx.show(first)
+            "this expects the test fact `{fact}`: a proof of `{reading}` is accepted here"
         )));
     }
     let compound = match force(&cx.g(), first.clone())? {
@@ -275,16 +287,38 @@ fn no_fit_note(cx: &Ctx, candidates: &Candidates) -> Result<Option<String>> {
     };
     Ok(Some(match compound {
         Some(ctor) => format!(
-            "this expects the test fact `{fact}`, which reads as `{}`: build it part by part \
-             with {ctor}, each part from a proof of its own reading",
-            cx.show(first)
+            "this expects the test fact `{fact}`, which reads as `{reading}`: build it part by part \
+             with {ctor}, each part from a proof of its own reading"
         ),
         None => format!(
-            "this expects the test fact `{fact}`, which reads as `{}`: a proof of that is \
-             accepted here",
-            cx.show(first)
+            "this expects the test fact `{fact}`, which reads as `{reading}`: a proof of that is \
+             accepted here"
         ),
     }))
+}
+
+/// Whether the test fact `fact` is closed (no variable or unknown in it)
+/// and false by computation: its test evaluates to the `Bool` constructor
+/// the fact says it isn't equal to.
+fn closed_false_fact(cx: &Ctx, fact: &Value) -> Result<bool> {
+    let term = cx.quote_folded(fact)?;
+    if !matches!(crate::goals::levels_in(&term, cx.level()), Some(v) if v.is_empty()) {
+        return Ok(false);
+    }
+    let Some((test, polarity)) = crate::reading::test_fact(cx, fact)? else {
+        return Ok(false);
+    };
+    let g = cx.g();
+    let reg = g.env.registry();
+    let opposite = if polarity {
+        Builtin::False
+    } else {
+        Builtin::True
+    };
+    let Some(ctor) = reg.ctor(opposite) else {
+        return Ok(false);
+    };
+    Ok(matches!(force(&g, test)?, Value::Ctor(d, c, _) if (d, c) == ctor))
 }
 
 /// For a lambda checked against `expected`, which isn't a function type:
