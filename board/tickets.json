@@ -64476,7 +64476,7 @@
     {
       "id": 7209,
       "title": "[Sonnet] Elaborator: in a match on an effect row's Ops op res branch, a call to an effect-generic function needs [e := Ops op res] written out, else the row defaults to empty (E-TYPE-MISMATCH) (SW-7208 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64484,7 +64484,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 18 Dec 09:47, Sonnet, est. 35 min; stop if the fix is in the core unifier (Opus, D2506).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
