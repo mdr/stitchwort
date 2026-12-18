@@ -1,5 +1,5 @@
 {
-  "next": 7272,
+  "next": 7273,
   "tickets": [
     {
       "id": 47,
@@ -65574,10 +65574,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 23:28, Opus, est. 45 min.",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3752254279"
+      ]
     },
     {
       "id": 7269,
@@ -65614,6 +65616,22 @@
     {
       "id": 7271,
       "title": "[paper] Backend project idea (SW-7250 spike finding 3): compile large bodies in parts while keeping registers in machine registers, instead of the heap-array fallback; the spike's 'limit lifted' row (49.0 G vs 55.7 G) shows the potential, at 16 G start-up / 850 MB first compile. Measure demand after handler removal lands",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7272,
+      "title": "[Opus] parseCave's lowered code grows 10x with SW-7257's reassociation (555 → 5,449 IR lines, SW-7266/7268 finding); also reassociation moves a handler's translate out of tail position, keeping main's frame alive during the parse. Measure code size across aoc/ mains before/after and cap reassociation by copied size if it matters (start-up, compile time, native large-body cliff SW-7270)",
       "status": "backlog",
       "agent": "",
       "where": "",
