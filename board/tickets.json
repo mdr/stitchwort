@@ -4066,7 +4066,7 @@
     {
       "id": 1680,
       "title": "Match-equation transport: when an argument's transport is kept but the call around it still mismatches, the error shows an internal J (…) term instead of a plain expected/found; drop the argument's transport or hide J in messages (SW-1629 review)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -4077,9 +4077,9 @@
         "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no case given for the internal J term",
+      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no case given for the internal J term\n\nFixed by SW-1940: the transported argument prints as 'h transported along e' (examples/reject/match-equation-transport-shown.sw).",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -6041,7 +6041,7 @@
     {
       "id": 1930,
       "title": "[Sonnet] One failure path for generated declarations: a derive failure the deriver should rule out is E-INTERNAL on the type (five ways today, some hide compiler bugs)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6050,10 +6050,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 6). F6, F18. D2721 [rec: yes]. 60-90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): One failure path for generated declarations Size M. Evidence: No commit names it\n\nStarted 18 Dec 01:17, Sonnet, est. 35 min. D2721 taken as the orchestrator's call (internal fix; 7 Nov 'accept these' group); stop if any accepted program would be refused.\n\nMerged 01:45 unpushed; verifier b81 failed: accept/new-type-in-group.sw now E-INTERNAL (Show for Wrap2, in a group with Rose: E-INSTANCE-NONE). Sent back to the lane to fix forward; push held.",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 6). F6, F18. D2721 [rec: yes]. 60-90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): One failure path for generated declarations Size M. Evidence: No commit names it\n\nStarted 18 Dec 01:17, Sonnet, est. 35 min. D2721 taken as the orchestrator's call (internal fix; 7 Nov 'accept these' group); stop if any accepted program would be refused.\n\nMerged 01:45 unpushed; verifier b81 failed: accept/new-type-in-group.sw now E-INTERNAL (Show for Wrap2, in a group with Rose: E-INSTANCE-NONE). Sent back to the lane to fix forward; push held.\n\nModel result: Sonnet, needed fixes (first version refused accept/new-type-in-group.sw: missing instance in a group cycle; fixed forward, E-INSTANCE-NONE and -BUDGET stay notes), ~30 min (est. 35). generated_failure: other derive failures are E-INTERNAL at the type (DecEq, Show, Ord, Finite, Decide, index, update lemmas). T.ext still silent (SW-7178), group cycles SW-7181.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "1bcf69cb95",
+        "1acdd47432"
+      ]
     },
     {
       "id": 1931,
@@ -6204,7 +6207,7 @@
     {
       "id": 1940,
       "title": "[Sonnet] Compiler-made J terms shown as such in messages (the printer shows every J alike)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6213,10 +6216,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940\n\nStarted 18 Dec 01:33, Opus (core printer, possible term marker), est. 45 min. Precheck: J ( appears in 10 reject/soundness snapshots today.",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940\n\nStarted 18 Dec 01:33, Opus (core printer, possible term marker), est. 45 min. Precheck: J ( appears in 10 reject/soundness snapshots today.\n\nModel result: Opus, worked, ~17 min (est. 45). Compiler-made J marked by the motive binder name %y.transport (Term::transport; no kernel change, hashes unchanged), printed 'b transported along p' / 'h transported along e'. New repro examples/reject/match-equation-transport-shown.sw (fixes SW-1680's case); sweep test only_source_written_j_is_shown_as_j. Wording the orchestrator's call.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "8f43f5e9b6"
+      ]
     },
     {
       "id": 1941,
@@ -6904,7 +6909,7 @@
     {
       "id": 1994,
       "title": "[Sonnet] Docs: why close_inferred_row and lift's divergence default settle rows early and are left alone",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6913,10 +6918,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/row-settling-order.md (ticket 3). 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: close_inferred_row (crates/elab/src/effects.rs:1677) has a short doc but no 'why safe' note; lift's divergence default likewise. Pairs with SW-1926.\n\nTriage (D3799, 2026-11-29): Why-safe notes for close_inferred_row and lift's divergence default still missing. Size S. Evidence: crates/elab/src/effects.rs:1677\n\nStarted 18 Dec 01:17, DeepSeek, est. 15 min.",
+      "body": "From docs/proposals/row-settling-order.md (ticket 3). 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: close_inferred_row (crates/elab/src/effects.rs:1677) has a short doc but no 'why safe' note; lift's divergence default likewise. Pairs with SW-1926.\n\nTriage (D3799, 2026-11-29): Why-safe notes for close_inferred_row and lift's divergence default still missing. Size S. Evidence: crates/elab/src/effects.rs:1677\n\nStarted 18 Dec 01:17, DeepSeek, est. 15 min.\n\nModel result: DeepSeek, worked, ~5 min (est. 15). Why-accepted comments on close_inferred_row and lift's Total default; proposal item 3 marked done.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "c4b241325b"
+      ]
     },
     {
       "id": 1996,
