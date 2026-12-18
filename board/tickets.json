@@ -1,5 +1,5 @@
 {
-  "next": 7259,
+  "next": 7260,
   "tickets": [
     {
       "id": 47,
@@ -64959,10 +64959,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 19:44, Opus, est. 50 min.\n\nIn review 18 Dec (79c6acff0b): DataArgs shared + address check in identical and conv. 400-atom ∨ goal 3.7 s → 0.39 s (pred ~0.75), Inr chain 600 13.7 s → 0.29 s; time now k² like steps. Steps/hashes unchanged; bench allocations same or lower. Fable review running. Lane's findings: a builder collecting straight into the shared sequence (no need yet); mark shared-term-walks.md stage 1 done after merge.",
+      "body": "Started 18 Dec 19:44, Opus, est. 50 min.\n\nIn review 18 Dec (79c6acff0b): DataArgs shared + address check in identical and conv. 400-atom ∨ goal 3.7 s → 0.39 s (pred ~0.75), Inr chain 600 13.7 s → 0.29 s; time now k² like steps. Steps/hashes unchanged; bench allocations same or lower. Fable review running. Lane's findings: a builder collecting straight into the shared sequence (no need yet); mark shared-term-walks.md stage 1 done after merge.\n\nFable review (docs/reviews/SW-7233-kernel-review.md, 84c4e371b8): merge, no soundness problem. F1 tests → SW-7259; F2/F3 notes (rule-I counts skipped in shared args; some budget-exhausted comparisons now succeed: intended); F4 shape hash and unifier Data arm still walk shared chains (only if stage 2's profile shows it).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "79c6acff0b",
+        "84c4e371b8"
+      ]
     },
     {
       "id": 7234,
@@ -65392,6 +65395,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7259,
+      "title": "[Sonnet] Shared DataArgs tests (SW-7233 review F1): two different types over one shared argument sequence stay unequal (type before address); conv_everywhere agreement with the reference conversion on shared chains; DataArgs::take on shared arguments leaves the other holder intact; freeing a deep chain that has a second holder",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
