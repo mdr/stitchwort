@@ -709,7 +709,7 @@ impl<'e> Ctx<'e> {
     pub(super) fn differ_beyond_unknowns(&self, expected: &Value, found: &Value) -> bool {
         let mark = self.e.attempt.mark();
         let clash = crate::unify::unify_what_agrees(&self.u(), self.level(), expected, found);
-        self.e.attempt.restore(mark);
+        self.e.restore_attempt(mark);
         clash.is_ok_and(|c| c.any)
     }
 
