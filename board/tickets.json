@@ -64959,7 +64959,7 @@
     {
       "id": 7234,
       "title": "auto.rs size (~2666) clones the value at every node it counts (quadratic per call); lift reads auto's solution back four times per declaration (parts, captures, parts again, proof_in_spine; ~half of elaboration at 700 atoms): count without cloning, read back once (shared-term-walks.md findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64967,7 +64967,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 17:36, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 17:36, Sonnet, est. 35 min.\n\nDone: size by reference + per-batch read-back memo; probe k=200 elab 633->391 ms, k=400 4852->2665 ms; hash_stability, accepted_examples_check, elab auto tests pass. Next cost: unify rename_in clones under auto.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
