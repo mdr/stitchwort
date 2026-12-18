@@ -64145,7 +64145,7 @@
     {
       "id": 7192,
       "title": "[Sonnet] Float import 4.3M steps dearer after SW-2004 (33.9M → 38.2M): List/Zip.sw's soft method-name edge to Text/Text.sw, dropped before as a cycle, now loads Text.sw and List/Membership.sw. Remove or reshape that edge (ns_graph --std; STITCHWORT_STD_DIR for before/after), then re-record import_cost BOUNDS",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64153,15 +64153,17 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
+      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.\n\nModel result: Sonnet, worked, ~11 min (est. 30). Cause: Zip.sw's untyped dot receivers (list literals, ++, pattern vars, call results, sections) linked to Text.sw's same-named methods; the edge used to close a cycle via SortLemmas. Std-local workaround (17 calls as List.f xs …); Float 38.17M → 33.92M. Loader fix + revert to dot form → SW-7194 (orchestrator's call: merged the workaround meanwhile).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b83ccb5fb8"
+      ]
     },
     {
       "id": 7193,
       "title": "[DeepSeek] import_cost::importing_std_namespaces_stays_within_recorded_step_counts fails on main for all six programs (bounds stale; SW-2004 measured List 1.84M, Nat 11.4M, Int 11.29M, Text 9.28M, Map 66.9M, Float 38.2M): find which commit moved them (git log -S BOUNDS), re-record, and say why it slipped (is import_cost in any verifier set?)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64169,10 +64171,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.",
+      "body": "Started 18 Dec 05:15, Sonnet, together (both touch import_cost BOUNDS), est. 30 min.\n\nBounds last recorded 11 Dec (6b1f1ddbdc, 4100ed94e2); 14-35% under actual before SW-2004; drift not attributable without a build per commit. Re-recorded all six. import_cost is in no routine set: library binary, broad/all tiers only.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b83ccb5fb8"
+      ]
     },
     {
       "id": 7194,
