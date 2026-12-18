@@ -2,4 +2,4 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
-Main.foldKept 286ced133a9a82456dfeab294baa0b3626d3eb6d6bf4d6d551516970a8775603
+Main.foldKept 2c0c4a7daa3c8e9731d6aedb0ee9cf0313db51082d0b744acdaf20a16ea3548a

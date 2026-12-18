@@ -175,23 +175,30 @@ def Array.copy (array: Array a): Array a := { toList = array.toList }
 
 -- The whole array: each is its list's operation, O(n).
 
---| `f` on each element, in order.
-def Array.map (array: Array a) (f: a → b): Array b := { toList = List.map array.toList f }
+--| `f` on each element, in order. `f` may perform abilities, such as `Fail`,
+--| as in `List.map`: `array.map Range.read` fails at the first element that
+--| isn't a range. With a pure `f` the row is empty and this is the plain map.
+def Array.map (array: Array a) (f: a → {e} b): {e} Array b := { toList = List.map array.toList f }
 
---| `f` on each element and its index, in order.
-def Array.mapWithIndex (array: Array a) (f: Nat → a → b): Array b := { toList = List.mapWithIndex array.toList f }
+--| `f` on each element and its index, in order. `f` may perform abilities,
+--| which run in element order.
+def Array.mapWithIndex (array: Array a) (f: Nat → a → {e} b): {e} Array b :=
+  { toList = List.mapWithIndex array.toList f }
 
---| Left fold: `[x, y].toArray.foldLeft initial f` is `f (f initial x) y`.
-def Array.foldLeft (array: Array a) (initial: b) (f: b → a → b): b := List.foldLeft array.toList initial f
+--| Left fold: `[x, y].toArray.foldLeft initial f` is `f (f initial x) y`. `f` may
+--| perform abilities, which run in element order.
+def Array.foldLeft (array: Array a) (initial: b) (f: b → a → {e} b): {e} b := List.foldLeft array.toList initial f
 
---| Whether some element satisfies `p`.
-def Array.any (array: Array a) (p: a → Bool): Bool := List.any array.toList p
+--| Whether some element satisfies `p`. `p` may perform abilities; it stops being
+--| called once an element satisfies it.
+def Array.any (array: Array a) (p: a → {e} Bool): {e} Bool := List.any array.toList p
 
---| Whether every element satisfies `p`.
-def Array.all (array: Array a) (p: a → Bool): Bool := List.all array.toList p
+--| Whether every element satisfies `p`. `p` may perform abilities; it stops being
+--| called once an element fails it.
+def Array.all (array: Array a) (p: a → {e} Bool): {e} Bool := List.all array.toList p
 
---| How many elements satisfy `p`.
-def Array.count (array: Array a) (p: a → Bool): Nat := List.count array.toList p
+--| How many elements satisfy `p`. `p` may perform abilities, which run in element order.
+def Array.count (array: Array a) (p: a → {e} Bool): {e} Nat := List.count array.toList p
 
 --| Each element with its index: `["a", "b"].toArray.withIndex` is `[(0, "a"), (1, "b")]`.
 def Array.withIndex (array: Array a): List (Nat, a) := List.withIndex array.toList
