@@ -119,14 +119,14 @@ pub(crate) fn prove(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
             )),
             ProofMark::Unknown,
         );
-        h = Term::J(
+        h = Term::transport(
             Rc::new(flip),
             Rc::new(Term::Refl),
             Rc::new(h),
             ProofMark::Unknown,
         );
     }
-    let transport = Term::J(
+    let transport = Term::transport(
         Rc::new(motive),
         Rc::new(Term::ctor(trivial.0, trivial.1, Vec::new())),
         Rc::new(h),

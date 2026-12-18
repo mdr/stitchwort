@@ -1614,7 +1614,7 @@ impl Elaborator {
                         apps(Term::Def(lib.le_refl), explicit(vec![sy])),
                     ]),
                 );
-                Term::J(
+                Term::transport(
                     Rc::new(motive),
                     Rc::new(base),
                     Rc::new(var(depth, e)),

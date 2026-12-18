@@ -1847,7 +1847,7 @@ impl Elaborator {
                         Rc::new(Term::Var(1)),
                     ),
                 );
-                Term::J(
+                Term::transport(
                     Rc::new(motive),
                     Rc::new(proof),
                     Rc::new(same),
@@ -2160,7 +2160,7 @@ impl Elaborator {
                 )),
                 ProofMark::Unknown,
             );
-            proof = Term::J(
+            proof = Term::transport(
                 Rc::new(motive),
                 Rc::new(proof),
                 Rc::new(sites[i].proof.clone()),
