@@ -1,5 +1,5 @@
 {
-  "next": 7191,
+  "next": 7192,
   "tickets": [
     {
       "id": 47,
@@ -64117,6 +64117,22 @@
         "4fe7676705",
         "ffc436e89f"
       ]
+    },
+    {
+      "id": 7191,
+      "title": "[DeepSeek] Error kinds leftovers from the scan test (SW-1976): rewrite/repeatedly.rs DOES_NOT_APPLY skips rules by .contains(&e.code) incl. E-REWRITE-PREMISE: read Kind::RewritePremise; the E-AUTO-NONE-only readers (auto.rs decision_as_written, logic.rs ~384/395, check.rs decide_results) stay on the code since NoInstance also covers E-INSTANCE-NONE: relabel their scan_tests.rs allowlist entries from LEFTOVER to that reason (or add Kind::AutoNone if cleaner); remove the entries that no longer match",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
