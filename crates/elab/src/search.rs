@@ -105,9 +105,12 @@ pub struct RowHole {
 /// Why [`Elaborator::use_pattern`] made no pattern.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoPattern {
-    /// The use isn't applied to all the lemma's parameters, or the goal it
-    /// proved is a bare variable, which matches everything.
-    Unfit,
+    /// The use isn't applied to all the lemma's parameters (or to more than
+    /// its type shows). Its missing arguments could be taken as holes, but
+    /// few uses (102 of 15,643) would gain.
+    Partial,
+    /// The goal it proved is a bare variable, which matches everything.
+    BareConclusion,
     /// Evaluating the lemma's type ran out of work, depth or time.
     OutOfBudget,
 }
@@ -2283,8 +2286,9 @@ impl Elaborator {
     /// to `args` (terms under `depth` binders, each of which becomes a
     /// hole). That is the goal the use proved, with the proof's variables
     /// as holes (draft 3's proof-use benchmark). No pattern if it isn't
-    /// applied to all its parameters or its conclusion is a variable
-    /// ([`NoPattern::Unfit`]), or if making it ran out of budget
+    /// applied to all its parameters ([`NoPattern::Partial`]) or its
+    /// conclusion is a variable ([`NoPattern::BareConclusion`]; one that is
+    /// a definition unfolding to a function type is fine), or if making it ran out of budget
     /// ([`NoPattern::OutOfBudget`]).
     pub fn use_pattern(
         &mut self,
@@ -2295,7 +2299,7 @@ impl Elaborator {
         self.clear_metas();
         let g = &self.unifier();
         let was = g.machine.glue.replace(self.gluing());
-        let made = (|| -> Res<Option<Pattern>> {
+        let made = (|| -> Res<std::result::Result<Pattern, NoPattern>> {
             let _op = g.machine.budget.attempt(ATTEMPT);
             let def = g.def(lemma);
             let mut env: Vec<Value> = Vec::new();
@@ -2364,14 +2368,29 @@ impl Elaborator {
             let mut ty = eval(g, &[], def.ty())?;
             for arg in args {
                 let Value::Pi(_, _, _, closure, _) = force(g, ty)? else {
-                    return Ok(None);
+                    return Ok(Err(NoPattern::Partial));
                 };
                 ty = closure.apply(g, eval(g, &env, arg)?)?;
             }
+            // A conclusion that is a definition unfolding to a function type
+            // (`Parse.ReadsIn`) keeps its unforced form: that is the goal as
+            // written, and the pattern is made from it.
+            let unforced = ty.clone();
             let ty = force(g, ty)?;
-            if matches!(ty, Value::Pi(..)) {
-                return Ok(None);
-            }
+            let ty = if matches!(ty, Value::Pi(..)) {
+                let mut stated = def.ty().strip_loc();
+                for _ in args {
+                    if let Term::Pi(_, _, _, cod, _) = stated {
+                        stated = cod.strip_loc();
+                    }
+                }
+                if matches!(stated, Term::Pi(..)) {
+                    return Ok(Err(NoPattern::Partial));
+                }
+                unforced
+            } else {
+                ty
+            };
             // The statement as written: the lemma's conclusion and the
             // arguments given, which may hold the holes.
             let mut stated = def.ty().strip_loc();
@@ -2392,12 +2411,13 @@ impl Elaborator {
                     written.extend(constants(arg));
                 }
             }
-            self.finish_pattern(ty, Some(Ty::Type), Some(written))
+            Ok(self
+                .finish_pattern(ty, Some(Ty::Type), Some(written))?
+                .ok_or(NoPattern::BareConclusion))
         })();
         g.machine.glue.set(was);
         match made {
-            Ok(Some(pattern)) => std::result::Result::Ok(pattern),
-            Ok(None) => std::result::Result::Err(NoPattern::Unfit),
+            Ok(made) => made,
             Err(_) => std::result::Result::Err(NoPattern::OutOfBudget),
         }
     }

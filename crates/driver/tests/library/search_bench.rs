@@ -389,12 +389,13 @@ fn lemma_uses(g: &stitchwort_core::Ev, theorems: &BTreeSet<DefId>) -> Vec<Use> {
 /// The most proof uses that may get no pattern from `use_pattern`. Those
 /// uses are not searched, so they count in neither the queries nor the
 /// recall: a rise here means recall is measured over fewer, easier uses.
-/// Measured on 18 Dec 2026 (SW-4584): 914 of 15,643 uses, 894 unfit (581 of
-/// them in proofs in `Std.Parse`, 80 in `Std.List`, 36 in `Std.Float.Theory`;
-/// `NoPattern::Unfit` doesn't say which of its two causes) and 20 out of
-/// budget. The ticket's 753 of 22 Nov was
-/// taken to be mostly out of budget; it no longer is.
-const MOST_USES_WITHOUT_A_PATTERN: usize = 914;
+/// Measured on 18 Dec 2026 (SW-7218): 130 of 15,643 uses: 102 partial (15 in
+/// proofs in `Std.Parse`), 8 with a bare-variable conclusion and 20 out of
+/// budget. SW-4584 counted 914, 784 of them uses of lemmas whose conclusion
+/// is a definition that unfolds to a function type (`Parse.ReadsIn`, `Parse.Runs`):
+/// `use_pattern` forced the conclusion, saw a function type and gave up;
+/// it now keeps the conclusion as written.
+const MOST_USES_WITHOUT_A_PATTERN: usize = 130;
 
 #[test]
 fn proof_uses_find_their_lemma_among_the_first_ten() {
@@ -441,19 +442,23 @@ fn proof_uses_find_their_lemma_among_the_first_ten() {
     });
     score.report("proof uses");
     let count = |why| no_pattern.iter().filter(|(w, _)| *w == why).count();
-    let (unfit, out_of_budget) = (count(NoPattern::Unfit), count(NoPattern::OutOfBudget));
+    let (partial, bare, out_of_budget) = (
+        count(NoPattern::Partial),
+        count(NoPattern::BareConclusion),
+        count(NoPattern::OutOfBudget),
+    );
     let mut by_owner: BTreeMap<&str, usize> = BTreeMap::new();
     for (_, owner) in &no_pattern {
         let namespace = owner.rsplit_once('.').map_or("", |(ns, _)| ns);
         *by_owner.entry(namespace).or_default() += 1;
     }
     eprintln!(
-        "proof uses with no pattern, not searched: {} ({unfit} unfit, {out_of_budget} out of budget); by owner's namespace: {by_owner:?}",
+        "proof uses with no pattern, not searched: {} ({partial} partial, {bare} bare conclusion, {out_of_budget} out of budget); by owner's namespace: {by_owner:?}",
         no_pattern.len()
     );
     assert!(
         no_pattern.len() <= MOST_USES_WITHOUT_A_PATTERN,
-        "{} proof uses got no pattern ({unfit} unfit, {out_of_budget} out of budget), more than the {MOST_USES_WITHOUT_A_PATTERN} pinned; look at why (by namespace above), or re-pin with a reason",
+        "{} proof uses got no pattern ({partial} partial, {bare} bare conclusion, {out_of_budget} out of budget), more than the {MOST_USES_WITHOUT_A_PATTERN} pinned; look at why (by namespace above), or re-pin with a reason",
         no_pattern.len()
     );
     assert!(score.queries > 5000, "{} queries", score.queries);
