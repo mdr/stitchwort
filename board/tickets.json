@@ -64475,8 +64475,8 @@
     },
     {
       "id": 7209,
-      "title": "[Sonnet] Elaborator: in a match on an effect row's Ops op res branch, a call to an effect-generic function needs [e := Ops op res] written out, else the row defaults to empty (E-TYPE-MISMATCH) (SW-7208 finding)",
-      "status": "doing",
+      "title": "[Opus] Unifier: in a match on an effect row's Ops op res branch, an effect-generic call's row isn't solved to Ops op res (row_rule blocks on an abstract op; default_rows then sets Empty); needs the branch's 'op isn't NoOp' (SW-7208 finding; matters if D4107 is yes)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -64484,7 +64484,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 09:47, Sonnet, est. 35 min; stop if the fix is in the core unifier (Opus, D2506).",
+      "body": "Started 18 Dec 09:47, Sonnet, est. 35 min; stop if the fix is in the core unifier (Opus, D2506).\n\nSonnet lane 18 Dec (~2 min, stopped as briefed): cause in the core unifier. row_rule (crates/elab/src/unify/rules.rs) solves ?e from CompIn ?e B ≟ Comp op res B' only when op is headed by Plus (→ Ops op res) or is NoOp (→ Empty); in an Ops op res branch op is a bound variable, so it's blocked, nothing solves it, default_rows (rows.rs) sets Empty, and the retried comparison fails. Fix: in row_rule's blocked arm, solve ?e := Ops op res for an abstract op, which needs the unifier to know the branch ruled out NoOp (canonical form: Ops NoOp NoRes never exists). Opus (unifier, D2506). Workaround: [e := Ops op res]. Needed only if D4107 (option c) is yes.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
