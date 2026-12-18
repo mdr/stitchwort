@@ -1807,13 +1807,17 @@ program can be an enormous term.
   games/rogue/NOTES.md:283–305). Split the statement so the big term is a
   variable (§2, item 3), compare by name, or make it opaque.
 - **A statement with no parameters is computed when it is declared.**
-  `theorem t: countdown 0 100000000 = countdown 0 100000000 := byComputing` runs
-  the whole loop before the proof is looked at (minutes; at 1,000,000
-  steps, 1.2 s): the kernel evaluates a closed statement in full. Give the
-  theorem a parameter (state it for any count, as days usually do) or name
-  the big value with a definition, and the call stays folded. Kept as is
-  for now (D2448); the design and a patch that removes the cost are in
-  [glued-closed-types.md](proposals/glued-closed-types.md).
+  `theorem t: countdown 0 N = countdown 0 N := byComputing` runs the whole
+  loop before the proof is looked at: the kernel evaluates a closed
+  statement in full. Measured 18 Dec 2026 on main's release binary
+  (`countdown` counting down by `Succ`, `STITCHWORT_JOBS=2`): 1.07 s at
+  N = 1,000,000, 10.2 s at N = 10,000,000, against 0.03 s for the same
+  theorem with a parameter (`theorem t (k: Nat): countdown 0 k = countdown 0
+  k`) or with no theorem at all. Glued kept types (D3680) did not change
+  this. Give the theorem a parameter (state it for any count, as days
+  usually do) or name the big value with a definition, and the call stays
+  folded. Kept as is for now (D2448); the design and a patch that removes
+  the cost are in [glued-closed-types.md](proposals/glued-closed-types.md).
 - **Leave rules no open arguments you could give.** On a scratch file with
   an opaque `lcg`, `rewrite lcg.unfold then …` took 25 s to check, and
   `rewrite lcg.unfold seed then …` and `unfolding lcg` took 0.2 s each (run
