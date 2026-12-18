@@ -39,7 +39,7 @@ use std::rc::Rc;
 use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, Spine, apply, force};
-use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Sort, Term, Value};
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
@@ -3295,6 +3295,71 @@ pub fn comp_check_written(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Re
     comp_check_in(cx, expr, row, t, true)
 }
 
+/// A proposition connective (`∧`, `∨`, `¬`, `↔`) whose operands may
+/// perform: each operand is checked as a proposition and run first, and the
+/// connective is applied to the results. `None` if `expr` isn't one of them.
+fn prop_logic_in(cx: &mut Ctx, expr: &Expr, row: &Row, t: &Value) -> Result<Option<Term>> {
+    let prop_ty = Value::Sort(Sort::Prop);
+    let mut bound = Vec::new();
+    let operand = |cx: &mut Ctx, e: &Expr, bound: &mut Vec<Bound>| -> Result<Expr> {
+        if !may_perform(cx, e)? {
+            return Ok(e.clone());
+        }
+        let name = format!("%{}", cx.level());
+        match plain_value(cx, e, row, Some(&prop_ty))? {
+            Some((value, ty)) => bound.push(hold_value(cx, &name, value, ty)?),
+            None => {
+                let c = comp_check(cx, e, row, &prop_ty)?;
+                bound.push(hold(cx, row, &name, c, prop_ty.clone())?);
+            }
+        }
+        Ok(Expr::Var(AstName {
+            text: name,
+            span: e.span(),
+        }))
+    };
+    let pure = match expr {
+        Expr::Binary(op @ (BinOp::And | BinOp::Or), a, b, at) => {
+            let a = operand(cx, a, &mut bound)?;
+            let b = operand(cx, b, &mut bound)?;
+            Expr::Binary(*op, Box::new(a), Box::new(b), *at)
+        }
+        Expr::App(f, a)
+            if matches!(
+                crate::logic::classify(cx, expr),
+                Some(crate::logic::Logic::Not(..))
+            ) =>
+        {
+            let a = operand(cx, a, &mut bound)?;
+            Expr::App(f.clone(), Box::new(a))
+        }
+        Expr::App(outer, last) => {
+            let Expr::App(head, first) = &**outer else {
+                return Ok(None);
+            };
+            let Expr::Var(name) = &**head else {
+                return Ok(None);
+            };
+            let Some((Global::Data(d), _)) = cx.e.named(&name.text) else {
+                return Ok(None);
+            };
+            if !cx.g().env.registry().is_data(Builtin::Iff, *d) {
+                return Ok(None);
+            }
+            let first = operand(cx, first, &mut bound)?;
+            let last = operand(cx, last, &mut bound)?;
+            Expr::App(
+                Box::new(Expr::App(head.clone(), Box::new(first))),
+                Box::new(last),
+            )
+        }
+        _ => return Ok(None),
+    };
+    let prop = check(cx, &pure, t)?;
+    let result = done(cx, row, t, prop)?;
+    Ok(Some(wrap(cx, row, bound, result, t)?))
+}
+
 /// [`comp_check`], or [`comp_check_written`] if `as_written`.
 fn comp_check_in(
     cx: &mut Ctx,
@@ -3336,6 +3401,15 @@ fn comp_check_in_unhinted(
     }
     if let Some(c) = waiting_dot_inside(cx, expr, row, t, as_written)? {
         return Ok(c);
+    }
+    // A proposition's connectives keep their written form when an operand
+    // runs: each operand's computations run first, then the connective is
+    // applied to their results. The `Bool` reading of `∧` and `∨` is below.
+    if matches!(force(&cx.g(), t.clone())?, Value::Sort(_))
+        && may_perform(cx, expr)?
+        && let Some(term) = prop_logic_in(cx, expr, row, t)?
+    {
+        return Ok(term);
     }
     match expr {
         Expr::Interpolated(text, _) => comp_check_in(cx, text, row, t, as_written),
