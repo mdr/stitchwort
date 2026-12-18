@@ -64835,7 +64835,7 @@
     {
       "id": 7227,
       "title": "stitchwort fmt (Rust formatter) turns examples/reject/auto-reading-failed.sw into source that doesn't parse: 'theorem belowReads ∀ (x: Nat): … := { forward = h => ?, … }' printed with the colon dropped (SW-7223 lane); reproduce on that file, find the construct (a record of ? holes in a theorem body?), fix the printer, and check the self-hosted formatter does the same (formatters behave the same)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64844,7 +64844,7 @@
         "sev:major"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 16:35, Sonnet, est. 35 min; reproduce first.",
+      "body": "Started 18 Dec 16:35, Sonnet, est. 35 min; reproduce first.\n\nModel result: Sonnet, worked (not a bug), ~1 min. The ∀ before explicit parameters is D3472's theorem_forall pass; the output parses and gives the same errors. Filed on a misreading of SW-7223's report; closed.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
