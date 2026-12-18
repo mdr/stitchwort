@@ -1,5 +1,5 @@
 {
-  "next": 7207,
+  "next": 7208,
   "tickets": [
     {
       "id": 47,
@@ -64428,6 +64428,22 @@
       ],
       "epic": "std-library",
       "body": "Started 18 Dec 08:46, DeepSeek, est. 25 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7207,
+      "title": "[AoC] 2021 day 3: Day03.Proofs.getAfterPrefix (Proofs.sw:100) restates Aoc.Common.Proofs.Bits.getAppendWidth (Bits.sw:39): use the Common lemma (found by search --duplicates, SW-2185). For an AoC lane, not the orchestrator's.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "aoc-common",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
