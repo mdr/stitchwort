@@ -246,6 +246,86 @@ theorem viaPremise [a: Type] (q: Nat → a) (w: Nat): q w = q w := ?
     assert!(mine.is_empty(), "{mine:?}");
 }
 
+/// Searches the library for `query`: the report, and its results' names.
+fn library_search(query: &str) -> (Report, Vec<String>) {
+    let options = Options {
+        limit: 50,
+        ..Options::default()
+    };
+    let report = with_session(STACK, Session::for_stack, |session| {
+        session.load("search.sw", SOURCE).expect("the file checks");
+        session
+            .search(query, &options, &Scope::File)
+            .unwrap_or_else(|d| panic!("{query}: {} {}", d.code, d.message))
+    });
+    let names = report.results.iter().map(|r| r.name.clone()).collect();
+    (report, names)
+}
+
+#[test]
+fn an_equality_test_finds_the_lemmas_about_the_types_own_equality() {
+    // `n == n` on `Nat` is `(Nat.decEq n n).holds`, which is `Nat.equal n n`,
+    // the form std's lemmas about `Nat` are stated in (SW-2186).
+    let (report, names) = library_search("((?n: Nat) == ?n) = True");
+    assert_eq!(report.search_tier, Some("filtered"));
+    assert!(names.contains(&"Std.Nat.equalRefl".into()), "{names:?}");
+    let (_, names) = library_search("((?m: Nat) == ?n) = True → ?m = ?n");
+    assert!(names.contains(&"Std.Nat.equalSound".into()), "{names:?}");
+}
+
+#[test]
+fn an_iff_premise_also_matches_its_two_directions_as_premises() {
+    // `Bool.eqOf` takes `a = True → b = True` and the converse, not the `↔`
+    // (SW-2186); `Bool.eqOfIff`, which takes the `↔`, is found too.
+    let (_, names) = library_search("((?one: Bool) = True ↔ ?other = True) → ?one = ?other");
+    assert!(names.contains(&"Std.Bool.eqOf".into()), "{names:?}");
+    assert!(names.contains(&"Std.Bool.eqOfIff".into()), "{names:?}");
+}
+
+#[test]
+fn a_conjunction_nothing_states_is_searched_a_side_at_a_time() {
+    // std has `Nat.leMaxLeft` and `Nat.leMaxRight`, not their conjunction
+    // (SW-2186).
+    let (report, names) =
+        library_search("(?m: Nat) → (?n: Nat) → (?m ≤ Nat.max ?m ?n ∧ ?n ≤ Nat.max ?m ?n)");
+    assert_eq!(report.search_tier, Some("filtered"));
+    assert_eq!(
+        names[..2],
+        ["Std.Nat.leMaxLeft", "Std.Nat.leMaxRight"],
+        "{names:?}"
+    );
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("each side of a conjunction")),
+        "{:?}",
+        report.warnings
+    );
+}
+
+#[test]
+fn an_equation_is_also_searched_the_other_way_round() {
+    // Nothing states `n = f n n`; `fSelf` states it the other way round
+    // (SW-2186).
+    let report = search(r#"?x = f ?x ?x, "Main.""#).unwrap();
+    assert_eq!(report.search_tier, Some("filtered"));
+    let rows = rows(&report);
+    assert_eq!(
+        rows.first(),
+        Some(&("fSelf".to_string(), "instance", "conclusion")),
+        "{rows:?}"
+    );
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("the other way round")),
+        "{:?}",
+        report.warnings
+    );
+}
+
 /// Overloaded operators with operands nothing types (SW-927).
 const OVERLOADED: &str = "\
 theorem textJoin (a: Text) (b: Text): a ++ b = b ++ a := ?

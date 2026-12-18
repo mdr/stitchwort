@@ -1578,6 +1578,18 @@ stitchwort search --rewrite 'List.map (List.map _ _) _' # equations and Iffs to 
 stitchwort search 'Nat → List _ → List _' --definitions # a function by its type
 ```
 
+Write the statement as you would state it; search meets std's other ways of
+writing the same thing (SW-2186). `m == n` on `Nat` also finds lemmas stated
+with `Nat.equal m n` (`Nat.equalRefl`), as on any type whose `==` instance
+is a function of its own. A premise `A ↔ B` also matches lemmas that take
+`A → B` and `B → A` as two premises (`Bool.eqOf`). When nothing matches as
+written, a conclusion `A ∧ B` is searched a side at a time (`Nat.leMaxLeft`
+and `Nat.leMaxRight` for `m ≤ max m n ∧ n ≤ max m n`; prove it with `Both`),
+and an equation the other way round as well (use the lemma with
+`.flipped`); a warning says so. Equivalent conclusions that differ in shape
+(`x ≠ 0` against `0 < x`, a `Bool` `= True` against an `↔`) are still not
+matched: search for both forms.
+
 **To find out what a function does, run `stitchwort doc NAME` before reading
 its source** (`stitchwort doc List.filterMap`, `stitchwort doc Shape.scale` in
 a project). It prints the header with its parameter names, the doc, the tests

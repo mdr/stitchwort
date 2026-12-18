@@ -116,6 +116,13 @@ pub struct Pattern {
     /// folded without holes, doesn't. In the filtered pass, a candidate
     /// naming either set passes. `None` where the pattern wasn't written.
     pub written: Option<BTreeSet<DefId>>,
+    /// The definitions it names once each field taken out of a call that
+    /// computes to a record is computed ([`projections_computed`]): a
+    /// pattern's `m == n` on `Nat` is `(Nat.decEq m n).holds`, which is
+    /// `Nat.equal m n`, the form `Nat.equalRefl` is stated in. In the
+    /// filtered pass, a candidate naming these passes too. `None` where
+    /// nothing was computed.
+    pub computed: Option<BTreeSet<DefId>>,
     /// The data types it names (D2054): likewise.
     pub data: BTreeSet<usize>,
     /// The constructors it names (SW-4950), as (data type, index). Only a
@@ -158,6 +165,14 @@ pub struct Pattern {
     /// The arrows it writes ([`Rows::Pure`]), read once with its holes
     /// open, not once per candidate: reading them opens each binder.
     pub(crate) written_arrows: std::cell::OnceCell<Arrows>,
+    /// Matched only as a statement (the whole type, its conclusion, its
+    /// premises reordered), never with a premise or a call inside one, and
+    /// never as a common instance: set on the other ways of writing a
+    /// pattern ([`Elaborator::search_alternatives`]), which, met inside
+    /// another lemma or only through a common instance, would mostly list
+    /// lemmas about something else (SW-2186: an `↔` premise split in two
+    /// matched 104 premises, and 21 lemmas as common instances).
+    pub(crate) whole_only: bool,
 }
 
 /// A function-type pattern with its binders opened with rigid variables.
@@ -971,6 +986,26 @@ pub struct Stats {
     pub internal_error_items: Vec<(Item, String)>,
 }
 
+impl Stats {
+    /// The counts of an earlier pass of the same search added to these:
+    /// each pass searches the same candidates, so they are not added.
+    pub fn after(mut self, earlier: Stats) -> Stats {
+        self.compared += earlier.compared;
+        self.unifications += earlier.unifications;
+        self.out_of_budget += earlier.out_of_budget;
+        let mut items = earlier.out_of_budget_items;
+        items.append(&mut self.out_of_budget_items);
+        self.out_of_budget_items = items;
+        self.stopped |= earlier.stopped;
+        self.upgraded += earlier.upgraded;
+        self.internal_errors += earlier.internal_errors;
+        let mut errors = earlier.internal_error_items;
+        errors.append(&mut self.internal_error_items);
+        self.internal_error_items = errors;
+        self
+    }
+}
+
 /// Which pass found a search's results (D2063).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SearchTier {
@@ -1474,14 +1509,105 @@ fn abilities_note(expr: &Expr, d: Diagnostic) -> Diagnostic {
 
 /// Whether the filter lets a candidate whose type names `index` through for
 /// `pattern`: it names every definition (as computed or as written, see
-/// [`Pattern::written`]) and data type the pattern names.
+/// [`Pattern::written`] and [`Pattern::computed`]) and data type the pattern
+/// names.
 pub fn passes(pattern: &Pattern, index: &Index) -> bool {
-    (pattern.constants.is_subset(&index.ty)
-        || pattern
-            .written
-            .as_ref()
-            .is_some_and(|w| w.is_subset(&index.ty)))
+    let names =
+        |set: &Option<BTreeSet<DefId>>| set.as_ref().is_some_and(|w| w.is_subset(&index.ty));
+    (pattern.constants.is_subset(&index.ty) || names(&pattern.written) || names(&pattern.computed))
         && pattern.data.is_subset(&index.data)
+}
+
+/// `t`, a chain of premises, with each explicit premise `A ↔ B` that the
+/// rest doesn't mention replaced by two, `A → B` and `B → A`; `None` if
+/// there is none.
+fn split_iff_premises(g: &Ev, t: &Term, iff: DataId) -> Res<Option<Term>> {
+    // A loop, not a recursion: a pattern may be a chain of a thousand arrows.
+    let mut binders = Vec::new();
+    let mut t = t.strip_loc();
+    while let Term::Pi(name, icit, dom, cod, mark) = t {
+        binders.push((name, *icit, dom, cod, *mark));
+        t = cod.strip_loc();
+    }
+    let arrow = |from: Term, to: Term| {
+        Term::Pi(
+            "_".into(),
+            Icit::Explicit,
+            Rc::new(from),
+            Rc::new(to),
+            ProofMark::Unknown,
+        )
+    };
+    let mut body = t.clone();
+    let mut split = false;
+    for (name, icit, dom, cod, mark) in binders.into_iter().rev() {
+        let sides = match dom.strip_loc() {
+            Term::Data(d, args) if *d == iff && args.len() == 2 => Some((&args[0], &args[1])),
+            _ => None,
+        };
+        body = match sides {
+            Some((a, b)) if icit == Icit::Explicit && !cod.mentions(0) => {
+                split = true;
+                // `A → B`, then under it `B → A`, then the rest under both.
+                let forward = arrow((**a).clone(), b.shift(g, 1, 0)?);
+                let backward = arrow(b.shift(g, 1, 0)?, a.shift(g, 2, 0)?);
+                Term::Pi(
+                    name.clone(),
+                    Icit::Explicit,
+                    Rc::new(forward),
+                    Rc::new(arrow(backward, body.shift(g, 1, 1)?)),
+                    ProofMark::Unknown,
+                )
+            }
+            _ => Term::Pi(name.clone(), icit, dom.clone(), Rc::new(body), mark),
+        };
+    }
+    Ok(split.then_some(body))
+}
+
+/// `term` (closed but for unknowns) with each field taken out of a call of
+/// a definition computed, where the call unfolds to a record so that the
+/// field is a term of its own: `(Nat.decEq m n).holds` is `Nat.equal m n`.
+/// This is how an instance's method meets the function implementing it,
+/// which is what lemmas about the type itself name. `None` if no field was
+/// computed. A field of anything else (an unknown dictionary, a variable)
+/// stays as it is.
+pub(crate) fn projections_computed(g: &Ev, term: &Term) -> Option<Term> {
+    let changed = std::cell::Cell::new(false);
+    let was = g.machine.glue.replace(true);
+    let out = {
+        let _op = g.machine.budget.attempt(ATTEMPT);
+        crate::lift::replace_with(g, term, 0, &|l| Ok(Term::Var(l)), &|t, under| {
+            // A projection, or a call of a field accessor (`Decidable.holds`).
+            let (of, field) = match t.strip_loc() {
+                Term::Proj(_, i, of) => (&**of, *i),
+                t => {
+                    let (Term::Def(d), args) = t.spine() else {
+                        return None;
+                    };
+                    let (_, i) = crate::unify::accessor_field(g, *d, args.len())?;
+                    (args[args.len() - 1], i)
+                }
+            };
+            if !matches!(of.spine().0, Term::Def(_)) {
+                return None;
+            }
+            // Only the call is unfolded, to its record: the field is
+            // quoted as it is there, a call of its own left folded.
+            let env: Vec<Value> = (0..under).map(Value::var).collect();
+            let Value::Ctor(_, _, fields) = force(g, eval(g, &env, of).ok()?).ok()? else {
+                return None;
+            };
+            let computed = crate::check::quote_folded(g, under, fields.get(field)?).ok()?;
+            if matches!(computed.strip_loc(), Term::Proj(..)) {
+                return None;
+            }
+            changed.set(true);
+            Some(computed)
+        })
+    };
+    g.machine.glue.set(was);
+    out.ok().filter(|_| changed.get())
 }
 
 /// Whether a candidate whose type names `index` names a definition
@@ -1636,6 +1762,7 @@ impl Elaborator {
                     head: head_key(&zonked),
                     constants: strip(constants(&zonked)),
                     written: Some(strip(constants(&term))),
+                    computed: projections_computed(g, &zonked).map(|t| strip(constants(&t))),
                     data: strip_data(data_types(&zonked)),
                     ctors: ctors(&zonked),
                     size: size(&zonked),
@@ -1651,6 +1778,7 @@ impl Elaborator {
                     rows: rows.clone(),
                     opened_params: Default::default(),
                     written_arrows: Default::default(),
+                    whole_only: false,
                 }
             };
             // The instance double search: each dictionary elaboration
@@ -1766,6 +1894,129 @@ impl Elaborator {
             }
         }
         None
+    }
+
+    /// The same statement as `pattern`, written other ways, for `stitchwort
+    /// search` to try when `pattern` itself matches nothing in the filtered
+    /// pass (SW-2186): each side of a conclusion that is a conjunction,
+    /// under the pattern's premises, each side split again where it is one
+    /// (a lemma for each side proves the conjunction: std has
+    /// `Nat.leMaxLeft` and `Nat.leMaxRight`, not the two together); and a
+    /// conclusion that is an equation, the other way round (`Eq.flipped`
+    /// gives one from the other). None for a pattern with rows left open.
+    pub fn search_alternatives(&self, pattern: &Pattern) -> Vec<Pattern> {
+        let g = &self.ev();
+        let reg = g.env.registry();
+        let Some(and) = reg.loaded_data(Builtin::And) else {
+            return Vec::new();
+        };
+        let Some(term) = self.pattern_term(pattern) else {
+            return Vec::new();
+        };
+        let mut binders: Vec<(&stitchwort_core::Name, Icit, &Rc<Term>)> = Vec::new();
+        let mut t = term.strip_loc();
+        while let Term::Pi(name, icit, dom, cod, _) = t {
+            binders.push((name, *icit, dom));
+            t = cod.strip_loc();
+        }
+        let under = |conclusion: Term| {
+            (binders.iter().rev()).fold(conclusion, |body, (name, icit, dom)| {
+                Term::Pi(
+                    (*name).clone(),
+                    *icit,
+                    (*dom).clone(),
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                )
+            })
+        };
+        let mut conclusions = Vec::new();
+        let mut sides = vec![(t.clone(), 0)];
+        while let Some((side, depth)) = sides.pop() {
+            match side.strip_loc() {
+                Term::Data(d, args) if *d == and && args.len() == 2 && depth < MAX_PART_DEPTH => {
+                    sides.push(((*args[1]).clone(), depth + 1));
+                    sides.push(((*args[0]).clone(), depth + 1));
+                }
+                // A side that is a hole on its own would match anything.
+                Term::Meta(_) => {}
+                _ if depth > 0 => conclusions.push((side, None)),
+                _ => {}
+            }
+        }
+        if let Term::Eq(ty, left, right) = t {
+            let flipped = Term::Eq(ty.clone(), right.clone(), left.clone());
+            conclusions.push((flipped, pattern.written.clone()));
+        }
+        (conclusions.into_iter())
+            .filter_map(|(conclusion, written)| self.reshaped(pattern, under(conclusion), written))
+            .collect()
+    }
+
+    /// `pattern` with each premise that is an `Iff` read as the two
+    /// implications it is made of, `(A → B) → (B → A) → …` (SW-2186): a
+    /// lemma may take the two directions as arguments (`Bool.eqOf`) where
+    /// the pattern writes the `↔` (as `Bool.eqOfIff` does). `None` if it
+    /// has no such premise, or rows left open.
+    pub fn iff_premises_split(&self, pattern: &Pattern) -> Option<Pattern> {
+        let g = &self.ev();
+        let iff = g.env.registry().loaded_data(Builtin::Iff)?;
+        let term = self.pattern_term(pattern)?;
+        let split = split_iff_premises(g, &term, iff).ok()??;
+        self.reshaped(pattern, split, pattern.written.clone())
+    }
+
+    /// The term of a written pattern's value, unknowns and all; `None` for
+    /// one with rows left open, whose rows the term wouldn't carry.
+    fn pattern_term(&self, pattern: &Pattern) -> Option<Term> {
+        if pattern.opens_rows() {
+            return None;
+        }
+        let g = &self.ev();
+        let was = g.machine.glue.replace(self.gluing());
+        let term = {
+            let _op = g.machine.budget.attempt(ATTEMPT);
+            crate::check::quote_folded(g, 0, &pattern.value).ok()
+        };
+        g.machine.glue.set(was);
+        term
+    }
+
+    /// A pattern of `term`, another way of writing `base`'s statement with
+    /// the same holes; `written` is what it names as written, if known.
+    fn reshaped(
+        &self,
+        base: &Pattern,
+        term: Term,
+        written: Option<BTreeSet<DefId>>,
+    ) -> Option<Pattern> {
+        let g = &self.ev();
+        let was = g.machine.glue.replace(self.gluing());
+        let value = eval(g, &[], &term);
+        g.machine.glue.set(was);
+        Some(Pattern {
+            head: head_key(&term),
+            constants: constants(&term),
+            written,
+            computed: projections_computed(g, &term).map(|t| constants(&t)),
+            data: match base.via {
+                Some(Via::Generic) => explicit_data(&term),
+                _ => data_types(&term),
+            },
+            ctors: ctors(&term),
+            size: size(&term),
+            value: value.ok()?,
+            metas: base.metas,
+            free: base.free.clone(),
+            decisive: base.decisive.clone(),
+            distinct: base.distinct,
+            ty: base.ty.clone(),
+            via: base.via,
+            rows: Vec::new(),
+            opened_params: Default::default(),
+            written_arrows: Default::default(),
+            whole_only: true,
+        })
     }
 
     /// A pattern made from theorem `id` itself: its conclusion (or the left
@@ -1952,6 +2203,7 @@ impl Elaborator {
             head: head_key(&quoted),
             constants: constants(&quoted),
             written,
+            computed: None,
             data: data_types(&quoted),
             ctors: ctors(&quoted),
             size: size(&quoted),
@@ -1963,6 +2215,7 @@ impl Elaborator {
             decisive: Vec::new(),
             opened_params: Default::default(),
             written_arrows: Default::default(),
+            whole_only: false,
             distinct: true,
             ty,
             via: None,
@@ -2095,15 +2348,50 @@ impl Elaborator {
         relax: bool,
         rows: Rows,
     ) -> Found {
-        let g = &self.ev();
         let names_something = patterns
             .iter()
             .any(|p| !p.constants.is_empty() || !p.data.is_empty());
-        let mut tier = if opts.filter && names_something {
+        let tier = if opts.filter && names_something {
             SearchTier::Filtered
         } else {
             SearchTier::Unfiltered
         };
+        self.search_from(patterns, candidates, opts, keep, relax, rows, tier)
+    }
+
+    /// [`Elaborator::search`]'s relaxed pass alone, for a caller whose
+    /// filtered pass, and what it tried after it, found nothing.
+    pub fn search_relaxed(
+        &self,
+        patterns: &[Pattern],
+        candidates: &[Candidate],
+        opts: &Opts,
+        keep: &dyn Fn(&Candidate) -> bool,
+    ) -> Found {
+        self.search_from(
+            patterns,
+            candidates,
+            opts,
+            keep,
+            false,
+            Rows::Written,
+            SearchTier::Relaxed,
+        )
+    }
+
+    /// The passes from `tier` on.
+    #[allow(clippy::too_many_arguments)]
+    fn search_from(
+        &self,
+        patterns: &[Pattern],
+        candidates: &[Candidate],
+        opts: &Opts,
+        keep: &dyn Fn(&Candidate) -> bool,
+        relax: bool,
+        rows: Rows,
+        mut tier: SearchTier,
+    ) -> Found {
+        let g = &self.ev();
         let unit = g
             .env
             .registry()
@@ -2339,7 +2627,7 @@ impl Elaborator {
                     _ => {}
                 }
             }
-            if opts.anywhere && mode != Mode::Rewrite {
+            if opts.anywhere && mode != Mode::Rewrite && !pattern.whole_only {
                 for (h, at) in &premises {
                     targets.push((Place::Premise, h.clone(), *at, false));
                 }
@@ -2561,6 +2849,12 @@ impl Elaborator {
                 }
                 if named_took && relation == Relation::Instance {
                     relation = Relation::Generalisation;
+                }
+                // Another way of writing the pattern counts only where it
+                // fits as closely as the pattern itself would: a common
+                // instance of it is mostly a lemma about something else.
+                if pattern.whole_only && relation == Relation::Common {
+                    continue;
                 }
                 let better = match &best {
                     None => true,
