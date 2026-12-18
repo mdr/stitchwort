@@ -37,7 +37,7 @@ use std::time::{Duration, SystemTime};
 use stitchwort_core::collections::HashMap;
 use stitchwort_syntax::{FileId, SourceMap, Span};
 
-use super::{IndexedFile, IndexedName, LibraryIndex, PendingKind, dots_by_short};
+use super::{IndexError, IndexedFile, IndexedName, LibraryIndex, PendingKind, dots_by_short};
 use crate::cache::codec::{Bad, Read, Reader, Writer, bad};
 
 /// Changes whenever what an entry holds, or how, changes.
@@ -84,7 +84,7 @@ impl IndexCache {
         core: &str,
         files: &[(&str, &str)],
         stack: usize,
-    ) -> Result<(LibraryIndex, bool), String> {
+    ) -> Result<(LibraryIndex, bool), IndexError> {
         let key = key(&self.compiler, core, files, stack);
         let path = self.entry(&key);
         if let Ok(bytes) = std::fs::read(&path)

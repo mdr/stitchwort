@@ -75,14 +75,9 @@ impl StartFault {
         }
     }
 
-    /// The library index's error, a string: a coded one (a duplicate name)
-    /// is its own diagnostic, any other a broken library.
-    fn from_index(error: &str) -> Self {
-        Self::single(
-            stitchwort_elab::coded_error_diagnostic(error).unwrap_or_else(|| {
-                Diagnostic::error("E-STD-BROKEN", format!("the standard library: {error}"))
-            }),
-        )
+    /// The fault for the library index's error.
+    fn from_index(error: stitchwort_elab::IndexError) -> Self {
+        Self::single(error.into_diagnostic())
     }
 }
 
@@ -1404,7 +1399,7 @@ impl Session {
                 LibraryIndex::build(stitchwort_elab::prelude(), files, stack).map(Arc::new)
             }
         }
-        .map_err(|e| StartError::Report(StartFault::from_index(&e)))?;
+        .map_err(|e| StartError::Report(StartFault::from_index(e)))?;
         // A fault in the library's own source is an ordinary error for the
         // library's author, naming the file and line in its diagnostics.
         let report = |sources: &mut SourceMap, what: &str, diagnostics: Vec<Diagnostic>| {
