@@ -1,5 +1,5 @@
 {
-  "next": 7232,
+  "next": 7233,
   "tickets": [
     {
       "id": 47,
@@ -64823,7 +64823,7 @@
     {
       "id": 7226,
       "title": "Long literal disjunctions probably make proof terms quadratic in their length: each nested Decidable.or's implicit {p} {q} carries the rest of the proposition written out (SW-6572 found it for list membership, fixed there by trying List.decMem first); measure for a long ∨ goal by auto, then consider sharing or eliding those arguments",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -64831,7 +64831,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 18 Dec 17:13, Sonnet, est. 40 min; measure first.",
+      "body": "Started 18 Dec 17:13, Sonnet, est. 40 min; measure first.\n\nSonnet lane 18 Dec (~10 min, no code): confirmed quadratic. [auto ok: n = 1 ∨ … ∨ n = k]: k=10 23k, 50 253k, 100 845k, 200 3.05M, 400 11.5M (~72·k²); a hand-written Inr chain is also quadratic (~5.5·k², 887k at 400), because each Inr/Decidable.or carries {p} {q} with the rest of the disjunction. Building Inl/Inr directly in auto cuts ~13x but stays k². Linear needs a std 'any of' over a list of propositions (convertible to nested ∨, with a Decidable instance, as List.decMem for membership) plus auto recognising nested ∨: design first; or kernel walks of Rc-shared terms (SW-7232). Back to backlog; impact low.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64915,6 +64915,22 @@
       "labels": [
         "kind:test",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7232,
+      "title": "[Opus] [paper] Kernel, unifier and solver walk Rc-shared terms as trees, so proof terms whose implicit arguments repeat a large proposition (nested ∨ / Decidable.or: SW-6572, SW-7226) cost O(n²) though they share in memory; survey where a memoised (pointer-keyed) walk would make checking linear in the DAG size, and what it costs (docs/proposals note)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "performance",
       "body": "",
