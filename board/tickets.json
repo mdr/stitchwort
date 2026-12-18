@@ -5951,7 +5951,7 @@
     {
       "id": 1922,
       "title": "[Sonnet] Editor freshness and panic safety: stale doc-link warnings on namespaces not rechecked, the single-file check takes warnings from before its mark, a panic in a check leaves cancel-watching on",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5962,10 +5962,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-driver.md (lane D). L5-L7. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Stale doc-link warnings and cancel-watching left on after a panic; no repro written. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Driver/LSP freshness and panic-safety paths need the editor session environment.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `python3 lsp2.py probes/SW-1922 probes/SW-1922.script.py (stdio LSP: open A,B; edit B's foo->bar and back)` Saw: A's W-DOC-LINK 'doc link B.foo names nothing' appears after B renames foo and clears when foo returns; no stale warning Expected: stale doc-link warning on a namespace not rechecked (L5) Note: Only L5 probed: A is rechecked here. L6 (warnings before a mark) and L7 (panic leaves cancel-watching on; needs a panic) not reachable through the protocol; lsp2.py is a reusable stdio client\n\nStarted 18 Dec 13:31, Sonnet, est. 45 min.",
+      "body": "From docs/reviews/code-review-driver.md (lane D). L5-L7. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Stale doc-link warnings and cancel-watching left on after a panic; no repro written. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Driver/LSP freshness and panic-safety paths need the editor session environment.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `python3 lsp2.py probes/SW-1922 probes/SW-1922.script.py (stdio LSP: open A,B; edit B's foo->bar and back)` Saw: A's W-DOC-LINK 'doc link B.foo names nothing' appears after B renames foo and clears when foo returns; no stale warning Expected: stale doc-link warning on a namespace not rechecked (L5) Note: Only L5 probed: A is rechecked here. L6 (warnings before a mark) and L7 (panic leaves cancel-watching on; needs a panic) not reachable through the protocol; lsp2.py is a reusable stdio client\n\nStarted 18 Dec 13:31, Sonnet, est. 45 min.\n\nModel result: Sonnet, worked, ~12 min (est. 45) + one rerun to show L6 failing. L5: doc_link_names_digest; plan_steps rewinds to the first kept step with doc links when project names change. L6: Session::warnings_since(&Mark) replaces mem::take. L7: watching_at catches a panic, switches watching off, re-raises. Tests live_freshness::{doc_link_warnings_follow_names_changed_in_a_later_namespace, a_file_is_published_only_the_warnings_it_made, a_panicking_check_stops_watching_the_cancel_flag}, each seen failing before. Orchestrator's call: L5 rechecks doc-link namespaces (from cache) on name changes rather than recomputing W-DOC-LINK alone. Same watching pattern elsewhere: SW-7221.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "a66e7c4ae0"
+      ]
     },
     {
       "id": 1926,
@@ -64713,7 +64715,7 @@
     {
       "id": 7221,
       "title": "A panic inside parallel.rs:1213 and search_in.rs:113 leaves cancel-watching on: they switch watching on and off around a call without catching a panic; route them through watching_at, as SW-1922 fixed for the single-file check",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64722,7 +64724,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Started 18 Dec 13:58, Sonnet, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
