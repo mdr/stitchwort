@@ -1,6 +1,6 @@
 //! Declarations: what each root kind lowers to.
 
-use crate::ast::{Decl, FailedName, Import, ImportItem, Name, NamespaceDecl};
+use crate::ast::{Decl, FailedImport, FailedName, Import, ImportItem, Name, NamespaceDecl};
 use crate::lexer::Tok;
 use crate::parser::{failed_names_in, failed_names_of};
 use crate::tree::{Element, Leaf, Node, NodeKind};
@@ -89,6 +89,26 @@ impl<'f> Lower<'f> {
             span: keyword.span().to(expr.span()),
             name,
             expr,
+        })
+    }
+
+    /// That `root`, a declaration that didn't parse, is an `import`
+    /// (including one with a lexical error after the keyword).
+    pub(super) fn failed_import(&self, root: Node<'f>) -> Option<FailedImport> {
+        let (start, end) = match root.raw_text_range() {
+            Some(raw) => (raw.start, raw.start + "import".len()),
+            None => {
+                let span = root.span()?;
+                (span.start as usize, span.start as usize + "import".len())
+            }
+        };
+        if self.split_failed() || self.text.get(start..end) != Some("import") {
+            return None;
+        }
+        let line = self.text[..start].bytes().filter(|&b| b == b'\n').count() + 1;
+        Some(FailedImport {
+            span: crate::Span::new(self.file, start as u32, end as u32),
+            line: line as u32,
         })
     }
 
