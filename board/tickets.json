@@ -64715,7 +64715,7 @@
     {
       "id": 7221,
       "title": "A panic inside parallel.rs:1213 and search_in.rs:113 leaves cancel-watching on: they switch watching on and off around a call without catching a panic; route them through watching_at, as SW-1922 fixed for the single-file check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64724,7 +64724,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "Started 18 Dec 13:58, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 13:58, Sonnet, est. 20 min.\n\nparallel.rs worker loop already panic-safe (each job in catch_unwind, loop breaks, watch_cancel(false) runs after): left. search_in.rs routed through watching_at; test live_freshness::a_panicking_search_stops_watching_the_cancel_flag (new search_in::panic_hook) failed before, passes after.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
