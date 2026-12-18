@@ -19931,7 +19931,7 @@
     {
       "id": 3981,
       "title": "[Sonnet] fmt bug in both formatters: a block as the body of a forall/exists prints text that doesn't read back (stitchwort fmt refuses the file as a formatter bug); failing-first tests (SW-3961, D3677 bug exception)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19941,10 +19941,12 @@
         "state:confirmed"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Block as body of forall/exists prints text that doesn't read back (Rust fmt refuses); needs a concrete input; D3677 bug exception applies. Size S. Evidence: no repro run; probe attempts at block bodies of forall failed on invalid syntax\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `fmt --check repro/probes/SW-3981.sw` Saw: error: formatter bug ... doesn't parse: expected `;` after the value of `let` ... file left unchanged Expected: the formatter's output reads back; no formatter bug Note: A block as the body of forall triggers it.\n\nProbe (SW-3981.sw):\n\n```\ndef P: Prop := ∀ (n: Nat) =>\n  let m := n + 1\n  m > n\n```\n\nStarted 18 Dec 00:08, Sonnet, est. 45 min. Reproduced on main 00:08: stitchwort fmt refuses the ticket's ∀ … => block as a formatter bug.",
+      "body": "Triage (D3799, 2026-11-29): Block as body of forall/exists prints text that doesn't read back (Rust fmt refuses); needs a concrete input; D3677 bug exception applies. Size S. Evidence: no repro run; probe attempts at block bodies of forall failed on invalid syntax\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `fmt --check repro/probes/SW-3981.sw` Saw: error: formatter bug ... doesn't parse: expected `;` after the value of `let` ... file left unchanged Expected: the formatter's output reads back; no formatter bug Note: A block as the body of forall triggers it.\n\nProbe (SW-3981.sw):\n\n```\ndef P: Prop := ∀ (n: Nat) =>\n  let m := n + 1\n  m > n\n```\n\nStarted 18 Dec 00:08, Sonnet, est. 45 min. Reproduced on main 00:08: stitchwort fmt refuses the ticket's ∀ … => block as a formatter bug.\n\nModel result: Sonnet, worked, ~6 min (est. 45). Rust formatter: a block after a quantifier's plain => goes below at 2; a def whose value is such a quantifier stays on the := line like a lambda. tools/fmt: construct outside slice 1's grammar (no quantifier case), still refused, unchanged. No std formatting changes; no input newly refused.",
       "created": "2026-11-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "65bfdb7dd0"
+      ]
     },
     {
       "id": 3982,
