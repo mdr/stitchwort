@@ -64653,7 +64653,7 @@
     {
       "id": 7218,
       "title": "[Sonnet] search_bench: 581 of 894 proof uses with no pattern ('Unfit') are in Std.Parse proofs; check whether they're uses applied to too few arguments (then use_pattern could take the remaining parameters as holes) or bare-variable conclusions; split NoPattern::Unfit into its two causes (SW-4584 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64661,10 +64661,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 12:26, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 12:26, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked, ~16 min (est. 35). Cause: use_pattern forced the conclusion and refused a function type, so 784 fully applied uses whose conclusion unfolds to a function (Parse.ReadsIn, Runs, Declines; 566 in Std.Parse) got no pattern. Now built from the conclusion as written. NoPattern: Partial (102), BareConclusion (8), OutOfBudget (20). Pin 914 → 130. search unchanged. Recall on the 784 new queries only shows in the all-tier bench: Overmind asked to run it on this commit.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "03838601d4"
+      ]
     }
   ]
 }
