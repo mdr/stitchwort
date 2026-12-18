@@ -65298,7 +65298,7 @@
     {
       "id": 7253,
       "title": "[Sonnet] def_call kernel tests (SW-7236 review N1): crates/core/tests/it/def_call.rs uses only quick number literals with symmetric sums, so DefCallArg/DefCallLast/def_call_arg never run; add position-sensitive results with non-quick arguments in each pattern at arities 2, 3, 8; through Loc/Ann wrappers; read-back of a stuck call with mixed icities; nine non-quick arguments; two erasure cases while running",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65306,7 +65306,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.",
+      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.\n\nTests added in def_call.rs (5 new, all fail on a swap of args 0/1 in def_call_arg; pass restored).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65330,7 +65330,7 @@
     {
       "id": 7255,
       "title": "[Sonnet] Row-shortcut tests left from SW-7230's Fable review F4: refusal of a changed bindIn with E-BUILTIN and the stale_pins_fall_back route binding no shortcut; a pure List.map program compared across run, run --reference and run --machine; a core it test of the shortcut without the elaborator",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65338,7 +65338,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.",
+      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.\n\nAdded bindIn refusal + fallback tests (natives.rs) and List.map run/--reference/--machine test (run_reference.rs); (c) skipped: row_shortcut needs the real pins/registry, builtins_mut is pub(crate).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
