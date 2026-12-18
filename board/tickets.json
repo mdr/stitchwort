@@ -64631,7 +64631,7 @@
     {
       "id": 7217,
       "title": "[Sonnet] Overmind RED 16aed449a: scan_tests::no_code_or_message_text_decisions flags SW-3089's module.rs:3413 (decides on d.message.starts_with(\"this needs the prelude's\")); mark the unbound-built-in error structurally (a diagnostic field/kind set where it's made: check.rs:14328, lib.rs:7296, effects.rs:414) and test that instead",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64639,10 +64639,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 11:54, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 11:54, Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, ~15 min (est. 20). Detail::needs_prelude flag on Diagnostic (with_needs_prelude/is_needs_prelude), set by check.rs missing_builtin and lib.rs builtin_ctor; module.rs tests the flag. Partial's message in effects.rs left unmarked (the old starts_with never matched it). Snapshot bound 248 → 256 done separately (7f05ebf91b).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "4c0c47a8c3"
+      ]
     }
   ]
 }
