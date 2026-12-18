@@ -48,7 +48,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 
-- **Status:** in review (kernel evaluator, `crates/core/src/value.rs`,
+- **Status:** merged 18 Dec 2026, after a Fable review (docs/reviews/SW-7254-kernel-review.md) (kernel evaluator, `crates/core/src/value.rs`,
   `def_call_args`, `rest_ready`, `Frame::DefCallLast`).
 - **Problem** (SW-7236 review, N2). While a program runs, a non-quick
   argument whose later arguments are all erased (`get xs (f i) proof`,
@@ -61,7 +61,8 @@ in [../proposals/README.md](../proposals/README.md).
   (quick, so no steps, and the same values the environment gives later),
   and the argument's value replaces the placeholder. Trailing quick
   arguments now release the environment too (the nested applications'
-  `AppArg` held it).
+  `AppArg` held it), unless one of them is a lambda, whose closure keeps
+  it alive through the spine.
 - **Measured.** A probe (`step big n = pick (total big 0) (total (build n
   []) 0) (List Nat)`, `big` 300,000 elements, `pick`'s last parameter a
   type; `stitchwort run --reference`, cached, peak memory footprint from
