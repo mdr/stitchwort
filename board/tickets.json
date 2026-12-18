@@ -1,5 +1,5 @@
 {
-  "next": 7245,
+  "next": 7247,
   "tickets": [
     {
       "id": 47,
@@ -65132,7 +65132,7 @@
     {
       "id": 7244,
       "title": "[Opus] [paper] D4109: design note for compiling {Partial} recursion as ordinary recursion that still counts steps and stops (rethink §5.3; 4.1x measured on the plain expressions probe); shared middle so both runners agree; confirm on one real partial program first; then 1-2 build lanes",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65140,7 +65140,41 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From D4109 (Matt, 18 Dec 18:45): yes; the step at which a runaway program is stopped may change.\n\nPaper lane started 18 Dec 18:46, Opus, est. 45 min.",
+      "body": "From D4109 (Matt, 18 Dec 18:45): yes; the step at which a runaway program is stopped may change.\n\nPaper lane started 18 Dec 18:46, Opus, est. 45 min.\n\nOpus paper ~12 min (est. 45). docs/proposals/partial-as-recursion.md. No real program has a hot partial loop (roguelike play is per key); Collatz example native: Partial 270.0 G vs fuel 6.76 G (40x; ~7,560 vs ~190 instructions a call); machine 3.9x; expressions probe 4.1x. Design: pure_partial flag in def_shape, direct twins after optimize with %tick per call, same tick counts, only the step budget point moves. Stage 1 SW-7245 (Opus ~2 h) waits for D4112 (deep non-tail partial recursion may now hit the depth limit). Also SW-7246.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "c58f386f47"
+      ]
+    },
+    {
+      "id": 7245,
+      "title": "[Opus] D4109 stage 1 (docs/proposals/partial-as-recursion.md): direct.rs pass giving pure-Partial definitions a direct twin with %tick() per partial call, tick primitive on machine and native, runtime-only Delay node, tests (native leg in tick_counts.rs, runaway depth/tick limit, unread partial call, deep finishing recursion). Predict Collatz native 270 G → ≤13.5 G, expressions probe 28.2 G → ≤9.5 G; stop if Collatz > 141 G or expressions > 18.9 G. Waits for D4112.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7246,
+      "title": "tick_counts.rs compares only the machine against the reference evaluator, not native code: add a native leg (gap independent of SW-7244); and add the Collatz Partial/fuel pair (docs/reviews/SW-7244-probes) to bench/compare as a twin pair",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
