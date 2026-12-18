@@ -1153,7 +1153,7 @@ impl Session {
         }
     }
 
-    fn result(
+    pub(crate) fn result(
         &self,
         hit: &Hit,
         pattern: bool,
@@ -1204,7 +1204,7 @@ impl Session {
 /// The docs of the files results are in, each read once from the text the
 /// session checked.
 #[derive(Default)]
-struct DocCache(HashMap<FileId, BTreeMap<u32, stitchwort_syntax::docs::Doc>>);
+pub(crate) struct DocCache(HashMap<FileId, BTreeMap<u32, stitchwort_syntax::docs::Doc>>);
 
 impl DocCache {
     /// The summary of the doc of the declaration whose name starts at `span`.

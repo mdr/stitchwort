@@ -38,6 +38,7 @@ pub mod rewind;
 pub mod run;
 pub mod search;
 pub mod search_at;
+pub mod search_duplicates;
 pub mod search_in;
 pub mod std_terms;
 pub mod tactic_hover;
