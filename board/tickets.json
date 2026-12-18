@@ -63989,7 +63989,7 @@
     {
       "id": 7185,
       "title": "[Sonnet] Complete D1140 (a) for dot-form operands of =: effects::passed_operand (effects.rs ~4069, via comp_value) only recognises a plain name (applied), so x.inner = y.inner on Effect.Comp fields runs both sides while Holder.inner x = … compares computations. Judge the operand by its type (fields, field chains, dot calls returning a computation, annotations). Repro: x.inner = Effect.Comp.Done 3 refused, Holder.inner x = Effect.Comp.Done 3 checks. Then drop SW-7178's T.ext skip for computation fields (derive_ext.rs has_comp_field). docs/reviews/SW-7183-equality-of-computations.md",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63997,7 +63997,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 18 Dec 02:48, Sonnet, est. 35 min. Completes D1140 (a) (orchestrator's call: bug fix of an existing decision).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
