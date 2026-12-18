@@ -64823,7 +64823,7 @@
     {
       "id": 7226,
       "title": "Long literal disjunctions probably make proof terms quadratic in their length: each nested Decidable.or's implicit {p} {q} carries the rest of the proposition written out (SW-6572 found it for list membership, fixed there by trying List.decMem first); measure for a long ∨ goal by auto, then consider sharing or eliding those arguments",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64831,7 +64831,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 18 Dec 17:13, Sonnet, est. 40 min; measure first.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
