@@ -46,6 +46,60 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7268: the machine's register stack grows by powers of two; SW-7257's peak-heap rise was its doubling, not liveness
+
+- **Status:** in review (`crates/rt/src/machine.rs`, `grow_regs`).
+- **Problem** (SW-7266). After SW-7257's bind reassociation the machine's
+  peak heap rose on `run-machine-aoc-2021-15-part1` (8.3 → 9.5 MB) and
+  `run-machine-aoc-2024-09` (18.3 → 20.7 MB), only when `main`'s own
+  `bind (bind (IO.readAll ()) λ) k` was reassociated.
+- **Cause, measured.** Nothing stays alive longer. The registers left in
+  `main`'s continuation frame while the parser's `translate` runs (it is
+  no longer in tail position) are only the input text (10 kB). What moved
+  is the register stack, a `Vec<Value>` (24 bytes a register) that only
+  grows: a frame's window is added with `resize`, so its capacity was the
+  first window's size times a power of two, and the reassociation took
+  `main`'s window from 22 to 14 registers. Both days reach their deepest
+  point in a non-tail recursion over the input (2021-15:
+  `Std.Numbering.entries`, about 10,000 frames of 12 registers): 2021-15's
+  final capacity was 180,224 registers (22 * 2^13) before SW-7257 and
+  229,376 (14 * 2^14) after, 2024-09 needs 131,075 and got 180,224 then
+  229,376. 2021-15's rise is exactly that: (229,376 − 180,224) × 24 bytes
+  = 1.18 MB; the "120 bytes per input character" was a coincidence of
+  depth. 2024-09's 2.4 MB isn't accounted for register by register (the
+  peak there comes before its deepest point), but the fix, which changes
+  only the register stack, removes it. Found with
+  temporary counters (the frame's live registers when `translate` starts,
+  the register capacity at the end, a histogram of frames by body every
+  2,048 frames deep), not kept.
+- **Change.** The register stack's capacity is a power of two (the next
+  one up whenever a frame's window doesn't fit), so its size depends only
+  on the most registers the run needs at once, not on `main`'s frame.
+  `Vec`'s own doubling on a push keeps it a power of two. The IR, results,
+  allocations and instruction counts are unchanged (D3447); native code
+  has no register stack, so it is unchanged too.
+- **Measured** (`stitchwort-bench --no-time`, `STITCHWORT_JOBS=1`,
+  deterministic counts):
+
+  | row | green (19485ac10d) | head (SW-7257) | this |
+  |---|---:|---:|---:|
+  | 2021-15 peak | 8,259,195 B | 9.5 MB | 7,125,976 B (−13.7%) |
+  | 2021-15 allocations | 1,072,443 | 1,039,573 | 1,039,572 |
+  | 2024-09 peak | 18,317,045 B | 20.7 MB | 18,382,589 B (+0.36%) |
+  | 2024-09 allocations | 1,955,792 | 1,839,847 | 1,839,847 |
+  | 2024-09 machine instructions | 24,203,585 | 24,083,561 | 24,083,561 |
+
+  2024-09 ends 64 kB over green: at its peak the powers of two round up a
+  little more than 22 * 2^k did; its deepest point (131,075 registers, 3
+  over 2^17) now takes 262,144 registers, but after the heap's peak. The
+  five SW-7236 rows (text-split-join, text-literal-walk, text-nat-to-text,
+  run-prints, run-proof-fields; the reference evaluator) are unchanged.
+- **Not done.** Other machine rows' peaks may move either way by up to
+  the rounding (a power of two against the old window-times-power-of-two):
+  the verifier's baseline run shows them. A register stack that grew more
+  finely (1.5x, or in chunks) would round less, but `Vec`'s doubling on a
+  push would undo a non-power-of-two series.
+
 ### SW-7266: SW-7257's bind reassociation raises two machine peak heaps by 13-15% (found, not fixed)
 
 - **Status:** investigated 18 Dec 2026; no source change.
