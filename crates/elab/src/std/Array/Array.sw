@@ -208,6 +208,33 @@ def Array.withIndex (array: Array a): List (Nat, a) := List.withIndex array.toLi
 --| The sum of the elements.
 def Array.sum (array: Array Nat): Nat := List.sum array.toList
 
+--| The elements satisfying `p`, in order: `[1, 2, 3, 4].toArray.filter (x => x > 2)` is `[3, 4]`.
+--| `p` may perform abilities, which run in element order.
+def Array.filter (array: Array a) (p: a → {e} Bool): {e} Array a := { toList = List.filter array.toList p }
+
+--| The first element satisfying `p`, if any. `p` may perform abilities; it stops being
+--| called once an element satisfies it.
+def Array.find (array: Array a) (p: a → {e} Bool): {e} Option a := List.find array.toList p
+
+--| Right fold: `[x, y].toArray.foldRight initial f` is `f x (f y initial)`. `f` may
+--| perform abilities, which run from the last element to the first.
+def Array.foldRight (array: Array a) (initial: b) (f: a → b → {e} b): {e} b := List.foldRight array.toList initial f
+
+--| The elements in the opposite order: `[1, 2, 3].toArray.reverse` is `[3, 2, 1]`.
+def Array.reverse (array: Array a): Array a := { toList = List.reverse array.toList }
+
+--| Whether some element equals `x`.
+def Array.contains [auto eq: DecEq a] (array: Array a) (x: a): Bool := List.contains array.toList x
+
+--| The first `count` elements (all of them if there are fewer).
+def Array.take (array: Array a) (count: Nat): Array a := { toList = List.take array.toList count }
+
+--| All but the first `count` elements (none if there are fewer).
+def Array.drop (array: Array a) (count: Nat): Array a := { toList = List.drop array.toList count }
+
+--| The elements of `array` followed by those of `other`: `[1].toArray.append [2, 3].toArray` is `[1, 2, 3]`.
+def Array.append (array other: Array a): Array a := { toList = List.append array.toList other.toList }
+
 -- Equality, order and printing
 
 --| Arrays with the same list are the same array.
@@ -391,11 +418,33 @@ theorem Array.foldLeftToList ∀ (array: Array a) (initial: b) (f: b → a → b
     array.foldLeft initial f = List.foldLeft array.toList initial f :=
   byComputing
 
+--| `filter` is the list's.
+theorem Array.toListFilter ∀ (array: Array a) (p: a → Bool): (array.filter p).toList = List.filter array.toList p :=
+  byComputing
+
+--| Reversing keeps the size.
+theorem Array.sizeReverse ∀ (array: Array a): array.reverse.size = array.size := List.lengthReverse array.toList
+
+--| Appending adds the sizes.
+theorem Array.sizeAppend ∀ (array other: Array a): (array.append other).size = array.size + other.size :=
+  List.lengthAppend array.toList other.toList
+
 --| The vector of an array has the array's elements.
 theorem Array.toVecToList ∀ (array: Array a): Vec.toList array.toVec = array.toList := Vec.toListFromList array.toList
 
 --| A small array for the tests below: 3, 1 and 2.
 def Array.example: Array Nat := [3, 1, 2].toArray
+
+test "array: filter, find, reverse, take, drop, append" :=
+  Array.example.filter (x => x > 1) == [3, 2].toArray
+    ∧ Array.example.find (x => x < 3) == Some 1
+    ∧ Array.example.reverse == [2, 1, 3].toArray
+    ∧ Array.example.take 2 == [3, 1].toArray
+    ∧ Array.example.drop 2 == [2].toArray
+    ∧ Array.example.append Array.example == [3, 1, 2, 3, 1, 2].toArray
+    ∧ Array.example.contains 2
+    ∧ ¬(Array.example.contains 5)
+    ∧ Array.example.foldRight 0 (x acc => acc * 10 + x) == 213
 
 test "array: get" := Array.example.get 1 == Some 1 ∧ Array.example.get 3 == None
 test "array: getOr" := Array.example.getOr 0 9 == 3 ∧ Array.example.getOr 5 9 == 9

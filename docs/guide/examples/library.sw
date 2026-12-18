@@ -119,6 +119,8 @@ test "numbers" := "42".toNat == Some 42 ∧ "-7".toInt == Some (-7)
 test "toNat does not trim" := " 42 ".toNat == None ∧ " 42 ".trim.toNat == Some 42
 test "trim and slices" := "  tea ".trim == "tea" ∧ "teapot".take 3 == "tea"
 test "prefixes" := "L68".stripPrefix "L" == Some "68"
+test "replace, reverse and filter" :=
+  "a-b-c".replace "-" "+" == "a+b+c" ∧ "abc".reverse == "cba" ∧ "a1b2".filter .isAsciiDigit == "12"
 test "length counts characters" := "héllo".length == 5
 test "by position" := "teapot".get 3 == Some 'p' ∧ "teapot".slice 3 6 == "pot" ∧ "teapot".getOr 9 '.' == '.'
 test "concat" := Text.concat ["tea", "", "pot"] == "teapot"
@@ -238,6 +240,10 @@ test "getOr gives a fallback" := (tally [3]).getOr 12 0 == 0
 test "set out of range changes nothing" := ([5, 6].toArray).set 2 9 == [5, 6].toArray
 
 test "getLt needs no Option when the index is in range" := ([7, 8, 9].toArray).getLt 1 == 8
+test "filter, take and append" :=
+  ([1, 2, 3, 4].toArray).filter (n => n > 2) == [3, 4].toArray
+    ∧ ([1, 2, 3].toArray).take 2 == [1, 2].toArray
+    ∧ ([1].toArray).append [2].toArray == [1, 2].toArray
 -- end array
 
 -- begin array-copy

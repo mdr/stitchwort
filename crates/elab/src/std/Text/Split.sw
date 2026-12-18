@@ -60,6 +60,17 @@ def Text.splitOnChars: (sep: List Char) → (chars: List Char) → NonEmptyList 
 --| doesn't split: the result is `[text]`, as in Lean's `String.splitOn`.
 def Text.splitOn (text sep: Text): NonEmptyList Text := Text.splitOnChars sep.toList text.toList
 
+--| Each occurrence of `pattern` in the text replaced by `replacement`, scanning left to right without
+--| overlaps: `"a-b-c".replace "-" "+"` is `"a+b+c"`, and `"aaa".replace "aa" "b"` is `"ba"`.
+--| An empty pattern replaces nothing: the text is returned unchanged.
+def Text.replace (text pattern replacement: Text): Text := Text.joinWith (Text.splitOn text pattern).toList replacement
+
+test "replace" :=
+  Text.replace "a-b-c" "-" "+" == "a+b+c" ∧ Text.replace "aaa" "aa" "b" == "ba" ∧ Text.replace "abc" "" "x" == "abc"
+test "trim ends" := Text.trimStart "  a " == "a " ∧ Text.trimEnd "  a " == "  a"
+test "reverse map filter" :=
+  Text.reverse "abc" == "cba" ∧ Text.filter "a1b2" Char.isAsciiDigit == "12" ∧ Text.map "ab" (c => 'z') == "zz"
+
 test "split" := Text.split "a,,b" ',' == ["a", "", "b"] ∧ Text.split "" ',' == [""]
 test "splitOn" := Text.splitOn "a, b" ", " == ["a", "b"] ∧ Text.splitOn "" "x" == [""]
 test "splitOn empty separator" := Text.splitOn "abc" "" == ["abc"]
