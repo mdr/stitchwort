@@ -64612,7 +64612,7 @@
     {
       "id": 7216,
       "title": "[DeepSeek] E-UNKNOWN-NAME for a missing Float.Theory.orCase says 'no function `Theory` in `Float`' (blames the namespace, not the last segment, when Float.Theory exists); name the missing member and suggest near names (apps/whereabouts after SW-7206)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64620,7 +64620,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 11:41, DeepSeek, est. 25 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
