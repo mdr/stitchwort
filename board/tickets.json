@@ -64580,8 +64580,8 @@
     },
     {
       "id": 7214,
-      "title": "[Sonnet] A whole readsThen step written as _ can't be solved and the errors don't say so: first step _ → E-UNSOLVED 'can't work out an implicit argument'; every step _ → E-REWRITE-RULE 'this has type _, which isn't an equation' at rewrite made after a 250,000,000-step note; say the step's parser is unknown and to write it (SW-1316 finding; probe in its scratch)",
-      "status": "doing",
+      "title": "[Opus] A whole readsThen step written as _ can't be solved and the errors don't say so (E-UNSOLVED without origin; all-_ runs 250M steps to E-REWRITE-RULE); Sonnet stuck finding where the step's metas are made (SW-1316 finding)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -64589,7 +64589,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 11:10, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 11:10, Sonnet, est. 35 min.\n\nSonnet lane 18 Dec (~45 min, stopped stuck, no change; notes in 3c71b8a5b4's board note): the _ step's unknowns (m=7, m=9) reach the E-UNSOLVED report with origin=None; tried explicit_arg_checked/hole_of, written_result_with, pipes, hole_against; note_origin skips Loc-wrapped args (stripping Loc would change every _ argument's message). Next: trace where Parse.readsThen _ (…) creates its metas (debug print + backtrace). Probes U3/U4 in scratch SW-1316/p. Model result: Sonnet, failed (stuck), 45 min (est. 35). Rerun on Opus.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
