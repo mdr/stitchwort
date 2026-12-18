@@ -6658,7 +6658,7 @@
     {
       "id": 1974,
       "title": "[Sonnet] Error kinds stage 3: set the other kinds where errors are made; the ~40 deciding sites read them (includes a one-line read in kernel check.rs:372: review that line by line)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6668,7 +6668,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. After SW-1972. Absorbs elab-checking F5, elab-rest F21, tactics F8. 60 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 3 Size M. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:03, Opus (touches a kernel read), est. 40 min. Also takes SW-1972's findings: Diagnostic::resource(limit,msg), a kind on every E-RESOURCE maker, delete ResourceError::is_size_message.",
+      "body": "From docs/proposals/error-kinds.md. After SW-1972. Absorbs elab-checking F5, elab-rest F21, tactics F8. 60 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 3 Size M. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:03, Opus (touches a kernel read), est. 40 min. Also takes SW-1972's findings: Diagnostic::resource(limit,msg), a kind on every E-RESOURCE maker, delete ResourceError::is_size_message.\n\n18 Dec 03:15: kind constructors added (Diagnostic::resource/cannot_infer/ability/partial/not_a_constructor/auto_none/instance_none/unknown_name/rewrite_premise/rewrite_budget); all makers of the eight kinds set them; section 2.1 readers plus the same-code path readers switched to kind; kernel check.rs: 3 makers .with_kind + infer_eq reads kind. is_size_message deleted. Builds clean; tests running.\n\n03:28: committed f685e5bd4f. Tests: elaboration filter 30/30, elab undo/module/numbers 18/18 (numbers::tests::long_chain_note_is_added_once fixture now Diagnostic::resource: stage 1 had broken it), resources 33/33, examples accepted/rejected/soundness 3/3 (no snapshot change), core+syntax 4/4. To review.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
