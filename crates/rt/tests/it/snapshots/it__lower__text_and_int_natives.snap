@@ -137,13 +137,13 @@ fn Main.signed.%match1(v0) {2 slots} =
     None => int(0)
     Some(value: v1) => %IntAdd(%IntMul(v1, int(-3)), int(7))
   }
-fn Main.main(v0) {3 slots} =
+fn Main.main(v0) {4 slots} =
   let v1 = %TextSplit("12,-5,x", MkChar(44))
-  %EffectBind(%EffectBind({
+  %EffectBind({
     let v2 = Std.List.map[empty][0](v1)
-    Done(%TextJoin(v2, MkChar(32)))
-  }, λ3(v0) {1 slots} =>
-    Call(L(%print(v0)), done-k)), λ7(v0) {2 slots} =>
+    let v3 = %TextJoin(v2, MkChar(32))
+    Call(L(%print(v3)), done-k)
+  }, λ7(v0) {2 slots} =>
     let v1 = {
       if {
         let v1 = %TextLength("abc")
@@ -197,14 +197,14 @@ fn Std.List.map[empty][0][cells](v0, v1, v2) {9 slots} =
       let v8 = %HoleFill(v1, v2, v7)
       Std.List.map[empty][0][cells](v4, v7, 1)
   }
-entry {2 slots} =
+entry {3 slots} =
   %Effect.lift({
     let v0 = %TextSplit("12,-5,x", MkChar(44))
-    %EffectBind(%EffectBind({
+    %EffectBind({
       let v1 = Std.List.map[empty][0](v0)
-      Done(%TextJoin(v1, MkChar(32)))
-    }, λ3(v0) {1 slots} =>
-      Call(L(%print(v0)), done-k)), λ7(v0) {2 slots} =>
+      let v2 = %TextJoin(v1, MkChar(32))
+      Call(L(%print(v2)), done-k)
+    }, λ7(v0) {2 slots} =>
       let v1 = {
         if {
           let v1 = %TextLength("abc")

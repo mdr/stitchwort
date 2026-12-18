@@ -47,6 +47,11 @@
 //!   fields more than once (a record update) matches it once, before it
 //!   starts, so a record nothing else holds gives up its fields unshared
 //!   and its cell can be reused ([`Simp::take_apart`]).
+//! - **The monad laws for `bind`**: `bind (Done v) k` is `k v`, `bind c
+//!   Done` is `c`, and a bind of a bind is reassociated to the right, so
+//!   that a continuation ending in `Done` meets the next one and is
+//!   applied, with no `Bind` node or pending continuation at run time
+//!   ([`Simp::bind`]).
 //!
 //! Everything here is pure and total (a partial computation is a value until
 //! the runner runs it), so a binding nothing reads is dropped and work may
@@ -60,6 +65,7 @@ use num_bigint::BigUint;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::native::Native;
 
+use crate::effect::EffectOp;
 use crate::ir::{
     Arm, Body, Expr, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit, MatchKind, PrimOp,
     Program, Slot, TypeId,
@@ -83,6 +89,9 @@ const KNOWN_PUSH_SIZE: usize = 96;
 const FUEL: u32 = 200;
 /// How deeply inlined code may inline in turn.
 const DEPTH: u32 = 12;
+/// The most leaves a computation may have for a bind of it to go into
+/// them, each with its own copy of the continuation's call.
+const BIND_LEAVES: usize = 8;
 /// The largest function copied for known arguments.
 const COPY_SIZE: usize = 200;
 /// How many copies may be made of one function (counting copies of its
@@ -106,6 +115,9 @@ pub(crate) const MAX_NESTING: usize = 1000;
 #[derive(Clone, Copy, Debug)]
 pub struct Types {
     pub bool_: Option<TypeId>,
+    /// `Effect.Comp`, whose `Done` the rules for `bind` take apart; `None`
+    /// if the program builds no computation.
+    pub comp: Option<TypeId>,
 }
 
 /// Simplifies every body of `p`.
@@ -138,6 +150,8 @@ pub fn optimize(p: &mut Program, types: Types) {
         types,
         true_: p.shapes.true_,
         false_: p.shapes.false_,
+        done: p.shapes.done,
+        reassociated: HashMap::default(),
         lambdas: std::mem::take(&mut p.lambdas),
         specialised: HashMap::default(),
         ctor_arity: p
@@ -194,6 +208,12 @@ struct Cx {
     types: Types,
     true_: u32,
     false_: u32,
+    /// `Done`'s tag in [`Types::comp`].
+    done: u32,
+    /// The continuations made by reassociating binds ([`Simp::bind`]), by
+    /// the inner continuation's lambda and the outer one's (`None` when the
+    /// outer one is captured as a value).
+    reassociated: HashMap<(u32, Option<u32>), LambdaId>,
     lambdas: Vec<Lambda>,
     /// Lambdas made by substituting constants for captures, by the lambda
     /// and the constants.
@@ -827,6 +847,18 @@ fn branching(e: &Expr) -> bool {
     }
 }
 
+/// Whether `f` holds of one of `e`'s leaves.
+fn some_leaf(e: &Expr, f: &mut dyn FnMut(&Expr) -> bool) -> bool {
+    match e {
+        Expr::If(_, t, e) => some_leaf(t, f) || some_leaf(e, f),
+        Expr::Match(_, _, arms) => arms.iter().any(|a| some_leaf(&a.body, f)),
+        Expr::NumSwitch(_, arms, d) => arms.iter().any(|(_, b)| some_leaf(b, f)) || some_leaf(d, f),
+        Expr::Let(_, _, b) => some_leaf(b, f),
+        Expr::Unreachable => false,
+        leaf => f(leaf),
+    }
+}
+
 /// How many leaves `e` has (unreachable ones don't count).
 fn leaves(e: &Expr) -> usize {
     match e {
@@ -1408,7 +1440,7 @@ impl Simp<'_> {
             }
             Expr::Prim(op, args) => {
                 let args = self.all(args);
-                self.fold(prim(op, args))
+                self.native(op, args)
             }
             Expr::PartialApp(g, args) => Expr::PartialApp(g, self.all(args)),
             Expr::Ctor(t, c, args) => Expr::Ctor(t, c, self.all(args)),
@@ -2430,6 +2462,170 @@ impl Simp<'_> {
         }
     }
 
+    /// Native `op` of `args`, both simplified already.
+    fn native(&mut self, op: PrimOp, mut args: Vec<Expr>) -> Expr {
+        if op == PrimOp::Effect(EffectOp::Bind) && args.len() == 2 {
+            let k = args.pop().expect("two arguments");
+            let c = args.pop().expect("two arguments");
+            return self.bind(c, k);
+        }
+        self.fold(prim(op, args))
+    }
+
+    /// `v` if `e` is known to be the computation `Done v`.
+    fn done_value(&self, e: &Expr) -> Option<Expr> {
+        let comp = self.cx.types.comp?;
+        let done = |t: TypeId, c: u32, fields: &[Expr]| match fields {
+            [v] if t == comp && c == self.cx.done => Some(v.clone()),
+            _ => None,
+        };
+        match e {
+            Expr::Ctor(t, c, fields) => done(*t, *c, fields),
+            Expr::Local(s) => match self.env.get(s) {
+                Some(Known::Ctor(t, c, fields)) => done(*t, *c, fields),
+                _ => None,
+            },
+            // A constant `Done` (a match arm's `Done ()`, made a global by
+            // lowering) is closed, so its field means the same here.
+            Expr::Global(g) => match self.cx.consts[g.0 as usize].as_deref() {
+                Some(Expr::Ctor(t, c, fields)) => done(*t, *c, fields),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The lambda and captures of a closure `e` is known to be, when it
+    /// takes one argument (a continuation) and isn't a handler's dispatch.
+    fn continuation(&self, e: &Expr) -> Option<(LambdaId, Vec<Expr>)> {
+        let (l, caps) = match e {
+            Expr::Closure(l, caps) => (*l, caps.clone()),
+            Expr::Local(s) => match self.env.get(s) {
+                Some(Known::Fun(Expr::Closure(l, caps))) => (*l, caps.clone()),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let lambda = &self.cx.lambdas[l.0 as usize];
+        (lambda.params == 1 && !lambda.dispatch).then_some((l, caps))
+    }
+
+    /// `bind c k`, both simplified already, by the monad laws, which the
+    /// effect runtime's `bind` keeps (`crate::effect`): it calls `k x`
+    /// when `c` is `Done x`, and otherwise builds a node whose
+    /// continuations the run loop applies in order, so nothing but the
+    /// order of the continuations is observable.
+    ///
+    /// - `bind (Done v) k` is `k v`, a beta reduction when `k` is a
+    ///   closure literal.
+    /// - `bind c (y => Done y)` is `c`.
+    /// - `bind (bind c (x => e)) k` is `bind c (x => bind e k)`, a new
+    ///   continuation capturing the inner one's captures and then `k`'s
+    ///   (or `k` itself), so `x` can't capture anything `k` reads. Where
+    ///   `e` ends in `Done`, the first law then removes its bind: one
+    ///   node and one continuation fewer at run time.
+    /// - A bind of a branching computation goes into its branches when one
+    ///   of them is a `Done`, `k` bound to a variable first.
+    ///
+    /// A `Done` of a trivial value or a closure bound by a `let` is seen
+    /// through ([`Known`]). A `let` of any other computation is left alone:
+    /// taking it in place of a variable read once would only matter where
+    /// that variable is a bind's first operand, and where lowering makes
+    /// one (a row-generic function's `bindIn`) it's read in every arm of
+    /// the match on the row, which stays a run-time value.
+    fn bind(&mut self, c: Expr, k: Expr) -> Expr {
+        if matches!(k, Expr::DoneK) {
+            return c;
+        }
+        if let Some(v) = self.done_value(&c) {
+            return self.apply(k, vec![v]);
+        }
+        if let Expr::Prim(PrimOp::Effect(EffectOp::Bind), inner) = &c
+            && let [_, k1] = &inner[..]
+            && let Some((l1, caps1)) = self.continuation(k1)
+            && self.fuel > 0
+            && let Some(k1) = self.reassociated(l1, caps1, &k)
+        {
+            self.fuel -= 1;
+            let Expr::Prim(_, mut inner) = c else {
+                unreachable!("matched above")
+            };
+            inner[1] = k1;
+            return Expr::Prim(PrimOp::Effect(EffectOp::Bind), inner);
+        }
+        if (branching(&c) || matches!(c, Expr::Let(..)))
+            && self.fuel > 0
+            && leaves(&c) <= BIND_LEAVES
+            && some_leaf(&c, &mut |leaf| self.done_value(leaf).is_some())
+        {
+            self.fuel -= 1;
+            if trivial(&k) || leaves(&c) == 1 {
+                return self.map_leaves(c, &mut |s, leaf| s.bind(leaf, k.clone()));
+            }
+            let f = self.fresh();
+            return self.let_with(f, k, move |s| {
+                s.map_leaves(c, &mut |s, leaf| s.bind(leaf, Expr::Local(f)))
+            });
+        }
+        Expr::Prim(PrimOp::Effect(EffectOp::Bind), vec![c, k])
+    }
+
+    /// The continuation `x => bind e k` for `bind (bind c (x => e)) k`,
+    /// `x => e` lambda `l1` with captures `caps1`: a closure of a lambda
+    /// whose body is `l1`'s in a bind, capturing `caps1` and then either
+    /// `k`'s captures (a closure literal of `k`'s lambda is built inside,
+    /// where the first law can apply it) or `k`. `None` once the copy
+    /// budget is spent.
+    fn reassociated(&mut self, l1: LambdaId, caps1: Vec<Expr>, k: &Expr) -> Option<Expr> {
+        let outer = self.continuation(k);
+        let key = (l1.0, outer.as_ref().map(|(l2, _)| l2.0));
+        let first = u32::try_from(caps1.len()).expect("fits");
+        let id = match self.cx.reassociated.get(&key) {
+            Some(id) => *id,
+            None => {
+                let lambda = &self.cx.lambdas[l1.0 as usize];
+                let n = size(&lambda.body.expr);
+                if n > COPY_SIZE || n > self.cx.budget {
+                    return None;
+                }
+                let (inner_k, more) = match &outer {
+                    Some((l2, caps2)) => {
+                        let more = u32::try_from(caps2.len()).expect("fits");
+                        (
+                            Expr::Closure(*l2, (first..first + more).map(Expr::Captured).collect()),
+                            more,
+                        )
+                    }
+                    None => (Expr::Captured(first), 1),
+                };
+                let body = Body {
+                    frame: lambda.body.frame,
+                    expr: Expr::Prim(
+                        PrimOp::Effect(EffectOp::Bind),
+                        vec![lambda.body.expr.clone(), inner_k],
+                    ),
+                };
+                let new = Lambda {
+                    params: 1,
+                    captures: first + more,
+                    body,
+                    dispatch: false,
+                };
+                self.cx.budget -= n;
+                let id = LambdaId(u32::try_from(self.cx.lambdas.len()).expect("fits"));
+                self.cx.lambdas.push(new);
+                self.cx.reassociated.insert(key, id);
+                id
+            }
+        };
+        let mut caps = caps1;
+        match outer {
+            Some((_, caps2)) => caps.extend(caps2),
+            None => caps.push(k.clone()),
+        }
+        Some(self.closure(id, caps))
+    }
+
     /// Global `g` applied to `held` then `args`.
     fn saturate(&mut self, g: GlobalId, mut held: Vec<Expr>, mut args: Vec<Expr>) -> Expr {
         let i = g.0 as usize;
@@ -2445,7 +2641,7 @@ impl Simp<'_> {
         }
         let rest = all.split_off(n);
         let call = match self.cx.natives[i] {
-            Some(op) => self.fold(prim(op, all)),
+            Some(op) => self.native(op, all),
             None => self.call(g, all),
         };
         if rest.is_empty() {
