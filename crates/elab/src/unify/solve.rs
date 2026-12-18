@@ -365,37 +365,45 @@ pub(super) fn accessors_as_projections(g: &Ev, term: &Term) -> Result<Term> {
         let (Term::Def(d), args) = t.spine() else {
             return Ok(None);
         };
-        // An opaque definition never unfolds, nor does a proof (rule F), and
-        // one with a native isn't taken apart by record eta: none is
-        // convertible to the projection.
-        if g.def(*d).opaque() || g.def(*d).proof() || stitchwort_core::value::eta_held(g, *d) {
-            return Ok(None);
-        }
-        let Some(body) = g.def(*d).computing_body() else {
+        let Some((data, field)) = accessor_field(g, *d, args.len()) else {
             return Ok(None);
         };
-        if body.count_lams() != args.len() || args.is_empty() {
-            return Ok(None);
-        }
-        let Term::Case(0, data, branches) = body.peel_lams(args.len()).strip_loc() else {
-            return Ok(None);
-        };
-        let [branch] = &**branches else {
-            return Ok(None);
-        };
-        let Some(Term::Var(field)) = branch.body.as_ref().map(|b| b.strip_loc()) else {
-            return Ok(None);
-        };
-        if !g.data(*data).eta() || *field >= branch.names.len() {
-            return Ok(None);
-        }
         let record = (*args[args.len() - 1]).clone();
-        Ok(Some(Term::Proj(
-            *data,
-            branch.names.len() - 1 - field,
-            Rc::new(record),
-        )))
+        Ok(Some(Term::Proj(data, field, Rc::new(record))))
     })
+}
+
+/// The record type and field that definition `d`, called with `args`
+/// arguments, takes out of its last argument, if it is field-accessor
+/// shaped (see [`accessors_as_projections`]).
+pub(crate) fn accessor_field(
+    g: &Ev,
+    d: DefId,
+    args: usize,
+) -> Option<(stitchwort_core::DataId, usize)> {
+    // An opaque definition never unfolds, nor does a proof (rule F), and
+    // one with a native isn't taken apart by record eta: none is
+    // convertible to the projection.
+    if g.def(d).opaque() || g.def(d).proof() || stitchwort_core::value::eta_held(g, d) {
+        return None;
+    }
+    let body = g.def(d).computing_body()?;
+    if body.count_lams() != args || args == 0 {
+        return None;
+    }
+    let Term::Case(0, data, branches) = body.peel_lams(args).strip_loc() else {
+        return None;
+    };
+    let [branch] = &**branches else {
+        return None;
+    };
+    let Some(Term::Var(field)) = branch.body.as_ref().map(|b| b.strip_loc()) else {
+        return None;
+    };
+    if !g.data(*data).eta() || *field >= branch.names.len() {
+        return None;
+    }
+    Some((*data, branch.names.len() - 1 - field))
 }
 
 /// [`unify_solving_arguments`], except that an unknown applied to variables

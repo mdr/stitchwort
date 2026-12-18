@@ -977,9 +977,10 @@ impl Session {
         warnings: &mut Vec<String>,
     ) -> Result<Found, Diagnostic> {
         let expr = self.parse_pattern("<pattern>", reading)?;
+        let patterns = self.with_iff_split(patterns);
         let open = match open_results(&expr) {
             Some(open) if !has_row(&expr) && !patterns.iter().any(Pattern::opens_rows) => open,
-            _ => return Ok(self.elab.search(&patterns, candidates, opts, keep)),
+            _ => return Ok(self.search_written(&patterns, candidates, opts, keep, warnings)),
         };
         let first = self
             .elab
@@ -1007,7 +1008,74 @@ impl Session {
             }
         }
         let (patterns, _) = self.search_patterns(reading, named)?;
-        Ok(self.elab.search(&patterns, candidates, opts, keep))
+        let patterns = self.with_iff_split(patterns);
+        Ok(self.search_written(&patterns, candidates, opts, keep, warnings))
+    }
+
+    /// `patterns`, and each with its `↔` premises read as two implications
+    /// ([`stitchwort_elab::Elaborator::iff_premises_split`]), searched
+    /// alongside them.
+    fn with_iff_split(&self, mut patterns: Vec<Pattern>) -> Vec<Pattern> {
+        let split: Vec<Pattern> = (patterns.iter())
+            .filter_map(|p| self.elab.iff_premises_split(p))
+            .collect();
+        patterns.extend(split);
+        patterns
+    }
+
+    /// The filtered pass; if it finds nothing, the same statement written
+    /// other ways ([`stitchwort_elab::Elaborator::search_alternatives`]: a
+    /// conjunction's sides, an equation the other way round), filtered,
+    /// before the relaxed pass, whose matches are weaker (SW-2186).
+    fn search_written(
+        &self,
+        patterns: &[Pattern],
+        candidates: &[Candidate],
+        opts: &Opts,
+        keep: &dyn Fn(&Candidate) -> bool,
+        warnings: &mut Vec<String>,
+    ) -> Found {
+        let first =
+            (self.elab).search_passes(patterns, candidates, opts, keep, false, Rows::Written);
+        if !(first.hits.is_empty() && first.tier == SearchTier::Filtered) {
+            return first;
+        }
+        let mut stats = first.stats;
+        let alternatives: Vec<Pattern> = (patterns.iter())
+            .flat_map(|p| self.elab.search_alternatives(p))
+            .collect();
+        if !alternatives.is_empty() {
+            let found = (self.elab).search_passes(
+                &alternatives,
+                candidates,
+                opts,
+                keep,
+                false,
+                Rows::Written,
+            );
+            if !found.hits.is_empty() {
+                warnings.push(
+                    "nothing matched the pattern as written, so the same statement was \
+                     searched written other ways: each side of a conjunction on its own (a \
+                     lemma for each side proves it), and an equation the other way round \
+                     (`Eq.flipped` turns it)"
+                        .to_string(),
+                );
+                return Found {
+                    stats: found.stats.after(stats),
+                    ..found
+                };
+            }
+            stats = found.stats.after(stats);
+        }
+        // The relaxed pass compares every candidate, so the other ways of
+        // writing it are compared there too.
+        let all: Vec<Pattern> = patterns.iter().cloned().chain(alternatives).collect();
+        let relaxed = self.elab.search_relaxed(&all, candidates, opts, keep);
+        Found {
+            stats: relaxed.stats.after(stats),
+            ..relaxed
+        }
     }
 
     /// Elaborates a pattern, a lowercase name that means nothing in scope

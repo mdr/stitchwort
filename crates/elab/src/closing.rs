@@ -315,6 +315,7 @@ impl Elaborator {
                 head: head_key(&quoted),
                 constants: constants(&quoted),
                 written: written.map(constants),
+                computed: None,
                 data: data_types(&quoted),
                 ctors: crate::search::ctors(&quoted),
                 size: size(&quoted),
@@ -328,6 +329,7 @@ impl Elaborator {
                 rows: Vec::new(),
                 opened_params: Default::default(),
                 written_arrows: Default::default(),
+                whole_only: false,
             };
             // The target as a call, before its definition unfolds: a lemma
             // about `Distinct (xs ++ ys)` says nothing a goal already
@@ -436,6 +438,7 @@ impl Elaborator {
                     value: Value::Eq(ty, b, a),
                     constants: goal.pattern.constants.clone(),
                     written: goal.pattern.written.clone(),
+                    computed: goal.pattern.computed.clone(),
                     data: goal.pattern.data.clone(),
                     ctors: goal.pattern.ctors.clone(),
                     head: goal.pattern.head,
@@ -449,6 +452,7 @@ impl Elaborator {
                     rows: Vec::new(),
                     opened_params: Default::default(),
                     written_arrows: Default::default(),
+                    whole_only: false,
                 };
                 (pattern, sym)
             }),
@@ -813,6 +817,7 @@ impl Elaborator {
             head: head_key(call),
             constants: constants(call),
             written: None,
+            computed: None,
             data: data_types(call),
             ctors: crate::search::ctors(call),
             size: size(call),
@@ -828,6 +833,7 @@ impl Elaborator {
             rows: Vec::new(),
             opened_params: Default::default(),
             written_arrows: Default::default(),
+            whole_only: false,
         })
     }
 
