@@ -421,6 +421,9 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     if let Some(proof) = lex_less(cx, &goal, depth)? {
         return Ok(proof);
     }
+    if let Some(decision) = decide_listed_membership(cx, &written, depth)? {
+        return from_yes(cx, &written, decision);
+    }
     let decision = decide(cx, &goal, depth)?;
     let shown = cx.show(&goal);
     match verdict(cx, &decision)? {
@@ -938,6 +941,41 @@ fn decision_as_written(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Optio
     let decidable = decidable(cx)?;
     let procedures = decision_procedures(cx, decidable)?;
     Ok(settled_as_written(cx, prop, depth, &procedures, None)?.0)
+}
+
+/// A decision of a membership `List.Mem x xs` written as such, by
+/// `List.decMem` (a test, `xs.contains x`, run to `True`), for [`prove`]:
+/// the proof is one call, whatever the list's length. Computed, the
+/// membership is the disjunction `y1 = x ∨ y2 = x ∨ …`, whose decision
+/// (`Decidable.or` nested once per item) carries, in each level's implicit
+/// arguments, the whole rest of the disjunction, so it grows with the
+/// square of the list (SW-6572). `None` for any other goal, for a
+/// membership `List.decMem` doesn't decide as true (a false one, or one with
+/// an unknown in it: the search goes on as for any goal, and a false one is
+/// reported from the disjunction, `not_in_list`).
+fn decide_listed_membership(cx: &mut Ctx, written: &Value, depth: usize) -> Result<Option<Term>> {
+    let Value::Call(id, ..) = written else {
+        return Ok(None);
+    };
+    if depth > MAX_DEPTH || !cx.g().machine.glue.get() {
+        return Ok(None);
+    }
+    let named = |name: &str| match cx.e.named(name) {
+        Some((Global::Def(id), _)) => Some(*id),
+        _ => None,
+    };
+    if named("Std.List.Mem") != Some(*id) {
+        return Ok(None);
+    }
+    let Some(dec_mem) = named("Std.List.decMem") else {
+        return Ok(None);
+    };
+    let decidable = decidable(cx)?;
+    if !decision_procedures(cx, decidable)?.contains(&dec_mem) {
+        return Ok(None);
+    }
+    let holds = |holds: Option<bool>| holds == Some(true);
+    Ok(settled_as_written(cx, written, depth, &[dec_mem], Some(&holds))?.0)
 }
 
 /// Lemmas that `auto` may apply to facts in scope, with the number of

@@ -23,11 +23,13 @@ fn membership_work(session: &mut Session, length: usize) -> u64 {
 }
 
 /// The long list's work is compared with the short list's: loading the
-/// library is paid once, before either is measured. The work is about
-/// quadratic in the list's length (9 elements 26 thousand, 100 elements 897
-/// thousand, 400 elements 11.7 million, 11 December 2026): 100 is 11 times 9,
-/// so a ratio of 34 is as expected, and 123 would be the square. The bar of
-/// 60 catches the cost turning cubic or exponential.
+/// library is paid once, before either is measured. The work is linear in
+/// the list's length plus a fixed part (9 elements 7.9 thousand, 100
+/// elements 66 thousand, 400 elements 256 thousand, 18 December 2026,
+/// SW-6572; it was quadratic before, 9 → 30 thousand, 100 → 938 thousand,
+/// 400 → 11.9 million): a ratio of 8 is as expected, 11 would be the
+/// lengths' own, and the quadratic cost gave 31. The bar of 16 catches it
+/// growing faster than the list.
 #[test]
 fn membership_in_a_long_list_costs_little_more_than_in_a_short_one() {
     let mut session = Session::new();
@@ -37,7 +39,7 @@ fn membership_in_a_long_list_costs_little_more_than_in_a_short_one() {
     let long = membership_work(&mut session, 100);
     eprintln!("work: 9 elements {short}, 100 elements {long}");
     assert!(
-        long < short * 60,
+        long < short * 16,
         "9 elements took {short} work, 100 took {long}"
     );
 }

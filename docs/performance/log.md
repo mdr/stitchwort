@@ -46,6 +46,32 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-6572: `auto` proves a membership in a written list with `List.decMem`, one call; work linear in the list's length (400 items from 11.9 M to 256 k)
+
+`n ∈ [1, …, k]` by `auto` cost about 74·k² on the budget clock (test
+`auto_membership_speed`): 9 items 30 k, 50 → 300 k, 100 → 938 k, 200 → 3.23 M,
+400 → 11.9 M. Profiled first: by phase at 400, the kernel's check of the
+definition was 4.2 M, the decision search 1.9 M (of which unifying each
+`Decidable.or`'s result with the goal 1.3 M), and eval-and-unify of the proof
+1.2 M; `sample` of a 1,500-item run put the time in `unify::solve::rename_in`
+and `Value` clones. Cause: the goal computes to `y1 = x ∨ y2 = x ∨ …`, so
+the search nests `Decidable.or` once per item, and each level's implicit
+arguments `{p} {q}` hold `q`, the whole rest of the disjunction, written out
+as a term: a proof term of size k²/2, which solving, evaluating and the
+kernel each walk. Not inherent: the library's `List.decMem` decides the
+membership as written (`xs.contains x`).
+
+Change (`auto.rs`, `decide_listed_membership`, called from `prove`): a goal
+that is a call of `List.Mem` is first decided by `List.decMem` matched as
+written; if its test computes to `True`, the proof is that, else the search
+goes on as before (a false membership still reports "not in the list" from
+the disjunction). Steps for 9 / 50 / 100 / 200 / 400 items: 7.9 k / 34 k /
+66 k / 129 k / 256 k, about 640·k. `auto_membership_speed`'s bar goes from
+60× to 16× (9 against 100 items: ratio 8; quadratic gave 31). Proof terms of
+memberships proved by `auto` change (hash snapshots of four examples:
+`auto-membership-long-list`, `literal-match-facts`, `ranges-omega`,
+`stepped-range-omega`); no library or project hash moved.
+
 ### SW-2007: `Set.fromList` through `Map.fromList`'s sorted path, and a split-based `Map.range`: measured, not made
 
 Dropped before any change, so nobody retries it unknowingly. Release binary,
