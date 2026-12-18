@@ -18,6 +18,7 @@
 //! the goal unless the kernel accepted it.
 
 use std::cell::Cell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -111,6 +112,24 @@ fn relatedness(name: &str, scope: &Scope) -> u8 {
     } else {
         3
     }
+}
+
+/// Whether `name` is in the namespace of a std data type the goal doesn't
+/// mention (`Std.Float.Theory.atLeastOf` for a goal about `Nat`): 1 if so,
+/// else 0. Such a lemma may close the goal all the same (that one's
+/// statement is about `Nat`), but one about the goal's own types is the
+/// likelier thing to want. `std_types` are the std data types' short names
+/// (`Float`); `goal_words` the identifiers the goal's text uses.
+fn about_other_types(
+    name: &str,
+    std_types: &BTreeSet<String>,
+    goal_words: &BTreeSet<String>,
+) -> u8 {
+    let Some(rest) = name.strip_prefix("Std.") else {
+        return 0;
+    };
+    let head = rest.split('.').next().unwrap_or("");
+    u8::from(std_types.contains(head) && !goal_words.contains(head))
 }
 
 impl Default for AtOptions {
@@ -1367,12 +1386,31 @@ impl Session {
         // then by class.
         // Within a class, the goal's own namespace and std before other
         // namespaces of the project (SW-952).
+        // and within those, lemmas about the goal's own types before ones
+        // about other std types.
+        let std_types: BTreeSet<String> = {
+            let g = session.elab.ev();
+            (g.env.datas().iter())
+                .filter_map(|d| d.path().strip_prefix("Std.").map(str::to_string))
+                .filter(|p| !p.contains('.'))
+                .collect()
+        };
+        let goal_words: BTreeSet<String> = {
+            let texts = std::iter::once(&data.target)
+                .chain(data.facts.iter())
+                .chain(data.hypotheses.iter().map(|h| &h.ty));
+            texts
+                .flat_map(|t| t.split(|c: char| !(c.is_alphanumeric() || c == '_')))
+                .map(str::to_string)
+                .collect()
+        };
         results.sort_by_key(|(s, rank)| {
             (
                 s.class == "applicable",
                 generated.contains_name(&session.elab.ev(), &s.name),
                 class_rank(s.class),
                 relatedness(&s.name, scope),
+                about_other_types(&s.name, &std_types, &goal_words),
                 s.witnesses,
                 s.goals.len(),
                 *rank,

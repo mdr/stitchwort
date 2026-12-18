@@ -846,6 +846,47 @@ fn a_closing_tactic_leads_and_unrelated_lemmas_follow() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Lemmas stated about the goal's own types (`Nat`) come before ones in the
+/// namespace of another std type (`Float.Theory.atLeastOf`, whose statement
+/// is about `Nat` too), within a class (SW-7202).
+#[test]
+fn lemmas_about_the_goals_types_come_before_other_types() {
+    let dir = folder("at-own-types");
+    std::fs::write(dir.join("stitchwort.yaml"), "# for the search --at tests\n").unwrap();
+    let file = dir.join("src/Zoo/Pen/Pen.sw");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &file,
+        "namespace Zoo.Pen\n\
+         import Std (Nat)\n\n\
+         theorem plain (a: Nat) (b: Nat) (h: a ≤ b): a ≤ b := ?\n",
+    )
+    .unwrap();
+    let (code, out, err) = search(
+        &dir,
+        &[
+            "--at",
+            "src/Zoo/Pen/Pen.sw:4",
+            "--lemmas",
+            "--time",
+            AT_TIME,
+        ],
+    );
+    assert_eq!(code, 0, "{out}{err}");
+    let at = |needle: &str| {
+        out.find(needle)
+            .unwrap_or_else(|| panic!("{needle}: {out}"))
+    };
+    let float_closing = at("Std.Float.Theory.atLeastOf");
+    assert!(at("Nat.leqReads a b).backward") < float_closing, "{out}");
+    assert!(at("Nat.leqReads a b).forward") < float_closing, "{out}");
+    assert!(
+        at("Nat.leqTotal b a ?") < at("Std.Float.Theory.leOfLeqFalse"),
+        "{out}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `search --at --lemmas` leaves out closing proofs that only detour through
 /// a closer or a hypothesis that is the goal (SW-7201): not a lemma whose
 /// premise `byComputing` proves beside the hypothesis `h`, nor one that ends
