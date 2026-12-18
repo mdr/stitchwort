@@ -1,5 +1,5 @@
 {
-  "next": 7219,
+  "next": 7221,
   "tickets": [
     {
       "id": 47,
@@ -64673,6 +64673,38 @@
       "commits": [
         "03838601d4"
       ]
+    },
+    {
+      "id": 7219,
+      "title": "E-REWRITE-RULE on a rule whose type isn't worked out yet says 'this has type `_`, which isn't an equation'; say the rule's type isn't known yet (seen with every readsThen step `_`, SW-7214)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7220,
+      "title": "[Opus] Every readsThen step written `_` runs 250M steps (~48 s) comparing the goal with readsThen's type before any `_` is looked at; stop before unfolding when the first argument is an unknown proof deciding ?p (unifier; SW-7214)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low",
+        "sev:minor"
+      ],
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
