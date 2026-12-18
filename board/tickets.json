@@ -63838,7 +63838,7 @@
     {
       "id": 7177,
       "title": "[Sonnet] Nat bridges for NonEmptyList.maximum/minimum (NonEmptyList.maximumNat/minimumNat via SW-2001's Ord.maxNat lemmas); move SW-2001's demo theorem Ord.maxNatArithmeticExample out of std (List/Membership.sw) into an example or test; document the Text natives in Text's API docs (code-review-std S9's last item) (SW-2001 findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63846,7 +63846,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 01:12, Sonnet, est. 25 min.",
+      "body": "Started 18 Dec 01:12, Sonnet, est. 25 min.\n\nDone: NonEmptyList.maximumNat/minimumNat in Lemmas.sw; demo moved to examples/accept/arithmetic-ord-max-nat.sw (+ snapshot); prelude snap = +2 lemmas, -demo; Text/Basics.sw Cost docs, S9 item marked fixed.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
