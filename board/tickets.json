@@ -64854,7 +64854,7 @@
     {
       "id": 7228,
       "title": "stitchwort run --reference panics printing a Float: IO.print \"${Float.ofNat 3 + 0.5}\" gives E-INTERNAL 'entered unreachable code: a Text value' at crates/driver/src/run.rs:1141 (--machine prints 3.5); found by SW-6505's Fable review, repro in docs/reviews/SW-6505-kernel-review.md",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64863,7 +64863,7 @@
         "sev:major"
       ],
       "epic": "floats",
-      "body": "",
+      "body": "Started 18 Dec 16:51, DeepSeek, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
