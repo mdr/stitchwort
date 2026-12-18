@@ -46,6 +46,35 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
+
+- **Status:** in review (kernel evaluator, `crates/core/src/value.rs`,
+  `def_call_args`, `rest_ready`, `Frame::DefCallLast`).
+- **Problem** (SW-7236 review, N2). While a program runs, a non-quick
+  argument whose later arguments are all erased (`get xs (f i) proof`,
+  proofs last) was evaluated under `Frame::DefCallArg`, which holds the
+  call's environment; applied one at a time (`AppErased`, then `AppFun`) it
+  held none. `DefCallLast` covered only the literally last argument.
+- **Change.** When every argument after the one to evaluate is quick, or
+  for an erased parameter while erasing, the frame is `DefCallLast`: the
+  spine gets a placeholder for that argument and the later ones' values
+  (quick, so no steps, and the same values the environment gives later),
+  and the argument's value replaces the placeholder. Trailing quick
+  arguments now release the environment too (the nested applications'
+  `AppArg` held it).
+- **Measured.** A probe (`step big n = pick (total big 0) (total (build n
+  []) 0) (List Nat)`, `big` 300,000 elements, `pick`'s last parameter a
+  type; `stitchwort run --reference`, cached, peak memory footprint from
+  `/usr/bin/time -l`, three runs each): 157-181 MB before, 135-141 MB
+  after; the same program with `big` of one element is 89 MB on both, so
+  the probe's own peak fell from about 76 to 48 MB. The five benchmarks
+  (`stitchwort-bench --no-time`): steps, allocations and peak heap
+  identical (text-split-join 832,312 / 586,593 / 5.4 MB; text-literal-walk
+  700,124 / 633,594 / 5 kB; text-nat-to-text 6,706,392 / 5,775,387 / 8 kB;
+  run-prints 5,180,423 / 4,913,704 / 13 kB; run-proof-fields 62,961 /
+  52,385 / 387 kB), run-prints' peak a few bytes higher (-1.6% to -1.2%
+  against the baseline, within the same kB).
+
 ### SW-7233: a type value's arguments are shared, so long `∨` and `∧` goals check in time that follows their steps
 
 - **Status:** in review (`crates/core/src/value.rs`: `DataArgs`, `identical`'s
@@ -100,8 +129,9 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-7236: SW-6505's one-call evaluation without its allocations and peak heap
 
-- **Status:** in review (kernel evaluator, `crates/core/src/value.rs`,
-  `def_call`, `Frame::DefCallArg`, `Frame::DefCallLast`).
+- **Status:** merged 18 Dec 2026 (kernel evaluator, `crates/core/src/value.rs`,
+  `def_call`, `Frame::DefCallArg`, `Frame::DefCallLast`); SW-7254 extends
+  `DefCallLast` to arguments followed only by quick or erased ones.
 - **Problem.** After SW-6505 the benchmark baseline failed on allocations
   (run-prints +14.0%, run-proof-fields +15.2%, text-literal-walk +31.6%,
   text-nat-to-text +14.0%, text-split-join +10.9%) and text-split-join's

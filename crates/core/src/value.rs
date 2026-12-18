@@ -823,6 +823,16 @@ impl Spine {
         }
     }
 
+    /// Puts `value` in the application at `index` in place of its argument,
+    /// copying the eliminations only if they're shared.
+    pub(crate) fn set_arg(&mut self, index: usize, value: Value) {
+        let elims = self.0.as_mut().expect("an elimination at the index");
+        match &mut Rc::make_mut(elims)[index] {
+            Elim::App(arg, _) => *arg = value,
+            _ => unreachable!("an application at the index"),
+        }
+    }
+
     /// The eliminations, copied only if they're shared.
     pub fn into_vec(mut self) -> Vec<Elim> {
         match self.0.take() {
@@ -1960,12 +1970,14 @@ enum Frame {
     /// The next argument of a definition applied to several at once
     /// ([`def_call`]).
     DefCallArg(DefCall),
-    /// The last argument of a definition applied to several at once, the
-    /// others in the spine ([`def_call`]). Without the environment, which
-    /// would otherwise stay alive while the argument is evaluated, as it
-    /// doesn't when applied one at a time (it cost a text benchmark 42% more
-    /// peak heap, SW-7236).
-    DefCallLast(DefId, Spine, Icit),
+    /// The last argument of a definition applied to several at once that
+    /// needs evaluating, at this index of the spine, which has all the
+    /// others and a placeholder in its place ([`def_call`]). Without the
+    /// environment, which would otherwise stay alive while the argument is
+    /// evaluated, as it doesn't when applied one at a time (it cost a text
+    /// benchmark 42% more peak heap, SW-7236; SW-7254 for arguments after it
+    /// that are quick or erased).
+    DefCallLast(DefId, Spine, u8),
     /// The unfolding of a call, to force and then keep.
     Unfolded(Rc<Unfolding>, DefId),
     /// The unfolding of a native's call, itself the unfolding of a call of
@@ -2681,19 +2693,40 @@ fn quick(g: &Ev, term: &Rc<Term>, env: &Env) -> Option<Value> {
             },
             *pm,
         )),
-        Term::Def(id) => {
-            let def = g.def(*id);
-            match body_seen(g, *id) {
-                _ if erases_proof(g, *id) => Some(erased()),
-                Some(_) if def.arity == 0 && !folds(g, *id) => None,
-                None if def.assumption.is_some() && erases_result(g, *id) => Some(erased()),
-                None if def.assumption.is_some() && g.machine.erasure.program_running() => None,
-                _ => Some(Value::Neutral(Head::Def(*id), Spine::new())),
-            }
-        }
+        Term::Def(id) => quick_def(g, *id),
         Term::Ctor(d, c, args) if args.is_empty() => Some(native::ctor(g, *d, *c, Vec::new())),
         Term::Loc(_, t) => quick(g, t, env),
         _ => None,
+    }
+}
+
+/// [`quick`] for `Def(id)`.
+fn quick_def(g: &Ev, id: DefId) -> Option<Value> {
+    let def = g.def(id);
+    match body_seen(g, id) {
+        _ if erases_proof(g, id) => Some(erased()),
+        Some(_) if def.arity == 0 && !folds(g, id) => None,
+        None if def.assumption.is_some() && erases_result(g, id) => Some(erased()),
+        None if def.assumption.is_some() && g.machine.erasure.program_running() => None,
+        _ => Some(Value::Neutral(Head::Def(id), Spine::new())),
+    }
+}
+
+/// Whether [`quick`] gives `term` a value, without making it.
+fn is_quick(g: &Ev, mut term: &Term) -> bool {
+    while let Term::Loc(_, t) = term {
+        term = t;
+    }
+    match term {
+        Term::Var(_)
+        | Term::Nat(_)
+        | Term::Chars(_)
+        | Term::Sort(_)
+        | Term::Refl
+        | Term::Lam(..) => true,
+        Term::Def(id) => quick_def(g, *id).is_some(),
+        Term::Ctor(_, _, args) => args.is_empty(),
+        _ => false,
     }
 }
 
@@ -2790,8 +2823,19 @@ fn def_call_args(g: &Ev, mut call: DefCall, stack: &mut Stack) -> Result<Control
             }
             None => {
                 let arg = arg.clone();
-                if call.spine.len() + 1 == usize::from(call.count) {
-                    push(g, stack, Frame::DefCallLast(call.id, call.spine, icit))?;
+                let k = call.spine.len();
+                if rest_ready(g, &call, k) {
+                    // A placeholder for argument `k`, then the rest: each
+                    // quick one's value now (no steps, and the same value
+                    // the environment would give after argument `k`), else
+                    // the erased placeholder, as above.
+                    call.spine.push(Elim::App(erased(), icit));
+                    for j in k + 1..usize::from(call.count) {
+                        let (arg, icit) = def_call_arg(&call.term, call.count.into(), j);
+                        let value = quick(g, arg, &call.env).unwrap_or_else(erased);
+                        call.spine.push(Elim::App(value, icit));
+                    }
+                    push(g, stack, Frame::DefCallLast(call.id, call.spine, k as u8))?;
                     return Ok(Control::Eval(arg, call.env));
                 }
                 let env = call.env.clone();
@@ -2801,6 +2845,23 @@ fn def_call_args(g: &Ev, mut call: DefCall, stack: &mut Stack) -> Result<Control
         }
     }
     Ok(Control::Unfold(call.id, call.spine))
+}
+
+/// Whether every argument of `call` after argument `k` is taken without
+/// evaluating anything: it is quick ([`is_quick`]), or it is for an erased
+/// parameter while erasing ([`def_call_args`]). Then argument `k` is waited
+/// for by [`Frame::DefCallLast`], which doesn't hold the environment. The
+/// nested applications held none while it was evaluated if the rest were
+/// erased (`AppErased`, then `AppFun`); if a quick one followed, `AppArg`
+/// held it, where the spine now holds only that argument's value.
+fn rest_ready(g: &Ev, call: &DefCall, k: usize) -> bool {
+    let count = usize::from(call.count);
+    (k + 1..count).all(|j| {
+        let (arg, _) = def_call_arg(&call.term, count, j);
+        is_quick(g, arg)
+            || (g.machine.erasure.active()
+                && erase::of_def(g, call.id).is_some_and(|e| e.params.get(j) == Some(&true)))
+    })
 }
 
 /// The first step of evaluating `term`.
@@ -3119,8 +3180,8 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
             call.spine.push(Elim::App(value, icit));
             def_call_args(g, call, stack)?
         }
-        Frame::DefCallLast(id, mut spine, icit) => {
-            spine.push(Elim::App(value, icit));
+        Frame::DefCallLast(id, mut spine, k) => {
+            spine.set_arg(k.into(), value);
             Control::Unfold(id, spine)
         }
         Frame::AppErased(icit) => apply_step(g, value, erased(), icit)?,
@@ -10133,6 +10194,45 @@ mod tests {
         let different = chain(1);
         assert!(!conv_both(&g, &x, &different).0);
         assert!(!same_value(&x, &different));
+    }
+
+    /// A call waiting for its last argument that needs evaluating, the ones
+    /// after it quick, holds no environment: its one frame has the spine,
+    /// the later argument's value already in it, and finishing the argument
+    /// finishes the call (SW-7254).
+    #[test]
+    fn a_call_waiting_for_its_last_non_quick_argument_holds_no_environment() {
+        let (kernel, pair) = kernel_with_pair();
+        let g = kernel.ev();
+        let ty = || rc(Term::Sort(Sort::Type(0)));
+        let call = |f: Rc<Term>, a: Rc<Term>| rc(Term::App(f, a, Icit::Explicit));
+        let def = || rc(Term::Def(pair));
+        // `pair (pair Type Type) x`, with `x` the environment's `Type`.
+        let inner = call(call(def(), ty()), ty());
+        let term = call(call(def(), inner), rc(Term::Var(0)));
+        let env: Env = vec![Value::Sort(Sort::Type(0))].into();
+        let mut stack = Stack::default();
+        let control = def_call(&g, &term, &env, &mut stack)
+            .unwrap()
+            .expect("one call");
+        assert!(matches!(
+            stack.frames.as_slice(),
+            [Frame::DefCallLast(id, spine, 0)] if *id == pair && spine.len() == 2
+        ));
+        let Control::Eval(arg, arg_env) = control else {
+            panic!("evaluates the first argument")
+        };
+        // Here and in the argument's evaluation, not in a frame.
+        assert_eq!(Rc::strong_count(&env.0.0), 2);
+        let value = run_on(&g, Control::Eval(arg, arg_env), stack).unwrap();
+        // `(Type → Type) → Type`.
+        let quoted = quote(&g, 0, &value).unwrap();
+        let Term::Pi(_, _, dom, cod, _) = &quoted else {
+            panic!("a function type: {quoted:?}")
+        };
+        assert!(matches!(&**dom, Term::Pi(_, _, a, b, _)
+            if matches!(**a, Term::Sort(_)) && matches!(**b, Term::Sort(_))));
+        assert!(matches!(**cod, Term::Sort(_)));
     }
 
     /// A kernel with `pair : Type → Type → Type := x y => x → y`, whose
