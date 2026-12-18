@@ -14395,7 +14395,7 @@
     {
       "id": 3062,
       "title": "[DeepSeek] check_cache Store::read returns an owned Vec, cloning each hit's entry (up to 2.5 MB); return a borrowed slice or Rc (SW-2919 plan finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -14403,9 +14403,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: check_cache Store::read returns Option<Vec<u8>> (crates/driver/src/check_cache.rs:217, :449).\n\nBacklog grooming 27 Nov 2026: `Store::read` returning `Option<Vec<u8>>` is now at `crates/driver/src/check_cache.rs:220` (and `:362`); still true.\n\nTriage (D3799, 2026-11-29): Borrow or Rc instead of cloning up to 2.5 MB. Size S. Evidence: crates/driver/src/check_cache.rs:220 and :362 read returns Option<Vec<u8>>",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: check_cache Store::read returns Option<Vec<u8>> (crates/driver/src/check_cache.rs:217, :449).\n\nBacklog grooming 27 Nov 2026: `Store::read` returning `Option<Vec<u8>>` is now at `crates/driver/src/check_cache.rs:220` (and `:362`); still true.\n\nTriage (D3799, 2026-11-29): Borrow or Rc instead of cloning up to 2.5 MB. Size S. Evidence: crates/driver/src/check_cache.rs:220 and :362 read returns Option<Vec<u8>>\n\n18 Dec precheck (orchestrator): closed, no change. The disk store (check_cache.rs:386) reads with std::fs::read, which makes the owned Vec anyway; only the in-memory store (:575, Arc<[u8]> → to_vec) copies, a memcpy of at most 2.5 MB (~1 ms) per hit, and the claims wrapper passes through. Not a measured hotspot (profile-before-optimising); reopen with a profile showing it.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
