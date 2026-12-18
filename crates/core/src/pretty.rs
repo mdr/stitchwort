@@ -167,7 +167,17 @@ pub fn term_bounded_in(
     limit: usize,
 ) -> String {
     with_operation(g, || {
-        term_within_as(g, Some(scope), true, names, term, limit, Prec::Arrow, None)
+        term_within_as(
+            g,
+            Some(scope),
+            true,
+            names,
+            term,
+            limit,
+            Prec::Arrow,
+            None,
+            false,
+        )
     })
 }
 
@@ -425,10 +435,44 @@ pub fn value_for_message_in(
     })
 }
 
+/// [`value_for_message_in`], with `Bool` facts `e = True` written in full
+/// rather than as the proposition `e`, so that both sides of a mismatch can
+/// show the same form (SW-7179).
+pub fn value_for_message_full_bool_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    value: &Value,
+) -> String {
+    with_operation(g, || {
+        value_within_as(
+            g,
+            Some(scope),
+            names,
+            value,
+            MESSAGE_LIMIT,
+            Prec::Arrow,
+            Some(&[]),
+            true,
+        )
+    })
+}
+
 /// [`value_for_message`], showing the arguments the compiler fills in, for
 /// two types that print the same without them.
 pub fn value_for_message_hidden(g: &Ev, names: &[Name], value: &Value) -> String {
     with_operation(g, || value_hidden(g, None, names, value))
+}
+
+/// [`value_for_message_hidden_in`], with `Bool` facts in full form
+/// ([`value_for_message_full_bool_in`]).
+pub fn value_for_message_hidden_full_bool_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    value: &Value,
+) -> String {
+    with_operation(g, || value_hidden_as(g, Some(scope), names, value, true))
 }
 
 /// [`value_for_message_hidden`], with names as `scope` writes them.
@@ -442,12 +486,23 @@ pub fn value_for_message_hidden_in(
 }
 
 fn value_hidden(g: &Ev, scope: Option<&dyn NameScope>, names: &[Name], value: &Value) -> String {
+    value_hidden_as(g, scope, names, value, false)
+}
+
+fn value_hidden_as(
+    g: &Ev,
+    scope: Option<&dyn NameScope>,
+    names: &[Name],
+    value: &Value,
+    full_bool_equations: bool,
+) -> String {
     let Ok(t) = shown(g, names.len(), value) else {
         return "…".into();
     };
     let mut ns = names.to_vec();
     let printer = Printer::new(g, scope);
     printer.show_hidden.set(true);
+    printer.full_bool_equations.set(full_bool_equations);
     // As in `term_within`: a huge term is printed only to a depth, not in
     // full and then cut.
     if !full_terms() && t.subterms().nth(FULL_PRINT_NODES).is_some() {
@@ -694,6 +749,29 @@ pub fn term_for_message_in(g: &Ev, scope: &dyn NameScope, names: &[Name], term_:
     })
 }
 
+/// [`term_for_message_in`], with `Bool` facts written in full form
+/// ([`value_for_message_full_bool_in`]).
+pub fn term_for_message_full_bool_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    term_: &Term,
+) -> String {
+    with_operation(g, || {
+        term_within_as(
+            g,
+            Some(scope),
+            false,
+            names,
+            term_,
+            MESSAGE_LIMIT,
+            Prec::Arrow,
+            Some(&[]),
+            true,
+        )
+    })
+}
+
 /// The longest a term may be in a goal (docs/proposals/lsp-goal-holes.md
 /// §3.3): a goal is the one place the whole term matters.
 const GOAL_LIMIT: usize = 4000;
@@ -826,10 +904,34 @@ fn value_within(
     prec: Prec,
     goal: Option<&[bool]>,
 ) -> String {
+    value_within_as(g, scope, names, value, limit, prec, goal, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn value_within_as(
+    g: &Ev,
+    scope: Option<&dyn NameScope>,
+    names: &[Name],
+    value: &Value,
+    limit: usize,
+    prec: Prec,
+    goal: Option<&[bool]>,
+    full_bool_equations: bool,
+) -> String {
     let Ok(t) = shown(g, names.len(), value) else {
         return "…".into();
     };
-    term_within(g, scope, names, &t, limit, prec, goal)
+    term_within_as(
+        g,
+        scope,
+        false,
+        names,
+        &t,
+        limit,
+        prec,
+        goal,
+        full_bool_equations,
+    )
 }
 
 /// [`term_for_message`] at precedence `prec`, with a result longer than
@@ -844,7 +946,7 @@ fn term_within(
     prec: Prec,
     goal: Option<&[bool]>,
 ) -> String {
-    term_within_as(g, scope, false, names, term_, limit, prec, goal)
+    term_within_as(g, scope, false, names, term_, limit, prec, goal, false)
 }
 
 /// [`term_within`]; with `plain_fallback`, a name the scope can't write
@@ -860,11 +962,13 @@ fn term_within_as(
     limit: usize,
     prec: Prec,
     goal: Option<&[bool]>,
+    full_bool_equations: bool,
 ) -> String {
     note_failed_mention(g, names.len(), term_);
     let printer = || {
         let printer = Printer::new(g, scope);
         printer.plain_fallback.set(plain_fallback);
+        printer.full_bool_equations.set(full_bool_equations);
         printer.equations.set(goal.is_some());
         printer.omit_ctor_implicit.set(goal.is_some());
         *printer.predicates.borrow_mut() = goal.unwrap_or_default().to_vec();
@@ -1052,6 +1156,9 @@ struct Printer<'g> {
     scope: Option<&'g dyn NameScope>,
     /// A name the scope can't shorten is written as without a scope.
     plain_fallback: Cell<bool>,
+    /// Write a `Bool` fact `e = True` in full rather than as the proposition
+    /// `e`, so both sides of a mismatch show the same form (SW-7179).
+    full_bool_equations: Cell<bool>,
     /// What decides an equation by `==`, where there is no `scope` to say
     /// ([`term_deciding`]).
     decider: RefCell<Option<&'g dyn NameScope>>,
@@ -1098,6 +1205,7 @@ impl<'g> Printer<'g> {
             show_cases: Cell::new(false),
             scope,
             plain_fallback: Cell::new(false),
+            full_bool_equations: Cell::new(false),
             decider: RefCell::new(None),
             predicates: RefCell::new(Vec::new()),
             meant: RefCell::new(HashMap::default()),
@@ -2424,7 +2532,8 @@ impl<'g> Printer<'g> {
             // `a < b` and `a <= b` as propositions on `Nat`, `Int` and
             // `Float` compute to the `Bool` comparison being `True`.
             Term::Eq(_, a, b)
-                if self.is_ctor(b, Builtin::True)
+                if !self.full_bool_equations.get()
+                    && self.is_ctor(b, Builtin::True)
                     && let Some((op, lhs, rhs)) = self.comparison(a) =>
             {
                 let op = if op == "<" { op } else { self.sym("≤", "<=") };
@@ -2448,6 +2557,7 @@ impl<'g> Printer<'g> {
             // is written (docs/syntax.md, `L-MEMBERSHIP`).
             Term::Eq(_, a, b)
                 if !self.show_hidden.get()
+                    && !self.full_bool_equations.get()
                     && self.is_ctor(b, Builtin::True)
                     && let Some((x, container)) = self.keyed_membership(a) =>
             {
@@ -2458,7 +2568,9 @@ impl<'g> Printer<'g> {
             // A test being `True` as the test alone, `c.isDigit`, which reads
             // back to this where a proposition is expected
             // (docs/proposals/bool-as-proposition.md §4.4).
-            Term::Eq(_, a, b) if self.bare_test(a, b) => self.go(names, a),
+            Term::Eq(_, a, b) if !self.full_bool_equations.get() && self.bare_test(a, b) => {
+                self.go(names, a)
+            }
             Term::Eq(ty, a, b) => {
                 // A side that is a test being `True` keeps its `= True`: a
                 // side of `=` isn't read as a proposition.
