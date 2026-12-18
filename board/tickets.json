@@ -4559,7 +4559,7 @@
     {
       "id": 1809,
       "title": "[Sonnet] The copy note names its sites: the end-of-run array copy note lists the top three definitions and natives by copies (stage 1a); test on pushPop",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -4568,7 +4568,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T1). Expected: 60 min. Ready now: no decision needed beyond D2274.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not done; array_copy_note (crates/rt/src/prims.rs:874) prints no sites.\n\nTriage (D3799, 2026-11-29): copy note still does not name its definitions Size S. Evidence: crates/rt/src/prims.rs:874 array_copy_note still prints no sites\n\nStarted 18 Dec 00:55, Sonnet, est. 30 min.",
+      "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T1). Expected: 60 min. Ready now: no decision needed beyond D2274.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not done; array_copy_note (crates/rt/src/prims.rs:874) prints no sites.\n\nTriage (D3799, 2026-11-29): copy note still does not name its definitions Size S. Evidence: crates/rt/src/prims.rs:874 array_copy_note still prints no sites\n\nStarted 18 Dec 00:55, Sonnet, est. 30 min.\n\nDefinitions were already named (SW-5907); added per-native counts (Array.set/push/pop) to the note; test extended.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
