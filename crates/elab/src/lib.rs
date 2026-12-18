@@ -1386,6 +1386,25 @@ fn error(code: &'static str, span: Span, message: impl Into<String>) -> Diagnost
     Diagnostic::error(code, message.clone()).with_label(span, message)
 }
 
+/// An `E-DUPLICATE` at `span`, with `earlier` labelling the first declaration
+/// and `note` a note added after it.
+fn duplicate(
+    span: Span,
+    message: impl Into<String>,
+    earlier: Option<(Span, &'static str)>,
+    note: Option<String>,
+) -> Diagnostic {
+    let d = error("E-DUPLICATE", span, message);
+    let d = match earlier {
+        Some((at, label)) => d.with_label(at, label),
+        None => d,
+    };
+    match note {
+        Some(note) => d.with_note(note),
+        None => d,
+    }
+}
+
 fn name(n: &ast::Name) -> Name {
     n.text.as_str().into()
 }
@@ -2483,12 +2502,12 @@ impl Elaborator {
         crate::reads::note(|| crate::reads::Ask::Test(name.to_string()), || [0; 32]);
         let tests = self.tables.tests.rows_unrecorded();
         if let Some(earlier) = tests[from..].iter().find(|t| t.name == name) {
-            return Err(error(
-                "E-DUPLICATE",
+            return Err(duplicate(
                 span,
                 format!("there's already a test called \"{name}\""),
-            )
-            .with_label(earlier.span, "first defined here"));
+                Some((earlier.span, "first defined here")),
+                None,
+            ));
         }
         let Some(bool_data) = self.kernel.env.registry().data(Builtin::Bool) else {
             return Err(error(
@@ -3030,10 +3049,11 @@ impl Elaborator {
             .with_note("`match` is a keyword, so it can't be used as a name"));
         }
         if self.is_reserved(&n.text) {
-            return Err(error(
-                "E-DUPLICATE",
+            return Err(duplicate(
                 n.span,
                 format!("`{}` is built in and can't be redefined", n.text),
+                None,
+                None,
             ));
         }
         // `f.eq3`, `f.eq3.or1`, … are the names of `f`'s generated
@@ -3052,35 +3072,35 @@ impl Elaborator {
             };
             if is_def && suffix == "induct" {
                 let owner = scope::display(owner);
-                return Err(error(
-                    "E-DUPLICATE",
+                return Err(duplicate(
                     n.span,
                     format!(
                         "`{}` is the name of `{owner}`'s generated functional induction",
                         n.text
                     ),
-                )
-                .with_note(format!(
-                    "a recursive definition gets `{owner}.induct`, an induction principle with a \
-                     case for each of its equations; the name is reserved for it. Give this \
-                     declaration another name"
-                )));
+                    None,
+                    Some(format!(
+                        "a recursive definition gets `{owner}.induct`, an induction principle \
+                         with a case for each of its equations; the name is reserved for it. \
+                         Give this declaration another name"
+                    )),
+                ));
             }
             if is_def {
                 let owner = scope::display(owner);
-                return Err(error(
-                    "E-DUPLICATE",
+                return Err(duplicate(
                     n.span,
                     format!(
                         "`{}` is the name of one of `{owner}`'s generated equations",
                         n.text
                     ),
-                )
-                .with_note(format!(
-                    "each arm of a definition gets an equation `{owner}.eqK` (and `.eqK.orN` for \
-                     an or-pattern's alternatives); `{suffix}` is reserved for it. Give this \
-                     declaration another name"
-                )));
+                    None,
+                    Some(format!(
+                        "each arm of a definition gets an equation `{owner}.eqK` (and `.eqK.orN` \
+                         for an or-pattern's alternatives); `{suffix}` is reserved for it. Give \
+                         this declaration another name"
+                    )),
+                ));
             }
         }
         // Claimed for this declaration when the module's names were
@@ -3091,16 +3111,13 @@ impl Elaborator {
             return Ok(());
         }
         if let Some((global, previous)) = self.scope.get(key) {
-            let mut d = error(
-                "E-DUPLICATE",
+            let note = self.generated_accessor(key, global);
+            return Err(duplicate(
                 n.span,
                 format!("`{}` is already defined", n.text),
-            )
-            .with_label(previous, "first defined here");
-            if let Some(note) = self.generated_accessor(key, global) {
-                d = d.with_note(note);
-            }
-            return Err(d);
+                Some((previous, "first defined here")),
+                note,
+            ));
         }
         Ok(())
     }
@@ -3545,12 +3562,12 @@ impl Elaborator {
         for (c, ctor) in ctors.iter().enumerate() {
             self.check_new_key(&Self::member_key(&data_key, &ctor.name.text), &ctor.name)?;
             if let Some(earlier) = ctors[..c].iter().find(|e| e.name.text == ctor.name.text) {
-                return Err(error(
-                    "E-DUPLICATE",
+                return Err(duplicate(
                     ctor.name.span,
                     format!("`{}` is already defined", ctor.name.text),
-                )
-                .with_label(earlier.name.span, "first defined here"));
+                    Some((earlier.name.span, "first defined here")),
+                    None,
+                ));
             }
             // With indices, a result type or implicit fields
             // (docs/proposals/indexed-families.md §7.1).
@@ -3574,12 +3591,12 @@ impl Elaborator {
                     .map(|b| &b.name)
                     .find(|e| binder.name.text == e.text)
                 {
-                    return Err(error(
-                        "E-DUPLICATE",
+                    return Err(duplicate(
                         binder.name.span,
                         format!("there's already a field `{}`", earlier.text),
-                    )
-                    .with_label(earlier.span, "first declared here"));
+                        Some((earlier.span, "first declared here")),
+                        None,
+                    ));
                 }
                 let (ty, _) = check_type(&mut cx, &binder.ty)?;
                 let n = &binder.name;
@@ -3874,15 +3891,15 @@ impl Elaborator {
     fn bind_local_helpers(&mut self) -> Result<()> {
         for (key, id, span) in std::mem::take(&mut self.decl.local_helpers) {
             if let Some((_, other)) = self.scope.get(&key) {
-                return Err(error(
-                    "E-DUPLICATE",
+                return Err(duplicate(
                     span,
                     format!(
                         "`{}` is the name of a local definition and of a declaration",
                         scope::display(&key)
                     ),
-                )
-                .with_label(other, "the declaration is here"));
+                    Some((other, "the declaration is here")),
+                    None,
+                ));
             }
             self.scope.insert(&key, Global::Def(id), span, false);
             self.tables.helper_keys.add(key);
@@ -5594,10 +5611,11 @@ impl Elaborator {
         let mut rows: Vec<Row> = Vec::new();
         let tree = if arity == 0 {
             if let Some(&(_, _, span)) = equations.get(1) {
-                return Err(error(
-                    "E-DUPLICATE",
+                return Err(duplicate(
                     span,
                     format!("`{}` is defined more than once", def_name.text),
+                    None,
+                    None,
                 ));
             }
             Tree::Leaf {
