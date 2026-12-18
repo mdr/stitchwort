@@ -1,5 +1,5 @@
 {
-  "next": 7260,
+  "next": 7262,
   "tickets": [
     {
       "id": 47,
@@ -65261,7 +65261,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.\n\nOrchestrator's calls 18 Dec: D4116 scope = closed handlers resuming last or never; D4115 = --profile line only from stage 2. D4114 merged into D4112 (depth limit for effectful recursion); stage 1 waits only on D4112.\n\nWasm/playground (Matt asked, 18 Dec): program recursion runs on the machine's heap frame Vec (2M frames), unaffected by the wasm call stack. The new direct.rs pass is compiler code that runs in wasm: it must bound its recursion (like clauses.rs/fusion.rs MAX_DEPTH 200) or walk iteratively, with a test on deeply nested IR.\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nOrder: after SW-7245 (Partial stage 1 builds direct.rs first, same module) and SW-7257 (re-measure the 78.2 G baseline after it).",
+      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.\n\nOrchestrator's calls 18 Dec: D4116 scope = closed handlers resuming last or never; D4115 = --profile line only from stage 2. D4114 merged into D4112 (depth limit for effectful recursion); stage 1 waits only on D4112.\n\nWasm/playground (Matt asked, 18 Dec): program recursion runs on the machine's heap frame Vec (2M frames), unaffected by the wasm call stack. The new direct.rs pass is compiler code that runs in wasm: it must bound its recursion (like clauses.rs/fusion.rs MAX_DEPTH 200) or walk iteratively, with a test on deeply nested IR.\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nOrder: after SW-7245 (Partial stage 1 builds direct.rs first, same module) and SW-7257 (re-measure the 78.2 G baseline after it).\n\nSW-7257 merged: re-measure the expressions/scan baselines (lane measured 149.7 G expressions, 165.2 G scan with --native incl. check; method: interleaved rounds in one session, discard first cold run).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65379,10 +65379,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 20:04, Opus, est. 45 min.",
+      "body": "Started 18 Dec 20:04, Opus, est. 45 min.\n\nMerged 18 Dec (my call, D3447): bind left/right identity + reassociation + into branches in opt.rs Simp::bind; rule 3 (let look-through) dropped (never fired). Native instructions: probe −20.3%, bridge −6.0%, expressions −1.8%, scan +0.4% (noise). Expressions missed the 5-15% guess: its nested binds are off the hot path. Findings: SW-7260, SW-7261; SW-7250 baseline needs re-measuring. Instruction counts drift ~1% between sessions: interleave rounds. Model result: Opus, worked, ~36 min (est. 45).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3094605a46"
+      ]
     },
     {
       "id": 7258,
@@ -65411,6 +65413,38 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7260,
+      "title": "[Sonnet] Bind continuation closure sunk into branches (SW-7257 finding): when a bind goes into a branching computation's leaves, the continuation's closure is built before the if even in branches that inline it; build it only in branches that use it (saves an allocation); measure on bridge",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7261,
+      "title": "[paper] Measure: specialising copies on constant row constructors (SW-7257 finding): in List.find[0] the effect row stays a run-time parameter, so each effectful use matches on the row every element; count how often on expressions/scan/bridge before deciding (may be subsumed by handler removal stage 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
