@@ -4559,7 +4559,7 @@
     {
       "id": 1809,
       "title": "[Sonnet] The copy note names its sites: the end-of-run array copy note lists the top three definitions and natives by copies (stage 1a); test on pushPop",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -4568,10 +4568,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T1). Expected: 60 min. Ready now: no decision needed beyond D2274.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not done; array_copy_note (crates/rt/src/prims.rs:874) prints no sites.\n\nTriage (D3799, 2026-11-29): copy note still does not name its definitions Size S. Evidence: crates/rt/src/prims.rs:874 array_copy_note still prints no sites\n\nStarted 18 Dec 00:55, Sonnet, est. 30 min.",
+      "body": "From SW-1163's review (docs/reviews/SW-1163-in-place-reuse-fresh-eyes.md §5, T1). Expected: 60 min. Ready now: no decision needed beyond D2274.\n\nD2273-D2277, D2590-D2592: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not done; array_copy_note (crates/rt/src/prims.rs:874) prints no sites.\n\nTriage (D3799, 2026-11-29): copy note still does not name its definitions Size S. Evidence: crates/rt/src/prims.rs:874 array_copy_note still prints no sites\n\nStarted 18 Dec 00:55, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked, ~5 min (est. 30). Definitions were already named (SW-5907); added the natives part: '; by native `Array.set` (50 copies, 50000 elements)'.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "ca30d4650e"
+      ]
     },
     {
       "id": 1810,
@@ -10268,7 +10270,7 @@
     {
       "id": 2419,
       "title": "Audit native and rt tests that use x + total rest as their deep recursion (n1 SHAPES/l178, n2b l458/561/645/686, n3 l213, machine l1051): since SW-2405 these run as loops; keep each test's intent (products or Nat.max where depth matters); and bench/native/micro_call.sw (1 + down n) no longer measures non-tail calls: use 2 * down n",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -10277,10 +10279,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-2405. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: bench/native/bench.sh:22 still builds micro_call.sw; no commit names this ticket.\n\nTriage (D3799, 2026-11-29): Audit deep recursion tests. Size S. Evidence: unverified\n\nStarted 18 Dec 00:35, DeepSeek, est. 30 min.",
+      "body": "From SW-2405. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: bench/native/bench.sh:22 still builds micro_call.sw; no commit names this ticket.\n\nTriage (D3799, 2026-11-29): Audit deep recursion tests. Size S. Evidence: unverified\n\nStarted 18 Dec 00:35, DeepSeek, est. 30 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 30). The listed native/rt tests use shallow recursion (intent unchanged by SW-2405's sum loops), left alone; micro_call.sw now 2 * down n (real non-tail calls), outputs and body count updated. Baseline run-machine-calls re-recorded (instrs +12.7%, expected).",
       "created": "2026-11-08",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "11ccef8128"
+      ]
     },
     {
       "id": 2420,
@@ -28915,7 +28919,7 @@
     {
       "id": 5112,
       "title": "Session start returns a broken std as a typed error (Diagnostics), not a panic carrying a rendered string: so --json and the language server see E-STD-BROKEN / E-DUPLICATE / E-NAMESPACE-CYCLE as structured diagnostics",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -28923,10 +28927,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.\n\nStarted 18 Dec 00:23, Sonnet, est. 45 min.",
+      "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.\n\nStarted 18 Dec 00:23, Sonnet, est. 45 min.\n\nModel result: Sonnet, worked, ~20 min (est. 45). StartFault from try_* session constructors; CLI prints it as diagnostics (--json gives a structured object), LSP shows it on the open file + showMessage and keeps serving; is_rendered_library_error removed. Panicking wrappers kept for tests/bench/web. Follow-up SW-7176.",
       "created": "2026-11-29",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "9cc1881939"
+      ]
     },
     {
       "id": 5113,
@@ -63822,7 +63828,7 @@
     {
       "id": 7176,
       "title": "[DeepSeek] The std index's load error is still a String (stored in the index cache); SW-5112 parses it back with stitchwort_elab::coded_error_diagnostic. Make it a Diagnostic (or a small typed error) end to end, remove coded_error_diagnostic, update tests that .contains() the string (SW-5112 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63830,10 +63836,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 00:43, Sonnet (DeepSeek slot busy), est. 25 min.",
+      "body": "Started 18 Dec 00:43, Sonnet (DeepSeek slot busy), est. 25 min.\n\nModel result: Sonnet, worked, ~9 min (est. 25). IndexError {code, message} end to end; coded_error_diagnostic removed; no cache bump (errors aren't cached on disk).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "799546887f"
+      ]
     },
     {
       "id": 7177,
