@@ -6434,7 +6434,7 @@
     {
       "id": 1959,
       "title": "[Sonnet] eta_fields test fails on faster-than-linear growth instead of hanging for hours",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6443,10 +6443,12 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 2. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; value::eta_fields is still at crates/core/src/value.rs:2448.\n\nTriage (D3799, 2026-11-29): Use growth check. Size S. Evidence: crates/driver/tests/proofs/eta_fields.rs still wall-clock\n\nStarted 18 Dec 00:28, Sonnet, est. 30 min.",
+      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 2. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; value::eta_fields is still at crates/core/src/value.rs:2448.\n\nTriage (D3799, 2026-11-29): Use growth check. Size S. Evidence: crates/driver/tests/proofs/eta_fields.rs still wall-clock\n\nStarted 18 Dec 00:28, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked, ~5 min (est. 30). eta_fields measures steps at 6/8/10/12/24 levels in one session, each capped at 50M steps; requires steps(12) < 7×steps(6) and steps(24) < 7×steps(12) (measured ~5.3×: the work is quadratic, not linear as the note assumed). 1.3 s. Step counts vary slightly between runs (unexplained).",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "dce28a0194"
+      ]
     },
     {
       "id": 1961,
@@ -18742,7 +18744,7 @@
     {
       "id": 3785,
       "title": "[DeepSeek] crates/elab/src/lib.rs builds E-DUPLICATE diagnostics in about a dozen places; share a helper (SW-3732 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18750,10 +18752,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Share a helper. Size S. Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true (title says about a dozen; fine) Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nStarted 18 Dec 00:19, DeepSeek, est. 20 min.",
+      "body": "Triage (D3799, 2026-11-29): Share a helper. Size S. Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true (title says about a dozen; fine) Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nStarted 18 Dec 00:19, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, worked, ~15 min (est. 20). One duplicate(span, msg, earlier, note) helper for all 9 E-DUPLICATE sites; reject examples unchanged.",
       "created": "2026-11-17",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "09d936f235"
+      ]
     },
     {
       "id": 3787,
