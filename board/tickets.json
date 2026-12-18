@@ -64098,7 +64098,7 @@
     {
       "id": 7190,
       "title": "[Sonnet] Mark docs/reviews/code-review-syntax.md F8 done (SW-1986); and check lint_import_shadow.rs / lint_unused_import.rs, which skip only when module.failed is non-empty: a file whose only error is a failed import doesn't skip them (probably harmless, lints run only without errors; confirm or make them also skip on failed_imports) (SW-1986 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64106,10 +64106,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 04:01, DeepSeek, est. 15 min.",
+      "body": "Started 18 Dec 04:01, DeepSeek, est. 15 min.\n\nModel result: DeepSeek, worked, ~13 min (est. 15). The import lints did run beside a failed import (parse errors merge after elaboration): L-UNUSED-IMPORT fired next to E-PARSE. Both lints now also skip on failed_imports; test a_failed_import_turns_the_import_lints_off (failed before). F8 marked fixed.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "4fe7676705"
+      ]
     }
   ]
 }
