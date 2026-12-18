@@ -52194,7 +52194,7 @@
     {
       "id": 6505,
       "title": "Computing through List.map costs far more than through hand recursion: SW-6444 turned Omega.toInts, scaleC and divC into xs.map and the Omega proofs every Std Float import loads went from 21.3M to 24.9M steps (+3.6M; SW-6504 measured: hand recursion back gives 21.47M). Keep .map (readable) and make the checker compute it as cheaply (map's unfolding via foldRight? SW-6449's structural foldRight?); then lower import_cost's Float bound. Also measure other L-FOLD conversions in 408ea1147 (Doc, Map/Spec, NonEmptyList, Text/Basics, wordsFrom)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -52202,7 +52202,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.",
+      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.\n\n18 Dec 16:30: cause profiled: List.map's pure use goes through 2 bindDv (6 args) + 2 bindIn + doneD/doneIn per element, and applying a definition one argument at a time cost ~4 steps an argument; nothing effect-specific (a user copy of the chain cost the same). Fix in the kernel evaluator (value.rs def_call): a definition applied to 2..8 args (<= arity) is one call, one Unfold. Values/hashes unchanged (hash_stability 21/21). Float import 30.76M -> 21.12M; L-FOLD's Omega maps now +1.1M over hand recursion (was +3.8M). All six import_cost bounds re-recorded (-19..-31%).\n\n18 Dec 16:37: done, 15ea879a7a. Tests: import_cost (re-recorded), hash_stability 21/21 (none moved), accepted_examples_check, scan_tests/undo, self_recursion_is_guarded_or_stated, timings:: + work_limit:: (one frames expectation 5 -> 3), new check_work ratio guard (map 2.7x hand). Kernel evaluator change (crates/core value.rs), docs/core.md updated; acceptance unchanged except through budgets (fewer steps/frames). Residual: row eliminators' own unfolds (~1.1M on Float). 35 min (est. 45).",
       "created": "2026-12-11",
       "updated": "2026-12-18",
       "commits": []
