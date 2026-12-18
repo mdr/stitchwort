@@ -8912,7 +8912,7 @@
     {
       "id": 2185,
       "title": "[Sonnet] search --duplicates NAMESPACE: report project theorems an existing lemma already proves (Isabelle's solve_direct)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -8921,9 +8921,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: no duplicates option in crates/cli/src",
+      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: no duplicates option in crates/cli/src\n\nStarted 18 Dec 08:45, Sonnet, est. 40 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -64379,8 +64379,8 @@
     },
     {
       "id": 7204,
-      "title": "[Sonnet] search: a lemma with a lambda argument (Mono (x => x + k)) doesn't unify with goal a + 2 ≤ b + 2 (goal shows 2 + _ against _ + _): + and beta in the matcher (SW-7203 finding)",
-      "status": "doing",
+      "title": "[Opus] search --at: a goal with literal offsets (a + 2 ≤ b + 2) is evaluated to a ≤ b before search, so lemmas stated about the written form (monoAdd: Mono (x => x + k)) miss; keep the written goal for matching (evaluator/glue; SW-7203 finding)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -64388,7 +64388,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 08:36, Sonnet, est. 35 min. If the cause is in the core unifier (crates/elab/src/unify), stop and report: that's Opus's (D2506).",
+      "body": "Started 18 Dec 08:36, Sonnet, est. 35 min. If the cause is in the core unifier (crates/elab/src/unify), stop and report: that's Opus's (D2506).\n\nSonnet lane 18 Dec (~10 min, stopped as briefed): cause is in the evaluator, not search. The goal a + 2 ≤ b + 2 is evaluated when opened (open_from, crates/elab/src/closing.rs) and Nat.leq (a+2) (b+2) reduces to Nat.leq a b; Goal.folded is None (not a Value::Call even with glue), so search only sees a ≤ b and monoAdd's _ + _ ≤ _ + _ can't match. With a variable offset (a + k ≤ b + k) monoAdd already closes it, so lambda arguments and beta work. Fix: keep the written goal (or the call's arguments) through evaluation for search to match against: Opus (evaluator/glue, D2506). Repro project: SW-7204 scratch (removed); the shape is def Mono f := ∀ a b => a ≤ b → f a ≤ f b; theorem monoAdd ∀ (k: Nat): Mono (x => x + k); goal (h: a ≤ b) ⊢ a + 2 ≤ b + 2.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
