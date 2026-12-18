@@ -64631,7 +64631,7 @@
     {
       "id": 7217,
       "title": "[Sonnet] Overmind RED 16aed449a: scan_tests::no_code_or_message_text_decisions flags SW-3089's module.rs:3413 (decides on d.message.starts_with(\"this needs the prelude's\")); mark the unbound-built-in error structurally (a diagnostic field/kind set where it's made: check.rs:14328, lib.rs:7296, effects.rs:414) and test that instead",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64639,7 +64639,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 11:54, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 11:54, Sonnet, est. 20 min.\n\nAdded Detail::needs_prelude (Diagnostic::with_needs_prelude / is_needs_prelude), set in check.rs missing_builtin and lib.rs builtin_ctor; module.rs tests it. scan_tests, SW-3089 test, core recursion test pass. undo::snapshot_size_is_bounded fails only because this worktree predates main's 7f05ebf91b (bound 248 to 256).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
