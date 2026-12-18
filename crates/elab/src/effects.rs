@@ -1235,8 +1235,12 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         && div_state(cx, &df)? == DivState::Unknown
     {
         let target = match &to.div {
-            Some(dt) => dt.clone(),
+            // Defaulting to `Total` can pre-empt a comparison still kept
+            // for later that would have wanted `MayDiverge`. No program is
+            // known to break because of this, so the default is accepted
+            // for now; see docs/proposals/row-settling-order.md.
             None => div_ctor(cx, Builtin::DivTotal)?,
+            Some(dt) => dt.clone(),
         };
         cx.unify_settling(&df, &target)?;
         from = settle_div(cx, from)?;
@@ -1866,6 +1870,11 @@ pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
 /// and ends in an unknown: the row is the abilities the body performs, as
 /// if written. A row with no abilities is left for the lambda's uses, or
 /// defaulting, to settle.
+///
+/// Closing here can cut short a comparison still kept for later: it could
+/// have added an ability to the tail, which closing to `{A}` then forbids.
+/// No program is known to break because of this, so the closing is accepted
+/// for now; see docs/proposals/row-settling-order.md.
 pub fn close_inferred_row(cx: &Ctx, row: &Value) -> Result<()> {
     if let Some(row) = decode_row_value(cx, row)?
         && !row.labels.is_empty()
