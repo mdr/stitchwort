@@ -1,5 +1,5 @@
 {
-  "next": 7215,
+  "next": 7217,
   "tickets": [
     {
       "id": 47,
@@ -64587,6 +64587,38 @@
       ],
       "epic": "diagnostics",
       "body": "Started 18 Dec 11:10, Sonnet, est. 35 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7215,
+      "title": "[Sonnet] Overmind RED b4d6bc88e: apps/whereabouts Hints/Proofs.sw uses 29 Float.Theory lemmas SW-7206 renamed or folded into Nat/Int (orCase, intZeroCases, leLessTrans, mulPos, intMulOfNat, signedScaled, …); point them at the new names",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Started 18 Dec 11:11, Sonnet, est. 20 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7216,
+      "title": "[DeepSeek] E-UNKNOWN-NAME for a missing Float.Theory.orCase says 'no function `Theory` in `Float`' (blames the namespace, not the last segment, when Float.Theory exists); name the missing member and suggest near names (apps/whereabouts after SW-7206)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
