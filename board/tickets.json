@@ -64799,7 +64799,7 @@
     {
       "id": 7225,
       "title": "Count the held-lambda fallback and its kin (fallback_holding_lambdas, propagate_failed, after_arguments_failed, propagate's by_variables retry) as sites in retries.rs, split by where the held error was (whole call, first lemma, inside a lambda), then an Overmind corpus sweep: does the ordinary retry ever rescue a call whose held check failed inside a lambda? (retry-cost.md §5, evidence for its Q1); also a test that holding never rejects what the ordinary order accepts",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64807,7 +64807,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 18 Dec 16:02, Sonnet, est. 40 min (counting sites + test; the corpus sweep goes to Overmind).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
