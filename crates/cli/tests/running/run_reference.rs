@@ -500,6 +500,27 @@ fn the_arguments_after_a_double_dash_are_the_programs() {
     }
 }
 
+/// `Float.toText` computes in a run on the reference evaluator, as the Rust
+/// runtime's does: interpolation, direct printing and lists print the same.
+#[test]
+fn float_text_runs_on_the_reference_evaluator() {
+    let path = source_file(
+        "float-text.sw",
+        r#"
+import Std (Float, IO)
+
+def main(): {IO} () :=
+  IO.print "${Float.ofNat 3 + 0.5}"
+  IO.print (Float.toText (Float.ofNat 3 + 0.5))
+  IO.print "${[Float.ofNat 3 + 0.5, 2.5]}"
+  IO.print "${(1.5: Float)}"
+"#,
+    );
+    let fast = same_both_ways(&path, b"", true);
+    assert!(fast.status.success(), "{}", text(&fast.stderr));
+    assert_eq!(text(&fast.stdout), "3.5\n3.5\n[3.5, 2.5]\n1.5\n");
+}
+
 /// A `main` returning an `ExitStatus` ends with that status, on the machine
 /// and in the reference evaluator (docs/proposals/exit-status.md).
 #[test]

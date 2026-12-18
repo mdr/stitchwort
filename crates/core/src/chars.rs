@@ -36,6 +36,7 @@ use num_bigint::BigUint;
 use crate::budget::Limits;
 use crate::globals::{Kernel, State};
 use crate::hash::data_hash;
+use crate::registry::Builtin;
 use crate::term::{DataId, Sort, Term};
 use crate::value::Value;
 
@@ -201,6 +202,32 @@ pub fn register(g: &mut Kernel, list: DataId, char: DataId) -> bool {
         g.env.builtins_mut().text = Some(CompactText::new(list, char));
         true
     })
+}
+
+/// `MkText` of `text`'s characters: a compact list when `List` and `Char` are
+/// the declarations the representation was written for, otherwise
+/// constructors. `None` if `Text` isn't bound.
+pub fn text_value(g: &Ev, text: &str) -> Option<Value> {
+    let (text_data, mk_text) = g.env.registry().loaded_ctor(Builtin::MkText)?;
+    let list = match g.env.builtins().text.as_ref() {
+        Some(compact) => {
+            let chars: Rc<[char]> = text.chars().collect::<Vec<_>>().into();
+            value(compact, Chars::whole(chars))
+        }
+        None => {
+            let (list_data, nil) = g.env.registry().loaded_ctor(Builtin::Nil)?;
+            let (_, cons) = g.env.registry().loaded_ctor(Builtin::Cons)?;
+            let (char_data, mk_char) = g.env.registry().loaded_ctor(Builtin::MkChar)?;
+            let mut list = Value::Ctor(list_data, nil, [].into());
+            for c in text.chars().rev() {
+                let code = crate::native::nat_value(u32::from(c).into());
+                let c = Value::Ctor(char_data, mk_char, [code, Value::Refl].into());
+                list = Value::Ctor(list_data, cons, [c, list].into());
+            }
+            list
+        }
+    };
+    Some(Value::Ctor(text_data, mk_text, [list].into()))
 }
 
 /// A compact list's value: `Nil` if it's empty (which keeps no buffer
