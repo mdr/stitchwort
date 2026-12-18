@@ -1,5 +1,5 @@
 {
-  "next": 7239,
+  "next": 7240,
   "tickets": [
     {
       "id": 47,
@@ -65039,6 +65039,22 @@
       ],
       "epic": "performance",
       "body": "Matt 18 Dec evening: pivot back to compiled native performance; most recent idea (operations in place) backed out; Fable paper lane to review prior thinking with a fresh brief. Started 18:22, est. 60 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7239,
+      "title": "[Sonnet] Build D4106: Map's and Set's own map, filter, folds, any/all, count, sumBy take effectful callbacks with List's promises, per docs/proposals/map-set-effectful-callbacks.md (two stages); guide + syntax.md; std pins",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From D4106 (Matt, 18 Dec 18:30). Design SW-7208. Queued after SW-5229.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
