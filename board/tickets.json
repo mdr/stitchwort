@@ -65368,7 +65368,7 @@
     {
       "id": 7257,
       "title": "[Opus] Bind simplification rules in opt.rs (SW-7256 lane B): opt.rs has no %EffectBind rules; add bind(Done v, k) → k v and bind(bind(c, λx.e), k) → bind(c, λx. bind(e, k)) (and look through single-use lets). Probe loop 8.36 G → 6.67 G net instructions (−20%, measured, ~845 per redundant bind); Day 18 IR has 41 nested binds of 491; guess expressions −5 to 15% (low confidence): measure expressions/scan/bridge instructions before and after; stop if under half of 5%. Results unchanged (D3447). Re-measure SW-7250's baseline after.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65376,7 +65376,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 20:04, Opus, est. 45 min.",
+      "body": "Started 18 Dec 20:04, Opus, est. 45 min.\n\n20:40 done, Opus, ~35 min. Rules in opt.rs Simp::bind: left identity (Done via Ctor/let/const), right identity (done-k), reassociation (new lambda, inner caps then outer's, memoised, copy budget), bind into branches with a Done leaf. Native instr (medians of 3): probe 8.85->7.06 G (-20%), bridge -6.0%, expressions -1.8%, scan +0.4% (noise ~1%). Let-look-through (4(a)) written, never fired on probe/Day18/3/7, dropped: find's let is read in 3 row arms and holds a Call. Tests: 3 new IR tests + machine/reference agreement test pass; 2 IR snapshots re-recorded; effect_runtime x7, machine functions_as_values/resumes_twice pass. examples_agree killed at 6.5 min (heavy set). Perf log entry added.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
