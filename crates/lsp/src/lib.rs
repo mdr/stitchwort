@@ -47,7 +47,7 @@ use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LAYER_CAP_BYTES, LayerBudget, LayeredStore,
     LibraryBundle,
 };
-use stitchwort_driver::driver::Session;
+use stitchwort_driver::driver::{Session, StartFault};
 use stitchwort_driver::fixes::{self, FixKind};
 use stitchwort_driver::live::{
     Answers, FileAnswers, LiveFile, LiveProject, LiveRef, Loc, OutlineItem, Place, Progress,
@@ -3824,8 +3824,18 @@ fn workspace_symbols(nav: &Nav, query: &str) -> Vec<SymbolInformation> {
 /// A session for a project or a file on its own, before its cache and
 /// cancel flag are set: the one place they're made, so that a
 /// [`LibraryBundle`] made with [`library_bundle`] has the keys they look up.
+///
+/// Panics if the standard library's source is broken: for the paths that
+/// run only after [`try_session_for`] has made a session (a fill thread,
+/// the library bundle's build).
 fn session_for(options: &Options) -> Session {
     Session::editor_for_stack(options.stack)
+}
+
+/// [`session_for`], giving a broken standard library (`--std-dir` may name
+/// one) as the fault, for the checker to tell the user instead of crashing.
+fn try_session_for(options: &Options) -> Result<Session, StartFault> {
+    Session::try_editor_for_stack(options.stack)
 }
 
 /// [`session_for`] for a host that runs programs and checks in sessions of
@@ -4178,6 +4188,8 @@ struct Checker {
     stopped: Option<String>,
     /// Where recovered errors are shown; none when driven inline.
     notices: Option<Arc<Notices>>,
+    /// The standard-library fault (rendered) the user was last told of.
+    std_fault_told: Option<String>,
     /// The rename last refused for its problems, which can be applied anyway.
     anyway: Option<rename::Anyway>,
     /// Warnings kept on the declarations a rename changed the meaning of.
@@ -4408,6 +4420,7 @@ impl Checker {
             retired: BTreeSet::new(),
             stopped: None,
             notices: None,
+            std_fault_told: None,
             anyway: None,
             warnings: BTreeMap::new(),
             caches: ProjectCaches::default(),
@@ -4579,6 +4592,28 @@ impl Checker {
                 }
                 path.to_path_buf()
             }
+        }
+    }
+
+    /// A standard library with a fault in its source gives no session: the
+    /// open file `path` shows it as its one diagnostic (the fault's own
+    /// rendering, which names the library file), and the user is told once
+    /// with a `window/showMessage` error. Nothing is checked until the
+    /// library is fixed and the server restarted.
+    fn show_std_fault(&mut self, path: &Path, fault: &StartFault) {
+        let text = fault.to_string();
+        eprintln!("stitchwort lsp: the standard library's source is broken:\n{text}");
+        self.show_error(path, &text);
+        if self.std_fault_told.as_deref() != Some(text.as_str()) {
+            if let Some(notices) = &self.notices {
+                notices.plain(
+                    lsp_types::MessageType::ERROR,
+                    &format!(
+                        "The standard library's source is broken, so nothing is checked:\n{text}"
+                    ),
+                );
+            }
+            self.std_fault_told = Some(text);
         }
     }
 
@@ -5500,7 +5535,13 @@ impl Checker {
             self.show_error(path, &why);
             return;
         }
-        let mut session = session_for(&self.options);
+        let mut session = match try_session_for(&self.options) {
+            Ok(session) => session,
+            Err(fault) => {
+                self.show_std_fault(path, &fault);
+                return;
+            }
+        };
         session.share_cancel_flag(self.cancel.clone());
         if let Some(bundle) = self.options.library.get() {
             session
@@ -5540,7 +5581,9 @@ impl Checker {
             return None;
         }
         let project = self.source.project(dir)?;
-        let mut session = session_for(&self.options);
+        // A broken standard library fails the same way for the file's own
+        // session, which tells the user (`open_workspace`).
+        let mut session = try_session_for(&self.options).ok()?;
         session.share_cancel_flag(self.cancel.clone());
         session.elab.set_stop_flag(self.options.stop.clone());
         let writable = Rc::new(Cell::new(true));

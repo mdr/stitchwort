@@ -723,6 +723,183 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
     }
 }
 
+/// A copy of the library under a fresh scratch folder, with `text` appended
+/// to its file `file`, and a program `ok.sw`: the folder and the copy.
+fn broken_std_copy(name: &str, file: &str, text: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    use std::io::Write;
+    let scratch = scratch_dir(name);
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(std.join(file))
+        .unwrap()
+        .write_all(text.as_bytes())
+        .unwrap();
+    std::fs::write(scratch.join("ok.sw"), "theorem t: 1 = 1 := byComputing\n").unwrap();
+    (scratch, std)
+}
+
+/// A session that can't start because the library's source is broken gives
+/// `--json` its diagnostics as structured data, not a panic's text: the
+/// first diagnostic is the `error`, each has its code, severity and
+/// message, and one that points at a library file has its file and line
+/// (SW-5112).
+#[test]
+fn a_broken_std_is_structured_diagnostics_under_json() {
+    let cases: [(&str, &str, &str, &str); 2] = [
+        (
+            "core",
+            "core/Division.sw",
+            "\ntheorem Nat.brokenCore: Nat.add 1 1 = 3 := byComputing\n",
+            "E-STD-BROKEN",
+        ),
+        (
+            "duplicate",
+            "List/Index.sw",
+            "\ntheorem List.getOrExample: List.getOr [7, 8] 1 0 = 8 := byComputing\n",
+            "E-DUPLICATE",
+        ),
+    ];
+    for (name, file, text, code) in cases {
+        let (scratch, std) = broken_std_copy(&format!("json-std-{name}"), file, text);
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["--std-dir", &std.display().to_string()])
+            .args(["test", "--json", "ok.sw"])
+            .current_dir(&scratch)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{name}: {stdout}\n{stderr}");
+        let json: serde_json::Value = serde_json::from_str(&stdout)
+            .unwrap_or_else(|e| panic!("{name}: not one JSON object ({e}):\n{stdout}"));
+        assert_eq!(json["ok"], false, "{name}: {stdout}");
+        assert_eq!(json["error"]["code"], code, "{name}: {stdout}");
+        let diagnostics = json["diagnostics"].as_array().expect("diagnostics");
+        assert_eq!(diagnostics[0]["code"], code, "{name}: {stdout}");
+        assert_eq!(diagnostics[0]["severity"], "error", "{name}: {stdout}");
+        if name == "core" {
+            // The diagnostics after the header say where the core fails.
+            assert!(
+                diagnostics.iter().any(|d| d["code"] == "E-REFL"
+                    && d["file"]
+                        .as_str()
+                        .is_some_and(|f| f.ends_with("core/Division.sw"))
+                    && d["line"].as_u64().is_some()),
+                "{name}: {stdout}"
+            );
+        } else {
+            assert!(
+                diagnostics[0]["message"]
+                    .as_str()
+                    .is_some_and(|m| m.contains("declared twice")),
+                "{name}: {stdout}"
+            );
+        }
+        for unwanted in ["panicked", "E-INTERNAL"] {
+            assert!(!stderr.contains(unwanted), "{name}: {stderr}");
+        }
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+}
+
+/// The language server doesn't crash on a broken library: it shows the
+/// fault as the open file's diagnostic and as an error message, and keeps
+/// answering (SW-5112).
+#[test]
+fn the_language_server_reports_a_broken_std_instead_of_crashing() {
+    use serde_json::json;
+    use std::io::{BufRead, Read};
+    let (scratch, std) = broken_std_copy(
+        "lsp-broken-std",
+        "List/Index.sw",
+        "\ntheorem List.getOrExample: List.getOr [7, 8] 1 0 = 8 := byComputing\n",
+    );
+    let text = "def one: Nat := 1\n";
+    std::fs::write(scratch.join("probe.sw"), text).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["--std-dir", &std.display().to_string(), "lsp"])
+        .current_dir(&scratch)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start the server");
+    let mut input = child.stdin.take().unwrap();
+    let root = format!("file://{}", scratch.display());
+    lsp_send(
+        &mut input,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {}, "workspaceFolders": [{"uri": root, "name": "probe"}]}}),
+    );
+    lsp_send(
+        &mut input,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    lsp_send(
+        &mut input,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+            "uri": format!("{root}/probe.sw"), "languageId": "stitchwort", "version": 1, "text": text}}}),
+    );
+    let mut output = std::io::BufReader::new(child.stdout.take().unwrap());
+    let (mut shown, mut published) = (None, None);
+    while shown.is_none() || published.is_none() {
+        let mut length = None;
+        loop {
+            let mut line = String::new();
+            if output.read_line(&mut line).unwrap() == 0 {
+                panic!("the server stopped early: {shown:?} {published:?}");
+            }
+            if line.trim().is_empty() {
+                break;
+            }
+            if let Some(n) = line.trim().strip_prefix("Content-Length: ") {
+                length = n.parse::<usize>().ok();
+            }
+        }
+        let mut body = vec![0; length.expect("a length")];
+        output.read_exact(&mut body).unwrap();
+        let message: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        match message["method"].as_str() {
+            Some("window/showMessage") => shown = Some(message["params"].clone()),
+            Some("textDocument/publishDiagnostics")
+                if message["params"]["uri"]
+                    .as_str()
+                    .is_some_and(|u| u.ends_with("probe.sw")) =>
+            {
+                published = Some(message["params"]["diagnostics"].clone());
+            }
+            _ => {}
+        }
+    }
+    let (shown, published) = (shown.unwrap(), published.unwrap());
+    assert_eq!(shown["type"], 1, "an error message: {shown}");
+    assert!(shown["message"].as_str().unwrap().contains("E-DUPLICATE"));
+    let diagnostic = &published[0];
+    assert_eq!(diagnostic["severity"], 1, "{published}");
+    assert!(
+        diagnostic["message"]
+            .as_str()
+            .unwrap()
+            .contains("E-DUPLICATE"),
+        "{published}"
+    );
+    // Still running: it answers a shutdown.
+    lsp_send(
+        &mut input,
+        &json!({"jsonrpc": "2.0", "id": 2, "method": "shutdown"}),
+    );
+    lsp_send(&mut input, &json!({"jsonrpc": "2.0", "method": "exit"}));
+    drop(input);
+    let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// A broken doc link in a library file or the core is a warning for the
 /// library's author (`check --std` says so), not a fault that stops every
 /// program from loading (SW-6346).

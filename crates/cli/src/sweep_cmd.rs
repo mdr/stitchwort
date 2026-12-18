@@ -417,7 +417,7 @@ fn plan_only(args: &Args, sweeps: &mut [FileSweep]) -> ExitCode {
 /// is loaded on its own, as `check FILE` does, and only the declarations it
 /// writes are kept.
 pub(super) fn file_hashes(path: &str, text: &str) -> (Vec<DeclHash>, Vec<Diagnostic>) {
-    let mut session = Session::for_stack(DEFAULT_STACK);
+    let mut session = super::started(Session::try_for_stack(DEFAULT_STACK));
     let file = Path::new(path);
     let folder = file
         .parent()

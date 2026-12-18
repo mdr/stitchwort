@@ -1,3 +1,5 @@
 # E-STD-BROKEN: A standard-library file that doesn't check
 
 The library is loaded from source, and a file of it failed to check: the message says so, and the errors that follow say where. This is a fault in the standard library rather than in your program (its note says as much), and it is what a `STITCHWORT_STD_DIR` pointing at an edited or damaged copy shows. Fix the library file, or go back to the library the compiler ships.
+
+When the fault is in the core, or in a file every program needs, the session can't start at all: the command prints the error and the diagnostics after it (an `E-DUPLICATE` or `E-NAMESPACE-CYCLE` is reported the same way) and exits 1. With `--json` it prints one object, `{"ok": false, "version": 1, "error": {"code", "message"}, "diagnostics": [...]}`, each diagnostic with its `code`, `severity`, `message`, `notes` and, where it points at a library file, `file` and `line`. The language server shows the same text as the open file's diagnostic and as an error message, and checks nothing until the library is fixed and the server restarted.

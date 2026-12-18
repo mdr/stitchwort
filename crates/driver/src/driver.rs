@@ -34,21 +34,72 @@ enum Library<'a> {
 
 /// Why [`Session::start_cached`] gave no session.
 enum StartError {
-    /// What failed to load, as reported.
-    Report(String),
+    /// What failed to load.
+    Report(StartFault),
     /// The core's entry was refused after its replay had begun.
     CoreRefused(String),
 }
 
-impl From<String> for StartError {
-    fn from(report: String) -> Self {
-        StartError::Report(report)
+/// A session that could not start: the standard library's own source has a
+/// fault (a name declared twice, a core or library file that doesn't check
+/// or parse, files that need each other). Not a program's error, so it is
+/// not a panic: the diagnostics are the library author's, with the library
+/// files' spans in `sources` (the files are named `std/…`), and the first
+/// carries the code (`E-STD-BROKEN`, `E-DUPLICATE`, or `E-INTERNAL` for a
+/// malformed library). `Display` renders them as the CLI prints
+/// diagnostics.
+#[derive(Debug)]
+pub struct StartFault {
+    pub sources: SourceMap,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl StartFault {
+    /// A fault in the library's `what`, followed by the diagnostics that say
+    /// where.
+    fn broken(sources: SourceMap, what: &str, diagnostics: Vec<Diagnostic>) -> Self {
+        let head = format!("{what}: fix it in the standard library's source");
+        let mut all = vec![Diagnostic::error("E-STD-BROKEN", head)];
+        all.extend(diagnostics);
+        StartFault {
+            sources,
+            diagnostics: all,
+        }
+    }
+
+    /// A fault with one diagnostic and no source to point at.
+    fn single(diagnostic: Diagnostic) -> Self {
+        StartFault {
+            sources: SourceMap::new(),
+            diagnostics: vec![diagnostic],
+        }
+    }
+
+    /// The library index's error, a string: a coded one (a duplicate name)
+    /// is its own diagnostic, any other a broken library.
+    fn from_index(error: &str) -> Self {
+        Self::single(
+            stitchwort_elab::coded_error_diagnostic(error).unwrap_or_else(|| {
+                Diagnostic::error("E-STD-BROKEN", format!("the standard library: {error}"))
+            }),
+        )
     }
 }
 
+impl std::fmt::Display for StartFault {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for d in &self.diagnostics {
+            f.write_str(&crate::render::render(&self.sources, d, false))?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for StartFault {}
+
 impl StartError {
-    /// The report, from a start that replayed nothing.
-    fn report(self) -> String {
+    /// The fault, from a start that replayed nothing.
+    fn report(self) -> StartFault {
         match self {
             StartError::Report(report) => report,
             StartError::CoreRefused(why) => {
@@ -814,10 +865,26 @@ impl Drop for TestCacheTurn {
 
 impl Session {
     /// A session for a thread with `stack` bytes of stack.
+    ///
+    /// Panics, with the fault rendered, if the standard library's source is
+    /// broken; programs that take the library from the user (the CLI, the
+    /// language server) use [`Session::try_for_stack`].
     pub fn for_stack(stack: usize) -> Self {
-        let mut session = Session::new();
+        Self::try_for_stack(stack).unwrap_or_else(|fault| panic!("{fault}"))
+    }
+
+    /// [`Session::for_stack`], giving a fault in the standard library's
+    /// source (`--std-dir` may name a broken one) as a [`StartFault`].
+    pub fn try_for_stack(stack: usize) -> Result<Self, StartFault> {
+        let mut session = Self::start(
+            prelude(),
+            Library::Standard,
+            SessionOptions::default(),
+            Limits::default(),
+            StdCache::Source,
+        )?;
         session.elab.options.limits = Limits::for_stack(stack);
-        session
+        Ok(session)
     }
 
     /// A session that keeps the lints of the core and of the library files
@@ -825,6 +892,12 @@ impl Session {
     /// of stack. The core is checked with them on, so they have to be asked
     /// for here, not after the session is made.
     pub fn linting_library_for_stack(stack: usize) -> Self {
+        Self::try_linting_library_for_stack(stack).unwrap_or_else(|fault| panic!("{fault}"))
+    }
+
+    /// [`Session::linting_library_for_stack`], giving a fault in the
+    /// standard library's source as a [`StartFault`].
+    pub fn try_linting_library_for_stack(stack: usize) -> Result<Self, StartFault> {
         Self::start(
             prelude(),
             Library::Standard,
@@ -835,14 +908,28 @@ impl Session {
             Limits::for_stack(stack),
             StdCache::Source,
         )
-        .unwrap_or_else(|report| panic!("{report}"))
     }
 
     /// [`Session::navigable`], for a thread with `stack` bytes of stack.
     pub fn navigable_for_stack(stack: usize) -> Self {
-        let mut session = Session::navigable();
+        Self::try_navigable_for_stack(stack).unwrap_or_else(|fault| panic!("{fault}"))
+    }
+
+    /// [`Session::navigable_for_stack`], giving a fault in the standard
+    /// library's source as a [`StartFault`].
+    pub fn try_navigable_for_stack(stack: usize) -> Result<Self, StartFault> {
+        let mut session = Self::start(
+            prelude(),
+            Library::Standard,
+            SessionOptions {
+                navigation: true,
+                ..Default::default()
+            },
+            Limits::default(),
+            StdCache::Source,
+        )?;
         session.elab.options.limits = Limits::for_stack(stack);
-        session
+        Ok(session)
     }
 
     /// The session of the language server's checker and searches
@@ -850,9 +937,15 @@ impl Session {
     /// recipe, so that a library bundle made with it has the keys they look
     /// up (SW-4960).
     pub fn editor_for_stack(stack: usize) -> Self {
-        let mut session = Self::navigable_for_stack(stack);
+        Self::try_editor_for_stack(stack).unwrap_or_else(|fault| panic!("{fault}"))
+    }
+
+    /// [`Session::editor_for_stack`], giving a fault in the standard
+    /// library's source as a [`StartFault`].
+    pub fn try_editor_for_stack(stack: usize) -> Result<Self, StartFault> {
+        let mut session = Self::try_navigable_for_stack(stack)?;
         session.elab.enable_expression_types();
-        session
+        Ok(session)
     }
 
     /// [`Session::eager`], for a thread with `stack` bytes of stack.
@@ -875,7 +968,7 @@ impl Session {
     /// A session with the whole library loaded from source (the library
     /// this process reads, `--std-dir` included), under limits for a thread
     /// with `stack` bytes; the report of what failed to load if it doesn't.
-    pub fn try_eager_library_for_stack(stack: usize) -> Result<Self, String> {
+    pub fn try_eager_library_for_stack(stack: usize) -> Result<Self, StartFault> {
         Self::start(
             prelude(),
             Library::Standard,
@@ -930,6 +1023,12 @@ impl Session {
     /// [`Session::navigable_for_stack`] whose core is checked with a probe
     /// at byte `offset` of its joined text ([`context_at_std`]).
     pub fn probing_core_for_stack(stack: usize, offset: u32) -> Self {
+        Self::try_probing_core_for_stack(stack, offset).unwrap_or_else(|fault| panic!("{fault}"))
+    }
+
+    /// [`Session::probing_core_for_stack`], giving a fault in the standard
+    /// library's source as a [`StartFault`].
+    pub fn try_probing_core_for_stack(stack: usize, offset: u32) -> Result<Self, StartFault> {
         Self::start(
             prelude(),
             Library::Standard,
@@ -941,7 +1040,6 @@ impl Session {
             Limits::for_stack(stack),
             StdCache::Source,
         )
-        .unwrap_or_else(|report| panic!("{report}"))
     }
 
     /// A session whose prelude is the given text: for tests that change a
@@ -963,6 +1061,7 @@ impl Session {
             Limits::default(),
             StdCache::Source,
         )
+        .map_err(|fault| fault.to_string())
     }
 
     /// A session with every library file loaded up front, in canonical
@@ -1050,6 +1149,7 @@ impl Session {
             Limits::default(),
             StdCache::Source,
         )
+        .map_err(|fault| fault.to_string())
     }
 
     /// A session whose library is the standard one, with `index` as its
@@ -1063,6 +1163,7 @@ impl Session {
             Limits::default(),
             StdCache::Source,
         )
+        .map_err(|fault| fault.to_string())
     }
 
     /// A session with every library file loaded, and the `test`s of the core
@@ -1070,6 +1171,12 @@ impl Session {
     /// runs.
     #[doc(hidden)]
     pub fn with_library_tests() -> Self {
+        Self::try_with_library_tests().unwrap_or_else(|fault| panic!("{fault}"))
+    }
+
+    /// [`Session::with_library_tests`], giving a fault in the standard
+    /// library's source as a [`StartFault`].
+    pub fn try_with_library_tests() -> Result<Self, StartFault> {
         Self::start(
             prelude(),
             Library::Standard,
@@ -1083,7 +1190,6 @@ impl Session {
             Limits::default(),
             StdCache::Source,
         )
-        .unwrap_or_else(|report| panic!("{report}"))
     }
 
     /// For the tests of the core's entry (SW-4814): a session whose core,
@@ -1143,6 +1249,7 @@ impl Session {
             }),
             tune,
         )
+        .map_err(|fault| fault.to_string())
     }
 
     /// [`Session::with_prelude`], except that a pinned declaration the
@@ -1169,6 +1276,7 @@ impl Session {
             Limits::default(),
             StdCache::Source,
         )
+        .map_err(|fault| fault.to_string())
     }
 
     /// Loads the core (the prelude text given), then makes the library's
@@ -1179,7 +1287,7 @@ impl Session {
         options: SessionOptions,
         limits: Limits,
         std_cache: StdCache,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, StartFault> {
         // The core from the check cache, where the process keeps one
         // (`check_cache::use_core_cache`) and the entry can stand for what
         // this session would elaborate: the standard library's names (the
@@ -1201,7 +1309,7 @@ impl Session {
         std_cache: StdCache,
         core: Option<crate::check_cache::CoreCache>,
         tune: fn(&mut Elaborator),
-    ) -> Result<Self, String> {
+    ) -> Result<Self, StartFault> {
         let elaborator = || new_elaborator(tune);
         if let Some(core) = core {
             match Self::start_cached(
@@ -1247,7 +1355,7 @@ impl Session {
         options: SessionOptions,
         limits: Limits,
         std_cache: StdCache,
-    ) -> Result<Self, String> {
+    ) -> Result<Self, StartFault> {
         Self::start_cached(
             elab, prelude, library, options, limits, std_cache, None, false,
         )
@@ -1296,24 +1404,15 @@ impl Session {
                 LibraryIndex::build(stitchwort_elab::prelude(), files, stack).map(Arc::new)
             }
         }
-        .map_err(|e| {
-            // The index's errors that carry a code already (a duplicate
-            // name) are rendered as diagnostics are.
-            if e.starts_with("[E-") {
-                e
-            } else {
-                format!("[E-STD-BROKEN] Error: the standard library: {e}")
-            }
-        })?;
+        .map_err(|e| StartError::Report(StartFault::from_index(&e)))?;
         // A fault in the library's own source is an ordinary error for the
         // library's author, naming the file and line in its diagnostics.
-        let report = |sources: &SourceMap, what: &str, diagnostics: &[Diagnostic]| {
-            let mut report =
-                format!("[E-STD-BROKEN] Error: {what}: fix it in the standard library's source\n");
-            for d in diagnostics {
-                report.push_str(&crate::render::render(sources, d, false));
-            }
-            report
+        let report = |sources: &mut SourceMap, what: &str, diagnostics: Vec<Diagnostic>| {
+            StartError::Report(StartFault::broken(
+                std::mem::take(sources),
+                what,
+                diagnostics,
+            ))
         };
         session.elab.set_loading_prelude(true);
         session.elab.options.library_tests = library_tests;
@@ -1361,9 +1460,9 @@ impl Session {
         } else {
             parsed = parse_module_within(file, prelude, stack).map_err(|ds| {
                 report(
-                    &session.sources,
+                    &mut session.sources,
                     "the standard library's core (std/core) doesn't parse",
-                    &ds,
+                    ds,
                 )
             })?;
             &parsed
@@ -1410,11 +1509,10 @@ impl Session {
         }
         if let Err(diagnostics) = session.finish_load(0, diagnostics) {
             return Err(report(
-                &session.sources,
+                &mut session.sources,
                 "the standard library's core (std/core) doesn't check",
-                &diagnostics,
-            )
-            .into());
+                diagnostics,
+            ));
         }
         session
             .finish_start(prelude, &library, index, eager, std_cache)
@@ -1432,23 +1530,22 @@ impl Session {
         index: Arc<LibraryIndex>,
         eager: bool,
         std_cache: StdCache,
-    ) -> Result<Self, String> {
-        let report = |sources: &SourceMap, what: &str, diagnostics: &[Diagnostic]| {
-            let mut report = format!("internal error: {what}:\n");
-            for d in diagnostics {
-                report.push_str(&crate::render::render(sources, d, false));
-            }
-            report
+    ) -> Result<Self, StartFault> {
+        let internal = |message: &str| {
+            StartFault::single(Diagnostic::error(
+                "E-INTERNAL",
+                format!("internal error: {message}"),
+            ))
         };
         let session = &mut self;
         if let Err(missing) = session.elab.finish_core(prelude) {
-            return Err(format!("internal error: {}", missing.message));
+            return Err(internal(&missing.message));
         }
         if matches!(library, Library::Standard | Library::Index(_)) {
             stitchwort_core::registry::check_library_declares_all(|n| {
                 index.owner(&format!("Std.{n}"))
             })
-            .map_err(|d| format!("internal error: {}", d.message))?;
+            .map_err(|d| internal(&d.message))?;
         }
         if !matches!(library, Library::None) {
             session.elab.install_library(index);
@@ -1465,10 +1562,10 @@ impl Session {
         let _turn = (eager && matches!(std_cache, StdCache::Test))
             .then(|| TestCacheTurn::take(&test_std_cache_dir(session.elab.options.limits.stack)));
         if eager && let Err(diagnostics) = session.elab.load_all_libraries() {
-            return Err(report(
-                &session.sources,
+            return Err(StartFault::broken(
+                std::mem::take(&mut session.sources),
                 "the standard library doesn't check",
-                &diagnostics,
+                diagnostics,
             ));
         }
         if let Some(turn) = &_turn {

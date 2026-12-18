@@ -2194,6 +2194,14 @@ pub fn coded_error(code: &str, message: &str) -> String {
     format!("[{code}] Error: {message}")
 }
 
+/// The diagnostic a [`coded_error`] stands for, if `error` is one: the
+/// index's error type is a string (its cache stores it), so a session that
+/// fails to start on one turns it back into the diagnostic here.
+pub fn coded_error_diagnostic(error: &str) -> Option<Diagnostic> {
+    let message = error.strip_prefix("[E-DUPLICATE] Error: ")?;
+    Some(Diagnostic::error("E-DUPLICATE", message))
+}
+
 /// Two library files that need each other, which no load order satisfies: a
 /// fault in the library's source, as a cycle between a project's namespaces
 /// is in the project's.
