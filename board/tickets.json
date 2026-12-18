@@ -65082,7 +65082,7 @@
     {
       "id": 7241,
       "title": "[Opus] Lane A (SW-7238 §6): hand-translate the real Std.Parse parsers of 2020 day 18 (expressions) and scan into plain code as a handler-aware specialiser would, keeping the library's algorithm; three-row table (today, mechanical translation, hand-written) splitting the 11x into machinery vs library; decides D4108",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65090,7 +65090,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.",
+      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.\n\nStarted 18 Dec 18:48, Opus, est. 60 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
