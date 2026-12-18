@@ -64518,8 +64518,8 @@
     },
     {
       "id": 7211,
-      "title": "[Sonnet] Goal display: a Bool-valued conclusion (n < 4) = True after match n with | Zero => ? shows ⊢ 0 ≤ 3 (and Succ m branch ⊢ m < 3), neither as written ((0 < 4) = True) nor fully computed; the Prop form n < 4 prints as written (SW-2623 finding)",
-      "status": "doing",
+      "title": "Goal display: a Bool conclusion (n < 4) = True prints one step in (n ≤ 3; 0 ≤ 3 after match Zero) because Nat.leq's native strips shared Succs and natives aren't glued; documented in syntax.md; options in note, needs a D question (SW-2623 finding)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -64527,7 +64527,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 10:08, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 10:08, Sonnet, est. 30 min.\n\nSonnet lane 18 Dec (~2 min, stopped): not a printer bug. Bool n < 4 on Nat is Nat.leq (Succ n) 4 (docs/syntax.md 'Anywhere a Bool is expected': prints and computes as that); the native strips shared Succs at once (core/src/native.rs ~882, Outcome::Again) and natives aren't glued (value.rs glues()/lazy_native ~4615/4690), so no call is left to print as written; bare (n < 4) = True prints n ≤ 3. Options: (1) glue Leq/Sub/EqNat when they'd strip Succs, for display (evaluator, Opus; may move hashes); (2) print ? goals from the statement term with values substituted (printer design); (3) accept as documented (lane rec). Parked for a later D question; low impact.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
