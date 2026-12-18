@@ -65287,7 +65287,7 @@
     {
       "id": 7252,
       "title": "[Opus] Elaborator: inside the Ops op res arm of a row match, effectful calls in a tuple component or as an argument aren't sequenced (f x is taken as a plain Comp value); SW-7239 worked round it with Map.mapEntries/filterEntries/filterMapEntries/partitionEntries helpers, which duplicate mapWithKey/filter/filterMap/partition: fix the elaborator, then inline and remove the helpers",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65295,7 +65295,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.",
+      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.\n\nStarted 18 Dec 22:36, Opus, est. 45 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
