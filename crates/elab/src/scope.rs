@@ -2601,13 +2601,38 @@ impl Elaborator {
         Self::select_by_wanted(candidates, |c| self.is_proof_name(&key(c)), Some(true))
     }
 
+    /// The longest namespace prefix of `key` followed by `rest`, when one
+    /// is longer than `key` alone and leaves a member after it:
+    /// `("Std.Float.Theory", ["unitz"])` for `Std.Float` + `["Theory",
+    /// "unitz"]`. `None` when the base itself is the last namespace.
+    fn namespace_prefix<'rest>(
+        &self,
+        key: &str,
+        rest: &'rest [String],
+    ) -> Option<(String, &'rest [String])> {
+        let mut prefix = key.to_string();
+        let mut found = None;
+        for (i, part) in rest.iter().enumerate() {
+            prefix.push('.');
+            prefix.push_str(part);
+            if i + 1 < rest.len() && self.scope.is_namespace(&prefix) {
+                found = Some((prefix.clone(), &rest[i + 1..]));
+            }
+        }
+        found
+    }
+
     /// `E-UNKNOWN-NAME` for `T.member` where the type (or namespace) `key`
     /// has no `member`, with near misses among its members as suggestions.
     /// (One that exists but needs an import never gets here: `resolve`
     /// doesn't find the type's prefix for it, and `unknown` says what to
     /// import.)
     pub(crate) fn no_member(&self, name: &ast::Name, key: &str, member: &str) -> Diagnostic {
-        let shown = self.written(key);
+        let shown = if self.scope.stored(key).is_none() && self.scope.is_namespace(key) {
+            self.written_namespace(key)
+        } else {
+            self.written(key)
+        };
         let mut d = Diagnostic::unknown_name(format!("no function `{member}` in `{shown}`"))
             .with_label(name.span, format!("`{shown}` has no `{member}`"));
         let prefix = format!("{key}.");
@@ -2896,13 +2921,23 @@ impl Elaborator {
             } if rest.is_empty() => Ok((global, span, key.to_string())),
             Resolved::Found {
                 global, key, rest, ..
-            } if self.is_type_former(global) => Err(self.no_member(name, key, &rest[0])),
-            Resolved::Found { key, rest, .. } => Err(error(
-                "E-UNKNOWN-NAME",
-                name.span,
-                format!("`{}` has no `{}`", display(key), rest.join(".")),
-            )
-            .with_kind(stitchwort_syntax::Kind::UnknownName)),
+            } if self.is_type_former(global) => {
+                let (key, rest) = self
+                    .namespace_prefix(key, &rest)
+                    .unwrap_or_else(|| (key.to_string(), &rest));
+                Err(self.no_member(name, &key, &rest[0]))
+            }
+            Resolved::Found { key, rest, .. } => {
+                if let Some((key, rest)) = self.namespace_prefix(key, &rest) {
+                    return Err(self.no_member(name, &key, &rest[0]));
+                }
+                Err(error(
+                    "E-UNKNOWN-NAME",
+                    name.span,
+                    format!("`{}` has no `{}`", display(key), rest.join(".")),
+                )
+                .with_kind(stitchwort_syntax::Kind::UnknownName))
+            }
             // A `new` type's name, in a value or a pattern: its constructor.
             Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
                 let (_, ctor_key) = self
@@ -2974,6 +3009,22 @@ impl Elaborator {
             }
             _ => key.to_string(),
         }
+    }
+
+    /// How the namespace `key`, which has no declaration row of its own, is
+    /// written here: its nearest declared prefix as [`Self::written`]
+    /// followed by the namespace's remaining segments (`Std.Float.Theory`
+    /// is `Float.Theory` under `import Std (Float)`).
+    fn written_namespace(&self, key: &str) -> String {
+        let mut dot = key.rfind('.');
+        while let Some(i) = dot {
+            let prefix = &key[..i];
+            if self.scope.stored(prefix).is_some() {
+                return format!("{}{}", self.written(prefix), &key[i..]);
+            }
+            dot = prefix.rfind('.');
+        }
+        key.to_string()
     }
 
     /// The key of definition `id`, as [`Self::declaration_key_of`].
