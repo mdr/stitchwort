@@ -19,20 +19,22 @@ def Text.get (text: Text) (index: Nat): Option Char := text.toList.get index
 theorem Text.getToList ∀ (text: Text) (i: Nat): Text.get text i = List.get text.toList i := byComputing
 
 --| How many characters satisfy `p`: as [`List.count`] on [`Text.toList`]
---| ([`Text.countToList`]).
-def Text.count (text: Text) (p: Char → Bool): Nat := text.toList.count p
+--| ([`Text.countToList`]). `p` may perform abilities, which run in character order.
+def Text.count (text: Text) (p: Char → {e} Bool): {e} Nat := text.toList.count p
 
 theorem Text.countToList ∀ (text: Text) (p: Char → Bool): Text.count text p = List.count text.toList p := byComputing
 
 --| Whether some character satisfies `p`: as [`List.any`] on [`Text.toList`]
---| ([`Text.anyToList`]).
-def Text.any (text: Text) (p: Char → Bool): Bool := text.toList.any p
+--| ([`Text.anyToList`]). `p` may perform abilities; it stops being called once a
+--| character satisfies it.
+def Text.any (text: Text) (p: Char → {e} Bool): {e} Bool := text.toList.any p
 
 theorem Text.anyToList ∀ (text: Text) (p: Char → Bool): Text.any text p = List.any text.toList p := byComputing
 
 --| Whether every character satisfies `p`: as [`List.all`] on [`Text.toList`]
---| ([`Text.allToList`]).
-def Text.all (text: Text) (p: Char → Bool): Bool := text.toList.all p
+--| ([`Text.allToList`]). `p` may perform abilities; it stops being called once a
+--| character fails it.
+def Text.all (text: Text) (p: Char → {e} Bool): {e} Bool := text.toList.all p
 
 theorem Text.allToList ∀ (text: Text) (p: Char → Bool): Text.all text p = List.all text.toList p := byComputing
 
