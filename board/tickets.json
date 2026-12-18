@@ -1720,7 +1720,7 @@
     {
       "id": 1239,
       "title": "Search ranks Std.Map.indexByKey _ (n+m) (Nat.add m) n ? among the first candidates for m + n = n + m, and checking it takes about 4 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -1730,9 +1730,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1239; ranking changed in SW-4570/4585 (benchmark-driven) but this specific m + n = n + m case was not re-run.\n\nTriage (D3799, 2026-11-29): Ranking changed since (SW-4570/4585); the --at case that listed Std.Map.indexByKey first and took 4 s needs a rerun; likely already fine. Size S. Evidence: probe: 'stitchwort search (m: Nat) + n = n + m' ranks Nat.addComm first, 0.9 s warm (--at path not re-run)",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1239; ranking changed in SW-4570/4585 (benchmark-driven) but this specific m + n = n + m case was not re-run.\n\nTriage (D3799, 2026-11-29): Ranking changed since (SW-4570/4585); the --at case that listed Std.Map.indexByKey first and took 4 s needs a rerun; likely already fine. Size S. Evidence: probe: 'stitchwort search (m: Nat) + n = n + m' ranks Nat.addComm first, 0.9 s warm (--at path not re-run)\n\nStarted 18 Dec 12:46, Sonnet, est. 30 min; rerun first.",
       "created": "2026-11-04",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
