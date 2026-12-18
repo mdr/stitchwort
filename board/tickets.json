@@ -65082,7 +65082,7 @@
     {
       "id": 7241,
       "title": "[Opus] Lane A (SW-7238 §6): hand-translate the real Std.Parse parsers of 2020 day 18 (expressions) and scan into plain code as a handler-aware specialiser would, keeping the library's algorithm; three-row table (today, mechanical translation, hand-written) splitting the 11x into machinery vs library; decides D4108",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65090,7 +65090,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.\n\nStarted 18 Dec 18:48, Opus, est. 60 min.",
+      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.\n\nStarted 18 Dec 18:48, Opus, est. 60 min.\n\nDone 18 Dec 19:00 (started 18:48, est. 60 min). docs/reviews/SW-7241-mechanical-twins.md, twins in docs/reviews/SW-7241-twins/. today / mechanical twin, instructions (time): expressions 3.59x (4.0x), scan 3.91x (4.75x): D4108's 3x holds on both = go per rethink §6. Qualification: with findAllStarting first (§5.2), scan's ratio is 2.69x; expressions with first-char dispatch stays 3.65x. Mechanical / hand-written: 3.17x and 2.21x, all library data and algorithm (effect runtime 0% in the twins' profiles). Hardest part for a pass: effectful closures (parser arguments) must be compiled to the handler's convention, which needs an escape check or per-call-site copies.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
