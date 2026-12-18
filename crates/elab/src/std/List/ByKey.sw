@@ -1,6 +1,8 @@
 --| Combining lists by a key: `List.differenceBy` keeps the items of one list
 --| whose key no item of another has, and `List.appendNewBy` is the first
---| list, then the second's items whose key is new.
+--| list, then the second's items whose key is new. Lemmas about finding by key
+--| ([`List.findKey`]) and distinct keys ([`List.distinctMapPerm`]) are in
+--| `List/Keys.sw`.
 --|
 --| Neither removes repeats within a list. `differenceBy` is lodash's
 --| `differenceBy`. `appendNewBy` is not lodash's `unionBy` (nor Haskell's

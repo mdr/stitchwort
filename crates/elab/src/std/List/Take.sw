@@ -1,6 +1,6 @@
---| Lemmas about `take` and `drop`, prefixes (`List.stripPrefix`,
---| `List.startsWith`), and `isEmpty`, with the examples and tests that use
---| them.
+--| Lemmas about `take` and `drop` (their lengths, joins and past the end),
+--| prefixes (`List.stripPrefix`, `List.startsWith`), and `isEmpty`, with the
+--| examples and tests that use them.
 
 --| Dropping a list's start leaves what was appended to it.
 theorem List.dropAppend ∀ (start rest: List a): List.drop (List.append start rest) (List.length start) = rest :=
@@ -256,3 +256,52 @@ theorem List.stripPrefixStartsWith ∀ [auto eq: DecEq a] (xs prefix: List a):
 --| `isEmpty` is `== []`.
 theorem List.isEmptyEqNil ∀ [auto eq: DecEq a] (xs: List a): List.isEmpty xs = (xs == []) := match xs with
   | [] | [_, .._] => byComputing
+
+theorem List.lengthTake ∀ (xs: List a) (k: Nat) (h: k ≤ List.length xs): List.length (List.take xs k) = k :=
+  match xs, k with
+    | xs, Zero => byComputing
+    | [x, ..xs], Succ k => Eq.cong Succ (List.lengthTake xs k h)
+
+theorem List.takeAll ∀ (xs: List a) (k: Nat) (h: List.length xs ≤ k): List.take xs k = xs := match xs, k with
+  | [], Zero | Succ _ => byComputing
+  | [x, ..xs], Succ k => Eq.cong (Cons x) (List.takeAll xs k h)
+
+--| Dropping at least the whole length leaves nothing.
+theorem List.dropPast ∀ (xs: List a) (k: Nat) (h: List.length xs ≤ k): List.drop xs k = [] := match xs, k with
+  | [], k => List.dropNil k
+  | [x, ..xs], Succ k => List.dropPast xs k h
+
+--| Dropping n elements of a list at least n long leaves the rest.
+theorem List.lengthDrop ∀ (xs: List a) (n: Nat)
+    (h: n ≤ List.length xs):
+    n + List.length (List.drop xs n) = List.length xs :=
+  match xs, n with
+    | xs, Zero => byComputing
+    | [x, ..xs], Succ n => Eq.cong Succ (List.lengthDrop xs n h)
+
+theorem List.lengthDropExample: List.length (List.drop [1, 2, 3, 4, 5] 2) = 3 := byComputing
+
+theorem List.takeAppend ∀ (xs ys: List a): List.take (List.append xs ys) (List.length xs) = xs := match xs with
+  | [] => byComputing
+  | [x, ..xs] => Eq.cong (Cons x) (List.takeAppend xs ys)
+
+--| [`List.takeAppend`] and [`List.dropAppend`] at a count known to be the
+--| first list's length.
+theorem List.takeAppendLength ∀ (xs ys: List a) (k: Nat)
+    (h: List.length xs = k):
+    List.take (List.append xs ys) k = xs :=
+  rewrite <- h then List.takeAppend xs ys
+
+theorem List.dropAppendLength ∀ (xs ys: List a) (k: Nat)
+    (h: List.length xs = k):
+    List.drop (List.append xs ys) k = ys :=
+  rewrite <- h then List.dropAppend xs ys
+
+--| What lies between a start and a stop: from `before`, `middle.length` elements of a join of the three are `middle`.
+theorem List.takeDropAppend ∀ (xs before middle after: List a)
+    (made: xs = before ++ (middle ++ after)):
+    (xs.drop before.length).take middle.length = middle :=
+  rewrite made, List.dropAppend before (middle ++ after) then List.takeAppend middle after
+
+theorem List.headTake ∀ (xs: List a) (d: a) (k: Nat) (h: 1 ≤ k): List.headOr (List.take xs k) d = List.headOr xs d :=
+  match xs, k with | [] | [_, .._], Succ _ => byComputing

@@ -56,6 +56,9 @@ theorem Parse.readsNat [inv: Parse.Invariant Char]:
 --| digits are those `Parse.nat` reads ([`Parse.readsNat`]).
 --| For example `Text.toNat (Text.fromList chars)` is `Some` exactly when
 --| `chars ≠ [] ∧ chars.all Parse.isDigit`.
+--| It is declared here, not under `Text/`, because it needs `Parse.digitsValue`
+--| and a program's `import Std (Text)` loads every `Text/` file: a file there
+--| using the parser's lemmas made such imports about 15% dearer (SW-2004).
 theorem Text.toNatDigits ∀ (chars: List Char):
     Text.toNat (Text.fromList chars)
       = (if chars ≠ [] ∧ chars.all Parse.isDigit then Some (Parse.digitsValue chars) else None) :=

@@ -4,7 +4,10 @@
 --| ([`List.sumByRangeHalves`]) or into evens and odds
 --| ([`List.sumByRangeEvensOdds`]), turning it round by `(j + s) % n`
 --| ([`List.sumByRangeRotate`]), and a sum with one term not zero
---| ([`List.sumByRangeSingle`]).
+--| ([`List.sumByRangeSingle`]). At the end, sums over `List.rangeFrom` and
+--| `List.range` whose term is `Nat.keepIf (g x) (q x)`: nothing picked
+--| ([`List.sumRangeFromNone`]), one number picked ([`List.sumRangeFromOne`],
+--| [`List.sumRangePick`]), a zero sum having every term zero, and picking out `y`.
 -- Only the `Add` laws are used, so each holds at `Nat`, `Int` and `Mod n`
 -- alike, and at any commutative ring (docs/proposals/ring-algebra.md §7).
 
@@ -181,3 +184,152 @@ test "List.sumByRangeRotate" :=
   (0 ..< 8).all (s => (0 ..< 7).sumBy (j => ((j + s) % 7) * ((j + s) % 7) + 1) == (0 ..< 7).sumBy (j => j * j + 1))
 
 test "List.sumByRangeSingle" := (2 ..< 9).sumBy (j => if j == 5 then 17 else 0) == 17
+
+--| Sums over a run of numbers that pick nothing, or pick one.
+theorem List.sumRangeFromNone ∀ (q: Nat → Bool) (g: Nat → Nat) (c s: Nat)
+    (h: ∀ (b: Nat) => s ≤ b → b < s + c → q b = False):
+    List.sumBy (List.rangeFrom c s) (b => Nat.keepIf (g b) (q b)) = 0 :=
+  match c with
+    | Zero => byComputing
+    | Succ c =>
+      calc (List.rangeFrom c (Succ s)).foldLeft ((g s).keepIf (q s)) (acc x => acc + (g x).keepIf (q x))
+        _ = (g s).keepIf (q s) + List.sumBy (List.rangeFrom c (Succ s)) (x => (g x).keepIf (q x)) :=
+          List.sumByCons (List.rangeFrom c (Succ s)) s (b => Nat.keepIf (g b) (q b))
+        _ = (List.rangeFrom c (Succ s)).foldLeft Add.zero (acc x => acc + (g x).keepIf (q x)) :=
+          Eq.cong
+            (t => Nat.keepIf (g s) t + List.sumBy (List.rangeFrom c (Succ s)) (b => Nat.keepIf (g b) (q b)))
+            (h s (Nat.leRefl s) (Nat.ltAddSuccSelf s c))
+        _ = 0 := List.sumRangeFromNone q g c (Succ s) (b hb1 hb2 =>
+          h b (Nat.leTrans s (Succ s) b (Nat.leSucc s) hb1) (Nat.ltAddSucc s c b hb2))
+
+--| Past the one number `q` picks, `q` picks nothing.
+theorem List.sumRangeFromOneApart ∀ (q: Nat → Bool) (v: Nat)
+    (uniq: ∀ (b: Nat) => q b = True → b = v) (s: Nat)
+    (hs: q s = True) (b: Nat)
+    (hb: Succ s ≤ b):
+    q b = False :=
+  Bool.inspect
+    (q b)
+    (u => u = False)
+    (t =>
+      Void.impossible (Nat.lessIrrefl s (Nat.leCongRight (Succ s) b s (Eq.trans (uniq b t) (uniq s hs).flipped) hb)))
+    (f => byComputing)
+
+theorem List.sumRangeFromOne ∀ (q: Nat → Bool) (g: Nat → Nat) (v: Nat)
+    (hv: q v = True)
+    (uniq: ∀ (b: Nat) => q b = True → b = v) (c s: Nat)
+    (h1: s ≤ v)
+    (h2: v < s + c):
+    List.sumBy (List.rangeFrom c s) (b => Nat.keepIf (g b) (q b)) = g v :=
+  match c with
+    | Zero => Void.impossible (Nat.lessIrrefl v (Nat.leTrans (Succ v) s v (Nat.ltCongRight v (s + 0) s algebra h2) h1))
+    | Succ c =>
+      Bool.inspect
+        (q s)
+        (u => List.sumBy (List.rangeFrom (Succ c) s) (b => Nat.keepIf (g b) (q b)) = g v)
+        (hs =>
+          calc List.sumBy (List.rangeFrom (Succ c) s) (b => Nat.keepIf (g b) (q b))
+            _ = Nat.keepIf (g s) (q s) + List.sumBy (List.rangeFrom c (Succ s)) (b => Nat.keepIf (g b) (q b)) :=
+              List.sumByCons (List.rangeFrom c (Succ s)) s (b => Nat.keepIf (g b) (q b))
+            _ = g s + List.sumBy (List.rangeFrom c (Succ s)) (b => Nat.keepIf (g b) (q b)) := rewrite hs
+            _ = g s + 0 :=
+              Eq.cong
+                (t => g s + t)
+                (List.sumRangeFromNone q g c (Succ s) (b hb1 hb2 => List.sumRangeFromOneApart q v uniq s hs b hb1))
+            _ = g s := Nat.addZero (g s)
+            _ = g v := Eq.cong g (uniq s hs))
+        (hs =>
+          calc List.sumBy (List.rangeFrom (Succ c) s) (b => Nat.keepIf (g b) (q b))
+            _ = Nat.keepIf (g s) (q s) + List.sumBy (List.rangeFrom c (Succ s)) (b => Nat.keepIf (g b) (q b)) :=
+              List.sumByCons (List.rangeFrom c (Succ s)) s (b => Nat.keepIf (g b) (q b))
+            _ = List.sumBy (List.rangeFrom c (Succ s)) (b => Nat.keepIf (g b) (q b)) := rewrite hs
+            _ = g v :=
+              List.sumRangeFromOne q g v hv uniq c
+                (Succ s)
+                (Nat.leNeSucc s v h1 (e =>
+                  Bool.trueNotFalse
+                    (calc True
+                      _ = q v := hv.flipped
+                      _ = q s := Eq.cong q e.flipped
+                      _ = False := hs)))
+                (Nat.ltSuccAdd s c v h2))
+
+--| A sum over a run of numbers that is 0 has every term 0.
+theorem List.sumRangeFromZero ∀ (f: Nat → Nat):
+    ∀ (c s: Nat) => List.sumBy (List.rangeFrom c s) f = 0 → ∀ (x: Nat) => s ≤ x → x < s + c → f x = 0
+  | Zero, s, h, x, h1, h2 =>
+    Void.impossible (Nat.lessIrrefl x (Nat.leTrans (Succ x) s x (Nat.ltCongRight x (s + 0) s algebra h2) h1))
+  | Succ c, s, h, x, h1, h2 =>
+    let parts :=
+      Nat.addEqZero
+        (f s)
+        (List.sumBy (List.rangeFrom c (Succ s)) f)
+        (Eq.trans (Eq.flipped (List.sumByCons (List.rangeFrom c (Succ s)) s f)) h)
+    match e: Nat.equal s x with
+      | True => rewrite <- e.read then And.left parts
+      | False =>
+        List.sumRangeFromZero f c
+          (Succ s)
+          parts.right
+          x
+          (Nat.leNeSucc s x h1 (Nat.equalFalse s x e))
+          (Nat.ltSuccAdd s c x h2)
+
+--| Sums over the ids of a run that pick out `y`.
+theorem List.sumRangeFromEq ∀ (y c s: Nat)
+    (h1: s ≤ y)
+    (h2: y < s + c):
+    List.sumBy (List.rangeFrom c s) (x => Nat.keepIf x (y == x)) = y :=
+  List.sumRangeFromOne (x => y == x) (x => x) y ((Nat.decEq y y).complete byComputing) (b h => h.read.flipped) c s h1 h2
+
+theorem List.sumRangeFromEqNone ∀ (y c s: Nat)
+    (h: ∀ (x: Nat) => s ≤ x → x < s + c → y ≠ x):
+    List.sumBy (List.rangeFrom c s) (x => Nat.keepIf x (y == x)) = 0 :=
+  List.sumRangeFromNone (x => y == x) (x => x) c s (b h1 h2 => Decidable.toBoolOfNot (Nat.decEq y b) (h b h1 h2))
+
+--| A sum over 0, 1, …, n - 1 that picks out `v`: `g v`, which must be 0
+--| when `v` is past the end.
+theorem List.sumRangePick ∀ (g: Nat → Nat) (n v: Nat)
+    (hz: n ≤ v → g v = 0):
+    List.sumBy (List.range 0 n) (x => Nat.keepIf (g x) (Nat.equal v x)) = g v :=
+  match e: Nat.leq (Succ v) n with
+    | True =>
+      List.sumRangeFromOne (x => Nat.equal v x) g v (Nat.equalRefl v) (b h => h.read.flipped) n 0 (Nat.zeroLe v) e
+    | False =>
+      rewrite hz e.read then
+        List.sumRangeFromNone (x => Nat.equal v x) g n 0 (b h1 h2 =>
+          Nat.equalOfLess b v (Nat.leTrans (Succ b) n v h2 e.read))
+
+--| Sums over a range that pick nothing, or pick one.
+theorem List.sumRangeNone ∀ (q: Nat → Bool) (g: Nat → Nat) (from until: Nat)
+    (h: ∀ (x: Nat) => from ≤ x → x < until → q x = False):
+    List.sumBy (List.range from until) (x => Nat.keepIf (g x) (q x)) = 0 :=
+  List.sumRangeFromNone q g (until - from) from (x low high => h x low (arithmetic))
+
+theorem List.sumRangeOne ∀ (q: Nat → Bool) (g: Nat → Nat) (v: Nat)
+    (hv: q v = True)
+    (uniq: ∀ (x: Nat) => q x = True → x = v) (from until: Nat)
+    (low: from ≤ v)
+    (high: v < until):
+    List.sumBy (List.range from until) (x => Nat.keepIf (g x) (q x)) = g v :=
+  List.sumRangeFromOne q g v hv uniq (until - from) from low (arithmetic)
+
+--| A sum over a range that is 0 has every term 0.
+theorem List.sumRangeZero ∀ (f: Nat → Nat) (from until: Nat)
+    (h: List.sumBy (List.range from until) f = 0) (x: Nat)
+    (low: from ≤ x)
+    (high: x < until):
+    f x = 0 :=
+  List.sumRangeFromZero f (until - from) from h x low (arithmetic)
+
+--| Sums over a range that pick out `y`.
+theorem List.sumRangeEq ∀ (y from until: Nat)
+    (low: from ≤ y)
+    (high: y < until):
+    List.sumBy (List.range from until) (x => Nat.keepIf x (y == x)) = y :=
+  List.sumRangeFromEq y (until - from) from low (arithmetic)
+
+theorem List.sumRangeEqNone ∀ (y from until: Nat)
+    (h: ∀ (x: Nat) => from ≤ x → x < until → y ≠ x):
+    List.sumBy (List.range from until) (x => Nat.keepIf x (y == x)) = 0 :=
+  List.sumRangeFromEqNone y (until - from) from (x low high => h x low (arithmetic))

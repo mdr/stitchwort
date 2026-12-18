@@ -36,7 +36,7 @@ theorem List.findAny ∀ (xs: List a) (p q: a → Bool) (y: a)
   match List.findSome xs p y h with | Both py m => Witness y (Both m qy)
 
 --| With distinct keys, finding by an element's key finds that element (and
---| [`List.findKey`], std/List/SortLemmas.sw, says what is found has the key).
+--| [`List.findKey`], std/List/Keys.sw, says what is found has the key).
 theorem List.findKeyDistinct ∀ [auto eq: DecEq k] (key: a → k):
     ∀ (xs: List a) => List.Distinct (List.map xs key) → ∀ (x ∈ xs) => List.find xs (y => key y == key x) = Some x
   | [], d, x, m => m.impossible

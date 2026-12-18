@@ -663,7 +663,7 @@ fn a_fault_in_the_std_source_is_an_ordinary_error() {
             &[
                 (
                     "List/Filter.sw",
-                    "\ntheorem List.cycA (a b c d: Nat): (a + b) + (c + d) = (a + c) + (b + d) := Nat.addSwap a b c d\n",
+                    "\ntheorem List.cycA (xs: List Nat): List.length (List.sort xs) = List.length xs := List.sortLength xs\n",
                 ),
                 (
                     "List/SortLemmas.sw",
