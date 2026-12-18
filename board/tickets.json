@@ -64681,7 +64681,7 @@
     {
       "id": 7219,
       "title": "E-REWRITE-RULE on a rule whose type isn't worked out yet says 'this has type `_`, which isn't an equation'; say the rule's type isn't known yet (seen with every readsThen step `_`, SW-7214)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64690,10 +64690,13 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 13:39, DeepSeek, est. 20 min.",
+      "body": "Started 18 Dec 13:39, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, needed fixes (snapshot recorded before the pre-commit fmt hook rewrote the example to the ∀ form; re-recorded by the orchestrator), ~15 min (est. 20). E-REWRITE-RULE on a rule whose forced type is a Meta: 'this rule's type isn't known yet', label 'nothing here fixes its type', note to give its type. Reject example rewrite-rule-type-unknown.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b2ce1d7687",
+        "4eabc0a9a5"
+      ]
     },
     {
       "id": 7220,
