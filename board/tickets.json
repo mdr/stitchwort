@@ -7057,7 +7057,7 @@
     {
       "id": 2007,
       "title": "[Sonnet] Std lane G: Set.fromList and Map.range speedups",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -7066,7 +7066,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts\n\nStarted 18 Dec 09:35, Sonnet, est. 35 min. Precheck: Set.fromList still folds insert; Map.range still filters.",
+      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts\n\nStarted 18 Dec 09:35, Sonnet, est. 35 min. Precheck: Set.fromList still folds insert; Map.range still filters.\n\n18 Dec: measured, not changed. 20k keys: no measurable gain (0.22 s start-up dominates); 400k sorted Set 0.58 -> 0.28 s, shuffled none. Set.fromList's time theorems (Set/Time.sw) and containsFromList/sizeFromList rest on the insert fold; Map.Raw.fromListFast has no time theorem, and Map.range has no tree split. Both need new proofs well over 20 lines. See docs/performance/log.md.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
