@@ -1,5 +1,5 @@
 {
-  "next": 7247,
+  "next": 7249,
   "tickets": [
     {
       "id": 47,
@@ -65084,7 +65084,7 @@
     {
       "id": 7241,
       "title": "[Opus] Lane A (SW-7238 §6): hand-translate the real Std.Parse parsers of 2020 day 18 (expressions) and scan into plain code as a handler-aware specialiser would, keeping the library's algorithm; three-row table (today, mechanical translation, hand-written) splitting the 11x into machinery vs library; decides D4108",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65092,10 +65092,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.\n\nStarted 18 Dec 18:48, Opus, est. 60 min.",
+      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.\n\nStarted 18 Dec 18:48, Opus, est. 60 min.\n\nOpus, ~11 min (est. 60). docs/reviews/SW-7241-mechanical-twins.md. Instructions (today / mechanical / hand): expressions 78.2 / 21.8 / 6.86 G (3.59x; time 4.0x); scan 50.8 / 13.0 / 5.86 G (3.91x; time 4.75x). D4108 condition met: go. Effect handling 72-74% of today's instructions; library extra 14-19%. With findAllStarting first, scan's handler-removal ratio is 2.69 (in between); both together 50.8 → 2.4 G. Next: SW-7247 (Fable design), SW-7248 (findAll).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3dfd3c6899"
+      ]
     },
     {
       "id": 7242,
@@ -65108,7 +65110,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7241 already measured the findAll variant on today's main (-87% scan) and wrote scan-plain.sw; lane B's library half is now SW-7248; lane B = rerun expressions' first-character dispatch only if useful, and add the twins to bench/compare.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65172,6 +65174,38 @@
       "labels": [
         "kind:test",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7247,
+      "title": "[Fable] [paper] D4108 go: design note for handler removal (rethink §5.1): the specialiser compiles an effectful function for the handler in view, operations as direct calls, handler state as arguments; must cover SW-7241 §4's hard parts (effectful closures whose handler isn't in their type: escape check or per-call-site copies; nested forwarding handlers like optionalFrom/attemptFrom; state-passing handler shape; stop/fatal as early return; effect-polymorphic library functions), soundness of the fallback, machine/native agreement, stages each with a prediction from the twins",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Paper lane started 18 Dec 19:01, Fable, est. 60 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7248,
+      "title": "[Opus] Std.Parse findAll skips characters no alternative can start with (rethink §5.2; SW-7241 measured -87% on today's scan, -82% on its mechanical twin); general, no new API; re-prove what it touches",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
       ],
       "epic": "performance",
       "body": "",
