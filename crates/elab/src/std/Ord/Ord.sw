@@ -54,6 +54,29 @@ theorem Ord.minEither ∀ [auto ord: Ord a] (x y: a): (Ord.min x y = x) ∨ (Ord
     | Greater => Inr byComputing
     | Less | Equal => Inl byComputing
 
+--| On `Nat`, `Ord.max` is `Nat.max`. `arithmetic` reads `Nat.max` (and `Nat.min`)
+--| but not `Ord.max`, so a fact about `List.maximum` or `NonEmptyList.maximum`
+--| of numbers (a fold with `Ord.max`) is rewritten with this first;
+--| [`List.maximumNat`] does it for the whole fold. Proof: by cases on how the
+--| numbers compare; each case gives the value `Ord.max` computes to and the
+--| matching order lemma (`Nat.maxLeft`, `Nat.maxRight`).
+theorem Ord.maxNat ∀ (x y: Nat): Ord.max x y = Nat.max x y := match order: Nat.compare x y with
+  | Less => Eq.trans byComputing (Eq.flipped (Nat.maxRight x y (Nat.lessLe x y (Nat.lessOfCompare x y order))))
+  | Equal =>
+    Eq.trans byComputing (Eq.flipped (Nat.maxLeft x y (Nat.leOfEq y x (Eq.flipped (Nat.compareEqual x y order)))))
+  | Greater =>
+    let flipped: Nat.compare y x = Less := rewrite order at Nat.compareFlip x y
+    Eq.trans byComputing (Eq.flipped (Nat.maxLeft x y (Nat.lessLe y x (Nat.lessOfCompare y x flipped))))
+
+--| On `Nat`, `Ord.min` is `Nat.min`: the lemma that lets `arithmetic` read a
+--| fold with `Ord.min` (see [`Ord.maxNat`]).
+theorem Ord.minNat ∀ (x y: Nat): Ord.min x y = Nat.min x y := match order: Nat.compare x y with
+  | Less => Eq.trans byComputing (Eq.flipped (Nat.minLeft x y (Nat.lessLe x y (Nat.lessOfCompare x y order))))
+  | Equal => Eq.trans byComputing (Eq.flipped (Nat.minLeft x y (Nat.leOfEq x y (Nat.compareEqual x y order))))
+  | Greater =>
+    let flipped: Nat.compare y x = Less := rewrite order at Nat.compareFlip x y
+    Eq.trans byComputing (Eq.flipped (Nat.minRight x y (Nat.lessOfCompare y x flipped)))
+
 --| The larger of a value and itself is that value.
 theorem Ord.maxSelf ∀ [auto ord: Ord a] (x: a): Ord.max x x = x := rewrite Ord.compareSelf x
 
