@@ -7362,7 +7362,7 @@
     {
       "id": 2034,
       "title": "[Sonnet] rewrite failure notes when a rewrite replaced too much or too little (rewrite-first-instance.sw says nothing about instances left behind; 2024 day 4)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -7371,7 +7371,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 2, after SW-1839 (builds on its E-REFL note). D2862. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2034; builds on SW-1839's E-REFL note; not built.\n\nTriage (D3799, 2026-11-29): Rewrite notes when it replaced too much or too little Size M. Evidence: no commit mentions SW-2034\n\nPrecheck 18 Dec 04:15: rewrite-first-instance.sw still has no leftover note (E-REFL + 'goal after rewriting' note only). SW-1839 (6a) unbuilt; lane to build on the existing E-REFL note path, stop if 6a's machinery is really needed. Started, Sonnet, est. 40 min.",
+      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 2, after SW-1839 (builds on its E-REFL note). D2862. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2034; builds on SW-1839's E-REFL note; not built.\n\nTriage (D3799, 2026-11-29): Rewrite notes when it replaced too much or too little Size M. Evidence: no commit mentions SW-2034\n\nPrecheck 18 Dec 04:15: rewrite-first-instance.sw still has no leftover note (E-REFL + 'goal after rewriting' note only). SW-1839 (6a) unbuilt; lane to build on the existing E-REFL note path, stop if 6a's machinery is really needed. Started, Sonnet, est. 40 min.\n\nNotes C and B done on the rewrite's own records (Step gains occurrences, open, rule name); no 6a machinery needed. B's advice avoids within (not on main) and have (not a keyword). Snapshots: rewrite-first-instance, new rewrite-several-occurrences, blanks-proof-argument-error-against-goal gained B note.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
