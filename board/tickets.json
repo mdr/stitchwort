@@ -14190,7 +14190,7 @@
     {
       "id": 3042,
       "title": "[Sonnet] W-DECISION-TEST never checks equality propositions (the head helper returns nothing for =), missing §13's main == case (SW-3031 review L3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -14198,9 +14198,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): W-DECISION-TEST misses equality propositions. Size S. Evidence: crates/elab/src/reading.rs decision_warning head helper returns nothing for = (per ticket)",
+      "body": "Triage (D3799, 2026-11-29): W-DECISION-TEST misses equality propositions. Size S. Evidence: crates/elab/src/reading.rs decision_warning head helper returns nothing for = (per ticket)\n\nPrecheck 18 Dec 06:41: prop_head (reading.rs:1787) has no case for an equality value. Started, Sonnet, est. 30 min.",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -64219,7 +64219,7 @@
     {
       "id": 7196,
       "title": "[Opus] Design note (docs/proposals/): search equivalences from std, e.g. an attribute on bridging lemmas (Nat.nonzeroOfPos: x ≠ 0 ↔ 0 < x; nonempty vs member; List.Any vs ∃; Bool = True vs ↔; Nat.min vs Ord.min) that search reads to try both forms, instead of hand-picked rules; ~13 of SW-2182's remaining misses (SW-2186 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64227,7 +64227,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
