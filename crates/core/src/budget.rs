@@ -39,8 +39,8 @@ pub use std::time::Instant;
 #[cfg(target_family = "wasm")]
 pub use web_time::Instant;
 
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::stack::position as stack_position;
+use stitchwort_syntax::{Diagnostic, Kind, Limit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResourceError {
@@ -111,6 +111,21 @@ impl ResourceError {
     /// Whether a diagnostic's message is that of [`ResourceError::Size`].
     pub fn is_size_message(message: &str) -> bool {
         message.contains(TOO_LARGE_TO_WRITE_OUT)
+    }
+
+    /// The limit this ran out of, or `None` for the two variants that
+    /// aren't a resource ([`ResourceError::Unreachable`] and
+    /// [`ResourceError::IllTyped`]).
+    pub fn limit(&self) -> Option<Limit> {
+        Some(match self {
+            ResourceError::Work => Limit::Work,
+            ResourceError::Depth => Limit::Depth,
+            ResourceError::Nesting(_) => Limit::Nesting,
+            ResourceError::Size(_) => Limit::Size,
+            ResourceError::Deadline => Limit::Deadline,
+            ResourceError::Cancelled => Limit::Cancelled,
+            ResourceError::Unreachable | ResourceError::IllTyped => return None,
+        })
     }
 
     /// What ran out, in a word or two, for the header
@@ -380,7 +395,10 @@ impl From<ResourceError> for Diagnostic {
             return d;
         }
         trace_resource_error(&e);
-        Diagnostic::error("E-RESOURCE", format!("ran out of resources: {e}")).with_note(NO_ANSWER)
+        let limit = e.limit().expect("the other variants returned above");
+        Diagnostic::error("E-RESOURCE", format!("ran out of resources: {e}"))
+            .with_kind(Kind::Resource(limit))
+            .with_note(NO_ANSWER)
     }
 }
 
@@ -1588,6 +1606,31 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each resource error becomes an `E-RESOURCE` diagnostic of its own
+    /// kind, and the kind isn't in the `Debug` form (SW-1972).
+    #[test]
+    fn a_resource_error_carries_its_limit_as_the_kind() {
+        let cases = [
+            (ResourceError::Work, Limit::Work),
+            (ResourceError::Depth, Limit::Depth),
+            (ResourceError::Nesting("print"), Limit::Nesting),
+            (ResourceError::Size(7), Limit::Size),
+            (ResourceError::Deadline, Limit::Deadline),
+            (ResourceError::Cancelled, Limit::Cancelled),
+        ];
+        for (e, limit) in cases {
+            assert_eq!(e.limit(), Some(limit));
+            let d = Diagnostic::from(e);
+            assert_eq!((d.code, d.kind), ("E-RESOURCE", Kind::Resource(limit)));
+            assert!(d.is_resource());
+            assert!(!format!("{d:?}").contains("Resource("), "{d:?}");
+        }
+        for e in [ResourceError::Unreachable, ResourceError::IllTyped] {
+            assert_eq!(e.limit(), None);
+            assert!(!Diagnostic::from(e).is_resource());
+        }
+    }
 
     #[test]
     fn the_size_message_names_the_limit() {

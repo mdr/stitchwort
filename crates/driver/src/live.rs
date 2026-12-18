@@ -33,7 +33,7 @@ use stitchwort_core::budget::Instant;
 pub use stitchwort_elab::ScopeName;
 use stitchwort_elab::project::{FileSketch, IncludeFiles, NamespaceSyntax, SourceUnit};
 use stitchwort_syntax::{
-    Diagnostic, GoalData, MissingCases, Severity, SourceMap, Span, SuggestedImport,
+    Diagnostic, GoalData, Kind, Limit, MissingCases, Severity, SourceMap, Span, SuggestedImport,
     parse_module_recovering, parse_namespace_line,
 };
 
@@ -817,7 +817,8 @@ fn exhausted_diagnostic(span: Option<Span>) -> Diagnostic {
     let d = Diagnostic::error(
         "E-RESOURCE",
         "ran out of resources: the browser's stack ran out while checking this namespace",
-    );
+    )
+    .with_kind(Kind::Resource(Limit::Depth));
     let d = match span {
         Some(span) => d.with_label(span, "the browser ran out of stack here"),
         None => d,
@@ -835,6 +836,7 @@ fn uses_exhausted_diagnostic(used: &str, at: Span) -> Diagnostic {
         "E-RESOURCE",
         format!("ran out of resources: `{used}`, which this imports, ran out of resources"),
     )
+    .with_kind(Kind::Resource(Limit::Depth))
     .with_label(at, format!("`{used}` ran out of resources"))
     .with_note(stitchwort_core::budget::NO_ANSWER)
     .with_note("this isn't checked until that namespace is: it waits until its text changes")

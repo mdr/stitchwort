@@ -48,8 +48,8 @@
 //! what makes it end. A site that retries without a bound needs its own
 //! argument that it ends.
 
-use stitchwort_core::{ResourceError, Value};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_core::Value;
+use stitchwort_syntax::{Diagnostic, Kind, Limit, Span};
 
 use crate::Ctx;
 use crate::check::{Mark, Result};
@@ -139,7 +139,7 @@ impl Snapshot {
 /// codes): `auto`, `cases` and `rewrite` must report it, not take it as "not
 /// proved" and hide it from users and the elaboration fuzzer (SW-1936).
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
-    e.is_resource()
+    matches!(e.kind, Kind::Resource(_))
         || e.is_ill_typed()
         || matches!(e.code, "E-ARITHMETIC-INTERNAL" | "E-ALGEBRA-INTERNAL")
 }
@@ -152,11 +152,9 @@ pub(crate) fn fatal(e: &Diagnostic) -> bool {
 ///
 /// A caller that goes on from it calls [`recovered`].
 pub(crate) fn recoverable(cx: &Ctx, e: &Diagnostic) -> bool {
-    // By its message, as the module's report recognises it: a nesting error
-    // is also not marked exhausted, but is not a value too large to show.
-    fatal(e)
-        && ResourceError::is_size_message(&e.message)
-        && cx.g().machine.budget.exhausted().is_none()
+    // A nesting error is also not marked exhausted, but is not a value too
+    // large to show.
+    e.kind == Kind::Resource(Limit::Size) && cx.g().machine.budget.exhausted().is_none()
 }
 
 /// After going on from a [`recoverable`] error: the definition it noted as
@@ -249,7 +247,7 @@ mod tests {
 
     use stitchwort_core::budget::Limits;
     use stitchwort_core::value::{Elim, Head};
-    use stitchwort_core::{Icit, Sort};
+    use stitchwort_core::{Icit, ResourceError, Sort};
     use stitchwort_syntax::SourceMap;
 
     use super::*;

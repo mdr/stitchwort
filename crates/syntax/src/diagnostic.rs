@@ -13,6 +13,49 @@ pub enum Severity {
     Hint,
 }
 
+/// Why something failed, in the ways the compiler acts on, beside the
+/// [`code`](DiagnosticData::code) users and tests see. Internal: not
+/// printed, not in the JSON output, not cached (a cached warning is
+/// `Other`), and not in `Debug`. Rewording an error keeps its kind; an
+/// error built anew starts at `Other`
+/// (docs/proposals/error-kinds.md, section 3 A).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    Other,
+    /// Ran out of a resource: there is no answer within the limits, so
+    /// this is never a "no" (D2543).
+    Resource(Limit),
+    /// Blocked on an unknown: might work once more is known.
+    CannotInfer,
+    Ability,
+    Partial,
+    NotAConstructor,
+    NoInstance,
+    UnknownName,
+    RewritePremise,
+    /// Until SW-1839 removes the unconfirmed path.
+    RewriteBudget,
+}
+
+/// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its
+/// payload, so that a `Diagnostic` stays small (a `Nesting`'s pass name stays
+/// in the message).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    Work,
+    Depth,
+    Nesting,
+    Size,
+    Deadline,
+    Cancelled,
+}
+
+// `Diagnostic` is one pointer and its data doesn't grow: `Kind` is two
+// bytes and fits in the padding after `severity` (SW-1056, SW-1972).
+const _: () = assert!(std::mem::size_of::<Diagnostic>() == std::mem::size_of::<usize>());
+const _: () = assert!(std::mem::size_of::<DiagnosticData>() == 104);
+
 /// A message attached to a span of source code.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Label {
@@ -55,6 +98,7 @@ impl std::fmt::Debug for Diagnostic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let DiagnosticData {
             severity,
+            kind: _,
             code,
             message,
             labels,
@@ -76,6 +120,8 @@ impl std::fmt::Debug for Diagnostic {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiagnosticData {
     pub severity: Severity,
+    /// The cause, for the compiler's decisions ([`Kind`]); never shown.
+    pub kind: Kind,
     /// Stable identifier such as `E-POSITIVITY`. Tests match on this rather than
     /// on the message, so a rejection only counts if it's for the right reason.
     pub code: &'static str,
@@ -283,7 +329,13 @@ impl Diagnostic {
     /// Whether this is a resource error: running out of steps, stack, time
     /// or size, rather than a failure of the code checked.
     pub fn is_resource(&self) -> bool {
-        self.code == "E-RESOURCE"
+        matches!(self.kind, Kind::Resource(_))
+    }
+
+    /// This diagnostic with `kind` as its cause.
+    pub fn with_kind(mut self, kind: Kind) -> Self {
+        self.kind = kind;
+        self
     }
 
     /// The index data, to set: made when first needed.
@@ -384,6 +436,7 @@ impl Diagnostic {
     fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
         Diagnostic::from(DiagnosticData {
             severity,
+            kind: Kind::Other,
             code,
             message: message.into(),
             labels: Vec::new(),
