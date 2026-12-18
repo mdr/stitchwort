@@ -64059,7 +64059,7 @@
     {
       "id": 7188,
       "title": "[Sonnet] E-INSTANCE-BUDGET chooses a path (generated_failure in derive.rs, findable in interfaces.rs: re-raise, not 'no instance') but has no kind. Add Kind::InstanceBudget (not a resource: fatal must not treat it as one) and read it at those sites (SW-1974 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64067,7 +64067,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 03:50, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 03:50, Sonnet, est. 20 min.\n\nKind::InstanceBudget + Diagnostic::instance_budget; maker interfaces::step, readers derive::generated_failure and interfaces::findable switched. Tests pass (syntax kind, driver elaboration filter 20, cli examples 2, core 1). elab undo:: tests can't build: library_tests.rs lacks failed_imports (SW-1986 merge).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
