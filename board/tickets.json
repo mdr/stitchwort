@@ -30661,7 +30661,7 @@
     {
       "id": 5202,
       "title": "Soundness fuzz: a lemma mutant of Aoc.Year2025.Day08.Proofs.memOrder panics the elaborator at crates/elab/src/state/metas.rs:143 (index out of bounds: len 2, index 2) (fuzz:soundness seed 0x301201)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30670,7 +30670,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by the overnight fuzz round (30 Nov 02:38-03:29), task fuzz:soundness, seed 0x301201, MUTANTS=10000 VOID=6000. One finding: a 'lemma' mutant of memOrder in aoc/src/Aoc/Year2025/Day08/Proofs/Part2.sw panicked the elaborator (a panic, not an accepted false theorem). The mutant as printed:\ntheorem memOrder ∀ (points: List Point) (a b: Nat) (ab: a < b) (bn: b < points.length): List.Mem (a, b) (connectionOrder points) :=\n  List.memPairsCons (allPairs points.length) (connectionOrder points) (List.permSym _ _ (List.sortOnPerm (allPairs points.length) (connectionKey points))) (a, b) (memPairs a b ab points.length 0 arithmetic bn)\nReproduce first: replace memOrder's body with this in a scratch copy of Day08 and check it; the panic should become an ordinary error. Also seen: Day16 operatorOfBits operator mutant hit the 90 s cap (target/soundness-fuzz/301201-1546-2-expensive.sw), not a finding. Found in compute mode; triage in lanes mode.\n\nStarted 18 Dec 17:56, Sonnet, est. 35 min; reproduce first.",
+      "body": "Found by the overnight fuzz round (30 Nov 02:38-03:29), task fuzz:soundness, seed 0x301201, MUTANTS=10000 VOID=6000. One finding: a 'lemma' mutant of memOrder in aoc/src/Aoc/Year2025/Day08/Proofs/Part2.sw panicked the elaborator (a panic, not an accepted false theorem). The mutant as printed:\ntheorem memOrder ∀ (points: List Point) (a b: Nat) (ab: a < b) (bn: b < points.length): List.Mem (a, b) (connectionOrder points) :=\n  List.memPairsCons (allPairs points.length) (connectionOrder points) (List.permSym _ _ (List.sortOnPerm (allPairs points.length) (connectionKey points))) (a, b) (memPairs a b ab points.length 0 arithmetic bn)\nReproduce first: replace memOrder's body with this in a scratch copy of Day08 and check it; the panic should become an ordinary error. Also seen: Day16 operatorOfBits operator mutant hit the 90 s cap (target/soundness-fuzz/301201-1546-2-expensive.sw), not a finding. Found in compute mode; triage in lanes mode.\n\nStarted 18 Dec 17:56, Sonnet, est. 35 min; reproduce first.\n\nReproduced (aoc copy + 5-line std-only probe). Cause: Decl::settled entries noted inside an attempt later undone hold a type mentioning dropped metas; settled_call_failed printed it. Fix: entries flagged undone in Snapshot::restore, skipped for the note. Test examples/reject/settled-call-undone-then-fails.sw (panicked before, passes after).",
       "created": "2026-11-30",
       "updated": "2026-12-18",
       "commits": []
