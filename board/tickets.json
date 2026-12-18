@@ -64358,7 +64358,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 07:39, Sonnet, est. 35 min: part 2 (unfolding) first, part 3 (slow re-checks) only if measured and in time.",
+      "body": "Started 18 Dec 07:39, Sonnet, est. 35 min: part 2 (unfolding) first, part 3 (slow re-checks) only if measured and in time.\n\nPart 2 done (287ddbbb7a): search --at's goal arrives with its definition already unfolded (Mono inc shows as the ∀), so lemmas stating Mono inc matched nothing; theorem candidates whose conclusion is a def call unfolding to a ∀/arrow now get those binders opened (Elaborator::unfold_conclusions), proof a => b => x => monoInc a b x, plus a warning naming them. Tried first: a second goal without intros (dead end: the snapshot has lost the call). Part 3: warm search --at on a 1-file project 2.5 s (open 0.14, closing search 0.3, 521 checks 0.9, rest startup); cold after a rebuild ~36 s (std cache); no hotspot to fix. Tests: library search_at:: 26 pass, cli server search:: 23 pass, core self_recursion 1 pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
