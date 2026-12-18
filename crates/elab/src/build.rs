@@ -112,8 +112,13 @@ fn fitting(
             let snapshot = crate::undo::Snapshot::take(cx);
             let unified = cx.unify(found, &candidate.prop);
             snapshot.restore(cx);
-            // A failure here only means it doesn't fit.
-            matches!(unified, Ok(true))
+            // A failure here only means it doesn't fit, but running out of
+            // resources is reported, not read as that.
+            match unified {
+                Ok(fits) => fits,
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => false,
+            }
         };
         if fits {
             return Ok(Some(k));
@@ -224,8 +229,17 @@ pub(crate) enum Site {
 }
 
 /// For `compare`'s mismatch, a term of type `found` where `expected` is
-/// expected. Nothing it unifies is kept.
+/// expected. Nothing it unifies is kept. It only adds to a mismatch, so
+/// an error of its own, but a fatal one, is no site: the mismatch is
+/// reported as it was.
 pub(crate) fn site(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<Site> {
+    match site_inner(cx, found, expected) {
+        Err(e) if !crate::undo::fatal(&e) => Ok(Site::Nothing),
+        result => result,
+    }
+}
+
+fn site_inner(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<Site> {
     if !cx.e.options.build {
         return Ok(Site::Nothing);
     }

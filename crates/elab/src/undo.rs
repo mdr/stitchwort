@@ -69,6 +69,8 @@ pub(crate) struct Snapshot {
     steps: usize,
     lint_facts: usize,
     step_lines: usize,
+    /// How many builds the attempt had made ([`crate::build::Builds::made`]).
+    made: usize,
     deferred: bool,
     probe_pending: Option<Box<crate::goals::ProbePending>>,
 }
@@ -85,6 +87,7 @@ impl Snapshot {
             steps: cx.e.pending_steps(),
             lint_facts: cx.e.pending_lint_facts(),
             step_lines: cx.e.decl.step_lines.borrow().len(),
+            made: cx.e.decl.builds.borrow().made.len(),
             deferred: cx.e.decl.preadmitted.borrow().deferred.get(),
             probe_pending: cx.e.probe_pending(),
         }
@@ -125,6 +128,7 @@ impl Snapshot {
         cx.e.drop_steps_since(self.steps);
         cx.e.drop_lint_facts_since(self.lint_facts);
         cx.e.decl.step_lines.borrow_mut().truncate(self.step_lines);
+        cx.e.decl.builds.borrow_mut().made.truncate(self.made);
         cx.e.decl.preadmitted.borrow().deferred.set(self.deferred);
         cx.e.restore_probe_pending(self.probe_pending);
         cx.reset(self.mark);
@@ -176,7 +180,16 @@ pub(crate) fn transaction<T>(
     match &result {
         Ok(Some(_)) => {}
         Err(e) if fatal(e) => {}
-        _ => snapshot.restore(cx),
+        // The error goes on to the caller, and with it the builds it may
+        // be inside of: they stay for its note (`build::again`).
+        Err(_) => {
+            let made = (cx.e.decl.builds.borrow().made.get(snapshot.made..))
+                .map(<[_]>::to_vec)
+                .unwrap_or_default();
+            snapshot.restore(cx);
+            cx.e.decl.builds.borrow_mut().made.extend(made);
+        }
+        Ok(None) => snapshot.restore(cx),
     }
     result
 }
