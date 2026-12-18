@@ -6434,7 +6434,7 @@
     {
       "id": 1959,
       "title": "[Sonnet] eta_fields test fails on faster-than-linear growth instead of hanging for hours",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6443,9 +6443,9 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 2. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; value::eta_fields is still at crates/core/src/value.rs:2448.\n\nTriage (D3799, 2026-11-29): Use growth check. Size S. Evidence: crates/driver/tests/proofs/eta_fields.rs still wall-clock",
+      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 2. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; value::eta_fields is still at crates/core/src/value.rs:2448.\n\nTriage (D3799, 2026-11-29): Use growth check. Size S. Evidence: crates/driver/tests/proofs/eta_fields.rs still wall-clock\n\nStarted 18 Dec 00:28, Sonnet, est. 30 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
