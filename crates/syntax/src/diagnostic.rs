@@ -146,6 +146,13 @@ pub struct Detail {
     /// For `E-NONEXHAUSTIVE` on a constructor case: every case no arm
     /// matches, as patterns, for the index.
     pub missing: Option<MissingCases>,
+    /// For `E-NONEXHAUSTIVE` worded as a coverage error (`no arm matches …`):
+    /// what follows that phrase on the first line, and whether it is in the
+    /// error's own words rather than a list of patterns (SW-1975).
+    pub missing_words: Option<MissingWords>,
+    /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``: the name, which
+    /// the report's failed-import checks compare (SW-1975).
+    pub unknown_name: Option<String>,
     /// For `E-UNKNOWN-NAME` when an import would bring the name in: the
     /// import to add, for the editor's quick fix.
     pub import: Option<SuggestedImport>,
@@ -172,6 +179,23 @@ pub struct Detail {
     /// non-function, a field of a non-record), which the elaborator must
     /// stop on rather than take as "this way didn't work".
     pub ill_typed: bool,
+    /// Set once the note explaining a literal that defaulted the type has
+    /// been added (`numbers::explain_default`), so it isn't added twice.
+    pub literal_default_note: bool,
+    /// The same for a literal in the declaration's header
+    /// (`numbers::explain_header_default`).
+    pub header_literal_default_note: bool,
+}
+
+/// [`Detail::missing_words`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingWords {
+    /// What follows `no arm matches ` on the message's first line (`numbers
+    /// other than 0, such as 1`, `` `Some _` ``, `3 patterns`).
+    pub what: String,
+    /// Whether `what` describes a gap among numbers or texts in its own
+    /// words, rather than naming patterns or counting them.
+    pub own_words: bool,
 }
 
 /// [`Detail::alternative`].
@@ -363,9 +387,75 @@ impl Diagnostic {
         self.detail.as_ref()?.import.as_ref()
     }
 
+    /// [`Detail::missing_words`].
+    pub fn missing_words(&self) -> Option<&MissingWords> {
+        self.detail.as_ref()?.missing_words.as_ref()
+    }
+
+    /// Records the words after `no arm matches` on a coverage error's first
+    /// line, and whether they are in its own words ([`Detail::missing_words`]).
+    pub fn with_missing_words(mut self, what: impl Into<String>, own_words: bool) -> Self {
+        self.detail_mut().missing_words = Some(MissingWords {
+            what: what.into(),
+            own_words,
+        });
+        self
+    }
+
+    /// Takes [`Detail::missing_words`] off, so that a surrounding construct
+    /// doesn't reword a message its own construct already reworded.
+    pub fn clear_missing_words(&mut self) {
+        if let Some(detail) = self.detail.as_mut() {
+            detail.missing_words = None;
+            if **detail == Detail::default() {
+                self.detail = None;
+            }
+        }
+    }
+
+    /// [`Detail::unknown_name`].
+    pub fn unknown_name_data(&self) -> Option<&str> {
+        self.detail.as_ref()?.unknown_name.as_deref()
+    }
+
+    /// Records the name of an `E-UNKNOWN-NAME` error worded
+    /// `unknown name \`name\`` ([`Detail::unknown_name`]).
+    pub fn with_unknown_name(mut self, name: impl Into<String>) -> Self {
+        self.detail_mut().unknown_name = Some(name.into());
+        self
+    }
+
     /// Whether this is core's ill-typed error ([`Detail::ill_typed`]).
     pub fn is_ill_typed(&self) -> bool {
         self.detail.as_ref().is_some_and(|d| d.ill_typed)
+    }
+
+    /// Whether the note about a literal that defaulted the type was added
+    /// ([`Detail::literal_default_note`]).
+    pub fn has_literal_default_note(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.literal_default_note)
+    }
+
+    /// Records that a literal's default note was added
+    /// ([`Detail::literal_default_note`]).
+    pub fn with_literal_default_note(mut self) -> Self {
+        self.detail_mut().literal_default_note = true;
+        self
+    }
+
+    /// Whether the header literal's default note was added
+    /// ([`Detail::header_literal_default_note`]).
+    pub fn has_header_literal_default_note(&self) -> bool {
+        self.detail
+            .as_ref()
+            .is_some_and(|d| d.header_literal_default_note)
+    }
+
+    /// Records that the header literal's default note was added
+    /// ([`Detail::header_literal_default_note`]).
+    pub fn with_header_literal_default_note(mut self) -> Self {
+        self.detail_mut().header_literal_default_note = true;
+        self
     }
 
     /// [`Detail::undecided_arm`].
@@ -473,6 +563,14 @@ impl Diagnostic {
     /// An `E-UNKNOWN-NAME` error ([`Kind::UnknownName`]).
     pub fn unknown_name(message: impl Into<String>) -> Self {
         Self::error("E-UNKNOWN-NAME", message).with_kind(Kind::UnknownName)
+    }
+
+    /// An `E-UNKNOWN-NAME` error for the bare name `name`: `unknown name
+    /// \`name\``, with the name recorded ([`Detail::unknown_name`]).
+    pub fn bare_unknown_name(name: impl Into<String>) -> Self {
+        let name = name.into();
+        let message = format!("unknown name `{name}`");
+        Self::unknown_name(message).with_unknown_name(name)
     }
 
     /// An `E-REWRITE-PREMISE` error ([`Kind::RewritePremise`]).

@@ -20,6 +20,11 @@ use stitchwort_elab::cache::Store;
 
 use crate::driver::Session;
 
+/// The public codes the project's reporting filters key on (SW-1975).
+const USES_FAILED: &str = "E-USES-FAILED";
+const PARSE_ERROR: &str = "E-PARSE";
+const NAMESPACE_NOT_FIRST: &str = "E-NAMESPACE-NOT-FIRST";
+
 /// Which namespaces a command needs.
 pub enum Target {
     Everything,
@@ -487,7 +492,7 @@ impl Session {
                 // error that lost it: the one dependent diagnostic that
                 // leads back to the cause.
                 let before = found.len();
-                found.retain(|d| d.code == "E-USES-FAILED");
+                found.retain(|d| d.code == USES_FAILED);
                 if found.len() < before {
                     hidden.push((name, before - found.len()));
                 }
@@ -503,7 +508,7 @@ impl Session {
             diagnostics.extend(found);
         }
         // The syntax errors come first: they are what to fix.
-        diagnostics.sort_by_key(|d| d.code != "E-PARSE");
+        diagnostics.sort_by_key(|d| d.code != PARSE_ERROR);
         if let Some(summary) = hidden_summary(&broken, &hidden) {
             diagnostics.push(summary);
         }
@@ -1754,9 +1759,7 @@ fn analyse_units(
                 let namespace = if errors.is_empty() {
                     module.namespace.clone()
                 } else {
-                    if let Some(not_first) =
-                        errors.iter().find(|d| d.code == "E-NAMESPACE-NOT-FIRST")
-                    {
+                    if let Some(not_first) = errors.iter().find(|d| d.code == NAMESPACE_NOT_FIRST) {
                         diagnostics.push(not_first.clone());
                         continue;
                     }

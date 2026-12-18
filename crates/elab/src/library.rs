@@ -2042,7 +2042,7 @@ impl Elaborator {
                 || (!self.options.library_lints
                     && crate::lint::by_code(d.code)
                         .is_some_and(|l| l.std_level() == crate::lint::Level::Error))
-                || d.code == "W-REDUNDANT"
+                || d.code == crate::redundant::CODE
                 || d.code == crate::no_effect::CODE
         });
         // A file with a broken doc link is a warning for its author but

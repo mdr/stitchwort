@@ -3147,8 +3147,8 @@ impl Elaborator {
         {
             return d;
         }
-        let mut d = Diagnostic::unknown_name(format!("unknown name `{}`", name.text))
-            .with_label(name.span, "not in scope");
+        let mut d =
+            Diagnostic::bare_unknown_name(name.text.clone()).with_label(name.span, "not in scope");
         if let Some(note) = other_systems_word(&name.text) {
             return d.with_note(note);
         }

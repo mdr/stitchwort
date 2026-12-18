@@ -17,6 +17,9 @@ use stitchwort_syntax::{
     parse_module_within, parse_result_type_within,
 };
 
+/// The code of `W-DOC-LINK`, a warning the library treats specially.
+const DOC_LINK: &str = "W-DOC-LINK";
+
 /// Which library files a session knows.
 #[derive(Clone, Copy)]
 enum Library<'a> {
@@ -1475,7 +1478,9 @@ impl Session {
         let (chains, rest): (Vec<_>, Vec<_>) = diagnostics.into_iter().partition(|d| {
             matches!(
                 d.code,
-                "L-PROOF-CHAIN" | "L-REWRITE-THEN-COMPUTING" | "L-REWRITE-JOIN"
+                stitchwort_elab::lint::PROOF_CHAIN
+                    | stitchwort_elab::lint::REWRITE_THEN_COMPUTING
+                    | stitchwort_elab::lint::REWRITE_JOIN
             ) || (lints_too && stitchwort_elab::lint::by_code(d.code).is_some())
         });
         // Its entry, if it checked with no other diagnostic: then the
@@ -1496,9 +1501,8 @@ impl Session {
         // not a fault that fails every program's load. A test's own
         // library files don't have the names the core's docs link to, so
         // its links aren't checked.
-        let (links, diagnostics): (Vec<_>, Vec<_>) = diagnostics
-            .into_iter()
-            .partition(|d| d.code == "W-DOC-LINK");
+        let (links, diagnostics): (Vec<_>, Vec<_>) =
+            diagnostics.into_iter().partition(|d| d.code == DOC_LINK);
         if !matches!(library, Library::Files(_)) {
             session.elab.library_warnings.extend(links);
         }

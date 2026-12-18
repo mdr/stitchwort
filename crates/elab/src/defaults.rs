@@ -394,7 +394,10 @@ fn helper_error(of: Of, e: Diagnostic, earlier: &[String], later: &[String]) -> 
                  call that leaves the parameter out"
             }
         }),
-        "E-UNKNOWN-NAME" => match later.iter().find(|x| e.message.contains(&format!("`{x}`"))) {
+        "E-UNKNOWN-NAME" => match later
+            .iter()
+            .find(|x| e.unknown_name_data() == Some(x.as_str()))
+        {
             Some(x) => e.with_note(format!(
                 "`{x}` is a later {0}: a default may use only the {0}s before it",
                 of.noun()

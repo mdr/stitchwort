@@ -1255,36 +1255,31 @@ enum NumberKind {
 
 /// Makes each case of `tree` left out among parts of the text patterns at
 /// `texts` (and no others) the case of the texts they don't list, which
-/// `message` describes; `what` is one of them (`"text"`).
-fn mark_text_gaps(
-    tree: &mut Tree,
-    texts: &[Span],
-    message: &str,
-    what: &'static str,
-    level: usize,
-) {
+/// `words` describes (what follows `no arm matches `); `what` is one of
+/// them (`"text"`).
+fn mark_text_gaps(tree: &mut Tree, texts: &[Span], words: &str, what: &'static str, level: usize) {
     match tree {
         Tree::Leaf { .. } | Tree::Absurd { .. } => {}
-        Tree::Guard { otherwise, .. } => mark_text_gaps(otherwise, texts, message, what, level),
+        Tree::Guard { otherwise, .. } => mark_text_gaps(otherwise, texts, words, what, level),
         Tree::Missing { arm, .. } => {
             if !arm.text_gap.is_empty() && arm.text_gap.iter().all(|at| texts.contains(at)) {
-                *arm = missing::Arm::other_texts(message.to_string(), what, level);
+                *arm = missing::Arm::other_texts(words.to_string(), what, level);
             }
         }
         Tree::Case { branches, .. } => {
             for (_, branch) in branches {
-                mark_text_gaps(branch, texts, message, what, level);
+                mark_text_gaps(branch, texts, words, what, level);
             }
         }
         Tree::NumCase { arms, default, .. } => {
             for (_, arm) in arms {
-                mark_text_gaps(arm, texts, message, what, level);
+                mark_text_gaps(arm, texts, words, what, level);
             }
-            mark_text_gaps(default, texts, message, what, level);
+            mark_text_gaps(default, texts, words, what, level);
         }
         Tree::FinNumbers { numbers, .. } => {
             for sub in Rc::make_mut(numbers).subtrees_mut() {
-                mark_text_gaps(sub, texts, message, what, level);
+                mark_text_gaps(sub, texts, words, what, level);
             }
         }
     }
@@ -5863,12 +5858,12 @@ impl Elaborator {
                 }
             }
             let count = shown.len();
-            let message = format!(
-                "missing case: no arm matches {what} other than {}",
+            let words = format!(
+                "{what} other than {}",
                 list_numbers(shown.into_iter(), count)
             );
             let spans: Vec<Span> = literals.iter().map(|(_, at)| *at).collect();
-            mark_text_gaps(&mut tree, &spans, &message, one, columns[j]);
+            mark_text_gaps(&mut tree, &spans, &words, one, columns[j]);
         }
         Ok(tree)
     }
@@ -6386,10 +6381,8 @@ impl Elaborator {
                     )
                 }
             };
-            let mut arm = missing::Arm::other_numbers(
-                format!("missing case: no arm matches {what} other than {listed}"),
-                columns[j],
-            );
+            let mut arm =
+                missing::Arm::other_numbers(format!("{what} other than {listed}"), columns[j]);
             arm.text_gap = self.text_gap(rows.iter().map(|row| row.pats[j].span()));
             Some(arm)
         } else {
@@ -7250,8 +7243,8 @@ impl Elaborator {
         if !covered[0] {
             listed.extend(keys[0].iter().map(|k| k.to_string()));
         }
-        let message = if listed.is_empty() {
-            format!("missing case: no arm matches {which}")
+        let what = if listed.is_empty() {
+            which.to_string()
         } else {
             let n = listed.len();
             let example = if covered[0] {
@@ -7270,12 +7263,17 @@ impl Elaborator {
                     .to_string()
             };
             format!(
-                "missing case: no arm matches {which} other than {}, such as {example}",
+                "{which} other than {}, such as {example}",
                 list_numbers(listed.into_iter(), n)
             )
         };
-        Err(error("E-NONEXHAUSTIVE", span, message)
-            .with_note("add an arm with a variable or `_` in that position"))
+        Err(error(
+            "E-NONEXHAUSTIVE",
+            span,
+            format!("missing case: no arm matches {what}"),
+        )
+        .with_missing_words(what, true)
+        .with_note("add an arm with a variable or `_` in that position"))
     }
 
     /// The prelude's constructor `b`, for a pattern the compiler writes.

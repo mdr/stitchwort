@@ -76,6 +76,9 @@ pub use source::{Disk, Memory, MemoryProject, ProjectFiles, Source};
 /// `stitchwort std-source List/Toolkit.sw` prints).
 pub const STD_SCHEME: &str = "stitchwort-std";
 
+/// The parser's error code: a file with one keeps the last answers that parsed.
+const PARSE_ERROR: &str = "E-PARSE";
+
 /// How the server runs.
 #[derive(Clone, Debug)]
 pub struct Options {
@@ -861,7 +864,7 @@ impl WorkspaceNav {
     /// Stores the answers for `place`, keeping the last ones that parsed
     /// while it doesn't.
     fn store(&mut self, place: Place, file: FileAnswers) {
-        let broken = |f: &FileAnswers| f.diagnostics.iter().any(|d| d.code == "E-PARSE");
+        let broken = |f: &FileAnswers| f.diagnostics.iter().any(|d| d.code == PARSE_ERROR);
         if !broken(&file) {
             self.parsed.remove(&place);
         } else if let Some(old) = self.files.remove(&place)
@@ -6726,7 +6729,7 @@ fn goals_kept(before: &[lsp_types::Diagnostic], file: &FileAnswers) -> Vec<lsp_t
     let broken: Vec<_> = file
         .diagnostics
         .iter()
-        .filter(|d| d.code == "E-PARSE")
+        .filter(|d| d.code == PARSE_ERROR)
         .filter_map(|d| stretch((d.range[0], d.range[1])))
         .collect();
     before
