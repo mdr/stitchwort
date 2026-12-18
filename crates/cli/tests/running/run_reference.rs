@@ -210,6 +210,48 @@ fn the_terminal_operations_print_the_same_both_ways() {
     assert_eq!(text(&fast.stdout), TERMINAL_OPS_OUTPUT);
 }
 
+/// A pure `List.map` program, which the evaluator takes through the pure
+/// row's shortcut for `Effect.bindDv` (SW-7230): `run`, `run --reference`
+/// and `run --machine` print the same.
+#[test]
+fn a_pure_list_map_program_prints_the_same_on_every_runner() {
+    let path = source_file(
+        "pure_list_map.sw",
+        r#"
+import Std (Nat, List)
+
+def squares (xs: List Nat): List Nat := List.map xs (n => n * n)
+def shifted (xs: List Nat): List Nat := List.map (squares xs) (n => n + 1)
+
+def main () : {IO} () :=
+  IO.print (Nat.toText (List.sum (squares [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])))
+  IO.print (Nat.toText (List.sum (shifted [3, 1, 4, 1, 5, 9, 2, 6])))
+  IO.print (Nat.toText (List.sum (List.map (List.map [1, 2, 3] (n => n + 1)) (n => n * 10))))
+"#,
+    );
+    let machine = {
+        let mut command = crate::common::cli_plain("run");
+        command
+            .args(["--machine", "--no-cache"])
+            .arg(&path)
+            .stdin(Stdio::null());
+        command.output().expect("run stitchwort --machine")
+    };
+    let fast = run(&path, false, b"");
+    let reference = run(&path, true, b"");
+    assert!(fast.status.success(), "{}", text(&fast.stderr));
+    assert_eq!(text(&fast.stdout), "385\n181\n90\n");
+    for (name, other) in [("--reference", &reference), ("--machine", &machine)] {
+        assert_eq!(
+            text(&fast.stdout),
+            text(&other.stdout),
+            "run and run {name}\n{}",
+            text(&other.stderr)
+        );
+        assert_eq!(fast.status.code(), other.status.code(), "run {name}");
+    }
+}
+
 /// A project function, by its full name, runs both ways too: AoC day 4 on
 /// its example input.
 #[test]

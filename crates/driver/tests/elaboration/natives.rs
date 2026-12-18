@@ -679,6 +679,48 @@ fn the_row_eliminators_have_their_pure_row_shortcut() {
     assert!(g.env.builtins().row_shortcut(lift).is_none());
 }
 
+/// The core with `Effect.bindIn`'s empty row clause written through a
+/// lambda: the same function by another term, which its pin doesn't accept.
+fn prelude_with_changed_bind_in() -> String {
+    let from = "  | Empty, computation, next => next computation\n  \
+                | Ops _ _, computation, next => bind computation next\n";
+    let to = "  | Empty, computation, next => (x => next x) computation\n  \
+              | Ops _ _, computation, next => bind computation next\n";
+    assert!(
+        prelude().contains(from),
+        "the core has no `bindIn` as `from`"
+    );
+    prelude().replacen(from, to, 1)
+}
+
+/// A changed `Effect.bindIn` is refused at its registration, by its pin
+/// (SW-7230 review, F4): the shortcut computes the case tree's result only
+/// for the definition it was written against.
+#[test]
+fn a_changed_bind_in_is_refused_with_e_builtin() {
+    let Err(report) = Session::try_with_prelude(&prelude_with_changed_bind_in()) else {
+        panic!("a core with a changed `Effect.bindIn` loads");
+    };
+    assert!(
+        report.contains("E-BUILTIN") && report.contains("Effect.bindIn"),
+        "{report}"
+    );
+}
+
+/// Where stale pins fall back to the definition as written, a changed
+/// `Effect.bindIn` binds with no shortcut, and the unchanged eliminators
+/// keep theirs only if their own pins hold (they don't mention `bindIn`'s
+/// body, so they do).
+#[test]
+fn a_changed_bind_in_that_falls_back_binds_no_shortcut() {
+    let session = Session::with_prelude_falling_back(&prelude_with_changed_bind_in());
+    let g = &session.elab.ev();
+    let bind_in = def(g, "Effect.bindIn");
+    assert!(g.env.builtins().row_shortcut(bind_in).is_none());
+    let done_in = def(g, "Effect.doneIn");
+    assert!(g.env.builtins().row_shortcut(done_in).is_some());
+}
+
 /// The shortcut gives what the case tree gives, read back the same, at the
 /// pure row (where it fires) and where it doesn't: a row with abilities, a
 /// row or divergence not yet known, and `MayDiverge`.
