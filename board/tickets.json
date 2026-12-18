@@ -6204,7 +6204,7 @@
     {
       "id": 1940,
       "title": "[Sonnet] Compiler-made J terms shown as such in messages (the printer shows every J alike)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6213,9 +6213,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940\n\nStarted 18 Dec 01:33, Opus (core printer, possible term marker), est. 45 min. Precheck: J ( appears in 10 reject/soundness snapshots today.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
