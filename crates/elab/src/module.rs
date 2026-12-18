@@ -2489,7 +2489,7 @@ impl Elaborator {
             }
             // A library type: the library pre-pass reads it
             // (`Elaborator::receiver_namespace`).
-            Receiver::List => return None,
+            Receiver::List | Receiver::Tail => return None,
         };
         let crate::scope::Resolved::Found {
             global: Global::Unchecked(j),
@@ -4673,6 +4673,8 @@ enum Work<'a> {
     BindTyped(&'a str, &'a Expr),
     /// A variable bound as an argument of a constructor pattern.
     BindField(&'a str, &'a ast::Name, CtorSlot<'a>),
+    /// A variable bound as the tail of a list pattern, `[x, ..zs]`.
+    BindTail(&'a str),
     Unbind(&'a str),
     /// A name that's a reference.
     Name(&'a ast::Name),
@@ -4872,6 +4874,10 @@ pub(crate) enum Receiver<'a> {
     Call(&'a ast::Name, usize),
     /// A list literal, `[x, ..acc]`: inferred, it is a `List`.
     List,
+    /// The tail `zs` of a list pattern `[x, ..zs]`: the pattern matches a
+    /// `List` and a `Vec` alike, so it is one of the two
+    /// ([`crate::library::TAIL_NAMESPACES`]).
+    Tail,
 }
 
 /// Which argument of a constructor pattern.
@@ -5155,6 +5161,8 @@ enum Binding<'a> {
     Typed(&'a Expr),
     /// It is a constructor pattern's argument (so its type is the field's).
     Field(&'a ast::Name, CtorSlot<'a>),
+    /// It is the tail of a list pattern.
+    Tail,
 }
 
 /// Each variable's bindings in scope, innermost last: `None` for one whose
@@ -5213,6 +5221,8 @@ fn variable_receiver<'a>(bound: &Bound<'a>, x: &str, explicit: usize) -> Option<
                 .map(Receiver::Type)
         }
         Binding::Field(ctor, slot) => Some(Receiver::Field(ctor, slot, explicit)),
+        // Applied, it is some other type.
+        Binding::Tail => (explicit == 0).then_some(Receiver::Tail),
     }
 }
 
@@ -5370,6 +5380,10 @@ fn names_watching<'a>(work: Vec<Work<'a>>, watch: Option<(&str, &str)>) -> (Vec<
                     .push(Some(Binding::Field(ctor, slot)));
                 continue;
             }
+            Work::BindTail(x) => {
+                bound.entry(x).or_default().push(Some(Binding::Tail));
+                continue;
+            }
             Work::Unbind(x) => {
                 if let Some(bindings) = bound.get_mut(x) {
                     bindings.pop();
@@ -5439,7 +5453,11 @@ fn names_watching<'a>(work: Vec<Work<'a>>, watch: Option<(&str, &str)>) -> (Vec<
                         then(&mut stack, vec![Work::Pattern(a), Work::Pattern(b)]);
                     }
                     Pattern::Cons(a, b, _) => {
-                        then(&mut stack, vec![Work::Pattern(a), Work::Pattern(b)]);
+                        let tail = match &**b {
+                            Pattern::Var(x) => Work::BindTail(&x.text),
+                            _ => Work::Pattern(b),
+                        };
+                        then(&mut stack, vec![Work::Pattern(a), tail]);
                     }
                     Pattern::Named(_, p, _) => then(&mut stack, vec![Work::Pattern(p)]),
                     Pattern::Or(alternatives, _) => {

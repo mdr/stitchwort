@@ -635,7 +635,7 @@ theorem List.getOfCountPositive ∀ (xs: List a) (p: a → Bool)
       match pz: p z with
         | True => (Zero, z, byComputing, pz)
         | False =>
-          let rest: 0 < List.count zs p := positive
+          let rest: 0 < zs.count p := positive
           let (k, y, atK, passes) := List.getOfCountPositive zs p rest
           (Succ k, y, atK, passes)
 
@@ -671,14 +671,14 @@ theorem List.otherPlace ∀ (xs: List a) (p: a → Bool) (i: Nat) (x: a)
   match xs, i with
     | [z, ..zs], Zero =>
       let same: z = x := Option.someInjective atI
-      let more: 0 < List.count zs p := rewrite List.countCons zs z p, same, passes at twice then arithmetic
+      let more: 0 < zs.count p := rewrite List.countCons zs z p, same, passes at twice then arithmetic
       let (k, y, atK, passesY) := List.getOfCountPositive zs p more
       (Succ k, y, arithmetic, atK, passesY)
     | [z, ..zs], Succ k =>
       match pz: p z with
         | True => (Zero, z, arithmetic, byComputing, pz)
         | False =>
-          let rest: 2 ≤ List.count zs p := twice
+          let rest: 2 ≤ zs.count p := twice
           let (j, y, apart, atJ, passesY) := List.otherPlace zs p k x atI passes rest
           (Succ j, y, arithmetic, atJ, passesY)
 
@@ -764,8 +764,8 @@ theorem List.allReverseOntoAnd ∀ (xs acc: List a) (p: a → Bool): (xs.reverse
   match xs with
     | [] => byComputing
     | [x, ..rest] =>
-      calc List.all (List.reverseOnto rest [x, ..acc]) p
-        _ = (List.all rest p && [x, ..acc].all p) := List.allReverseOntoAnd rest [x, ..acc] p
+      calc (rest.reverseOnto [x, ..acc]).all p
+        _ = (rest.all p && [x, ..acc].all p) := List.allReverseOntoAnd rest [x, ..acc] p
         _ = ([x, ..rest].all p && acc.all p) := cases
 
 --| A test that holds of a list holds of its reverse.
