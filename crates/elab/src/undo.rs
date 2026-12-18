@@ -334,20 +334,21 @@ mod tests {
     /// added here multiplies its cost across the whole recursion: an
     /// unboxed `Option<ProbePending>` once raised a benchmark's peak heap
     /// from 1.9 MB to 2.6 MB. A new field must be boxed, or this bound
-    /// raised with a reason. (The size is for a 64-bit target.) 248: the
+    /// raised with a reason. (The size is for a 64-bit target.) 256: the
     /// context's `Mark` carries its identity and epoch (SW-4891), 16 bytes
     /// that don't scale with anything, and the lint facts' log length (SW-5806),
     /// 8 bytes, the `if` lines' count (SW-6686), 8 bytes, and the kept
     /// rewrite motives' count (SW-7022), 8 bytes, and the navigation
-    /// references' log length (SW-1911), 8 bytes: boxes wouldn't make these
+    /// references' log length (SW-1911), 8 bytes, and the builds' count
+    /// (SW-3138), 8 bytes: boxes wouldn't make these
     /// smaller.
     #[cfg(target_pointer_width = "64")]
     #[test]
     fn snapshot_size_is_bounded() {
         let size = std::mem::size_of::<Snapshot>();
         assert!(
-            size <= 248,
-            "Snapshot grew to {size} bytes, over the 248-byte bound: box the new field, or raise the bound with a reason"
+            size <= 256,
+            "Snapshot grew to {size} bytes, over the 256-byte bound: box the new field, or raise the bound with a reason"
         );
     }
 
