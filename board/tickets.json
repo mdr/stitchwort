@@ -64889,7 +64889,7 @@
     {
       "id": 7230,
       "title": "[Opus] Close the rest of List.map's cost: unfold bindDv Total Empty c k straight to k c (row eliminators unfold seven definitions per element against one); moves read-backs and hashes; Float import still +1.1M over hand recursion, Omega.sw +22% (SW-6505)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64897,7 +64897,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 17:19, Opus, est. 50 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
