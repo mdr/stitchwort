@@ -600,6 +600,65 @@ pub fn conjuncts(g: &Ev, ty: &Term, and: DataId) -> Vec<(Part, Term)> {
         .collect()
 }
 
+/// `ty` with its conclusion's own binders opened, if the conclusion is a
+/// call of a definition that unfolds to a `∀` or an arrow: the type
+/// `(k: Nat) → Mono (x => x + k)` as `(k: Nat) → (a: Nat) → (b: Nat) →
+/// a ≤ b → a + k ≤ b + k`. `None` for any other type.
+fn unfolded_conclusion(g: &Ev, ty: &Term) -> Option<Term> {
+    let mut binders: Vec<(&stitchwort_core::Name, Icit, &Term)> = Vec::new();
+    let mut t = ty.strip_loc();
+    while let Term::Pi(name, icit, dom, cod, _) = t {
+        binders.push((name, *icit, dom));
+        t = cod.strip_loc();
+    }
+    let mut head = t;
+    while let Term::App(f, _, _) = head {
+        head = f.strip_loc();
+    }
+    if !matches!(head, Term::Def(_)) {
+        return None;
+    }
+    let was = g.machine.glue.replace(true);
+    let opened = (|| -> Res<Vec<(stitchwort_core::Name, Icit, Term)>> {
+        let _op = g.machine.budget.attempt(ATTEMPT);
+        let mut level = binders.len();
+        let env: Vec<Value> = (0..level).map(Value::var).collect();
+        let mut v = force(g, eval(g, &env, t)?)?;
+        let mut extra = Vec::new();
+        while let Value::Pi(name, icit, dom, closure, _) = v {
+            extra.push((name, icit, crate::check::quote_folded(g, level, &dom)?));
+            v = force(g, closure.apply(g, Value::var(level))?)?;
+            level += 1;
+        }
+        extra.push((
+            stitchwort_core::Name::from("%conclusion"),
+            Icit::Explicit,
+            crate::check::quote_folded(g, level, &v)?,
+        ));
+        Ok(extra)
+    })();
+    g.machine.glue.set(was);
+    let mut opened = opened.ok()?;
+    let (_, _, conclusion) = opened.pop()?;
+    if opened.is_empty() {
+        return None;
+    }
+    let mut out = conclusion;
+    for (name, icit, dom) in opened.into_iter().rev() {
+        out = Term::Pi(name, icit, Rc::new(dom), Rc::new(out), ProofMark::Unknown);
+    }
+    for (name, icit, dom) in binders.iter().rev() {
+        out = Term::Pi(
+            (*name).clone(),
+            *icit,
+            Rc::new((*dom).clone()),
+            Rc::new(out),
+            ProofMark::Unknown,
+        );
+    }
+    Some(out)
+}
+
 fn split_conjunction(
     g: &Ev,
     v: Value,
@@ -2403,6 +2462,30 @@ impl Elaborator {
             self.finish_type_index_cache(cache);
         }
         out
+    }
+
+    /// Each theorem among `candidates` whose conclusion is a call of a
+    /// definition that unfolds to a `∀` or an arrow (`Mono inc`, for `def
+    /// Mono f := ∀ a b => a ≤ b → f a ≤ f b`) has the unfolded binders
+    /// added to its type, as a goal opened for `search --at` has them
+    /// introduced and would otherwise match no lemma stating the call
+    /// (SW-7203). Returns those theorems' paths.
+    pub fn unfold_conclusions(&self, candidates: &mut [Candidate]) -> Vec<String> {
+        let g = &self.ev();
+        let mut unfolded = Vec::new();
+        for c in candidates.iter_mut() {
+            if !matches!(c.item, Item::Def(_)) || c.item.kind(g) != Kind::Theorem {
+                continue;
+            }
+            let Some(ty) = unfolded_conclusion(g, &c.ty) else {
+                continue;
+            };
+            (c.size, c.premises) = shape(&ty);
+            c.index = self.type_index(&ty);
+            c.ty = ty;
+            unfolded.push(c.item.path(g));
+        }
+        unfolded
     }
 
     /// What type `ty` names, read back folded as a pattern is (so a field

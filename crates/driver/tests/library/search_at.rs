@@ -621,6 +621,37 @@ theorem useTotal (ys: List Nat): List.length ys ≤ total ys + List.length ys :=
     pastes_at(text, 11, want);
 }
 
+/// A goal that is a call of a definition unfolding to a `∀` is opened with
+/// its binders introduced, so a lemma concluding the call (`Mono inc`) is
+/// searched unfolded, its proof applying it to them, and the report says so
+/// (SW-7203, SW-952).
+#[test]
+fn a_lemma_stating_the_definition_the_goal_unfolds_from_closes() {
+    let text = "\
+import Std (Nat)
+
+def Mono (f: Nat → Nat): Prop := ∀ (a b: Nat) => a ≤ b → f a ≤ f b
+
+def inc (n: Nat): Nat := n + 1
+
+theorem monoInc: Mono inc := a b h => arithmetic [h]
+
+theorem useMono: Mono inc := ?
+";
+    let report = &at_each(text, &[9])[0];
+    let found = (report.results.iter()).find(|s| s.proof.contains("monoInc a b"));
+    let proof = found
+        .filter(|s| s.class != "applicable")
+        .unwrap_or_else(|| panic!("`monoInc a b …` not suggested: {report:#?}"))
+        .proof
+        .clone();
+    assert!(
+        report.warnings.iter().any(|w| w.contains("unfolds")),
+        "{report:#?}"
+    );
+    pastes_at(text, 9, &proof);
+}
+
 /// A field of a record of proofs concluded by a theorem closes a goal as a
 /// projection, `(boundedSelf ys).within` (SW-5045, D3782).
 #[test]
