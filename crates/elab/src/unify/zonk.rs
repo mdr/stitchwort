@@ -503,10 +503,37 @@ pub(super) fn zonk_let(
         Vec::new()
     } else {
         cheaply(g, || {
+            // Only the `let`s the value reads, directly or through another's
+            // value, are evaluated: a block of `n` pattern `let`s, each
+            // reading its own tuple, otherwise evaluated every enclosing
+            // `let` at each one (SW-6569).
+            let slots_read = |term: &Term, scope: usize, out: &mut Vec<usize>| {
+                for (t, binders) in term.subterms() {
+                    if let Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) = t
+                        && let Some(i) = i.checked_sub(binders)
+                        && i < scope
+                    {
+                        out.push(scope - 1 - i);
+                    }
+                }
+            };
+            let mut needed = std::collections::BTreeSet::new();
+            let mut pending = Vec::new();
+            slots_read(&v_now, level, &mut pending);
+            while let Some(slot) = pending.pop() {
+                if needed.insert(slot) {
+                    for (s, scope, normal) in lets {
+                        if *s == slot && *scope <= *s {
+                            slots_read(normal, *scope, &mut pending);
+                        }
+                    }
+                }
+            }
             let mut values: Vec<Value> = (0..level).map(Value::var).collect();
             let mut seen = std::collections::BTreeSet::new();
             for (slot, scope, normal) in lets {
-                if *slot < level && *scope <= *slot && seen.insert(*slot) {
+                if *slot < level && *scope <= *slot && needed.contains(slot) && seen.insert(*slot) {
+                    crate::work_counts::let_value();
                     values[*slot] = eval(g, &values[..*scope], normal)?;
                 }
             }
