@@ -64959,7 +64959,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 19:44, Opus, est. 50 min.",
+      "body": "Started 18 Dec 19:44, Opus, est. 50 min.\n\nIn review 18 Dec (79c6acff0b): DataArgs shared + address check in identical and conv. 400-atom ∨ goal 3.7 s → 0.39 s (pred ~0.75), Inr chain 600 13.7 s → 0.29 s; time now k² like steps. Steps/hashes unchanged; bench allocations same or lower. Fable review running. Lane's findings: a builder collecting straight into the shared sequence (no need yet); mark shared-term-walks.md stage 1 done after merge.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
