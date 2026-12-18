@@ -1785,6 +1785,17 @@ impl<'e> Ctx<'e> {
         }
     }
 
+    /// [`Ctx::show`], with `Bool` facts `e = True` written in full rather
+    /// than as the proposition `e` (SW-7179).
+    pub fn show_full_bool(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_full_bool_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_full_bool_in(&g, self.e, &names, value),
+        }
+    }
+
     /// The proofs a generalised `match` (`cases`) took out of its goal that
     /// are in scope ([`crate::matching::TakenProof`]), each with the value
     /// it was written with.
@@ -1861,6 +1872,15 @@ impl<'e> Ctx<'e> {
     pub fn show_as_written(&self, value: &Value) -> String {
         match stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), value) {
             Ok(term) => self.show_term(&term),
+            Err(_) => "…".into(),
+        }
+    }
+
+    /// [`Ctx::show_as_written`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    fn show_as_written_full_bool(&self, value: &Value) -> String {
+        match stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), value) {
+            Ok(term) => self.show_term_full_bool(&term),
             Err(_) => "…".into(),
         }
     }
@@ -2009,6 +2029,19 @@ impl<'e> Ctx<'e> {
         match self.with_taken_proofs(value) {
             Some(shown) => pretty::value_for_message_hidden_in(&g, self.e, &names, &shown),
             None => pretty::value_for_message_hidden_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// [`Ctx::show_hidden`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    pub fn show_hidden_full_bool(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => {
+                pretty::value_for_message_hidden_full_bool_in(&g, self.e, &names, &shown)
+            }
+            None => pretty::value_for_message_hidden_full_bool_in(&g, self.e, &names, value),
         }
     }
 
@@ -2174,6 +2207,21 @@ impl<'e> Ctx<'e> {
         self.show(expected)
     }
 
+    /// [`Ctx::show_expected`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    fn show_expected_full_bool(&self, expected: &Value) -> String {
+        if let Some(written) = self.written_form(expected) {
+            return self.show_full_bool(&written);
+        }
+        if let Some((_, goal)) = &self.goal
+            && written_comparison(&self.g(), goal)
+            && let Some(goal) = self.goal_as_written(expected)
+        {
+            return self.show_term_full_bool(&goal);
+        }
+        self.show_full_bool(expected)
+    }
+
     /// The expected type as the user wrote it (`Grid`), when `expected` is
     /// what the type being checked against computes to (`List (List Nat)`):
     /// the two print alike. Error path only.
@@ -2278,6 +2326,17 @@ impl<'e> Ctx<'e> {
         match self.with_taken_proofs_term(term) {
             Some(shown) => pretty::term_for_message_in(&g, self.e, &names, &shown),
             None => pretty::term_for_message_in(&g, self.e, &names, term),
+        }
+    }
+
+    /// [`Ctx::show_term`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    fn show_term_full_bool(&self, term: &Term) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs_term(term) {
+            Some(shown) => pretty::term_for_message_full_bool_in(&g, self.e, &names, &shown),
+            None => pretty::term_for_message_full_bool_in(&g, self.e, &names, term),
         }
     }
 
@@ -2390,8 +2449,18 @@ impl<'e> Ctx<'e> {
     }
 
     fn mismatch_worded(&self, term: Option<&Term>, expected: &Value, found: &Value) -> Diagnostic {
-        let expected_shown = self.show_expected(expected);
-        let found_shown = self.show(found);
+        let mut expected_shown = self.show_expected(expected);
+        let mut found_shown = self.show(found);
+        // `e = True` and its short form `e` are the same proposition, but a
+        // mismatch compares them: when only one side would take the short
+        // form (a `Bool` constant on the other, say), show both in full.
+        let expected_full = self.show_expected_full_bool(expected);
+        let found_full = self.show_full_bool(found);
+        let full_bool = (expected_full != expected_shown) != (found_full != found_shown);
+        if full_bool {
+            expected_shown = expected_full;
+            found_shown = found_full;
+        }
         if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
             force(&self.g(), expected.clone()),
             force(&self.g(), found.clone()),
@@ -2413,7 +2482,14 @@ impl<'e> Ctx<'e> {
         // Two types that print the same may differ only in something the
         // compiler fills in (an implicit argument, a proof): show those.
         let (expected_shown, found_shown, hidden) = if expected_shown == found_shown {
-            let (e, f) = (self.show_hidden(expected), self.show_hidden(found));
+            let (e, f) = if full_bool {
+                (
+                    self.show_hidden_full_bool(expected),
+                    self.show_hidden_full_bool(found),
+                )
+            } else {
+                (self.show_hidden(expected), self.show_hidden(found))
+            };
             if e != f && self.differ_only_in_hidden(expected, found) {
                 (e, f, true)
             } else {
@@ -2439,11 +2515,12 @@ impl<'e> Ctx<'e> {
             None
         };
         let expected_shown = match &written {
+            Some(goal) if full_bool => self.show_term_full_bool(goal),
             Some(goal) => self.show_term(goal),
             None => expected_shown,
         };
         let rows = (!hidden && (long(&expected_shown) || long(&found_shown)))
-            .then(|| self.mismatch_rows(written.as_deref(), expected, found))
+            .then(|| self.mismatch_rows(written.as_deref(), expected, found, full_bool))
             .flatten();
         let difference = rows
             .is_some()
@@ -2600,9 +2677,9 @@ impl<'e> Ctx<'e> {
             let d = if own_goal {
                 d
             } else {
-                self.with_equation_as_written_note(d, expected, &expected_shown)
+                self.with_equation_as_written_note(d, expected, &expected_shown, full_bool)
             };
-            self.with_equation_as_written_note(d, found, &found_shown)
+            self.with_equation_as_written_note(d, found, &found_shown, full_bool)
         } else {
             d
         };
@@ -2617,11 +2694,16 @@ impl<'e> Ctx<'e> {
         d: Diagnostic,
         side: &Value,
         shown: &str,
+        full_bool: bool,
     ) -> Diagnostic {
         if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) {
             return d;
         }
-        let written = self.show_as_written(side);
+        let written = if full_bool {
+            self.show_as_written_full_bool(side)
+        } else {
+            self.show_as_written(side)
+        };
         let note = format!("`{written}` as written");
         // Not when a note already quotes it (the false statement's).
         let quoted = format!("`{written}`");
@@ -2675,6 +2757,7 @@ impl<'e> Ctx<'e> {
         written: Option<&Term>,
         expected: &Value,
         found: &Value,
+        full_bool: bool,
     ) -> Option<String> {
         let g = self.g();
         let quote = |v| stitchwort_core::value::quote_shown(&g, self.level(), v).ok();
@@ -2683,13 +2766,14 @@ impl<'e> Ctx<'e> {
             None => quote(expected)?,
         };
         let (e, f) = pretty::elide_agreeing(&e, &quote(found)?);
-        Some(format!(
-            "{}{}{}{}",
-            ROWS.0,
-            self.show_term(&e),
-            ROWS.1,
-            self.show_term(&f)
-        ))
+        let show = |t: &Term| {
+            if full_bool {
+                self.show_term_full_bool(t)
+            } else {
+                self.show_term(t)
+            }
+        };
+        Some(format!("{}{}{}{}", ROWS.0, show(&e), ROWS.1, show(&f)))
     }
 
     /// Points at the text pattern that made a value of a not yet known type
