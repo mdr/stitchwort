@@ -65490,7 +65490,7 @@
     {
       "id": 7264,
       "title": "[Sonnet] Test that sums/trmc never drop an unread partial call (SW-7245 finding): the guard (direct::is_twin skip in sums.rs and trmc.rs) has no failing test; SW-7245's unread-call programs didn't trigger the drop with the guard off. Find a shape that does (a let of a non-terminating partial call unread in one branch, after sums' rewrite), show it failing with the guard removed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65498,7 +65498,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 22:23, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 22:23, Sonnet, est. 30 min.\n\nDone 22:50: guard test sums_and_trmc_leave_a_twins_unread_call_alone (hand-built IR; fails with either guard removed). No source program triggers it: a twin's recursive call is a let-value block {tick; call}, which neither pass matches.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
