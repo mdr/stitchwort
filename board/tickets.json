@@ -64427,7 +64427,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 08:46, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 08:46, DeepSeek, est. 25 min.\n\nDeepSeek run 18 Dec (~25 min): 127 of Float.Theory's lemmas state only Nat/Int facts; 10 deleted for existing lemmas (ltPow→Nat.ltPowTwo, orCase→Or.elim, mulPos→Nat.mulPos, succMul→Nat.mul.eq2, …, atLeastOf an identity), 71 moved to Nat/Bits.sw, 46 to Int/Lemmas.sw, some renamed. Not merged: Float's import cost 30.8M → 52.0M steps (Nat/Bits.sw pulled in), Rust tests/comments still name old lemmas. Rerun on Sonnet from that branch (ds/SW-7206, fdbe8b8259) with new small files and import cost within bounds. Orchestrator's call.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
