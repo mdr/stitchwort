@@ -64039,7 +64039,7 @@
     {
       "id": 7187,
       "title": "[DeepSeek] An ∧ in a def … : Prop body whose operands run (computation-typed operands) elaborates through a Bool if (if (decEq …).holds then … else False = True) instead of the ∧ written; same meaning, odd term (SW-7183 finding, low priority)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64047,7 +64047,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 18 Dec 03:29, DeepSeek, est. 25 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
