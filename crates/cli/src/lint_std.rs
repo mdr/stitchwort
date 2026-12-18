@@ -70,7 +70,7 @@ fn list(targets: &[String], args: &Args) -> ExitCode {
     // No check cache: a file it answers for has no lints to give. The
     // core is checked as the session starts, so it is made with the lints
     // on, and the targets only pick out whose lints are listed.
-    let mut session = Session::linting_library_for_stack(super::STACK);
+    let mut session = super::started(Session::try_linting_library_for_stack(super::STACK));
     let core: Vec<&str> = targets
         .iter()
         .flat_map(|t| stitchwort_elab::core_files_named(t))

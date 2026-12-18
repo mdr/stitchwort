@@ -213,11 +213,62 @@ fn lint_summary(reported: &[Diagnostic], counted: bool) -> (bool, Option<String>
 
 /// A session for the compiler thread.
 fn new_session(navigation: bool) -> Session {
-    if navigation {
-        Session::navigable_for_stack(STACK)
+    started(if navigation {
+        Session::try_navigable_for_stack(STACK)
     } else {
-        Session::for_stack(STACK)
+        Session::try_for_stack(STACK)
+    })
+}
+
+/// Whether the run was given `--json` (set by `main`).
+static JSON_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The session, or, if the standard library's own source is broken
+/// (`--std-dir` may name such a library), its fault reported as the
+/// ordinary diagnostics it is and the run ended with status 1. It exits
+/// rather than returns because the sessions are made deep inside every
+/// command, and on `--jobs` worker threads too.
+fn started(session: Result<Session, stitchwort_driver::driver::StartFault>) -> Session {
+    session.unwrap_or_else(|fault| exit_on_start_fault(&fault))
+}
+
+fn exit_on_start_fault(fault: &stitchwort_driver::driver::StartFault) -> ! {
+    report(&fault.sources, &fault.diagnostics);
+    if JSON_ASKED.load(std::sync::atomic::Ordering::Relaxed) {
+        println!("{}", start_fault_json(fault));
     }
+    std::process::exit(1)
+}
+
+/// The `--json` object for a [`StartFault`]: the failure shape every
+/// `--json` error has (`ok`, `version`, `error: {code, message}`, the first
+/// diagnostic), with all the diagnostics under `diagnostics`, each with its
+/// `severity`, `notes` and, where it points at a library file, its `file`
+/// and `line`.
+fn start_fault_json(fault: &stitchwort_driver::driver::StartFault) -> serde_json::Value {
+    let diagnostics: Vec<serde_json::Value> = fault
+        .diagnostics
+        .iter()
+        .map(|d| {
+            let place = (d.primary_span())
+                .map(|span| stitchwort_driver::render::location(&fault.sources, span));
+            serde_json::json!({
+                "code": d.code,
+                "severity": format!("{:?}", d.severity).to_lowercase(),
+                "message": d.message,
+                "notes": d.notes,
+                "file": place.as_ref().map(|(file, _)| file),
+                "line": place.as_ref().map(|(_, line)| line),
+            })
+        })
+        .collect();
+    let first = &fault.diagnostics[0];
+    serde_json::json!({
+        "ok": false,
+        "version": 1,
+        "error": {"code": first.code, "message": first.message},
+        "diagnostics": diagnostics,
+    })
 }
 
 #[derive(Subcommand)]
@@ -1621,20 +1672,8 @@ fn exit_quietly_on_broken_pipe() {
         if message.starts_with("failed printing to std") && message.contains("Broken pipe") {
             std::process::exit(141);
         }
-        // A broken library is reported as the error it is
-        // (`internal_error_on_panic`), not as a panic.
-        if is_rendered_library_error(message) {
-            return;
-        }
         previous(info);
     }));
-}
-
-/// Whether a panic's message is a rendered library error: the report of a
-/// session that failed to start because the standard library's source has
-/// a fault, which begins with its code, as a rendered diagnostic does.
-fn is_rendered_library_error(message: &str) -> bool {
-    message.starts_with("[E-STD-BROKEN] Error:") || message.starts_with("[E-DUPLICATE] Error:")
 }
 
 /// Runs a command, and if it panics (on this thread, or on a worker thread
@@ -1650,16 +1689,6 @@ fn internal_error_on_panic(run: impl FnOnce() -> ExitCode) -> ExitCode {
     let message = (payload.downcast_ref::<String>().map(String::as_str))
         .or_else(|| payload.downcast_ref::<&str>().copied())
         .unwrap_or("(a panic with no message)");
-    // A session that can't start because the library's own source is wrong
-    // panics with the error, already rendered (`Session::start`): print it
-    // as any check error, exit 1.
-    if is_rendered_library_error(message) {
-        eprint!("{message}");
-        if !message.ends_with('\n') {
-            eprintln!();
-        }
-        return ExitCode::FAILURE;
-    }
     let message = match stitchwort_driver::project::namespace_being_checked() {
         Some(namespace) => match stitchwort_elab::declaration_being_checked() {
             Some(decl) => format!(
@@ -1727,6 +1756,7 @@ fn main() -> ExitCode {
         .skip(1)
         .take_while(|a| a != "--")
         .any(|a| a == "--json");
+    JSON_ASKED.store(json_asked, std::sync::atomic::Ordering::Relaxed);
     let code = start(json_asked);
     json_contract(json_asked, code)
 }
@@ -6543,7 +6573,7 @@ fn audit(
     let std_only = !targets.is_empty() && targets.iter().all(|t| is_std_target(t));
     // The library's own tests count towards its coverage.
     let mut session = if args.coverage && std_only {
-        Session::with_library_tests()
+        started(Session::try_with_library_tests())
     } else {
         new_session(false)
     };

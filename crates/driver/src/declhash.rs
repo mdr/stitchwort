@@ -212,7 +212,7 @@ fn mentions(g: &stitchwort_core::Ev, terms: &[&Term], skip: usize) -> Vec<String
 /// from source, with the hash of each declaration. The error is what failed
 /// to load.
 pub fn library_hashes(stack: usize) -> Result<Vec<DeclHash>, String> {
-    let session = Session::try_eager_library_for_stack(stack)?;
+    let session = Session::try_eager_library_for_stack(stack).map_err(|f| f.to_string())?;
     Ok(session_hashes(&session, (0, 0)))
 }
 
@@ -235,7 +235,7 @@ pub struct LocatedWarning {
 pub fn library_hashes_and_warnings(
     stack: usize,
 ) -> Result<(Vec<DeclHash>, Vec<LocatedWarning>), String> {
-    let session = Session::try_eager_library_for_stack(stack)?;
+    let session = Session::try_eager_library_for_stack(stack).map_err(|f| f.to_string())?;
     let hashes = session_hashes(&session, (0, 0));
     let warnings = session
         .elab

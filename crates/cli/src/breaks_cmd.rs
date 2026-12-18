@@ -87,7 +87,7 @@ struct FileChecker;
 
 impl Checker for FileChecker {
     fn errors(&mut self, path: &str, text: &str) -> Result<Vec<Reported>, String> {
-        let mut session = Session::for_stack(DEFAULT_STACK);
+        let mut session = super::started(Session::try_for_stack(DEFAULT_STACK));
         let file = Path::new(path);
         let folder = file
             .parent()

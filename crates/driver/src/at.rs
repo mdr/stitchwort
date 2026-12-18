@@ -1109,7 +1109,7 @@ pub fn context_at_std(stack: usize, path: &str, line: u32, character: u32) -> Op
         let core = stitchwort_elab::prelude();
         let own = core.get(start..start + len)?;
         let offset = start + offset_at(own, line, character);
-        let session = Session::probing_core_for_stack(stack, offset as u32);
+        let session = Session::try_probing_core_for_stack(stack, offset as u32).ok()?;
         let mut context = session.probed(core)?;
         // Positions are in the file, not in the core's joined text.
         let before = core[..start].matches('\n').count() as u32;
@@ -1118,7 +1118,7 @@ pub fn context_at_std(stack: usize, path: &str, line: u32, character: u32) -> Op
     }
     let index = stitchwort_elab::LibraryIndex::standard(stack).ok()?;
     let file = index.files.iter().skip(1).find(|f| f.path == path)?;
-    let mut session = Session::navigable_for_stack(stack);
+    let mut session = Session::try_navigable_for_stack(stack).ok()?;
     let offset = offset_at(&file.text, line, character);
     session.elab.probe_context(file.id, offset as u32);
     let _ = session.elab.check_library_targets(&[path.to_string()]);
