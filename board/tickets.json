@@ -64201,7 +64201,7 @@
     {
       "id": 7195,
       "title": "[Sonnet] Loader soft edges, part 2 (after SW-7194): a list-pattern tail is List | Vec (Pattern::Cons matches Vec and NonEmptyList), so give Needs/resolve_needs a namespace-restricted soft edge (link only List and Vec methods, stays soft so it can't close the Fin → List/Toolkit → Vec cycle); sections (.drop 1) passed where a List function is expected, if cheap. Then restore Zip.sw's last 4 calls (List.count zs p ×3, List.all (List.reverseOnto rest …)) and the two (list => List.drop list 1) to dot/section form. Import steps must not rise",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
