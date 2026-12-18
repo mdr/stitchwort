@@ -64562,7 +64562,7 @@
     {
       "id": 7213,
       "title": "[Sonnet] 'did you mean' for an unknown dot name offers a theorem where a function is expected: rules.map (.scale ∘ double) suggests Nat.scaleLe (a lemma); prefer non-theorems, or leave theorems out when the use needs a value of function type (examples/reject/composition-after-method-section)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64570,10 +64570,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 10:45, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 10:45, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, needed fixes (first pass preferred non-theorems everywhere, regardless of whether a proof was wanted; second pass made each path context-dependent: value wanted → no theorems, proof wanted → prefer theorems, unknown → unchanged; no_member left as before, no context there), ~35 min (est. 25). Reject examples unknown-field-prefers-function-over-theorem and unknown-name-in-theorem-prefers-lemma.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "e95588aefe",
+        "c9e1baf945"
+      ]
     },
     {
       "id": 7214,
