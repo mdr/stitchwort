@@ -4,8 +4,8 @@
 import Std (IO)
 
 def down: Nat → Nat
-  | Zero => 0
-  | Succ n => 1 + down n
+  | Zero => 1
+  | Succ n => 2 * down n
 
 def outer: Nat → Nat → Nat
   | Zero, acc => acc

@@ -12,7 +12,7 @@ use stitchwort_rt::{Limits, alloc_trace, run_main_native};
 
 #[test]
 fn the_benchmarks_agree_with_the_machine() {
-    assert_eq!(agrees(&bench("micro_call.sw")), "20000\n");
+    assert_eq!(agrees(&bench("micro_call.sw")), "1048576000\n");
     assert_eq!(agrees(&bench("micro_tail.sw")), "499500\n");
     assert_eq!(agrees(&bench("set_nat.sw")), "1000\n");
 }
