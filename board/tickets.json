@@ -64905,7 +64905,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 17:19, Opus, est. 50 min.\n\n18 Dec 18:45: stopped at 1.5x (73 min, est. 50) with a prototype: pinned evaluator shortcut for bindDv/bindIn/doneD/doneIn at the pure row (k c / v), no std change, folded calls kept; probe 47.4k → 30.6k steps (hand 17.7k), Float 22.16M → 21.55M (hand 21.06M). Resumed to finish tests/docs, +40 min. Fable review before merge (trusted code).",
+      "body": "Started 18 Dec 17:19, Opus, est. 50 min.\n\n18 Dec 18:45: stopped at 1.5x (73 min, est. 50) with a prototype: pinned evaluator shortcut for bindDv/bindIn/doneD/doneIn at the pure row (k c / v), no std change, folded calls kept; probe 47.4k → 30.6k steps (hand 17.7k), Float 22.16M → 21.55M (hand 21.06M). Resumed to finish tests/docs, +40 min. Fable review before merge (trusted code).\n\n18 Dec 19:01 in review: ddf0012441. Pinned evaluator shortcut (row_shortcut.rs) for bindIn/bindDv/doneIn/doneD at the pure row; no std change, no hash moved; probe 47.4k → 30.6k steps (hand 17.7k), Float 22.16M → 21.55M; import_cost bounds re-recorded (-0.4 to -2.9%); check_work guard 4x → 2x. Tests: soundness, core it, hash/import_cost/pinned_hashes, accept/reject examples, check_work, elab guards, two new driver natives tests: pass. Measured SW-7236's cause (def_call Box/Vec). Fable review next.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64998,7 +64998,7 @@
     {
       "id": 7236,
       "title": "Bench allocations and peak heap up after SW-6505 (likely): counts_have_not_regressed fails on d3799867f: run-prints allocations +14.0%, run-proof-fields +15.2%, text-literal-walk +31.6%, text-nat-to-text +14.0%, text-split-join +10.9% and peak heap +66.1% (5.4 → 9.0 MB); steps down. Overmind confirming with before/after of the merge 463550df69. Profile def_call/def_call_args' argument vectors first; fix or argue the trade before SW-7231 re-records the baseline",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65007,7 +65007,7 @@
         "sev:major"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7230 measured the cause (18 Dec): SW-6505's def_call allocates a Box<DefCall> plus a Vec of remaining arguments when any argument isn't quick. A scratch base that declines those calls: text-literal-walk allocations +31.6% → 0%, text-split-join peak heap 9.0 → 5.4 MB, others +11-15% → +3-6%, keeping most step savings (e.g. -55% → -36%). Started 19:02, Opus, est. 40 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65200,7 +65200,7 @@
     {
       "id": 7248,
       "title": "[Opus] Std.Parse findAll skips characters no alternative can start with (rethink §5.2; SW-7241 measured -87% on today's scan, -82% on its mechanical twin); general, no new API; re-prove what it touches",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65208,7 +65208,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 19:02, Opus, est. 50 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
