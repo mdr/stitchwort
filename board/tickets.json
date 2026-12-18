@@ -63780,7 +63780,7 @@
     {
       "id": 7174,
       "title": "[DeepSeek] context_at_text and members_at_text (crates/driver/src/at.rs ~1179, ~1220) call enable_navigation() unconditionally, dropping expression-type recording like SW-7171's bug: on a bundle/editor session they read +nav instead of +nav+ty and check std from source. Guard them as SW-7171 did (navigation_enabled); likely also why SW-1807 found members/context on a kept session empty and slow; test with file hits/misses (SW-7172 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63789,10 +63789,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "Started 18 Dec 00:00, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 00:00, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~25 min (est. 25). context_at_text/members_at_text keep existing navigation (ensure_navigation). Lone file with a bundle: contextAt 15.4 s → 0.37 s, members after a dot 7.1 s → 0.38 s (0/39 → 39/0 hits/misses).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "0f47d1cd43"
+      ]
     },
     {
       "id": 7175,
