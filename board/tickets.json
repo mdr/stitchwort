@@ -63901,7 +63901,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 01:52, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 01:52, DeepSeek, est. 25 min.\n\nMerged unpushed; verifier b86: 9 reject snapshots changed for the worse (both sides already short forms x ∈ xs vs xs.contains x got = True; a non-Bool other side (Nat) got = True; a found: note's nested test got = True). DeepSeek's snapshot search for '= True' missed them. Fix forward: full form only when both sides are Bool facts and exactly one is a bare test; those 9 must not change.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
