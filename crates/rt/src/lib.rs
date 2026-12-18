@@ -24,6 +24,7 @@ pub mod clauses;
 pub mod code;
 pub mod codec;
 pub mod dead_params;
+pub mod direct;
 pub mod dispatch;
 pub mod effect;
 pub mod erasure;
@@ -64,8 +65,8 @@ pub use lower::{lower_definitions, lower_global, lower_main};
 pub use machine::Machine;
 pub use run::{
     Advanced, Executor, LimitScope, LiveLimits, LiveRun, Outcome, Policy, RouteCounts, run_main,
-    run_main_counting, run_main_counting_on, run_main_native, run_main_on, run_main_profiling_on,
-    run_main_with, run_partial, run_partial_on,
+    run_main_counting, run_main_counting_on, run_main_native, run_main_native_with, run_main_on,
+    run_main_profiling_on, run_main_with, run_partial, run_partial_on,
 };
 pub use shared::Limits;
 pub use wire::BUILD_MARKER;

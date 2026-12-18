@@ -73,6 +73,12 @@ pub fn apply(program: &mut Program) {
     // the functions as they were.
     let mut wrappers = Vec::new();
     for i in 0..count {
+        // Partial code run as ordinary recursion (`crate::direct`) may not
+        // finish, and this pass drops a `let` of a call that a branch
+        // doesn't read: that would skip a call that never ends.
+        if crate::direct::is_twin(&program.globals[i].name) {
+            continue;
+        }
         let first = count + twins.len();
         let Some(members) = build(program, &graph, i, first) else {
             continue;

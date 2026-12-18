@@ -9,7 +9,7 @@
 //! expression names a copy (it's called only by the bytecode, which passes
 //! the token).
 
-use crate::ir::{Body, Expr, GlobalId, GlobalKind, MatchKind, Program, Reuse};
+use crate::ir::{Body, Expr, GlobalId, GlobalKind, MatchKind, PrimOp, Program, Reuse};
 
 impl Program {
     /// Whether the program is well formed, and if not, what's wrong first.
@@ -32,15 +32,87 @@ impl Program {
                 GlobalKind::Constant { body } => check(body, 0, false)?,
                 GlobalKind::Native(_) => {}
             }
+            if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } = &global.kind
+            {
+                self.effects_in_place(&body.expr, true)
+                    .map_err(|e| format!("{}: {e}", global.name))?;
+            }
         }
         for (i, lambda) in self.lambdas.iter().enumerate() {
             Checker::new(self, &lambda.body, lambda.params, Some(lambda.captures))
                 .expr(&lambda.body.expr)
                 .map_err(|e| format!("λ{i}: {e}"))?;
+            self.effects_in_place(&lambda.body.expr, true)
+                .map_err(|e| format!("λ{i}: {e}"))?;
         }
         Checker::new(self, &self.entry, 0, None)
             .expr(&self.entry.expr)
+            .map_err(|e| format!("entry: {e}"))?;
+        self.effects_in_place(&self.entry.expr, true)
             .map_err(|e| format!("entry: {e}"))
+    }
+
+    /// Every `%tick()`, and every call of a direct twin, which may tick or
+    /// not finish ([`crate::direct`]), is a `let`'s value or in tail
+    /// position (`control`), never an argument, a field or a test: so the
+    /// passes after the optimiser, which assume code is total and may drop
+    /// an argument nothing reads, never drop or move one.
+    fn effects_in_place(&self, e: &Expr, control: bool) -> Result<(), String> {
+        let effect = match e {
+            Expr::Prim(PrimOp::Tick, _) => Some("%tick()".to_string()),
+            Expr::Call(g, _) => self
+                .globals
+                .get(g.0 as usize)
+                .filter(|global| crate::direct::is_twin(&global.name))
+                .map(|global| format!("a call of {}", global.name)),
+            _ => None,
+        };
+        if let Some(what) = effect
+            && !control
+        {
+            return Err(format!(
+                "{what} is neither a `let`'s value nor in tail position"
+            ));
+        }
+        match e {
+            Expr::Local(_)
+            | Expr::Captured(_)
+            | Expr::Global(_)
+            | Expr::Erased
+            | Expr::Lit(_)
+            | Expr::DoneK
+            | Expr::Unreachable => Ok(()),
+            Expr::Call(_, a)
+            | Expr::Prim(_, a)
+            | Expr::PartialApp(_, a)
+            | Expr::Closure(_, a)
+            | Expr::Ctor(_, _, a) => a.iter().try_for_each(|e| self.effects_in_place(e, false)),
+            Expr::Apply(f, a) => {
+                self.effects_in_place(f, false)?;
+                a.iter().try_for_each(|e| self.effects_in_place(e, false))
+            }
+            Expr::Let(_, v, b) => {
+                self.effects_in_place(v, control)?;
+                self.effects_in_place(b, control)
+            }
+            Expr::Match(x, _, arms) => {
+                self.effects_in_place(x, false)?;
+                arms.iter()
+                    .try_for_each(|arm| self.effects_in_place(&arm.body, control))
+            }
+            Expr::NumSwitch(x, cases, default) => {
+                self.effects_in_place(x, false)?;
+                cases
+                    .iter()
+                    .try_for_each(|(_, e)| self.effects_in_place(e, control))?;
+                self.effects_in_place(default, control)
+            }
+            Expr::If(c, t, f) => {
+                self.effects_in_place(c, false)?;
+                self.effects_in_place(t, control)?;
+                self.effects_in_place(f, control)
+            }
+        }
     }
 }
 

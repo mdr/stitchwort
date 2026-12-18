@@ -42,7 +42,7 @@ use crate::natives::{ArrayNative, TextNative};
 use crate::prims;
 use crate::profile::{Profile, Profiler, Sampling};
 pub use crate::shared::Limits;
-use crate::shared::{arity, body_name, deepest};
+use crate::shared::{Ticks, arity, body_name, deepest};
 use crate::value::{Fields, Fun, Value};
 use stitchwort_core::collections::HashMap;
 
@@ -110,6 +110,8 @@ pub(crate) struct State {
     /// Each capture-free lambda's shared closure, once built.
     statics: Vec<Option<Value>>,
     pub(crate) steps: u64,
+    /// The run's ticks, the runner's and `%tick()`'s.
+    ticks: Ticks,
     limits: Limits,
     scratch: Vec<Value>,
     /// The effect runtime's work so far.
@@ -189,6 +191,7 @@ impl<'p> Machine<'p> {
                 globals: vec![None; program.globals.len()],
                 statics: vec![None; program.lambdas.len()],
                 steps: 0,
+                ticks: Ticks::default(),
                 limits,
                 scratch: Vec::new(),
                 counts: EffectCounts::default(),
@@ -369,6 +372,10 @@ impl crate::run::Executor for Machine<'_> {
 
     fn reset_steps(&mut self) {
         Machine::reset_steps(self);
+    }
+
+    fn ticks(&mut self) -> &mut Ticks {
+        &mut self.st.ticks
     }
 
     fn shapes(&self) -> &Shapes {
@@ -1352,6 +1359,21 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                 }
                 Instr::TailPrim { op, .. } => {
                     panic!("internal error: a tail `{}`", op.name())
+                }
+                Instr::Prim {
+                    dst,
+                    op: PrimOp::Tick,
+                    ..
+                } => {
+                    // As the runner does on a recursion request: refused
+                    // at the limit (the run then ends as out of ticks), else
+                    // counted, and a new stretch of steps begins.
+                    if !st.ticks.take() {
+                        save!();
+                        return Err(ResourceError::Work);
+                    }
+                    st.steps = 0;
+                    reg!(dst) = Value::Tag(s.unit);
                 }
                 Instr::Prim {
                     op: PrimOp::Hole(HoleOp::Fill),

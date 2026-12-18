@@ -477,6 +477,13 @@ pub enum PrimOp {
     /// apart. Those that [consume](ArrayNative::consumes) their array are
     /// given it by value.
     Array(ArrayNative),
+    /// `%tick()`, before each recursive call of partial code run as
+    /// ordinary recursion ([`crate::direct`]): what the runner does on a
+    /// recursion request. It stops the run inconclusively if the tick limit
+    /// is reached, counts the tick, and starts a new stretch of steps.
+    /// Its result is the unit value. Never dropped or moved: `validate`
+    /// checks it is only ever a `let`'s value or in tail position.
+    Tick,
 }
 
 /// The operations on a chain of constructor cells that a loop links one
@@ -553,6 +560,7 @@ impl PrimOp {
                 HoleOp::Take => 1,
             },
             PrimOp::Array(op) => op.arity(),
+            PrimOp::Tick => 0,
         }
     }
 
@@ -570,6 +578,7 @@ impl PrimOp {
             PrimOp::Effect(op) => format!("Effect{op:?}"),
             PrimOp::Hole(op) => format!("Hole{op:?}"),
             PrimOp::Array(op) => format!("Array{op:?}"),
+            PrimOp::Tick => "tick".into(),
         }
     }
 }

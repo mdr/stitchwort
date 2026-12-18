@@ -425,6 +425,7 @@ impl Writer {
                         .expect("listed") as u64,
                 );
             }
+            PrimOp::Tick => self.u8(11),
         }
     }
 }
@@ -536,6 +537,7 @@ impl<'a> Reader<'a> {
             8 => PrimOp::Effect(self.variant(effect_tags::ALL, "effect native")?),
             9 => PrimOp::Hole(self.variant(&HoleOp::ALL, "hole operation")?),
             10 => PrimOp::Array(self.variant(&ArrayNative::ALL, "array operation")?),
+            11 => PrimOp::Tick,
             t => return bad(format!("no native operation tagged {t}")),
         })
     }

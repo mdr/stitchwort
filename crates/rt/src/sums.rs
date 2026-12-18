@@ -53,6 +53,12 @@ pub fn apply(program: &mut Program) {
     let mut twins: Vec<Global> = Vec::new();
     let mut wrappers = Vec::new();
     for i in 0..count {
+        // Partial code run as ordinary recursion (`crate::direct`) may not
+        // finish, and this pass drops a `let` of a call that a branch
+        // doesn't read: that would skip a call that never ends.
+        if crate::direct::is_twin(&program.globals[i].name) {
+            continue;
+        }
         let twin = GlobalId(u32::try_from(count + twins.len()).expect("globals fit"));
         let Some((params, add, body)) = build(program, &graph, i, twin) else {
             continue;

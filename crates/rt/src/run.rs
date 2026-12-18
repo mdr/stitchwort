@@ -46,7 +46,7 @@ use crate::host::{NoTerminal, RunError, Terminal, read_all, read_bytes, read_lin
 use crate::ir::{Ability, MainRow, Program, Shapes};
 use crate::machine::Machine;
 use crate::native_abi::{NativeExecutor, NativeIslands};
-use crate::shared::Limits;
+use crate::shared::{Limits, Ticks};
 use crate::text::Text;
 use crate::value::{Delay, Fun, Value};
 
@@ -191,6 +191,11 @@ pub trait Executor {
     fn step_comp(&mut self, c: Value) -> Result<Value, ResourceError>;
     /// Starts a new stretch of steps (after an operation or a tick).
     fn reset_steps(&mut self);
+    /// The run's ticks: the runner takes one for each recursion request it
+    /// answers, and the code for each `%tick()` it runs. A call that stops
+    /// because a tick was refused fails with an error and leaves
+    /// [`Ticks::out`] set.
+    fn ticks(&mut self) -> &mut Ticks;
     /// The program's shapes.
     fn shapes(&self) -> &Shapes;
     /// The row of the operations `main ()` leaves to the runner.
@@ -223,6 +228,10 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     fn reset_steps(&mut self) {
         (**self).reset_steps();
+    }
+
+    fn ticks(&mut self) -> &mut Ticks {
+        (**self).ticks()
     }
 
     fn shapes(&self) -> &Shapes {
@@ -300,6 +309,20 @@ pub fn run_main_native(
 ) -> Result<(), RunError> {
     let executor = NativeExecutor::new(code, limits, stack_size);
     run_native_on(executor, limits, input, output, terminal)
+}
+
+/// [`run_main_native`] within `policy` (a tick limit, for tests): how the
+/// run ended. Doesn't flush `output`.
+pub fn run_main_native_with(
+    code: Box<dyn NativeIslands>,
+    limits: Limits,
+    stack_size: usize,
+    policy: &Policy,
+    input: &mut impl BufRead,
+    output: &mut impl Write,
+) -> Result<Outcome, RunError> {
+    let executor = NativeExecutor::new(code, limits, stack_size);
+    run_on(executor, limits, policy, input, output, &mut NoTerminal).0
 }
 
 /// Runs `executor`'s program, then flushes `output`.
@@ -620,8 +643,6 @@ struct Runner<'t, E> {
     marks: Vec<usize>,
     limits: Limits,
     lines: usize,
-    ticks: u64,
-    policy: Policy,
     counts: RouteCounts,
     /// What `IO.console` and `IO.keysMode` do.
     terminal: Box<dyn Terminal + 't>,
@@ -652,19 +673,18 @@ enum Driven {
 
 impl<'t, E: Executor> Runner<'t, E> {
     fn new(
-        m: E,
+        mut m: E,
         limits: Limits,
         policy: Policy,
         terminal: Box<dyn Terminal + 't>,
     ) -> Runner<'t, E> {
+        m.ticks().max = policy.max_ticks;
         Runner {
             m,
             frames: Vec::new(),
             marks: Vec::new(),
             limits,
             lines: 0,
-            ticks: 0,
-            policy,
             counts: RouteCounts::default(),
             terminal,
             waiting: None,
@@ -759,6 +779,20 @@ impl<'t, E: Executor> Runner<'t, E> {
     /// tick limit, or a read that has to wait.
     fn drive(
         &mut self,
+        focus: Focus,
+        input: &mut impl RunInput,
+        output: &mut impl Write,
+    ) -> Result<Driven, RunError> {
+        match self.stepping(focus, input, output) {
+            // Code that ticks itself (`%tick()`) stops with an error when a
+            // tick is refused, and says so in the ticks.
+            Err(RunError::Resource(_)) if self.m.ticks().out => Ok(Driven::OutOfTicks),
+            driven => driven,
+        }
+    }
+
+    fn stepping(
+        &mut self,
         mut focus: Focus,
         input: &mut impl RunInput,
         output: &mut impl Write,
@@ -839,10 +873,9 @@ impl<'t, E: Executor> Runner<'t, E> {
                             Routed::Tick(next) => {
                                 // A limit of `n` allows exactly `n` ticks (docs/proposals/partial.md
                                 // §7.4.3): stop on needing the next one.
-                                if self.policy.max_ticks.is_some_and(|max| self.ticks >= max) {
+                                if !self.m.ticks().take() {
                                     return Ok(Driven::OutOfTicks);
                                 }
-                                self.ticks += 1;
                                 // A new stretch.
                                 steps = 0;
                                 self.m.reset_steps();
