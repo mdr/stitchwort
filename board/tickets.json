@@ -63981,7 +63981,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 02:40, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 02:40, Sonnet, est. 20 min.\n\nFixed: derive_data_index returns early when any Std.Nat.cycle* lemma is missing (lookup_def); core-alone test passes, was failing.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
