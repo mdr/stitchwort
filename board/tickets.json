@@ -65102,7 +65102,7 @@
     {
       "id": 7242,
       "title": "[Sonnet] Lane B (SW-7238 §6): rerun November's Std.Parse scratch variants (measured -63% expressions, -89% scan, never landed) on today's main, and add the plain twin programs (docs/reviews/SW-7238-probes) to bench/compare",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65110,7 +65110,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "SW-7241 already measured the findAll variant on today's main (-87% scan) and wrote scan-plain.sw; lane B's library half is now SW-7248; lane B = rerun expressions' first-character dispatch only if useful, and add the twins to bench/compare.",
+      "body": "SW-7241 already measured the findAll variant on today's main (-87% scan) and wrote scan-plain.sw; lane B's library half is now SW-7248; lane B = rerun expressions' first-character dispatch only if useful, and add the twins to bench/compare.\n\nStarted 18 Dec 19:06, Sonnet, est. 30 min; scope: add the plain and mechanical twins to bench/compare (SW-7241 measured the library variants already).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
