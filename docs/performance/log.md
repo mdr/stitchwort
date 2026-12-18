@@ -46,6 +46,27 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7230: the row eliminators at the pure row go straight to their reducts; a `List.map` pass costs 1.7 times hand recursion, not 2.7
+
+- **Status:** branch `lane/SW-7230`, waiting for a Fable review (kernel evaluator: `crates/core/src/row_shortcut.rs`, `value::row_shortcut`, four new pins).
+- **Problem.** After SW-6505, the 400-element map probe (`check_work::a_pass_of_list_map_costs_about_what_hand_recursion_does`) still cost 47.4k steps against hand recursion's 17.7k, and the Float import program 22.16M against 21.06M. A pure `List.map` step unfolds `bindDv Total Empty c k`, whose case tree gives `bindIn Empty c k`, whose case tree gives `k c`, twice, and `doneD Total Empty v` → `doneIn Empty v` → `v` once: four case trees per element besides `map`'s own.
+- **Options measured** (steps, own release builds of the branch's base and the branch):
+  - std only, `bindDv` and `doneD` matching on the row directly (one unfolding instead of two): probe 47.4k → 40.2k, a quarter of the gap; moves Effect.sw's hashes and std core's `Float.toInt` native pin. Dropped.
+  - Not gluing the eliminators at the pure row: the probe and `byComputing` proofs check with gluing off, so most of the cost is the case trees themselves, not kept calls; it would move read-backs and hashes for little. Not tried.
+  - Taken: where the case tree would run, a call of `bindIn`/`bindDv`/`doneIn`/`doneD` whose row argument is already `Empty` (and divergence `Total`) is taken straight to `k c` or `v`, the value the case tree computes. Each definition is pinned by content hash and arity-checked when bound, like a native. No std change; read-backs and hashes unchanged (`hash_stability`: none moved).
+- **Measured:**
+
+  | | before | after | hand recursion |
+  |---|---|---|---|
+  | map probe, 400 elements | 47.4k | 30.6k | 17.7k |
+  | Float program (`check --no-cache --timings=all`, summed) | 22.16M | 21.55M | 21.06M |
+  | `Omega/Omega.sw` (`check --std --no-cache`) | 5.62M | 5.61M | 4.61M |
+  | `import_cost` (List, Nat, Int, Text, Map, Float) | | -0.4, -1.2, -1.1, -1.1, -2.9, -2.9% | |
+
+  The Float gap over hand recursion fell from 1.10M to 0.49M. `Omega.sw`'s gap isn't computing at all: on the 827 declarations both versions check, map and hand cost the same (4.614M each); the map version also checks `List/Toolkit.sw` (224 more declarations, about 1.0M steps), where `List.map` lives. SW-6505's "+21.8%" for `Omega.sw` was that load. Guard tightened from 4× to 2×.
+- **Allocations** (`stitchwort-bench --no-time`, the five programs SW-7236 names): identical on the branch and its base, steps, allocations and peak heap (none of them reaches a pure-row eliminator while checking). SW-7236's rise is SW-6505's `def_call`: in a scratch copy of the base with `def_call` declining any call that has an argument needing a frame (so no `Box<DefCall>` and no argument `Vec`), allocations went from +10.9/+31.6/+14.0/+14.0/+15.2% over the baseline (text-split-join, text-literal-walk, text-nat-to-text, run-prints, run-proof-fields) to +3.4/0.0/+5.0/+5.8/+4.2%, and text-split-join's peak heap from 9.0 MB back to 5.4 MB, keeping most of the step savings (-30/0/-36/-33/-15% against -40/-50/-55/-57/-44%).
+- **Not done.** The rest of the probe's gap is `map`'s own unfolding and the callback's closure per element; closing it would need the callback inlined.
+
 ### SW-6505: a definition applied to several arguments is one call to the evaluator; `xs.map f` in a proof costs about what hand recursion does
 
 - **Status:** merged (kernel evaluator, `crates/core/src/value.rs`, `def_call`).

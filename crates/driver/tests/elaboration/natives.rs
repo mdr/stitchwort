@@ -655,3 +655,115 @@ theorem pickedIsThree: picked = 3 := byComputing
         panic!("{errors:#?}");
     }
 }
+
+/// The row eliminators the evaluator takes straight to their reduct at the
+/// pure row (`row_shortcut.rs`, SW-7230) have their shortcut in the real
+/// library, so its pins and arities hold.
+#[test]
+fn the_row_eliminators_have_their_pure_row_shortcut() {
+    let session = Session::new();
+    let g = &session.elab.ev();
+    for name in [
+        "Effect.bindIn",
+        "Effect.bindDv",
+        "Effect.doneIn",
+        "Effect.doneD",
+    ] {
+        let id = def(g, name);
+        assert!(
+            g.env.builtins().row_shortcut(id).is_some(),
+            "`{name}` has no shortcut"
+        );
+    }
+    let lift = def(g, "Effect.liftD");
+    assert!(g.env.builtins().row_shortcut(lift).is_none());
+}
+
+/// The shortcut gives what the case tree gives, read back the same, at the
+/// pure row (where it fires) and where it doesn't: a row with abilities, a
+/// row or divergence not yet known, and `MayDiverge`.
+#[test]
+fn row_shortcuts_agree_with_the_case_trees() {
+    use stitchwort_core::registry::Builtin;
+    let mut session = Session::new();
+    let g = &mut session.elab.kernel;
+    let r = g.env.registry();
+    let ctor = |b: Builtin| {
+        let (d, c) = r.ctor(b).expect("bound");
+        move |fields: Vec<Value>| Value::Ctor(d, c, fields.into())
+    };
+    let empty = ctor(Builtin::RowEmpty)(vec![]);
+    let ops = ctor(Builtin::RowOps)(vec![Value::var(0), Value::var(1)]);
+    let total = ctor(Builtin::DivTotal)(vec![]);
+    let may = ctor(Builtin::DivMay)(vec![]);
+    let nat_ty = eval(
+        &g.ev(),
+        &[],
+        &Term::Data(g.env.builtins().nat.unwrap(), vec![]),
+    )
+    .unwrap();
+    let ev = g.ev();
+    // `Nat.add 1`, a function to continue with.
+    let add_one = {
+        let add = eval(&ev, &[], &Term::Def(def(&ev, "Nat.add"))).unwrap();
+        apply(&ev, add, nat(1)).unwrap()
+    };
+    let rows = [empty, ops, Value::var(2)];
+    let divs = [total, may, Value::var(3)];
+    // A computation that is a number only at the pure row; elsewhere one
+    // not yet known, so no case tree takes an ill-typed value apart.
+    let comp = |row: usize, div: usize| {
+        if row == 0 && div == 0 {
+            nat(4)
+        } else {
+            Value::var(4)
+        }
+    };
+    let mut cases: Vec<(&str, Vec<Value>)> = Vec::new();
+    for (ri, row) in rows.iter().enumerate() {
+        cases.push((
+            "Effect.bindIn",
+            vec![
+                nat_ty.clone(),
+                nat_ty.clone(),
+                row.clone(),
+                comp(ri, 0),
+                add_one.clone(),
+            ],
+        ));
+        cases.push(("Effect.doneIn", vec![nat_ty.clone(), row.clone(), nat(4)]));
+        for (di, d) in divs.iter().enumerate() {
+            cases.push((
+                "Effect.bindDv",
+                vec![
+                    nat_ty.clone(),
+                    nat_ty.clone(),
+                    d.clone(),
+                    row.clone(),
+                    comp(ri, di),
+                    add_one.clone(),
+                ],
+            ));
+            cases.push((
+                "Effect.doneD",
+                vec![nat_ty.clone(), d.clone(), row.clone(), nat(4)],
+            ));
+        }
+    }
+    for (name, args) in cases {
+        let id = def(&g.ev(), name);
+        let fast = call(&g.ev(), id, &args);
+        g.env.set_disable_natives(true);
+        let slow = call(&g.ev(), id, &args);
+        g.env.set_disable_natives(false);
+        let (fast_t, slow_t) = (
+            quote(&g.ev(), 5, &fast).unwrap(),
+            quote(&g.ev(), 5, &slow).unwrap(),
+        );
+        assert_eq!(
+            format!("{fast_t:?}"),
+            format!("{slow_t:?}"),
+            "{name}{args:?}: shortcut and case tree differ"
+        );
+    }
+}

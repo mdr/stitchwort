@@ -5138,11 +5138,40 @@ fn case_tree(g: &Ev, id: DefId, spine: Spine, glue: bool) -> Result<Control> {
             if glue && g.machine.glue.get() && glues(g, id) {
                 return Ok(Control::Return(Value::Call(id, spine, Rc::default())));
             }
+            if let Some(control) = row_shortcut(g, id, &args)? {
+                return Ok(control);
+            }
             let tree = Term::peel_lams_rc(body, def.arity);
             return Ok(Control::Tree(tree, args, Some((id, spine, true))));
         }
     }
     Ok(Control::Return(Value::Neutral(Head::Def(id), spine)))
+}
+
+/// What row eliminator `id` applied to `args` computes, if it has a
+/// pure-row shortcut (`row_shortcut.rs`) and the call is at the pure row:
+/// its row argument is `Empty` and its divergence, if it takes one, `Total`,
+/// both as constructors already (nothing is forced to find out). Then
+/// `bindIn`/`bindDv` apply the continuation to the computation and
+/// `doneIn`/`doneD` are the value, which is what their case trees compute
+/// there, one or two unfoldings later. `None` otherwise: the case tree runs.
+#[inline]
+fn row_shortcut(g: &Ev, id: DefId, args: &[Value]) -> Result<Option<Control>> {
+    let Some(s) = g.env.builtins().row_shortcut(id) else {
+        return Ok(None);
+    };
+    let is = |at: usize, (data, ctor): (DataId, usize)| matches!(&args[at], Value::Ctor(d, c, fields) if *d == data && *c == ctor && fields.is_empty());
+    if args.len() != s.arity
+        || !is(s.row.0, s.row.1)
+        || s.div.is_some_and(|(at, total)| !is(at, total))
+    {
+        return Ok(None);
+    }
+    let value = args[s.value].clone();
+    Ok(Some(match s.next {
+        Some(next) => apply_step(g, args[next].clone(), value, Icit::Explicit)?,
+        None => Control::Return(value),
+    }))
 }
 
 /// Forcing argument `index` of native `id` applied to `spine`

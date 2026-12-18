@@ -5183,6 +5183,9 @@ impl Elaborator {
                 stitchwort_core::float::register_def(&mut self.kernel, id, b)?;
             }
             b if RUN_LOOPS.iter().any(|row| row.builtin == b) => self.run_loop_body(id, b)?,
+            b if stitchwort_core::row_shortcut::DEFS.contains(&b) => {
+                stitchwort_core::row_shortcut::register(&mut self.kernel, id, b)?;
+            }
             b => {
                 if let Some(op) = Native::ALL.into_iter().find(|n| n.builtin() == b) {
                     native::register_native(&mut self.kernel, id, op)?;

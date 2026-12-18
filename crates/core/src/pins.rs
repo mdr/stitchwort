@@ -192,6 +192,25 @@ pub const PINS: &[Pin] = &[
         Builtin::FloatSqrt,
         "6e6414035d627cf7dc331a497d489b58acc99aec84e929ee29eaf467b1696858",
     ),
+    // The row eliminators the evaluator computes at the pure row without
+    // their case trees (`row_shortcut.rs`): each must be `next comp` or
+    // its value there.
+    kernel(
+        Builtin::BindIn,
+        "0c834ecc4dc4bbd2563e4f18d4f47032f89708520fe35c5f84dcc9cc3388cc16",
+    ),
+    kernel(
+        Builtin::BindDv,
+        "d4c8bcc8e8c48014c38b9a0307d9da9c573c826258653818f4471a74dc00b815",
+    ),
+    kernel(
+        Builtin::DoneIn,
+        "309920178c97a682eb31c30eee7d2aa5df0b6835528522789a48ce5756f26c79",
+    ),
+    kernel(
+        Builtin::DoneD,
+        "087f301686fbc5f5550ecd7b79c65db0c66eb22b3b4dade72cf011e2f1043669",
+    ),
 ];
 
 /// The pin on `b`, if it has one.

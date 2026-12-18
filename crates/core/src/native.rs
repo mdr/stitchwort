@@ -134,9 +134,26 @@ pub struct Builtins {
     /// float gate, which compares them with their definitions as terms
     /// after its program is checked. Never set while anything is checked.
     pub float_natives_outside_runs: bool,
+    /// The row eliminators the evaluator computes at the pure row without
+    /// their case trees (`row_shortcut.rs`): at most four.
+    pub(crate) row_shortcuts: Vec<(DefId, crate::row_shortcut::RowShortcut)>,
 }
 
 impl Builtins {
+    /// The pure-row shortcut of definition `id`, if it has one and the
+    /// natives are on (tests that compare natives with their definitions
+    /// turn it off with them).
+    #[inline]
+    pub fn row_shortcut(&self, id: DefId) -> Option<&crate::row_shortcut::RowShortcut> {
+        if self.row_shortcuts.is_empty() || self.disable_natives {
+            return None;
+        }
+        self.row_shortcuts
+            .iter()
+            .find(|(d, _)| *d == id)
+            .map(|(_, s)| s)
+    }
+
     /// The definition admitted as `prim`, if it has been.
     pub fn primitive_id(&self, prim: Primitive) -> Option<DefId> {
         self.primitives
@@ -228,6 +245,7 @@ impl Builtins {
             native_defs: _,
             primitives: _,
             float_defs: _,
+            row_shortcuts: _,
             nat_add_rule,
             text,
             float,
@@ -257,6 +275,7 @@ impl Builtins {
             native_defs,
             primitives,
             float_defs,
+            row_shortcuts,
             nat_add_rule,
             text,
             float,
@@ -269,6 +288,7 @@ impl Builtins {
         native_defs.retain(|_, id| id.0 < defs);
         primitives.retain(|id, _| id.0 < defs);
         float_defs.retain(|id, _| id.0 < defs);
+        row_shortcuts.retain(|(id, _)| id.0 < defs);
         let BuiltinsMark {
             nat: was_nat,
             bool: was_bool,
@@ -296,6 +316,7 @@ impl Builtins {
             native_defs,
             primitives,
             float_defs,
+            row_shortcuts,
             nat_add_rule,
             text,
             float,
@@ -335,6 +356,11 @@ impl Builtins {
         sorted.sort_by_key(|(id, _)| *id);
         for (id, f) in sorted {
             let _ = writeln!(out, "float {f:?} = def {id}");
+        }
+        let mut sorted: Vec<_> = row_shortcuts.iter().map(|(id, s)| (id.0, *s)).collect();
+        sorted.sort_by_key(|(id, _)| *id);
+        for (id, s) in sorted {
+            let _ = writeln!(out, "row_shortcut {s:?} = def {id}");
         }
     }
 }
