@@ -8912,7 +8912,7 @@
     {
       "id": 2185,
       "title": "[Sonnet] search --duplicates NAMESPACE: report project theorems an existing lemma already proves (Isabelle's solve_direct)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -8921,10 +8921,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: no duplicates option in crates/cli/src\n\nStarted 18 Dec 08:45, Sonnet, est. 40 min.",
+      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true Evidence: no duplicates option in crates/cli/src\n\nStarted 18 Dec 08:45, Sonnet, est. 40 min.\n\nModel result: Sonnet, worked, ~13 min (est. 40). search --duplicates NAMESPACE: each theorem's statement (leading implicits as holes) matched whole-statement-only, instance relation, against every theorem outside the namespace; no kernel check. Scratch: myAddComm restates Std.Nat.addComm. AoC 2021: Day01 0/11 (34 s cold), Day07 0/27 (1.2 s), Day03 1/21: Day03.Proofs.getAfterPrefix restates Aoc.Common.Proofs.Bits.getAppendWidth (AoC session's to tidy).",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "0ad4426740"
+      ]
     },
     {
       "id": 2186,
