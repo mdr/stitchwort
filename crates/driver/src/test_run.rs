@@ -747,6 +747,7 @@ impl Session {
                     _ => stitchwort_rt::array_copy_note(
                         stitchwort_rt::array_copies(),
                         &stitchwort_rt::array_copy_sites(),
+                        &stitchwort_rt::array_copy_natives(),
                         |_| None,
                     ),
                 };

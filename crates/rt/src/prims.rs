@@ -865,7 +865,7 @@ pub const NOTED_ELEMENTS: u64 = 10_000;
 pub const NO_SITE: u32 = u32::MAX;
 
 /// What one site (the code of the definition whose `set`, `push` or `pop`
-/// copied) copied: how many copies, and how many elements.
+/// copied) or one native copied: how many copies, and how many elements.
 pub type SiteCopies = (u64, u64);
 
 thread_local! {
@@ -874,6 +874,18 @@ thread_local! {
     /// Only written on a copy, so a run that copies nothing never touches it.
     static COPY_SITES: std::cell::RefCell<std::collections::BTreeMap<u32, SiteCopies>> =
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+    /// The same copies by the native that made them (`Array.set`, ...), also
+    /// only written on a copy.
+    static COPY_NATIVES: std::cell::RefCell<std::collections::BTreeMap<&'static str, SiteCopies>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+/// The copies counted by native, the one that copied the most elements first.
+pub fn array_copy_natives() -> Vec<(&'static str, SiteCopies)> {
+    let mut natives: Vec<_> =
+        COPY_NATIVES.with(|s| s.borrow().iter().map(|(k, v)| (*k, *v)).collect());
+    natives.sort_by_key(|&(native, (_, elements))| (std::cmp::Reverse(elements), native));
+    natives
 }
 
 /// The copies counted on this thread since [`reset_array_copies`].
@@ -892,15 +904,18 @@ pub fn array_copy_sites() -> Vec<(u32, SiteCopies)> {
 pub fn reset_array_copies() {
     ARRAY_COPIES.with(|c| c.set(ArrayCopies::default()));
     COPY_SITES.with(|s| s.borrow_mut().clear());
+    COPY_NATIVES.with(|s| s.borrow_mut().clear());
 }
 
 /// What a run that copied this much should be told, if anything: enough
 /// copies that they may well be most of its time. `sites` are the copying
-/// definitions ([`array_copy_sites`]), `name` says what to call each; the
-/// three that copied the most are named.
+/// definitions ([`array_copy_sites`]), `name` says what to call each, and
+/// `natives` the natives that copied ([`array_copy_natives`]); the three of
+/// each that copied the most are named.
 pub fn array_copy_note(
     copies: ArrayCopies,
     sites: &[(u32, SiteCopies)],
+    natives: &[(&'static str, SiteCopies)],
     name: impl Fn(u32) -> Option<String>,
 ) -> Option<String> {
     if copies.count < NOTED_COPIES || copies.elements < NOTED_ELEMENTS {
@@ -921,6 +936,17 @@ pub fn array_copy_note(
         .collect();
     if !named.is_empty() {
         note.push_str("; copied in ");
+        note.push_str(&named.join(", "));
+    }
+    if !natives.is_empty() {
+        let named: Vec<String> = natives
+            .iter()
+            .take(3)
+            .map(|&(native, (count, elements))| {
+                format!("`{native}` ({count} copies, {elements} elements)")
+            })
+            .collect();
+        note.push_str("; by native ");
         note.push_str(&named.join(", "));
     }
     note.push_str(
@@ -947,8 +973,12 @@ fn index_of(op: PrimOp, v: &Value) -> Option<usize> {
 }
 
 /// The buffer to change: the array's own if this is its only reference,
-/// otherwise a counted copy, charged to `site`.
-fn unshared(items: &mut Rc<crate::value::ArrayItems>, site: u32) -> &mut Vec<Value> {
+/// otherwise a counted copy, charged to `site` and to the `native` asking.
+fn unshared<'a>(
+    items: &'a mut Rc<crate::value::ArrayItems>,
+    site: u32,
+    native: &'static str,
+) -> &'a mut Vec<Value> {
     if Rc::get_mut(items).is_none() {
         let len = items.len() as u64;
         crate::value_census::array(items.len());
@@ -966,6 +996,12 @@ fn unshared(items: &mut Rc<crate::value::ArrayItems>, site: u32) -> &mut Vec<Val
             COPY_SITES.with(|s| {
                 let mut sites = s.borrow_mut();
                 let at = sites.entry(site).or_default();
+                at.0 += 1;
+                at.1 += len;
+            });
+            COPY_NATIVES.with(|s| {
+                let mut natives = s.borrow_mut();
+                let at = natives.entry(native).or_default();
                 at.0 += 1;
                 at.1 += len;
             });
@@ -1122,13 +1158,13 @@ pub fn eval_owned(
             let value = arg();
             // Past the end the array is unchanged, so it isn't copied.
             if let Some(i) = index_of(op, &index).filter(|i| *i < items.len()) {
-                unshared(&mut items, site)[i] = value;
+                unshared(&mut items, site, "Array.set")[i] = value;
             }
             Value::Array(items)
         }
         ArrayNative::Push => {
             let value = arg();
-            unshared(&mut items, site).push(value);
+            unshared(&mut items, site, "Array.push").push(value);
             crate::value_census::array_push();
             Value::Array(items)
         }
@@ -1136,7 +1172,9 @@ pub fn eval_owned(
             if items.is_empty() {
                 return Value::Tag(s.none);
             }
-            let last = unshared(&mut items, site).pop().expect("not empty");
+            let last = unshared(&mut items, site, "Array.pop")
+                .pop()
+                .expect("not empty");
             some(s, Value::data(s.pair, [Value::Array(items), last]))
         }
         _ => unreachable!("only the consuming natives get here"),
