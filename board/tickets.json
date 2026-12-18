@@ -7012,7 +7012,7 @@
     {
       "id": 2004,
       "title": "[Sonnet] Std lane D: move lemmas to the files their names suggest (List/SortLemmas.sw holds the sum and count lemmas)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -7021,7 +7021,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md (S4). 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. List/SortLemmas.sw still holds 44 sum/count theorems; List/Count.sw exists but they were not moved.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: List/SortLemmas.sw still holds sum/count theorems\n\nPrecheck 18 Dec 04:42: still true (SortLemmas.sw 236 theorems incl. sums, Gauss, counting). Started, Sonnet, est. 35 min.",
+      "body": "From docs/reviews/code-review-std.md (S4). 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. List/SortLemmas.sw still holds 44 sum/count theorems; List/Count.sw exists but they were not moved.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: List/SortLemmas.sw still holds sum/count theorems\n\nPrecheck 18 Dec 04:42: still true (SortLemmas.sw 236 theorems incl. sums, Gauss, counting). Started, Sonnet, est. 35 min.\n\nMoved sums/products/Gauss to new List/Sum.sw, range picks to RangeSums.sw, take/drop to Take.sw, windows to new Windows.sw, subsequences/combinations/pairs to new Combinations.sw, perm-of-members/NumberWith/occurrencesSplit to new PermMembers.sw, key lemmas to new Keys.sw, leqTotal to Nat/Arith.sw. Left: toNatDigits (Parse needed), Int.modNat (already in Int/), Count additions limited to occurrencesConsTrue (algebra/Membership cost). Float import cost +13% (Zip's soft edge to Text.sw no longer cyclic).",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
