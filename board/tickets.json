@@ -1,5 +1,5 @@
 {
-  "next": 7238,
+  "next": 7239,
   "tickets": [
     {
       "id": 47,
@@ -65023,6 +65023,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Started 18 Dec 18:11, DeepSeek, est. 25 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7238,
+      "title": "[Fable] [paper] Native compiled performance, a rethink: collect the prior art (docs/performance/*, docs/proposals on runtime, in place, reuse, cells; SW-6733 operations-in-place stage C shelved by D4076), what each predicted vs measured, why the gains didn't land, and how we should find the next improvements (method first: profiling, comparative benchmarks, where the time really goes); recommend a direction (Matt, 18 Dec evening)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Matt 18 Dec evening: pivot back to compiled native performance; most recent idea (operations in place) backed out; Fable paper lane to review prior thinking with a fresh brief. Started 18:22, est. 60 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
