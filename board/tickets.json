@@ -1,5 +1,5 @@
 {
-  "next": 7178,
+  "next": 7179,
   "tickets": [
     {
       "id": 47,
@@ -63864,6 +63864,22 @@
       "commits": [
         "6d989e6f71"
       ]
+    },
+    {
+      "id": 7178,
+      "title": "[Sonnet] Holder.ext fails silently: record Holder = { inner: Effect.Comp Effect.NoOp Effect.NoRes Nat } (examples/reject/effect-pass-record.sw) derives T.ext, whose proof fails with E-REFL 'byComputing can't prove this'; derive_ext drops it. Fix the ext derivation for such fields or exclude them in the plan, then route derive_ext through Elaborator::generated_failure like the other derivers (SW-1930 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
