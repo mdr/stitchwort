@@ -68,7 +68,7 @@ broken proofs.
 | merge tier (`task test:merge`) | no | no | daily checkpoint and before a push (D2441) | Its 14 AoC days (`.config/nextest.toml:98`) are answers via `run` again, and none of them is one of the broken days |
 | bench step counts (`crates/bench/tests/baseline.rs`) | almost surely no | no | daily (most); `examples` full only | The benchmarks are the example corpus and micro-programs (`bench/baseline.toml`), not AoC. The example sweeps passed on the branch, so no example has the shape (inferred) |
 | bench growth tests (`check_work.rs:208`, merge tier) | no | no | merge tier | The right *kind* of test (steps at 5, 7, 9, 11, growth must stay linear), but only for the shapes someone wrote, and nobody had written this one |
-| `eta_fields` (written in SW-1829), the "deliberately slow test" | yes, but by hanging | no | merge (proofs binary) | Fixed at 24 levels; a regression makes it run for hours, not fail. No nextest profile has `terminate-after` (`.config/nextest.toml:33,42,53,75`: `slow-timeout` only warns), so a regression would hang the tier until someone stops it |
+| `eta_fields` (written in SW-1829) | yes (as written, by hanging; since SW-1959, by failing) | no | merge (proofs binary) | As written it was fixed at 24 levels, and a regression made it run for hours, not fail: no nextest profile has `terminate-after` (`.config/nextest.toml:33,42,53,75`: `slow-timeout` only warns), so it would have hung the tier. Since SW-1959 it counts steps at 6, 8, 10, 12 and 24 levels under a cap, and fails if the growth passes quadratic |
 | `audit:touched Aoc.Year2021.Day13` | no | no | in the merge lane | That day was fine |
 | daily tier (`task test:daily`) | yes, slowly | yes | daily checkpoint, with Matt's OK | `aoc_answers::every_day_from_the_whole_projects_cache` runs a whole `stitchwort check` of AoC first (`aoc_answers.rs:445-462`), and the `lsp` AoC tests do as well. B fails them. A makes each of them run 400+ s, with no cap, so the tier overruns its 5 minutes by a lot |
 | full tier | yes, slowly | yes | when Matt asks | Also `check_cache`/`rewind` on AoC and `test:verify-cache` |
@@ -115,10 +115,12 @@ churn is rare. A softer warning at +25% is shown, never fails.
 **(c) An exponential-growth test for the kernel.** A `check_work`-style
 test (`crates/bench/tests/check_work.rs:208-240`) that checks the
 `eta_fields` program at 6, 8, 10 and 12 levels and requires the step growth
-to stay linear. It catches A in a second, in the merge tier and the lanes.
+to stay polynomial (done in SW-1959: `eta_fields` itself now does this; the
+work is quadratic, 5.4 times as much from 6 to 12 levels, and the bound is
+7). It catches A in a second, in the merge tier and the lanes.
 It catches only this shape, and it could only be written after the bug was
-known. It's the right way to keep a fixed blowup fixed (better than today's
-24-level `eta_fields`, which would hang rather than fail), but it doesn't
+known. It's the right way to keep a fixed blowup fixed (better than the
+old 24-level `eta_fields`, which would hang rather than fail), but it doesn't
 find the next one. It doesn't catch B.
 
 **(d) Proof-check results recorded per day.** A snapshot of which AoC
