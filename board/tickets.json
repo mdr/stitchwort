@@ -6092,7 +6092,7 @@
     {
       "id": 1933,
       "title": "[Sonnet] Instance hints computed lazily; the budget error in findable",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6101,7 +6101,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 9). F13, F14. 40 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no instance-hint laziness change found.\n\nTriage (D3799, 2026-11-29): Instance hints computed lazily Size S. Evidence: No change found\n\nStarted 18 Dec 00:55, Sonnet, est. 30 min.",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 9). F13, F14. 40 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no instance-hint laziness change found.\n\nTriage (D3799, 2026-11-29): Instance hints computed lazily Size S. Evidence: No change found\n\nStarted 18 Dec 00:55, Sonnet, est. 30 min.\n\nF14: findable already ran only_tested (hints skipped) and the dead let _ = k is gone; remaining speculative path, non-strict solve_tree, now runs only_tested. F13: findable returns E-INSTANCE-BUDGET; test the_budget_running_out_in_a_derive_is_reported (fails without fix). Rejected examples snapshot, interfaces:: tests, self_recursion pass.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
