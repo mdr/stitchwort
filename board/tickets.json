@@ -64059,7 +64059,7 @@
     {
       "id": 7188,
       "title": "[Sonnet] E-INSTANCE-BUDGET chooses a path (generated_failure in derive.rs, findable in interfaces.rs: re-raise, not 'no instance') but has no kind. Add Kind::InstanceBudget (not a resource: fatal must not treat it as one) and read it at those sites (SW-1974 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64067,7 +64067,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 03:50, Sonnet, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
