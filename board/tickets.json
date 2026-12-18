@@ -1,5 +1,5 @@
 {
-  "next": 7188,
+  "next": 7190,
   "tickets": [
     {
       "id": 47,
@@ -6671,7 +6671,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. After SW-1972. Absorbs elab-checking F5, elab-rest F21, tactics F8. 60 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 3 Size M. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:03, Opus (touches a kernel read), est. 40 min. Also takes SW-1972's findings: Diagnostic::resource(limit,msg), a kind on every E-RESOURCE maker, delete ResourceError::is_size_message.",
+      "body": "From docs/proposals/error-kinds.md. After SW-1972. Absorbs elab-checking F5, elab-rest F21, tactics F8. 60 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 3 Size M. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:03, Opus (touches a kernel read), est. 40 min. Also takes SW-1972's findings: Diagnostic::resource(limit,msg), a kind on every E-RESOURCE maker, delete ResourceError::is_size_message.\n\nKernel diff reviewed line by line (orchestrator, 03:29): core has exactly three E-CANNOT-INFER makers (infer_leaf, infer_ctor, motive_error), all now with_kind(CannotInfer); infer_eq reads e.kind == Kind::CannotInfer instead of the code: same set of errors, kernel behaviour unchanged. Approved.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
@@ -64047,6 +64047,38 @@
         "impact:low"
       ],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7188,
+      "title": "[Sonnet] E-INSTANCE-BUDGET chooses a path (generated_failure in derive.rs, findable in interfaces.rs: re-raise, not 'no instance') but has no kind. Add Kind::InstanceBudget (not a resource: fatal must not treat it as one) and read it at those sites (SW-1974 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7189,
+      "title": "[DeepSeek] Error kinds stage 5 addition: the scan test should flag any \"E-RESOURCE\" string built outside Diagnostic::resource (SW-1972 left a stale fixture and run.rs's out-of-steps error kind-less; SW-1974 fixed both). Fold into SW-1976 (SW-1974 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
