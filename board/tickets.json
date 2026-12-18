@@ -65537,7 +65537,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.\n\nFound: SW-7257 (b923d09fe5) alone; reassociation (outer closure-literal case) raises peak 120 B per input char; jump at main's readAll bind; mechanism not established, no small fix (size/frame limits don't help). See docs/performance/log.md SW-7266.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
