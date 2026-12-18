@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/rewrite-several-occurrences.sw:6:11 ]
+   │
+ 6 │   rewrite h
+   │           ┬  
+   │           ╰── `n + n` and `Succ n` aren't equal
+   │ 
+   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 2: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `n + n = Succ n`
+   │ 
+   │ Note 3: `rewrite h` replaced 2 occurrences of `f n`; to rewrite only some of them, state the equation for that part and rewrite by it
+───╯
