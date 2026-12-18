@@ -404,7 +404,7 @@ filter = """
 | (package(stitchwort-cli) & binary(running) & test(/^examples::(accepted|rejected)_examples_/))
 | (package(stitchwort-driver) & binary(projects) & test(=examples_wide::the_cache_changes_nothing_for_the_examples))
 | (package(stitchwort-driver) & binary(proofs) & test(=differential::the_evaluators_agree_on_the_prelude_and_every_example))
-| (package(stitchwort-driver) & binary(search_at_aoc) & test(=search_at_on_real_2021_goals))
+| (package(stitchwort-driver) & binary(search_at_aoc) & test(/^search_at_on_real_2021_goals_/))
 | (package(stitchwort-rt) & binary(it) & test(=effect_runtime::every_shape_runs_at_a_million_elements))
 | (package(stitchwort-cli) & binary(extraction) & test(=extract::the_declarations_type_check))
 | (package(stitchwort-driver) & binary(elaboration) & test(=float::with_every_native_off_float_runs_out_of_budget))

@@ -20,8 +20,10 @@
 //! its time, as it ends, to find the slow ones while it runs.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use stitchwort_driver::driver::{Session, Tier, par_map, par_map_with_at_most, tier};
 use stitchwort_driver::project::{DiskFiles, Entry, Files, project_sources};
@@ -689,17 +691,115 @@ fn run_real(real: &Real, files: &dyn Files, cache: &Path) -> RealOutcome {
     }
 }
 
+/// One split test's day group of [`REAL`].
+struct RealGroup {
+    label: &'static str,
+    prefixes: &'static [&'static str],
+}
+
+const DAYS_09_TO_12: usize = 0;
+const COMMON_DAYS_13_TO_16: usize = 1;
+const DAYS_17_TO_18: usize = 2;
+
+const REAL_GROUPS: &[RealGroup] = &[
+    RealGroup {
+        label: "days 9 to 12",
+        prefixes: &["Day09/", "Day10/", "Day11/", "Day12/"],
+    },
+    RealGroup {
+        label: "Aoc.Common and days 13 to 16",
+        prefixes: &["../Common/", "Day13/", "Day14/", "Day16/"],
+    },
+    RealGroup {
+        label: "days 17 and 18",
+        prefixes: &["Day17/", "Day18/"],
+    },
+];
+
+fn real_goals(group: usize) -> Vec<&'static Real> {
+    let prefixes = REAL_GROUPS[group].prefixes;
+    (REAL.iter())
+        .filter(|r| prefixes.iter().any(|p| r.path.starts_with(p)))
+        .collect()
+}
+
+fn check_goals_are_split() {
+    for real in REAL {
+        let groups = (REAL_GROUPS.iter())
+            .filter(|g| g.prefixes.iter().any(|p| real.path.starts_with(p)))
+            .count();
+        assert_eq!(groups, 1, "{} is in {groups} groups", real.label);
+    }
+}
+
+fn real_goals_run_dir() -> &'static PathBuf {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| {
+        let id = std::env::var("NEXTEST_RUN_ID").unwrap_or_else(|_| {
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            format!("{}-{nanos}", std::process::id())
+        });
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("real-2021-goals-{id}"))
+    })
+}
+
+fn store_real_goals_summary(group: usize, n: usize, hits: usize) {
+    let dir = real_goals_run_dir();
+    fs::create_dir_all(dir).expect("the run folder is writable");
+    let tmp = dir.join(format!("group-{group}.tmp-{}", std::process::id()));
+    fs::write(&tmp, format!("{n} {hits}\n")).expect("a summary writes");
+    fs::rename(&tmp, dir.join(format!("group-{group}.txt"))).expect("a summary renames");
+}
+
+fn check_real_goals_hit_rate() {
+    let dir = real_goals_run_dir();
+    let mut total_n = 0;
+    let mut total_hits = 0;
+    for group in 0..REAL_GROUPS.len() {
+        let Ok(text) = fs::read_to_string(dir.join(format!("group-{group}.txt"))) else {
+            // Not every split test is running in this invocation.
+            return;
+        };
+        let mut parts = text.split_whitespace();
+        let n: usize = (parts.next().and_then(|s| s.parse().ok())).expect("a goal count");
+        let hits: usize = (parts.next().and_then(|s| s.parse().ok())).expect("a hit count");
+        total_n += n;
+        total_hits += hits;
+    }
+    // 1 November 2026: none refused, 23 of 29 (SW-989); 27 of 29 (SW-993).
+    // 11 December 2026 (SW-2049): the search stops at a budget of work, not
+    // of time, so the count is the same on every run: 22 of 26, and the bar
+    // is that (84%), with no slack for a loaded machine.
+    // 17 December 2026 (SW-7153): 20 of 26 (76.9%) after SW-6862 rewrote
+    // `visitsMember`'s arms (its `Inr later` arm now needs two facts, and the
+    // search spends its whole work budget before it tries the induction
+    // hypothesis, so that goal was a miss). SW-7155: the induction
+    // hypothesis's stage has a tenth of the budget reserved, and that goal is
+    // found again: 22 of 26, as before.
+    assert!(
+        total_hits * 100 >= total_n * 84,
+        "the hit rate fell below 84%: {total_hits}/{total_n}"
+    );
+}
+
 /// The benchmark of real goals (SW-989): AoC 2021 days 9 to 18, in the
 /// project (`Aoc.Common`, the 2021 days, and 2024 day 24, which day 12
-/// imports). Broad and all tiers; `STITCHWORT_AT_BENCH_ONLY` as above.
-/// Reported: how many are refused, read and closed, and how many are closed
-/// (or offered a step) by what their proof used; the time of each.
-#[test]
-fn search_at_on_real_2021_goals() {
+/// imports). Split by day group so no test comes near the nextest timeout.
+/// Broad and all tiers; `STITCHWORT_AT_BENCH_ONLY` as above. Reported: how
+/// many are refused, read and closed, and how many are closed (or offered a
+/// step) by what their proof used; the time of each.
+///
+/// The split tests each check that none of their goals is refused; the last
+/// to finish also checks the hit rate over all of them, from the summaries
+/// in [`real_goals_run_dir`].
+fn real_2021_goals_group(group: usize) {
     if matches!(tier(), Tier::Lane | Tier::Quick) {
         eprintln!("skipped: broad and all tiers only");
         return;
     }
+    check_goals_are_split();
     let cache = Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-at-aoc-cache");
     let files = Only {
         base: DiskFiles { root: aoc() },
@@ -710,9 +810,16 @@ fn search_at_on_real_2021_goals() {
         ],
     };
     let only = std::env::var("STITCHWORT_AT_BENCH_ONLY").ok();
-    let reals: Vec<&Real> = (REAL.iter())
+    let reals: Vec<&Real> = (real_goals(group).into_iter())
         .filter(|r| only.as_ref().is_none_or(|o| r.path.contains(o.as_str())))
         .collect();
+    if reals.is_empty() {
+        eprintln!(
+            "real 2021 goals ({}): no goal selected",
+            REAL_GROUPS[group].label
+        );
+        return;
+    }
     let (first, rest) = reals.split_at(1);
     let mut outcomes = vec![stitchwort_driver::driver::with_stack(STACK, || {
         run_real(first[0], &files, &cache)
@@ -734,7 +841,8 @@ fn search_at_on_real_2021_goals() {
     let mut times: Vec<f64> = outcomes.iter().map(|o| o.time.as_secs_f64()).collect();
     times.sort_by(f64::total_cmp);
     eprintln!(
-        "real 2021 goals: {n}; refused {}, closed by something {}; of {with_want} with a known closer, closed by it {}, offered it as a step {}; hit rate {hits}/{n} ({:.0}%); a goal {:.1} s median, {:.1} s max",
+        "real 2021 goals ({}): {n}; refused {}, closed by something {}; of {with_want} with a known closer, closed by it {}, offered it as a step {}; hit rate {hits}/{n} ({:.0}%); a goal {:.1} s median, {:.1} s max",
+        REAL_GROUPS[group].label,
         count(&|o| o.refused.is_some()),
         count(&|o| o.closed),
         count(&|o| o.wanted),
@@ -762,18 +870,24 @@ fn search_at_on_real_2021_goals() {
             o.refused.as_deref().unwrap_or(&o.first)
         );
     }
-    // 1 November 2026: none refused, 23 of 29 (SW-989); 27 of 29 (SW-993).
-    // 11 December 2026 (SW-2049): the search stops at a budget of work, not
-    // of time, so the count is the same on every run: 22 of 26, and the bar
-    // is that (84%), with no slack for a loaded machine.
-    // 17 December 2026 (SW-7153): 20 of 26 (76.9%) after SW-6862 rewrote
-    // `visitsMember`'s arms (its `Inr later` arm now needs two facts, and the
-    // search spends its whole work budget before it tries the induction
-    // hypothesis, so that goal was a miss). SW-7155: the induction
-    // hypothesis's stage has a tenth of the budget reserved, and that goal is
-    // found again: 22 of 26, as before.
     if only.is_none() {
         assert_eq!(count(&|o| o.refused.is_some()), 0, "a goal was refused");
-        assert!(hits * 100 >= n * 84, "the hit rate fell below 84%");
+        store_real_goals_summary(group, n, hits);
+        check_real_goals_hit_rate();
     }
+}
+
+#[test]
+fn search_at_on_real_2021_goals_days_09_to_12() {
+    real_2021_goals_group(DAYS_09_TO_12);
+}
+
+#[test]
+fn search_at_on_real_2021_goals_common_days_13_to_16() {
+    real_2021_goals_group(COMMON_DAYS_13_TO_16);
+}
+
+#[test]
+fn search_at_on_real_2021_goals_days_17_to_18() {
+    real_2021_goals_group(DAYS_17_TO_18);
 }
