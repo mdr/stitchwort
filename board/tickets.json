@@ -63804,7 +63804,7 @@
         "sev:major"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 00:15, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 00:15, Sonnet, est. 30 min.\n\nCause: formatter, not the lexer. A StrStart/StrMid piece ending in spaces before a ${ was treated as a blank line by shift_lines/piece_least, so it did not move with the block. Fixed in crates/fmt (Doc::TextBlock.hole); unit test added; fuzz case 7975 and package tests pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
