@@ -783,7 +783,7 @@ fn only_offer(name: &str, rung: &str, proof: &str) {
 /// A goal `byComputing` closes is answered with `byComputing` alone, where the full search
 /// lists `arithmetic`, `byDecision` and lemmas too.
 #[test]
-fn simplest_first_offers_only_rfl() {
+fn simplest_first_offers_only_by_computing() {
     only_offer("computes", "byComputing", "byComputing");
     let full = at(GOALS, line_of("computes"));
     assert!(full.tactics.len() > 1, "{full:#?}");
@@ -796,7 +796,7 @@ fn simplest_first_offers_a_hypothesis_that_is_the_goal() {
 
 /// A goal only `arithmetic` closes: not `algebra`, not `cases`, not lemmas.
 #[test]
-fn simplest_first_offers_only_omega() {
+fn simplest_first_offers_only_arithmetic() {
     only_offer("onlyOmega", "arithmetic", "arithmetic");
 }
 
