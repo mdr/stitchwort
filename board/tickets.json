@@ -63868,7 +63868,7 @@
     {
       "id": 7178,
       "title": "[Sonnet] Holder.ext fails silently: record Holder = { inner: Effect.Comp Effect.NoOp Effect.NoRes Nat } (examples/reject/effect-pass-record.sw) derives T.ext, whose proof fails with E-REFL 'byComputing can't prove this'; derive_ext drops it. Fix the ext derivation for such fields or exclude them in the plan, then route derive_ext through Elaborator::generated_failure like the other derivers (SW-1930 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
