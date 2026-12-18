@@ -8855,7 +8855,7 @@
     {
       "id": 2182,
       "title": "[DeepSeek] Run the ~30 restated AoC lemmas (SW-2159's list) through stitchwort search and search --at; record each miss and its cause",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -8864,9 +8864,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T1. Before SW-2167 deletes them. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true; the search fixes SW-2186 depends on it. Search has had fixes since (SW-4570, SW-4575, SW-4579), so rerun the miss list when scheduled.\n\nTriage (D3799, 2026-11-29): Run the ~30 restated AoC lemmas through search and search --at; record each miss. Size S. Evidence: no commit cites SW-2182; search fixed since (SW-4570/4575/4579)",
+      "body": "From docs/research/std-lemma-libraries.md, T1. Before SW-2167 deletes them. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true; the search fixes SW-2186 depends on it. Search has had fixes since (SW-4570, SW-4575, SW-4579), so rerun the miss list when scheduled.\n\nTriage (D3799, 2026-11-29): Run the ~30 restated AoC lemmas through search and search --at; record each miss. Size S. Evidence: no commit cites SW-2182; search fixed since (SW-4570/4575/4579)\n\nPrecheck 18 Dec 05:16: SW-2167 deleted the AoC copies; list from docs/reviews/SW-2159-aoc-lemmas-to-std.md §A, statements probed in scratch files. Started, DeepSeek, est. 30 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
