@@ -298,7 +298,9 @@ M, Sonnet.
   effectful callbacks, but misses `forEach` and `mapWithIndex`.
 - **`List.scanLeft`** (`:72`) says "Haskell's `scanLeft`"; Haskell's is
   `scanl`.
-- **`Text`'s natives aren't in its docs.** `Array`'s header says which
+- **`Text`'s natives aren't in its docs** (fixed, SW-7177: `Text/Basics.sw`'s
+  header now has a **Cost** paragraph; `Text/Slice.sw` already had one for the
+  O(1) reads). `Array`'s header says which
   operations are O(1) when run. `Text`'s docs never say that `trim`, `split`,
   `contains`, `length` and the rest are natives at run time, so a reader of
   `Text.length = text.toList.length` assumes O(n) list work.

@@ -1536,7 +1536,3 @@ theorem List.memIfSingleton ∀ (c: Bool) (x y: a): (y ∈ (if c then [x] else [
 
 theorem List.memIfSingletonExample ∀ (x: Nat): x ∈ (if True then [x] else []) :=
   (List.memIfSingleton True x x).backward (Both byComputing byComputing)
-
---| `arithmetic` bounds an `Ord.max` of numbers once [`Ord.maxNat`] has turned it
---| into the `Nat.max` it reads.
-theorem Ord.maxNatArithmeticExample ∀ (a b: Nat): Ord.max a b ≤ a + b := rewrite Ord.maxNat a b then arithmetic

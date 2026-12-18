@@ -135,6 +135,17 @@ theorem NonEmptyList.maximumToList ∀ [auto ord: Ord a] (xs: NonEmptyList a): L
 theorem NonEmptyList.minimumToList ∀ [auto ord: Ord a] (xs: NonEmptyList a): List.minimum xs.toList = Some xs.minimum :=
   byComputing
 
+--| The largest of a non-empty list of numbers, as a fold with `Nat.max`, which `arithmetic`
+--| reads (`NonEmptyList.maximum` folds with `Ord.max`, which it doesn't: see
+--| [`Ord.maxNat`] and [`List.maximumNat`]).
+theorem NonEmptyList.maximumNat ∀ (xs: NonEmptyList Nat): xs.maximum = List.foldLeft xs.tail xs.head Nat.max :=
+  List.foldLeftOrdMaxNat xs.tail xs.head
+
+--| The smallest of a non-empty list of numbers, as a fold with `Nat.min` (see
+--| [`NonEmptyList.maximumNat`]).
+theorem NonEmptyList.minimumNat ∀ (xs: NonEmptyList Nat): xs.minimum = List.foldLeft xs.tail xs.head Nat.min :=
+  List.foldLeftOrdMinNat xs.tail xs.head
+
 theorem NonEmptyList.maxByToList ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
     List.maxBy xs.toList f = Some (xs.maxBy f) :=
   byComputing

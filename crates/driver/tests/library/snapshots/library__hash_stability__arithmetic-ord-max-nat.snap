@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.maxBelowSum e11c5942c4996f16aad6e966bc525715caf0670f5c4232762d926dd88c174d20
+Main.pairMaximumBelowSum 0aeda180d360c6366c99da7bbe7540b1cab31324e6919668f7c4a0fc1b10b0fd

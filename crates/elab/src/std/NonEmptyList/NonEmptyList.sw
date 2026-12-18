@@ -110,10 +110,10 @@ def NonEmptyList.getOr (xs: NonEmptyList a) (index: Nat) (fallback: a): a := mat
   | Zero => xs.head
   | Succ i => List.getOr xs.tail i fallback
 
---| The largest element by the type's `Ord`: `Some xs.maximum` is `xs.toList.maximum` ([`NonEmptyList.maximumToList`]).
+--| The largest element by the type's `Ord`: `Some xs.maximum` is `xs.toList.maximum` ([`NonEmptyList.maximumToList`]). It folds with `Ord.max`, which `arithmetic` can't read; for numbers, [`NonEmptyList.maximumNat`] restates it with `Nat.max`.
 def NonEmptyList.maximum [auto ord: Ord a] (xs: NonEmptyList a): a := List.foldLeft xs.tail xs.head Ord.max
 
---| The smallest element by the type's `Ord`: `Some xs.minimum` is `xs.toList.minimum` ([`NonEmptyList.minimumToList`]).
+--| The smallest element by the type's `Ord`: `Some xs.minimum` is `xs.toList.minimum` ([`NonEmptyList.minimumToList`]). It folds with `Ord.min`, which `arithmetic` can't read; for numbers, [`NonEmptyList.minimumNat`] restates it with `Nat.min`.
 def NonEmptyList.minimum [auto ord: Ord a] (xs: NonEmptyList a): a := List.foldLeft xs.tail xs.head Ord.min
 
 --| The element with the largest key; on a tie the FIRST one wins, as for
