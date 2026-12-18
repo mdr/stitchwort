@@ -165,7 +165,7 @@ followed by `Map.Raw.fromListFast`, which is O(n) on ascending keys
   optional row-generic `…ToList` lemmas of stage 3 pin the `Ops` arm down
   in terms users understand.
 - *Precedent:* this is the first std definition outside `core/Effect.sw`
-  to branch on a row (§6, D????b). Design C already computes differently
+  to branch on a row (§6, D4107). Design C already computes differently
   at the empty row by design (`docs/core.md`, Rows); this uses it
   deliberately.
 - *Elaborator friction:* the `Ops` arm must pass its row explicitly,
@@ -266,14 +266,14 @@ the builders.
 
 ## 6. Decisions for Matt
 
-- **D????a: give `Map`'s and `Set`'s `map`, `mapWithKey`, `filter`,
+- **D4106: give `Map`'s and `Set`'s `map`, `mapWithKey`, `filter`,
   `filterMap`, `partition`, `foldLeft`, `foldRight`, `any`, `all`, `count`
   and `sumBy` effectful callbacks, with `List`'s promises (effects in
   ascending key order, the callback at most once per entry, `any`/`all`
   stopping once decided)?** [rec: yes] It is user-visible: these become the
   same as `List`'s, and `foldRight`'s effects run largest key first, as
   `List.foldRight`'s run last element first.
-- **D????b: build it by choosing the body by the row (option (c)): today's
+- **D4107: build it by choosing the body by the row (option (c)): today's
   tree walk for pure callbacks, a walk over `toList` for effectful ones,
   rather than redefining everything through `toList` (a) or proving the tree
   walks correct for every effect (b)?** [rec: (c)] It is the first std code
