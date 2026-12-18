@@ -28,7 +28,9 @@ impl Elaborator {
         let mut found = Vec::new();
         if !self.lints_on()
             || self.unit.loading_prelude
-            || files.iter().any(|f| !f.module.failed.is_empty())
+            || files
+                .iter()
+                .any(|f| !f.module.failed.is_empty() || !f.module.failed_imports.is_empty())
         {
             return found;
         }

@@ -42,7 +42,11 @@ impl Elaborator {
     /// them has been checked and their doc links resolved.
     pub(crate) fn unused_imports(&mut self, files: &[SourceUnit]) -> Vec<Diagnostic> {
         let mut found = Vec::new();
-        if !self.lints_on() || files.iter().any(|f| !f.module.failed.is_empty()) {
+        if !self.lints_on()
+            || files
+                .iter()
+                .any(|f| !f.module.failed.is_empty() || !f.module.failed_imports.is_empty())
+        {
             return found;
         }
         for (file, unit) in files.iter().enumerate() {

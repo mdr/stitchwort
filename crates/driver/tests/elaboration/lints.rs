@@ -1512,6 +1512,45 @@ fn import_shadow_warns_for_a_project_import_and_not_a_library_one() {
     );
 }
 
+/// A file whose only syntax error is an `import` that didn't parse gets no
+/// import lints, as a file with a failed declaration gets none (SW-7190).
+#[test]
+fn a_failed_import_turns_the_import_lints_off() {
+    let lint_codes = |errors: &[Diagnostic]| -> Vec<String> {
+        (errors.iter())
+            .filter(|d| d.code.starts_with("L-"))
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    let mut session = Session::eager();
+    let text = "import Std (Bool)\nimport Std (\n\ndef good: Nat := 1\n";
+    let errors = session
+        .load("failed-import.sw", text)
+        .err()
+        .expect("the failed import is a syntax error");
+    assert!(lint_codes(&errors).is_empty(), "{errors:#?}");
+
+    let mut session = Session::eager();
+    let files = vec![
+        (
+            "src/lib.sw".to_string(),
+            "namespace Lib\n\ndef helper (n: Nat): Nat := n + 1\n".to_string(),
+        ),
+        (
+            "src/use.sw".to_string(),
+            "namespace Use\n\nimport Lib (..)\nimport Std (\n\n\
+             def helper (n: Nat): Nat := n + 2\n\n\
+             def total: Nat := helper 1\n"
+                .to_string(),
+        ),
+    ];
+    let errors = session
+        .load_project_sources("failed-import-shadow", files, &Target::Everything)
+        .err()
+        .expect("the failed import is a syntax error");
+    assert!(lint_codes(&errors).is_empty(), "{errors:#?}");
+}
+
 /// `option-map` on an arm that is a block (`let`s, then `Some e` or an
 /// `Option`): the lambda keeps the block's lines, `Some` comes off the last
 /// one and the hint says `.map`; the fixed text parses and checks (SW-6846).
