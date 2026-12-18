@@ -19459,7 +19459,7 @@
     {
       "id": 3851,
       "title": "[DeepSeek] check --std prints only 'checked 1 standard library file' on success and hides its warnings (they show only when the file fails): show warnings on success (SW-3843 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -19467,10 +19467,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --std --warnings (crates/cli/src/main.rs:383, SW-3603) prints them on request; the default on success still hides them.\n\nTriage (D3799, 2026-11-29): check --std success hides warnings. Size S. Evidence: none\n\nStarted 18 Dec 07:53, DeepSeek, est. 20 min. Precheck: still true (a std copy with an if b then True else False def in Nat/Arith.sw prints only 'checked 1 standard library file'); SW-3042's lane hit it too.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --std --warnings (crates/cli/src/main.rs:383, SW-3603) prints them on request; the default on success still hides them.\n\nTriage (D3799, 2026-11-29): check --std success hides warnings. Size S. Evidence: none\n\nStarted 18 Dec 07:53, DeepSeek, est. 20 min. Precheck: still true (a std copy with an if b then True else False def in Nat/Arith.sw prints only 'checked 1 standard library file'); SW-3042's lane hit it too.\n\nModel result: DeepSeek, needed fixes (it stopped caching any library file with a diagnostic in every session, which would re-check files with pinned lints each run; orchestrator limited that to library_lints sessions, 2e6784c1bb), ~20 min (est. 20). check --std uses a linting session, prints the named files' warnings and the hint count on success; cache key gains library_lints. Tests check_std_prints_warnings_and_lint_hints_on_success, check_std_of_a_core_file_prints_its_warning.",
       "created": "2026-11-17",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "05f04e51e3",
+        "2e6784c1bb"
+      ]
     },
     {
       "id": 3852,
