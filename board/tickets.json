@@ -64925,7 +64925,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Held 18 Dec: don't re-record until SW-7236 (allocation regression) is fixed or accepted.",
+      "body": "Held 18 Dec: don't re-record until SW-7236 (allocation regression) is fixed or accepted.\n\nBaseline re-record unblocked once SW-7254 (def_call liveness, may move allocations) merges: steps are 40-57% better than recorded since SW-6505.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65014,7 +65014,7 @@
         "sev:major"
       ],
       "epic": "performance",
-      "body": "SW-7230 measured the cause (18 Dec): SW-6505's def_call allocates a Box<DefCall> plus a Vec of remaining arguments when any argument isn't quick. A scratch base that declines those calls: text-literal-walk allocations +31.6% → 0%, text-split-join peak heap 9.0 → 5.4 MB, others +11-15% → +3-6%, keeping most step savings (e.g. -55% → -36%). Started 19:02, Opus, est. 40 min.\n\n18 Dec in review: c52aa529f6. Frame::DefCallArg holds the pending call in the frame (no Box/Vec); Frame::DefCallLast holds no environment while the last argument is evaluated. Allocations and peak heap back to baseline on all five (text-split-join 9.0 → 5.4 MB), steps identical to SW-6505. counts_have_not_regressed passes; core it, soundness, hash/import_cost, timings, check_work pass. Fable review next.\n\nFable review (docs/reviews/SW-7236-kernel-review.md, 22dbbac428): merge; no blocking findings. Follow-ups SW-7253 (tests), SW-7254 (liveness + doc).\n\nModel result: Opus, worked, ~26 min (est. 40). Merged with SW-7230; verifier b169: 609 tests (soundness, examples, core it, hashes/import_cost/pins, natives, check_work, baseline counts_have_not_regressed, elab scan/undo) + clippy pass.",
+      "body": "SW-7230 measured the cause (18 Dec): SW-6505's def_call allocates a Box<DefCall> plus a Vec of remaining arguments when any argument isn't quick. A scratch base that declines those calls: text-literal-walk allocations +31.6% → 0%, text-split-join peak heap 9.0 → 5.4 MB, others +11-15% → +3-6%, keeping most step savings (e.g. -55% → -36%). Started 19:02, Opus, est. 40 min.\n\n18 Dec in review: c52aa529f6. Frame::DefCallArg holds the pending call in the frame (no Box/Vec); Frame::DefCallLast holds no environment while the last argument is evaluated. Allocations and peak heap back to baseline on all five (text-split-join 9.0 → 5.4 MB), steps identical to SW-6505. counts_have_not_regressed passes; core it, soundness, hash/import_cost, timings, check_work pass. Fable review next.\n\nFable review (docs/reviews/SW-7236-kernel-review.md, 22dbbac428): merge; no blocking findings. Follow-ups SW-7253 (tests), SW-7254 (liveness + doc).\n\nModel result: Opus, worked, ~26 min (est. 40). Merged with SW-7230; verifier b169: 609 tests (soundness, examples, core it, hashes/import_cost/pins, natives, check_work, baseline counts_have_not_regressed, elab scan/undo) + clippy pass.\n\nOvermind bench pair 18 Dec (954ade53ca vs 463550df69): all six red rows are SW-6505's merge itself (e.g. run-prints alloc 4,953,713 → 5,644,835; text-split-join peak 5.4 → 9.0 MB); SW-7236's figures restore exactly those parents' counts.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": [
