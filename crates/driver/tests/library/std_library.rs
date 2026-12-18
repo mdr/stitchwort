@@ -203,9 +203,23 @@ fn the_index_holds_exactly_the_names_an_eager_load_makes() {
     });
 }
 
+/// The message of the broken-library error that indexing `files` gives, if
+/// it does.
+fn refused_message(files: &[(&str, &str)]) -> Option<String> {
+    LibraryIndex::build(prelude(), files, STACK).err().map(|e| {
+        assert_eq!(e.code, "E-STD-BROKEN");
+        e.message
+    })
+}
+
 #[test]
 fn a_name_declared_twice_is_refused() {
-    let build = |files: &[(&str, &str)]| LibraryIndex::build(prelude(), files, STACK).err();
+    let build = |files: &[(&str, &str)]| {
+        LibraryIndex::build(prelude(), files, STACK).err().map(|e| {
+            assert_eq!(e.code, "E-DUPLICATE");
+            e.message
+        })
+    };
     // Library against library.
     let error = build(&[
         ("A.sw", "def Nat.libTwice (n: Nat): Nat := n + n\n"),
@@ -262,7 +276,7 @@ fn a_name_declared_twice_is_refused() {
 /// that happened to load that file (SW-1354).
 #[test]
 fn a_congruence_lemma_away_from_its_function_is_refused() {
-    let build = |files: &[(&str, &str)]| LibraryIndex::build(prelude(), files, STACK).err();
+    let build = |files: &[(&str, &str)]| refused_message(files);
     let map = "def Libo.map (x: Nat) (f: Nat → Nat): Nat := f x\n";
     let cong = |suffix: &str| {
         format!(
@@ -296,7 +310,7 @@ fn a_congruence_lemma_away_from_its_function_is_refused() {
 /// its file (SW-1362).
 #[test]
 fn an_instance_away_from_its_type_and_interface_is_refused() {
-    let build = |files: &[(&str, &str)]| LibraryIndex::build(prelude(), files, STACK).err();
+    let build = |files: &[(&str, &str)]| refused_message(files);
     let ty = "type Libo (a: Type) = | MkLibo (x: a)\n";
     let interface = "interface Tame (a: Type) = {\n  tame: a → Nat\n}\n";
     let plain = "instance Libo.instTame: Tame (Libo a) := { tame = _ => 0 }\n";
@@ -334,7 +348,7 @@ fn an_instance_away_from_its_type_and_interface_is_refused() {
 /// last: `ToList (Libo a) a` ends in a variable (SW-6152).
 #[test]
 fn an_instance_of_a_two_parameter_interface_is_placed_by_its_types() {
-    let build = |files: &[(&str, &str)]| LibraryIndex::build(prelude(), files, STACK).err();
+    let build = |files: &[(&str, &str)]| refused_message(files);
     let ty = "type Libo (a: Type) = | MkLibo (x: a)\n";
     let interface = "interface Tame2 (c: Type) (item: Type) = {\n  tame: c → item\n}\n";
     let instance = "instance Libo.instTame2: Tame2 (Libo a) a := { tame = l => l.x }\n";
@@ -1625,7 +1639,7 @@ fn a_rule_set_in_a_library_file_is_found_by_name() {
     ];
     let error = LibraryIndex::build(prelude(), &twice, STACK).err();
     assert!(
-        error.is_some_and(|e| e.contains("Std.libTwice")),
+        error.is_some_and(|e| e.code == "E-DUPLICATE" && e.message.contains("Std.libTwice")),
         "a set's name is taken"
     );
 }

@@ -195,7 +195,7 @@ fn an_index_that_does_not_build_cleanly_is_not_cached() {
         ("B.sw", "def Lib.twice: Nat := 1\n"),
     ];
     let error = cache.index(prelude(), &twice, STACK).err();
-    assert!(error.is_some_and(|e| e.contains("Std.Lib.twice")));
+    assert!(error.is_some_and(|e| e.code == "E-DUPLICATE" && e.message.contains("Std.Lib.twice")));
     assert!(!cache.entry(&cache.key(prelude(), &twice, STACK)).exists());
 
     let broken = [A, ("B.sw", "def Lib.broken (n: Nat): Nat := (n +\n")];

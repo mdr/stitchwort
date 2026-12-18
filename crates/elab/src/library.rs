@@ -195,14 +195,14 @@ pub fn core_files_named(target: &str) -> Vec<&'static str> {
 /// The namespace of the built-in equality's dot calls (`dot.rs`).
 const EQ_NAMESPACE: &str = "Std.Eq";
 
-static STANDARD: OnceLock<Result<Arc<LibraryIndex>, String>> = OnceLock::new();
+static STANDARD: OnceLock<Result<Arc<LibraryIndex>, IndexError>> = OnceLock::new();
 
 impl LibraryIndex {
     /// The index of the standard library, made the first time it's asked
     /// for: read from the index cache if [`use_index_cache`] named one and
     /// it has this library's, otherwise built (and then written there).
     /// `stack` bounds the parser's recursion.
-    pub fn standard(stack: usize) -> Result<Arc<LibraryIndex>, String> {
+    pub fn standard(stack: usize) -> Result<Arc<LibraryIndex>, IndexError> {
         STANDARD
             .get_or_init(|| {
                 let (core, files) = (crate::prelude(), crate::library_files());
@@ -217,7 +217,11 @@ impl LibraryIndex {
 
     /// The index of a core and library files given as text, for tests of
     /// the index and of the loader. Rejects a name declared twice.
-    pub fn build(core: &str, files: &[(&str, &str)], stack: usize) -> Result<LibraryIndex, String> {
+    pub fn build(
+        core: &str,
+        files: &[(&str, &str)],
+        stack: usize,
+    ) -> Result<LibraryIndex, IndexError> {
         let mut sorted: Vec<(&str, &str)> = files.to_vec();
         sorted.sort_by_key(|(path, _)| *path);
         let mut sources = SourceMap::new();
@@ -230,7 +234,7 @@ impl LibraryIndex {
                     for d in errors {
                         report.push_str(&format!("\n  {}: {}", d.code, d.message));
                     }
-                    report
+                    IndexError::broken(report)
                 })?;
                 (module, Vec::new())
             } else {
@@ -255,7 +259,7 @@ impl LibraryIndex {
         scratch.unit.loading_prelude = true;
         let mut owner: HashMap<String, usize> = HashMap::default();
         for f in 0..parsed.len() {
-            let names = file_names(&scratch, &parsed[f])?;
+            let names = file_names(&scratch, &parsed[f]).map_err(IndexError::broken)?;
             for name in &names {
                 if let Some(&first) = owner.get(&name.key) {
                     // This file's names aren't stored yet.
@@ -274,22 +278,19 @@ impl LibraryIndex {
                             None => format!("`std/{}`", file.path),
                         }
                     };
-                    return Err(coded_error(
-                        "E-DUPLICATE",
-                        &format!(
-                            "`{}` is declared twice in the standard library: at {} and at {}: \
-                             remove or rename one",
-                            name.key,
-                            place(first, first_span.map(|n| n.span)),
-                            place(f, Some(name.span)),
-                        ),
-                    ));
+                    return Err(IndexError::duplicate(format!(
+                        "`{}` is declared twice in the standard library: at {} and at {}: \
+                         remove or rename one",
+                        name.key,
+                        place(first, first_span.map(|n| n.span)),
+                        place(f, Some(name.span)),
+                    )));
                 }
                 owner.insert(name.key.clone(), f);
             }
             parsed[f].names = names;
         }
-        congruence_lemmas_beside(&parsed, &owner)?;
+        congruence_lemmas_beside(&parsed, &owner).map_err(IndexError::broken)?;
         let dots_by_short = dots_by_short(&parsed, &owner);
         let mut index = LibraryIndex {
             files: parsed,
@@ -310,7 +311,7 @@ impl LibraryIndex {
                 );
             }
         }
-        instances_beside(&index, &scratch)?;
+        instances_beside(&index, &scratch).map_err(IndexError::broken)?;
         let mut needs: Vec<Needs> = Vec::new();
         // The files that write a range, whose `Int` reading is in a file of
         // its own (`Int/Range.sw`), itself built on files with ranges.
@@ -2187,20 +2188,53 @@ impl Elaborator {
     }
 }
 
-/// An error of the library's index, as a rendered line the way the CLI
-/// prints a diagnostic: the index is built before there is a source map to
-/// render one against.
-pub fn coded_error(code: &str, message: &str) -> String {
-    format!("[{code}] Error: {message}")
+/// Why the library's index couldn't be built. It has no source map to
+/// render a diagnostic against (the index is built before one exists), so
+/// it carries the code and message, which [`IndexError::into_diagnostic`]
+/// turns into the diagnostic a session that can't start reports.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IndexError {
+    /// `E-DUPLICATE` for a name declared twice, `E-STD-BROKEN` for any
+    /// other fault in the library's source.
+    pub code: &'static str,
+    /// The message as the code's diagnostic says it, without the
+    /// "the standard library:" lead an `E-STD-BROKEN` one is given.
+    pub message: String,
 }
 
-/// The diagnostic a [`coded_error`] stands for, if `error` is one: the
-/// index's error type is a string (its cache stores it), so a session that
-/// fails to start on one turns it back into the diagnostic here.
-pub fn coded_error_diagnostic(error: &str) -> Option<Diagnostic> {
-    let message = error.strip_prefix("[E-DUPLICATE] Error: ")?;
-    Some(Diagnostic::error("E-DUPLICATE", message))
+impl IndexError {
+    fn duplicate(message: String) -> Self {
+        IndexError {
+            code: "E-DUPLICATE",
+            message,
+        }
+    }
+
+    fn broken(message: String) -> Self {
+        IndexError {
+            code: "E-STD-BROKEN",
+            message,
+        }
+    }
+
+    /// The error as a diagnostic.
+    pub fn into_diagnostic(self) -> Diagnostic {
+        match self.code {
+            "E-STD-BROKEN" => {
+                Diagnostic::error(self.code, format!("the standard library: {}", self.message))
+            }
+            code => Diagnostic::error(code, self.message),
+        }
+    }
 }
+
+impl std::fmt::Display for IndexError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for IndexError {}
 
 /// Two library files that need each other, which no load order satisfies: a
 /// fault in the library's source, as a cycle between a project's namespaces
