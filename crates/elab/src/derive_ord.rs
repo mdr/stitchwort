@@ -258,11 +258,12 @@ impl Elaborator {
             Ok(()) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
-                self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
+                let why = self.generated_failure("`Ord`", d, &"(source not kept)", &e)?;
                 self.forget_new_instances(&before);
                 for &r in &group {
-                    let why = self.derivation_bug("Ord", r, &e);
-                    self.tables.no_ord.insert(&self.session.owners, r, why);
+                    self.tables
+                        .no_ord
+                        .insert(&self.session.owners, r, why.clone());
                 }
             }
         }
@@ -304,10 +305,9 @@ impl Elaborator {
             Ok(()) => Ok(()),
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
-                self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
-                // A new type is a group of one, and its only instance is
-                // the definition that failed.
-                let why = self.derivation_bug("Ord", d, &e);
+                // Only `d` is refused: no other instance of the group is
+                // waiting on this definition.
+                let why = self.generated_failure("`Ord`", d, &"(source not kept)", &e)?;
                 self.tables.no_ord.insert(&self.session.owners, d, why);
                 Ok(())
             }
@@ -336,12 +336,9 @@ impl Elaborator {
             Ok(()) => Ok(()),
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
-                self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
-                // Only `d` is refused: it was waiting for its own `DecEq`,
-                // so the group's other `Ord` instances were declared
-                // already and don't mention `d`'s `%instOrd`; no
-                // instance of `d` is declared before this definition.
-                let why = self.derivation_bug("Ord", d, &e);
+                // Only `d` is refused: no other instance of the group is
+                // waiting on this definition.
+                let why = self.generated_failure("`Ord`", d, &"(source not kept)", &e)?;
                 self.tables.no_ord.insert(&self.session.owners, d, why);
                 Ok(())
             }

@@ -87,11 +87,11 @@ impl Elaborator {
                 Err(e) if crate::undo::fatal(&e) => return Err(e),
                 // Every lemma `update_lemmas_of` selects elaborates (checked
                 // over std and the examples, SW-6273): a failure is a bug in
-                // the statement or the proof. Release builds leave the lemma
-                // out rather than reject the user's type.
+                // the statement or the proof.
                 Err(e) => {
-                    debug_assert!(false, "update lemma `{key}` failed to elaborate: {e:?}");
-                    self.scope.remove(&key);
+                    let what = format!("the update lemma `{key}`");
+                    self.generated_failure(&what, d, &"(source not kept)", &e)?;
+                    self.scope.forget(&key);
                 }
             }
         }

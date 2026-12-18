@@ -862,14 +862,8 @@ impl Scope {
         self.entries.update(key, |(global, _)| f(global))
     }
 
-    /// Forgets `key`'s row (not the namespaces, members or followers it
-    /// added): a name declared and then withdrawn.
-    pub(crate) fn remove(&mut self, key: &str) -> bool {
-        self.entries.remove(key)
-    }
-
-    /// [`Scope::remove`], and `key` is no longer a member of its type or a
-    /// follower of its short name either.
+    /// Forgets `key`'s row, and `key` is no longer a member of its type or
+    /// a follower of its short name either.
     pub(crate) fn forget(&mut self, key: &str) {
         self.entries.remove(key);
         self.members.remove(key);

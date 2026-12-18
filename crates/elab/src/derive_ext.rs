@@ -81,6 +81,10 @@ impl Elaborator {
         self.clear_metas();
         match result {
             Err(e) if crate::undo::fatal(&e) => Err(e),
+            // Not yet an E-INTERNAL: the plan doesn't rule out every failure.
+            // `reject/effect-pass-record.sw` has a record whose field is an
+            // effect computation, and `byComputing` can't prove its `ext`
+            // (SW-1930). Dropped, with the trace.
             Err(e) => {
                 self.trace_derive_failure("`T.ext`", d, &(signature, equation), &e);
                 Ok(())
