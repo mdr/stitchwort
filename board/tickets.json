@@ -63909,7 +63909,7 @@
     {
       "id": 7180,
       "title": "[DeepSeek] crates/cli/tests/running/examples.rs: assert_no_compiler_names and writes_j are two hand-written word scanners; share one helper (SW-1940 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63917,7 +63917,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 18 Dec 02:18, DeepSeek, est. 15 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
