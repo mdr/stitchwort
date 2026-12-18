@@ -2528,6 +2528,79 @@ impl Elaborator {
         }
     }
 
+    /// Whether the declaration named `key` is a proof: declared with
+    /// `theorem`, or of a propositional type. Such a name proves something
+    /// rather than being a value or function to use (SW-7213).
+    pub(crate) fn is_proof_name(&self, key: &str) -> bool {
+        match self.scope.get(key) {
+            Some((Global::Def(id), _)) => {
+                let def = self.kernel.def(id);
+                def.theorem() || def.proof()
+            }
+            Some((Global::Pending(..), _)) => self
+                .library_index()
+                .is_some_and(|index| index.body_role(key) == Some(BodyRole::Theorem)),
+            _ => false,
+        }
+    }
+
+    /// Filters suggestion candidates by the kind of name wanted: a value
+    /// (`Some(false)`) drops proofs, a proof (`Some(true)`) prefers proofs
+    /// when any candidate is one, and an unknown kind (`None`) leaves the
+    /// candidates as they were (SW-7213).
+    pub(crate) fn filter_by_wanted<T>(
+        &self,
+        candidates: Vec<T>,
+        key: impl Fn(&T) -> String,
+        wanted: Option<bool>,
+    ) -> Vec<T> {
+        match wanted {
+            Some(false) => self.without_proofs(candidates, key),
+            Some(true) => self.prefer_proofs(candidates, key),
+            None => candidates,
+        }
+    }
+
+    fn select_by_wanted<T>(
+        candidates: Vec<T>,
+        is_proof: impl Fn(&T) -> bool,
+        wanted: Option<bool>,
+    ) -> Vec<T> {
+        match wanted {
+            Some(false) => candidates.into_iter().filter(|c| !is_proof(c)).collect(),
+            Some(true) => {
+                if candidates.iter().any(&is_proof) {
+                    candidates.into_iter().filter(|c| is_proof(c)).collect()
+                } else {
+                    candidates
+                }
+            }
+            None => candidates,
+        }
+    }
+
+    /// Drops every proof candidate from `candidates`: the suggestions for an
+    /// unknown name where a value or function is needed (SW-7213).
+    pub(crate) fn without_proofs<T>(
+        &self,
+        candidates: Vec<T>,
+        key: impl Fn(&T) -> String,
+    ) -> Vec<T> {
+        Self::select_by_wanted(candidates, |c| self.is_proof_name(&key(c)), Some(false))
+    }
+
+    /// Drops non-proof candidates from `candidates` when a proof candidate is
+    /// present: the suggestions for an unknown name in a proof body more
+    /// likely mean a lemma (SW-7213). With only non-proofs close, they are
+    /// kept.
+    pub(crate) fn prefer_proofs<T>(
+        &self,
+        candidates: Vec<T>,
+        key: impl Fn(&T) -> String,
+    ) -> Vec<T> {
+        Self::select_by_wanted(candidates, |c| self.is_proof_name(&key(c)), Some(true))
+    }
+
     /// `E-UNKNOWN-NAME` for `T.member` where the type (or namespace) `key`
     /// has no `member`, with near misses among its members as suggestions.
     /// (One that exists but needs an import never gets here: `resolve`
@@ -2763,7 +2836,7 @@ impl Elaborator {
         if d.code != "E-UNKNOWN-NAME" || name.text.contains('.') || !d.notes.is_empty() {
             return d;
         }
-        let Some(best) = self.nearest_visible_name(&name.text, locals) else {
+        let Some(best) = self.nearest_visible_name(&name.text, locals, call.proof) else {
             return d;
         };
         d.with_note(format!("did you mean `{best}`?"))
@@ -2772,21 +2845,32 @@ impl Elaborator {
     /// The nearest in-scope name `written` may be a misspelling of: a local
     /// in `locals`, or a short name this file can write (imports included),
     /// within the distance [`near_miss`] allows, the same rule as the field
-    /// suggestion. The closest, then alphabetically, when several. Only
-    /// called on the error path.
-    fn nearest_visible_name(&self, written: &str, locals: &[String]) -> Option<String> {
+    /// suggestion. The closest, then alphabetically, when several, and only
+    /// of the kind `wanted` asks for when it is known. Only called on the
+    /// error path.
+    fn nearest_visible_name(
+        &self,
+        written: &str,
+        locals: &[String],
+        wanted: Option<bool>,
+    ) -> Option<String> {
         let visible = reads::for_diagnostic(|| self.short_names_visible());
-        let mut near: Vec<(usize, &str)> = locals
+        let mut near: Vec<(usize, &str, bool)> = locals
             .iter()
-            .map(String::as_str)
-            .chain(visible.iter().map(|(name, ..)| name.as_str()))
-            .filter(|name| *name != written && !name.starts_with('%'))
-            .map(|name| (edit_distance(name, written), name))
-            .filter(|&(distance, _)| near_miss(distance, written))
+            .map(|name| (name.as_str(), false))
+            .chain(
+                visible
+                    .iter()
+                    .map(|(name, key, ..)| (name.as_str(), self.is_proof_name(key))),
+            )
+            .filter(|(name, _)| *name != written && !name.starts_with('%'))
+            .map(|(name, proof)| (edit_distance(name, written), name, proof))
+            .filter(|&(distance, ..)| near_miss(distance, written))
             .collect();
         near.sort_unstable();
-        near.dedup();
-        near.first().map(|&(_, name)| name.to_string())
+        near.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+        let near = Self::select_by_wanted(near, |(_, _, is_proof)| *is_proof, wanted);
+        near.first().map(|&(_, name, _)| name.to_string())
     }
 
     /// The meaning of `name`, which must name a declaration exactly: an
@@ -3205,7 +3289,7 @@ impl Elaborator {
             if !imported.is_empty() {
                 // The namespace is already here, so the name is what's wrong:
                 // suggest its near misses instead of the import it has.
-                let mut near: Vec<(usize, String)> = Vec::new();
+                let mut near: Vec<(usize, String, String)> = Vec::new();
                 for key in &imported {
                     let prefix = format!("{key}.");
                     for m in self.scope.keys().filter_map(|k| k.strip_prefix(&prefix)) {
@@ -3214,23 +3298,32 @@ impl Elaborator {
                         }
                         let distance = edit_distance(m, member);
                         if near_miss(distance, member) {
-                            near.push((distance, format!("{first}.{m}")));
+                            near.push((distance, format!("{first}.{m}"), format!("{key}.{m}")));
                         }
                     }
                 }
                 near.sort_unstable();
-                near.dedup();
-                let meant: Vec<String> = imported
+                near.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+                let near = self.filter_by_wanted(near, |(_, _, full)| full.clone(), proof);
+                let meant: Vec<(String, String)> = imported
                     .iter()
                     .flat_map(|key| {
                         meaning_suggestions(key, member, |full| self.scope.get(full).is_some())
+                            .into_iter()
+                            .map(move |m| (format!("{first}.{m}"), format!("{key}.{m}")))
                     })
-                    .map(|m| format!("`{first}.{m}`"))
                     .collect();
+                let meant = self.filter_by_wanted(meant, |(_, full)| full.clone(), proof);
                 let near: Vec<String> = if meant.is_empty() {
-                    near.iter().take(3).map(|(_, m)| format!("`{m}`")).collect()
+                    near.iter()
+                        .take(3)
+                        .map(|(_, shown, _)| format!("`{shown}`"))
+                        .collect()
                 } else {
                     meant
+                        .into_iter()
+                        .map(|(shown, _)| format!("`{shown}`"))
+                        .collect()
                 };
                 if !near.is_empty() {
                     d = d.with_note(format!("did you mean {}?", or_list(&near)));

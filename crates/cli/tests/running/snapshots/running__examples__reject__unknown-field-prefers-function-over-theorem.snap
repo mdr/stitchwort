@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Meter` has no field or function `scaleLw`
+    ╭─[ reject/unknown-field-prefers-function-over-theorem.sw:13:34 ]
+    │
+ 13 │ def reading (m: Meter): Nat := m.scaleLw
+    │                                  ───┬───  
+    │                                     ╰───── looked in `Meter`
+    │ 
+    │ Note 1: did you mean `scaleUp`?
+    │ 
+    │ Note 2: its fields are `v`
+────╯
