@@ -5061,7 +5061,7 @@ theorem Float.Theory.leDouble ∀ (x y: Float)
         (v + v)
         (Float.Theory.finiteUnitsBelow x.bits
           (J (m w => m < 9218868437227405312) (Float.Theory.finiteBits x fx) (Float.Theory.positiveMag x px)))
-        (c))
+        c)
     (c =>
       let sh: (v = Nat.pow 2 (Float.Theory.expOf y.bits) * Float.Theory.sigOf y.bits)
         ∧ (Float.Theory.sigOf y.bits < 9007199254740992) :=

@@ -224,7 +224,7 @@ def Array.foldRight (array: Array a) (initial: b) (f: a → b → {e} b): {e} b 
 def Array.reverse (array: Array a): Array a := { toList = List.reverse array.toList }
 
 --| Whether some element equals `x`.
-def Array.contains [auto eq: DecEq a] (array: Array a) (x: a): Bool := List.contains array.toList x
+def Array.contains [auto eq: DecEq a] (array: Array a) (x: a): Bool := x ∈ array.toList
 
 --| The first `count` elements (all of them if there are fewer).
 def Array.take (array: Array a) (count: Nat): Array a := { toList = List.take array.toList count }
