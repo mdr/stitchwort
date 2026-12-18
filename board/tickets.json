@@ -6658,7 +6658,7 @@
     {
       "id": 1974,
       "title": "[Sonnet] Error kinds stage 3: set the other kinds where errors are made; the ~40 deciding sites read them (includes a one-line read in kernel check.rs:372: review that line by line)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6668,9 +6668,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. After SW-1972. Absorbs elab-checking F5, elab-rest F21, tactics F8. 60 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 3 Size M. Evidence: Waits on SW-1972",
+      "body": "From docs/proposals/error-kinds.md. After SW-1972. Absorbs elab-checking F5, elab-rest F21, tactics F8. 60 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 3 Size M. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:03, Opus (touches a kernel read), est. 40 min. Also takes SW-1972's findings: Diagnostic::resource(limit,msg), a kind on every E-RESOURCE maker, delete ResourceError::is_size_message.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
