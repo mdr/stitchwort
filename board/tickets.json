@@ -63799,7 +63799,7 @@
     {
       "id": 7175,
       "title": "stitchwort-fmt fuzz::the_formatter_never_panics_and_is_idempotent fails on main (18 Dec 00:25): case 7975 (seed 0x9e3779b97f4a7c15), internal error: a \"\"\" text-block token with ${…} interpolations (and an emoji) changes between passes. Suspects from 17 Dec: SW-1481 (5857a0ffe3, lexer: ${…} in a string must close on its line), SW-1954 (7e52e6b7f7, how multi-line tokens are compared). Found by SW-3981's lane; the fuzz test is in no verifier filter",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63808,10 +63808,12 @@
         "sev:major"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 00:15, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 00:15, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked, ~7 min (est. 30). Not the suspects: the printer treated the spaces-only last line of a text-block piece before ${ as blank, so it wasn't shifted with the block and changed the common indentation. TextBlock pieces before a hole count that line. tools/fmt doesn't format ${…} text blocks (refuses), unchanged.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "2c041ac023"
+      ]
     }
   ]
 }
