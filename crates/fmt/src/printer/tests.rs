@@ -437,6 +437,17 @@ fn text_blocks_and_interpolations_stay_as_written() {
 }
 
 #[test]
+fn a_line_of_a_text_block_that_only_holds_the_start_of_a_hole_moves_with_the_rest() {
+    // The `  ` before `${x}` is the whole of that line's text in the piece
+    // before the hole (SW-7175): it is indentation, not a blank line, so
+    // it moves with the line and bounds how far the others can move.
+    let text = "def f: String :=\n \"\"\"\n   a\n  ${x}\n  \"\"\"\n";
+    let gate = gate(text).unwrap();
+    assert_eq!(gate.check, Ok(()));
+    assert_eq!(gate.text, "def f: String := \"\"\"\n  a\n ${x}\n \"\"\"\n");
+}
+
+#[test]
 fn an_arm_opens_a_comma_bracket_on_its_line() {
     // S21 with S31: the opener ends the arm's line.
     let a = long(40);
