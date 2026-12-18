@@ -128,6 +128,10 @@ fn a_test_that_copies_an_array_says_which_definition_did() {
         stderr.contains("`Shared.sharing` (50 copies, 50000 elements)"),
         "{stderr}"
     );
+    assert!(
+        stderr.contains("; by native `Array.set` (50 copies, 50000 elements)"),
+        "{stderr}"
+    );
 }
 
 /// A failing test whose code calls a definition that hides an

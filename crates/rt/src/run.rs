@@ -409,6 +409,7 @@ pub fn copy_note(executor: &impl Executor) -> Option<String> {
     crate::prims::array_copy_note(
         crate::prims::array_copies(),
         &crate::prims::array_copy_sites(),
+        &crate::prims::array_copy_natives(),
         |code| executor.code_name(code),
     )
 }

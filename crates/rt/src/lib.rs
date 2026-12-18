@@ -42,7 +42,8 @@ pub mod opt;
 pub mod pretty;
 mod prims;
 pub use prims::{
-    ArrayCopies, NO_SITE, array_copies, array_copy_note, array_copy_sites, reset_array_copies,
+    ArrayCopies, NO_SITE, array_copies, array_copy_natives, array_copy_note, array_copy_sites,
+    reset_array_copies,
 };
 pub mod profile;
 pub mod reuse;
