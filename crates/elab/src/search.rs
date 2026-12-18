@@ -102,6 +102,16 @@ pub struct RowHole {
     pub(crate) named: bool,
 }
 
+/// Why [`Elaborator::use_pattern`] made no pattern.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoPattern {
+    /// The use isn't applied to all the lemma's parameters, or the goal it
+    /// proved is a bare variable, which matches everything.
+    Unfit,
+    /// Evaluating the lemma's type ran out of work, depth or time.
+    OutOfBudget,
+}
+
 /// An elaborated pattern.
 #[derive(Clone)]
 pub struct Pattern {
@@ -2272,9 +2282,16 @@ impl Elaborator {
     /// A pattern from a use of theorem `lemma` in a proof: its type applied
     /// to `args` (terms under `depth` binders, each of which becomes a
     /// hole). That is the goal the use proved, with the proof's variables
-    /// as holes (draft 3's proof-use benchmark). `None` if it isn't applied
-    /// to all its parameters, or its conclusion is a variable.
-    pub fn use_pattern(&mut self, lemma: DefId, args: &[&Term], depth: usize) -> Option<Pattern> {
+    /// as holes (draft 3's proof-use benchmark). No pattern if it isn't
+    /// applied to all its parameters or its conclusion is a variable
+    /// ([`NoPattern::Unfit`]), or if making it ran out of budget
+    /// ([`NoPattern::OutOfBudget`]).
+    pub fn use_pattern(
+        &mut self,
+        lemma: DefId,
+        args: &[&Term],
+        depth: usize,
+    ) -> std::result::Result<Pattern, NoPattern> {
         self.clear_metas();
         let g = &self.unifier();
         let was = g.machine.glue.replace(self.gluing());
@@ -2378,7 +2395,11 @@ impl Elaborator {
             self.finish_pattern(ty, Some(Ty::Type), Some(written))
         })();
         g.machine.glue.set(was);
-        made.ok().flatten()
+        match made {
+            Ok(Some(pattern)) => std::result::Result::Ok(pattern),
+            Ok(None) => std::result::Result::Err(NoPattern::Unfit),
+            Err(_) => std::result::Result::Err(NoPattern::OutOfBudget),
+        }
     }
 
     /// A pattern of `value`, whose unknowns are all holes, each a different
