@@ -64241,7 +64241,7 @@
     {
       "id": 7197,
       "title": "[DeepSeek] docs/testing.md: the library test session doesn't load every std namespace (DecEq.refl, List.zipWithNextZip absent from search_match results), so a test expecting a std lemma depends on what's loaded; say so and how to load the namespace; and keep SW-2182-style probe runners/statements in docs/reviews beside their tables (SW-2186 findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64249,10 +64249,12 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 18 Dec 06:49, DeepSeek, est. 15 min.",
+      "body": "Started 18 Dec 06:49, DeepSeek, est. 15 min.\n\nModel result: DeepSeek, worked, ~10 min (est. 15). testing.md: search_match sessions start core-only and load only the files the probe uses; an import line alone loads nothing; load more by naming a declaration or load_all_libraries. workflow.md: measurement docs keep their inputs.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3f78188096"
+      ]
     },
     {
       "id": 7198,
@@ -64273,7 +64275,7 @@
     {
       "id": 7199,
       "title": "[DeepSeek] Std gaps (SW-7196): List.anyMember goes only List.Any → ∃, add the reverse; add a lemma that a list with a member isn't [] (and its ↔ form); docs per std style",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64281,7 +64283,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 18 Dec 07:00, DeepSeek, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
