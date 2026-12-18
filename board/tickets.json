@@ -65102,7 +65102,7 @@
     {
       "id": 7242,
       "title": "[Sonnet] Lane B (SW-7238 §6): rerun November's Std.Parse scratch variants (measured -63% expressions, -89% scan, never landed) on today's main, and add the plain twin programs (docs/reviews/SW-7238-probes) to bench/compare",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
