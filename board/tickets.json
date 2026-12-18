@@ -64235,7 +64235,7 @@
     {
       "id": 7197,
       "title": "[DeepSeek] docs/testing.md: the library test session doesn't load every std namespace (DecEq.refl, List.zipWithNextZip absent from search_match results), so a test expecting a std lemma depends on what's loaded; say so and how to load the namespace; and keep SW-2182-style probe runners/statements in docs/reviews beside their tables (SW-2186 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64243,7 +64243,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 18 Dec 06:49, DeepSeek, est. 15 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
