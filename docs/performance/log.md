@@ -48,7 +48,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ### SW-7230: the row eliminators at the pure row go straight to their reducts; a `List.map` pass costs 1.7 times hand recursion, not 2.7
 
-- **Status:** branch `lane/SW-7230`, waiting for a Fable review (kernel evaluator: `crates/core/src/row_shortcut.rs`, `value::row_shortcut`, four new pins).
+- **Status:** branch `lane/SW-7230`, Fable-reviewed (docs/reviews/SW-7230-kernel-review.md: merge after fixes, done; kernel evaluator: `crates/core/src/row_shortcut.rs`, `value::row_shortcut`, four new pins). The review's F1: `value::unfold_once` had taken the shortcut too, so one step of `bindDv Total Empty c k` skipped the `bindIn` call and the unifier's argument filling lost it (`E-UNSOLVED` on a std probe); it now runs the case tree, and the figures below are unchanged by that.
 - **Problem.** After SW-6505, the 400-element map probe (`check_work::a_pass_of_list_map_costs_about_what_hand_recursion_does`) still cost 47.4k steps against hand recursion's 17.7k, and the Float import program 22.16M against 21.06M. A pure `List.map` step unfolds `bindDv Total Empty c k`, whose case tree gives `bindIn Empty c k`, whose case tree gives `k c`, twice, and `doneD Total Empty v` → `doneIn Empty v` → `v` once: four case trees per element besides `map`'s own.
 - **Options measured** (steps, own release builds of the branch's base and the branch):
   - std only, `bindDv` and `doneD` matching on the row directly (one unfolding instead of two): probe 47.4k → 40.2k, a quarter of the gap; moves Effect.sw's hashes and std core's `Float.toInt` native pin. Dropped.

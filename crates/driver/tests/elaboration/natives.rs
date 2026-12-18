@@ -702,12 +702,9 @@ fn row_shortcuts_agree_with_the_case_trees() {
         &Term::Data(g.env.builtins().nat.unwrap(), vec![]),
     )
     .unwrap();
-    let ev = g.ev();
-    // `Nat.add 1`, a function to continue with.
-    let add_one = {
-        let add = eval(&ev, &[], &Term::Def(def(&ev, "Nat.add"))).unwrap();
-        apply(&ev, add, nat(1)).unwrap()
-    };
+    // A continuation not yet known, so its application is a neutral call
+    // and turning the natives off changes nothing but the shortcut.
+    let next = Value::var(5);
     let rows = [empty, ops, Value::var(2)];
     let divs = [total, may, Value::var(3)];
     // A computation that is a number only at the pure row; elsewhere one
@@ -728,7 +725,7 @@ fn row_shortcuts_agree_with_the_case_trees() {
                 nat_ty.clone(),
                 row.clone(),
                 comp(ri, 0),
-                add_one.clone(),
+                next.clone(),
             ],
         ));
         cases.push(("Effect.doneIn", vec![nat_ty.clone(), row.clone(), nat(4)]));
@@ -741,7 +738,7 @@ fn row_shortcuts_agree_with_the_case_trees() {
                     d.clone(),
                     row.clone(),
                     comp(ri, di),
-                    add_one.clone(),
+                    next.clone(),
                 ],
             ));
             cases.push((
@@ -750,20 +747,160 @@ fn row_shortcuts_agree_with_the_case_trees() {
             ));
         }
     }
-    for (name, args) in cases {
-        let id = def(&g.ev(), name);
-        let fast = call(&g.ev(), id, &args);
-        g.env.set_disable_natives(true);
-        let slow = call(&g.ev(), id, &args);
+    // Over-applied: a bind or done whose result is a function, applied to
+    // one more argument; and `bindIn` short of its arity, a neutral call.
+    let [empty, total] = [rows[0].clone(), divs[0].clone()];
+    cases.push((
+        "Effect.bindIn",
+        vec![
+            nat_ty.clone(),
+            nat_ty.clone(),
+            empty.clone(),
+            nat(1),
+            Value::var(6),
+            nat(3),
+        ],
+    ));
+    cases.push((
+        "Effect.doneD",
+        vec![
+            nat_ty.clone(),
+            total.clone(),
+            empty.clone(),
+            next.clone(),
+            nat(3),
+        ],
+    ));
+    cases.push((
+        "Effect.bindIn",
+        vec![nat_ty.clone(), nat_ty.clone(), empty.clone(), nat(1)],
+    ));
+    for (name, args) in &cases {
+        agree(g, name, args);
+    }
+    // The shortcut fires: at the pure row a bind costs fewer steps than its
+    // case trees (so the agreement above isn't met by never firing).
+    let id = def(&g.ev(), "Effect.bindDv");
+    let pure = vec![nat_ty.clone(), nat_ty, total, empty, nat(4), next];
+    let steps = |g: &mut Kernel, natives: bool| {
+        g.env.set_disable_natives(!natives);
+        let before = g.machine.budget.total_work();
+        call(&g.ev(), id, &pure);
         g.env.set_disable_natives(false);
-        let (fast_t, slow_t) = (
-            quote(&g.ev(), 5, &fast).unwrap(),
-            quote(&g.ev(), 5, &slow).unwrap(),
-        );
+        g.machine.budget.total_work() - before
+    };
+    let (fast, slow) = (steps(g, true), steps(g, false));
+    assert!(fast < slow, "shortcut {fast} steps, case trees {slow}");
+}
+
+/// `name` applied to `args` gives the same with the shortcut as with the
+/// case trees (natives off), with gluing off and on: forced and read back,
+/// and, gluing, read back folded before forcing.
+fn agree(g: &mut Kernel, name: &str, args: &[Value]) {
+    let id = def(&g.ev(), name);
+    for glue in [false, true] {
+        let was = g.machine.glue.replace(glue);
+        let run = |g: &mut Kernel, natives: bool| {
+            g.env.set_disable_natives(!natives);
+            let ev = g.ev();
+            let unforced = args
+                .iter()
+                .fold(eval(&ev, &[], &Term::Def(id)).unwrap(), |f, arg| {
+                    apply(&ev, f, arg.clone()).unwrap()
+                });
+            let folded = quote_folded(&ev, 7, &unforced).unwrap();
+            let forced = quote(&ev, 7, &force(&ev, unforced).unwrap()).unwrap();
+            g.env.set_disable_natives(false);
+            format!("{folded:?}\n{forced:?}")
+        };
+        let (fast, slow) = (run(g, true), run(g, false));
+        g.machine.glue.set(was);
         assert_eq!(
-            format!("{fast_t:?}"),
-            format!("{slow_t:?}"),
-            "{name}{args:?}: shortcut and case tree differ"
+            fast, slow,
+            "{name}{args:?}, glue {glue}: shortcut and case tree differ"
         );
     }
+}
+
+/// The prelude with `extra` after it, elaborated as the prelude (so it may
+/// name the effect library's internals), and the error codes it gave.
+fn prelude_with(extra: &str) -> (Elaborator, Vec<&'static str>) {
+    let source: &'static str = Box::leak(format!("{}\n{extra}", prelude()).into_boxed_str());
+    let mut sources = SourceMap::new();
+    let file = sources.add("<prelude>", source);
+    let module = parse_module(file, source).expect("parses");
+    let mut elab = Elaborator::new();
+    elab.set_loading_prelude(true);
+    let diagnostics = elab.elaborate_module(&module);
+    let errors = diagnostics
+        .into_iter()
+        .map(|d| d.code)
+        .filter(|c| c.starts_with("E-"))
+        .collect();
+    (elab, errors)
+}
+
+/// One step of unfolding (`unfold_once`) is the case tree's, not the
+/// pure-row shortcut's: `bindDv Total Empty c k` steps to the call `bindIn
+/// Empty c k`, so the unifier, meeting it against a `bindIn` call with an
+/// unknown argument, fills the unknown from it (SW-7230 review, F1:
+/// `E-UNSOLVED` for `probeLem`'s `a` while `unfold_once` took the shortcut).
+#[test]
+fn a_one_step_unfolding_of_a_pure_row_bind_meets_bind_in() {
+    let (_, errors) = prelude_with(
+        "theorem Effect.probeLem [a: Type] (p: Nat → Prop) (c: a)\n    \
+         (h: p (Effect.bindIn Effect.Effects.Empty c (x => 0))): p 0 := h\n\n\
+         theorem Effect.probeUse (p: Nat → Prop)\n    \
+         (h: p (Effect.bindDv Effect.Divergence.Total Effect.Effects.Empty (Nil: List Nat) (xs => 0))): p 0 :=\n  \
+         Effect.probeLem p _ h\n",
+    );
+    assert_eq!(errors, Vec::<&str>::new());
+}
+
+/// A row that is `Empty` only once a glued call is forced: the shortcut
+/// declines (it forces nothing) and the case tree forces it, with the same
+/// result either way.
+#[test]
+fn a_row_empty_only_after_forcing_agrees_with_the_case_trees() {
+    use stitchwort_core::registry::Builtin;
+    let (mut elab, errors) = prelude_with(
+        "def Effect.probeRow: (n: Nat) → Effect.Effects\n  \
+         | Zero => Effect.Effects.Empty\n  \
+         | Succ _ => Effect.Effects.Empty\n",
+    );
+    assert_eq!(errors, Vec::<&str>::new());
+    let g = &mut elab.kernel;
+    let r = g.env.registry();
+    let (d, c) = r.ctor(Builtin::DivTotal).unwrap();
+    let total = Value::Ctor(d, c, vec![].into());
+    let nat_ty = eval(
+        &g.ev(),
+        &[],
+        &Term::Data(g.env.builtins().nat.unwrap(), vec![]),
+    )
+    .unwrap();
+    let was = g.machine.glue.replace(true);
+    let ev = g.ev();
+    let row = apply(
+        &ev,
+        eval(&ev, &[], &Term::Def(def(&ev, "Effect.probeRow"))).unwrap(),
+        nat(0),
+    )
+    .unwrap();
+    assert!(matches!(row, Value::Call(..)), "a glued call: {row:?}");
+    let next = Value::var(5);
+    g.machine.glue.set(was);
+    agree(
+        g,
+        "Effect.bindDv",
+        &[
+            nat_ty.clone(),
+            nat_ty.clone(),
+            total.clone(),
+            row.clone(),
+            nat(4),
+            next,
+        ],
+    );
+    agree(g, "Effect.doneD", &[nat_ty, total, row, nat(4)]);
 }

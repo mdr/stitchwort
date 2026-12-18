@@ -5,7 +5,8 @@
 //! A native computes what one particular declaration computes. If the
 //! library changes that declaration's body and the native stays bound, the
 //! native's answers and the declaration's own equations disagree. For a
-//! native that conversion uses (the `Nat` natives, `+`'s rules) that is
+//! native that conversion uses (the `Nat` natives, `+`'s rules, the row
+//! eliminators' pure-row shortcut in `row_shortcut.rs`) that is
 //! unsound: conversion computes `Nat.sub 3 1` natively to the old answer
 //! while a proof by induction over the new body proves the new one, and
 //! together they prove `False`. The float natives fire only while a program
@@ -43,7 +44,8 @@ use crate::term::{DataId, DefId};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum User {
     /// The kernel's natives and reduction rules (`native.rs`, `float.rs`,
-    /// `nat_add.rs`): a stale one that conversion uses is unsound, and a
+    /// `nat_add.rs`) and the row eliminators' pure-row shortcut
+    /// (`row_shortcut.rs`): a stale one that conversion uses is unsound, and a
     /// stale float native makes runs disagree with checking.
     Kernel,
 }

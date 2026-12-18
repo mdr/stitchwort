@@ -1519,7 +1519,7 @@ pub fn unfold_once(g: &Ev, id: DefId, spine: Spine) -> Result<Value> {
         spine[..call].iter().cloned().collect()
     };
     let mut stack = Stack::default();
-    let start = unfold_now(g, &mut stack, id, spine, false)?;
+    let start = unfold_now(g, &mut stack, id, spine, false, false)?;
     let mut value = run_on(g, start, stack)?;
     for (d, i) in fields {
         value = match value {
@@ -2323,7 +2323,7 @@ fn force_call(
             }
             _ => {
                 push(g, stack, Frame::Unfolded(unfolding, id))?;
-                unfold_now(g, stack, id, spine, false)?
+                unfold_now(g, stack, id, spine, false, true)?
             }
         },
     })
@@ -3219,7 +3219,7 @@ fn resume(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<Contr
                 unreachable!("checked by is_unforced_native_call")
             };
             push(g, stack, Frame::UnfoldedNative(outer, id, inner))?;
-            unfold_now(g, stack, native, spine, false)?
+            unfold_now(g, stack, native, spine, false, true)?
         }
         Frame::UnfoldedNative(outer, id, inner) => {
             if needs_forcing(g, &value) {
@@ -4741,7 +4741,7 @@ fn read_on(
 /// tree if it has all its arguments (kept as the call instead while gluing,
 /// [`glues`]), or else it stays folded.
 fn unfold(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine) -> Result<Control> {
-    unfold_now(g, stack, id, spine, true)
+    unfold_now(g, stack, id, spine, true, true)
 }
 
 /// Whether definition `id`, about to run its case tree, is kept as a call
@@ -4755,8 +4755,18 @@ fn glues(g: &Ev, id: DefId) -> bool {
 }
 
 /// [`unfold`], gluing only if `glue`: a call being forced unfolds now.
+/// `shortcut` is false only for [`unfold_once`], whose one step must be the
+/// case tree's, not the pure-row shortcut's ([`row_shortcut`]), which can
+/// be two.
 #[inline(always)]
-fn unfold_now(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine, glue: bool) -> Result<Control> {
+fn unfold_now(
+    g: &Ev,
+    stack: &mut Stack,
+    id: DefId,
+    spine: Spine,
+    glue: bool,
+    shortcut: bool,
+) -> Result<Control> {
     if (g.def(id).opaque && hidden(g, id)) || frozen(g, id) {
         return Ok(Control::Return(Value::Neutral(Head::Def(id), spine)));
     }
@@ -4770,7 +4780,7 @@ fn unfold_now(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine, glue: bool) ->
     {
         return run_float(g, stack, id, spine, glue, 0);
     }
-    unfold_unless_float(g, stack, id, spine, glue)
+    unfold_unless_float(g, stack, id, spine, glue, shortcut)
 }
 
 /// [`unfold_now`] for a definition that isn't a float operation, or whose
@@ -4782,6 +4792,7 @@ fn unfold_unless_float(
     id: DefId,
     spine: Spine,
     glue: bool,
+    shortcut: bool,
 ) -> Result<Control> {
     if let Some(op) = g.env.builtins().native(id)
         && op.arity() == spine.len()
@@ -4791,7 +4802,7 @@ fn unfold_unless_float(
         }
         return from_native(g, stack, id, spine, 0);
     }
-    case_tree(g, id, spine, glue)
+    case_tree(g, id, spine, glue, shortcut)
 }
 
 /// Whether `value` is a native's call ([`lazy_native`]) with no kept
@@ -4913,7 +4924,8 @@ fn run_float(
     }
     match outcome? {
         Some(value) => Ok(Control::Return(value)),
-        None => unfold_unless_float(g, stack, id, spine, glue),
+        // A float definition is never a row eliminator: no shortcut to skip.
+        None => unfold_unless_float(g, stack, id, spine, glue, true),
     }
 }
 
@@ -4968,7 +4980,7 @@ fn run_native(g: &Ev, stack: &mut Stack, id: DefId, spine: Spine, asked: usize) 
         None => {}
     }
     // A native is never glued ([`glues`]), so this is the same as `glue` on.
-    case_tree(g, id, spine, false)
+    case_tree(g, id, spine, false, true)
 }
 
 thread_local! {
@@ -5118,9 +5130,10 @@ fn unforced_number_arg(g: &Ev, op: native::Native, spine: &Spine, from: usize) -
 
 /// [`unfold_now`] once natives and floats are ruled out: the case tree of
 /// definition `id`, if it has all its arguments (kept as the call instead
-/// while gluing, if `glue`), or else it stays folded.
+/// while gluing, if `glue`; at the pure row, its reduct if `shortcut`,
+/// [`row_shortcut`]), or else it stays folded.
 #[inline(always)]
-fn case_tree(g: &Ev, id: DefId, spine: Spine, glue: bool) -> Result<Control> {
+fn case_tree(g: &Ev, id: DefId, spine: Spine, glue: bool, shortcut: bool) -> Result<Control> {
     let def = g.def(id);
     if let Some(body) = &def.body
         && def.arity == spine.len()
@@ -5138,7 +5151,7 @@ fn case_tree(g: &Ev, id: DefId, spine: Spine, glue: bool) -> Result<Control> {
             if glue && g.machine.glue.get() && glues(g, id) {
                 return Ok(Control::Return(Value::Call(id, spine, Rc::default())));
             }
-            if let Some(control) = row_shortcut(g, id, &args)? {
+            if shortcut && let Some(control) = row_shortcut(g, id, &args)? {
                 return Ok(control);
             }
             let tree = Term::peel_lams_rc(body, def.arity);
