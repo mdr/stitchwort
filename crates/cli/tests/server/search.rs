@@ -847,8 +847,8 @@ fn a_closing_tactic_leads_and_unrelated_lemmas_follow() {
 }
 
 /// Lemmas stated about the goal's own types (`Nat`) come before ones in the
-/// namespace of another std type (`Float.Theory.atLeastOf`, whose statement
-/// is about `Nat` too), within a class (SW-7202).
+/// namespace of another std type (`Float.Theory.magUnitsLeReflect`, whose
+/// conclusion is about `Nat` too), within a class (SW-7202).
 #[test]
 fn lemmas_about_the_goals_types_come_before_other_types() {
     let dir = folder("at-own-types");
@@ -877,13 +877,9 @@ fn lemmas_about_the_goals_types_come_before_other_types() {
         out.find(needle)
             .unwrap_or_else(|| panic!("{needle}: {out}"))
     };
-    let float_closing = at("Std.Float.Theory.atLeastOf");
-    assert!(at("Nat.leqReads a b).backward") < float_closing, "{out}");
-    assert!(at("Nat.leqReads a b).forward") < float_closing, "{out}");
-    assert!(
-        at("Nat.leqTotal b a ?") < at("Std.Float.Theory.leOfLeqFalse"),
-        "{out}"
-    );
+    let float_applies = at("Std.Float.Theory.magUnitsLeReflect a b ?");
+    assert!(at("Nat.leOfEq a b ?") < float_applies, "{out}");
+    assert!(at("Nat.leqTotal b a ?") < float_applies, "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

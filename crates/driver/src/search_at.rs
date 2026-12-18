@@ -115,9 +115,9 @@ fn relatedness(name: &str, scope: &Scope) -> u8 {
 }
 
 /// Whether `name` is in the namespace of a std data type the goal doesn't
-/// mention (`Std.Float.Theory.atLeastOf` for a goal about `Nat`): 1 if so,
-/// else 0. Such a lemma may close the goal all the same (that one's
-/// statement is about `Nat`), but one about the goal's own types is the
+/// mention (`Std.Float.Theory.magUnitsLeReflect` for a goal about `Nat`): 1 if
+/// so, else 0. Such a lemma may apply to the goal all the same (that one's
+/// conclusion is about `Nat`), but one about the goal's own types is the
 /// likelier thing to want. `std_types` are the std data types' short names
 /// (`Float`); `goal_words` the identifiers the goal's text uses.
 fn about_other_types(
