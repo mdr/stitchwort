@@ -64583,7 +64583,7 @@
     {
       "id": 7214,
       "title": "[Opus] A whole readsThen step written as _ can't be solved and the errors don't say so (E-UNSOLVED without origin; all-_ runs 250M steps to E-REWRITE-RULE); Sonnet stuck finding where the step's metas are made (SW-1316 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
