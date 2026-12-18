@@ -1,5 +1,5 @@
 {
-  "next": 7176,
+  "next": 7177,
   "tickets": [
     {
       "id": 47,
@@ -63818,6 +63818,22 @@
       "commits": [
         "2c041ac023"
       ]
+    },
+    {
+      "id": 7176,
+      "title": "[DeepSeek] The std index's load error is still a String (stored in the index cache); SW-5112 parses it back with stitchwort_elab::coded_error_diagnostic. Make it a Diagnostic (or a small typed error) end to end, remove coded_error_diagnostic, update tests that .contains() the string (SW-5112 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
