@@ -1,5 +1,5 @@
 {
-  "next": 7223,
+  "next": 7224,
   "tickets": [
     {
       "id": 47,
@@ -14530,7 +14530,7 @@
     {
       "id": 3076,
       "title": "[DeepSeek] auto's 64-test-fact limit counts facts that give nothing, so whether an older fact is seen depends on later ones; count only facts that read; E-AUTO-STUCK could mention a reading that failed to check (SW-3059 review L3, L4)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -14538,10 +14538,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): auto 64-fact limit counts facts that read nothing Size S. Evidence: SW-3059 L3/L4\n\nStarted 18 Dec 14:06, DeepSeek, est. 25 min. L3 only (L4 optional note).",
+      "body": "Triage (D3799, 2026-11-29): auto 64-fact limit counts facts that read nothing Size S. Evidence: SW-3059 L3/L4\n\nStarted 18 Dec 14:06, DeepSeek, est. 25 min. L3 only (L4 optional note).\n\nModel result: DeepSeek, worked, ~20 min (est. 25). MAX_READS (64) counts only test facts whose reading gives a part; new MAX_VISITED_FACTS (1024) bounds all facts visited. Accept example auto-old-fact-after-many-leaves (older (x == y && z == w) = True behind 70 leaves; E-AUTO-STUCK before). L4 skipped (needs plumbing from the memoised parts to E-AUTO-STUCK); left on the ticket's title for later. Verifier: examples, hashes, elab, tools/fmt and whereabouts --no-cache: pass.",
       "created": "2026-11-13",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "5ec12173cc"
+      ]
     },
     {
       "id": 3077,
@@ -64748,6 +64750,22 @@
         "sev:minor"
       ],
       "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7223,
+      "title": "auto: E-AUTO-STUCK could note a hypothesis's reading that failed to check when the goal is what that reading would give (SW-3059 review L4; skipped by SW-3076: needs Read::Pending carried from the memoised hypothesis_parts to the report)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
