@@ -5793,7 +5793,7 @@
     {
       "id": 1904,
       "title": "[Sonnet] Split check.rs (7,228 lines), pure move: ctx, messages, apply, the match-equation transport",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -5802,9 +5802,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 4; F6). D2652: one file at a time, when no lane touches it. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/check.rs is now 11,514 lines (was 7,228), so the split matters more; D2652: one file at a time when no lane touches it.\n\nTriage (D3799, 2026-11-29): Pure move split; D2652 quiet window Size M. Evidence: check.rs is now 11.5k lines",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 4; F6). D2652: one file at a time, when no lane touches it. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/check.rs is now 11,514 lines (was 7,228), so the split matters more; D2652: one file at a time when no lane touches it.\n\nTriage (D3799, 2026-11-29): Pure move split; D2652 quiet window Size M. Evidence: check.rs is now 11.5k lines\n\nStarted 18 Dec 14:37, Sonnet, est. 40 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -5847,7 +5847,7 @@
     {
       "id": 1909,
       "title": "[Sonnet] Partial-test retry after helpers are admitted: repro first (low confidence)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5858,9 +5858,9 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 9; F7). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open (low confidence); no commit names it.\n\nTriage (D3799, 2026-11-29): Repro first Size S. Evidence: No commit names it; low confidence\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test repro/probes/SW-1909.sw` Saw: ✓ partial loop runs  ran; 1 test(s): 1 passed, 0 failed Expected: per ticket: a partial-test retry after helpers were admitted misbehaves Note: Low-confidence, no repro shape in the ticket.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test probes/SW-1909.sw` Saw: 3 tests (Partial function called by dot on lambda param of known list, inside match arm) all pass Expected: partial-test retry misbehaves (E-DUPLICATE / stale helpers) Note: Aimed at the review's recommended shape; the helper-lift retry shows no symptom; keep low or close",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 9; F7). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open (low confidence); no commit names it.\n\nTriage (D3799, 2026-11-29): Repro first Size S. Evidence: No commit names it; low confidence\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test repro/probes/SW-1909.sw` Saw: ✓ partial loop runs  ran; 1 test(s): 1 passed, 0 failed Expected: per ticket: a partial-test retry after helpers were admitted misbehaves Note: Low-confidence, no repro shape in the ticket.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test probes/SW-1909.sw` Saw: 3 tests (Partial function called by dot on lambda param of known list, inside match arm) all pass Expected: partial-test retry misbehaves (E-DUPLICATE / stale helpers) Note: Aimed at the review's recommended shape; the helper-lift retry shows no symptom; keep low or close\n\n18 Dec precheck (orchestrator): closed, not reproduced. Two repro passes (29 Nov) on the review's recommended shape found no symptom, and F7 gives no concrete shape; reopen with one.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -13668,7 +13668,7 @@
     {
       "id": 2920,
       "title": "[DeepSeek] Browser test DUMP helper: record didChange in the published log so post-edit publishes are told from the earlier burst (SW-2915)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13676,9 +13676,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): DUMP helper logs didChange. Size S. Evidence: audit 22 Nov: still open",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): DUMP helper logs didChange. Size S. Evidence: audit 22 Nov: still open\n\n18 Dec precheck (orchestrator): closed, moot. SW-2915 is done, and the test's DUMP already filters published entries and the log by time since the edit (browser.mjs ~3393, p.t > since), which tells post-edit publishes from the earlier burst.",
       "created": "2026-11-11",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -64703,7 +64703,7 @@
     {
       "id": 7220,
       "title": "[Opus] Every readsThen step written `_` runs 250M steps (~48 s) comparing the goal with readsThen's type before any `_` is looked at; stop before unfolding when the first argument is an unknown proof deciding ?p (unifier; SW-7214)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64712,7 +64712,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 14:37, Opus, est. 45 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
