@@ -1525,17 +1525,38 @@ impl Elaborator {
         // in a loop: down to its head, then each call's result type back up.
         let mut calls = Vec::new();
         let mut at = receiver;
-        let head = loop {
+        let mut namespace = loop {
             match at {
-                Receiver::Type(head) => break head,
+                Receiver::Type(head) => break self.data_namespace(head)?,
+                Receiver::List => break format!("{}.List", crate::scope::STD),
                 Receiver::Dot(inner, field, applied) => {
                     calls.push((*field, *applied));
                     at = inner;
                 }
-                Receiver::Field(..) | Receiver::Call(..) => return None,
+                // A library function `f x y`: its declaration's written
+                // result type, as for a method below. A definition of
+                // the module itself is `module.rs`'s to read.
+                Receiver::Call(name, applied) => {
+                    let Resolved::Found {
+                        global, rest, key, ..
+                    } = self.resolve(&name.text)
+                    else {
+                        return None;
+                    };
+                    if !rest.is_empty() || matches!(global, Global::Unchecked(_)) {
+                        return None;
+                    }
+                    let file = &index.files[index.owner(key)?];
+                    let decl = file.module().decls.iter().find(|d| {
+                        matches!(d, Decl::Signature { name, .. }
+                            if key == name.text || key.ends_with(&format!(".{}", name.text)))
+                    })?;
+                    let head = crate::module::signature_result_head(decl, *applied)?;
+                    break self.scope.without_noting(|| self.data_namespace(head))?;
+                }
+                Receiver::Field(..) => return None,
             }
         };
-        let mut namespace = self.data_namespace(head)?;
         for (field, applied) in calls.into_iter().rev() {
             let key = format!("{namespace}.{field}");
             let file = &index.files[index.owner(&key)?];
