@@ -666,7 +666,12 @@ fn close_rewrite(
 ) -> Result<Term> {
     let goal = goal.clone();
     let base = match body {
-        Some(body) => check(cx, body, &goal)?,
+        Some(body) => match check(cx, body, &goal) {
+            Err(e) if e.code == "E-TYPE-MISMATCH" || e.code == "E-REFL" => {
+                return Err(with_occurrence_notes(cx, e, &steps, &goal));
+            }
+            result => result?,
+        },
         None => {
             let rfl = Expr::Var(AstName {
                 text: "byComputing".into(),
@@ -676,10 +681,11 @@ fn close_rewrite(
             // would replace that rule's own reference.
             match crate::Elaborator::unnoted_in(cx, |cx| check(cx, &rfl, &goal)) {
                 Err(e) if e.code == "E-REFL" => {
-                    return Err(e.with_note(format!(
+                    let e = e.with_note(format!(
                         "this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `{}`",
                         cx.show(&goal)
-                    )));
+                    ));
+                    return Err(with_occurrence_notes(cx, e, &steps, &goal));
                 }
                 result => result?,
             }
@@ -695,6 +701,62 @@ fn close_rewrite(
         );
     }
     Ok(term)
+}
+
+/// `e`, a failure after a goal `rewrite`, with a note for each way the
+/// rewrite plausibly caused it (docs/proposals/rewrite-occurrence.md §6.4):
+/// a rule that replaced several occurrences, and a rule with unknowns that
+/// left another instance of its left side in the goal. The search of the
+/// new goal for leftovers runs only here, on the error path.
+fn with_occurrence_notes(cx: &Ctx, e: Diagnostic, steps: &[Step], goal: &Value) -> Diagnostic {
+    let mut e = e;
+    if let Some(step) = steps.iter().find(|s| s.occurrences >= 2) {
+        let lhs = cx.show(&step.sides.0);
+        let rule = match &step.rule_text {
+            Some(name) => format!("`rewrite {name}`"),
+            None => "the rule".into(),
+        };
+        e = e.with_note(format!(
+            "{rule} replaced {} occurrences of `{lhs}`; to rewrite only some of them, state \
+             the equation for that part and rewrite by it",
+            step.occurrences
+        ));
+    }
+    for step in steps.iter().filter(|s| s.open) {
+        let Ok(Some(left)) = leftover_instance(cx, &step.sides.0, goal) else {
+            continue;
+        };
+        let (fixed, again) = match &step.rule_text {
+            Some(name) => (
+                format!("`rewrite {name}`"),
+                format!(" (`rewrite {name}, {name}`)"),
+            ),
+            None => ("the rule".into(), String::new()),
+        };
+        return e.with_note(format!(
+            "{fixed} fixed its unknowns at its first match, `{}`; `{left}` is another instance \
+             it left: write the rule again for it{again}",
+            cx.show(&step.sides.0)
+        ));
+    }
+    e
+}
+
+/// The first subterm of `goal`, outside any binder, with the head and
+/// number of arguments of `lhs` (a rule's left side as matched) that isn't
+/// `lhs` itself, shown.
+fn leftover_instance(cx: &Ctx, lhs: &Value, goal: &Value) -> Result<Option<String>> {
+    let lhs_term = cx.quote_unfolded(lhs)?;
+    let Some(wanted) = key(&lhs_term, 0) else {
+        return Ok(None);
+    };
+    let goal_term = cx.quote_unfolded(goal)?;
+    for (t, under) in goal_term.subterms() {
+        if under == 0 && key(t, 0).as_ref() == Some(&wanted) && !same(t, &lhs_term) {
+            return Ok(Some(cx.show(&cx.eval(t)?)));
+        }
+    }
+    Ok(None)
 }
 
 /// Whether `rule`, which found nothing in the goal, is about the condition
@@ -840,6 +902,13 @@ struct Step {
     /// The rule's two sides as used, its unknowns solved: what
     /// `rewrite repeatedly` replaces in the goal as written.
     sides: Box<(Value, Value)>,
+    /// How many occurrences of the left side this step replaced, and
+    /// whether the rule had unknowns of its own that matching solved; for
+    /// the notes of a failure after the rewrite ([`leftover_notes`]).
+    occurrences: u64,
+    open: bool,
+    /// The rule as written after `rewrite` (`<- h`), when it is a name.
+    rule_text: Option<String>,
 }
 
 /// What the searches did, for [`report`].
@@ -2296,6 +2365,16 @@ fn replace_occurrences_carrying(
             goal: next,
             shown_goal,
             sides: Box::new((equation.lhs.clone(), equation.rhs.clone())),
+            occurrences: found.matched,
+            open,
+            rule_text: match &rule.proof {
+                Expr::Var(name) => Some(format!(
+                    "{}{}",
+                    if rule.reverse { "<- " } else { "" },
+                    name.text
+                )),
+                _ => None,
+            },
         }),
         stats: found,
     })
