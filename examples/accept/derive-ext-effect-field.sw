@@ -20,3 +20,35 @@ theorem nestedFieldsEqual ∀ (x y: Outer)
   h
 
 theorem holdersEqual ∀ (x y: Holder) (h: x.inner = y.inner): x = y := Holder.ext x y h
+
+-- An annotation whose type is a computation type checks its expression as
+-- written, not run (SW-7186): a variable, a field and a call; as an operand
+-- of `=` it is compared as a computation. An annotation with another type
+-- is unchanged.
+def annotatedVar (c: Effect.Comp Effect.NoOp Effect.NoRes Nat): Effect.Comp Effect.NoOp Effect.NoRes Nat :=
+  (c: Effect.Comp Effect.NoOp Effect.NoRes Nat)
+
+def annotatedField (x: Holder): Effect.Comp Effect.NoOp Effect.NoRes Nat :=
+  (x.inner: Effect.Comp Effect.NoOp Effect.NoRes Nat)
+
+def annotatedCall (x: Holder): Effect.Comp Effect.NoOp Effect.NoRes Nat :=
+  (Holder.inner x: Effect.Comp Effect.NoOp Effect.NoRes Nat)
+
+theorem annotatedVarEqual ∀ (c d: Effect.Comp Effect.NoOp Effect.NoRes Nat)
+    (h: (c: Effect.Comp Effect.NoOp Effect.NoRes Nat) = d):
+    c = d :=
+  h
+
+theorem annotatedFieldEqual ∀ (x y: Holder)
+    (h: (x.inner: Effect.Comp Effect.NoOp Effect.NoRes Nat) = y.inner):
+    Holder.inner x = Holder.inner y :=
+  h
+
+theorem annotatedFieldIsDone ∀ (x: Holder)
+    (h: (x.inner: Effect.Comp Effect.NoOp Effect.NoRes Nat) = Effect.Comp.Done 3):
+    Holder.inner x = Effect.Comp.Done 3 :=
+  h
+
+def annotatedNat (n: Nat): Nat := (n: Nat)
+
+theorem annotatedNatEqual ∀ (n: Nat) (h: (n: Nat) = 3): n = 3 := h
