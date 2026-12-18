@@ -69,13 +69,7 @@ impl Elaborator {
         // `x.f = y.f` states nothing about a computation: an operand of `=`
         // of computation type is run in place, so the hypothesis would be
         // about `Done (runPure x.f)`, not `x.f` (SW-7178).
-        let ctor = &self.kernel.data(d).ctors()[0];
-        if ctor
-            .fields
-            .iter()
-            .zip(&plan.fields[0][0])
-            .any(|((_, ty), kind)| *kind != crate::derive::Field::Proof && self.is_comp_head(ty))
-        {
+        if self.has_comp_field(d, &plan.fields[0][0])? {
             return Ok(());
         }
         // `T.%mk%P%k`, the proof fields' types, unless `==` made them.
@@ -102,19 +96,38 @@ impl Elaborator {
         }
     }
 
-    /// Whether the type `ty` is a computation type (`Comp`, `CompIn`,
-    /// `CompD`), as [`crate::effects::is_comp_type`] reads it.
-    fn is_comp_head(&self, ty: &stitchwort_core::Term) -> bool {
-        use stitchwort_core::{Term, registry::Builtin};
-        let registry = self.kernel.env.registry();
-        match ty.spine().0 {
-            Term::Data(d, _) => registry.is_data(Builtin::Comp, *d),
-            Term::Def(id) => {
-                Some(*id) == registry.def(Builtin::CompIn)
-                    || Some(*id) == registry.def(Builtin::CompD)
-            }
-            _ => false,
+    /// Whether a non-proof field of record `d` has a computation type
+    /// (`Comp`, `CompIn`, `CompD`), read as [`crate::effects::is_comp_type`]
+    /// reads an operand's type: after unfolding, so a type alias for a
+    /// computation counts (with the record's parameters as variables).
+    fn has_comp_field(&mut self, d: DataId, kinds: &[crate::derive::Field]) -> Result<bool> {
+        use stitchwort_core::value::eval;
+        use stitchwort_core::{Name, Term, Value};
+        let data = self.kernel.data(d);
+        let span = data.span();
+        let np = data.params().len();
+        let params: Vec<(Name, Term)> = data.params().to_vec();
+        let fields: Vec<Term> = data.ctors()[0]
+            .fields
+            .iter()
+            .map(|(_, t)| t.clone())
+            .collect();
+        let mut cx = crate::check::Ctx::new(self, span);
+        for (x, ty) in &params {
+            let ty = cx.eval(ty)?;
+            cx.bind_hidden(x.clone(), ty);
         }
+        for (k, ty) in fields.iter().enumerate() {
+            if kinds[k] == crate::derive::Field::Proof {
+                continue;
+            }
+            let env: Vec<Value> = (0..np + k).map(Value::var).collect();
+            let value = eval(&cx.g(), &env, ty)?;
+            if crate::effects::is_comp_type(&cx, &value)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Whether the module declares `T.ext` for the item being checked.
