@@ -1124,6 +1124,13 @@ enum Command {
         /// alone)
         #[arg(long)]
         project: Option<PathBuf>,
+        /// Instead of a query: for each theorem of NAMESPACE (in the file,
+        /// or the project's), the library's lemmas and the project's
+        /// outside it that already state it, so the theorem is a
+        /// restatement (docs/syntax.md, "Lemma search"). Exits with
+        /// status 0 whatever it finds
+        #[arg(long, value_name = "NAMESPACE")]
+        duplicates: Option<String>,
         /// Match the pattern against either side of conclusions stated as
         /// `=` or `Iff` (rewrite rules), conditional ones included
         #[arg(long)]
@@ -2300,6 +2307,7 @@ fn run(mut cli: Cli) -> ExitCode {
             query,
             file,
             project,
+            duplicates,
             rewrite,
             json,
             limit,
@@ -2318,6 +2326,25 @@ fn run(mut cli: Cli) -> ExitCode {
             cache,
         } => {
             let log = log.or_else(|| std::env::var_os("STITCHWORT_SEARCH_LOG").map(PathBuf::from));
+            if let Some(namespace) = duplicates {
+                if at.is_some() || (query.is_some() && file.is_some()) {
+                    eprintln!("error: --duplicates takes no query and no --at, only a file");
+                    return ExitCode::from(2);
+                }
+                // The first positional argument is the query's: here it is
+                // the file.
+                let file = file.or(query.map(PathBuf::from));
+                return search(
+                    "",
+                    file.as_deref(),
+                    project.as_deref(),
+                    &stitchwort_driver::search::Options::default(),
+                    json,
+                    None,
+                    &cache,
+                    Some(&namespace),
+                );
+            }
             if let Some(at) = at {
                 if query.is_some() || file.is_some() {
                     eprintln!(
@@ -2375,6 +2402,7 @@ fn run(mut cli: Cli) -> ExitCode {
                 json,
                 log.as_deref(),
                 &cache,
+                None,
             )
         }
         Command::Doc {
@@ -6274,6 +6302,7 @@ fn unchecked_summary(
 
 /// `search` (SW-915): loads the file, or the project (or neither), and the
 /// whole library, searches it and prints the report.
+#[allow(clippy::too_many_arguments)]
 fn search(
     query: &str,
     file: Option<&Path>,
@@ -6282,6 +6311,7 @@ fn search(
     json: bool,
     log: Option<&Path>,
     cache: &CacheArgs,
+    duplicates: Option<&str>,
 ) -> ExitCode {
     use stitchwort_driver::search::Scope;
     let mut strip = None;
@@ -6364,9 +6394,10 @@ fn search(
                     // query might name something it declares (the search
                     // cache note, 4.2): a lowercase name means the
                     // project's with it, a hole without.
-                    let words = stitchwort_driver::search::within_library(&options.within)
-                        .then(|| stitchwort_driver::search::query_words(query))
-                        .flatten();
+                    let words = (duplicates.is_none()
+                        && stitchwort_driver::search::within_library(&options.within))
+                    .then(|| stitchwort_driver::search::query_words(query))
+                    .flatten();
                     let (analysis, skip) = match words {
                         Some(words) => match session.scan_cached(&project.name, sources.clone()) {
                             Some(scan) => {
@@ -6399,7 +6430,12 @@ fn search(
                     } else {
                         // A namespace that doesn't check is reported, and
                         // its declarations that did are still searched.
-                        match session.load_analysis(&project.name, analysis, &Target::Everything) {
+                        // `--duplicates` needs the namespace and what it uses.
+                        let target = match duplicates {
+                            Some(ns) => Target::Subtrees(vec![ns.to_string()]),
+                            None => Target::Everything,
+                        };
+                        match session.load_analysis(&project.name, analysis, &target) {
                             Ok(_) => {
                                 std::mem::take(&mut session.warnings);
                             }
@@ -6421,6 +6457,9 @@ fn search(
     if let Err(diagnostics) = session.elab.load_all_libraries() {
         report(&session.sources, &diagnostics);
         return ExitCode::from(2);
+    }
+    if let Some(namespace) = duplicates {
+        return finish_duplicates(session, namespace, &scope, json, strip);
     }
     let found = session.search(query, options, &scope);
     if let Some(log) = log {
@@ -6458,6 +6497,73 @@ fn search(
             } else {
                 ExitCode::FAILURE
             }
+        }
+        Err(d) => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({"ok": false, "version": 1, "error": {"code": d.code, "message": d.message}})
+                );
+            }
+            report(&session.sources, &[d]);
+            ExitCode::from(2)
+        }
+    };
+    discard(session);
+    code
+}
+
+/// `search --duplicates NAMESPACE` (SW-2185): prints each theorem of the
+/// namespace that a lemma already states, with the lemmas, and the totals.
+/// Exits with status 0 whatever it finds, 2 if the namespace has no theorem.
+fn finish_duplicates(
+    mut session: Session,
+    namespace: &str,
+    scope: &stitchwort_driver::search::Scope,
+    json: bool,
+    strip: Option<String>,
+) -> ExitCode {
+    let code = match session.search_duplicates(namespace, scope) {
+        Ok(found) => {
+            if json {
+                println!("{}", with_ok(&found, true));
+            } else {
+                let shown = |file: &str| -> String {
+                    match &strip {
+                        Some(prefix) => file.strip_prefix(prefix.as_str()).unwrap_or(file),
+                        None => file,
+                    }
+                    .to_string()
+                };
+                for d in &found.duplicates {
+                    println!("{}  {}:{}", d.theorem, shown(&d.file), d.line);
+                    for l in &d.lemmas {
+                        println!(
+                            "  restates {} : {}  {}:{}",
+                            l.name,
+                            l.ty,
+                            shown(&l.file),
+                            l.line
+                        );
+                    }
+                }
+                println!(
+                    "{} of {} theorem{} in {namespace} restate{} an existing lemma (compared with {} lemmas)",
+                    found.duplicates.len(),
+                    found.theorems,
+                    if found.theorems == 1 { "" } else { "s" },
+                    if found.duplicates.len() == 1 { "s" } else { "" },
+                    found.lemmas
+                );
+                if found.out_of_budget > 0 {
+                    println!(
+                        "warning: {} comparison{} ran out of budget: a duplicate may be missed",
+                        found.out_of_budget,
+                        if found.out_of_budget == 1 { "" } else { "s" }
+                    );
+                }
+            }
+            ExitCode::SUCCESS
         }
         Err(d) => {
             if json {

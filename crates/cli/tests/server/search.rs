@@ -1020,3 +1020,36 @@ fn without_in_std_the_project_is_always_loaded() {
     let (_, _, err) = search(&dir, &["List.length (_ ++ _)"]);
     assert!(err.contains("doesn't check"), "{err}");
 }
+
+#[test]
+fn duplicates_lists_the_theorems_a_library_lemma_already_states() {
+    let dir = folder("duplicates");
+    std::fs::write(dir.join("stitchwort.yaml"), "# for the search tests\n").unwrap();
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(
+        dir.join("src/probe.sw"),
+        "namespace Probe\n\nimport Std (Nat)\n\n\
+         theorem myAddComm ∀ (a b: Nat): a + b = b + a := Nat.addComm a b\n\n\
+         theorem mySum ∀ (a b c: Nat): a + b + c + 7 = 7 + c + b + a := arithmetic\n",
+    )
+    .unwrap();
+    let (code, report) = json(&dir, &["--duplicates", "Probe"]);
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["theorems"], 2, "{report}");
+    let found = report["duplicates"].as_array().unwrap();
+    assert_eq!(found.len(), 1, "{report}");
+    assert_eq!(found[0]["theorem"], "Probe.myAddComm");
+    assert!(found[0]["line"].as_u64().unwrap() > 0);
+    let lemmas: Vec<&str> = (found[0]["lemmas"].as_array().unwrap().iter())
+        .map(|l| l["name"].as_str().unwrap())
+        .collect();
+    assert!(lemmas.contains(&"Std.Nat.addComm"), "{lemmas:?}");
+    // The text output names the theorem and the lemma, and exits 0.
+    let (code, out, err) = search(&dir, &["--duplicates", "Probe"]);
+    assert_eq!(code, 0, "{out}\n{err}");
+    assert!(out.contains("Probe.myAddComm"), "{out}");
+    assert!(out.contains("restates Std.Nat.addComm"), "{out}");
+    assert!(!out.contains("mySum"), "{out}");
+    assert!(out.contains("1 of 2 theorems in Probe restates"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

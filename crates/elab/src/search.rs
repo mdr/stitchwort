@@ -2236,6 +2236,39 @@ impl Elaborator {
         made.ok().flatten()
     }
 
+    /// A pattern of theorem `id`'s whole statement, for `search
+    /// --duplicates`: its leading implicit parameters are holes, and the
+    /// rest (explicit parameters, premises, conclusion) stays as written, to
+    /// be matched against a candidate's whole type ([`Place::Whole`], or
+    /// the conclusion when it has no explicit parameter) and nothing
+    /// inside one ([`Pattern::whole_only`]). `None` for a statement that is
+    /// a variable.
+    pub fn statement_pattern(&mut self, id: DefId) -> Option<Pattern> {
+        self.clear_metas();
+        let g = &self.unifier();
+        let was = g.machine.glue.replace(self.gluing());
+        let made = (|| -> Res<Option<Pattern>> {
+            let _op = g.machine.budget.attempt(ATTEMPT);
+            let def = g.def(id);
+            let mut env: Vec<Value> = Vec::new();
+            let mut t = def.ty().strip_loc();
+            while let Term::Pi(_, Icit::Implicit, dom, cod, _) = t {
+                let m = self.metas().new_meta(def.span());
+                self.metas().set_meta_type(m, eval(g, &env, dom)?, 0);
+                env.push(eval(g, &[], &Term::Meta(m))?);
+                t = cod.strip_loc();
+            }
+            let value = eval(g, &env, t)?;
+            let pattern = self.finish_pattern(value, Some(Ty::Type), Some(constants(t)))?;
+            Ok(pattern.map(|mut p| {
+                p.whole_only = true;
+                p
+            }))
+        })();
+        g.machine.glue.set(was);
+        made.ok().flatten()
+    }
+
     /// A pattern from a use of theorem `lemma` in a proof: its type applied
     /// to `args` (terms under `depth` binders, each of which becomes a
     /// hole). That is the goal the use proved, with the proof's variables

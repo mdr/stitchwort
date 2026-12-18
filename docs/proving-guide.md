@@ -1676,6 +1676,13 @@ search explain: Std.Nat.leTrans: looked up candidates[108], plans built: 2
 search explain: Std.Nat.leTrans: plan `Std.Nat.leTrans a b (Succ b) h arithmetic` check closed the goal (afterObligations)
 ```
 
+Before proving a batch of lemmas, or when tidying a namespace,
+`stitchwort search --duplicates NAMESPACE` lists the theorems an existing
+lemma (std's, or another project namespace's) already states, whole
+statement for whole statement, so the theorem can be dropped or defined as
+that lemma ([syntax.md](syntax.md), "Lemma search"). It is one cheap search
+per theorem and exits 0 either way.
+
 Paste a goal as it is printed (its lowercase variables become named holes).
 Read `relation` first: an `instance` result's statement fits the pattern as
 it stands; a `generalisation` or `commonInstance` one only fits once your
