@@ -31167,7 +31167,7 @@
     {
       "id": 5229,
       "title": "L-NAMED-ARGUMENTS fires on symmetric operations whose arguments have no roles (Nat.xor 29 7, likewise and/or, gcd, max/min?): skip callees marked commutative or with interchangeable parameters, and since tests take no attributes, there's no way to allow it per test",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31175,7 +31175,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-5225 sweep, 30 Nov 2026: --fix turned Nat.xor 29 7 into Nat.xor (m := 29) (n := 7); reverted by hand, leaving 5 hints in 2024 Day 17 Tests. Changing what the lint flags is Matt's (D-question when ready). Options: an attribute on the callee (@[symmetric]) or a rule for parameters of the same type named m/n or a/b.\n\n17 Dec: D4099→ no: D4098 asks the skip rule (rec: same-type single-letter parameter pairs).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nD4098 answered 18 Dec 18:29 (Matt, decisions page): accept the recommendation, (b): L-NAMED-ARGUMENTS skips a callee whose two parameters have the same type and single-letter names (m n, a b, x y); no new syntax. Lane next when a build slot frees: Sonnet, ~30 min.\n\nStarted 18 Dec 18:37, Sonnet, est. 30 min (D4098 (b)).",
+      "body": "From the SW-5225 sweep, 30 Nov 2026: --fix turned Nat.xor 29 7 into Nat.xor (m := 29) (n := 7); reverted by hand, leaving 5 hints in 2024 Day 17 Tests. Changing what the lint flags is Matt's (D-question when ready). Options: an attribute on the callee (@[symmetric]) or a rule for parameters of the same type named m/n or a/b.\n\n17 Dec: D4099→ no: D4098 asks the skip rule (rec: same-type single-letter parameter pairs).\n\n17 Dec hint triage: still applies on main 414475dde; see scratchpad hint-triage/triage.md (copied into docs/reviews/hint-triage-2026-12-17.md).\n\nD4098 answered 18 Dec 18:29 (Matt, decisions page): accept the recommendation, (b): L-NAMED-ARGUMENTS skips a callee whose two parameters have the same type and single-letter names (m n, a b, x y); no new syntax. Lane next when a build slot frees: Sonnet, ~30 min.\n\nStarted 18 Dec 18:37, Sonnet, est. 30 min (D4098 (b)).\n\nDone 18 Dec: rule in lint.rs named_arguments; test named_arguments_stays_quiet_on_interchangeable_parameters (failed before, 4 hints); no @[allow] existed; Day17 Examples.sw keeps its named forms (still valid).",
       "created": "2026-11-30",
       "updated": "2026-12-18",
       "commits": []
