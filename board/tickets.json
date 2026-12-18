@@ -64378,7 +64378,7 @@
     {
       "id": 7204,
       "title": "[Sonnet] search: a lemma with a lambda argument (Mono (x => x + k)) doesn't unify with goal a + 2 ≤ b + 2 (goal shows 2 + _ against _ + _): + and beta in the matcher (SW-7203 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64386,7 +64386,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 18 Dec 08:36, Sonnet, est. 35 min. If the cause is in the core unifier (crates/elab/src/unify), stop and report: that's Opus's (D2506).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
