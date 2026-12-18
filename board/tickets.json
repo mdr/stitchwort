@@ -1,5 +1,5 @@
 {
-  "next": 7266,
+  "next": 7267,
   "tickets": [
     {
       "id": 47,
@@ -65522,6 +65522,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7266,
+      "title": "Bench red (Overmind cycle b9a71eca0): peak heap run-machine-aoc-2021-15-part1 +14.8% (8.3 → 9.5 MB), run-machine-aoc-2024-09 +13.2% (18.3 → 20.7 MB); last green 19485ac10. Range holds SW-7254, SW-7257, SW-7245. Find the commit by measurement, then fix (if SW-7257's bind-into-branches closure, see SW-7260) or explain",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
