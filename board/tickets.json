@@ -64767,7 +64767,7 @@
     {
       "id": 7223,
       "title": "auto: E-AUTO-STUCK could note a hypothesis's reading that failed to check when the goal is what that reading would give (SW-3059 review L4; skipped by SW-3076: needs Read::Pending carried from the memoised hypothesis_parts to the report)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64775,7 +64775,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 18 Dec 16:19, Sonnet, est. 40 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
