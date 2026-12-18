@@ -69,6 +69,7 @@ use stitchwort_driver::audit::{Check, Options, Severity, Status, TheoremAudit};
 use stitchwort_driver::counterexample::Verdict;
 use stitchwort_driver::driver::{Session, Tier, test_threads, tier, tier_sample_by};
 use stitchwort_driver::project::{DiskFiles, Target, project_sources};
+use stitchwort_driver::search_at::CLOSERS as SEARCH_CLOSERS;
 use stitchwort_elab::counterexample::Budget;
 use stitchwort_syntax::SourceMap;
 
@@ -496,13 +497,10 @@ impl Mutation {
     }
 }
 
-const CLOSERS: &[&str] = &[
-    "byComputing",
-    "arithmetic",
-    "cases",
-    "algebra",
-    "Std.byDecision",
-];
+/// The closers `search --at` tries, in its order; `Std.byDecision` is
+/// written in full there, which a mutated file needs since it need not
+/// import it.
+const CLOSERS: &[&str] = SEARCH_CLOSERS;
 
 /// Relations and connectives, and what each may become.
 const OPERATORS: &[(&str, &[&str])] = &[
