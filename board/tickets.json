@@ -6050,7 +6050,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 6). F6, F18. D2721 [rec: yes]. 60-90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): One failure path for generated declarations Size M. Evidence: No commit names it\n\nStarted 18 Dec 01:17, Sonnet, est. 35 min. D2721 taken as the orchestrator's call (internal fix; 7 Nov 'accept these' group); stop if any accepted program would be refused.",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 6). F6, F18. D2721 [rec: yes]. 60-90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): One failure path for generated declarations Size M. Evidence: No commit names it\n\nStarted 18 Dec 01:17, Sonnet, est. 35 min. D2721 taken as the orchestrator's call (internal fix; 7 Nov 'accept these' group); stop if any accepted program would be refused.\n\nMerged 01:45 unpushed; verifier b81 failed: accept/new-type-in-group.sw now E-INTERNAL (Show for Wrap2, in a group with Rose: E-INSTANCE-NONE). Sent back to the lane to fix forward; push held.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
