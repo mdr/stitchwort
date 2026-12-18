@@ -250,7 +250,13 @@ class Page {
   setSource(text) {
     return this.ev(`(() => { ${Page.#blank} window.editor.setText(${JSON.stringify(text)}); })()`);
   }
-  pick(id) {
+  async pick(id) {
+    // The page awaits its editor bundle before it attaches the picker and
+    // loads the first entry, so a pick before the first check can be
+    // overtaken by that load. A project whose archive is still held back
+    // shows its own file early, with this hint; picking then overtakes it.
+    await this.until(`!!window.editor && (!document.getElementById("status").classList.contains("loading") ||
+      document.getElementById("status").textContent.includes("hovers and errors follow"))`, 120000, "the page to be ready");
     return this.ev(`(() => { ${Page.#blank} const p = document.getElementById("example"); p.value = ${JSON.stringify(id)};
       p.dispatchEvent(new Event("change")); })()`);
   }
@@ -1616,7 +1622,6 @@ test("the JavaScript tab", async (page) => {
 
 test("the JavaScript tab shows the declarations and the module in full, and scrolls", async (page) => {
   await page.open();
-  await page.untilChecked();
   await page.pick("ex-js");
   await page.untilChecked();
   await page.tab("js");
@@ -1641,7 +1646,6 @@ test("the JavaScript tab shows the declarations and the module in full, and scro
 
 test("Run, with scripted input", async (page) => {
   await page.open();
-  await page.untilChecked();
   await page.pick("ex-main");
   await page.untilChecked();
   const result = await page.run();
