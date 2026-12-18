@@ -64350,7 +64350,7 @@
     {
       "id": 7203,
       "title": "[Sonnet] search --at: misses lemmas that apply only after unfolding the goal's definition; slow re-checks (SW-952 parts 2 and 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64358,7 +64358,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 18 Dec 07:39, Sonnet, est. 35 min: part 2 (unfolding) first, part 3 (slow re-checks) only if measured and in time.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
