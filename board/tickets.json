@@ -1,5 +1,5 @@
 {
-  "next": 7235,
+  "next": 7236,
   "tickets": [
     {
       "id": 47,
@@ -64968,6 +64968,22 @@
       ],
       "epic": "performance",
       "body": "Started 18 Dec 17:36, Sonnet, est. 35 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7235,
+      "title": "unify::solve::rename_in clones Value vectors on auto's path: after SW-7234 it is the top cost for long ∨ goals (sample at 400 atoms: Value clone/drop under rename_in, solving Decidable.or's {p} {q}); profile and avoid the clones (may largely go with SW-7233's shared DataArgs: measure after it)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
