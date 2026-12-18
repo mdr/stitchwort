@@ -1,5 +1,5 @@
 {
-  "next": 7263,
+  "next": 7264,
   "tickets": [
     {
       "id": 47,
@@ -65464,6 +65464,22 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7263,
+      "title": "Coverage gap: no routine check runs stitchwort-rt::it machine::examples_agree or lower::every_example_lowers (the whole-example agreement tests for optimiser/lowering changes): not in lanes (heavy), not in my verifier (budget), not in Overmind's rolling quick tier. Decide where they belong (e.g. Overmind's rolling cycle when crates/rt changed) and measure their cost there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
