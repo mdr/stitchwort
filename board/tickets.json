@@ -7038,7 +7038,7 @@
     {
       "id": 2005,
       "title": "[Sonnet] Std lane E: missing family members across List/Array/Map/Set/Text",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -7047,7 +7047,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 60 min.\n\nAudit note (22 Nov): 22 Nov: a stub for missing family members; no commit cites it. Needs a fresh survey before a lane.\n\nTriage (D3799, 2026-11-29): needs a fresh survey of missing family members before a lane Size M. Evidence: stub; no commit cites it\n\nStarted 18 Dec 09:24, Sonnet, est. 40 min. Survey: still missing Array.filter/find/foldRight/reverse/contains/take/drop/append, Text.reverse/map/filter/trimStart/trimEnd/replace; Set.find, Result.isErr, Char.isAsciiDigit, Array.sum exist; Result.getOr left to SW-2188's rename.",
+      "body": "From docs/reviews/code-review-std.md. 60 min.\n\nAudit note (22 Nov): 22 Nov: a stub for missing family members; no commit cites it. Needs a fresh survey before a lane.\n\nTriage (D3799, 2026-11-29): needs a fresh survey of missing family members before a lane Size M. Evidence: stub; no commit cites it\n\nStarted 18 Dec 09:24, Sonnet, est. 40 min. Survey: still missing Array.filter/find/foldRight/reverse/contains/take/drop/append, Text.reverse/map/filter/trimStart/trimEnd/replace; Set.find, Result.isErr, Char.isAsciiDigit, Array.sum exist; Result.getOr left to SW-2188's rename.\n\n18 Dec: added 8 Array and 6 Text functions plus 3 Array lemmas; prelude snapshot +17 lines; guide updated. Skipped none (no existing names). Pre-existing guide failure: 08-abilities.md:208 snippet differs from abilities.sw#fail (SW-2002 left a test out of the md).",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
