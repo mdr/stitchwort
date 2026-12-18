@@ -2164,7 +2164,13 @@ fn unknown_member_worded(
                 scope::near_miss(distance, &field.text).then(|| (distance, member.to_string()))
             })
             .collect();
+    let value_wanted = cx.body_wants_proof() == Some(false);
     near.sort();
+    let near = if value_wanted {
+        cx.e.without_proofs(near, |(_, member)| format!("{prefix}{member}"))
+    } else {
+        cx.e.prefer_non_proofs(near, |(_, member)| format!("{prefix}{member}"))
+    };
     // A function that exists elsewhere is the better explanation (its own
     // note below), so a meaning-based guess would only be noise.
     let explained = elsewhere_taking(cx, field, tried, &receiver_ty).is_some()
@@ -2173,6 +2179,11 @@ fn unknown_member_worded(
         Vec::new()
     } else {
         scope::meaning_suggestions(&ns, &field.text, |full| cx.e.scope.get(full).is_some())
+    };
+    let meant = if value_wanted {
+        cx.e.without_proofs(meant, |member| format!("{prefix}{member}"))
+    } else {
+        cx.e.prefer_non_proofs(meant, |member| format!("{prefix}{member}"))
     };
     if let Some(best) = meant.first() {
         let all: Vec<String> = meant.iter().map(|m| format!("`{m}`")).collect();

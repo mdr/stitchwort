@@ -2528,6 +2528,50 @@ impl Elaborator {
         }
     }
 
+    /// Whether the declaration named `key` is a proof: declared with
+    /// `theorem`, or of a propositional type. Such a name proves something
+    /// rather than being a value or function to use (SW-7213).
+    pub(crate) fn is_proof_name(&self, key: &str) -> bool {
+        match self.scope.get(key) {
+            Some((Global::Def(id), _)) => {
+                let def = self.kernel.def(id);
+                def.theorem() || def.proof()
+            }
+            Some((Global::Pending(..), _)) => self
+                .library_index()
+                .is_some_and(|index| index.body_role(key) == Some(BodyRole::Theorem)),
+            _ => false,
+        }
+    }
+
+    /// Drops proof candidates from `candidates` when a non-proof candidate is
+    /// present: an unknown name used as a value or function more likely means
+    /// one of those (SW-7213). With only proofs close, they are kept.
+    pub(crate) fn prefer_non_proofs<T>(
+        &self,
+        candidates: Vec<T>,
+        key: impl Fn(&T) -> String,
+    ) -> Vec<T> {
+        if candidates.iter().any(|c| !self.is_proof_name(&key(c))) {
+            self.without_proofs(candidates, key)
+        } else {
+            candidates
+        }
+    }
+
+    /// Drops every proof candidate from `candidates`: the suggestions for an
+    /// unknown name where a value or function is needed (SW-7213).
+    pub(crate) fn without_proofs<T>(
+        &self,
+        candidates: Vec<T>,
+        key: impl Fn(&T) -> String,
+    ) -> Vec<T> {
+        candidates
+            .into_iter()
+            .filter(|c| !self.is_proof_name(&key(c)))
+            .collect()
+    }
+
     /// `E-UNKNOWN-NAME` for `T.member` where the type (or namespace) `key`
     /// has no `member`, with near misses among its members as suggestions.
     /// (One that exists but needs an import never gets here: `resolve`
@@ -2548,7 +2592,9 @@ impl Elaborator {
             .collect();
         near.sort_unstable();
         near.dedup();
+        let near = self.prefer_non_proofs(near, |(_, m)| format!("{prefix}{m}"));
         let meant = meaning_suggestions(key, member, |full| self.scope.get(full).is_some());
+        let meant = self.prefer_non_proofs(meant, |m| format!("{key}.{m}"));
         let mut suggestions: Vec<String> = self.conversion_suggestions(key, member);
         if !meant.is_empty() {
             suggestions.extend(meant.iter().map(|m| format!("`{shown}.{m}`")));
@@ -2776,17 +2822,24 @@ impl Elaborator {
     /// called on the error path.
     fn nearest_visible_name(&self, written: &str, locals: &[String]) -> Option<String> {
         let visible = reads::for_diagnostic(|| self.short_names_visible());
-        let mut near: Vec<(usize, &str)> = locals
+        let mut near: Vec<(usize, &str, bool)> = locals
             .iter()
-            .map(String::as_str)
-            .chain(visible.iter().map(|(name, ..)| name.as_str()))
-            .filter(|name| *name != written && !name.starts_with('%'))
-            .map(|name| (edit_distance(name, written), name))
-            .filter(|&(distance, _)| near_miss(distance, written))
+            .map(|name| (name.as_str(), false))
+            .chain(
+                visible
+                    .iter()
+                    .map(|(name, key, ..)| (name.as_str(), self.is_proof_name(key))),
+            )
+            .filter(|(name, _)| *name != written && !name.starts_with('%'))
+            .map(|(name, proof)| (edit_distance(name, written), name, proof))
+            .filter(|&(distance, ..)| near_miss(distance, written))
             .collect();
         near.sort_unstable();
-        near.dedup();
-        near.first().map(|&(_, name)| name.to_string())
+        near.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+        near.iter()
+            .find(|(_, _, proof)| !*proof)
+            .or_else(|| near.first())
+            .map(|&(_, name, _)| name.to_string())
     }
 
     /// The meaning of `name`, which must name a declaration exactly: an
@@ -3205,7 +3258,7 @@ impl Elaborator {
             if !imported.is_empty() {
                 // The namespace is already here, so the name is what's wrong:
                 // suggest its near misses instead of the import it has.
-                let mut near: Vec<(usize, String)> = Vec::new();
+                let mut near: Vec<(usize, String, String)> = Vec::new();
                 for key in &imported {
                     let prefix = format!("{key}.");
                     for m in self.scope.keys().filter_map(|k| k.strip_prefix(&prefix)) {
@@ -3214,23 +3267,32 @@ impl Elaborator {
                         }
                         let distance = edit_distance(m, member);
                         if near_miss(distance, member) {
-                            near.push((distance, format!("{first}.{m}")));
+                            near.push((distance, format!("{first}.{m}"), format!("{key}.{m}")));
                         }
                     }
                 }
                 near.sort_unstable();
-                near.dedup();
-                let meant: Vec<String> = imported
+                near.dedup_by(|a, b| a.0 == b.0 && a.1 == b.1);
+                let near = self.prefer_non_proofs(near, |(_, _, full)| full.clone());
+                let meant: Vec<(String, String)> = imported
                     .iter()
                     .flat_map(|key| {
                         meaning_suggestions(key, member, |full| self.scope.get(full).is_some())
+                            .into_iter()
+                            .map(move |m| (format!("{first}.{m}"), format!("{key}.{m}")))
                     })
-                    .map(|m| format!("`{first}.{m}`"))
                     .collect();
+                let meant = self.prefer_non_proofs(meant, |(_, full)| full.clone());
                 let near: Vec<String> = if meant.is_empty() {
-                    near.iter().take(3).map(|(_, m)| format!("`{m}`")).collect()
+                    near.iter()
+                        .take(3)
+                        .map(|(_, shown, _)| format!("`{shown}`"))
+                        .collect()
                 } else {
                     meant
+                        .into_iter()
+                        .map(|(shown, _)| format!("`{shown}`"))
+                        .collect()
                 };
                 if !near.is_empty() {
                     d = d.with_note(format!("did you mean {}?", or_list(&near)));
