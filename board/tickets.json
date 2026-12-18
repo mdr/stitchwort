@@ -64209,7 +64209,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 05:53, Sonnet, est. 40 min.",
+      "body": "Started 18 Dec 05:53, Sonnet, est. 40 min.\n\nRestricted soft edge (Needs.dots entry 'field@Std.List,Std.Vec', resolved by dot_targets_of) for list-pattern tails; Zip.sw count/all calls restored; sections skipped (no cheap certain case); Float 30761638 -> 30759895, others unchanged. Model result: Sonnet, worked, 40 min (est. 40)",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
