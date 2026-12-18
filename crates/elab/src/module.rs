@@ -3405,6 +3405,28 @@ impl Elaborator {
         }
     }
 
+    /// While the core loads, a declaration that uses a built-in the core
+    /// hasn't bound yet fails with "this needs the prelude's `X`", which
+    /// doesn't say which declaration is in the wrong file. Names it, and
+    /// says what to do.
+    fn name_misplaced_core_item(&self, item: &Item, d: Diagnostic) -> Diagnostic {
+        if !self.unit.loading_prelude || !d.message.starts_with("this needs the prelude's `") {
+            return d;
+        }
+        let Some(name) = declared_names(item.decl).0 else {
+            return d;
+        };
+        let what = if crate::reading::written_reading(item.decl).is_some() {
+            "reading"
+        } else {
+            "declaration"
+        };
+        d.with_note(format!(
+            "the {what} `{}` is loaded before the built-in it needs: move it after the core file that declares that (the order is std/core/order.txt)",
+            name.text
+        ))
+    }
+
     fn check_component(
         &mut self,
         items: &[Item],
@@ -3535,11 +3557,13 @@ impl Elaborator {
             // The time functions they name (`f.time`), made on demand.
             self.ensure_named_times(&members);
             let found = self.group(&members, true);
-            diagnostics.extend(
-                found
-                    .into_iter()
-                    .map(|(i, d)| (items[i].position, self.explain_lifted(d))),
-            );
+            diagnostics.extend(found.into_iter().map(|(i, d)| {
+                let d = self.explain_lifted(d);
+                (
+                    items[i].position,
+                    self.name_misplaced_core_item(&items[i], d),
+                )
+            }));
             return;
         }
         let index = component[0];
@@ -3578,11 +3602,13 @@ impl Elaborator {
             decl @ Decl::Rules { .. } => self.rule_set(decl),
             decl @ Decl::Signature { .. } => {
                 let found = self.group(&[(index, decl, item.equations)], false);
-                diagnostics.extend(
-                    found
-                        .into_iter()
-                        .map(|(i, d)| (items[i].position, self.explain_lifted(d))),
-                );
+                diagnostics.extend(found.into_iter().map(|(i, d)| {
+                    let d = self.explain_lifted(d);
+                    (
+                        items[i].position,
+                        self.name_misplaced_core_item(&items[i], d),
+                    )
+                }));
                 return;
             }
             Decl::Equation { .. } => unreachable!("equations go with signatures"),
@@ -3596,7 +3622,9 @@ impl Elaborator {
                 .map(|w| (item.position, w)),
         );
         if let Err(d) = result {
-            diagnostics.push((item.position, self.explain_lifted(d)));
+            let d = self.explain_lifted(d);
+            let d = self.name_misplaced_core_item(item, d);
+            diagnostics.push((item.position, d));
         }
     }
 
