@@ -775,6 +775,63 @@ fn the_machine_catches_a_loan_outliving_its_owner() {
     });
 }
 
+/// The register stack's capacity after a deep recursion is a power of two,
+/// whatever the size of the first frame's window: grown by `Vec`'s doubling
+/// from that window it was the window's size times a power of two, so a
+/// change to `main`'s registers alone moved peak heap by up to the whole
+/// stack (SW-7268: AoC 2021 day 15, 8.3 → 9.5 MB).
+#[test]
+fn the_register_stack_grows_by_powers_of_two() {
+    use stitchwort_rt::ir::GlobalId;
+    use stitchwort_rt::value::Value;
+    // `deepest` isn't a loop in disguise (no accumulator), so each element
+    // is a frame; `check`'s lets give the first window a size that isn't a
+    // power of two (13 registers, 26,624 = 13 * 2^11 before the fix).
+    let source = "import Std (Nat, Text, List)\n\
+                  def deepest (xs: List Nat): Nat :=\n\
+                  \x20 match xs with\n\
+                  \x20   | [] => 0\n\
+                  \x20   | [x, ..rest] =>\n\
+                  \x20     let d := deepest rest\n\
+                  \x20     if x < d then d else x + 1\n\
+                  def check (n: Nat): Nat :=\n\
+                  \x20 let a := n * 3\n\
+                  \x20 let b := n * 5\n\
+                  \x20 let c := n * 7\n\
+                  \x20 let d := n * 11\n\
+                  \x20 let e := n * 13\n\
+                  \x20 let f := n * 17\n\
+                  \x20 let g := n * 19\n\
+                  \x20 let h := n * 23\n\
+                  \x20 let i := n * 29\n\
+                  \x20 deepest (List.range 0 n) + deepest [n, n + 1] + a + b + c + d + e + f + g + h + i\n\
+                  def main(): {IO} () := IO.print (Nat.toText (check 5))\n";
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", source)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        let main = session.main().expect("main");
+        let program = lowered(&session, &main, "test.sw");
+        let limits = Limits::from_core(session.elab.options.limits);
+        let check = program
+            .globals
+            .iter()
+            .position(|g| &*g.name == "Main.check")
+            .expect("check is used");
+        let mut m = stitchwort_rt::Machine::new(&program, limits);
+        let f = m.global(GlobalId(check as u32)).expect("check");
+        let n = 3000;
+        match m.call(f, [Value::Nat(n)]).expect("runs") {
+            Value::Nat(got) => assert_eq!(got, n + n + 2 + n * 127),
+            other => panic!("{other:?}"),
+        }
+        let capacity = m.register_capacity();
+        assert!(capacity >= 3000, "{capacity}");
+        assert!(capacity.is_power_of_two(), "{capacity}");
+    });
+}
+
 /// Out of frames deep in a recursive walk over a list it borrows (the
 /// caller keeps it), at the default frame limit: the error exit forgets
 /// each frame's loan from one table per body, so it is reported promptly
