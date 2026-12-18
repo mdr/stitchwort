@@ -1,5 +1,5 @@
 {
-  "next": 7256,
+  "next": 7257,
   "tickets": [
     {
       "id": 47,
@@ -65326,6 +65326,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7256,
+      "title": "[Opus] [paper] Handler removal stage 1 prework (handler-removal.md §6 'first hour'): (1) is a lambda's body always recognisable as a computation in the erased IR; (2) does opt.rs keep one lambda identity when it inlines a handler (Parse.run) at several sites, i.e. do all Parse.run sites share one set of twins; also why December's specialiser skips closures applied inside %EffectBind continuations. Read-only, IR dumps (STITCHWORT_DUMP_IR=<def>)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Paper lane started 18 Dec 19:37, Opus, est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
