@@ -19,6 +19,7 @@ mod dot_prefix;
 mod empty_row_kernel;
 mod erasure;
 mod float;
+mod held_lambdas;
 mod indexed_families;
 mod int;
 mod int_patterns;
