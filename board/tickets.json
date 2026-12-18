@@ -64653,7 +64653,7 @@
     {
       "id": 7218,
       "title": "[Sonnet] search_bench: 581 of 894 proof uses with no pattern ('Unfit') are in Std.Parse proofs; check whether they're uses applied to too few arguments (then use_pattern could take the remaining parameters as holes) or bare-variable conclusions; split NoPattern::Unfit into its two causes (SW-4584 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64661,7 +64661,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 12:26, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 12:26, Sonnet, est. 35 min.\n\nSplit Unfit: of 894, 784 were fully-applied lemmas whose conclusion unfolds to a function type (Parse.ReadsIn/Runs/Declines; 566 in Std.Parse), only 102 partial (15 in Parse), 8 bare. use_pattern now keeps the unforced conclusion: 914 -> 130 without a pattern; pin 130. Pinned all-tier test not run here: recall/internal errors with the 784 new queries unchecked. Partial-as-holes not done (102 uses only).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
