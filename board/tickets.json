@@ -20516,7 +20516,7 @@
     {
       "id": 4095,
       "title": "[Sonnet] checker diagnostics: when an argument can't be inferred, name the unsolved term, not the parameter (_decl) (SW-4093)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -20524,10 +20524,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Name the unsolved term, not the parameter _decl. Size S. Evidence: no commit\n\nStarted 17 Dec 23:55, Sonnet, est. 30 min; reproduce first (no repro on the ticket).",
+      "body": "Triage (D3799, 2026-11-29): Name the unsolved term, not the parameter _decl. Size S. Evidence: no commit\n\nStarted 17 Dec 23:55, Sonnet, est. 30 min; reproduce first (no repro on the ticket).\n\nModel result: Sonnet, worked (the _decl message not reproduced; fixed the nearby gap), ~12 min (est. 30). E-UNSOLVED's note names the call and parameter from meta_origin: \"`List.length`'s implicit `a`, not worked out; give it with `[a := …]`\" instead of the generic f [x := …]; generic note kept where no origin is recorded.",
       "created": "2026-11-18",
-      "updated": "2026-12-17",
-      "commits": []
+      "updated": "2026-12-18",
+      "commits": [
+        "c5175d3cbc"
+      ]
     },
     {
       "id": 4100,
