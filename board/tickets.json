@@ -65287,7 +65287,7 @@
     {
       "id": 7252,
       "title": "[Opus] Elaborator: inside the Ops op res arm of a row match, effectful calls in a tuple component or as an argument aren't sequenced (f x is taken as a plain Comp value); SW-7239 worked round it with Map.mapEntries/filterEntries/filterMapEntries/partitionEntries helpers, which duplicate mapWithKey/filter/filterMap/partition: fix the elaborator, then inline and remove the helpers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65295,7 +65295,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.\n\nStarted 18 Dec 22:36, Opus, est. 45 min.",
+      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.\n\nStarted 18 Dec 22:36, Opus, est. 45 min.\n\nDone 23:08 (Opus, ~31 min of 45 est.). Cause: in the Ops arm, {e} T computes to Comp op res T with op a variable, which effects::decode can't read as a row, so comp_parts returned None and the arm wasn't in computation mode. Fix: refined_row takes such a Comp as the bare row Ops op res when op/res are the variables of an implicit row refined by the match (explicit (row: Effects) rows, as core's doneIn, still build trees). Four Map helpers removed and inlined; [e := ...] dropped from foldLeft/any/all; L-OPTION-MAP gone (lint Map/Map.sw: 0 hints). Also clear_metas drops stale lint map elements (a panic the new arms hit). Test: natives::an_ops_arm_of_a_row_match_sequences_effectful_calls (3x E-TYPE-MISMATCH without the fix). Hashes: prelude + 16 example snapshots. Commit 3a0a74d1dd.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
