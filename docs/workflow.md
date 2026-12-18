@@ -801,7 +801,11 @@ added after a lane missed it and a batch failed:
   shows the snapshot's diff. Record only the new hash snapshots
   (`INSTA_UPDATE=always` with `task test:one`, narrowed to the new examples),
   then check `git status --short -- '*.snap'` that no existing `.snap`
-  changed. Hints come from `stitchwort lint`, not `check` (SW-6993, from
+  changed. A std change that gives a function an effect row (`{e}`) also
+  renames it in extracted JavaScript (`$e`): run `task test:one -- -E
+  'package(stitchwort-cli) & binary(extraction) &
+  test(extract::generated_code_is_stable)'` and re-record what changes
+  (SW-2002, 18 Dec 2026). Hints come from `stitchwort lint`, not `check` (SW-6993, from
   `docs/agent-feedback/2026-12.md`).
 - **Changes a message or note:** "run `task test:examples:mentioning --
   '<old text>'` and re-record what changes (`UPDATE=1` for the same task

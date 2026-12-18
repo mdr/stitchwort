@@ -1,5 +1,5 @@
 {
-  "next": 7208,
+  "next": 7209,
   "tickets": [
     {
       "id": 47,
@@ -64446,6 +64446,22 @@
         "impact:low"
       ],
       "epic": "aoc-common",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7208,
+      "title": "[Opus] Design: effectful callbacks for Map's and Set's own map/filter/foldLeft/any/all/count/sumBy. They're Quot.lift over tree-recursive Map.Raw functions, and Quot.lift needs a pure function; options: define them through toList (loses the short-circuiting tree walk, re-proves Map.Raw.anyToList, Map.foldLeftToList, Set/Spec.sw), or an effect-aware Quot.lift. A short note with a recommendation (SW-2002 stage 2 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "std-library",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
