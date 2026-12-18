@@ -635,7 +635,7 @@ theorem List.getOfCountPositive ∀ (xs: List a) (p: a → Bool)
       match pz: p z with
         | True => (Zero, z, byComputing, pz)
         | False =>
-          let rest: 0 < zs.count p := positive
+          let rest: 0 < List.count zs p := positive
           let (k, y, atK, passes) := List.getOfCountPositive zs p rest
           (Succ k, y, atK, passes)
 
@@ -671,14 +671,14 @@ theorem List.otherPlace ∀ (xs: List a) (p: a → Bool) (i: Nat) (x: a)
   match xs, i with
     | [z, ..zs], Zero =>
       let same: z = x := Option.someInjective atI
-      let more: 0 < zs.count p := rewrite List.countCons zs z p, same, passes at twice then arithmetic
+      let more: 0 < List.count zs p := rewrite List.countCons zs z p, same, passes at twice then arithmetic
       let (k, y, atK, passesY) := List.getOfCountPositive zs p more
       (Succ k, y, arithmetic, atK, passesY)
     | [z, ..zs], Succ k =>
       match pz: p z with
         | True => (Zero, z, arithmetic, byComputing, pz)
         | False =>
-          let rest: 2 ≤ zs.count p := twice
+          let rest: 2 ≤ List.count zs p := twice
           let (j, y, apart, atJ, passesY) := List.otherPlace zs p k x atI passes rest
           (Succ j, y, arithmetic, atJ, passesY)
 
@@ -687,7 +687,8 @@ test "List.zipWith lemmas" :=
     ∧ List.length (List.zipWith [1, 2, 3] [4, 5] (x y => x + y)) == 2
 
 --| Equal non-empty lists have equal tails; [`List.consInjectiveHead`] gives the heads.
-theorem List.consTailEq ∀ (x y: a) (xs ys: List a) (same: [x, ..xs] = [y, ..ys]): xs = ys := Eq.cong (.drop 1) same
+theorem List.consTailEq ∀ (x y: a) (xs ys: List a) (same: [x, ..xs] = [y, ..ys]): xs = ys :=
+  Eq.cong (list => List.drop list 1) same
 
 --| Consing equal heads onto equal tails gives equal lists.
 theorem List.consEqOfEq ∀ (x y: a) (xs ys: List a) (head: x = y) (tail: xs = ys): [x, ..xs] = [y, ..ys] :=
@@ -699,7 +700,8 @@ theorem List.appendCancel ∀ (a c b d: List x) (joined: a ++ b = c ++ d) (lengt
     | [], [] => (byComputing, joined)
     | [p, ..ps], [q, ..qs] =>
       let headSame: p = q := Eq.cong (.headOr p) joined
-      let (restSame, tailSame) := List.appendCancel ps qs b d (Eq.cong (.drop 1) joined) (Eq.cong (n => n - 1) lengths)
+      let (restSame, tailSame) :=
+        List.appendCancel ps qs b d (Eq.cong (list => List.drop list 1) joined) (Eq.cong (n => n - 1) lengths)
       (List.consEqOfEq p q ps qs headSame restSame, tailSame)
 
 --| The head of a join with a non-empty front is the front's head.
@@ -731,18 +733,19 @@ theorem List.isEmptyReverseOnto ∀ (xs acc: List a): (xs.reverseOnto acc).isEmp
     | [x, ..rest] => rewrite List.isEmptyReverseOnto rest [x, ..acc] then cases
 
 --| A test over a join holds of both parts: `all` over `++` is the `&&` of the two `all`s.
-theorem List.allAppendAnd ∀ (xs ys: List a) (p: a → Bool): (xs ++ ys).all p = (xs.all p && ys.all p) := match xs with
-  | [] => byComputing
-  | [x, ..rest] =>
-    match p x with
-      | True => List.allAppendAnd rest ys p
-      | False => byComputing
+theorem List.allAppendAnd ∀ (xs ys: List a) (p: a → Bool): List.all (xs ++ ys) p = (xs.all p && ys.all p) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      match p x with
+        | True => List.allAppendAnd rest ys p
+        | False => byComputing
 
 --| A test that holds of both of two lists holds of their join.
 theorem List.allAppendTrue ∀ (xs ys: List a) (p: a → Bool)
     (first: xs.all p = True)
     (second: ys.all p = True):
-    (xs ++ ys).all p = True :=
+    List.all (xs ++ ys) p = True :=
   match xs with
     | [] => second
     | [x, ..rest] => Bool.andIntro (Bool.andLeft first) (List.allAppendTrue rest ys p (Bool.andRight first) second)
@@ -762,23 +765,23 @@ theorem List.allReverseOntoAnd ∀ (xs acc: List a) (p: a → Bool): (xs.reverse
   match xs with
     | [] => byComputing
     | [x, ..rest] =>
-      calc (rest.reverseOnto [x, ..acc]).all p
-        _ = (rest.all p && [x, ..acc].all p) := List.allReverseOntoAnd rest [x, ..acc] p
-        _ = ([x, ..rest].all p && acc.all p) := cases
+      calc List.all (List.reverseOnto rest [x, ..acc]) p
+        _ = (List.all rest p && List.all [x, ..acc] p) := List.allReverseOntoAnd rest [x, ..acc] p
+        _ = (List.all [x, ..rest] p && acc.all p) := cases
 
 --| A test that holds of a list holds of its reverse.
 theorem List.allReverseTrue ∀ (p: a → Bool) (xs: List a) (all: xs.all p = True): xs.reverse.all p = True :=
   List.allReverseOntoTrue p xs [] all byComputing
 
 --| A test that holds of a join holds of its second part.
-theorem List.allAppendRightTrue ∀ (p: a → Bool) (xs ys: List a) (all: (xs ++ ys).all p = True): ys.all p = True :=
+theorem List.allAppendRightTrue ∀ (p: a → Bool) (xs ys: List a) (all: List.all (xs ++ ys) p = True): ys.all p = True :=
   match xs with
     | [] => all
     | [x, ..more] => List.allAppendRightTrue p more ys (Bool.andRight all)
 
 --| A test that holds of a non-empty list holds of its head and of its tail.
 theorem List.allConsElim ∀ (x: a) (xs: List a) (p: a → Bool)
-    (all: [x, ..xs].all p = True):
+    (all: List.all [x, ..xs] p = True):
     p x = True ∧ xs.all p = True :=
   match holds: p x, all with
     | True, all => (byComputing, all)
@@ -933,7 +936,7 @@ theorem List.dropNotNil ∀ (docs: List a) (count: Nat)
 --| Taking a positive number of elements from a non-empty list leaves some.
 theorem List.takeConsNotNil ∀ (doc: a) (rest: List a) (count: Nat)
     (positive: count ≠ 0):
-    [doc, ..rest].take count ≠ [] :=
+    List.take [doc, ..rest] count ≠ [] :=
   match count with
     | Zero => (positive byComputing).impossible
     | Succ more => List.consNotNil doc (rest.take more)
@@ -1007,7 +1010,8 @@ theorem List.somesMapSome ∀ (u: List c): (u.map Some).somes = u := match u wit
 -- a list's elements with one position blanked out (`set` of `None` in `map Some`).
 
 --| A list compared with itself differs nowhere.
-theorem List.zipCountNeSelf ∀ [auto eq: DecEq c] (u: List c): (List.zip u u).count (pair => pair.fst != pair.snd) = 0 :=
+theorem List.zipCountNeSelf ∀ [auto eq: DecEq c] (u: List c):
+    List.count (List.zip u u) (pair => pair.fst != pair.snd) = 0 :=
   match u with
     | [] => byComputing
     | [x, ..rest] =>
@@ -1025,7 +1029,7 @@ theorem List.zipFilterEqSelf ∀ [auto eq: DecEq c] (u: List c):
 --| Two lists of one length that differ nowhere are the same.
 theorem List.eqOfZipCountNeZero ∀ [auto eq: DecEq c] (u v: List c)
     (lengths: u.length = v.length)
-    (none: (List.zip u v).count (pair => pair.fst != pair.snd) = 0):
+    (none: List.count (List.zip u v) (pair => pair.fst != pair.snd) = 0):
     u = v :=
   match u, v with
     | [], [] => byComputing
@@ -1057,7 +1061,7 @@ theorem List.setNoneMapSomeSame ∀ [auto eq: DecEq c] (u v: List c) (i: Nat)
     (inU: i < u.length)
     (same: (u.map Some).set i None = (v.map Some).set i None):
     u = v
-      ∨ (List.zip u v).count (pair => pair.fst != pair.snd) = 1
+      ∨ List.count (List.zip u v) (pair => pair.fst != pair.snd) = 1
         ∧ ((List.zip u v).filter (pair => pair.fst == pair.snd)).map .fst = ((u.map Some).set i None).somes :=
   match u, v, i with
     | [x, ..u1], [y, ..v1], Zero =>
@@ -1088,7 +1092,7 @@ theorem List.setNoneMapSomeSame ∀ [auto eq: DecEq c] (u v: List c) (i: Nat)
 --| ([`List.eqOfZipCountNeZero`]).
 theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
     (lengths: u.length = v.length)
-    (one: (List.zip u v).count (pair => pair.fst != pair.snd) = 1):
+    (one: List.count (List.zip u v) (pair => pair.fst != pair.snd) = 1):
     ∃ (i: Nat) => i < u.length ∧ (u.map Some).set i None = (v.map Some).set i None :=
   match u, v with
     | [x, ..u1], [y, ..v1] =>
