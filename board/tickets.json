@@ -2243,7 +2243,7 @@
     {
       "id": 1367,
       "title": "NonEmptyList rewrite lemmas: rewrite List.anyMap etc. fail once any is unfolded to head || tail (2020 day 4 hasToList used Eq.trans chains)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -2252,9 +2252,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; NonEmptyList lemmas not changed by a cited commit.\n\nTriage (D3799, 2026-11-29): still true (not re-run) Size S. Evidence: not changed; NonEmptyList lemmas untouched since filing",
+      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; NonEmptyList lemmas not changed by a cited commit.\n\nTriage (D3799, 2026-11-29): still true (not re-run) Size S. Evidence: not changed; NonEmptyList lemmas untouched since filing\n\nStarted 18 Dec 12:44, Sonnet, est. 35 min; rerun first.",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
