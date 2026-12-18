@@ -619,7 +619,7 @@ enum Lookup {
 }
 
 /// A reading of this module's that failed, with no stand-in filed.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Pending {
     /// The test's function.
     test: DefId,
@@ -1520,6 +1520,18 @@ pub(crate) fn pending_error(e: &Elaborator, span: Span, p: Pending) -> Diagnosti
         .with_note(format!(
             "this can't be accepted until the errors in `{reading}` are fixed"
         ))
+}
+
+/// What a note says of a test fact `fact` that [`hypothesis_reads`] skipped
+/// because its reading `p` failed to check: that it gave no parts, and where
+/// the reason is.
+pub(crate) fn pending_note(e: &Elaborator, p: Pending, fact: &str) -> String {
+    let test = e.kernel.def(p.test).name();
+    let reading = &e.unit.module.items[p.item].name;
+    format!(
+        "`{fact}` was not read: `{test}`'s reading, `{reading}`, failed to check \
+         (its own error says why)"
+    )
 }
 
 /// The reading of this module's that a test fact of type `ty` waits for,

@@ -441,7 +441,11 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 return Ok(proof);
             }
             let latest_first: Vec<usize> = (0..cx.level()).rev().collect();
-            let (parts, cut) = hypothesis_parts_cut(cx, &latest_first)?;
+            let Collected {
+                parts,
+                cut,
+                failed: failed_readings,
+            } = collect_parts(cx, &latest_first)?;
             if let Some(proof) = from_hypothesis_parts(cx, &goal, &parts)? {
                 return Ok(proof);
             }
@@ -509,6 +513,17 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             }
             if let Some(note) = hidden_name_note(&shown) {
                 error = error.with_note(note);
+            }
+            // A fact whose reading failed to check gave no parts, which may
+            // be what the goal needed; the reading's own error says why.
+            for (p, fact) in failed_readings.iter().take(MAX_FAILED_NOTES) {
+                error = error.with_note(crate::reading::pending_note(cx.e, *p, fact));
+            }
+            if failed_readings.len() > MAX_FAILED_NOTES {
+                error = error.with_note(format!(
+                    "and {} more facts whose reading failed to check",
+                    failed_readings.len() - MAX_FAILED_NOTES
+                ));
             }
             let error = crate::if_line::note_below_step(cx, cx.span, error);
             let error = cx.with_opaque_notes(error, &[&goal]);
@@ -1086,6 +1101,10 @@ const MAX_READS: usize = 64;
 /// work.
 const MAX_VISITED_FACTS: usize = 1024;
 
+/// How many facts whose reading failed `E-AUTO-STUCK` names; the rest are
+/// counted.
+const MAX_FAILED_NOTES: usize = 3;
+
 /// A proof of `goal` from `parts`, the parts of the facts in scope
 /// ([`hypothesis_parts`]): one whose type is `goal`, or `d ≠ 0` from one
 /// that is `Succ k ≤ d`.
@@ -1141,6 +1160,22 @@ pub(crate) fn hypothesis_parts_cut(
     cx: &Ctx,
     levels: &[usize],
 ) -> Result<(Vec<(Term, Value)>, bool)> {
+    let found = collect_parts(cx, levels)?;
+    Ok((found.parts, found.cut))
+}
+
+/// What [`hypothesis_parts_cut`] found, and the test facts it skipped because
+/// their reading failed to check, as the reading and the fact shown (at most
+/// once each), for `E-AUTO-STUCK`'s note.
+#[derive(Clone)]
+struct Collected {
+    parts: Vec<(Term, Value)>,
+    cut: bool,
+    failed: Vec<(crate::reading::Pending, String)>,
+}
+
+/// [`hypothesis_parts_cut`], memoised, with the failed readings.
+fn collect_parts(cx: &Ctx, levels: &[usize]) -> Result<Collected> {
     let store = cx.metas();
     let key = PartsKey {
         identity: cx.identity(),
@@ -1182,7 +1217,7 @@ struct PartsKey {
 /// The answers of [`hypothesis_parts_cut`] last given, so the closers and
 /// splits of one case, which each ask for the same hypotheses' parts of the
 /// same context, read them once.
-type PartsMemo = Vec<(PartsKey, (Vec<(Term, Value)>, bool))>;
+type PartsMemo = Vec<(PartsKey, Collected)>;
 
 /// How many answers [`PARTS_MEMO`] keeps: the readings of one case (all
 /// the hypotheses, and those that aren't equations).
@@ -1192,10 +1227,7 @@ thread_local! {
     static PARTS_MEMO: std::cell::RefCell<PartsMemo> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-fn hypothesis_parts_cut_unmemoised(
-    cx: &Ctx,
-    levels: &[usize],
-) -> Result<(Vec<(Term, Value)>, bool)> {
+fn hypothesis_parts_cut_unmemoised(cx: &Ctx, levels: &[usize]) -> Result<Collected> {
     let mut taking = Taking::default();
     for &level in levels {
         let proof = Term::Var(cx.level() - 1 - level);
@@ -1208,7 +1240,11 @@ fn hypothesis_parts_cut_unmemoised(
         .into_iter()
         .map(|(proof, ty, _)| (proof, ty))
         .collect();
-    Ok((parts, taking.cut))
+    Ok(Collected {
+        parts,
+        cut: taking.cut,
+        failed: taking.failed,
+    })
 }
 
 /// What [`take_apart`] collects over all the hypotheses.
@@ -1224,6 +1260,8 @@ struct Taking {
     visited: usize,
     /// Whether a bound stopped the search with something left.
     cut: bool,
+    /// The test facts skipped because their reading failed to check.
+    failed: Vec<(crate::reading::Pending, String)>,
 }
 
 /// Adds to `taking.parts` those of `proof: ty`: if `ty` is a conjunction
@@ -1310,6 +1348,12 @@ fn take_apart(
         crate::reading::hypothesis_quantifier_reads(cx, &proof, &ty)?,
     ];
     if readings.iter().all(Option::is_none) {
+        if let Some(p) = crate::reading::pending_of_type(&cx.g(), cx.e, &ty)? {
+            let shown = cx.show(&ty);
+            if !taking.failed.iter().any(|(q, s)| *q == p && *s == shown) {
+                taking.failed.push((p, shown));
+            }
+        }
         return Ok(());
     }
     taking.reads += 1;
