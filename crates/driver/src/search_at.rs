@@ -953,6 +953,33 @@ fn climb(
     Climb::Open(failed)
 }
 
+/// Opens `found`'s goal in `session` for the search: from its snapshot when
+/// kept, else from its statement printed and read back.
+fn open_goal_for(
+    session: &mut Session,
+    found: &FoundGoal,
+    snapshot: &Option<Rc<stitchwort_elab::GoalSnapshot>>,
+    data: &GoalData,
+) -> Result<Goal, Diagnostic> {
+    match snapshot {
+        Some(snapshot) => {
+            let span = stitchwort_syntax::Span {
+                file: found.file.expect("a snapshot has a file"),
+                start: found.span.0 as u32,
+                end: found.span.1 as u32,
+            };
+            session.elab.open_goal_at(snapshot, span)
+        }
+        None => {
+            let stmt = statement(data);
+            match session.parse_expression("<goal>", &stmt) {
+                Ok(expr) => session.elab.open_goal(&expr, data.hypotheses.len()),
+                Err(d) => Err(d),
+            }
+        }
+    }
+}
+
 impl Session {
     /// What closes `goal` (one of this session's goals, `found` in a file
     /// whose names this session's scope sees): the four classes and the
@@ -1017,23 +1044,7 @@ impl Session {
         // search's time too.
         self.elab.kernel.machine.budget.take_timed_out();
         (self.elab.kernel.machine.budget).set_deadline(Some(started + options.time));
-        let opened = match &snapshot {
-            Some(snapshot) => {
-                let span = stitchwort_syntax::Span {
-                    file: found.file.expect("a snapshot has a file"),
-                    start: found.span.0 as u32,
-                    end: found.span.1 as u32,
-                };
-                self.elab.open_goal_at(snapshot, span)
-            }
-            None => {
-                let stmt = statement(&data);
-                match self.parse_expression("<goal>", &stmt) {
-                    Ok(expr) => self.elab.open_goal(&expr, data.hypotheses.len()),
-                    Err(d) => Err(d),
-                }
-            }
-        };
+        let opened = open_goal_for(self, found, &snapshot, &data);
         (self.elab.kernel.machine.budget).set_deadline(None);
         if self.elab.kernel.machine.budget.take_timed_out() {
             return Ok(ran_out_opening(found, file, options));
@@ -1084,7 +1095,21 @@ impl Session {
                         proof,
                     ));
                 }
-                Climb::Open(f) => failed = f,
+                Climb::Open(f) => {
+                    failed = f;
+                    // Each check forgets the elaborator's metavariables,
+                    // including the goal's variables; open the goal again
+                    // so the plans name its arguments rather than `_`.
+                    self.elab.kernel.machine.budget.take_timed_out();
+                    (self.elab.kernel.machine.budget).set_deadline(Some(started + options.time));
+                    let reopened = open_goal_for(self, found, &snapshot, &data);
+                    (self.elab.kernel.machine.budget).set_deadline(None);
+                    if self.elab.kernel.machine.budget.take_timed_out() {
+                        return Ok(ran_out_opening(found, file, options));
+                    }
+                    goal = reopened.map_err(|d| cannot_open(&data, d))?;
+                    goal.deadline = Some(started + options.time);
+                }
             }
         }
         let g = &self.elab.ev();

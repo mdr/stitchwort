@@ -2995,8 +2995,9 @@ fn a_code_action_at_a_goal_in_a_project_offers_what_closes_it() {
         .map(|p| p["title"].as_str().unwrap())
         .collect();
     assert!(
-        titles
-            .contains(&"Replace ? with `Shop.Spec.totalAppend _ _` (exact, Shop.Spec.totalAppend)"),
+        titles.contains(
+            &"Replace ? with `Shop.Spec.totalAppend xs ys` (exact, Shop.Spec.totalAppend)"
+        ),
         "{titles:?}"
     );
     assert_eq!(
@@ -3006,7 +3007,7 @@ fn a_code_action_at_a_goal_in_a_project_offers_what_closes_it() {
     assert!(
         proofs
             .iter()
-            .any(|p| p["newText"] == "Shop.Spec.totalAppend _ _"),
+            .any(|p| p["newText"] == "Shop.Spec.totalAppend xs ys"),
         "{proofs:?}"
     );
     client.shutdown();

@@ -799,6 +799,49 @@ fn what_closes_a_goal_in_a_project() {
     let _ = std::fs::remove_dir_all(other.parent().unwrap());
 }
 
+/// With `--simplest-first` (as the editor's "Search for a proof" runs it),
+/// the failed ladder checks must not wipe the goal's variables: a project
+/// lemma is still suggested with its arguments named (SW-3706).
+#[test]
+fn simplest_first_names_a_project_lemmas_arguments() {
+    let dir = folder("at-simplest");
+    let write = |path: &str, text: &str| {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write("stitchwort.yaml", "# for the search --at tests\n");
+    write(
+        "src/Shop/Spec/Spec.sw",
+        "namespace Shop.Spec\n\
+         import Std (List, Nat)\n\n\
+         def total (xs: List Nat): Nat := xs.length\n\n\
+         theorem totalAppend (xs: List Nat) (ys: List Nat):\n    \
+         total (xs ++ ys) = total xs + total ys :=\n  List.lengthAppend xs ys\n",
+    );
+    write(
+        "src/Shop/Proofs/Proofs.sw",
+        "namespace Shop.Proofs\n\
+         import Shop.Spec (total as count)\n\
+         import Std (List, Nat)\n\n\
+         theorem joined (xs: List Nat) (ys: List Nat): count (xs ++ ys) = count xs + count ys := ?\n",
+    );
+    let (code, report) = json(
+        &dir,
+        &[
+            "--at",
+            "src/Shop/Proofs/Proofs.sw:5",
+            "--simplest-first",
+            "--time",
+            AT_TIME,
+        ],
+    );
+    assert_eq!(code, 0, "{report}");
+    let exact = result(&report, "Shop.Spec.totalAppend");
+    assert_eq!(exact["proof"], "Shop.Spec.totalAppend xs ys", "{report}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `search --at` on a goal a tactic closes (SW-952): the tactic leads, and
 /// only a few closing lemmas of std or the goal's namespaces follow, none
 /// from an unrelated namespace of the project, no applicable ones and no
