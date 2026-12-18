@@ -51,6 +51,65 @@ fn on_the_machine_with(source: &str, limits: Limits, input: &[u8]) -> Run {
     })
 }
 
+/// Binds the simplifier reassociates and reduces (`opt::Simp::bind`) run as
+/// on the reference evaluator, in the same order of operations: `walk`'s
+/// inner and outer continuations each capture a variable (the new
+/// continuation captures both, the outer one's after the inner one's), and
+/// `pick`'s binds of a branch that may be `Done` go into the branches. The
+/// handler's state depends on the order of the operations.
+#[test]
+fn reassociated_binds_agree_with_the_reference() {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", BINDS)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        let main = session.main().expect("main");
+        let program = lowered(&session, &main, "test.sw");
+        same_both_ways(&session, &main, &program, b"", "test.sw");
+    });
+}
+
+const BINDS: &str = r#"
+import Std (Nat, Text, List)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def step (x: Nat) (y: Nat): {Counter} Nat :=
+  let a := Counter.bump x
+  let b := Counter.bump y
+  a * 10 + b
+
+def walk (n: Nat) (acc: Nat): {Counter} Nat := match n with
+  | 0 => acc
+  | Succ m =>
+    let r := step m acc
+    walk m (r % 1000 + m)
+
+def pick (n: Nat): {Counter} Nat :=
+  let x := if n % 3 == 0 then Counter.bump n else n + 7
+  let y := if n % 2 == 0 then n * 2 else Counter.bump (n + 1)
+  x * 100 + y
+
+def picks: Nat → {Counter} Nat
+  | 0 => 0
+  | Succ m =>
+    let here := pick m
+    let rest := picks m
+    here % 997 + rest
+
+def run (program: () → {Counter} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value * 100000 + state
+      | Counter.bump by, k => state => k (state + by) (state + by % 13)
+  go 1
+
+def main(): {IO} () :=
+  IO.print "${run (() => walk 30 1)} ${run (() => picks 20)}"
+"#;
+
 /// A list of a million numbers, built and searched by non-tail recursion
 /// (a sum would be a loop, `stitchwort_rt::sums`): a million frames deep,
 /// on the machine's own stack, then freed.

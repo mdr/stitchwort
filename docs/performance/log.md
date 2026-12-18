@@ -46,6 +46,63 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7257: the monad laws for `bind` in the simplifier; an effectful loop's redundant bind gone (−22% on the probe, −6% on bridge)
+
+- **Status:** in review (`crates/rt/src/opt.rs`, `Simp::bind`,
+  `Simp::reassociated`; `Types::comp` from `lower.rs`).
+- **Problem.** `opt.rs` treated `%EffectBind` as an opaque native, so a
+  helper ending in `Done` inlined into a loop left
+  `%EffectBind(%EffectBind(Call(op), λ => Done), λ => loop(…))`: two
+  `Bind` nodes and two pending continuations a round where one would do
+  (SW-7256's prework, candidate lane B: about 845 instructions per
+  redundant bind, measured). Day 18's IR had 41 such left-nested binds,
+  Day 3's 56.
+- **Change.** Four rules, applied where a bind is simplified: `bind (Done
+  v) k` is `k v` (a beta reduction for a closure literal; `Done` seen
+  through a `let` of a trivial value and through a constant such as a
+  lowered arm's `Done ()`); `bind c (y => Done y)` is `c`; `bind (bind c
+  (x => e)) k` is `bind c (x => bind e k)`, a new lambda whose captures
+  are the inner continuation's then the outer one's (so nothing is
+  captured by `x`), made once per pair of lambdas and paid for from the
+  copy budget; and a bind of a branching computation with a `Done` leaf
+  goes into the branches (at most eight), the continuation bound to a
+  variable first. The effect runtime's `bind` calls `k x` on `Done x` and
+  otherwise pushes the continuations in order, so results, output and
+  the order of operations are unchanged; only node, continuation and
+  instruction counts move (D3447). Left-nested binds after: Day 18 0 of
+  459, Day 3 3 of 618.
+- **Not done.** Taking a `let`-bound computation read once in place of its
+  variable (SW-7256 §4(a)'s `%EffectBind(v6, v7)`): written and measured,
+  it never fired on the probe, Day 18, Day 3 or Day 7 (the IR was the
+  same with it off). In `List.find` the `let` is read in all three arms
+  of the match on the row, which stays a run-time parameter, and the value
+  there is an operation (`Call(op, done-k)`), which no rule here reduces.
+  That case is stage 1's (T after the row is substituted). Dropped.
+- **Measured** (`stitchwort run --native`, release binaries before and
+  after copied to scratch, inputs as in `bench/compare/programs.toml`,
+  three interleaved rounds under `nice -n 15` at load 6 to 20, medians;
+  instructions retired from `/usr/bin/time -l`; every run printed the
+  same answers as before). Start-up is the same program on three lines
+  (the first 200 characters for scan), taken off for the net column; the
+  probe's start-up is SW-7256's 0.76 G.
+
+  | program | before | after | change | net change |
+  |---|---:|---:|---:|---:|
+  | probe (`spec_known.sw`, 2 M rounds) | 8.85 G | 7.06 G | −20.3% | −22% (8.09 → 6.30 G) |
+  | expressions (Day 18 ×180) | 152.45 G | 149.69 G | −1.8% | −2.0% |
+  | scan (Day 3 ×200) | 164.51 G | 165.20 G | +0.4% | +0.4% |
+  | bridge (Day 7 ×150) | 54.48 G | 51.21 G | −6.0% | −6.3% |
+
+  Within one session the three rounds spread by under 0.2%; between
+  sessions (the dropped rule on and off, the same IR) by up to 1%, so
+  scan's +0.4% and expressions' −2% are at the edge of noise. The
+  prediction was 8.36 → 6.67 G on the probe (−20%, met) and −5 to 15% on
+  expressions (low confidence; not met: Day 18's left-nested binds are
+  mostly off its hot path). The stop rule (all three under 2.5%) didn't
+  trigger: bridge gains 6%.
+- **Baselines.** The stage 1 baseline (78.2 G, SW-7256) moves with this;
+  re-measure it, and SW-7250's, after the merge.
+
 ### SW-7236: SW-6505's one-call evaluation without its allocations and peak heap
 
 - **Status:** in review (kernel evaluator, `crates/core/src/value.rs`,

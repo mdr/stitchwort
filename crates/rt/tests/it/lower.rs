@@ -933,6 +933,98 @@ def main(): {IO} () := IO.print (Nat.toText (List.sum (List.map [1, 2, 3] step))
     insta::assert_snapshot!(ir);
 }
 
+const COUNTER: &str = r#"
+import Std (Nat, Text)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def runCounter (program: () → {Counter} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k state (state + by)
+  go 0
+"#;
+
+/// A bind of a bind is reassociated, and a bind of `Done` is its
+/// continuation applied (`opt::Simp::bind`): `loop`'s round, `step`
+/// inlined, is one bind of the operation whose continuation is the
+/// recursive call, as if written that way (SW-7257).
+#[test]
+fn a_bind_of_a_bind_of_done_is_one_bind() {
+    let ir = ir(&format!(
+        r#"{COUNTER}
+def step (x: Nat): {{Counter}} () :=
+  let _ := Counter.bump x
+  ()
+
+def loop (n: Nat): {{Counter}} Nat := match n with
+  | 0 => 0
+  | Succ m =>
+    step m
+    loop m
+
+def main(): {{IO}} () := IO.print "${{runCounter (() => loop 10)}}"
+"#
+    ));
+    let lp = function(&ir, "Main.loop");
+    assert_eq!(lp.matches("%EffectBind(").count(), 1, "{lp}");
+    assert!(lp.contains("Main.loop(c0)"), "{lp}");
+}
+
+/// Reassociating `bind (bind c (x => e)) k` makes a continuation that
+/// captures the inner one's captures, then the outer one's: here `y` (for
+/// `step`'s second bump) and `m` (for `walk`'s call), both read where they
+/// were (SW-7257).
+#[test]
+fn a_reassociated_continuation_captures_both_continuations_captures() {
+    let ir = ir(&format!(
+        r#"{COUNTER}
+def step (x: Nat) (y: Nat): {{Counter}} Nat :=
+  let a := Counter.bump x
+  let b := Counter.bump y
+  a * 10 + b
+
+def walk (n: Nat) (acc: Nat): {{Counter}} Nat := match n with
+  | 0 => acc
+  | Succ m =>
+    let r := step m acc
+    walk m (r + m)
+
+def main(): {{IO}} () := IO.print "${{runCounter (() => walk 10 1)}}"
+"#
+    ));
+    let walk = function(&ir, "Main.walk");
+    assert!(!walk.contains("%EffectBind(%EffectBind("), "{walk}");
+    assert_eq!(walk.matches("%EffectBind(").count(), 2, "{walk}");
+    // The first continuation captures `acc` then `m`; the second reads
+    // `acc`'s bump through its own capture and passes `m` (`c1`) on.
+    assert!(walk.contains("[c0 = v1, c1 = v2]"), "{walk}");
+    assert!(walk.contains("Main.walk(c1,"), "{walk}");
+}
+
+/// A bind of a computation that is `Done` in some branches goes into the
+/// branches, where those are the continuation applied (SW-7257).
+#[test]
+fn a_bind_of_a_branch_goes_into_its_branches() {
+    let ir = ir(&format!(
+        r#"{COUNTER}
+def picks: Nat → {{Counter}} Nat
+  | 0 => 0
+  | Succ m =>
+    let x := if m % 3 == 0 then Counter.bump m else m + 7
+    let rest := picks m
+    x * 100 + rest
+
+def main(): {{IO}} () := IO.print "${{runCounter (() => picks 4)}}"
+"#
+    ));
+    let pick = function(&ir, "Main.picks");
+    assert!(!pick.contains("%EffectBind({"), "{pick}");
+    assert!(pick.contains("Done("), "{pick}");
+}
+
 /// Loops built around a call whose arguments bind variables of their own
 /// (`examples/accept/trmc-argument-binders.sw`) are well formed, and no two
 /// globals share a name.
