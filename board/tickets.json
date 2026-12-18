@@ -64925,7 +64925,7 @@
     {
       "id": 7232,
       "title": "[Opus] [paper] Kernel, unifier and solver walk Rc-shared terms as trees, so proof terms whose implicit arguments repeat a large proposition (nested ∨ / Decidable.or: SW-6572, SW-7226) cost O(n²) though they share in memory; survey where a memoised (pointer-keyed) walk would make checking linear in the DAG size, and what it costs (docs/proposals note)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64933,7 +64933,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Paper lane started 18 Dec 17:24, Opus, est. 45 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
