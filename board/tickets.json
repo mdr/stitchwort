@@ -1,5 +1,5 @@
 {
-  "next": 7177,
+  "next": 7178,
   "tickets": [
     {
       "id": 47,
@@ -63831,6 +63831,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 18 Dec 00:43, Sonnet (DeepSeek slot busy), est. 25 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7177,
+      "title": "[Sonnet] Nat bridges for NonEmptyList.maximum/minimum (NonEmptyList.maximumNat/minimumNat via SW-2001's Ord.maxNat lemmas); move SW-2001's demo theorem Ord.maxNatArithmeticExample out of std (List/Membership.sw) into an example or test; document the Text natives in Text's API docs (code-review-std S9's last item) (SW-2001 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
