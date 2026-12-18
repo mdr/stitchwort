@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+   ╭─[ reject/unsolved-implicit-names-parameter.sw:7:16 ]
+   │
+ 7 │ def go: Nat := keep _ 4
+   │                ────┬───  
+   │                    ╰───── the compiler couldn't work out what goes here
+   │ 
+   │ Note: `keep`'s implicit `a`, not worked out; give it with `[a := …]`
+───╯

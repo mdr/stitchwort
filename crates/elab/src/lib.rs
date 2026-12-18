@@ -2411,6 +2411,7 @@ impl Elaborator {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let bounded = self.bounded_at(span);
                 let bounded_note;
+                let origin_note;
                 let note = if self.attempt.proof_holes.borrow().contains(&m) {
                     // A proof left as `_` (D641).
                     "write `?` to see what's needed here"
@@ -2420,6 +2421,10 @@ impl Elaborator {
                          nothing here fixes it: write the type, `(({name}: T) ∈ …)`"
                     );
                     &bounded_note
+                } else if let Some(origin) = self.attempt.store.meta_origin(m) {
+                    // The call that made the unknown, and its parameter.
+                    origin_note = origin.to_string();
+                    &origin_note
                 } else if matches!(self.unit.module.phase, Phase::Signature | Phase::Header) {
                     // A `_` in a declaration's type is checked before its
                     // body, so no argument or body can fill it (SW-2850).
