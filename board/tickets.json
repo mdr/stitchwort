@@ -1,5 +1,5 @@
 {
-  "next": 7213,
+  "next": 7214,
   "tickets": [
     {
       "id": 47,
@@ -64551,6 +64551,22 @@
       "commits": [
         "b58d2697c2"
       ]
+    },
+    {
+      "id": 7213,
+      "title": "[Sonnet] 'did you mean' for an unknown dot name offers a theorem where a function is expected: rules.map (.scale ∘ double) suggests Nat.scaleLe (a lemma); prefer non-theorems, or leave theorems out when the use needs a value of function type (examples/reject/composition-after-method-section)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
