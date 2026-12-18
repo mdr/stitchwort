@@ -5793,7 +5793,7 @@
     {
       "id": 1904,
       "title": "[Sonnet] Split check.rs (7,228 lines), pure move: ctx, messages, apply, the match-equation transport",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -5802,10 +5802,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 4; F6). D2652: one file at a time, when no lane touches it. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/check.rs is now 11,514 lines (was 7,228), so the split matters more; D2652: one file at a time when no lane touches it.\n\nTriage (D3799, 2026-11-29): Pure move split; D2652 quiet window Size M. Evidence: check.rs is now 11.5k lines\n\nStarted 18 Dec 14:37, Sonnet, est. 40 min.",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 4; F6). D2652: one file at a time, when no lane touches it. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/elab/src/check.rs is now 11,514 lines (was 7,228), so the split matters more; D2652: one file at a time when no lane touches it.\n\nTriage (D3799, 2026-11-29): Pure move split; D2652 quiet window Size M. Evidence: check.rs is now 11.5k lines\n\nStarted 18 Dec 14:37, Sonnet, est. 40 min.\n\nModel result: Sonnet, worked, ~35 min (est. 40). check.rs (16,102) → check.rs root 946 + check/{ctx 1468, messages 1397, transport 947, infer 2513, apply 2489, checking 4102, compare 2423}; pub use re-exports keep crate::check::X; moved private items pub(super) (blanket; narrowing is a cleanup). Scan paths updated in scan_tests.rs and core recursion.rs. Orchestrator checked word-for-word against the old file: only wrapping, use/mod and impl re-openings differ. Verifier: hashes, elab guards, core recursion, clippy: pass; lane ran accepted examples.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3867c4ec17"
+      ]
     },
     {
       "id": 1905,
