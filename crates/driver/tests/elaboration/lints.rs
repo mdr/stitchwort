@@ -2123,6 +2123,48 @@ def lone: Nat := span 7 8
     );
 }
 
+/// `named-arguments` leaves alone literals passed to parameters that are all
+/// single-letter names of one type (`Nat.xor 29 7`); long names, a mix of
+/// short and long, and single letters of different types still fire
+/// (SW-5229, D4098).
+#[test]
+fn named_arguments_stays_quiet_on_interchangeable_parameters() {
+    let quiet = r#"import Std (Nat)
+
+def three (a b c: Nat): Nat := a + b + c
+
+def xor: Nat := Nat.xor 29 7
+
+def biggest: Nat := Nat.max 29 7
+
+def divisor: Nat := Nat.gcd 12 18
+
+def triple: Nat := three 1 2 3
+"#;
+    let codes = lint_codes("interchangeable.sw", quiet);
+    assert!(!codes.contains(&"L-NAMED-ARGUMENTS"), "{codes:?}");
+    let loud = r#"import Std (Int, Nat)
+
+def span (low high: Nat): Nat := high - low
+
+def mixed (a: Nat) (high: Nat): Nat := high - a
+
+def shifted (a: Nat) (b: Int): Int := b
+
+def lengths: Nat := span 1 2
+
+def halves: Nat := mixed 1 2
+
+def offset: Int := shifted 1 2
+"#;
+    let codes = lint_codes("distinct.sw", loud);
+    assert_eq!(
+        codes.iter().filter(|c| **c == "L-NAMED-ARGUMENTS").count(),
+        3,
+        "{codes:?}"
+    );
+}
+
 /// The conjunction-record note names the definition the facts come from: a
 /// parameter's type, or the theorem the chain is taken from (SW-6839, T-C1).
 #[test]

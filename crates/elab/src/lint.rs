@@ -4420,6 +4420,16 @@ impl Elaborator {
         if named.len() < 2 {
             return None;
         }
+        // Interchangeable arguments (`Nat.max 29 7`, `Nat.gcd 12 18`) have no
+        // roles to name: every flagged parameter has a single-letter name
+        // and they all have the same type (SW-5229, D4098).
+        let kind_of = |i: usize| params[i].1;
+        if named
+            .iter()
+            .all(|(i, name, _)| name.chars().count() == 1 && kind_of(*i) == kind_of(named[0].0))
+        {
+            return None;
+        }
         let mut d = Diagnostic::hint(
             NAMED_ARGUMENTS,
             format!("this call passes {} literals by position", named.len()),
