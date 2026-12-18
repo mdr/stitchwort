@@ -65052,7 +65052,7 @@
     {
       "id": 7239,
       "title": "[Sonnet] Build D4106: Map's and Set's own map, filter, folds, any/all, count, sumBy take effectful callbacks with List's promises, per docs/proposals/map-set-effectful-callbacks.md (two stages); guide + syntax.md; std pins",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65060,7 +65060,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From D4106 (Matt, 18 Dec 18:30). Design SW-7208. Queued after SW-5229.\n\nStarted 18 Dec 19:10, Sonnet, est. 35 min.",
+      "body": "From D4106 (Matt, 18 Dec 18:30). Design SW-7208. Queued after SW-5229.\n\nStarted 18 Dec 19:10, Sonnet, est. 35 min.\n\nDone 19:3x, Sonnet: Map+Set stages built in one commit; example examples/accept/map-set-effectful-callbacks.sw (25 tests), guide+syntax.md, hash and dictionary.js snapshots re-recorded. Stage 3 (row-generic ToList lemmas) not done.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
