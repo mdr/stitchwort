@@ -121,6 +121,12 @@ impl Snapshot {
 
     /// Undoes everything done since the snapshot was taken.
     pub(crate) fn restore(self, cx: &mut Ctx) {
+        // Calls noted as settled inside the attempt may mention the
+        // metavariables dropped next, which printing would read.
+        let before = self.attempt.metas();
+        for entry in cx.e.decl.settled.borrow_mut().iter_mut() {
+            entry.undone |= entry.metas > before;
+        }
         cx.e.attempt.restore(self.attempt);
         cx.e.drop_local_types_since(self.local_types);
         cx.e.drop_refs_since(self.refs);

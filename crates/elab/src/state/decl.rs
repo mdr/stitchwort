@@ -474,6 +474,13 @@ pub(crate) struct Settled {
     /// made if the call fails.
     pub(crate) param: stitchwort_core::Name,
     pub(crate) given: Value,
+    /// How many metavariables there were when `given` was noted: it may
+    /// mention any below that.
+    pub(crate) metas: usize,
+    /// Set when the attempt that noted it was undone and dropped the
+    /// metavariables `given` may mention (`undo::Snapshot::restore`): it
+    /// still counts as a settled call, but can't be printed.
+    pub(crate) undone: bool,
     /// `given` printed, set with `note`: to tell whether an error is about it.
     pub(crate) given_shown: Option<String>,
     /// What an error from the call is given if the body fails with it,

@@ -564,6 +564,8 @@ pub(super) fn note_settled(cx: &Ctx, args: &[Arg], x: &Name, given: &Value) {
         span: at,
         param: x.clone(),
         given: given.clone(),
+        metas: cx.e.attempt.store.mark().metas,
+        undone: false,
         given_shown: None,
         note: None,
     });
@@ -580,7 +582,7 @@ pub(super) fn settled_call_failed(cx: &Ctx, index: usize) {
     let Some(entry) = settled.get_mut(index) else {
         return;
     };
-    if entry.note.is_none() {
+    if entry.note.is_none() && !entry.undone {
         let given = cx.show(&entry.given);
         entry.note = Some(format!(
             "`{}` was taken as `{given}` from the expected type",
