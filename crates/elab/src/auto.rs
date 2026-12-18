@@ -738,7 +738,7 @@ fn congruence(
             )),
             stitchwort_core::ProofMark::Unknown,
         );
-        proof = Term::J(
+        proof = Term::transport(
             Rc::new(motive),
             Rc::new(proof),
             Rc::new(pi),

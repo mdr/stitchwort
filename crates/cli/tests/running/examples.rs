@@ -416,6 +416,61 @@ fn no_example_snapshots_are_orphaned() {
     );
 }
 
+/// Whether `source` has `J` as a word of its own: a `J` the reader wrote.
+fn writes_j(source: &str) -> bool {
+    let word =
+        |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'');
+    source.match_indices('J').any(|(i, _)| {
+        !word(source[..i].chars().next_back()) && !word(source[i + 1..].chars().next())
+    })
+}
+
+/// A `J` the compiler built (a rewrite, a transport, `cases`) is shown by
+/// what it transports, never as `J (…) …`, which the reader can't connect
+/// to anything they wrote (SW-1940). So a rejected or soundness example's
+/// output shows `J (` only where its source writes a `J`.
+#[test]
+fn only_source_written_j_is_shown_as_j() {
+    let snapshots = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/running/snapshots");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let mut shown = Vec::new();
+    let mut checked = 0;
+    for kind in ["reject", "soundness"] {
+        for entry in std::fs::read_dir(examples.join(kind)).expect("readable examples folder") {
+            let path = entry.expect("readable directory entry").path();
+            let Some(stem) = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|name| name.strip_suffix(".sw"))
+            else {
+                continue;
+            };
+            let snapshot = snapshots.join(format!("running__examples__{kind}__{stem}.snap"));
+            let Ok(output) = std::fs::read_to_string(&snapshot) else {
+                continue;
+            };
+            checked += 1;
+            let source = std::fs::read_to_string(&path).expect("readable example");
+            if output.contains("J (") && !writes_j(&source) {
+                shown.push(format!("{kind}/{stem}.sw"));
+            }
+        }
+    }
+    assert!(checked > 0, "found no reject or soundness snapshots");
+    assert!(
+        shown.is_empty(),
+        "these examples' output shows a `J` their source doesn't write:\n{}",
+        shown.join("\n")
+    );
+}
+
+#[test]
+fn writes_j_finds_j_as_a_word() {
+    assert!(writes_j("def n: Nat := J (y p => Nat) 0 same"));
+    assert!(writes_j("(J m b p) q"));
+    assert!(!writes_j("theorem Jx: Joined = J2 := byComputing"));
+}
+
 /// Examples run with this much stack (and the matching resource limits), as
 /// they would from the command line, rather than a test thread's 2 MiB.
 const STACK: usize = 16 * 1024 * 1024;

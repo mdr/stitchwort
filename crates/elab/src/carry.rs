@@ -218,7 +218,7 @@ impl Carry {
             Rc::new(Term::Var(0)),
             ProofMark::Unknown,
         );
-        let along = Term::J(
+        let along = Term::transport(
             Rc::new(motive(body)),
             Rc::new(id),
             Rc::new(c.clone()),
@@ -243,7 +243,7 @@ impl Carry {
             Rc::new(Term::Var(1)),
             Rc::new(self.tru.clone()),
         );
-        Term::J(Rc::new(motive(body)), Rc::new(h), Rc::new(c.clone()), mark)
+        Term::transport(Rc::new(motive(body)), Rc::new(h), Rc::new(c.clone()), mark)
     }
 
     /// `s = t[X]` from `c: s0 = X`, where `s = t[s0]`: `J (y _ => s = t[y])
@@ -254,7 +254,7 @@ impl Carry {
             Rc::new(s.shift(g, 2, 0)?),
             Rc::new(ty),
         );
-        Ok(Term::J(
+        Ok(Term::transport(
             Rc::new(motive(body)),
             Rc::new(Term::Refl),
             Rc::new(c.clone()),
@@ -282,7 +282,7 @@ pub(crate) fn then_of(g: &Ev, ty: &Term, lhs: &Term, k: Term, q: Term) -> Result
         Rc::new(lhs.shift(g, 2, 0)?),
         Rc::new(Term::Var(1)),
     );
-    Ok(Term::J(
+    Ok(Term::transport(
         Rc::new(motive(body)),
         Rc::new(k),
         Rc::new(q),
@@ -298,7 +298,7 @@ pub(crate) fn sym_of(g: &Ev, ty: &Term, rhs: &Term, p: Term) -> Result<Term> {
         Rc::new(Term::Var(1)),
         Rc::new(rhs.shift(g, 2, 0)?),
     );
-    Ok(Term::J(
+    Ok(Term::transport(
         Rc::new(motive(body)),
         Rc::new(Term::Refl),
         Rc::new(p),

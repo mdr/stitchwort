@@ -612,7 +612,7 @@ fn rewrite_body(
                     unreachable!("the motive is an equation")
                 };
                 *current = (*next).clone();
-                *proof = Term::J(
+                *proof = Term::transport(
                     Rc::new(step.motive),
                     Rc::new(proof.clone()),
                     Rc::new(step.proof),

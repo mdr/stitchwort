@@ -2656,7 +2656,7 @@ fn bool_clash(cx: &mut Ctx, goal: &Value, levels: &[usize]) -> Result<Option<Ter
             return h;
         }
         let body = Term::Eq(bool_ty(), Rc::new(Term::Var(1)), Rc::new(c));
-        Term::J(
+        Term::transport(
             Rc::new(motive(body)),
             Rc::new(Term::Refl),
             Rc::new(h),
@@ -2668,14 +2668,14 @@ fn bool_clash(cx: &mut Ctx, goal: &Value, levels: &[usize]) -> Result<Option<Ter
     let h_false = turned(var(f_level), ctor(fls), f_left);
     let e_under = e_term.shift(&g, 2, 0)?;
     let back = Term::Eq(bool_ty(), Rc::new(Term::Var(1)), Rc::new(e_under));
-    let false_eq_e = Term::J(
+    let false_eq_e = Term::transport(
         Rc::new(motive(back)),
         Rc::new(Term::Refl),
         Rc::new(h_false),
         ProofMark::Unknown,
     );
     let forward = Term::Eq(bool_ty(), Rc::new(ctor(fls)), Rc::new(Term::Var(1)));
-    let false_eq_true = Term::J(
+    let false_eq_true = Term::transport(
         Rc::new(motive(forward)),
         Rc::new(false_eq_e),
         Rc::new(h_true),
@@ -2729,7 +2729,7 @@ fn contradiction(cx: &mut Ctx, eq: CtorEquation, goal: &Value) -> Result<Term> {
                 )),
                 ProofMark::Unknown,
             );
-            Term::J(
+            Term::transport(
                 Rc::new(motive),
                 Rc::new(Term::Refl),
                 Rc::new(h),
@@ -2749,7 +2749,7 @@ fn contradiction(cx: &mut Ctx, eq: CtorEquation, goal: &Value) -> Result<Term> {
             unreachable!("an equation")
         };
         let motive = family(cx, &eq.ty, &l, eq.d, branches, &Value::Sort(Sort::Prop))?;
-        Term::J(
+        Term::transport(
             Rc::new(motive),
             Rc::new(Term::ctor(trivial.0, trivial.1, Vec::new())),
             Rc::new(h),
@@ -3043,7 +3043,7 @@ fn field_proof(cx: &mut Ctx, level: usize, i: usize, a: &Value, field_ty: &Value
         )),
         ProofMark::Unknown,
     );
-    let proof = Term::J(
+    let proof = Term::transport(
         Rc::new(motive),
         Rc::new(Term::Refl),
         Rc::new(Term::Var(cx.level() - 1 - level)),
@@ -3391,14 +3391,14 @@ fn substitute(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Option<Term>>
             )),
             ProofMark::Unknown,
         );
-        Term::J(
+        Term::transport(
             Rc::new(turn),
             Rc::new(Term::Refl),
             Rc::new(at(fact)),
             ProofMark::Unknown,
         )
     };
-    let mut proof = Term::J(
+    let mut proof = Term::transport(
         Rc::new(motive),
         Rc::new(base),
         Rc::new(equation),

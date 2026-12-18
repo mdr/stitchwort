@@ -1570,7 +1570,7 @@ impl BranchLib {
         );
         // Under `e`: `e` is 0, the hypothesis 1. `J` along `b = notX` from
         // `b = X` gives `notX = X`.
-        let swapped = Term::J(
+        let swapped = Term::transport(
             Rc::new(motive),
             Rc::new(Term::Var(0)),
             Rc::new(Term::Var(1)),
@@ -1648,7 +1648,7 @@ impl BranchLib {
         );
         let motive = lam("y", lam("e", pi(dom, cod)));
         Ok(Term::app(
-            Term::J(
+            Term::transport(
                 Rc::new(motive),
                 Rc::new(id),
                 Rc::new(hyp),
@@ -1688,7 +1688,7 @@ impl BranchLib {
         );
         let motive = lam("y", lam("e", pi(dom, cod)));
         let swapped = Term::app(
-            Term::J(
+            Term::transport(
                 Rc::new(motive),
                 Rc::new(id),
                 Rc::new(Term::Var(0)),
@@ -1818,7 +1818,7 @@ impl BranchLib {
                             out
                         }
                     };
-                    Term::J(
+                    Term::transport(
                         Rc::new(motive),
                         Rc::new(q.shift(g, 1, 0)?),
                         Rc::new(proof),
@@ -1996,7 +1996,7 @@ impl BranchLib {
                         );
                         let motive = lam("y", lam("e", pi(dom, cod)));
                         Term::app(
-                            Term::J(
+                            Term::transport(
                                 Rc::new(motive),
                                 Rc::new(id),
                                 Rc::new(Term::Var(top - 1 - level)),
@@ -2016,7 +2016,7 @@ impl BranchLib {
                             Term::Eq(None, Rc::new(call(2, false)?), Rc::new(Term::Var(1))),
                         ),
                     );
-                    Term::J(
+                    Term::transport(
                         Rc::new(motive),
                         Rc::new(local),
                         Rc::new(q),
@@ -7865,7 +7865,7 @@ impl<'a> Walk<'a> {
                 )),
                 ProofMark::Unknown,
             );
-            return Ok(Term::J(
+            return Ok(Term::transport(
                 Rc::new(motive),
                 Rc::new(own),
                 Rc::new(then),
@@ -8351,7 +8351,7 @@ impl<'a> Walk<'a> {
             )),
             ProofMark::Unknown,
         );
-        Ok(Term::J(
+        Ok(Term::transport(
             Rc::new(motive),
             Rc::new(own),
             Rc::new(proof),

@@ -360,7 +360,7 @@ fn rewrite_at(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Result<(Te
                 for step in steps {
                     ty = step.goal;
                     shown_ty = step.shown_goal;
-                    term = Term::J(
+                    term = Term::transport(
                         Rc::new(step.motive),
                         Rc::new(term),
                         Rc::new(step.proof),
@@ -687,7 +687,7 @@ fn close_rewrite(
     };
     let mut term = base;
     for step in steps.into_iter().rev() {
-        term = Term::J(
+        term = Term::transport(
             Rc::new(step.motive),
             Rc::new(term),
             Rc::new(step.proof),
@@ -2730,7 +2730,7 @@ impl Search<'_, '_> {
                     {
                         let motive = crate::carry::motive((**dom).clone());
                         let p = a.shift(&g, 2, under)?;
-                        let carried = Term::J(
+                        let carried = Term::transport(
                             Rc::new(motive.clone()),
                             Rc::new(p.clone()),
                             Rc::new(c.clone()),
@@ -2739,7 +2739,7 @@ impl Search<'_, '_> {
                         self.carried.set(true);
                         // In a later motive's body the proof is carried
                         // along its own `q: lhs = y`.
-                        let seen = Term::J(
+                        let seen = Term::transport(
                             Rc::new(motive.shift(&g, 2, 0)?),
                             Rc::new(p.shift(&g, 2, 0)?),
                             Rc::new(Term::Var(0)),

@@ -2018,6 +2018,12 @@ impl<'g> Printer<'g> {
             Term::App(..) if let Some(shown) = self.update(names, term) => (shown, Prec::Atom),
             Term::App(..)
                 if !self.show_hidden.get()
+                    && let Some(shown) = self.transported_argument(names, term) =>
+            {
+                shown
+            }
+            Term::App(..)
+                if !self.show_hidden.get()
                     && let Some(shown) = self.call_with_defaults(names, term) =>
             {
                 shown
@@ -2470,6 +2476,9 @@ impl<'g> Printer<'g> {
                 // The right side takes its type from the left.
                 let rhs = side(names, b);
                 (format!("{lhs} = {rhs}"), Prec::Eq)
+            }
+            Term::J(m, b, p, _) if !self.show_hidden.get() && Term::is_transport_motive(m) => {
+                self.transported(names, b, p)
             }
             Term::J(m, b, p, _) => self.applied(names, "J".into(), [&**m, &**b, &**p].into_iter()),
             // A projection, as field access is written: `p.row`.
@@ -4206,6 +4215,38 @@ impl<'g> Printer<'g> {
             ty = codomain.strip_loc();
         }
         fixed
+    }
+
+    /// A `J` the compiler built ([`Term::transport`]) as what it
+    /// transports, `h transported along e`: the reader wrote `h`, never the
+    /// `J`. The motive is left out; where two such terms differ only in
+    /// it, the hidden form shows them in full.
+    fn transported(&self, names: &mut Vec<Name>, base: &Term, proof: &Term) -> (String, Prec) {
+        let base = self.print(names, base, Prec::App);
+        let proof = self.print(names, proof, Prec::Atom);
+        (format!("{base} transported along {proof}"), Prec::Arrow)
+    }
+
+    /// A compiler-made `J` whose base is the identity, applied: a term
+    /// carried backwards along an equation (the motive `T y → T lhs`), as
+    /// [`Printer::transported`] shows that term.
+    fn transported_argument(&self, names: &mut Vec<Name>, term: &Term) -> Option<(String, Prec)> {
+        let (head, args) = term.spine();
+        let Term::J(motive, base, proof, _) = head else {
+            return None;
+        };
+        let Term::Lam(_, _, body, _) = base.strip_loc() else {
+            return None;
+        };
+        if !Term::is_transport_motive(motive) || !matches!(body.strip_loc(), Term::Var(0)) {
+            return None;
+        }
+        let (first, rest) = args.split_first()?;
+        let (text, prec) = self.transported(names, first, proof);
+        if rest.is_empty() {
+            return Some((text, prec));
+        }
+        Some(self.applied(names, format!("({text})"), rest.iter().copied()))
     }
 
     fn applied<'t>(

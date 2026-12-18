@@ -11,6 +11,11 @@ use crate::chars::Chars;
 
 pub type Name = Rc<str>;
 
+/// The name of the first binder of a `J` motive the elaborator built
+/// ([`Term::transport`]). It starts with `%`, as the compiler's own names
+/// do, so where it is shown as a name it reads as `y`.
+pub const TRANSPORT: &str = "%y.transport";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DefId(pub usize);
 
@@ -573,6 +578,35 @@ impl Term {
             Term::Eq(Some(ty), x, y) => Some((ty, x, y)),
             _ => None,
         }
+    }
+
+    /// A `J` the elaborator builds (a rewrite, a transport, a cast), not
+    /// one written in the source: its motive's first binder is called
+    /// [`TRANSPORT`], which no source name can be, so messages can show it
+    /// by what it transports rather than as a `J` the reader never wrote.
+    /// Binder names are left out of evaluation, comparison and hashing, so
+    /// the mark changes nothing else; it lasts as long as the motive's
+    /// binder does, through evaluation and reading back. A motive that
+    /// isn't a lambda is left unmarked.
+    pub fn transport(
+        motive: impl Into<Rc<Term>>,
+        base: impl Into<Rc<Term>>,
+        proof: impl Into<Rc<Term>>,
+        mark: ProofMark,
+    ) -> Term {
+        let motive = motive.into();
+        let motive = match &*motive {
+            Term::Lam(_, icit, body, m) => {
+                Rc::new(Term::Lam(TRANSPORT.into(), *icit, body.clone(), *m))
+            }
+            _ => motive,
+        };
+        Term::J(motive, base.into(), proof.into(), mark)
+    }
+
+    /// Whether this `J`'s motive carries [`Term::transport`]'s mark.
+    pub fn is_transport_motive(motive: &Term) -> bool {
+        matches!(motive.strip_loc(), Term::Lam(x, ..) if &**x == TRANSPORT)
     }
 
     /// `strip_loc`, keeping the `Rc`.

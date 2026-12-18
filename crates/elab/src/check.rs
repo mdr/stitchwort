@@ -3575,12 +3575,7 @@ impl<'e> Ctx<'e> {
                 ProofMark::Unknown,
             );
             let proof = Term::Var(level - 1 - along.equation);
-            let j = Term::J(
-                Rc::new(motive),
-                Rc::new(base),
-                Rc::new(proof),
-                ProofMark::Unknown,
-            );
+            let j = Term::transport(motive, base, proof, ProofMark::Unknown);
             Ok(Some(match forward {
                 true => j,
                 false => Term::app(j, along.term.clone()),

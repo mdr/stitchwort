@@ -689,7 +689,7 @@ impl Search<'_> {
                     equation,
                     text: e,
                 } => {
-                    term = Term::J(
+                    term = Term::transport(
                         Rc::new(motive),
                         Rc::new(term),
                         Rc::new(equation),
@@ -1477,7 +1477,7 @@ impl Search<'_> {
                 let new_ty = replaced(cx, n, &ty_term, x, t.clone())?;
                 let x_value = Value::var(x);
                 let motive = motive_from(cx, n, x, &a, &x_value, &ty_term)?;
-                let proof = Term::J(
+                let proof = Term::transport(
                     Rc::new(motive),
                     Rc::new(Term::Var(cx.level() - 1 - f.level)),
                     Rc::new(fwd.shift(&g, cx.level() - n, 0)?),
@@ -1840,7 +1840,7 @@ fn flipped_equation(cx: &Ctx, a: &Value, l: &Value, r: &Value, e: Term) -> Resul
         )),
         ProofMark::Unknown,
     );
-    Ok(Term::J(
+    Ok(Term::transport(
         Rc::new(motive),
         Rc::new(Term::Refl),
         Rc::new(e),

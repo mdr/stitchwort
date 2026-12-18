@@ -513,7 +513,7 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
             let motive = motive(ordering_of(cx, r, Term::Var(1), c)?);
             (
                 r,
-                Term::J(
+                Term::transport(
                     Rc::new(motive),
                     Rc::new(step.proof.clone()),
                     Rc::new(sym),
@@ -526,7 +526,7 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
             let motive = motive(ordering_of(cx, r, a, Term::Var(1))?);
             (
                 r,
-                Term::J(
+                Term::transport(
                     Rc::new(motive),
                     Rc::new(acc.proof.clone()),
                     Rc::new(step.proof.clone()),
