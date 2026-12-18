@@ -251,6 +251,9 @@ pub(crate) struct Decl {
     /// While lifting, the `let`s each draft's terms are folded back to
     /// (`lift::Arounds`); empty otherwise.
     pub(crate) arounds: RefCell<lift::Arounds>,
+    /// While a batch of drafts is resolved: what reading back each draft's
+    /// body and goal gave (`lift::ReadBacks`); `None` otherwise.
+    pub(crate) read_backs: RefCell<Option<lift::ReadBacks>>,
     /// Run bodies for lifted helpers that take a `let`'s value from their
     /// caller, set once the helper is final (`lift.rs`). A helper is final
     /// when its owner is, in the same declaration; one whose owner failed
@@ -574,6 +577,7 @@ impl Decl {
             decreasing,
             recursion,
             arounds,
+            read_backs,
             pending_run_bodies,
             run_twins,
             run_seeds,
@@ -659,6 +663,7 @@ impl Decl {
             ("decreasing", decreasing.borrow().is_none()),
             ("recursion", recursion.is_none()),
             ("arounds", arounds.borrow().is_empty()),
+            ("read_backs", read_backs.borrow().is_none()),
             ("pending_run_bodies", pending_run_bodies.is_empty()),
             ("run_twins", run_twins.is_empty()),
             ("run_seeds", run_seeds.is_empty()),

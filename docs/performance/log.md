@@ -46,6 +46,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7234: `auto`'s `size` counts without copying; `lift` reads a draft's body and goal back once per batch
+
+- **Status:** merged (`crates/elab/src/auto.rs` `size`; `crates/elab/src/lift.rs`
+  `unrefine_before`, `ReadBacks`).
+- **Problem.** SW-7232's note found two quadratic costs in elaborating a long
+  `auto` goal: `size` forced a clone of the value at every node it counted
+  (a `Data` value copies its argument vector all the way down), and `lift`
+  read `auto`'s solution back four times per declaration (`captures`,
+  `parts`, `parts`, `proof_in_spine`).
+- **Change.** `size` walks by reference (`force_ref`). A draft's body or goal
+  read-back (`unrefine_before`) is kept for the rest of one `resolve_batch`,
+  keyed by draft, which of the two, depth, `lets` and `before`, and by the
+  length of the metavariable trail (a solution made since discards it). It is
+  stored only when the read-back never called `keep`, so it holds no unsolved
+  metavariable and doesn't depend on which ones the caller keeps. The four
+  uses differ in `keep` (`in_batch`, none) and in depth (`proof_in_spine`
+  reads at the spine's depth), so they can't share one term; the memo shares
+  what is the same (`captures` and `parts`' body and goal at the draft's
+  full depth). Terms, hashes and messages are unchanged.
+- **Measured** (release, `check --no-cache --timings`, `STITCHWORT_JOBS=2`,
+  `Probe.main` elaboration ms; steps in brackets; one run each):
+
+  | k | before | `size` only | and read-back memo |
+  |---|---|---|---|
+  | 200 | 633 (2,003,860) | 475 | 391 (1,799,754) |
+  | 400 | 4,852 (7,487,760) | 3,437 | 2,665 (6,679,854) |
+
+  Kernel ms are unchanged within noise (159 and 1,142 before). A `sample` at
+  400 afterwards: the top of the stack is `Value` clone and drop under
+  `unify::solve::rename_in` (about 31,000 of the elaborator's frames), the
+  `auto` search's solving of `Decidable.or`'s `{p} {q}`, not read-back. That
+  is the next cost.
+- **No speed guard:** step counts don't see clones, and a time-based test
+  would be flaky.
+
 ### SW-6505: a definition applied to several arguments is one call to the evaluator; `xs.map f` in a proof costs about what hand recursion does
 
 - **Status:** merged (kernel evaluator, `crates/core/src/value.rs`, `def_call`).

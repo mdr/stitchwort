@@ -2664,17 +2664,31 @@ fn premise_cost(g: &crate::unify::Unifier<'_>, part: &Value, prop: &Value) -> Re
 /// The number of data types, constructors and equations in a proposition: a
 /// measure of whether one is part of another.
 fn size(g: &Ev, value: &Value) -> Result<usize> {
-    let sum = |parts: &[Value]| -> Result<usize> {
+    // Walks by reference: copying a `Data` value copies its arguments
+    // (a vector) all the way down, which made counting quadratic.
+    let sum = |parts: &[&Value]| -> Result<usize> {
         let mut total = 1;
         for part in parts {
             total += size(g, part)?;
         }
         Ok(total)
     };
-    Ok(match force(g, value.clone())? {
-        Value::Data(_, parts) => sum(&parts)?,
-        Value::Ctor(_, _, fields) => sum(&fields)?,
-        Value::Eq(ty, x, y) => sum(&[(*ty).clone(), (*x).clone(), (*y).clone()])?,
+    Ok(match &*stitchwort_core::value::force_ref(g, value)? {
+        Value::Data(_, parts) => {
+            let mut total = 1;
+            for part in parts.iter() {
+                total += size(g, part)?;
+            }
+            total
+        }
+        Value::Ctor(_, _, fields) => {
+            let mut total = 1;
+            for field in fields.iter() {
+                total += size(g, field)?;
+            }
+            total
+        }
+        Value::Eq(ty, x, y) => sum(&[&**ty, &**x, &**y])?,
         _ => 1,
     })
 }
