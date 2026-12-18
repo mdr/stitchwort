@@ -65319,7 +65319,7 @@
     {
       "id": 7254,
       "title": "[Opus] def_call liveness (SW-7236 review N2, N3): while running, a non-quick argument followed only by erased arguments is evaluated under DefCallArg holding the environment (worse than before SW-6505); use DefCallLast when every later argument is quick or erased; fix docs/core.md's 'freed when the nested applications would have' sentence and the perf log's 'in review'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65327,7 +65327,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 20:19, Opus, est. 30 min.",
+      "body": "Started 18 Dec 20:19, Opus, est. 30 min.\n\nDone 20:58: DefCallLast now covers an argument whose later ones are quick or erased (rest_ready); probe peak 157-181 -> 135-141 MB (probe's own ~76 -> 48 MB); five benchmarks' steps/allocations/peak identical. Tests: core it (527), new core unit test (fails before), soundness examples, driver hash_stability|import_cost|pinned (27), bench baseline: all pass. core.md N3 sentence fixed; SW-7236 log entry marked merged.\n\nCorrection: the done time above is 20:55 (from date), not 20:58.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
