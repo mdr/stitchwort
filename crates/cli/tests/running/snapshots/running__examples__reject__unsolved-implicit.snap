@@ -9,5 +9,5 @@ expression: output
    │                  ───────┬───────  
    │                         ╰───────── the compiler couldn't work out what goes here
    │ 
-   │ Note: supply it explicitly with `f [x := …]`, or add a type annotation
+   │ Note: `List.length`'s implicit `a`, not worked out; give it with `[a := …]`
 ───╯
