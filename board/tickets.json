@@ -1,5 +1,5 @@
 {
-  "next": 7198,
+  "next": 7200,
   "tickets": [
     {
       "id": 47,
@@ -64227,7 +64227,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.",
+      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.\n\nD4103-D4105 asked on the decisions page 06:51 (adopt std-marked equivalences; @[search.equivalent]; leave commutativity out). Stages wait on D4103.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64244,6 +64244,38 @@
       ],
       "epic": "test-infra",
       "body": "Started 18 Dec 06:49, DeepSeek, est. 15 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7198,
+      "title": "[Sonnet] Search: a premise a = b is also searched with b replaced by a (finds SW-2182's eqTrue, equalOf, absDiffFixed); logic like SW-2186's ∧ split, after an empty first pass (SW-7196 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7199,
+      "title": "[DeepSeek] Std gaps (SW-7196): List.anyMember goes only List.Any → ∃, add the reverse; add a lemma that a list with a member isn't [] (and its ↔ form); docs per std style",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
