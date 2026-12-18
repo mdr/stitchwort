@@ -90,13 +90,30 @@ def Map.keys (m: Map k v [ord := o]): List k := m.toList.map Pair.fst
 def Map.values (m: Map k v [ord := o]): List v := m.toList.map Pair.snd
 
 --| Left fold over the entries in key order: `f (f initial k1 v1) k2 v2`.
-def Map.foldLeft (m: Map k v [ord := o]) (initial: b) (f: b → k → v → b): b :=
-  Quot.lift (Map.Raw.foldLeft f initial) (a b same => Map.Raw.foldLeftRespects f initial a b same) m.raw
+--|
+--| The callbacks of `Map`'s and `Set`'s `map`, `mapWithKey`, `filter`,
+--| `filterMap`, `partition`, `foldLeft`, `foldRight`, `any`, `all`, `count` and
+--| `sumBy` may perform abilities, as `List`'s do (`{e}` is the callback's row),
+--| with `List`'s promises: the effects run in key order, smallest key first
+--| (`foldRight`'s run largest key first); the callback is called at most once
+--| per entry; `any` and `all` stop calling it once the answer is decided. With
+--| a pure callback the row is empty and this is the tree walk, lifted through
+--| the quotient as before, so every lemma about it is unchanged. With an
+--| effectful one it is the same function over `Map.toList`: the quotient's
+--| lift needs a pure function, and a list of entries has a key order for the
+--| effects to follow. (docs/proposals/map-set-effectful-callbacks.md)
+def Map.foldLeft (m: Map k v [ord := o]) (initial: b) (f: b → k → v → {e} b): {e} b := match e with
+  | Effect.Effects.Empty =>
+    Quot.lift (Map.Raw.foldLeft f initial) (a b same => Map.Raw.foldLeftRespects f initial a b same) m.raw
+  | Effect.Effects.Ops op res =>
+    List.foldLeft [e := Effect.Effects.Ops op res] m.toList initial (acc entry => f acc entry.fst entry.snd)
 
 --| The sum of `f key value` over the entries, in key order: 0 for the empty
 --| map, without converting the map to a list first. `Map.example.sumBy
 --| (key text => key * text.length)` is `6` for the map `{1: "a", 2: "b", 3: "c"}`.
-def Map.sumBy (m: Map k v [ord := o]) (f: k → v → Nat): Nat := Map.foldLeft m 0 (acc key value => acc + f key value)
+--| `f` may perform abilities, which run in key order.
+def Map.sumBy (m: Map k v [ord := o]) (f: k → v → {e} Nat): {e} Nat :=
+  Map.foldLeft m 0 (acc key value => acc + f key value)
 
 -- Changing
 
@@ -178,20 +195,36 @@ def Map.adjust [auto ord: Ord k] (m: Map k v) (key: k) (f: v → v): Map k v := 
 }
 
 --| Every value changed by `f`; the keys stay ([`Map.getMap`]).
-def Map.map (m: Map k v [ord := o]) (f: v → w): Map k w [ord := o] := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.map f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.mapRespects f a b same))
-    m.raw
-}
+--| `f` may perform abilities, which run in key order (see `Map.foldLeft`).
+def Map.map (m: Map k v [ord := o]) (f: v → {e} w): {e} Map k w [ord := o] := match e with
+  | Effect.Effects.Empty => {
+    raw = Quot.lift
+      (rawMap => (Quot.mk (Map.Raw.map f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
+      (a b same => Quot.sound (Map.Raw.mapRespects f a b same))
+      m.raw
+  }
+  | Effect.Effects.Ops op res => Map.mapEntries [e := Effect.Effects.Ops op res] m (key value => f value)
 
---| The entries for which `p` holds ([`Map.getFilter`]).
-def Map.filter [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): Map k v := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.filter p rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.filterRespects p a b same))
-    m.raw
-}
+--| `Map.mapWithKey` for a callback that performs: the entries as a list, mapped in key order, then
+--| rebuilt (the keys are already in order, so O(n)). The effectful arm of `map` and `mapWithKey`,
+--| which can't lift the walk over the tree through the quotient.
+def Map.mapEntries (m: Map k v [ord := o]) (f: k → v → {e} w): {e} Map k w [ord := o] :=
+  Map.fromList [ord := o] (m.toList.map (entry => (entry.fst, f entry.fst entry.snd)))
+
+--| The entries for which `p` holds ([`Map.getFilter`]). `p` may perform
+--| abilities, which run in key order (see `Map.foldLeft`).
+def Map.filter [auto ord: Ord k] (m: Map k v) (p: k → v → {e} Bool): {e} Map k v := match e with
+  | Effect.Effects.Empty => {
+    raw = Quot.lift
+      (rawMap => (Quot.mk (Map.Raw.filter p rawMap): Quot (Map.Raw k v) Map.Raw.Equiv))
+      (a b same => Quot.sound (Map.Raw.filterRespects p a b same))
+      m.raw
+  }
+  | Effect.Effects.Ops op res => Map.filterEntries [e := Effect.Effects.Ops op res] m p
+
+--| `Map.filter` for a predicate that performs: the effectful arm of `filter`, through the entry list.
+def Map.filterEntries [auto ord: Ord k] (m: Map k v) (p: k → v → {e} Bool): {e} Map k v :=
+  (m.toList.filter (entry => p entry.fst entry.snd)).toMap
 
 --| `Map.liftBinary` with its first argument a raw map.
 def Map.liftBinaryRaw [auto ord: Ord k]
@@ -380,24 +413,43 @@ def Map.difference [auto ord: Ord k] (a: Map k v) (b: Map k w): Map k v :=
 -- More transforming
 
 --| Every value changed by `f`, which also sees its key; the keys stay ([`Map.getMapWithKey`]).
-def Map.mapWithKey (m: Map k v [ord := o]) (f: k → v → w): Map k w [ord := o] := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.mapWithKey f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.mapWithKeyRespects f a b same))
-    m.raw
-}
+--| `f` may perform abilities, which run in key order (see `Map.foldLeft`).
+def Map.mapWithKey (m: Map k v [ord := o]) (f: k → v → {e} w): {e} Map k w [ord := o] := match e with
+  | Effect.Effects.Empty => {
+    raw = Quot.lift
+      (rawMap => (Quot.mk (Map.Raw.mapWithKey f rawMap): Quot (Map.Raw k w [ord := o]) Map.Raw.Equiv))
+      (a b same => Quot.sound (Map.Raw.mapWithKeyRespects f a b same))
+      m.raw
+  }
+  | Effect.Effects.Ops op res => Map.mapEntries [e := Effect.Effects.Ops op res] m f
 
 --| The values `f` keeps, changed; `f` sees each key and value ([`Map.getFilterMap`]). O(n).
-def Map.filterMap [auto ord: Ord k] (m: Map k v) (f: k → v → Option w): Map k w := {
-  raw = Quot.lift
-    (rawMap => (Quot.mk (Map.Raw.mapMaybe f rawMap): Quot (Map.Raw k w) Map.Raw.Equiv))
-    (a b same => Quot.sound (Map.Raw.mapMaybeRespects f a b same))
-    m.raw
-}
+--| `f` may perform abilities, which run in key order (see `Map.foldLeft`).
+def Map.filterMap [auto ord: Ord k] (m: Map k v) (f: k → v → {e} Option w): {e} Map k w := match e with
+  | Effect.Effects.Empty => {
+    raw = Quot.lift
+      (rawMap => (Quot.mk (Map.Raw.mapMaybe f rawMap): Quot (Map.Raw k w) Map.Raw.Equiv))
+      (a b same => Quot.sound (Map.Raw.mapMaybeRespects f a b same))
+      m.raw
+  }
+  | Effect.Effects.Ops op res => Map.filterMapEntries [e := Effect.Effects.Ops op res] m f
 
---| The entries for which `p` holds, and those for which it doesn't.
-def Map.partition [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): (Map k v, Map k v) :=
-  (Map.filter m p, Map.filter m (key value => ¬(p key value)))
+--| `Map.filterMap` for a callback that performs: the effectful arm of `filterMap`, through the entry list.
+def Map.filterMapEntries [auto ord: Ord k] (m: Map k v) (f: k → v → {e} Option w): {e} Map k w :=
+  (m.toList.filterMap (entry =>
+    match f entry.fst entry.snd with
+      | Some value => Some (entry.fst, value)
+      | None => None)).toMap
+
+--| The entries for which `p` holds, and those for which it doesn't. With an
+--| effectful `p`, it is called once per entry.
+def Map.partition [auto ord: Ord k] (m: Map k v) (p: k → v → {e} Bool): {e} (Map k v, Map k v) := match e with
+  | Effect.Effects.Empty => (Map.filter m p, Map.filter m (key value => ¬(p key value)))
+  | Effect.Effects.Ops op res => Map.partitionEntries [e := Effect.Effects.Ops op res] m p
+
+--| `Map.partition` for a predicate that performs: the effectful arm of `partition`, through the entry list.
+def Map.partitionEntries [auto ord: Ord k] (m: Map k v) (p: k → v → {e} Bool): {e} (Map k v, Map k v) :=
+  (let parts := m.toList.partition (entry => p entry.fst entry.snd); (parts.fst.toMap, parts.snd.toMap))
 
 --| Every key changed by `f`, into a map ordered by `j`'s ordering; where two
 --| keys go to one, the later (larger) key's value wins ([`Map.getMapKeys`]).
@@ -407,25 +459,28 @@ def Map.mapKeys [auto ord: Ord j] (m: Map k v [ord := o]) (f: k → j): Map j v 
 -- More reading
 
 --| Right fold over the entries in key order: `f k1 v1 (f k2 v2 initial)`.
-def Map.foldRight (m: Map k v [ord := o]) (initial: b) (f: k → v → b → b): b :=
-  m.toList.foldRight initial (e acc => f e.fst e.snd acc)
+--| `f` may perform abilities, which run largest key first (see `Map.foldLeft`).
+def Map.foldRight (m: Map k v [ord := o]) (initial: b) (f: k → v → b → {e} b): {e} b :=
+  m.toList.foldRight initial (entry acc => f entry.fst entry.snd acc)
 
 --| Whether some entry satisfies `p`: the tree is walked in key order and the walk stops at the first entry that does
---| ([`Map.anyToList`]).
-def Map.any (m: Map k v [ord := o]) (p: k → v → Bool): Bool :=
-  Quot.lift (Map.Raw.any p) (a b same => Map.Raw.anyRespects p a b same) m.raw
+--| ([`Map.anyToList`]). `p` may perform abilities, which run in key order until the first match.
+def Map.any (m: Map k v [ord := o]) (p: k → v → {e} Bool): {e} Bool := match e with
+  | Effect.Effects.Empty => Quot.lift (Map.Raw.any p) (a b same => Map.Raw.anyRespects p a b same) m.raw
+  | Effect.Effects.Ops op res => List.any [e := Effect.Effects.Ops op res] m.toList (entry => p entry.fst entry.snd)
 
---| `any` is `List.any` over the entries.
+--| `any` is `List.any` over the entries (for a pure `p`).
 theorem Map.anyToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
     Map.any m p = List.any (Map.toList m) (e => p e.fst e.snd) :=
   Map.indRaw [p := m' => Map.any m' p = List.any (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.anyToList p r) m
 
 --| Whether every entry satisfies `p`: the tree is walked in key order and the walk stops at the first entry that
---| doesn't ([`Map.allToList`]).
-def Map.all (m: Map k v [ord := o]) (p: k → v → Bool): Bool :=
-  Quot.lift (Map.Raw.all p) (a b same => Map.Raw.allRespects p a b same) m.raw
+--| doesn't ([`Map.allToList`]). `p` may perform abilities, which run in key order until the first failure.
+def Map.all (m: Map k v [ord := o]) (p: k → v → {e} Bool): {e} Bool := match e with
+  | Effect.Effects.Empty => Quot.lift (Map.Raw.all p) (a b same => Map.Raw.allRespects p a b same) m.raw
+  | Effect.Effects.Ops op res => List.all [e := Effect.Effects.Ops op res] m.toList (entry => p entry.fst entry.snd)
 
---| `all` is `List.all` over the entries.
+--| `all` is `List.all` over the entries (for a pure `p`).
 theorem Map.allToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
     Map.all m p = List.all (Map.toList m) (e => p e.fst e.snd) :=
   Map.indRaw [p := m' => Map.all m' p = List.all (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.allToList p r) m
@@ -440,8 +495,8 @@ theorem Map.flatMapToListEq ∀ (m: Map k v [ord := o]) (f: k → v → List b):
     Map.flatMapToList m f = List.flatMap (Map.toList m) ((key, value) => f key value) :=
   byComputing
 
---| The number of entries satisfying `p`.
-def Map.count (m: Map k v [ord := o]) (p: k → v → Bool): Nat := m.toList.count (e => p e.fst e.snd)
+--| The number of entries satisfying `p`. `p` may perform abilities, which run in key order.
+def Map.count (m: Map k v [ord := o]) (p: k → v → {e} Bool): {e} Nat := m.toList.count (entry => p entry.fst entry.snd)
 
 --| The entries with `lo <= key < hi` ([`Map.getRange`]).
 def Map.range [auto ord: Ord k] (m: Map k v) (lo hi: k): Map k v :=

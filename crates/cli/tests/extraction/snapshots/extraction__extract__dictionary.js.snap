@@ -1654,9 +1654,9 @@ const $Std$dMap$dfromList = (v2, v3) => $Std$dMap$dofRaw(v2, $Std$dMap$dRaw$dfro
 const $Std$dMap$dtoList = $Std$dMap$dRaw$dtoList;
 const $Std$dMap$dget = (v2, v3, v4) => $Std$dMap$dTree$dget(v2, v4, v3);
 const $Std$dMap$dkeys = (v2, v3) => $Std$dList$dmap$e($Std$dMap$dRaw$dtoList(v2, v3), $Std$dPair$dfst);
-const $Std$dMap$dfoldLeft = (v2, v4, v5, v6) => $Std$dMap$dRaw$dfoldLeft(v2, v6, v5, v4);
+const $Std$dMap$dfoldLeft$e = (v2, v5, v6, v7) => $Std$dMap$dRaw$dfoldLeft(v2, v7, v6, v5);
 const $Std$dMap$dinsertWith = (v2, v3, v4, v5, v6) => $Std$dMap$dTree$dinsertWith(v2, v6, v4, v5, v3);
-const $Std$dMap$dmap = (v2, v4, v5) => $Std$dMap$dRaw$dmap(v2, v5, v4);
+const $Std$dMap$dmap$e = (v2, v5, v6) => $Std$dMap$dRaw$dmap(v2, v6, v5);
 const $Std$dMap$dliftBinaryRaw = (v4, v5, v7, v8) => (v5)(v7)(v8);
 const $Std$dMap$dliftBinary = $Std$dMap$dliftBinaryRaw;
 const $Std$dMap$dunion = (v2, v3, v4) => $Std$dMap$dliftBinaryRaw(v2, (($p3) => ($p4) => $Std$dMap$dRaw$dunion(v2, $p3, $p4)), v3, v4);
@@ -1666,12 +1666,12 @@ const $Main$dPerson$dage = (v0) => {
   const v2 = v0.age;
   return v2;
 };
-const $Main$dtotal = (v0) => $Std$dMap$dfoldLeft($Std$dText$dinstOrd, v0, 0n, ((v1) => ((v2) => ((v3) => $Std$dNat$dadd(v1, v3)))));
+const $Main$dtotal = (v0) => $Std$dMap$dfoldLeft$e($Std$dText$dinstOrd, v0, 0n, ((v1) => ((v2) => ((v3) => $Std$dNat$dadd(v1, v3)))));
 const $Main$dbump = (v0, v1) => $Std$dMap$dinsertWith($Std$dText$dinstOrd, v0, v1, 1n, ($Std$dNat$dadd$c ??= ($p0) => ($p1) => $Std$dNat$dadd($p0, $p1)));
 const $Main$dkeysOf = (v0) => $Std$dMap$dkeys($Std$dText$dinstOrd, v0);
 const $Main$dlookup = (v0, v1) => $Std$dMap$dget($Std$dText$dinstOrd, v0, v1);
-const $Main$dages = (v0) => $Std$dMap$dmap($Std$dText$dinstOrd, v0, ((v1) => $Main$dPerson$dage(v1)));
-const $Main$dnested = (v0) => $Std$dMap$dmap($Std$dText$dinstOrd, v0, $Main$dtotal);
+const $Main$dages = (v0) => $Std$dMap$dmap$e($Std$dText$dinstOrd, v0, ((v1) => $Main$dPerson$dage(v1)));
+const $Main$dnested = (v0) => $Std$dMap$dmap$e($Std$dText$dinstOrd, v0, $Main$dtotal);
 const $Main$dmerge = (v0, v1) => $Std$dMap$dunion($Std$dText$dinstOrd, v0, v1);
 const $Main$dsame = (v0, v1) => $Std$dMap$ddecEq($Std$dText$dinstOrd, $Std$dNat$dinstDecEq, v0, v1);
 const $Main$dsparse = (v0) => v0;
