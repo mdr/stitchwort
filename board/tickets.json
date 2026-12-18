@@ -1,5 +1,5 @@
 {
-  "next": 7221,
+  "next": 7222,
   "tickets": [
     {
       "id": 47,
@@ -64703,6 +64703,23 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7221,
+      "title": "A panic inside parallel.rs:1213 and search_in.rs:113 leaves cancel-watching on: they switch watching on and off around a call without catching a panic; route them through watching_at, as SW-1922 fixed for the single-file check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "editor-playground",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
