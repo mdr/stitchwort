@@ -1471,7 +1471,7 @@ impl Elaborator {
         let index = self.library_index().expect("a library is installed");
         let mut roots = needs.files.clone();
         for field in &needs.dots {
-            roots.extend(index.dot_targets(field).iter().map(|t| t.file));
+            roots.extend(index.dot_targets_of(field).iter().map(|t| t.file));
         }
         roots.extend(needs.equations.iter().filter_map(|k| index.owner(k)));
         roots.remove(&0);

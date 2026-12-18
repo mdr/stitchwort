@@ -172,6 +172,23 @@ pub(crate) struct Needs {
     pub equations: BTreeSet<String>,
 }
 
+/// Between a field and the namespaces in a restricted entry of
+/// [`Needs::dots`].
+const RESTRICTED: char = '@';
+
+/// The namespaces of a list pattern's tail: `[x, ..zs]` matches a `List`
+/// and a `Vec` alike.
+pub(crate) const TAIL_NAMESPACES: [&str; 2] = ["Std.List", "Std.Vec"];
+
+/// An entry of [`Needs::dots`] for the dot call `x.field` whose receiver is
+/// in one of `namespaces`: a soft edge like a plain field's, but only to
+/// those namespaces' methods. A soft edge is dropped where it would close a
+/// cycle (the index's loop over `edges`), and this one is no more than a
+/// plain field's targets, so it can't close one either.
+pub(crate) fn restricted_dot(field: &str, namespaces: &[&str]) -> String {
+    format!("{field}{RESTRICTED}{}", namespaces.join(","))
+}
+
 /// The core files a `lint --std` target names, as their paths under `std/`
 /// (`core/Division.sw`): one core file, `core` or `core/` for all of them,
 /// and `Std` for all of them too (with the library's). The core isn't a
@@ -407,7 +424,7 @@ impl LibraryIndex {
                 let reach = index.closure(&BTreeSet::from([f]), &|_| false);
                 let mut add = Vec::new();
                 for field in &n.dots {
-                    for t in index.dot_targets(field) {
+                    for t in index.dot_targets_of(field) {
                         // Not a file that already needs `f`: `f` can't use
                         // it, and the edge would be a cycle. `[1, 2].span p`
                         // in `List/Toolkit.sw` has the target `Nat.span` in
@@ -477,7 +494,7 @@ impl LibraryIndex {
             let reach = self.closure(&roots, loaded);
             let before = roots.len();
             for field in &needs.dots {
-                for t in self.dot_targets(field) {
+                for t in self.dot_targets_of(field) {
                     let reachable = t
                         .namespace
                         .is_none_or(|ns| ns == 0 || loaded(ns) || reach.contains(&ns));
@@ -601,6 +618,29 @@ impl LibraryIndex {
     /// The library functions with this last name component.
     pub fn dot_targets(&self, field: &str) -> &[DotTarget] {
         self.dots_by_short.get(field).map_or(&[], Vec::as_slice)
+    }
+
+    /// The targets of an entry of [`Needs::dots`]: a plain field's
+    /// ([`LibraryIndex::dot_targets`]), or, for one written by
+    /// [`restricted_dot`], only those in the namespaces it names.
+    pub(crate) fn dot_targets_of(&self, entry: &str) -> Vec<DotTarget> {
+        let Some((field, namespaces)) = entry.split_once(RESTRICTED) else {
+            return self.dot_targets(entry).to_vec();
+        };
+        // A target's `namespace` is the file declaring the type, which for
+        // `List` and `Text` is the same one (the core), so the namespaces
+        // are told apart by the method's full name.
+        let all = self.dot_targets(field);
+        namespaces
+            .split(',')
+            .filter_map(|ns| {
+                let target = DotTarget {
+                    namespace: self.owner(ns),
+                    file: self.owner(&format!("{ns}.{field}"))?,
+                };
+                all.contains(&target).then_some(target)
+            })
+            .collect()
     }
 
     /// The order to load `roots` in, with everything they need that isn't
@@ -1482,6 +1522,13 @@ impl Elaborator {
                     }
                     return;
                 }
+                if matches!(receiver, Some(Receiver::Tail)) {
+                    let entry = restricted_dot(field, &TAIL_NAMESPACES);
+                    if !index.dot_targets_of(&entry).is_empty() {
+                        needs.dots.insert(entry);
+                    }
+                    return;
+                }
                 (n, vec![field.clone()])
             }
         };
@@ -1554,7 +1601,7 @@ impl Elaborator {
                     let head = crate::module::signature_result_head(decl, *applied)?;
                     break self.scope.without_noting(|| self.data_namespace(head))?;
                 }
-                Receiver::Field(..) => return None,
+                Receiver::Field(..) | Receiver::Tail => return None,
             }
         };
         for (field, applied) in calls.into_iter().rev() {
@@ -2282,6 +2329,35 @@ fn internal(message: String) -> Diagnostic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A list pattern's tail is a `List` or a `Vec`: its dot calls link only
+    /// those namespaces' methods of the name, not `Text.count`'s.
+    #[test]
+    fn a_restricted_dot_targets_only_its_namespaces() {
+        let index = LibraryIndex::standard(stitchwort_syntax::DEFAULT_STACK)
+            .expect("the standard library's index");
+        let plain = index.dot_targets("count");
+        let restricted = index.dot_targets_of(&restricted_dot("count", &TAIL_NAMESPACES));
+        let file = |key: &str| index.owner(key).expect("a method");
+        let (list, vec, text) = (
+            file("Std.List.count"),
+            file("Std.Vec.count"),
+            file("Std.Text.count"),
+        );
+        assert!(plain.iter().any(|t| t.file == text));
+        let mut files: Vec<usize> = restricted.iter().map(|t| t.file).collect();
+        files.sort_unstable();
+        let mut expected = vec![list, vec];
+        expected.sort_unstable();
+        assert_eq!(files, expected);
+        assert!(restricted.iter().all(|t| plain.contains(t)));
+        // A method of neither: no edge at all.
+        assert!(
+            index
+                .dot_targets_of(&restricted_dot("trim", &TAIL_NAMESPACES))
+                .is_empty()
+        );
+    }
 
     /// A library function's spec `fSpec` (`let_facts.rs`), a theorem in
     /// `Effect.Always`, is in the same

@@ -49,6 +49,8 @@ const TOLERANCE_PERCENT: u64 = 10;
 // `a ++ b` and library call results, so a library file's dot call on one no longer links every
 // namespace's method of that name (Text's, Membership's): 30.8M. Map rose 0.14% (66.92M -> 67.02M),
 // within the tolerance and not re-recorded: Text/Slice.sw's `[..].slice` now links List/Slice.sw.
+// Float re-recorded 18 Dec 2026 (SW-7195): a list pattern's tail (`[x, ..zs]`) links only List's and
+// Vec's methods of a dot call's name, 30.76M -> 30.76M (-0.006%); Map 67.02M, the others unchanged.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
@@ -78,7 +80,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        30761638,
+        30759895,
     ),
 ];
 
