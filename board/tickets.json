@@ -892,7 +892,7 @@
     {
       "id": 952,
       "title": "search --at polish: noisy lemma list when a tactic closes the goal (unrelated AoC days first); misses after unfolding the goal's definition; slow re-checks",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -901,9 +901,9 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "From verifying search stage 2b (31 Oct 2026): on aoc 2021 Day02 horizontalAfter Nil case (goal start.horizontal = start.horizontal), --at says rfl/omega/cases/byDecision alone close it, then lists lemmas led by Aoc.Year2024.Day08.Proofs.gcdZero (another AoC day, needing an import of its proofs) and Int.natAbsToInt. When a tactic alone closes the goal, keep the lemma list short; prefer std and the file's own project neighbourhood over unrelated project namespaces; rank lemmas whose statement is only reflexive after computation lower. Also from stage 2b misses: lemmas that fit only after unfolding the goal's own definition (most misses), premises fillable only by theorems, goals that can't be written (E-SEARCH-AT on shadowed names), and slow re-checking of heavy namespaces (Day13 61 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-952; search_at.rs still builds its list the same way (closer list at LADDER, search_at.rs:637); the polish items are untested here. SW-4570/4585 changed ranking only for the benchmark.\n\nTriage (D3799, 2026-11-29): Keep the lemma list short when a closer alone closes the goal; prefer std and neighbouring namespaces; rank reflexive-after-computation lemmas lower. Size M. Evidence: crates/driver/src/search_at.rs:651 LADDER still builds the list as described; no commit cites SW-952",
+      "body": "From verifying search stage 2b (31 Oct 2026): on aoc 2021 Day02 horizontalAfter Nil case (goal start.horizontal = start.horizontal), --at says rfl/omega/cases/byDecision alone close it, then lists lemmas led by Aoc.Year2024.Day08.Proofs.gcdZero (another AoC day, needing an import of its proofs) and Int.natAbsToInt. When a tactic alone closes the goal, keep the lemma list short; prefer std and the file's own project neighbourhood over unrelated project namespaces; rank lemmas whose statement is only reflexive after computation lower. Also from stage 2b misses: lemmas that fit only after unfolding the goal's own definition (most misses), premises fillable only by theorems, goals that can't be written (E-SEARCH-AT on shadowed names), and slow re-checking of heavy namespaces (Day13 61 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-952; search_at.rs still builds its list the same way (closer list at LADDER, search_at.rs:637); the polish items are untested here. SW-4570/4585 changed ranking only for the benchmark.\n\nTriage (D3799, 2026-11-29): Keep the lemma list short when a closer alone closes the goal; prefer std and neighbouring namespaces; rank reflexive-after-computation lemmas lower. Size M. Evidence: crates/driver/src/search_at.rs:651 LADDER still builds the list as described; no commit cites SW-952\n\nStarted 18 Dec 07:25, Sonnet, est. 30 min: part 1 only (noisy list when a tactic closes the goal). Parts 2 (after unfolding) and 3 (slow re-checks) stay for later.",
       "created": "2026-10-31",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
