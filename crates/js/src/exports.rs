@@ -357,7 +357,7 @@ pub(crate) fn boundary(
                 }
                 _ => {}
             }
-            match (builtin, args.as_slice()) {
+            match (builtin, &**args) {
                 (Some(Builtin::Bool), []) => Ok(Boundary::Bool),
                 (Some(Builtin::Char), []) => Ok(Boundary::Char),
                 // The library's `Map` is a dictionary: a plain object. Only a

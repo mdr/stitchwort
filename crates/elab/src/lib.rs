@@ -6661,7 +6661,7 @@ impl Elaborator {
         };
         // `params` holds the type's indices after its parameters; the fields
         // are in the context of the parameters only.
-        let mut env = params;
+        let mut env = params.into_vec();
         env.truncate(g.data(d).params().len());
         let mut out = Vec::new();
         for (f, (_, field_ty)) in fields.iter().enumerate() {
