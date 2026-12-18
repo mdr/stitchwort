@@ -52202,7 +52202,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.",
+      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.\n\nLane done 18 Dec (Opus, ~34 min, est. 45): def_call evaluates a definition applied to 2-8 args as one call; Float import 30.76M → 21.12M steps; all import_cost bounds re-recorded (-19..31%); no hash moved; timings deepest-frames 5 → 3. Not run by the lane: examples::soundness (kernel change). Fable review started 16:36 before merge. Follow-ups to file at merge: row-eliminator shortcut (bindDv Total Empty c k → k c; moves hashes), bench baseline re-record.",
       "created": "2026-12-11",
       "updated": "2026-12-18",
       "commits": []
