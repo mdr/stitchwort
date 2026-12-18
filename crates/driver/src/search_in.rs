@@ -109,17 +109,32 @@ impl Session {
             return Err(Cancelled);
         }
         let mark = self.mark();
-        let budget = &self.elab.kernel.machine.budget;
-        budget.watch_cancel(true);
-        let found = self.search(query, options, scope);
-        let budget = &self.elab.kernel.machine.budget;
-        budget.watch_cancel(false);
-        let cancelled = budget.cancelled();
-        if cancelled {
-            self.rewind(&mark);
-        }
+        let searched = self.watching_at(&mark, |session| {
+            panic_hook::maybe_panic();
+            session.search(query, options, scope)
+        });
         self.release(mark);
-        if cancelled { Err(Cancelled) } else { Ok(found) }
+        searched
+    }
+}
+
+/// A hook for the test that a search that panics stops watching the cancel
+/// flag. Compiled always, like the fill's `parallel::panic_hook`; it fires
+/// only when armed, and only once.
+pub mod panic_hook {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ARMED: AtomicBool = AtomicBool::new(false);
+
+    /// Makes the next search from a file panic as it starts.
+    pub fn arm() {
+        ARMED.store(true, Ordering::SeqCst);
+    }
+
+    pub(super) fn maybe_panic() {
+        if ARMED.swap(false, Ordering::SeqCst) {
+            panic!("panic hook: search");
+        }
     }
 }
 
