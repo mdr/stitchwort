@@ -63893,7 +63893,7 @@
     {
       "id": 7179,
       "title": "[DeepSeek] Bool-as-proposition printed differently on the two sides of a mismatch: 'expected `f c`, but this has type `True = True`' (expected f c = True shown as f c, found keeps = True); print both sides the same way. Repro: theorem u in examples/reject/match-equation-transport-shown.sw with the match's equation unnamed (SW-1940 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63901,15 +63901,18 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 01:52, DeepSeek, est. 25 min.\n\nMerged unpushed; verifier b86: 9 reject snapshots changed for the worse (both sides already short forms x ∈ xs vs xs.contains x got = True; a non-Bool other side (Nat) got = True; a found: note's nested test got = True). DeepSeek's snapshot search for '= True' missed them. Fix forward: full form only when both sides are Bool facts and exactly one is a bare test; those 9 must not change.",
+      "body": "Started 18 Dec 01:52, DeepSeek, est. 25 min.\n\nMerged unpushed; verifier b86: 9 reject snapshots changed for the worse (both sides already short forms x ∈ xs vs xs.contains x got = True; a non-Bool other side (Nat) got = True; a found: note's nested test got = True). DeepSeek's snapshot search for '= True' missed them. Fix forward: full form only when both sides are Bool facts and exactly one is a bare test; those 9 must not change.\n\nModel result: DeepSeek, needed fixes (first rule changed 9 good reject messages; its '= True' snapshot search couldn't find them; fixed in a second run), ~35 min (est. 25). Full form only when both sides are e = True facts and exactly one is a bare test.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "12e2580967",
+        "07b3afb294"
+      ]
     },
     {
       "id": 7180,
       "title": "[DeepSeek] crates/cli/tests/running/examples.rs: assert_no_compiler_names and writes_j are two hand-written word scanners; share one helper (SW-1940 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63917,15 +63920,17 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 18 Dec 02:18, DeepSeek, est. 15 min.",
+      "body": "Started 18 Dec 02:18, DeepSeek, est. 15 min.\n\nModel result: DeepSeek, worked, ~10 min (est. 15). find_word helper shared by writes_j and assert_no_compiler_names.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "c1fa89ba8d"
+      ]
     },
     {
       "id": 7181,
       "title": "[Sonnet] Derives in a group with a cycle through a new type get no instance: Rose = new (List Wrap2), Wrap2 = MkW (r: Rose) (examples/accept/new-type-in-group.sw): Show Wrap2 needs Show Rose needs Show Wrap2, not declared yet, so Wrap2 silently gets no Show (a note on use). Make the deriver's plan (or the group's instance declaration order) handle cycles through new types; then E-INSTANCE-NONE in generated_failure can go back to E-INTERNAL (SW-1930 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63933,15 +63938,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 02:16, Sonnet, est. 35 min.",
+      "body": "Started 18 Dec 02:16, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked, ~28 min (est. 35). A new type's derived Show calls the group member's generated function instead of instance resolution; Rose and Wrap2 get Show; E-INSTANCE-NONE in generated_failure is E-INTERNAL again (only BUDGET stays a note).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "bb591c16cd"
+      ]
     },
     {
       "id": 7182,
       "title": "[Sonnet] Probe T.ext on a record with a computation nested in a field (List (Comp …), Option (Comp …), a tuple): SW-7178 excludes only a field whose type's head is Comp/CompIn/CompD; if a nested one fails the same way (= on a Comp operand runs it), it is now E-INTERNAL at the type. Probe, then widen the exclusion if needed (SW-7178 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63949,15 +63956,17 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 02:02, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 02:02, Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, ~13 min (est. 20). Nested computations (List/Option/tuple/function/data) already fine; an alias for a computation type wasn't excluded: has_comp_field evaluates the field type and asks effects::is_comp_type. Example derive-ext-nested-comp-field.sw.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "785888cd31"
+      ]
     },
     {
       "id": 7183,
       "title": "[Opus] An operand of = with computation type (Effect.Comp …) is silently run: a.inner = b.inner on Comp fields means Done (runPure a.inner) = Done (runPure b.inner), a statement about results, not computations (SW-7178 found it in derived ext and hand-written theorems). Find where the effects pass does this and whether it is intended; if intended, document it in the guide and consider a hint where a statement compares computations; if not, a design note (SW-7178 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63965,15 +63974,17 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 02:37, Opus, est. 30 min (investigation + note; no code change without a decision).",
+      "body": "Started 18 Dec 02:37, Opus, est. 30 min (investigation + note; no code change without a decision).\n\nModel result: Opus, worked, ~5 min (est. 30). Unintended: D1140 (a)'s check (passed_operand) misses dot-form operands. docs/reviews/SW-7183-equality-of-computations.md. Filed SW-7185 (fix, running), SW-7186, SW-7187.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "d2a12bd689"
+      ]
     },
     {
       "id": 7184,
       "title": "[Sonnet] Overmind RED 1799b5831: std_library::the_core_alone_handles_what_the_compiler_names fails: in a core-alone session, deriving the enum index family for Colour is E-INTERNAL 'E-UNKNOWN-NAME no function cycleIndex in Nat' (derive_index.rs names Std.Nat.cycleIndex, absent without full std). Before SW-1930 this failure was dropped silently. Fix: the index derive's plan skips what needs std names the session doesn't have (as before, silently: not a bug), keeping E-INTERNAL for real failures",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63981,10 +63992,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 02:40, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 02:40, Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, ~12 min (est. 20). derive_data_index skips silently when the Std.Nat.cycle* lemmas are absent (core-alone sessions). Fixes Overmind RED 1799b5831.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "6cadc8bb82"
+      ]
     },
     {
       "id": 7185,
