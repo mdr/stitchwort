@@ -65168,7 +65168,7 @@
     {
       "id": 7245,
       "title": "[Opus] D4109 stage 1 (docs/proposals/partial-as-recursion.md): direct.rs pass giving pure-Partial definitions a direct twin with %tick() per partial call, tick primitive on machine and native, runtime-only Delay node, tests (native leg in tick_counts.rs, runaway depth/tick limit, unread partial call, deep finishing recursion). Predict Collatz native 270 G → ≤13.5 G, expressions probe 28.2 G → ≤9.5 G; stop if Collatz > 141 G or expressions > 18.9 G. Waits for D4112.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65176,7 +65176,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "D4112 now covers handled code too (D4114 merged in).\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.",
+      "body": "D4112 now covers handled code too (D4114 merged in).\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nStarted 18 Dec 20:37, Opus, est. 60 min (note said ~2 h human-ish; Opus runs at ~0.3).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
