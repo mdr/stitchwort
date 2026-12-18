@@ -17641,7 +17641,7 @@
     {
       "id": 3601,
       "title": "[DeepSeek] Small test hygiene: rename tests simplest_first_offers_only_omega/_rfl to the new vocabulary; split or re-limit search_at_on_real_2021_goals (~8 min under load, at the 600 s terminate-after limit)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -17649,10 +17649,13 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Rename tests; split the 8-minute test Size S. Evidence: crates/driver/tests/library/search_at.rs:768 and tests/search_at_aoc.rs:653 still\n\nStarted 18 Dec 09:40, DeepSeek, est. 25 min.",
+      "body": "Triage (D3799, 2026-11-29): Rename tests; split the 8-minute test Size S. Evidence: crates/driver/tests/library/search_at.rs:768 and tests/search_at_aoc.rs:653 still\n\nStarted 18 Dec 09:40, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, needed fixes (aggregated the hit-rate bar across tests through a tmp file; replaced by per-group minimums from the orchestrator's measured run: 8/9, 5/8, 9/9 = 22/26), ~20 min (est. 25). Split into three tests (28 s, 30 s, 95 s, was ~8 min); renamed simplest_first_offers_only_by_computing/_arithmetic; nextest priority regex updated.",
       "created": "2026-11-16",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "4d68fb4e03",
+        "b5d8411b5c"
+      ]
     },
     {
       "id": 3604,
