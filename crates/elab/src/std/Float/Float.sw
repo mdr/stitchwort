@@ -398,13 +398,13 @@ theorem Float.notLessOfLe ∀ (x y: Float) (h: Float.leq x y = True): Float.less
 theorem Float.leTrans ∀ (a b c: Float) (h1: a ≤ b) (h2: b ≤ c): a ≤ c := Ord.leTrans a b c h1 h2
 
 --| `<` on doubles is transitive.
-theorem Float.ltTrans ∀ (a b c: Float) (h1: a < b) (h2: b < c): a < c := Ord.lessTrans a b c h1 h2
+theorem Float.lessTrans ∀ (a b c: Float) (h1: a < b) (h2: b < c): a < c := Ord.lessTrans a b c h1 h2
 
 --| `<=` then `<` is `<`.
-theorem Float.leLtTrans ∀ (a b c: Float) (h1: a ≤ b) (h2: b < c): a < c := Ord.leLessTrans a b c h1 h2
+theorem Float.leLessTrans ∀ (a b c: Float) (h1: a ≤ b) (h2: b < c): a < c := Ord.leLessTrans a b c h1 h2
 
 --| `<` then `<=` is `<`.
-theorem Float.ltLeTrans ∀ (a b c: Float) (h1: a < b) (h2: b ≤ c): a < c := Ord.lessLeTrans a b c h1 h2
+theorem Float.lessLeTrans ∀ (a b c: Float) (h1: a < b) (h2: b ≤ c): a < c := Ord.lessLeTrans a b c h1 h2
 
 --| JavaScript's `<`: false when either is the NaN, and `0.0` and `-0.0` are
 --| equal. Port `a > b` as `Float.ieeeLt b a` (docs/syntax.md).
