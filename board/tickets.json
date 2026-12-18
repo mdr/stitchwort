@@ -65290,10 +65290,10 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "impact:low"
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
