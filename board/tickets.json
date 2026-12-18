@@ -6701,7 +6701,7 @@
     {
       "id": 1976,
       "title": "[DeepSeek] Error kinds stage 5: a test that scans the sources for decisions on .code strings or message text",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6711,10 +6711,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. After SW-1974 and SW-1975. 20 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1974 and SW-1975.\n\nTriage (D3799, 2026-11-29): Stage 5 scan test Size S. Evidence: Waits on SW-1974 and SW-1975\n\nStarted 18 Dec 04:31, DeepSeek, together (SW-7189 folded into SW-1976), est. 25 min.",
+      "body": "From docs/proposals/error-kinds.md. After SW-1974 and SW-1975. 20 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1974 and SW-1975.\n\nTriage (D3799, 2026-11-29): Stage 5 scan test Size S. Evidence: Waits on SW-1974 and SW-1975\n\nStarted 18 Dec 04:31, DeepSeek, together (SW-7189 folded into SW-1976), est. 25 min.\n\nModel result: DeepSeek, worked, ~25 min (est. 25). crates/elab/src/scan_tests.rs: flags code-string decisions on kinded codes, message-text decisions, and hand-built \"E-RESOURCE\" (SW-7189), with an allowlist; shown failing on a planted line. Four LEFTOVERs → SW-7191.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "8fe811b2e1"
+      ]
     },
     {
       "id": 1977,
@@ -64086,7 +64088,7 @@
     {
       "id": 7189,
       "title": "[DeepSeek] Error kinds stage 5 addition: the scan test should flag any \"E-RESOURCE\" string built outside Diagnostic::resource (SW-1972 left a stale fixture and run.rs's out-of-steps error kind-less; SW-1974 fixed both). Fold into SW-1976 (SW-1974 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64094,10 +64096,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 04:31, DeepSeek, together (SW-7189 folded into SW-1976), est. 25 min.",
+      "body": "Started 18 Dec 04:31, DeepSeek, together (SW-7189 folded into SW-1976), est. 25 min.\n\nDone in SW-1976's scan test (8fe811b2e1): E-RESOURCE literal outside Diagnostic::resource is flagged; only cli's Node exit allowlisted.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "8fe811b2e1"
+      ]
     },
     {
       "id": 7190,
