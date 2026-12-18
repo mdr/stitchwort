@@ -53339,7 +53339,7 @@
     {
       "id": 6569,
       "title": "Pattern-let blocks are far slower than plain lets: 'let (v, w) := (1, i)' x 1,000 lines takes 1.76 GB and 29 s, time ~6x per doubling; profile and fix",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53347,10 +53347,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-6557 (11 Dec 2026).\n\nStarted 18 Dec 15:05, Sonnet, est. 40 min; profile first.",
+      "body": "From SW-6557 (11 Dec 2026).\n\nStarted 18 Dec 15:05, Sonnet, est. 40 min; profile first.\n\nModel result: Sonnet, needed fixes (a work_counts call not behind cfg(test-bypass): the merge's cargo-check hook refused it; fixed in the merge commit), ~25 min (est. 40). Cause: zonk_let's 'value as elaborated' (SW-5953) evaluated every enclosing let for each let whose value mentions one, n² evaluations; pattern lets always do. Now only lets the value reads (transitively) are evaluated. 1,000 pattern lets 27.5 s → 2.8 s; memory unchanged (SW-6568). Test nesting::a_long_pattern_block_does_work_linear_in_its_length. No hash moved; tools/fmt and whereabouts --no-cache pass.",
       "created": "2026-12-11",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "c218d8e5e2",
+        "0cf3e64682"
+      ]
     },
     {
       "id": 6570,
