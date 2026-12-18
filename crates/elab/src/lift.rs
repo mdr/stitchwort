@@ -173,13 +173,13 @@ pub(crate) type Arounds = HashMap<usize, (usize, usize, Vec<crate::unify::Around
 /// While one batch is resolved, the unrefined body or goal of a draft
 /// ([`Elaborator::unrefine_before`]), by the draft's metavariable, which of
 /// the two, the depth, whether `let`s stay variables and the `let` level
-/// folded to; with the length of the metavariable trail it was made at, so
-/// a solution made since discards it. Only a read-back that never asked
+/// folded to; with the metavariable epoch and trail length it was made at, so
+/// a solution made or taken back since discards it. Only a read-back that never asked
 /// which unsolved metavariables to keep is stored, so it doesn't depend on
 /// the `keep` of the call that made it. `lift` reads each draft back
 /// several times (`captures`, `parts`, `proof_in_spine`), and a long
 /// proof is large.
-pub(crate) type ReadBacks = HashMap<(usize, bool, usize, bool, usize), (usize, Term)>;
+pub(crate) type ReadBacks = HashMap<(usize, bool, usize, bool, usize), ((u64, usize), Term)>;
 
 /// Which helpers a batch's `match`es may turn out to be
 /// ([`Elaborator::reuse_helper`]).
@@ -2393,7 +2393,10 @@ impl Elaborator {
         } else {
             None
         };
-        let trail = self.metas().meta_trail.borrow().len();
+        let trail = (
+            self.metas().meta_epoch.get(),
+            self.metas().meta_trail.borrow().len(),
+        );
         let key = which.map(|goal| (draft.meta, goal, depth, lets, before));
         if let Some(key) = &key
             && let Some(Some((made, t))) =
