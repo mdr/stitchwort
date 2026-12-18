@@ -19459,7 +19459,7 @@
     {
       "id": 3851,
       "title": "[DeepSeek] check --std prints only 'checked 1 standard library file' on success and hides its warnings (they show only when the file fails): show warnings on success (SW-3843 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -19467,9 +19467,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --std --warnings (crates/cli/src/main.rs:383, SW-3603) prints them on request; the default on success still hides them.\n\nTriage (D3799, 2026-11-29): check --std success hides warnings. Size S. Evidence: none",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --std --warnings (crates/cli/src/main.rs:383, SW-3603) prints them on request; the default on success still hides them.\n\nTriage (D3799, 2026-11-29): check --std success hides warnings. Size S. Evidence: none\n\nStarted 18 Dec 07:53, DeepSeek, est. 20 min. Precheck: still true (a std copy with an if b then True else False def in Nat/Arith.sw prints only 'checked 1 standard library file'); SW-3042's lane hit it too.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
