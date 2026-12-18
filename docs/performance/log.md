@@ -46,6 +46,51 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7266: SW-7257's bind reassociation raises two machine peak heaps by 13-15% (found, not fixed)
+
+- **Status:** investigated 18 Dec 2026; no source change.
+- **Found by** `stitchwort-bench --no-time run-machine-aoc-2024-09
+  run-machine-aoc-2021-15-part1` on release builds of 19485ac10d (green),
+  b923d09fe5 (SW-7257's merge) and the head (counts are deterministic):
+
+  | build | 2024-09 peak | 2024-09 allocs | 2021-15 peak | 2021-15 allocs |
+  |---|---:|---:|---:|---:|
+  | 19485ac10d | 18.3 MB | 1,955,792 | 8.3 MB | 1,072,458 |
+  | b923d09fe5 (SW-7257) | 20.7 MB | 1,839,847 | 9.5 MB | 1,039,573 |
+  | head (after SW-7254, SW-7245) | 20.7 MB | 1,839,847 | 9.5 MB | 1,039,573 |
+
+  So SW-7257 alone; SW-7254 and SW-7245 change nothing here. Machine
+  instructions went down (-0.5%, -0.1%), allocations down (-5.9%, -3.1%).
+- **Which rule** (switches in `Simp::bind`, scratch builds): with
+  reassociation off the counts equal 19485ac10d's exactly (peak 18.3 and
+  8.3 MB); with only the bind-into-branches rule off the peak stays up.
+  Within reassociation it is the case where the outer continuation is a
+  closure literal (`outer = Some`); the `None` case (outer captured as a
+  value) changes nothing. Size limits on either lambda (<= 10 nodes) or on
+  the outer frame (<= 2 slots) don't remove it for 2021-15.
+- **Which reassociation.** Allowing only the first N reassociations in
+  program order (a counter, N scanned): on 2021-15 N = 7 gives a peak of
+  7.1 MB (-14% against the green 8.3), N = 8 jumps to 9.5 MB; on 2024-09
+  the jump is at N = 9 (8.3 → 9.5 and 18.3 → 20.7 are +/-1.2 and 2.4 MB,
+  which is 120 bytes per input character: 10,000 and 20,000 characters).
+  In 2021-15 the reassociation is `main`'s own: `bind (bind (IO.readAll ())
+  λ) k` becomes `bind (IO.readAll ()) (x => bind (λ's body) k')`. The
+  earlier ones (parser helpers: `Parse.end`, `many1`) lower the peak.
+- **Not code size.** The lowered IR of `parseCave` grows ten-fold (555 →
+  5,449 lines) with all reassociations on (digit's continuation inlined at
+  each `Done` leaf), but with reassociation limited to small lambdas the
+  IR is back to the green size (9.1k against 8.6k lines) and the peak is
+  still 9.5 MB.
+- **Mechanism:** not established. The change at the jump is one bind
+  nested one level deeper in `main`'s body; what is held 120 bytes per
+  character longer needs a heap census (per-type live counts at the
+  peak), which this lane didn't build.
+- **Not done.** No fix: the lane's small fixes (build `k` only in the
+  leaves that use it, SW-7260; size limits) don't move the two rows. The
+  trade is -0.5% instructions, -6% allocations and bridge -6% (SW-7257)
+  against +13-15% peak on two parsers' rows; a new baseline with that
+  reason, or a census-led fix, is the choice.
+
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 
 - **Status:** merged 18 Dec 2026, after a Fable review (docs/reviews/SW-7254-kernel-review.md) (kernel evaluator, `crates/core/src/value.rs`,
