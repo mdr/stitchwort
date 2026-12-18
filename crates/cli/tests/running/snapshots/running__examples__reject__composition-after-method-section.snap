@@ -8,4 +8,6 @@ expression: output
  11 │ def scaled (rules: List Rule): List (Nat → Nat) := rules.map (.scale ∘ double)
     │                                                                ──┬──  
     │                                                                  ╰──── looked in `Nat`
+    │ 
+    │ Note: did you mean `scaleLe`?
 ────╯
