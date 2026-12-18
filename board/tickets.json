@@ -63822,7 +63822,7 @@
     {
       "id": 7176,
       "title": "[DeepSeek] The std index's load error is still a String (stored in the index cache); SW-5112 parses it back with stitchwort_elab::coded_error_diagnostic. Make it a Diagnostic (or a small typed error) end to end, remove coded_error_diagnostic, update tests that .contains() the string (SW-5112 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63830,7 +63830,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 00:43, Sonnet (DeepSeek slot busy), est. 25 min.",
+      "body": "Started 18 Dec 00:43, Sonnet (DeepSeek slot busy), est. 25 min.\n\nIndexError {code, message} replaces the String error end to end (build, standard, IndexCache::index, StartFault); coded_error and coded_error_diagnostic removed. Errors aren't stored in the on-disk cache (only successes), so no format bump. Tests run: driver library tests, cli std_dir, elab library::, lsp std, core: all pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
