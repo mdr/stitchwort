@@ -8272,7 +8272,7 @@
     {
       "id": 2115,
       "title": "[Sonnet] Language server: a stopped search supervisor still drains the shared job queue and answers its share with null while other workers run; add a searches-off flag (SW-2087 C6)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -8283,10 +8283,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2091. After SW-2104 (same file). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has a search supervisor per worker (:496) and no searches-off flag.\n\nTriage (D3799, 2026-11-29): Stopped supervisor still drains the shared queue; answers null. Not run. Size S. Evidence: audit 22 Nov: no searches-off flag in crates/lsp/src/lib.rs\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Language-server worker/supervisor behaviour.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Supervisor stops only after repeated worker faults (keep_search_worker, lib.rs:735); needs fault injection via Options.faults in an in-process test, not stdio\n\nStarted 18 Dec 13:19, Sonnet, est. 35 min.",
+      "body": "From SW-2091. After SW-2104 (same file). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has a search supervisor per worker (:496) and no searches-off flag.\n\nTriage (D3799, 2026-11-29): Stopped supervisor still drains the shared queue; answers null. Not run. Size S. Evidence: audit 22 Nov: no searches-off flag in crates/lsp/src/lib.rs\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Language-server worker/supervisor behaviour.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Supervisor stops only after repeated worker faults (keep_search_worker, lib.rs:735); needs fault injection via Options.faults in an in-process test, not stdio\n\nStarted 18 Dec 13:19, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked, ~11 min (est. 35). Premise out of date after SW-2119 (restart budget shared, a budget stop sets stopped for all). Real gaps fixed: supervisors that can't start their worker now leave; the last one stops searches (pop-up once, queued answered null); requests answer null at once when stopped. Tests faults::a_stopped_search_supervisor_leaves_the_queue_to_the_others (guard), faults::with_every_search_supervisor_stopped_a_search_is_answered_with_null (failed before: hung 121 s). Review nit: the pop-up says 'after repeated internal errors' also for spawn failure; left, rare.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "913babac1f"
+      ]
     },
     {
       "id": 2119,
