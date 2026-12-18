@@ -1,5 +1,5 @@
 {
-  "next": 7267,
+  "next": 7268,
   "tickets": [
     {
       "id": 47,
@@ -65295,10 +65295,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.\n\nStarted 18 Dec 22:36, Opus, est. 45 min.",
+      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.\n\nStarted 18 Dec 22:36, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: in an Ops op res arm, {e} T computes to Comp op res T with op a variable that effects::decode doesn't read; fix refined_row in comp_parts/decode_row_value for implicit {e} rows narrowed to Ops (explicit-row std core excluded). Map helpers removed and inlined; L-OPTION-MAP gone. Also fixed a crash in settle_lint_map_elements (clear_metas). Scope: affects only std-internal row matches (programs can't, E-STD-INTERNAL) and accepts more: orchestrator's call, in scope. Follow-up SW-7267. Model result: Opus, worked, ~31 min (est. 45).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3a0a74d1dd"
+      ]
     },
     {
       "id": 7253,
@@ -65537,6 +65539,22 @@
       ],
       "epic": "performance",
       "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7267,
+      "title": "[Sonnet] Dedicated reproducer for the stale lint-element crash (SW-7252 finding): settle_lint_map_elements indexed out of bounds when a declaration step noted a map element (L-SUM-BY facts) then failed and the store was reset; fixed by clear_metas dropping them, but only the std check of Map.sw shows it. Add a small elaboration test that fails without the fix. Also consider moving prelude_with (std-internal test helper) out of natives.rs into a shared test helper.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
