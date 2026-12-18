@@ -20524,9 +20524,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Name the unsolved term, not the parameter _decl. Size S. Evidence: no commit\n\nStarted 17 Dec 23:55, Sonnet, est. 30 min; reproduce first (no repro on the ticket).",
+      "body": "Triage (D3799, 2026-11-29): Name the unsolved term, not the parameter _decl. Size S. Evidence: no commit\n\nStarted 17 Dec 23:55, Sonnet, est. 30 min; reproduce first (no repro on the ticket).\n\nReproduced: E-UNSOLVED's note was fixed text (`f [x := …]`), never the real call/parameter; no `_decl`-specific message found. Now uses the unknown's recorded origin. Reject example unsolved-implicit-names-parameter; unsolved-implicit snapshot updated.",
       "created": "2026-11-18",
-      "updated": "2026-12-17",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
