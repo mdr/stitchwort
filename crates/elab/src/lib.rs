@@ -2367,9 +2367,40 @@ impl Elaborator {
             .map(|(_, _, text)| text.clone())
     }
 
+    /// An unsolved proof written `_` inside the place where unknown `m`
+    /// was made, if `m` isn't one itself: the cause to report first. A
+    /// call's implicit that only its `_` argument would fix (`first` of
+    /// `Parse.readsThen _ …`) stays unknown because the proof is missing,
+    /// and the proof is an error either way.
+    fn proof_hole_within(&self, m: usize) -> Option<usize> {
+        let holes = self.attempt.proof_holes.borrow();
+        // A local definition's or a lifted `match`'s unknown has an error
+        // of its own, about where it is used.
+        if holes.contains(&m)
+            || self.attempt.local_metas.borrow().contains_key(&m)
+            || self.attempt.store.meta_frozen(m)
+        {
+            return None;
+        }
+        let metas = self.attempt.store.metas.borrow();
+        let around = metas[m].span;
+        holes
+            .iter()
+            .copied()
+            .filter(|&h| {
+                let at = metas[h].span;
+                metas[h].solution.is_none()
+                    && at.file == around.file
+                    && around.start <= at.start
+                    && at.end <= around.end
+            })
+            .min_by_key(|&h| (metas[h].span.start, h))
+    }
+
     /// The error of metavariable `m`, unsolved where a term is finished:
     /// also a waiting `match`'s, stuck on it at the end (`matching.rs`).
     pub(crate) fn unsolved_error(&self, m: usize) -> Diagnostic {
+        let m = self.proof_hole_within(m).unwrap_or(m);
         match m {
             m if self.attempt.local_metas.borrow().contains_key(&m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;
@@ -2422,15 +2453,29 @@ impl Elaborator {
                      function's body or how the function is used, and none of them fixes it here",
                 )
             }
+            // A proof left as `_` (D641): nothing works one out from the
+            // goal, as unification only fills in what the rest fixes.
+            m if self.attempt.proof_holes.borrow().contains(&m) => {
+                let span = self.attempt.store.metas.borrow()[m].span;
+                let error = Diagnostic::error("E-UNSOLVED", "can't work out the proof written `_`")
+                    .with_label(
+                        span,
+                        "a proof isn't worked out from the goal: write it here",
+                    );
+                let error = match self.attempt.store.meta_origin(m) {
+                    // The call and the parameter it is for, as in
+                    // `Parse.readsThen`'s `readsFirst`: what lemma goes here.
+                    Some(origin) => error.with_note(format!("it is {origin}")),
+                    None => error,
+                };
+                error.with_note("write `?` here to see what's needed")
+            }
             m => {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let bounded = self.bounded_at(span);
                 let bounded_note;
                 let origin_note;
-                let note = if self.attempt.proof_holes.borrow().contains(&m) {
-                    // A proof left as `_` (D641).
-                    "write `?` to see what's needed here"
-                } else if let Some(name) = bounded {
+                let note = if let Some(name) = bounded {
                     bounded_note = format!(
                         "a bounded binder's variable has the type of its range's elements, and \
                          nothing here fixes it: write the type, `(({name}: T) ∈ …)`"
