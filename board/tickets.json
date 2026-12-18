@@ -6623,7 +6623,7 @@
     {
       "id": 1972,
       "title": "[Sonnet] Error kinds stage 1: a kind field and limit type on Diagnostic; fatal, recoverable and the module report read them; a size assertion",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6632,10 +6632,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. D2770 [rec: yes]. 45 min. First.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no kind field on Diagnostic yet. D2770-D2773 yes (orchestrator's call, 7 Nov).\n\nTriage (D3799, 2026-11-29): Error kinds stage 1 (D2770 yes) Size M. Evidence: crates/syntax/src/diagnostic.rs:27 Diagnostic has no kind field\n\nStarted 18 Dec 02:50, Sonnet, est. 35 min.",
+      "body": "From docs/proposals/error-kinds.md. D2770 [rec: yes]. 45 min. First.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no kind field on Diagnostic yet. D2770-D2773 yes (orchestrator's call, 7 Nov).\n\nTriage (D3799, 2026-11-29): Error kinds stage 1 (D2770 yes) Size M. Evidence: crates/syntax/src/diagnostic.rs:27 Diagnostic has no kind field\n\nStarted 18 Dec 02:50, Sonnet, est. 35 min.\n\nModel result: Sonnet, needed fixes (a hand-built E-RESOURCE test fixture in numbers.rs lacked the kind; orchestrator fixed), ~11 min (est. 35). Kind/Limit on Diagnostic; fatal, recoverable, module report read the kind; size asserts (Diagnostic one pointer, DiagnosticData 104 B); cache untouched (only warnings stored).",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "7582f693ba",
+        "a13b822b10"
+      ]
     },
     {
       "id": 1973,
@@ -64002,7 +64005,7 @@
     {
       "id": 7185,
       "title": "[Sonnet] Complete D1140 (a) for dot-form operands of =: effects::passed_operand (effects.rs ~4069, via comp_value) only recognises a plain name (applied), so x.inner = y.inner on Effect.Comp fields runs both sides while Holder.inner x = … compares computations. Judge the operand by its type (fields, field chains, dot calls returning a computation, annotations). Repro: x.inner = Effect.Comp.Done 3 refused, Holder.inner x = Effect.Comp.Done 3 checks. Then drop SW-7178's T.ext skip for computation fields (derive_ext.rs has_comp_field). docs/reviews/SW-7183-equality-of-computations.md",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64010,10 +64013,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 02:48, Sonnet, est. 35 min. Completes D1140 (a) (orchestrator's call: bug fix of an existing decision).",
+      "body": "Started 18 Dec 02:48, Sonnet, est. 35 min. Completes D1140 (a) (orchestrator's call: bug fix of an existing decision).\n\nModel result: Sonnet, worked, ~25 min (est. 35). comp_value takes dot heads (dot::helper/target), so x.inner, x.a.b and x.f y returning a computation compare as written (D1140 (a)); T.ext skip removed, T.ext derives for every computation-field shape; three derived update lemmas' hashes changed (their equations now compare computations).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "e483de44c7"
+      ]
     },
     {
       "id": 7186,
