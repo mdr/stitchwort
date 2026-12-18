@@ -65298,7 +65298,7 @@
     {
       "id": 7253,
       "title": "[Sonnet] def_call kernel tests (SW-7236 review N1): crates/core/tests/it/def_call.rs uses only quick number literals with symmetric sums, so DefCallArg/DefCallLast/def_call_arg never run; add position-sensitive results with non-quick arguments in each pattern at arities 2, 3, 8; through Loc/Ann wrappers; read-back of a stuck call with mixed icities; nine non-quick arguments; two erasure cases while running",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65332,7 +65332,7 @@
     {
       "id": 7255,
       "title": "[Sonnet] Row-shortcut tests left from SW-7230's Fable review F4: refusal of a changed bindIn with E-BUILTIN and the stale_pins_fall_back route binding no shortcut; a pure List.map program compared across run, run --reference and run --machine; a core it test of the shortcut without the elaborator",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65368,7 +65368,7 @@
     {
       "id": 7257,
       "title": "[Opus] Bind simplification rules in opt.rs (SW-7256 lane B): opt.rs has no %EffectBind rules; add bind(Done v, k) → k v and bind(bind(c, λx.e), k) → bind(c, λx. bind(e, k)) (and look through single-use lets). Probe loop 8.36 G → 6.67 G net instructions (−20%, measured, ~845 per redundant bind); Day 18 IR has 41 nested binds of 491; guess expressions −5 to 15% (low confidence): measure expressions/scan/bridge instructions before and after; stop if under half of 5%. Results unchanged (D3447). Re-measure SW-7250's baseline after.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65376,7 +65376,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 20:04, Opus, est. 45 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
