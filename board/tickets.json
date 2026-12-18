@@ -64018,7 +64018,7 @@
     {
       "id": 7186,
       "title": "[Sonnet] An annotation with a computation type is always E-TYPE-MISMATCH: def f (c: Effect.Comp Effect.NoOp Effect.NoRes Nat): Effect.Comp Effect.NoOp Effect.NoRes Nat := (c : Effect.Comp Effect.NoOp Effect.NoRes Nat) is refused (SW-7183 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64026,10 +64026,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 03:10, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 03:10, Sonnet, est. 30 min.\n\nCause: comp_call/comp_compound ran the annotated expression and compared the result type with the written Comp. Fix: Ann with a Comp type is checked as written (comp_check_in arm, comp_compound, comp_value). Tests pass; example extended.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "86db9e5c14"
+      ]
     },
     {
       "id": 7187,
