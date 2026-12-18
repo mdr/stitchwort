@@ -1323,7 +1323,7 @@ theorem sameKey ∀ [auto eq: DecEq k] (a b c: k) (h: (a == b && b == c) = True)
 theorem differ ∀ [auto eq: DecEq k] (a b: k) (h: (a == b) = False): a ≠ b := h.read
 ```
 
-When you write a decision of a statement that some test reads as, write it with that test, `{ holds = isSmall n, … }`, so that `if Small n` and `if isSmall n` are the same computation; a decision that tests with another function gets the warning `W-DECISION-TEST`.
+When you write a decision of a statement that some test reads as, write it with that test, `{ holds = isSmall n, … }`, so that `if Small n` and `if isSmall n` are the same computation; a decision that tests with another function gets the warning `W-DECISION-TEST`. The same check covers an equation `a = b` at a type whose equality test has a reading as `a = b`: write its decision with that test too.
 
 ### What isn't read yet
 
