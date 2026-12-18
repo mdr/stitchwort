@@ -6825,7 +6825,7 @@
     {
       "id": 1986,
       "title": "[Sonnet] Record a failed import (syntax review F8)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6834,9 +6834,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/parse-recovery.md. Lane 6, optional, after SW-1873. 45 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: optional lane 6 after 1873; the same failed-import work as 1873's second half, so schedule together.\n\nBacklog grooming 27 Nov 2026: A bad `import Std (` followed by a good declaration now reports only the import error and still checks the rest (t5 repro), so the user-visible half is done; what is left is whether the tree records the failed import. Narrow or close after checking parse_tree.\n\nTriage (D3799, 2026-11-29): Narrow to recording the failed import in the tree, or fold into SW-1873. Size S. Evidence: groomed 27 Nov: bad import no longer hides the rest; tree recording of failed import unchecked",
+      "body": "From docs/proposals/parse-recovery.md. Lane 6, optional, after SW-1873. 45 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: optional lane 6 after 1873; the same failed-import work as 1873's second half, so schedule together.\n\nBacklog grooming 27 Nov 2026: A bad `import Std (` followed by a good declaration now reports only the import error and still checks the rest (t5 repro), so the user-visible half is done; what is left is whether the tree records the failed import. Narrow or close after checking parse_tree.\n\nTriage (D3799, 2026-11-29): Narrow to recording the failed import in the tree, or fold into SW-1873. Size S. Evidence: groomed 27 Nov: bad import no longer hides the rest; tree recording of failed import unchecked\n\nPrecheck 18 Dec 03:28: still true on main (import Std ( then List.length gives E-PARSE + E-UNKNOWN-NAME with no link). Started, Sonnet, est. 30 min. Orchestrator's call: keep the error, add one note naming the failed import.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
