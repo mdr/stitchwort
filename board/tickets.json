@@ -14994,7 +14994,7 @@
     {
       "id": 3140,
       "title": "[Sonnet] SW-3087's 'a proof of … is accepted here' note is noise when the fact computes to False or is too long: leave it off then and restore the two snapshots",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -15002,10 +15002,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3087's 'a proof of … is accepted here' note is noise in two cases (examples/reject/match-hypothesis-folded.sw: 'this expects the test fact True = False: a proof of True ≠ True is accepted here'; match-written-argument-not-refined.sw: a note quoting a whole if/match fact): leave the note off when the expected fact is closed and computes to False, and when the fact or its reading is too long to help (or shorten it). Update the two snapshots back.\n\nTriage (D3799, 2026-11-29): Leave note off when the fact computes to False or is long; restore two snapshots. Size S. Evidence: crates/elab/src/build.rs:263 note still printed with no False/length guard (d26d2ebe7 says to quieten)\n\nPrecheck 18 Dec 06:27: still true (build.rs:266 note, no guard). Started, DeepSeek, est. 20 min.",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3087's 'a proof of … is accepted here' note is noise in two cases (examples/reject/match-hypothesis-folded.sw: 'this expects the test fact True = False: a proof of True ≠ True is accepted here'; match-written-argument-not-refined.sw: a note quoting a whole if/match fact): leave the note off when the expected fact is closed and computes to False, and when the fact or its reading is too long to help (or shorten it). Update the two snapshots back.\n\nTriage (D3799, 2026-11-29): Leave note off when the fact computes to False or is long; restore two snapshots. Size S. Evidence: crates/elab/src/build.rs:263 note still printed with no False/length guard (d26d2ebe7 says to quieten)\n\nPrecheck 18 Dec 06:27: still true (build.rs:266 note, no guard). Started, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, worked, ~12 min (est. 20). The build note is left off when the fact is closed and false by computation, or the fact or its reading is over 40 chars (RANGE_QUOTE_MAX/SHOWN_ITEM). match-hypothesis-folded loses Note 3; match-written-argument-not-refined is an accept example now (SW-3758).",
       "created": "2026-11-13",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "ae1a959c53"
+      ]
     },
     {
       "id": 3141,
