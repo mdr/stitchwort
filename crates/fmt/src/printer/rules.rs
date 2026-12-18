@@ -1274,6 +1274,18 @@ impl<'a> Rules<'a> {
                 let (_, open) = self.lambda_both(node);
                 options.push(Doc::concat([Doc::text(" "), open]));
             } else if let Element::Node(node) = el
+                && matches!(node.kind(), NodeKind::Forall | NodeKind::Exists)
+                && {
+                    let parts: Vec<Element> = node.children().collect();
+                    parts.len() >= 2
+                        && self.is_tok(parts[parts.len() - 2], &Tok::FatArrow)
+                        && self.block_after_plain_arrow(&parts, parts.len() - 2)
+                }
+            {
+                // As a lambda does: a quantifier over a block stays on the
+                // `:=` line, its block below at 2 (SW-3981).
+                options.push(Doc::concat([Doc::text(" "), doc.clone()]));
+            } else if let Element::Node(node) = el
                 && node.kind() == NodeKind::App
                 && !(decl_body && Self::ends_in_clause_lambda(node))
                 && let Some(hug) = self.hugs.get(&node.token_range().start).cloned()
@@ -2200,11 +2212,21 @@ impl<'a> Rules<'a> {
             head.clone(),
             Doc::nest(2, Doc::concat([Doc::HardLine, body.clone()])),
         ]);
-        if self.has_leading(children[arrow + 1]) {
+        // A block's lines start at the column it opens at, so one after `=>`
+        // would sit at the quantifier's own indentation and its later lines
+        // would read as new statements (SW-3981): it always goes below.
+        if self.has_leading(children[arrow + 1]) || self.block_after_plain_arrow(&children, arrow) {
             return below;
         }
         let inline = Doc::concat([head, space, body]);
         Doc::Choice(vec![Doc::flat(inline.clone()), inline, below])
+    }
+
+    /// Whether the body after the `=>` at `arrow` is a block with no comment
+    /// ending the `=>` line.
+    fn block_after_plain_arrow(&self, children: &[Element<'_>], arrow: usize) -> bool {
+        Self::kind(children[arrow + 1]) == Some(NodeKind::Block)
+            && self.trivia[Self::last(children[arrow])].trailing.is_none()
     }
 
     /// `(let x := e; body)` and `a; b` (S18): on one line if they fit,
