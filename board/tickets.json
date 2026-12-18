@@ -1,5 +1,5 @@
 {
-  "next": 7241,
+  "next": 7244,
   "tickets": [
     {
       "id": 47,
@@ -65030,7 +65030,7 @@
     {
       "id": 7238,
       "title": "[Fable] [paper] Native compiled performance, a rethink: collect the prior art (docs/performance/*, docs/proposals on runtime, in place, reuse, cells; SW-6733 operations-in-place stage C shelved by D4076), what each predicted vs measured, why the gains didn't land, and how we should find the next improvements (method first: profiling, comparative benchmarks, where the time really goes); recommend a direction (Matt, 18 Dec evening)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65038,10 +65038,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Matt 18 Dec evening: pivot back to compiled native performance; most recent idea (operations in place) backed out; Fable paper lane to review prior thinking with a fresh brief. Started 18:22, est. 60 min.",
+      "body": "Matt 18 Dec evening: pivot back to compiled native performance; most recent idea (operations in place) backed out; Fable paper lane to review prior thinking with a fresh brief. Started 18:22, est. 60 min.\n\nFable paper, ~15 min (est. 60). docs/proposals/native-performance-rethink.md. Plain-function expressions runs ~2.2x Lean (cross-machine estimate) vs 35x for the Std.Parse version: ~11x is effects + Std.Parse, ~4x more for {Partial}. Profiles: freeing 33%, effect loop ~20%. History: hand-written ceilings predicted well; profile-share predictions delivered ≤1/3 five times of six. Plan: Overmind bench:compare + same-machine probes; lane A (Opus, hand-translate expressions/scan parsers as a specialiser would); lane B (Sonnet, rerun Nov library scratch variants, add plain twins to bench/compare). Questions D4108-D4111 on the decisions page.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "12c1a147a5"
+      ]
     },
     {
       "id": 7239,
@@ -65067,6 +65069,54 @@
       "where": "",
       "labels": [
         "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7241,
+      "title": "[Opus] Lane A (SW-7238 §6): hand-translate the real Std.Parse parsers of 2020 day 18 (expressions) and scan into plain code as a handler-aware specialiser would, keeping the library's algorithm; three-row table (today, mechanical translation, hand-written) splitting the 11x into machinery vs library; decides D4108",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7242,
+      "title": "[Sonnet] Lane B (SW-7238 §6): rerun November's Std.Parse scratch variants (measured -63% expressions, -89% scan, never landed) on today's main, and add the plain twin programs (docs/reviews/SW-7238-probes) to bench/compare",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7243,
+      "title": "bench/compare/history.toml stops at 10 Nov: add the 12 Dec comparison run (core ten 1.80x CPython, 7.57x Lean); performance log lacks an SW-2135 entry and its SW-6201 entry says 'not kept' though the merge exists; move sample_cuts.py to dev/ with a line in docs/testing.md on profiling run --native with sample (program off the main thread) (SW-7238 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
         "impact:low"
       ],
       "epic": "performance",
