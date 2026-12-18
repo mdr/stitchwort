@@ -210,9 +210,9 @@ time_ms = 98.7
 [run-machine-calls]
 steps = 0
 visits = 0
-allocations = 442
-peak_bytes = 7234
-machine_instructions = 26800013
+allocations = 389
+peak_bytes = 10176
+machine_instructions = 30200013
 time_ms = 221.1
 
 [run-machine-loop]
