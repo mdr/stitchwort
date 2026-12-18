@@ -13640,7 +13640,7 @@
     {
       "id": 2916,
       "title": "[DeepSeek] Browser tests: many do open(); pick(...) without waiting for the first check (the race that broke two tests in SW-2914); make pick wait for the page to be ready",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -13648,10 +13648,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): pick() waits for the first check. Size S. Evidence: audit 22 Nov: still open\n\nStarted 18 Dec 10:10, DeepSeek, est. 25 min.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): pick() waits for the first check. Size S. Evidence: audit 22 Nov: still open\n\nStarted 18 Dec 10:10, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~30 min (est. 25; mostly a 31 min web build). pick() waits for window.editor and the first check (or the early-file hint for a held-back project); two redundant untilChecked() before pick removed; 5 browser tests by name passed.",
       "created": "2026-11-11",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "623eeffcb5"
+      ]
     },
     {
       "id": 2920,
@@ -14661,7 +14663,7 @@
     {
       "id": 3089,
       "title": "[Sonnet] Elaborator: a reading declared too early in std core (Nat.leqReads in core/Division.sw) fails the whole prelude with a cascade of 'needs the prelude's …' errors and no hint; name the reading; and check --std on a core file panics instead of reporting (SW-3067 findings 1, 4)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -14671,10 +14673,12 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Cascade of 'needs the prelude' errors and a panic on check --std of a core file. Size M. Evidence: no commit; std-core authoring only\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. check --std of a core file now says E-STD-TARGET (no panic); misplaced-reading half not tried\n\nStarted 18 Dec 10:17, Sonnet, est. 35 min; panic half already fixed (E-STD-TARGET, SW-5099 pass); misplaced-reading half to reproduce.",
+      "body": "Triage (D3799, 2026-11-29): Cascade of 'needs the prelude' errors and a panic on check --std of a core file. Size M. Evidence: no commit; std-core authoring only\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. check --std of a core file now says E-STD-TARGET (no panic); misplaced-reading half not tried\n\nStarted 18 Dec 10:17, Sonnet, est. 35 min; panic half already fixed (E-STD-TARGET, SW-5099 pass); misplaced-reading half to reproduce.\n\nModel result: Sonnet, worked (narrower than filed), ~18 min (est. 35). Misplaced readings mostly no longer fail (core names wait for their declarations); one that needs an unbound built-in (if → Bool.decTrue) gives one error, now with a note naming the reading and pointing at std/core/order.txt. Test std_library::a_core_reading_loaded_before_what_it_needs_is_named. Panic half already E-STD-TARGET.",
       "created": "2026-11-13",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "d3901e775a"
+      ]
     },
     {
       "id": 3090,
