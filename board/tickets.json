@@ -1,5 +1,5 @@
 {
-  "next": 7217,
+  "next": 7218,
   "tickets": [
     {
       "id": 47,
@@ -64624,6 +64624,22 @@
       ],
       "epic": "diagnostics",
       "body": "Started 18 Dec 11:41, DeepSeek, est. 25 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7217,
+      "title": "[Sonnet] Overmind RED 16aed449a: scan_tests::no_code_or_message_text_decisions flags SW-3089's module.rs:3413 (decides on d.message.starts_with(\"this needs the prelude's\")); mark the unbound-built-in error structurally (a diagnostic field/kind set where it's made: check.rs:14328, lib.rs:7296, effects.rs:414) and test that instead",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Started 18 Dec 11:54, Sonnet, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
