@@ -64615,7 +64615,7 @@
     {
       "id": 7216,
       "title": "[DeepSeek] E-UNKNOWN-NAME for a missing Float.Theory.orCase says 'no function `Theory` in `Float`' (blames the namespace, not the last segment, when Float.Theory exists); name the missing member and suggest near names (apps/whereabouts after SW-7206)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64623,10 +64623,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 11:41, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 11:41, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 25). namespace_prefix finds the longest namespace prefix of a written path; no_member reports against it with near misses (written_namespace prints Float.Theory under import Std (Float)). Reject example unknown-name-namespace-member.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "9b163538ee"
+      ]
     },
     {
       "id": 7217,
