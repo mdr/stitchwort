@@ -1115,6 +1115,20 @@ pub(super) fn explicit_arg_checked<'a>(
     if let Some(x) = &hole_of {
         note_proof_hole_origin(cx, &value, x, &term, &dom);
         note_origin(cx, &value, x, &term, None);
+        // A proof written `_` that no later parameter type nor the result
+        // mentions is in no type the rest of the call or its expected type
+        // compares, and a proof is never worked out otherwise (D641): it
+        // stays unknown whatever else is elaborated, so report it now
+        // instead of in each retry of the enclosing calls. Not in a
+        // `rewrite`'s rule, whose `_` proofs are premises it goes on to
+        // prove (`hole_log`).
+        if !cod.body.mentions(0)
+            && cx.e.decl.hole_log.borrow().is_none()
+            && let Term::Meta(m) = value.strip_loc().spine().0
+            && cx.e.attempt.proof_holes.borrow().contains(m)
+        {
+            return Err(cx.e.unsolved_error(*m).with_certain());
+        }
     }
     let mut function_name = None;
     if let Expr::Var(name) = written

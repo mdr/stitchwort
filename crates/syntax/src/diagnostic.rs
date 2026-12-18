@@ -196,6 +196,10 @@ pub struct Detail {
     /// non-function, a field of a non-record), which the elaborator must
     /// stop on rather than take as "this way didn't work".
     pub ill_typed: bool,
+    /// Set on an error that no other order of elaborating the call, and no
+    /// retry, can avoid (a proof written `_` that nothing later can fix):
+    /// the elaborator reports it as it is, without trying again.
+    pub certain: bool,
     /// Set once the note explaining a literal that defaulted the type has
     /// been added (`numbers::explain_default`), so it isn't added twice.
     pub literal_default_note: bool,
@@ -461,6 +465,17 @@ impl Diagnostic {
     /// Whether this is core's ill-typed error ([`Detail::ill_typed`]).
     pub fn is_ill_typed(&self) -> bool {
         self.detail.as_ref().is_some_and(|d| d.ill_typed)
+    }
+
+    /// Whether this error is certain ([`Detail::certain`]).
+    pub fn is_certain(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.certain)
+    }
+
+    /// Marks this error certain ([`Detail::certain`]).
+    pub fn with_certain(mut self) -> Self {
+        self.detail_mut().certain = true;
+        self
     }
 
     /// Whether the note about a literal that defaulted the type was added

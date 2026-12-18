@@ -139,12 +139,14 @@ impl Snapshot {
 /// Whether `e` means elaboration must stop, rather than that this way
 /// didn't work. Core's ill-typed error is one: it says nothing about the
 /// way tried, so taking it as "no" could pick another way on a false
-/// premise. So is a bug in `arithmetic` or `algebra` (their `*-INTERNAL`
+/// premise. So is a certain error ([`Diagnostic::is_certain`]), which no
+/// other way avoids. So is a bug in `arithmetic` or `algebra` (their `*-INTERNAL`
 /// codes): `auto`, `cases` and `rewrite` must report it, not take it as "not
 /// proved" and hide it from users and the elaboration fuzzer (SW-1936).
 pub(crate) fn fatal(e: &Diagnostic) -> bool {
     matches!(e.kind, Kind::Resource(_))
         || e.is_ill_typed()
+        || e.is_certain()
         || matches!(e.code, "E-ARITHMETIC-INTERNAL" | "E-ALGEBRA-INTERNAL")
 }
 

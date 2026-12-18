@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out the proof written `_`
+    ╭─[ reject/reads-then-first-lemma-hole.sw:34:64 ]
+    │
+ 34 │ theorem readsLine: Parse.Reads line Written := Parse.readsThen _ (lowRead low lowDigits =>
+    │                                                                ┬  
+    │                                                                ╰── a proof isn't worked out from the goal: write it here
+    │ 
+    │ Note 1: it is `Parse.readsThen`'s `_` for `readsFirst`, a proof of `Parse.ReadsIn _inv _p _first`, not worked out
+    │ 
+    │ Note 2: write `?` here to see what's needed
+────╯
