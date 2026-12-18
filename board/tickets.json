@@ -1,5 +1,5 @@
 {
-  "next": 7244,
+  "next": 7245,
   "tickets": [
     {
       "id": 47,
@@ -65090,7 +65090,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "D4108 answered 18 Dec 18:45 (Matt): yes, if this lane shows 3x or better on both parsers; then a Fable design note for handler removal (rethink §5.1) and staged builds. Reopens D3446/D4059.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65123,6 +65123,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7244,
+      "title": "[Opus] [paper] D4109: design note for compiling {Partial} recursion as ordinary recursion that still counts steps and stops (rethink §5.3; 4.1x measured on the plain expressions probe); shared middle so both runners agree; confirm on one real partial program first; then 1-2 build lanes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From D4109 (Matt, 18 Dec 18:45): yes; the step at which a runaway program is stopped may change.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
