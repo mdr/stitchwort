@@ -6073,6 +6073,7 @@ fn with_context<R>(
                 .and_then(|n| n.to_str())
                 .unwrap_or("file.sw");
             let found = session.context_at_text(name, &target.text, line, character);
+            note_lone_file_search(&session);
             Some(then(&session, found))
         }
     }
@@ -6126,6 +6127,10 @@ struct Warm {
 
 thread_local! {
     static WARM: std::cell::RefCell<Option<Warm>> = const { std::cell::RefCell::new(None) };
+    /// The library-file counts of the calling thread's last lone-file
+    /// context or member completion, for tests.
+    static LONE_FILE_COUNTS: std::cell::Cell<Option<(usize, usize)>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// The put-off equations the calling thread's search session has replayed
@@ -6152,6 +6157,20 @@ pub fn warm_search_file_counts() -> Option<(usize, usize)> {
             (stats.hits, stats.misses)
         })
     })
+}
+
+/// How many files the calling thread's last lone-file `stitchwort/contextAt`
+/// or member completion replayed from its check cache and how many it checked,
+/// as `(hits, misses)`, once it has run. For tests of where those requests get
+/// the library.
+#[doc(hidden)]
+pub fn lone_file_search_counts() -> Option<(usize, usize)> {
+    LONE_FILE_COUNTS.with(|c| c.get())
+}
+
+fn note_lone_file_search(session: &Session) {
+    let stats = session.elab.check_cache_stats();
+    LONE_FILE_COUNTS.with(|c| c.set(Some((stats.hits, stats.misses))));
 }
 
 /// Makes the library's put-off equations in the warm session, with the cache
@@ -6358,7 +6377,9 @@ fn members_at(
                         .file_name()
                         .and_then(|n| n.to_str())
                         .unwrap_or("file.sw");
-                    session.members_at_text(name, &target.text, dot, wanted)
+                    let found = session.members_at_text(name, &target.text, dot, wanted);
+                    note_lone_file_search(&session);
+                    found
                 }
             };
             if let Some(found) = found.as_ref().filter(|_| !cancel.load(Ordering::Relaxed)) {

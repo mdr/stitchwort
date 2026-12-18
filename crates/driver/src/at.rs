@@ -1176,7 +1176,7 @@ impl Session {
         character: u32,
     ) -> Option<Context> {
         let offset = offset_at(text, line, character) as u32;
-        self.elab.enable_navigation();
+        self.ensure_navigation();
         self.elab.probe_context(self.sources.next_id(), offset);
         let _ = self.load(name, text);
         self.probed(text)
@@ -1217,7 +1217,7 @@ impl Session {
         wanted: usize,
     ) -> Option<Vec<ScopeName>> {
         let probed = with_dummy(text, dot, wanted);
-        self.elab.enable_navigation();
+        self.ensure_navigation();
         self.elab
             .probe_members(self.sources.next_id(), (dot + 1) as u32);
         let _ = self.load(name, &probed);
@@ -1276,6 +1276,15 @@ impl Session {
         Some(found)
     }
 
+    /// Starts navigation recording when it isn't on already: starting it
+    /// again replaces the recorder and drops expression types, which key the
+    /// editor's library cache entries (`+nav+ty`) (SW-7171, SW-7174).
+    fn ensure_navigation(&mut self) {
+        if !self.elab.navigation_enabled() {
+            self.elab.enable_navigation();
+        }
+    }
+
     /// Turns navigation recording on and loads every library file, as the
     /// probes of a project's file need; false if the library doesn't load.
     /// A session marked ([`Session::mark`]) after this and rewound to the
@@ -1288,9 +1297,7 @@ impl Session {
         if self.elab.all_libraries_loaded() {
             return true;
         }
-        if !self.elab.navigation_enabled() {
-            self.elab.enable_navigation();
-        }
+        self.ensure_navigation();
         self.elab.load_all_libraries().is_ok()
     }
 
