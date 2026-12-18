@@ -1,5 +1,5 @@
 {
-  "next": 7181,
+  "next": 7182,
   "tickets": [
     {
       "id": 47,
@@ -63908,6 +63908,22 @@
         "impact:low"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7181,
+      "title": "[Sonnet] Derives in a group with a cycle through a new type get no instance: Rose = new (List Wrap2), Wrap2 = MkW (r: Rose) (examples/accept/new-type-in-group.sw): Show Wrap2 needs Show Rose needs Show Wrap2, not declared yet, so Wrap2 silently gets no Show (a note on use). Make the deriver's plan (or the group's instance declaration order) handle cycles through new types; then E-INSTANCE-NONE in generated_failure can go back to E-INTERNAL (SW-1930 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
