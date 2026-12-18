@@ -65564,7 +65564,7 @@
     {
       "id": 7268,
       "title": "[Opus] Fix SW-7257's input-sized peak-heap rise (SW-7266 found the rewrite): reassociating main's bind (bind (bind (IO.readAll ()) λ) k → bind (IO.readAll ()) (x => bind λbody k')) keeps ~120 B per input character alive longer (aoc-2021-15 peak 8.3 → 9.5 MB, 2024-09 18.3 → 20.7 MB on the machine); only when the outer continuation is a closure literal. Find what stays alive (a live census at the peak), then fix result-preservingly (e.g. don't capture what the old shape freed; drop x from k''s captures), keeping SW-7257's gains (probe −22%, bridge −6%). Also: parseCave's IR grows 555 → 5,449 lines with all reassociations (code size).",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65572,7 +65572,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 23:28, Opus, est. 45 min.",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nCause: no value lived longer. The machine's register stack (Vec<Value>, 24 B) grew from main's first window by doubling; SW-7257 took main's window 22 -> 14 registers, so day 15's ~120K-register recursion (Numbering.entries) got 229,376 slots instead of 180,224 (+1.18 MB exactly). Fix: grow_regs rounds capacity to a power of two. 2021-15 7.1 MB (green 8.3), 2024-09 18.38 MB (green 18.32, +0.36%); allocations/instructions unchanged; opt.rs untouched. Test machine::the_register_stack_grows_by_powers_of_two (fails before: 26,624).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
