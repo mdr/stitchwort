@@ -294,6 +294,29 @@ This is what the twins measured: their parsers stayed function values
 of type `State → Step a`, called indirectly, and the 3.59 and 3.91 were
 measured that way.
 
+**An entry must never be partial** (learned in stage 1, SW-7250). A
+direct entry whose twin still holds a residual fold is far slower than
+no entry: the fold starts a new handler on every call, where the
+closure applied on the effect runtime stayed inside the one handler
+already running. Listing every lambda made Day 18 4.2 times slower
+(646 G against 152 G). So only *wholly direct* twins are listed: no
+residual fold of their own, and every twin they call wholly direct,
+the greatest such set (an iteration from "all without a fold"). A
+lookup's own fallback doesn't count, as it runs only for a function
+value with no entry. Two things then decide whether the hot path is
+reached at all: the depth limit (a long straight line of operations
+must call its continuation's twin rather than inline it, or it ends
+in a fold), and §2.7 (`find`'s twin is partial unless its row
+constants are put in first).
+
+As built (stage 1), the entry is a leaf primitive, `%directEntry(g,
+index, table)`, rather than an instruction: it reads the closure's
+lambda, looks its twin up in a per-handler, per-arity constant table,
+and gives `Entry(twin applied to the captures)` or `NoEntry`; the
+twin is then called with the arguments and the state. The machine
+and native code share the closure layout, so the one primitive serves
+both, with no call-site cache.
+
 The alternatives, and why not:
 
 - **An escape analysis** (translate a closure to the handler's
@@ -343,6 +366,13 @@ constant that isn't `Empty`, so the twin `find!C` reads `bindIn row` as
 empty-row variants `specialise.rs` makes, whose inliner the pass
 reuses), and translates the result by §2.4. The test itself is a
 function value: `%applyDirect`. No copy per test is needed.
+
+As built (stage 1, SW-7250): a call passing constructors without
+fields for some parameters (`find(Ops, Total, …)`) gets a twin for
+those constants (`find[Ops][Total][handled]`); a `match` on a slot
+known to hold one takes its arm at compile time; and the test's
+`apply` (`let r = apply test(x)`, read once on the arm left) is read
+where it's used, as the IR is pure.
 
 ### 2.8 Nested forwarding handlers
 

@@ -221,9 +221,9 @@ def check(): {IO} () :=
 
 /// A parser: `Parse.run`'s handler, with `many` and `optional` (a handler
 /// nested inside, function values) and a failure. The parser reaches the
-/// handler as a function value, so until closures have a direct entry
-/// (`%applyDirect`) it runs by the residual fold and no twin is made; only
-/// the code `Parse.whole` wraps around it is direct.
+/// handler as a function value, run by its direct entry or, with entries
+/// off, by the residual fold; twins are made either way, for the code
+/// `Parse.whole` wraps around it.
 #[test]
 fn a_parser_agrees_with_the_pass_off() {
     let source = r#"
@@ -248,7 +248,7 @@ def main(): {IO} () :=
   IO.print (show (Parse.whole "1,22,333".toList items))
   IO.print (show (Parse.whole "1,x".toList items))
 "#;
-    agrees(source, "3 356\nfailed\n", false);
+    agrees(source, "3 356\nfailed\n", true);
 }
 
 /// `Parse.optional`'s handler inside `Parse.run`'s, with the parsers

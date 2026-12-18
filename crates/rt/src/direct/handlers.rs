@@ -72,11 +72,24 @@
 //! a closure of a listed lambda runs its twin, anything else the residual
 //! fold. Off, every such apply is the residual fold.
 //!
-//! **Not yet** (stage 1's second lane): entries only for lambdas whose
-//! twins are wholly direct (today a twin's own residual folds make Day 18
-//! four times slower with entries on); twins of row-generic functions with
-//! the row put in first (§2.7); a second run of the optimiser over the
-//! twins.
+//! A table lists only *wholly direct* twins ([`finish_tables`]): an entry
+//! whose twin still holds a residual fold would start a new handler on
+//! every call (§2.6). Deep in a body, a bind's continuation is a call of
+//! its lambda's twin instead of inlined ([`OUTLINE`]), so a long straight
+//! line of operations doesn't end in a fold at the depth limit. A call
+//! passing constructors without fields gets a twin for them (§2.7, row
+//! constants first: `List.find[Ops][Total]`), where a `match` on one is
+//! taken at compile time.
+//!
+//! **Why entries are still off by default:** with them, Day 18's hot path
+//! runs wholly direct (every lookup finds an entry), and the machine runs
+//! it faster, but native code runs it about 1.7 times slower than the
+//! effect runtime: the twins are large (1,500 slots, frames of 7.7 KB),
+//! and `level`'s own code takes 60% of the samples. See the performance
+//! log (SW-7250).
+//!
+//! **Not yet:** a second run of the optimiser over the twins (slot reuse,
+//! smaller frames); lambda twins with known captures.
 //!
 //! **Its own depth.** Like the rest of [`super`], the pass bounds its
 //! recursion over the IR ([`MAX_DEPTH`]): past it, that computation is a
@@ -129,10 +142,8 @@ thread_local! {
 }
 
 /// Whether closures get direct entries (§2.6): off unless
-/// `STITCHWORT_DIRECT_ENTRY=1`, as so far they make Day 18 about four
-/// times slower: a lambda twin that isn't wholly direct starts a residual
-/// fold, a new handler, on every call, where the closure called on the
-/// effect runtime stayed inside the one handler (SW-7250, lane 1).
+/// `STITCHWORT_DIRECT_ENTRY=1`, as so far native code runs Day 18 slower
+/// with them (the module's doc says why).
 pub fn entries_enabled() -> bool {
     ENTRIES
         .get()
@@ -183,8 +194,6 @@ struct Cx<'a> {
     comp: TypeId,
     plus: TypeId,
     step: TypeId,
-    /// `Direct.Table`, whose constructors are the tables of direct entries.
-    table: TypeId,
     conventions: &'a [Convention],
     /// The lambdas the program makes closures of, with where one is made
     /// (for a twin's name and definition), in order.
@@ -197,25 +206,35 @@ struct Twins {
     ids: HashMap<(Of, usize), GlobalId>,
     todo: Vec<(Of, usize, GlobalId)>,
     next: u32,
-    /// Globals made already: the tables of direct entries.
-    ready: Vec<(GlobalId, Global)>,
+    /// The tables of direct entries asked for: each one's constant, and
+    /// the lambdas it may list with their twins.
+    pending: Vec<(GlobalId, Vec<(LambdaId, GlobalId)>)>,
     /// The table of direct entries for a convention and an arity: its
     /// constant and its index ([`entry`]); `None` if no lambda qualifies.
     tables: HashMap<(usize, u32), Option<Table>>,
-    /// How many twins each table holds, in the order of `Direct.Table`'s
-    /// constructors.
-    table_sizes: Vec<usize>,
 }
 
 /// A table of direct entries: its constant, and its index by lambda.
 type Table = (GlobalId, Rc<str>);
 
 /// What a twin is of.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum Of {
-    Fun(GlobalId),
+    /// A function, with the constructors without fields that its calls
+    /// pass for some parameters (§2.7: a row-generic function's row
+    /// constants, put in first).
+    Fun(GlobalId, Consts),
     Lambda(LambdaId),
 }
+
+/// Parameters known to hold a constructor without fields: the parameter,
+/// the type and the tag.
+type Consts = Rc<[(Slot, TypeId, u32)]>;
+
+/// How deeply `T` inlines a bind's continuation: past it, the continuation
+/// is a call of its lambda's twin ([`T::bind`]). Half the depth limit, so
+/// the matches and `if`s inside a clause still fit under it.
+const OUTLINE: usize = MAX_DEPTH / 2;
 
 /// The most twins one table of direct entries holds; a lambda past it has
 /// no direct entry.
@@ -297,16 +316,14 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         ids: HashMap::default(),
         todo: Vec::new(),
         next: n as u32,
-        ready: Vec::new(),
+        pending: Vec::new(),
         tables: HashMap::default(),
-        table_sizes: Vec::new(),
     };
     let cx = Cx {
         program,
         comp,
         plus,
         step,
-        table,
         conventions: &conventions,
         closures,
     };
@@ -329,24 +346,55 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     }
     // The twins they call, and those calls.
     let mut made: Vec<Option<Global>> = Vec::new();
-    let mut put = |id: GlobalId, global: Global| {
+    let mut partial: Vec<bool> = Vec::new();
+    while let Some((of, conv, id)) = twins.todo.pop() {
+        let (twin, hard) = match of {
+            Of::Fun(g, consts) => make_twin(&cx, &mut twins, g, &consts, conv),
+            Of::Lambda(l) => make_lambda_twin(&cx, &mut twins, l, conv),
+        };
+        let at = (id.0 as usize) - n;
+        if made.len() <= at {
+            made.resize_with(at + 1, || None);
+            partial.resize(at + 1, false);
+        }
+        made[at] = Some(twin);
+        partial[at] = hard;
+    }
+    let pending = std::mem::take(&mut twins.pending);
+    let tables = finish_tables(n, &made, &partial, pending);
+    let mut sizes = Vec::new();
+    for (id, fields, index) in tables {
         let at = (id.0 as usize) - n;
         if made.len() <= at {
             made.resize_with(at + 1, || None);
         }
-        made[at] = Some(global);
-    };
-    while let Some((of, conv, id)) = twins.todo.pop() {
-        let twin = match of {
-            Of::Fun(g) => make_twin(&cx, &mut twins, g, conv),
-            Of::Lambda(l) => make_lambda_twin(&cx, &mut twins, l, conv),
-        };
-        put(id, twin);
+        let ctor = sizes.len() as u32;
+        sizes.push(fields.len());
+        let (def, name) = (
+            cx.program.globals[0].def,
+            cx.program.globals[0].name.clone(),
+        );
+        made[at] = Some(Global {
+            name: format!("{name}.%directEntries{ctor}{MARK}").into(),
+            def,
+            kind: GlobalKind::Constant {
+                body: Body {
+                    frame: 0,
+                    expr: Expr::Ctor(table, ctor, fields),
+                },
+            },
+            reuse: Reuse::None,
+        });
+        let patch = |e: &mut Expr| set_index(e, id, &index);
+        for twin in made.iter_mut().flatten() {
+            if let GlobalKind::Function { body, .. } = &mut twin.kind {
+                patch(&mut body.expr);
+            }
+        }
+        for (_, body) in &mut rewritten {
+            patch(&mut body.expr);
+        }
     }
-    for (id, global) in std::mem::take(&mut twins.ready) {
-        put(id, global);
-    }
-    let sizes = std::mem::take(&mut twins.table_sizes);
     program.types[table.0 as usize].ctors = (sizes.iter().enumerate())
         .map(|(i, size)| CtorInfo {
             name: format!("Table{i}").into(),
@@ -371,6 +419,85 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         made.into_iter()
             .map(|t| t.expect("every twin asked for is made")),
     );
+}
+
+/// The tables of direct entries, each with its twins and index, listing
+/// only wholly direct twins (§2.6: an entry is never partial). A twin is
+/// wholly direct if it has no residual fold of its own and every twin it
+/// calls is wholly direct: the greatest such set, found by iterating from
+/// "all without a residual fold". A lookup's fallback doesn't count, as it
+/// runs only for a function value with no entry. `made[i]` is twin
+/// `n + i`.
+fn finish_tables(
+    n: usize,
+    made: &[Option<Global>],
+    partial: &[bool],
+    pending: Vec<(GlobalId, Vec<(LambdaId, GlobalId)>)>,
+) -> Vec<(GlobalId, Vec<Expr>, Rc<str>)> {
+    let callees: Vec<Vec<usize>> = (made.iter())
+        .map(|twin| {
+            let mut out = Vec::new();
+            if let Some(Global {
+                kind: GlobalKind::Function { body, .. },
+                ..
+            }) = twin
+            {
+                super::walk_expr(&body.expr, |e| {
+                    if let Expr::Call(g, _) = e
+                        && let Some(i) = (g.0 as usize).checked_sub(n)
+                        && i < partial.len()
+                    {
+                        out.push(i);
+                    }
+                });
+            }
+            out
+        })
+        .collect();
+    let mut direct: Vec<bool> = partial.iter().map(|p| !p).collect();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..direct.len() {
+            if direct[i] && callees[i].iter().any(|&j| !direct[j]) {
+                direct[i] = false;
+                changed = true;
+            }
+        }
+    }
+    pending
+        .into_iter()
+        .map(|(id, entries)| {
+            let mut index = String::new();
+            let mut fields = Vec::new();
+            for (l, twin) in entries {
+                if !direct[twin.0 as usize - n] {
+                    continue;
+                }
+                let at = l.0 as usize * 4;
+                if index.len() < at {
+                    index.push_str(&"-".repeat(at - index.len()));
+                }
+                index.push_str(&format!("{:04x}", fields.len()));
+                fields.push(Expr::Global(twin));
+            }
+            (id, fields, Rc::from(index))
+        })
+        .collect()
+}
+
+/// `e` with table `id`'s index put in every lookup in it.
+fn set_index(e: &mut Expr, id: GlobalId, index: &Rc<str>) {
+    let mut stack: Vec<&mut Expr> = vec![e];
+    while let Some(e) = stack.pop() {
+        if let Expr::Prim(PrimOp::DirectEntry, args) = e
+            && matches!(&args[2], Expr::Global(g) if *g == id)
+        {
+            args[1] = Expr::Lit(Lit::Text(index.clone()));
+            continue;
+        }
+        children_mut(e, &mut stack);
+    }
 }
 
 /// A handle site: its return clause, dispatch, computation and initial
@@ -562,16 +689,6 @@ fn unreachable(ctor: u32) -> Arm {
         fields: vec![],
         body: Expr::Unreachable,
     }
-}
-
-/// How many times `e` reads slot `s` (a closure's captures included, not
-/// looking into lambdas' bodies).
-fn uses(e: &Expr, s: Slot) -> usize {
-    let mut n = 0;
-    super::walk_expr(e, |e| {
-        n += usize::from(matches!(e, Expr::Local(x) if *x == s))
-    });
-    n
 }
 
 /// `body` after the bindings it reads; the IR is pure, so the others can
@@ -831,6 +948,8 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         conv: 0,
         next: body.frame,
         known: HashMap::default(),
+        hard: Default::default(),
+        consts: HashMap::default(),
     };
     let mut stack: Vec<&mut Expr> = vec![&mut expr];
     while let Some(e) = stack.pop() {
@@ -895,8 +1014,16 @@ impl Cx<'_> {
 }
 
 /// Function `g`'s twin for convention `conv`: its parameters and then the
-/// state; its body `T` of `g`'s.
-fn make_twin(cx: &Cx, twins: &mut Twins, g: GlobalId, conv: usize) -> Global {
+/// state; its body `T` of `g`'s. With it, whether the body has a residual
+/// fold of its own. Its calls pass constructors `consts` for those
+/// parameters, so the body is translated knowing them.
+fn make_twin(
+    cx: &Cx,
+    twins: &mut Twins,
+    g: GlobalId,
+    consts: &[(Slot, TypeId, u32)],
+    conv: usize,
+) -> (Global, bool) {
     let original = &cx.program.globals[g.0 as usize];
     let GlobalKind::Function { params, body } = &original.kind else {
         unreachable!("twins are made of functions only")
@@ -908,7 +1035,19 @@ fn make_twin(cx: &Cx, twins: &mut Twins, g: GlobalId, conv: usize) -> Global {
         conv,
         next: body.frame + 1,
         known: HashMap::default(),
+        hard: Default::default(),
+        consts: (consts.iter())
+            .map(|(x, ty, tag)| (*x, (*ty, *tag)))
+            .collect(),
     };
+    let known: String = (consts.iter())
+        .map(
+            |(_, ty, tag)| match cx.program.types[ty.0 as usize].ctors.get(*tag as usize) {
+                Some(ctor) => format!("[{}]", ctor.name),
+                None => format!("[{tag}]"),
+            },
+        )
+        .collect();
     // The state is the last parameter, so the body's other slots move up.
     let expr = match rename(&body.expr, &|x| Some(if x < p { x } else { x + 1 }), &[], 0) {
         Some(e) => t.comp(&e, p, 0),
@@ -917,8 +1056,8 @@ fn make_twin(cx: &Cx, twins: &mut Twins, g: GlobalId, conv: usize) -> Global {
             t.residual(&call, p)
         }
     };
-    Global {
-        name: format!("{}{MARK}", original.name).into(),
+    let global = Global {
+        name: format!("{}{known}{MARK}", original.name).into(),
         def: original.def,
         kind: GlobalKind::Function {
             params: p + 1,
@@ -928,12 +1067,14 @@ fn make_twin(cx: &Cx, twins: &mut Twins, g: GlobalId, conv: usize) -> Global {
             },
         },
         reuse: Reuse::None,
-    }
+    };
+    (global, t.hard.get() > 0)
 }
 
 /// Lambda `l`'s twin for convention `conv`, its direct entry: its captures,
-/// then its parameters, then the state; its body `T` of the lambda's.
-fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> Global {
+/// then its parameters, then the state; its body `T` of the lambda's. With
+/// it, whether the body has a residual fold of its own.
+fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> (Global, bool) {
     let lambda = &cx.program.lambdas[l.0 as usize];
     let (caps, p) = (lambda.captures, lambda.params);
     let state = caps + p;
@@ -943,6 +1084,8 @@ fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> Glo
         conv,
         next: state + 1 + lambda.body.frame,
         known: HashMap::default(),
+        hard: Default::default(),
+        consts: HashMap::default(),
     };
     let captured: Vec<Slot> = (0..caps).collect();
     let moved = |x: Slot| Some(if x < p { caps + x } else { state + 1 + x });
@@ -962,7 +1105,7 @@ fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> Glo
             cx.program.globals[0].def,
             cx.program.globals[0].name.clone(),
         ));
-    Global {
+    let global = Global {
         name: format!("{name}.λ{}{MARK}", l.0).into(),
         def,
         kind: GlobalKind::Function {
@@ -973,7 +1116,8 @@ fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> Glo
             },
         },
         reuse: Reuse::None,
-    }
+    };
+    (global, t.hard.get() > 0)
 }
 
 /// The translation of one body: its frame grows by the lambdas and clauses
@@ -986,12 +1130,22 @@ struct T<'a, 'b> {
     /// Slots bound to a closure literal or a computation that `T` reads
     /// through where the slot is applied or run.
     known: HashMap<Slot, Expr>,
+    /// How many residual folds the body has, not counting direct entries'
+    /// fallbacks: a twin with any is partial, and is no closure's entry.
+    hard: std::cell::Cell<u32>,
+    /// Slots known to hold a constructor without fields: its type and tag.
+    /// A `match` on one is taken at compile time.
+    consts: HashMap<Slot, (TypeId, u32)>,
 }
 
 impl T<'_, '_> {
     /// Records `slot`'s value if it is a closure literal or a copy of a
     /// known slot.
     fn learn(&mut self, slot: Slot, value: &Expr) {
+        match self.constant(value) {
+            Some(c) => self.consts.insert(slot, c),
+            None => self.consts.remove(&slot),
+        };
         match value {
             Expr::Closure(..) => {
                 self.known.insert(slot, value.clone());
@@ -1021,12 +1175,46 @@ impl T<'_, '_> {
     /// Whether a `let`'s value may be read where its slot is used instead:
     /// a closure literal, or a computation `T` has a rule for.
     fn movable(&self, v: &Expr) -> bool {
+        let plain = |e: &Expr| {
+            matches!(
+                e,
+                Expr::Local(_) | Expr::Captured(_) | Expr::Global(_) | Expr::Lit(_)
+            )
+        };
         match v {
             Expr::Closure(..) => true,
+            // A function value applied, giving a computation: the IR is
+            // pure, so it may run where it's read (`List.find`'s test).
+            Expr::Apply(f, args) => plain(f) && args.iter().all(plain),
             Expr::Ctor(t, _, _) => *t == self.cx.comp,
             Expr::Prim(PrimOp::Effect(EffectOp::Bind), _) => true,
             _ => false,
         }
+    }
+
+    /// How many times `e` reads slot `s`, leaving out the arms of a `match`
+    /// on a slot known to hold a constructor ([`T::consts`]) that it won't
+    /// take.
+    fn live_uses(&self, e: &Expr, s: Slot) -> usize {
+        let mut n = 0;
+        let mut stack = vec![e];
+        while let Some(e) = stack.pop() {
+            if let Expr::Match(x, MatchKind::Data(t), arms) = e
+                && let Expr::Local(y) = &**x
+                && let Some((ty, tag)) = self.consts.get(y)
+                && ty == t
+                && let Some(arm) = arms.iter().find(|a| a.ctor == *tag)
+            {
+                n += usize::from(*y == s);
+                stack.push(&arm.body);
+                continue;
+            }
+            if matches!(e, Expr::Local(x) if *x == s) {
+                n += 1;
+            }
+            super::push_children(e, &mut stack);
+        }
+        n
     }
 
     fn fresh(&mut self) -> Slot {
@@ -1051,6 +1239,13 @@ impl T<'_, '_> {
 
     /// The residual fold: `c` run by today's runtime from state `s`.
     fn residual(&self, c: &Expr, s: Slot) -> Expr {
+        self.hard.set(self.hard.get() + 1);
+        self.fold(c, s)
+    }
+
+    /// The residual fold, not counted as making this body partial: a
+    /// direct entry's fallback, run only for a function value with no entry.
+    fn fold(&self, c: &Expr, s: Slot) -> Expr {
         let conv = self.conv();
         let fold = Expr::Prim(
             PrimOp::Effect(EffectOp::FoldStateComp),
@@ -1184,7 +1379,7 @@ impl T<'_, '_> {
                     let op = Expr::Ctor(*t, *tag, vec![f[0].clone(), Expr::DoneK]);
                     return self.bind(&op, &f[1], s, depth);
                 }
-                match self.operation(&f[0], s, depth) {
+                match self.operation(&f[0], s) {
                     Some(e) => e,
                     None => self.residual(c, s),
                 }
@@ -1198,7 +1393,7 @@ impl T<'_, '_> {
                     None => self.residual(c, s),
                 }
             }
-            Expr::Call(g, args) => match self.twin(*g) {
+            Expr::Call(g, args) => match self.twin_called(*g, args) {
                 Some(twin) => {
                     let mut args = args.clone();
                     args.push(Expr::Local(s));
@@ -1206,31 +1401,58 @@ impl T<'_, '_> {
                 }
                 None => self.residual(c, s),
             },
-            Expr::Let(x, v, b) => {
-                // A computation or closure bound once and read once is
-                // translated where it's read (SW-7256 §4(a): `List.find`'s
-                // test); a copy of a known one is known too.
-                let known = match &**v {
-                    Expr::Local(y) => self.known.get(y).cloned(),
-                    v if self.movable(v) && uses(b, *x) == 1 => Some(v.clone()),
-                    _ => None,
-                };
-                let Some(known) = known else {
-                    // Sibling branches may bind the same slot.
-                    self.known.remove(x);
-                    return Expr::Let(*x, v.clone(), Box::new(self.comp(b, s, depth)));
-                };
-                self.known.insert(*x, known);
-                let body = self.comp(b, s, depth);
-                if mentions(&body, *x) {
-                    Expr::Let(*x, v.clone(), Box::new(body))
-                } else {
-                    body
+            Expr::Let(..) => {
+                // A chain of `let`s is one step, however long: inlining
+                // makes long ones, and a step each would spend the depth
+                // limit on them.
+                let mut lets: Vec<(Slot, &Expr, bool)> = Vec::new();
+                let mut rest = c;
+                while let Expr::Let(x, v, b) = rest {
+                    // A computation or closure bound once and read once is
+                    // translated where it's read (SW-7256 §4(a):
+                    // `List.find`'s test); a copy of a known one is known
+                    // too.
+                    let known = match &**v {
+                        Expr::Local(y) => self.known.get(y).cloned(),
+                        v if self.movable(v) && self.live_uses(b, *x) == 1 => Some(v.clone()),
+                        _ => None,
+                    };
+                    match self.constant(v) {
+                        Some(c) => self.consts.insert(*x, c),
+                        None => self.consts.remove(x),
+                    };
+                    match known {
+                        Some(known) => {
+                            self.known.insert(*x, known);
+                        }
+                        // Sibling branches may bind the same slot.
+                        None => {
+                            self.known.remove(x);
+                        }
+                    }
+                    lets.push((*x, v, self.known.contains_key(x)));
+                    rest = b;
                 }
+                let mut body = self.comp(rest, s, depth);
+                for (x, v, known) in lets.into_iter().rev() {
+                    if !known || mentions(&body, x) {
+                        body = Expr::Let(x, Box::new(v.clone()), Box::new(body));
+                    }
+                }
+                body
             }
             Expr::Local(x) if self.known.contains_key(x) => {
                 let known = self.known[x].clone();
                 self.comp(&known, s, depth)
+            }
+            Expr::Match(x, MatchKind::Data(t), arms)
+                if let Expr::Local(y) = &**x
+                    && let Some((ty, tag)) = self.consts.get(y).copied()
+                    && ty == *t
+                    && let Some(arm) =
+                        arms.iter().find(|a| a.ctor == tag && a.fields.is_empty()) =>
+            {
+                self.comp(&arm.body, s, depth)
             }
             Expr::Match(x, kind, arms) => Expr::Match(
                 x.clone(),
@@ -1239,6 +1461,7 @@ impl T<'_, '_> {
                     .map(|arm| {
                         for (_, slot) in &arm.fields {
                             self.known.remove(slot);
+                            self.consts.remove(slot);
                         }
                         Arm {
                             ctor: arm.ctor,
@@ -1262,7 +1485,7 @@ impl T<'_, '_> {
                 Box::new(self.comp(b, s, depth)),
             ),
             Expr::Apply(f, args) => match self.closure(f) {
-                Some(Expr::Closure(l, caps)) => match self.inline(l, &caps, args, depth) {
+                Some(Expr::Closure(l, caps)) => match self.inline(l, &caps, args) {
                     Some((lets, body)) => {
                         let body = self.comp(&body, s, depth);
                         with_used_lets(lets, body)
@@ -1283,7 +1506,6 @@ impl T<'_, '_> {
         l: LambdaId,
         caps: &[Expr],
         args: &[Expr],
-        depth: usize,
     ) -> Option<(Vec<(Slot, Expr)>, Expr)> {
         let lambda = &self.cx.program.lambdas[l.0 as usize];
         if lambda.dispatch || lambda.params as usize != args.len() {
@@ -1291,7 +1513,12 @@ impl T<'_, '_> {
         }
         let base = self.frame(lambda.body.frame);
         let slots: Vec<Slot> = caps.iter().map(|_| self.fresh()).collect();
-        let body = rename(&lambda.body.expr, &|x| Some(base + x), &slots, depth)?;
+        // `rename` is a walk of its own, bounded by its own depth, so it
+        // starts from 0 wherever `T` is: deep in an inlined body, `T`'s
+        // depth plus the lambda's would otherwise pass the limit and leave
+        // a residual fold on the hot path. The stack stays bounded, by
+        // twice the limit.
+        let body = rename(&lambda.body.expr, &|x| Some(base + x), &slots, 0)?;
         let mut lets: Vec<(Slot, Expr)> = slots.into_iter().zip(caps.iter().cloned()).collect();
         lets.extend((0..).map(|i| base + i).zip(args.iter().cloned()));
         for (slot, value) in &lets {
@@ -1312,12 +1539,25 @@ impl T<'_, '_> {
         match known.as_ref().unwrap_or(k) {
             Expr::Closure(l, caps) if program.lambdas[l.0 as usize].params == 1 => {
                 let lambda = &program.lambdas[l.0 as usize];
+                // Deep in a body, the continuation is called, as its own
+                // twin translated from depth 0, instead of inlined: a long
+                // straight line of operations (a parser's) would otherwise
+                // reach the depth limit and end in a residual fold, which
+                // makes the whole twin partial.
+                if !lambda.dispatch
+                    && depth > OUTLINE
+                    && let Some(twin) = self.twin_of(Of::Lambda(*l))
+                {
+                    let x = self.fresh();
+                    let mut args = caps.clone();
+                    args.push(Expr::Local(x));
+                    args.push(Expr::Local(s1));
+                    return self.seq(head, x, s1, Expr::Call(twin, args), None);
+                }
                 if !lambda.dispatch {
                     let base = self.frame(lambda.body.frame);
                     let slots: Vec<Slot> = caps.iter().map(|_| self.fresh()).collect();
-                    if let Some(body) =
-                        rename(&lambda.body.expr, &|x| Some(base + x), &slots, depth)
-                    {
+                    if let Some(body) = rename(&lambda.body.expr, &|x| Some(base + x), &slots, 0) {
                         let lets: Vec<(Slot, Expr)> =
                             slots.into_iter().zip(caps.iter().cloned()).collect();
                         for (slot, value) in &lets {
@@ -1356,7 +1596,7 @@ impl T<'_, '_> {
     /// An operation answered in place: its clause, selected by matching the
     /// dispatch on the known operation. `None` if the operation isn't a
     /// known constructor.
-    fn operation(&mut self, op: &Expr, s: Slot, depth: usize) -> Option<Expr> {
+    fn operation(&mut self, op: &Expr, s: Slot) -> Option<Expr> {
         let program = self.cx.program;
         let d = &program.lambdas[self.conv().dispatch.0 as usize].body;
         let mut known: HashMap<Slot, &Expr> = HashMap::default();
@@ -1384,8 +1624,9 @@ impl T<'_, '_> {
             )),
             Kind::Tail => {
                 let base = self.frame(d.frame.max(4));
-                let body = rename(e, &|x| Some(base + x), &[], depth)?;
-                let body = self.jumps(body, base + JUMP, depth)?;
+                let body = rename(e, &|x| Some(base + x), &[], 0)?;
+                // A walk of its own, like `rename`'s.
+                let body = self.jumps(body, base + JUMP, 0)?;
                 let mut bound = vec![(base + STATE, Expr::Local(s))];
                 if mentions(e, OP) {
                     bound.push((base + OP, op.clone()));
@@ -1447,10 +1688,10 @@ impl T<'_, '_> {
         // The inner lambdas' frames and captures, moved into this one.
         let rbase = self.frame(r.body.frame);
         let rslots: Vec<Slot> = rcaps.iter().map(|_| self.fresh()).collect();
-        let ret_body = rename(&r.body.expr, &|x| Some(rbase + x), &rslots, depth)?;
+        let ret_body = rename(&r.body.expr, &|x| Some(rbase + x), &rslots, 0)?;
         let dbase = self.frame(d.body.frame.max(2));
         let dslots: Vec<Slot> = dcaps.iter().map(|_| self.fresh()).collect();
-        let mut handler = rename(&d.body.expr, &|x| Some(dbase + x), &dslots, depth)?;
+        let mut handler = rename(&d.body.expr, &|x| Some(dbase + x), &dslots, 0)?;
         let (s1, s2) = (self.fresh(), self.fresh());
         // What a raised operation runs: its clause, or for a forwarded one
         // the same `Raised`; nothing else in the row can be raised.
@@ -1533,24 +1774,44 @@ impl T<'_, '_> {
 
     /// The twin of function `g` for this convention, asked for if new.
     fn twin(&mut self, g: GlobalId) -> Option<GlobalId> {
+        self.twin_called(g, &[])
+    }
+
+    /// The twin of function `g` for a call with `args`: one for the
+    /// constructors without fields among them, put in first.
+    fn twin_called(&mut self, g: GlobalId, args: &[Expr]) -> Option<GlobalId> {
         if !matches!(
             self.cx.program.globals[g.0 as usize].kind,
             GlobalKind::Function { .. }
         ) {
             return None;
         }
-        self.twin_of(Of::Fun(g))
+        let consts: Vec<(Slot, TypeId, u32)> = (args.iter().enumerate())
+            .filter_map(|(i, a)| Some((i as Slot, self.constant(a)?)))
+            .map(|(i, (t, tag))| (i, t, tag))
+            .collect();
+        self.twin_of(Of::Fun(g, consts.into()))
+    }
+
+    /// `e`'s value, if it is a constructor without fields, of a type that
+    /// isn't a computation's.
+    fn constant(&self, e: &Expr) -> Option<(TypeId, u32)> {
+        match e {
+            Expr::Ctor(t, tag, f) if f.is_empty() && *t != self.cx.comp => Some((*t, *tag)),
+            Expr::Local(x) => self.consts.get(x).copied(),
+            _ => None,
+        }
     }
 
     fn twin_of(&mut self, of: Of) -> Option<GlobalId> {
-        if let Some(id) = self.twins.ids.get(&(of, self.conv)) {
+        if let Some(id) = self.twins.ids.get(&(of.clone(), self.conv)) {
             return Some(*id);
         }
         if self.twins.ids.len() >= MAX_TWINS {
             return None;
         }
         let id = self.global_id();
-        self.twins.ids.insert((of, self.conv), id);
+        self.twins.ids.insert((of.clone(), self.conv), id);
         self.twins.todo.push((of, self.conv, id));
         Some(id)
     }
@@ -1581,41 +1842,22 @@ impl T<'_, '_> {
             })
             .take(MAX_TABLE)
             .collect();
-        let mut index = String::new();
-        let mut fields = Vec::new();
+        let mut entries = Vec::new();
         for l in lambdas {
             let Some(twin) = self.twin_of(Of::Lambda(l)) else {
                 break;
             };
-            let at = l.0 as usize * 4;
-            if index.len() < at {
-                index.push_str(&"-".repeat(at - index.len()));
-            }
-            index.push_str(&format!("{:04x}", fields.len()));
-            fields.push(Expr::Global(twin));
+            entries.push((l, twin));
         }
-        let table = if fields.is_empty() {
+        // The constant and the index are made once every twin is, listing
+        // only those that are wholly direct ([`finish_tables`]); until
+        // then the index is empty.
+        let table = if entries.is_empty() {
             None
         } else {
             let id = self.global_id();
-            let ctor = self.twins.table_sizes.len() as u32;
-            self.twins.table_sizes.push(fields.len());
-            let (def, name) = (program.globals[0].def, program.globals[0].name.clone());
-            self.twins.ready.push((
-                id,
-                Global {
-                    name: format!("{name}.%directEntries{ctor}{MARK}").into(),
-                    def,
-                    kind: GlobalKind::Constant {
-                        body: Body {
-                            frame: 0,
-                            expr: Expr::Ctor(self.cx.table, ctor, fields),
-                        },
-                    },
-                    reuse: Reuse::None,
-                },
-            ));
-            Some((id, Rc::from(index)))
+            self.twins.pending.push((id, entries));
+            Some((id, Rc::from("")))
         };
         self.twins.tables.insert(key, table.clone());
         table
@@ -1640,7 +1882,7 @@ impl T<'_, '_> {
         let locals: Vec<Expr> = slots.iter().map(|x| Expr::Local(*x)).collect();
         let mut direct = locals.clone();
         direct.push(Expr::Local(s));
-        let fallback = self.residual(&apply(Expr::Local(f), locals), s);
+        let fallback = self.fold(&apply(Expr::Local(f), locals), s);
         let lookup = Expr::Prim(
             PrimOp::DirectEntry,
             vec![

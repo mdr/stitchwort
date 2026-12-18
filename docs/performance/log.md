@@ -105,6 +105,36 @@ in [../proposals/README.md](../proposals/README.md).
   called on the effect runtime ran inside the one handler already there.
   Entries pay only for lambdas whose twins are wholly direct; choosing
   those is lane 2's first job.
+- **Lane 2: the hot path reached, and slower natively; stopped at
+  D4111's bar.** Lane 2 lists only wholly direct twins (a fixed point
+  over the twins' calls), calls a bind's continuation through its
+  lambda's twin past half the depth limit instead of inlining it (a
+  parser's straight line of operations reached the limit and left a
+  residual fold, which made `level`'s twin partial), puts row constants
+  in first (`NonEmptyList.find[Ops][Total]`, §2.7), and reads a test's
+  `apply` where it's used. With entries on, every lookup on Day 18 then
+  finds a wholly direct twin (410 hits, no misses, on three lines), and
+  on the machine the run is about a fifth faster (0.025 s against
+  0.031 s on 60 lines, same call counts; small sample). Natively it is
+  slower: same method as above, three rounds, the first discarded, every
+  answer the same:
+
+  | program | main, net | entries off (default), net | entries on, net |
+  |---|---:|---:|---:|
+  | expressions (×180) | 155.3 G | 149.8 G (−3.5%) | 296 G (+91%) |
+  | scan (×200) | 172.6 G | 167.6 G (−2.9%) | 170.3 G (−1.3%) |
+
+  Start-up (three lines or 200 characters) is 2.6 G on main and 5.5 G
+  (expressions) or 4.3 G (scan) with entries on: the twins take longer
+  to compile. The native profile (`--profile`, 600 lines) puts 60% of
+  the samples in `level`'s own code: its twin has about 1,500 slots and
+  frames of up to 7.7 KB (3.6 KB with entries off), as every inlined
+  clause and continuation takes fresh slots. So entries stay off by
+  default (`STITCHWORT_DIRECT_ENTRY=1` turns them on) and stage 1 is
+  above the stop line (103 G); D4111 says to stop and write up, not
+  polish. What would decide whether the design can pay: a second
+  optimiser run over the twins (slot reuse, smaller frames) and a look
+  at the native code `level`'s twin compiles to, before more coverage.
 
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 
