@@ -65410,7 +65410,7 @@
     {
       "id": 7259,
       "title": "[Sonnet] Shared DataArgs tests (SW-7233 review F1): two different types over one shared argument sequence stay unequal (type before address); conv_everywhere agreement with the reference conversion on shared chains; DataArgs::take on shared arguments leaves the other holder intact; freeing a deep chain that has a second holder",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65418,7 +65418,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.",
+      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.\n\nDone 18 Dec 22:23: 4 unit tests in value.rs (types over shared args, reference conv, take, deep shared free); deliberate bugs caught. Model result pending review.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65458,7 +65458,7 @@
     {
       "id": 7262,
       "title": "[Sonnet] def_call tests from SW-7254's review N2: unit test is_quick(t) == quick(t).is_some() over every term form, plain and while running; a trailing quick lambda that uses the environment; trailing quick argument under Loc and Loc/Ann around inner applications; eight arguments, first non-quick and seven distinct quick after; a neutral call through DefCallLast with mixed icity read back with quote. Can join SW-7259 (shared DataArgs tests) in one lane.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65466,7 +65466,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.",
+      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.\n\nDone 22:23: is_quick vs quick unit test; 4 integration tests in def_call.rs (trailing lambda env, Loc/Ann args, eight args, mixed icity).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
