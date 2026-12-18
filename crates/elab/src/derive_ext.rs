@@ -27,8 +27,9 @@
 //!   parameters and earlier data fields only.
 //!
 //! Any other proof field has no such proof (`Or` has two different proofs
-//! of one fact), and a data field whose type mentions an earlier field has
-//! no `x.f = y.f` to state. Then nothing is generated, nor for the library's
+//! of one fact), a data field of computation type has no `x.f = y.f` (an
+//! operand of `=` is run in place), and a data field whose type mentions an
+//! earlier field has no `x.f = y.f` to state. Then nothing is generated, nor for the library's
 //! own records (its index lists names from source; `Std.Mod` has its own).
 //! A module that declares
 //! its own `T.ext` keeps it, with no error: the generated one is skipped, as
@@ -65,6 +66,18 @@ impl Elaborator {
             Ok(plan) if plan.deciders.iter().all(|x| !x) => plan,
             _ => return Ok(()),
         };
+        // `x.f = y.f` states nothing about a computation: an operand of `=`
+        // of computation type is run in place, so the hypothesis would be
+        // about `Done (runPure x.f)`, not `x.f` (SW-7178).
+        let ctor = &self.kernel.data(d).ctors()[0];
+        if ctor
+            .fields
+            .iter()
+            .zip(&plan.fields[0][0])
+            .any(|((_, ty), kind)| *kind != crate::derive::Field::Proof && self.is_comp_head(ty))
+        {
+            return Ok(());
+        }
         // `T.%mk%P%k`, the proof fields' types, unless `==` made them.
         for (k, kind) in plan.fields[0][0].iter().enumerate() {
             if *kind == crate::derive::Field::Proof {
@@ -81,15 +94,26 @@ impl Elaborator {
         self.clear_metas();
         match result {
             Err(e) if crate::undo::fatal(&e) => Err(e),
-            // Not yet an E-INTERNAL: the plan doesn't rule out every failure.
-            // `reject/effect-pass-record.sw` has a record whose field is an
-            // effect computation, and `byComputing` can't prove its `ext`
-            // (SW-1930). Dropped, with the trace.
-            Err(e) => {
-                self.trace_derive_failure("`T.ext`", d, &(signature, equation), &e);
-                Ok(())
-            }
+            // A limit (`E-INSTANCE-BUDGET`) comes back as `Ok`: no `T.ext`.
+            Err(e) => self
+                .generated_failure("`T.ext`", d, &(signature, equation), &e)
+                .map(|_| ()),
             Ok(()) => Ok(()),
+        }
+    }
+
+    /// Whether the type `ty` is a computation type (`Comp`, `CompIn`,
+    /// `CompD`), as [`crate::effects::is_comp_type`] reads it.
+    fn is_comp_head(&self, ty: &stitchwort_core::Term) -> bool {
+        use stitchwort_core::{Term, registry::Builtin};
+        let registry = self.kernel.env.registry();
+        match ty.spine().0 {
+            Term::Data(d, _) => registry.is_data(Builtin::Comp, *d),
+            Term::Def(id) => {
+                Some(*id) == registry.def(Builtin::CompIn)
+                    || Some(*id) == registry.def(Builtin::CompD)
+            }
+            _ => false,
         }
     }
 
