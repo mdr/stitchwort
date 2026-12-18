@@ -7038,7 +7038,7 @@
     {
       "id": 2005,
       "title": "[Sonnet] Std lane E: missing family members across List/Array/Map/Set/Text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -7047,9 +7047,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 60 min.\n\nAudit note (22 Nov): 22 Nov: a stub for missing family members; no commit cites it. Needs a fresh survey before a lane.\n\nTriage (D3799, 2026-11-29): needs a fresh survey of missing family members before a lane Size M. Evidence: stub; no commit cites it",
+      "body": "From docs/reviews/code-review-std.md. 60 min.\n\nAudit note (22 Nov): 22 Nov: a stub for missing family members; no commit cites it. Needs a fresh survey before a lane.\n\nTriage (D3799, 2026-11-29): needs a fresh survey of missing family members before a lane Size M. Evidence: stub; no commit cites it\n\nStarted 18 Dec 09:24, Sonnet, est. 40 min. Survey: still missing Array.filter/find/foldRight/reverse/contains/take/drop/append, Text.reverse/map/filter/trimStart/trimEnd/replace; Set.find, Result.isErr, Char.isAsciiDigit, Array.sum exist; Result.getOr left to SW-2188's rename.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
