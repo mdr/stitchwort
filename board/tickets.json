@@ -64951,7 +64951,7 @@
     {
       "id": 7233,
       "title": "[Opus] Share type values' arguments: Value::Data's DataArgs as Rc<[Value]>, with a pointer test in identical and push_all (docs/proposals/shared-term-walks.md stage 1): copying p ∨ (q ∨ …) copies the whole chain today, so long ∨/∧ goals take k³ time (6.3 s at 400 atoms; est. ~0.75 s after). No kernel rule changes; results unchanged (D3447: orchestrator's call); Fable review before merge. After SW-7230 (same file).",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64959,7 +64959,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 19:44, Opus, est. 50 min.\n\nIn review 18 Dec (79c6acff0b): DataArgs shared + address check in identical and conv. 400-atom ∨ goal 3.7 s → 0.39 s (pred ~0.75), Inr chain 600 13.7 s → 0.29 s; time now k² like steps. Steps/hashes unchanged; bench allocations same or lower. Fable review running. Lane's findings: a builder collecting straight into the shared sequence (no need yet); mark shared-term-walks.md stage 1 done after merge.\n\nFable review (docs/reviews/SW-7233-kernel-review.md, 84c4e371b8): merge, no soundness problem. F1 tests → SW-7259; F2/F3 notes (rule-I counts skipped in shared args; some budget-exhausted comparisons now succeed: intended); F4 shape hash and unifier Data arm still walk shared chains (only if stage 2's profile shows it).",
+      "body": "Started 18 Dec 19:44, Opus, est. 50 min.\n\nIn review 18 Dec (79c6acff0b): DataArgs shared + address check in identical and conv. 400-atom ∨ goal 3.7 s → 0.39 s (pred ~0.75), Inr chain 600 13.7 s → 0.29 s; time now k² like steps. Steps/hashes unchanged; bench allocations same or lower. Fable review running. Lane's findings: a builder collecting straight into the shared sequence (no need yet); mark shared-term-walks.md stage 1 done after merge.\n\nFable review (docs/reviews/SW-7233-kernel-review.md, 84c4e371b8): merge, no soundness problem. F1 tests → SW-7259; F2/F3 notes (rule-I counts skipped in shared args; some budget-exhausted comparisons now succeed: intended); F4 shape hash and unifier Data arm still walk shared chains (only if stage 2's profile shows it).\n\nModel result: Opus, worked, ~27 min (est. 50). Verifier b173: 697 tests (soundness ran, examples, all of core, hashes/import_cost/pins, natives, check_work, elab scan/undo) + clippy pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": [
