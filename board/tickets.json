@@ -20516,7 +20516,7 @@
     {
       "id": 4095,
       "title": "[Sonnet] checker diagnostics: when an argument can't be inferred, name the unsolved term, not the parameter (_decl) (SW-4093)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
