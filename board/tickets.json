@@ -1,5 +1,5 @@
 {
-  "next": 7264,
+  "next": 7266,
   "tickets": [
     {
       "id": 47,
@@ -65176,10 +65176,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "D4112 now covers handled code too (D4114 merged in).\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nStarted 18 Dec 20:37, Opus, est. 60 min (note said ~2 h human-ish; Opus runs at ~0.3).",
+      "body": "D4112 now covers handled code too (D4114 merged in).\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nStarted 18 Dec 20:37, Opus, est. 60 min (note said ~2 h human-ish; Opus runs at ~0.3).\n\nMerged 18 Dec. Native instructions: Collatz 250.8 G → 10.0 G (25x; pred ≤13.5 G), expressions-partial 27.1 → 8.4 G (pred ≤9.5), Collatz machine 3.9x (pred ≥2.5x). direct.rs pass (twins, arm twins, %tick, depth cap 200, iterative walks), validate rule, sums/trmc skip twins. Runaway non-tail partial recursion now stops at the depth limit (D4112): 3.8 s natively vs 10 s/4.6 GB. Findings: SW-7264 (guard test), SW-7265 (sums/trmc for twins; remaining 1.5x). Model result: Opus, worked, ~37 min (est. 60).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "fbefd9c218"
+      ]
     },
     {
       "id": 7246,
@@ -65480,6 +65482,38 @@
         "impact:medium"
       ],
       "epic": "test-infra",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7264,
+      "title": "[Sonnet] Test that sums/trmc never drop an unread partial call (SW-7245 finding): the guard (direct::is_twin skip in sums.rs and trmc.rs) has no failing test; SW-7245's unread-call programs didn't trigger the drop with the guard off. Find a shape that does (a let of a non-terminating partial call unread in one branch, after sums' rewrite), show it failing with the guard removed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7265,
+      "title": "[Opus] Partial twins: keep sums/trmc for twins without dropping calls (SW-7245 finding): twins skip both passes, so non-tail partial recursion holds one frame per level and misses tail-call/TRMC; a variant that keeps calls in place would lift it. Also Collatz at 10.0 G vs fuel ceiling 6.76 G (1.5x), expressions-partial 1.2x: mostly the tick and the [run] wrapper's frame; profile first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
