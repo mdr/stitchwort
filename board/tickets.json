@@ -64127,7 +64127,7 @@
     {
       "id": 7191,
       "title": "[DeepSeek] Error kinds leftovers from the scan test (SW-1976): rewrite/repeatedly.rs DOES_NOT_APPLY skips rules by .contains(&e.code) incl. E-REWRITE-PREMISE: read Kind::RewritePremise; the E-AUTO-NONE-only readers (auto.rs decision_as_written, logic.rs ~384/395, check.rs decide_results) stay on the code since NoInstance also covers E-INSTANCE-NONE: relabel their scan_tests.rs allowlist entries from LEFTOVER to that reason (or add Kind::AutoNone if cleaner); remove the entries that no longer match",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64135,10 +64135,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 05:06, DeepSeek, est. 20 min.",
+      "body": "Started 18 Dec 05:06, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, worked, ~15 min (est. 20). repeatedly.rs skips by Kind::RewritePremise; scan_tests allowlist relabelled for the E-AUTO-NONE-only sites.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "26cc3c474d"
+      ]
     },
     {
       "id": 7192,
