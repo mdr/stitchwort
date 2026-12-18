@@ -1,5 +1,5 @@
 {
-  "next": 7249,
+  "next": 7250,
   "tickets": [
     {
       "id": 47,
@@ -65200,15 +65200,32 @@
     {
       "id": 7248,
       "title": "[Opus] Std.Parse findAll skips characters no alternative can start with (rethink §5.2; SW-7241 measured -87% on today's scan, -82% on its mechanical twin); general, no new API; re-prove what it touches",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf",
-        "impact:high"
+        "impact:high",
+        "state:needs-decision"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 19:02, Opus, est. 50 min.",
+      "body": "Started 18 Dec 19:02, Opus, est. 50 min.\n\nOpus 18 Dec ~19:05, ~5 min, no code: a general findAll start-set skip is impossible without a new API: parsers are opaque closures and Parse.mark() hands them the offset (std's own test: findAll (() => Parse.mark().offset) gives [0,1,2]). Options: A start-hint operation in the Parse ability (new public op, every std handler + ReadsIn proofs, design note first; est. ~-87% on scan); B parsers as records with a first set (whole-library API change); C callers use the existing findAllStarting (one line in scan; -87% measured by SW-7241); D leave to handler removal (SW-7247) computing first sets once closures are specialised. Waiting for D4113.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7249,
+      "title": "findAll's doc in Std.Parse (Parse.sw) should point to findAllStarting for noisy input where the start characters are known (SW-7248 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
