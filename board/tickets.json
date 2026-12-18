@@ -14190,7 +14190,7 @@
     {
       "id": 3042,
       "title": "[Sonnet] W-DECISION-TEST never checks equality propositions (the head helper returns nothing for =), missing §13's main == case (SW-3031 review L3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -14198,7 +14198,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): W-DECISION-TEST misses equality propositions. Size S. Evidence: crates/elab/src/reading.rs decision_warning head helper returns nothing for = (per ticket)\n\nPrecheck 18 Dec 06:41: prop_head (reading.rs:1787) has no case for an equality value. Started, Sonnet, est. 30 min.",
+      "body": "Triage (D3799, 2026-11-29): W-DECISION-TEST misses equality propositions. Size S. Evidence: crates/elab/src/reading.rs decision_warning head helper returns nothing for = (per ticket)\n\nPrecheck 18 Dec 06:41: prop_head (reading.rs:1787) has no case for an equality value. Started, Sonnet, est. 30 min.\n\nEquality: PropHead::EqAt(type) for a = b at a data type with open sides; own_proposition accepts equations; derived (%) readings no longer warned about. Example reading-decision-test-equality.sw. Tests passed. Sonnet.",
       "created": "2026-11-12",
       "updated": "2026-12-18",
       "commits": []
