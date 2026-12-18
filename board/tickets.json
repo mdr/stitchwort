@@ -1,5 +1,5 @@
 {
-  "next": 7204,
+  "next": 7206,
   "tickets": [
     {
       "id": 47,
@@ -64341,7 +64341,7 @@
     {
       "id": 7202,
       "title": "[Sonnet] search ranking: std Float lemmas (Float.atLeastOf, Float.leOfLeqFalse) rank near the top for a plain Nat ≤ goal; add a relatedness signal by the goal's type (SW-952 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64349,7 +64349,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 18 Dec 08:23, Sonnet, est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64366,6 +64366,38 @@
       ],
       "epic": "proof-search",
       "body": "Started 18 Dec 07:39, Sonnet, est. 35 min: part 2 (unfolding) first, part 3 (slow re-checks) only if measured and in time.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7204,
+      "title": "[Sonnet] search: a lemma with a lambda argument (Mono (x => x + k)) doesn't unify with goal a + 2 ≤ b + 2 (goal shows 2 + _ against _ + _): + and beta in the matcher (SW-7203 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7205,
+      "title": "[DeepSeek] docs/proving-guide.md §5: document STITCHWORT_SEARCH_EXPLAIN=<lemma> (why search rejected a candidate), and that the first search after a rebuild takes ~40-70 s while the std cache refills (SW-7203, SW-7198 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
