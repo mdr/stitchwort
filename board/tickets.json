@@ -63973,7 +63973,7 @@
     {
       "id": 7184,
       "title": "[Sonnet] Overmind RED 1799b5831: std_library::the_core_alone_handles_what_the_compiler_names fails: in a core-alone session, deriving the enum index family for Colour is E-INTERNAL 'E-UNKNOWN-NAME no function cycleIndex in Nat' (derive_index.rs names Std.Nat.cycleIndex, absent without full std). Before SW-1930 this failure was dropped silently. Fix: the index derive's plan skips what needs std names the session doesn't have (as before, silently: not a bug), keeping E-INTERNAL for real failures",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63981,7 +63981,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 02:40, Sonnet, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
