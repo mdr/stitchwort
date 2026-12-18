@@ -6699,7 +6699,7 @@
     {
       "id": 1976,
       "title": "[DeepSeek] Error kinds stage 5: a test that scans the sources for decisions on .code strings or message text",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6709,9 +6709,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. After SW-1974 and SW-1975. 20 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1974 and SW-1975.\n\nTriage (D3799, 2026-11-29): Stage 5 scan test Size S. Evidence: Waits on SW-1974 and SW-1975",
+      "body": "From docs/proposals/error-kinds.md. After SW-1974 and SW-1975. 20 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1974 and SW-1975.\n\nTriage (D3799, 2026-11-29): Stage 5 scan test Size S. Evidence: Waits on SW-1974 and SW-1975\n\nStarted 18 Dec 04:31, DeepSeek, together (SW-7189 folded into SW-1976), est. 25 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -64082,7 +64082,7 @@
     {
       "id": 7189,
       "title": "[DeepSeek] Error kinds stage 5 addition: the scan test should flag any \"E-RESOURCE\" string built outside Diagnostic::resource (SW-1972 left a stale fixture and run.rs's out-of-steps error kind-less; SW-1974 fixed both). Fold into SW-1976 (SW-1974 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64090,7 +64090,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 04:31, DeepSeek, together (SW-7189 folded into SW-1976), est. 25 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
