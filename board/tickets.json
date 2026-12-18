@@ -8933,7 +8933,6 @@
       "labels": [
         "search",
         "kind:improvement",
-        "state:blocked",
         "impact:medium"
       ],
       "epic": "proof-search",
