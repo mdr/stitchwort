@@ -44,6 +44,39 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 18 Dec 2026
+
+### SW-2007: `Set.fromList` through `Map.fromList`'s sorted path, and a split-based `Map.range`: measured, not made
+
+Dropped before any change, so nobody retries it unknowingly. Release binary,
+`stitchwort run FILE`, wall time, two runs each, after `load:wait 8`; a
+program that only starts and prints takes about 0.22 s.
+
+| Program | Now | `Set.fromList` as `Map.fromList (xs.map (k => (k, ())))` |
+|---|---|---|
+| 20,000 sorted Nats | 0.23 s | 0.22 s |
+| 20,000 shuffled (LCG) | 0.22 s | 0.22 s |
+| 400,000 sorted | 0.58 s | 0.28 s |
+| 400,000 shuffled | 0.55 s | 0.55 s |
+
+`Map.range` over a 20,000-entry map, 100 windows of 10 keys: 0.32 s, about
+0.1 s over start-up (400,000 entries, 100 windows: 2.3 s, mostly building the
+map). At the sizes the brief named, neither change is measurable. The sorted
+path halves a 400,000-key build; shuffled input gains nothing (the ascending
+check is O(n) and the fallback is the same fold of inserts).
+
+Why not made: `Set/Time.sw` proves `Set.fromList.time` is O(n log n) from the
+definition's fold of `insert` (`Set.foldInsertTimeAtMost`,
+`Set.fromListTimeAtMost`, `Set.fromListTimeBound`), and `Set/Spec.sw`'s
+`Set.containsFromList` and `Set.sizeFromList` go through
+`Set.containsFoldInsert`. `Map.Raw.fromListFast` has no time theorem, so the
+change needs a new cost proof for `isAscending`, `fromSorted` and the
+fallback, far over the brief's 20 lines. `Map.range` has no tree split in
+`Map/Raw.sw` (only `glue`); O(log n + k) needs a split, with its balance and
+ordering proofs and a new `Map.getRange`.
+
+---
+
 ## 17 Dec 2026
 
 ### SW-7171: a search session started in the editor's modes keeps them, so the library bundle serves it
