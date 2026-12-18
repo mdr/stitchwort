@@ -1,5 +1,5 @@
 {
-  "next": 7228,
+  "next": 7232,
   "tickets": [
     {
       "id": 47,
@@ -64847,6 +64847,71 @@
       ],
       "epic": "syntax-language",
       "body": "Started 18 Dec 16:35, Sonnet, est. 35 min; reproduce first.\n\nModel result: Sonnet, worked (not a bug), ~1 min. The ∀ before explicit parameters is D3472's theorem_forall pass; the output parses and gives the same errors. Filed on a misreading of SW-7223's report; closed.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7228,
+      "title": "stitchwort run --reference panics printing a Float: IO.print \"${Float.ofNat 3 + 0.5}\" gives E-INTERNAL 'entered unreachable code: a Text value' at crates/driver/src/run.rs:1141 (--machine prints 3.5); found by SW-6505's Fable review, repro in docs/reviews/SW-6505-kernel-review.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "floats",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7229,
+      "title": "def_call (SW-6505): docs/core.md's 'A call is one application' bullet should name the cap of eight (DEF_CALL_MAX); def_call's doc should name the native-arity checks it relies on (native.rs:463, float.rs:685); a crates/core it test for the 8/9-argument boundary and an erased parameter's non-quick argument (Fable review N1, N2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7230,
+      "title": "[Opus] Close the rest of List.map's cost: unfold bindDv Total Empty c k straight to k c (row eliminators unfold seven definitions per element against one); moves read-backs and hashes; Float import still +1.1M over hand recursion, Omega.sw +22% (SW-6505)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7231,
+      "title": "Re-record the bench baseline's step and frame counts after SW-6505 (one-call evaluation lowered them ~20-35%)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
