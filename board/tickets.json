@@ -1,5 +1,5 @@
 {
-  "next": 7201,
+  "next": 7204,
   "tickets": [
     {
       "id": 47,
@@ -64312,6 +64312,54 @@
       "commits": [
         "1c984d1e14"
       ]
+    },
+    {
+      "id": 7201,
+      "title": "[DeepSeek] search --at --lemmas --simplest-first lists afterObligations entries such as Nat.leCongLeft a a b byComputing h, which action_options already filters out elsewhere: apply the same filter to the CLI list (SW-952 finding)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "Started 18 Dec 07:36, DeepSeek, est. 15 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7202,
+      "title": "[Sonnet] search ranking: std Float lemmas (Float.atLeastOf, Float.leOfLeqFalse) rank near the top for a plain Nat ≤ goal; add a relatedness signal by the goal's type (SW-952 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7203,
+      "title": "[Sonnet] search --at: misses lemmas that apply only after unfolding the goal's definition; slow re-checks (SW-952 parts 2 and 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
