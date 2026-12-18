@@ -66,12 +66,6 @@ impl Elaborator {
             Ok(plan) if plan.deciders.iter().all(|x| !x) => plan,
             _ => return Ok(()),
         };
-        // `x.f = y.f` states nothing about a computation: an operand of `=`
-        // of computation type is run in place, so the hypothesis would be
-        // about `Done (runPure x.f)`, not `x.f` (SW-7178).
-        if self.has_comp_field(d, &plan.fields[0][0])? {
-            return Ok(());
-        }
         // `T.%mk%P%k`, the proof fields' types, unless `==` made them.
         for (k, kind) in plan.fields[0][0].iter().enumerate() {
             if *kind == crate::derive::Field::Proof {
@@ -94,40 +88,6 @@ impl Elaborator {
                 .map(|_| ()),
             Ok(()) => Ok(()),
         }
-    }
-
-    /// Whether a non-proof field of record `d` has a computation type
-    /// (`Comp`, `CompIn`, `CompD`), read as [`crate::effects::is_comp_type`]
-    /// reads an operand's type: after unfolding, so a type alias for a
-    /// computation counts (with the record's parameters as variables).
-    fn has_comp_field(&mut self, d: DataId, kinds: &[crate::derive::Field]) -> Result<bool> {
-        use stitchwort_core::value::eval;
-        use stitchwort_core::{Name, Term, Value};
-        let data = self.kernel.data(d);
-        let span = data.span();
-        let np = data.params().len();
-        let params: Vec<(Name, Term)> = data.params().to_vec();
-        let fields: Vec<Term> = data.ctors()[0]
-            .fields
-            .iter()
-            .map(|(_, t)| t.clone())
-            .collect();
-        let mut cx = crate::check::Ctx::new(self, span);
-        for (x, ty) in &params {
-            let ty = cx.eval(ty)?;
-            cx.bind_hidden(x.clone(), ty);
-        }
-        for (k, ty) in fields.iter().enumerate() {
-            if kinds[k] == crate::derive::Field::Proof {
-                continue;
-            }
-            let env: Vec<Value> = (0..np + k).map(Value::var).collect();
-            let value = eval(&cx.g(), &env, ty)?;
-            if crate::effects::is_comp_type(&cx, &value)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 
     /// Whether the module declares `T.ext` for the item being checked.
