@@ -64511,7 +64511,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 09:25, Opus paper lane, est. 30 min.\n\nOpus paper, ~7 min (est. 30). docs/proposals/map-set-effectful-callbacks.md: recommends (c) choose the body by the row (pure: today's tree walk; effectful: walk toList in key order, rebuild with fromListFast); no kernel change, no new proofs. D4106 (do it, List's promises) [rec yes], D4107 (option c) [rec c]. Findings SW-7209, SW-7210. Stages after D4106/7: Map ~20 min, Set ~10 min, optional lemma restatement.",
+      "body": "Started 18 Dec 09:25, Opus paper lane, est. 30 min.\n\nOpus paper, ~7 min (est. 30). docs/proposals/map-set-effectful-callbacks.md: recommends (c) choose the body by the row (pure: today's tree walk; effectful: walk toList in key order, rebuild with fromListFast); no kernel change, no new proofs. D4106 (do it, List's promises) [rec yes], D4107 (option c) [rec c]. Findings SW-7209, SW-7210. Stages after D4106/7: Map ~20 min, Set ~10 min, optional lemma restatement.\n\nD4106 answered 18 Dec 18:30 (Matt, decisions page): yes: Map's and Set's map, filter, folds, any/all, count, sumBy take effectful callbacks with List's promises (docs/proposals/map-set-effectful-callbacks.md). Two stages, ~30 min; queued after SW-5229.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": [
