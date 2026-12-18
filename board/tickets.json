@@ -63997,7 +63997,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 02:48, Sonnet, est. 35 min. Completes D1140 (a) (orchestrator's call: bug fix of an existing decision).",
+      "body": "Started 18 Dec 02:48, Sonnet, est. 35 min. Completes D1140 (a) (orchestrator's call: bug fix of an existing decision).\n\nLane: passed_operand/comp_value now reads a dot head (x.inner, x.a.b, x.f y) via dot::helper/target like Holder.inner x; has_comp_field skip removed, T.ext derives for all computation-field shapes in the two examples. Snapshots: derive-ext-effect-field (additions), derive-ext-nested-comp-field (+InAlias.ext, Wrapper.prog.update.prog hash moved), effect-pass-computations (Holder.ext added; Box/Labelled update.* hashes moved). Rejected-examples test fails on 7 contains-message snapshots, pre-existing (branch lacks SW-7179).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
