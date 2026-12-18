@@ -972,6 +972,13 @@ parser unit tests and layout tests pass). One more `Vec<i32>` per declaration.
 
 ## 12 Dec 2026
 
+### SW-2135: specialisation stage 1a; core ten native instructions −16.5% geomean, octopus −52%, matcher −54%
+
+- **Status:** merged (`d12aa48643`). Lane on Speedwell.
+- **Change** (`crates/rt/src/opt.rs`): stage 1a of the native speed push (D4058), specialise as Lean's `specialize`: copies of recursive functions for capturing closures, partial applications of variables and dictionaries built from variables, nested up to three deep; copies of non-recursive loop entries (`Map.get`) for what they pass on; closures applied where they are made lifted to a function; copies called with constants specialised again; and a size budget (the program's size, at least 32,768) and 64 copies per function replace the cap of 64 copies a program.
+- **Measured** (instructions retired, native): core ten geomean −16.5%; octopus −52%, matcher −54%, bridge −12%, memory-game −9%, dijkstra −5%, the rest within 0.3%.
+- **Files:** `docs/reviews/SW-2135-stage1a.md` and `docs/reviews/SW-2135-review.md`.
+
 ### SW-6662: specialisation stage 1b; core ten −3.6% geomean, dijkstra −21.8%
 
 - **Profile before** (`apply-sites` build, `run --machine`): the applies stage 1a
@@ -1812,7 +1819,7 @@ tools/fmt) however often main is rebuilt.
 
 ### SW-6201: `Set.any` and `Set.all` stop at the first answer, and `Map.Raw.fromSorted` counts its entries once: a probe with 600 early-answer walks over 200,000 keys 54.6G -> 5.5G instructions, 800,000 entries built by `Map.fromList` 3,893M -> 3,850M
 
-- **Status:** measured; the std change was not kept (Sonnet lane). Results and statements unchanged; the
+- **Status:** kept, merged in `3cb78ccad6` (Sonnet lane). Results and statements unchanged; the
   hashes of the changed definitions and what refers to them moved.
 - **Profile** (from the AoC 2018 session's day 6 profile of the constraint
   solver, a Fable review): `Map.Spec.countOnto` had 12.4M calls, about

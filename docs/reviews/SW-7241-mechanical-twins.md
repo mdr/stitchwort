@@ -123,7 +123,7 @@ fuel too.
 
 The mechanical twins are 3.2 times (expressions) and 2.2 times (scan) the
 hand-written ones. A `sample` profile of each twin (one 6-second sample, a
-larger input, cut by `SW-7238-probes/sample_cuts.py`) **[measured]**:
+larger input, cut by `dev/sample_cuts.py`) **[measured]**:
 
 | | expressions twin | scan twin |
 |---|---:|---:|
