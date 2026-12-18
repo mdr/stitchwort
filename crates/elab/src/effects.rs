@@ -3589,6 +3589,13 @@ fn comp_check_in_unhinted(
                 comp_check_in(cx, &rest, row, t, as_written)
             })
         }
+        // `(e : Comp …)` is the computation itself, checked as written.
+        Expr::Ann(..) if row.is_empty() && returns_comp_value(cx, expr)? => {
+            let whole = comp_type(cx, row, t.clone())?;
+            let (term, found) = infer(cx, expr)?;
+            let (term, found) = insert(cx, term, found)?;
+            crate::check::compare(cx, term, &found, &whole)
+        }
         _ if may_perform_at(cx, expr, Some(t))? => {
             let (c, ty) = comp_call(cx, expr, row, Some(t))?;
             if cx.unify(&ty, t)? {
@@ -4102,6 +4109,21 @@ fn comp_value(cx: &Ctx, expr: &Expr, comp_only: bool) -> Result<bool> {
             } else {
                 return Ok(false);
             }
+        }
+        // `(e : Comp …)`: the annotation says `e` is a computation, kept as
+        // written (see `comp_compound`). Read off the written head of its type.
+        Expr::Ann(_, ty, _) if explicit == 0 => {
+            let mut head = &**ty;
+            while let Expr::App(f, _) = head {
+                head = f;
+            }
+            let Expr::Var(name) = head else {
+                return Ok(false);
+            };
+            return Ok(match cx.e.named(&name.text) {
+                Some((Global::Data(d), _)) => Ok(*d) == data(cx, Builtin::Comp),
+                _ => false,
+            });
         }
         _ => return Ok(false),
     };
@@ -5711,6 +5733,13 @@ fn comp_compound(
         Expr::Ann(e, ty, _) => {
             let (ty, _) = check_type(cx, ty)?;
             let ty = cx.eval(&ty)?;
+            // An annotation that is a computation type says `e` is one: it
+            // is checked as written, not run and compared with the result
+            // type (D1140 (a)).
+            if is_comp_type(cx, &ty)? {
+                let v = check(cx, e, &ty)?;
+                return Ok((done(cx, row, &ty, v)?, ty));
+            }
             return Ok((comp_check(cx, e, row, &ty)?, ty));
         }
         _ => unreachable!("only called on compound expressions"),
