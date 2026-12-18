@@ -1,5 +1,5 @@
 {
-  "next": 7240,
+  "next": 7241,
   "tickets": [
     {
       "id": 47,
@@ -64903,7 +64903,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 17:19, Opus, est. 50 min.",
+      "body": "Started 18 Dec 17:19, Opus, est. 50 min.\n\n18 Dec 18:45: stopped at 1.5x (73 min, est. 50) with a prototype: pinned evaluator shortcut for bindDv/bindIn/doneD/doneIn at the pure row (k c / v), no std change, folded calls kept; probe 47.4k → 30.6k steps (hand 17.7k), Float 22.16M → 21.55M (hand 21.06M). Resumed to finish tests/docs, +40 min. Fable review before merge (trusted code).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65055,6 +65055,22 @@
       ],
       "epic": "syntax-language",
       "body": "From D4106 (Matt, 18 Dec 18:30). Design SW-7208. Queued after SW-5229.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7240,
+      "title": "Omega.sw's +22% over hand recursion (SW-6505's log row) is load cost, not computing: List.map lives in std List/Toolkit.sw, which pulls 224 extra declarations (~1.0M steps) a hand-recursion version never loads; on the 827 shared declarations the costs are equal. Consider moving List.map (and other core list operations) to a lighter file; re-read SW-6505's log row",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
