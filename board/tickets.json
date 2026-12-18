@@ -64391,7 +64391,7 @@
     {
       "id": 7205,
       "title": "[DeepSeek] docs/proving-guide.md §5: document STITCHWORT_SEARCH_EXPLAIN=<lemma> (why search rejected a candidate), and that the first search after a rebuild takes ~40-70 s while the std cache refills (SW-7203, SW-7198 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64399,7 +64399,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 18 Dec 08:31, DeepSeek, est. 15 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
