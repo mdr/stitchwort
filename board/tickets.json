@@ -64219,7 +64219,7 @@
     {
       "id": 7196,
       "title": "[Opus] Design note (docs/proposals/): search equivalences from std, e.g. an attribute on bridging lemmas (Nat.nonzeroOfPos: x ≠ 0 ↔ 0 < x; nonempty vs member; List.Any vs ∃; Bool = True vs ↔; Nat.min vs Ord.min) that search reads to try both forms, instead of hand-picked rules; ~13 of SW-2182's remaining misses (SW-2186 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
