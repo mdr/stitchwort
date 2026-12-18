@@ -1172,6 +1172,11 @@ enum Command {
         /// does, instead of searching
         #[arg(long)]
         simplest_first: bool,
+        /// With --at: list the lemmas that close the goal even when a
+        /// tactic closes it alone (otherwise only a few of this namespace
+        /// or std, and no applicable lemmas or rewrites)
+        #[arg(long)]
+        lemmas: bool,
         /// With --at: how many matching declarations to try
         #[arg(long, value_name = "N", default_value_t = 50)]
         candidates: usize,
@@ -2307,6 +2312,7 @@ fn run(mut cli: Cli) -> ExitCode {
             at,
             goal,
             simplest_first,
+            lemmas,
             candidates,
             time,
             cache,
@@ -2333,6 +2339,7 @@ fn run(mut cli: Cli) -> ExitCode {
                     within,
                     stop_after_closing: None,
                     simplest_first,
+                    lead_with_closer: !lemmas,
                 };
                 return search_at(
                     &at,

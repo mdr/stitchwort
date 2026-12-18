@@ -1627,6 +1627,11 @@ stitchwort search --at src/Aoc/Year2024/Day06/Proofs/Loops.sw:120  # in AoC
 stitchwort search --at src/Rogue/Proofs/Reach.sw --goal 1          # in the roguelike
 ```
 
+Where a tactic (`arithmetic`, `byComputing`, …) closes the goal, it leads the
+output and only a few related lemmas follow (`--lemmas` lists them all); in
+the lists, lemmas of the file's own namespace and std come before other
+namespaces of the project.
+
 Read its `applicable` results as next steps (`Nat.leOfEq a c ?` leaves
 `a = c`). **In AoC and the roguelike, put a `?` where the proof goes and
 run `search --at` on the file** (from any folder: the project is found from

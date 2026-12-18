@@ -68,6 +68,49 @@ pub struct AtOptions {
     /// and answer with the first that closes the goal alone, without the
     /// search: the editor's "Search for a proof" (SW-2966).
     pub simplest_first: bool,
+    /// When a closer (a tactic) closes the goal on its own, list only a few
+    /// closing lemmas from its own namespace or std (at most
+    /// [`RELATED_WITH_CLOSER`]), no `applicable` ones and no rewrites (SW-952).
+    /// The full search still ran, so `total` counts all.
+    pub lead_with_closer: bool,
+}
+
+/// How many lemmas `lead_with_closer` keeps beside the closer that closes
+/// the goal.
+const RELATED_WITH_CLOSER: usize = 3;
+
+/// How closely related to the goal's namespace the declaration `name` is, for
+/// ranking: 0 the goal's own namespace (or the file's own declarations, or a
+/// hypothesis), 1 a namespace beside it (the same parent, or one it is in:
+/// `Aoc.Year2021.Day02` for `Aoc.Year2021.Day02.Proofs`), 2 std, 3 another
+/// namespace of the project.
+fn relatedness(name: &str, scope: &Scope) -> u8 {
+    let in_namespace = |ns: &str| name.strip_prefix(ns).is_some_and(|r| r.starts_with('.'));
+    if in_namespace("Std") {
+        return 2;
+    }
+    let (namespaces, own) = match scope {
+        Scope::ProjectFile { namespaces, own } => (namespaces.as_slice(), own.as_str()),
+        Scope::Project(namespaces) => (namespaces.as_slice(), ""),
+        Scope::File => return 0,
+    };
+    let Some(ns) = namespaces
+        .iter()
+        .filter(|n| in_namespace(n))
+        .max_by_key(|n| n.len())
+    else {
+        return 0;
+    };
+    let parent = own.rsplit_once('.').map_or("", |(p, _)| p);
+    let beside =
+        !parent.is_empty() && (ns.as_str() == parent || ns.starts_with(&format!("{parent}.")));
+    if ns == own {
+        0
+    } else if beside || own.starts_with(&format!("{ns}.")) {
+        1
+    } else {
+        3
+    }
 }
 
 impl Default for AtOptions {
@@ -82,6 +125,7 @@ impl Default for AtOptions {
             within: Vec::new(),
             stop_after_closing: None,
             simplest_first: false,
+            lead_with_closer: false,
         }
     }
 }
@@ -1321,11 +1365,14 @@ impl Session {
         // before a generated equation (`f.eqK`, whose side may compute to
         // the goal's: docs/proposals/function-equations.md §3.4, SW-1055),
         // then by class.
+        // Within a class, the goal's own namespace and std before other
+        // namespaces of the project (SW-952).
         results.sort_by_key(|(s, rank)| {
             (
                 s.class == "applicable",
                 generated.contains_name(&session.elab.ev(), &s.name),
                 class_rank(s.class),
+                relatedness(&s.name, scope),
                 s.witnesses,
                 s.goals.len(),
                 *rank,
@@ -1390,6 +1437,25 @@ impl Session {
         if let Some(w) = crate::search::out_of_budget_warning(&self.elab.ev(), &closing.found.stats)
         {
             warnings.push(w);
+        }
+        if options.lead_with_closer && !tactics.is_empty() {
+            // A tactic closes the goal: the lemmas that do too are noise
+            // beyond a few related ones, and what only applies or rewrites
+            // is for a goal nothing closes yet.
+            let mut kept = 0;
+            results.retain(|s| {
+                let keep = s.kind == "hypothesis"
+                    || (s.class != "applicable"
+                        && relatedness(&s.name, scope) < 3
+                        && kept < RELATED_WITH_CLOSER);
+                kept += usize::from(keep && s.kind != "hypothesis");
+                keep
+            });
+            rewrites.clear();
+            warnings.push(format!(
+                "{} closes the goal, so only up to {RELATED_WITH_CLOSER} closing lemmas of this namespace or std are listed (--lemmas for all)",
+                tactics[0]
+            ));
         }
         let mut shown_closing = 0;
         let mut shown_applicable = 0;

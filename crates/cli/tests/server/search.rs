@@ -629,14 +629,22 @@ fn what_closes_a_goal() {
     std::fs::write(dir.join("goals.sw"), GOALS).unwrap();
     let (code, out, err) = search(
         &dir,
-        &["--at", "goals.sw:3", "--limit", "2", "--time", AT_TIME],
+        &[
+            "--at",
+            "goals.sw:3",
+            "--limit",
+            "2",
+            "--lemmas",
+            "--time",
+            AT_TIME,
+        ],
     );
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains(" 1. Nat.addComm m n  [exact]"), "{out}");
     let (code, report) = json(
         &dir,
         &[
-            "--at", "goals.sw", "--goal", "2", "--limit", "1", "--time", AT_TIME,
+            "--at", "goals.sw", "--goal", "2", "--limit", "1", "--lemmas", "--time", AT_TIME,
         ],
     );
     assert_eq!(code, 0, "{report}");
@@ -721,7 +729,13 @@ fn what_closes_a_goal_in_a_project() {
     let dir = shop("at-project");
     let (code, out, err) = search(
         &dir,
-        &["--at", "src/Shop/Proofs/Proofs.sw:7", "--time", AT_TIME],
+        &[
+            "--at",
+            "src/Shop/Proofs/Proofs.sw:7",
+            "--lemmas",
+            "--time",
+            AT_TIME,
+        ],
     );
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains("  ⊢ twice (a + b) = twice (b + a)"), "{out}");
@@ -748,6 +762,7 @@ fn what_closes_a_goal_in_a_project() {
             "1",
             "--limit",
             "2",
+            "--lemmas",
             "--time",
             AT_TIME,
         ],
@@ -782,6 +797,53 @@ fn what_closes_a_goal_in_a_project() {
     assert_eq!(report["error"]["code"], "E-SEARCH-AT");
     let _ = std::fs::remove_dir_all(elsewhere);
     let _ = std::fs::remove_dir_all(other.parent().unwrap());
+}
+
+/// `search --at` on a goal a tactic closes (SW-952): the tactic leads, and
+/// only a few closing lemmas of std or the goal's namespaces follow, none
+/// from an unrelated namespace of the project, no applicable ones and no
+/// rewrites. `--lemmas` lists them all, with std's before the unrelated
+/// namespace's.
+#[test]
+fn a_closing_tactic_leads_and_unrelated_lemmas_follow() {
+    let dir = folder("at-closer");
+    let write = |path: &str, text: &str| {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write("stitchwort.yaml", "# for the search --at tests\n");
+    write(
+        "src/Zoo/Pen/Pen.sw",
+        "namespace Zoo.Pen\n\
+         import Std (Nat)\n\n\
+         theorem plain (a: Nat) (b: Nat) (h: a ≤ b): a ≤ b := ?\n",
+    );
+    write(
+        "src/Other/Far/Far.sw",
+        "namespace Other.Far\n\
+         import Std (Nat)\n\n\
+         theorem farLe (a: Nat) (b: Nat) (h: a ≤ b): a ≤ b := h\n",
+    );
+    let file = "src/Zoo/Pen/Pen.sw:4";
+    let (code, out, err) = search(&dir, &["--at", file, "--time", AT_TIME]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("arithmetic"), "{out}");
+    assert!(out.contains("Nat.leLessSucc a b h"), "{out}");
+    assert!(
+        !out.contains("Other.Far")
+            && !out.contains("applies, leaving goals")
+            && !out.contains("rewrites:"),
+        "{out}"
+    );
+    assert!(out.contains("--lemmas for all"), "{out}");
+    let (code, out, err) = search(&dir, &["--at", file, "--lemmas", "--time", AT_TIME]);
+    assert_eq!(code, 0, "{out}{err}");
+    let std_at = out.find("Nat.leLessSucc a b h").expect(&out);
+    let far_at = out.find("Other.Far.farLe a b h").expect(&out);
+    assert!(std_at < far_at, "std's lemma comes first: {out}");
+    assert!(out.contains("applies, leaving goals"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// `search` in a project reads the files through the scan cache, as `check`
