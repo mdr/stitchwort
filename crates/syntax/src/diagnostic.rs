@@ -59,7 +59,19 @@ pub enum Limit {
 // `Diagnostic` is one pointer and its data doesn't grow: `Kind` is two
 // bytes and fits in the padding after `severity` (SW-1056, SW-1972).
 const _: () = assert!(std::mem::size_of::<Diagnostic>() == std::mem::size_of::<usize>());
-const _: () = assert!(std::mem::size_of::<DiagnosticData>() == 104);
+// Compared with the same fields without `kind` rather than a byte count,
+// which differs between targets (104 on aarch64 macOS, not on Overmind's
+// x86_64 Linux).
+#[allow(dead_code)]
+struct WithoutKind {
+    severity: Severity,
+    code: &'static str,
+    message: String,
+    labels: Vec<Label>,
+    notes: Vec<String>,
+    detail: Option<Box<Detail>>,
+}
+const _: () = assert!(std::mem::size_of::<DiagnosticData>() == std::mem::size_of::<WithoutKind>());
 
 /// A message attached to a span of source code.
 #[derive(Clone, Debug, PartialEq, Eq)]
