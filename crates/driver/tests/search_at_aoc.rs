@@ -25,7 +25,9 @@ use std::time::{Duration, Instant};
 
 use stitchwort_driver::driver::{Session, Tier, par_map, par_map_with_at_most, tier};
 use stitchwort_driver::project::{DiskFiles, Entry, Files, project_sources};
-use stitchwort_driver::search_at::{AtOptions, GoalAt, Overlay, ProjectGoal};
+use stitchwort_driver::search_at::{
+    AtOptions, CLOSERS as SEARCH_CLOSERS, GoalAt, Overlay, ProjectGoal,
+};
 use stitchwort_syntax::ast::{Decl, Expr};
 use stitchwort_syntax::{SourceMap, parse_module_recovering};
 
@@ -119,14 +121,16 @@ struct Case {
     lemma: Option<String>,
 }
 
-const CLOSERS: &[&str] = &[
-    "byComputing",
-    "arithmetic",
-    "byDecision",
-    "algebra",
-    "cases",
-    "trivial",
-];
+/// Whether `head` is a shared closer as the proof writes it (the corpus
+/// imports `byDecision`, so it is unqualified), or `trivial`, which the
+/// corpus's proofs of `Unit` use and the shared list doesn't have.
+fn is_closer(head: &str) -> bool {
+    head == "trivial"
+        || SEARCH_CLOSERS
+            .iter()
+            .copied()
+            .any(|c| c.strip_prefix("Std.").unwrap_or(c) == head)
+}
 
 /// An argument plain enough that the proof is "one lemma applied".
 fn plain(e: &Expr) -> bool {
@@ -189,7 +193,7 @@ fn cases_in(path: &str, text: &str) -> Vec<Case> {
             continue;
         };
         let head = head.text.to_string();
-        let closer = CLOSERS.contains(&head.as_str());
+        let closer = is_closer(&head);
         if closer && !args.is_empty() {
             continue;
         }

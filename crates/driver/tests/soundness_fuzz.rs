@@ -69,6 +69,7 @@ use stitchwort_driver::audit::{Check, Options, Severity, Status, TheoremAudit};
 use stitchwort_driver::counterexample::Verdict;
 use stitchwort_driver::driver::{Session, Tier, test_threads, tier, tier_sample_by};
 use stitchwort_driver::project::{DiskFiles, Target, project_sources};
+use stitchwort_driver::search_at::CLOSERS as SEARCH_CLOSERS;
 use stitchwort_elab::counterexample::Budget;
 use stitchwort_syntax::SourceMap;
 
@@ -496,12 +497,15 @@ impl Mutation {
     }
 }
 
+/// The shared closers, in the order this fuzzer tries them (`cases` before
+/// `algebra`), with `byDecision` fully qualified because a mutated file need
+/// not import it.
 const CLOSERS: &[&str] = &[
-    "byComputing",
-    "arithmetic",
-    "cases",
-    "algebra",
-    "Std.byDecision",
+    SEARCH_CLOSERS[0],
+    SEARCH_CLOSERS[1],
+    SEARCH_CLOSERS[3],
+    SEARCH_CLOSERS[2],
+    SEARCH_CLOSERS[4],
 ];
 
 /// Relations and connectives, and what each may become.

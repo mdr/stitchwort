@@ -710,12 +710,27 @@ impl Checker<'_> {
     }
 }
 
+/// The simple closers `search --at` tries, in order, as a standalone proof:
+/// built-in tactics, and the standard library definition's full name
+/// (`Std.byDecision`, which a file that imports it writes `byDecision`).
+pub const CLOSERS: &[&str] = &[BY_COMPUTING, ARITHMETIC, ALGEBRA, CASES, BY_DECISION_PATH];
+
+const BY_COMPUTING: &str = "byComputing";
+const ARITHMETIC: &str = "arithmetic";
+const ALGEBRA: &str = "algebra";
+const CASES: &str = "cases";
+/// How `search --at` names the decision procedure in its report.
+const BY_DECISION: &str = "byDecision";
+/// Its definition, which a file may write unqualified when it imports it.
+const BY_DECISION_PATH: &str = "Std.byDecision";
+
 /// The ladder (SW-2966): the simple closers that "Search for a proof" tries
 /// one at a time, cheapest first, before any search. The first that closes
 /// the goal is the whole answer: a goal `byComputing` closes isn't also offered
 /// lemmas, and one `arithmetic` closes isn't offered `arithmetic` beside `algebra`. Only
 /// when no rung closes it does the full search run, and it skips the rungs
-/// that failed. To change the ladder, change [`LADDER`] and [`Rung::texts`].
+/// that failed. To change the ladder, change [`LADDER`], [`CLOSERS`] and
+/// [`Rung::texts`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Rung {
     /// A hypothesis that is `False = True` (or `True = False`) rules the
@@ -772,7 +787,7 @@ impl Rung {
     ) -> Vec<String> {
         match self {
             Rung::Absurd => absurd.to_vec(),
-            Rung::Rfl => vec!["byComputing".to_string()],
+            Rung::Rfl => vec![BY_COMPUTING.to_string()],
             Rung::Hypothesis => hypotheses
                 .iter()
                 .filter(|h| is_name(&h.name))
@@ -782,11 +797,11 @@ impl Rung {
                 by_decision.map(str::to_string).into_iter().collect()
             }
             Rung::Decision => Vec::new(),
-            Rung::Omega => vec!["arithmetic".to_string()],
-            Rung::Ring => vec!["algebra".to_string()],
+            Rung::Omega => vec![ARITHMETIC.to_string()],
+            Rung::Ring => vec![ALGEBRA.to_string()],
             Rung::Cases => {
                 if hypotheses.iter().any(|h| h.ty.contains(" = ")) {
-                    vec!["cases".to_string()]
+                    vec![CASES.to_string()]
                 } else {
                     Vec::new()
                 }
@@ -956,7 +971,7 @@ impl Session {
         let mut ladder_checks = 0;
         let absurd = absurd_proofs(&self.elab, &data.hypotheses);
         if options.simplest_first {
-            let by_decision = self.elab.write_name("Std.byDecision");
+            let by_decision = self.elab.write_name(BY_DECISION_PATH);
             let on_checker: &mut Session = match checker.as_deref_mut() {
                 Some(other) => other,
                 None => &mut *self,
@@ -1042,16 +1057,18 @@ impl Session {
                 line,
             )
         });
-        let closers: Vec<(&'static str, String)> = [
-            ("byComputing", Some("byComputing".to_string())),
-            ("arithmetic", Some("arithmetic".to_string())),
-            ("algebra", Some("algebra".to_string())),
-            ("cases", Some("cases".to_string())),
-            ("byDecision", self.elab.write_name("Std.byDecision")),
-        ]
-        .into_iter()
-        .filter_map(|(name, text)| Some((name, text?)))
-        .collect();
+        let closers: Vec<(&'static str, String)> = CLOSERS
+            .iter()
+            .copied()
+            .filter_map(|text| {
+                let (name, written) = if text == BY_DECISION_PATH {
+                    (BY_DECISION, self.elab.write_name(BY_DECISION_PATH))
+                } else {
+                    (text, Some(text.to_string()))
+                };
+                Some((name, written?))
+            })
+            .collect();
         let intros = goal.intros.clone();
         let target_now = goal.target.clone();
         let matched = (closing.found.hits.iter())
@@ -1556,12 +1573,12 @@ fn simplest_report(
     let mut results = Vec::new();
     let name = match rung {
         Rung::Absurd => "absurd",
-        Rung::Rfl => "byComputing",
+        Rung::Rfl => BY_COMPUTING,
         Rung::Hypothesis => "hypothesis",
-        Rung::Decision => "byDecision",
-        Rung::Omega => "arithmetic",
-        Rung::Ring => "algebra",
-        Rung::Cases => "cases",
+        Rung::Decision => BY_DECISION,
+        Rung::Omega => ARITHMETIC,
+        Rung::Ring => ALGEBRA,
+        Rung::Cases => CASES,
     };
     if rung == Rung::Hypothesis {
         let ty = (data.hypotheses.iter())
