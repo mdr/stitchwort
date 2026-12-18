@@ -1,5 +1,5 @@
 {
-  "next": 7218,
+  "next": 7219,
   "tickets": [
     {
       "id": 47,
@@ -64647,6 +64647,22 @@
       "commits": [
         "4c0c47a8c3"
       ]
+    },
+    {
+      "id": 7218,
+      "title": "[Sonnet] search_bench: 581 of 894 proof uses with no pattern ('Unfit') are in Std.Parse proofs; check whether they're uses applied to too few arguments (then use_pattern could take the remaining parameters as holes) or bare-variable conclusions; split NoPattern::Unfit into its two causes (SW-4584 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
