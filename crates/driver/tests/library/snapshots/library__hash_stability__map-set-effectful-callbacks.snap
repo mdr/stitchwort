@@ -1,0 +1,36 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+data Main.Log 81059c4c5dcce55d38b91d239bd3d30e0cf21e8686fe7ecd2e6d51d19ebdfe22
+Main.Log.%res cd9405aff43826f6a47ba4669552d4e581361aeec684d9b8abd9a03987e73c2b
+Main.Log.%elim 9e20dcca5b622e5ea77389704e530731095bf23ef895583c540a0e0c17e780dc
+Main.Log.collect 75965e17c23aafe2a43dc7a3292e76f793b3454db16d3f142f756b73ae873634
+Main.scores 6a14d7051a4a389f734f7526ee1f1e9074c53939d0c9025b2be2456bc8141d8a
+Main.keys 6aaff3536859471a3ae4ae1916562706be9321251afc7a65ddcc6117d7a54d30
+Main.below bf89708da19c9b4b1845ea730e765abf6d373bf063c72cd8a9640bb145cb3d6e
+Main.test "pure map" 02421f35837e02a337fd71f7fba281f1200d12425581cfb25cfde8f16662487b
+Main.test "pure filter" 3861e9329660b9d39ccbc4ffaaee14536508af76cee01596e9c3af535d016eba
+Main.test "pure partition" 5760351412048be2fe5eb3601de449778630426d433ae046284f46fe98147db1
+Main.test "pure count" c0a79519567955ccf365d50e491a1baccb4444967120b346ac3586d5415f715c
+Main.test "map fails at the first bad value" 17728f1f19282eaf6a11ab902f4e1111f713943eb5b8967e1221120d0252f74d
+Main.test "mapWithKey fails at the first bad value" cdc0b3304cc68e3879cba38c08e00c954fa56d25f047ff936efa634d8ad7ef7b
+Main.test "filter fails" 5dbdff6cf6fd8192442df737e480212ad9c94b7e9fced9e04dd4349eb7b703aa
+Main.test "filterMap fails" d8eea6a38666ea64f0568841074dc8073ec3f85d7310d62d3615ead86a6aa663
+Main.test "partition fails" 67e2c1c5de08e9a0c5510496e08e748ebddca06e6169605692844793614ab69d
+Main.test "foldLeft fails at the smallest bad key" 34ec1f38cb46e2a86613dae280330f9ba21504403d2954eb98e96bb7546bb30e
+Main.test "foldRight fails at the largest bad key" 34585f90dda3cd5f90343fd4f03f5efbf0181cb189836abcdc7fc897c087255e
+Main.test "count fails" 8bf1fe3a014b9ead1a8de9c7be8985512d3216f1fb7dcbcd570bebc3dfa51d4b
+Main.test "sumBy fails" 328919c93063f674d2baffaf6de2373add2f9265364328ddba4ed7ccde2fbf41
+Main.test "set map fails" ffed8a7cc83ee9c1ffbe238ba8ce3cd9964435ecb4ea48d48a402c4d16480d61
+Main.test "set filter fails" 9cf5c62b2e23dfa49af4a707e63d93b7fba92e96dc863d1f62048825952586b9
+Main.test "set fold fails" 2d1e4ef516345790394d8ef7139ff16cc608d156d7199837405649de6be810f9
+Main.test "any stops at the first match" efa9719044f169a7356dcb0447fcaf7ee24f7cf9d9b20e2a42119c120030c436
+Main.test "all stops at the first miss" f3ed24fe513f7d52115ffbc0dcfad957a72097bc795563c5cc8d5c5e83286648
+Main.test "set any stops" b4002429f7013d8070367b7da33c1b32a53ff612126e659952f5f18d37f5e4e8
+Main.test "set all stops" 78362713d4a2f7b6b86565926302c08da4d9eb323e705ea49bba2ee1b08709e4
+Main.test "map logs in key order, once each" b3f71a9460d5849b80e7614fc82895a4eadda7336fb15669cc226a3584b47623
+Main.test "foldRight logs largest key first" f1f8b6455ba00d882728abfb3c98e72f9b500728b01ce6b543c9622bb3fccf68
+Main.test "partition calls the predicate once per key" 22a769f4c4bccd632670188e7ca227cc634302ca1aaec5a3f183182411c69c42
+Main.test "any logs up to the match" 26d53ad4dd7ac99e64ffa1ada8333d58a890e32fe4fff9595f055ca9a3b11eea
+Main.test "count and sumBy" a9ed72364c42cae386df647da8a3d7298a40ed95021fd8352e601f96c49f115f

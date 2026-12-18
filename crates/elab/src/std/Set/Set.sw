@@ -77,12 +77,15 @@ def Set.fromList [auto ord: Ord k] (xs: List k): Set k := List.foldLeft xs Set.e
 --| list first, so `[3, 1, 3].toSet` reads as a method ([`List.toSetFromList`]).
 def List.toSet [auto ord: Ord k] (items: List k): Set k := Set.fromList items
 
---| Left fold over the keys in order.
-def Set.foldLeft (set: Set k [ord := o]) (initial: b) (f: b → k → b): b :=
+--| Left fold over the keys in order. `Set`'s `map`, `filter`, `partition`, folds, `any`, `all`, `count` and
+--| `sumBy` take callbacks that may perform abilities, with the promises `Map`'s do (see `Map.foldLeft`):
+--| effects run in key order (`foldRight`'s, largest key first), the callback is called at most once per
+--| key, and `any` and `all` stop once decided.
+def Set.foldLeft (set: Set k [ord := o]) (initial: b) (f: b → k → {e} b): {e} b :=
   set.items.foldLeft initial (acc key unit => f acc key)
 
---| The keys for which `p` holds ([`Set.containsFilter`]).
-def Set.filter [auto ord: Ord k] (set: Set k) (p: k → Bool): Set k :=
+--| The keys for which `p` holds ([`Set.containsFilter`]). `p` may perform abilities, which run in key order.
+def Set.filter [auto ord: Ord k] (set: Set k) (p: k → {e} Bool): {e} Set k :=
   { items = Map.filter set.items (key unit => p key) }
 
 --| The keys of both ([`Set.containsUnion`]). O(n + m), or O(n log m) when one set, of n keys, is
@@ -123,17 +126,18 @@ def Set.above [auto ord: Ord k] (set: Set k) (key: k): Option k := set.items.abo
 
 --| Whether every key satisfies `p`; the walk, in key order, stops at the first key that doesn't
 --| ([`Set.isSubsetToList`]).
-def Set.all (set: Set k [ord := o]) (p: k → Bool): Bool := Map.all set.items (key unit => p key)
+def Set.all (set: Set k [ord := o]) (p: k → {e} Bool): {e} Bool := Map.all set.items (key unit => p key)
 
 --| Whether no key is in both.
 def Set.disjoint [auto ord: Ord k] (a b: Set k): Bool := ¬(a.any (key => key ∈ b))
 
 --| The keys for which `p` holds, and those for which it doesn't.
-def Set.partition [auto ord: Ord k] (set: Set k) (p: k → Bool): (Set k, Set k) :=
-  (set.filter p, set.filter (key => ¬(p key)))
+--| `p` may perform abilities, which run in key order, once per key.
+def Set.partition [auto ord: Ord k] (set: Set k) (p: k → {e} Bool): {e} (Set k, Set k) :=
+  (let parts := Map.partition set.items (key unit => p key); ({ items = parts.fst }, { items = parts.snd }))
 
---| Right fold over the keys in order: `f k1 (f k2 initial)`.
-def Set.foldRight (set: Set k [ord := o]) (initial: b) (f: k → b → b): b :=
+--| Right fold over the keys in order: `f k1 (f k2 initial)`. `f` may perform abilities, which run largest key first.
+def Set.foldRight (set: Set k [ord := o]) (initial: b) (f: k → b → {e} b): {e} b :=
   Map.foldRight set.items initial (key unit acc => f key acc)
 
 -- Maps and sets
@@ -264,7 +268,8 @@ test "set: show" := "${Set.fromList ["b", "a"]}" == "Set.fromList [\"a\", \"b\"]
 
 --| The set of `f` applied to each key ([`Set.containsMap`]); keys that map to
 --| the same value merge, and the result is ordered by the new ordering.
-def Set.map [auto ord: Ord j] (set: Set k [ord := o]) (f: k → j): Set j :=
+--| `f` may perform abilities, which run in key order.
+def Set.map [auto ord: Ord j] (set: Set k [ord := o]) (f: k → {e} j): {e} Set j :=
   Set.foldLeft set Set.empty (acc key => Set.insert acc (f key))
 
 --| The set of every value `f` gives for some key ([`Set.containsFlatMap`]).
@@ -273,7 +278,8 @@ def Set.flatMap [auto ord: Ord j] (set: Set k [ord := o]) (f: k → {e} List j):
   set.toList.flatMap f |> .toSet
 
 --| Whether some key satisfies `p`; the walk, in key order, stops at the first key that does.
-def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Map.any set.items (key unit => p key)
+--| `p` may perform abilities, which run in key order until the first match.
+def Set.any (set: Set k [ord := o]) (p: k → {e} Bool): {e} Bool := Map.any set.items (key unit => p key)
 
 --| The first key, in the set's order, that satisfies `p`; `None` when no key does:
 --| `(Set.fromList [3, 1, 4]).find (> 2)` is `Some 3`. The walk stops at the
@@ -287,12 +293,12 @@ def Set.find (set: Set k [ord := o]) (p: k → {e} Bool): {e} Option k := List.f
 --| order until the first `Some`.
 def Set.findMap (set: Set k [ord := o]) (f: k → {e} Option b): {e} Option b := List.findMap set.toList f
 
---| The number of keys satisfying `p`.
-def Set.count (set: Set k [ord := o]) (p: k → Bool): Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))
+--| The number of keys satisfying `p`. `p` may perform abilities, which run in key order.
+def Set.count (set: Set k [ord := o]) (p: k → {e} Bool): {e} Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))
 
 --| The sum of `f` over the keys, in the set's order: 0 for the empty set,
---| without converting the set to a list first.
-def Set.sumBy (set: Set k [ord := o]) (f: k → Nat): Nat := Set.foldLeft set 0 (acc key => acc + f key)
+--| without converting the set to a list first. `f` may perform abilities, which run in key order.
+def Set.sumBy (set: Set k [ord := o]) (f: k → {e} Nat): {e} Nat := Set.foldLeft set 0 (acc key => acc + f key)
 
 --| The keys added up: 0 for the empty set.
 def Set.sum (set: Set Nat): Nat := set.sumBy (key => key)

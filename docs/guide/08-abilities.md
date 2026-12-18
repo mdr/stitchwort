@@ -164,7 +164,7 @@ def loggedStep (n: Nat): {Log} Nat :=
 test "with an ability" := collectLog (() => applyTwice loggedStep 0) == (2, ["at 0", "at 1"])
 ```
 
-With a pure callback, `e` is empty and `applyTwice` is an ordinary pure function. This is how `List.map`, `List.filter`, the folds and the other list functions work, and `Option`'s and `Array`'s `map`, folds, `any`, `all` and `count`, `Array.modify` and `Array.tabulate`, `Text.count`, `Text.any` and `Text.all`, and the searches `Map.find`, `Set.find` and `Set.findMap` (a `Map`'s or `Set`'s own `map`, `filter` and folds still take pure callbacks): `xs.map f` takes an `f` that may perform abilities, such as reading or failing, and with a pure `f` it is the ordinary pure `map`. The effects run in list order, each element's once, and `any`, `all`, `find` and `takeWhile` stop calling `f` once the answer is decided.
+With a pure callback, `e` is empty and `applyTwice` is an ordinary pure function. This is how `List.map`, `List.filter`, the folds and the other list functions work, and `Option`'s and `Array`'s `map`, folds, `any`, `all` and `count`, `Array.modify` and `Array.tabulate`, `Text.count`, `Text.any` and `Text.all`, and `Map`'s and `Set`'s own `map`, `filter`, folds, `any`, `all`, `count` and `sumBy` and their searches `Map.find`, `Set.find` and `Set.findMap` (their effects run in key order): `xs.map f` takes an `f` that may perform abilities, such as reading or failing, and with a pure `f` it is the ordinary pure `map`. The effects run in list order, each element's once, and `any`, `all`, `find` and `takeWhile` stop calling `f` once the answer is decided.
 
 A data type can carry callbacks with abilities too. Give it a parameter of type `Effects` (from `Std.Effect`), and use it as the row of its fields:
 
@@ -221,6 +221,9 @@ test "an array stops at the bad turn" :=
   toResult (() => ["L1", "X2", "R"].toArray.map Turn.parse) == Err "expected L or R, got 'X2'"
 test "a text stops at the bad character" :=
   toResult (() => "12x".all (c => if c == 'x' then fail "bad character" else True)) == Err "bad character"
+test "a map stops at the bad value" :=
+  toResult (() => (Map.fromList [(1, "L1"), (2, "X2"), (3, "Y3")]).map Turn.parse |> .size)
+    == Err "expected L or R, got 'X2'"
 test "context" :=
   toResult (() => Fail.context "line 2" (() => Turn.parse "R")) == Err "line 2: expected a whole number, got ''"
 ```

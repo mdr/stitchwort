@@ -108,6 +108,9 @@ test "an array stops at the bad turn" :=
   toResult (() => ["L1", "X2", "R"].toArray.map Turn.parse) == Err "expected L or R, got 'X2'"
 test "a text stops at the bad character" :=
   toResult (() => "12x".all (c => if c == 'x' then fail "bad character" else True)) == Err "bad character"
+test "a map stops at the bad value" :=
+  toResult (() => (Map.fromList [(1, "L1"), (2, "X2"), (3, "Y3")]).map Turn.parse |> .size)
+    == Err "expected L or R, got 'X2'"
 test "context" :=
   toResult (() => Fail.context "line 2" (() => Turn.parse "R")) == Err "line 2: expected a whole number, got ''"
 -- end fail
