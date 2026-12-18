@@ -415,6 +415,82 @@ fn a_running_program_erases_arguments_among_non_quick_ones() {
     }
 }
 
+/// A call whose arguments after a non-quick one are all quick or erased
+/// waits for it without the environment, the later ones already in the
+/// spine (SW-7254): each still lands in its own position, in every mix.
+#[test]
+fn arguments_after_the_last_non_quick_one_land_in_their_own_positions() {
+    let mut t = Tags::new();
+    let id_type =
+        define(&mut t.p.g, "IdType", arrow(ty(), ty()), lam("A", v(0))).expect("IdType checks");
+    let nil = Term::ctor(t.p.list, 0, vec![]);
+    let cons = |h: Term, tail: Term| Term::ctor(t.p.list, 1, vec![h, tail]);
+    let tag = t.ty();
+
+    // `spread n A m B k = [n, m, k]`: the second and fourth parameters are
+    // erased.
+    let spread_ty = pi(
+        "n",
+        tag.clone(),
+        pi(
+            "A",
+            ty(),
+            pi(
+                "m",
+                tag.clone(),
+                pi("B", ty(), pi("k", tag.clone(), t.list_ty())),
+            ),
+        ),
+    );
+    let spread_body = lam(
+        "n",
+        lam(
+            "A",
+            lam(
+                "m",
+                lam(
+                    "B",
+                    lam("k", cons(v(4), cons(v(2), cons(v(0), nil.clone())))),
+                ),
+            ),
+        ),
+    );
+    let spread = define(&mut t.p.g, "spread", spread_ty, spread_body).expect("spread checks");
+    let erasure = stitchwort_core::erase::of_def(&t.p.g.ev(), spread).expect("spread is final");
+    assert_eq!(&*erasure.params, &[false, true, false, true, false]);
+
+    let slow_ty = || app(Term::Def(id_type), [tag.clone()]);
+    let tag_arg = |k: usize, slow: bool| if slow { t.slow(k) } else { t.quick(k) };
+    let calls: Vec<(Vec<bool>, Term)> = (0..8)
+        .map(|bits: usize| {
+            let slow: Vec<bool> = (0..3).map(|k| bits & (1 << k) != 0).collect();
+            let args = [
+                tag_arg(1, slow[0]),
+                slow_ty(),
+                tag_arg(2, slow[1]),
+                slow_ty(),
+                tag_arg(3, slow[2]),
+            ];
+            (slow, app(Term::Def(spread), args))
+        })
+        .collect();
+    for (slow, term) in &calls {
+        assert_eq!(
+            t.tags_of(term),
+            [1, 2, 3],
+            "plain, non-quick tags: {slow:?}"
+        );
+    }
+    let _running = t.p.g.machine.erasure.running();
+    for (slow, term) in &calls {
+        assert_eq!(
+            t.tags_of(term),
+            [1, 2, 3],
+            "running, non-quick tags: {slow:?}"
+        );
+    }
+}
+
 #[test]
 fn a_call_of_eight_and_of_nine_arguments_has_the_expected_value() {
     let mut p = Prelude::new();
