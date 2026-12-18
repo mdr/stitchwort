@@ -36,6 +36,11 @@ pub enum Kind {
     RewritePremise,
     /// Until SW-1839 removes the unconfirmed path.
     RewriteBudget,
+    /// Instance search ran out of its step budget: a limit, not a missing
+    /// instance. Deliberately not a [`Kind::Resource`]: the declaration can
+    /// go on (a derive notes it, `findable` re-raises it), so it must not
+    /// count as [`Diagnostic::is_resource`] or fatal to `undo`.
+    InstanceBudget,
 }
 
 /// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its
@@ -485,6 +490,11 @@ impl Diagnostic {
         Self::error("E-REWRITE-BUDGET", message).with_kind(Kind::RewriteBudget)
     }
 
+    /// An `E-INSTANCE-BUDGET` error ([`Kind::InstanceBudget`]).
+    pub fn instance_budget(message: impl Into<String>) -> Self {
+        Self::error("E-INSTANCE-BUDGET", message).with_kind(Kind::InstanceBudget)
+    }
+
     fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
         Diagnostic::from(DiagnosticData {
             severity,
@@ -584,6 +594,11 @@ mod tests {
                 Diagnostic::rewrite_budget("m"),
                 "E-REWRITE-BUDGET",
                 Kind::RewriteBudget,
+            ),
+            (
+                Diagnostic::instance_budget("m"),
+                "E-INSTANCE-BUDGET",
+                Kind::InstanceBudget,
             ),
         ];
         for (d, code, kind) in made {

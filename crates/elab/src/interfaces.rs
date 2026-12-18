@@ -1537,17 +1537,13 @@ fn step(cx: &Ctx, tree: usize, goal: &Value) -> Result<()> {
     let used = steps.entry(tree).or_insert(0);
     *used += 1;
     if *used > budget {
-        return Err(cx
-            .error(
-                "E-INSTANCE-BUDGET",
-                format!(
-                    "stopped looking for `{}` after {budget} steps; this is a limit, not a \
-                     missing instance",
-                    cx.show(goal)
-                ),
-                "while finding the instance for this",
-            )
-            .with_note("pass the dictionary by name to skip the search"));
+        return Err(Diagnostic::instance_budget(format!(
+            "stopped looking for `{}` after {budget} steps; this is a limit, not a \
+             missing instance",
+            cx.show(goal)
+        ))
+        .with_label(cx.span, "while finding the instance for this")
+        .with_note("pass the dictionary by name to skip the search"));
     }
     Ok(())
 }
@@ -2654,7 +2650,7 @@ pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>>
                 // Running out of the search's budget says nothing about
                 // whether an instance exists: it's reported, not read as
                 // "no instance" (D2543; SW-1933).
-                Err(e) if e.code == "E-INSTANCE-BUDGET" => return Err(e),
+                Err(e) if e.kind == Kind::InstanceBudget => return Err(e),
                 Err(e) => why = Some(e),
             }
             Ok(None::<()>)

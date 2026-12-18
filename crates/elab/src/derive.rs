@@ -169,7 +169,7 @@ use stitchwort_syntax::ast::{self, BinOp, Decl, Expr, NeForm, Pattern};
 
 use crate::check::Ctx;
 use crate::{Elaborator, Global, Result, interfaces};
-use stitchwort_syntax::Diagnostic;
+use stitchwort_syntax::{Diagnostic, Kind};
 
 /// How `==` (or a derived `Ord`) treats one field of a constructor.
 #[derive(Clone, Copy, PartialEq)]
@@ -1119,7 +1119,7 @@ impl Elaborator {
     ) -> std::result::Result<String, Diagnostic> {
         self.trace_derive_failure(what, d, source, e);
         let data = self.kernel.data(d);
-        if e.code == "E-INSTANCE-BUDGET" {
+        if e.kind == Kind::InstanceBudget {
             return Ok(format!(
                 "deriving {what} for `{}` stopped: {}",
                 data.name(),
