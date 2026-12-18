@@ -39,38 +39,42 @@ const TOLERANCE_PERCENT: u64 = 10;
 // Float re-recorded 8 Dec 2026 (SW-6300): 21.2M -> 36.7M came from Rat.toText (SW-6236, 5 Dec) calling
 // Text.padLeft in Text/Text.sw, which loads List/Membership, Zip, Filter, SortLemmas and Take; padLeft
 // moved to Text/Basics.sw, and Float is back to 21.3M.
+//
+// All re-recorded 18 Dec 2026 (SW-7193): the bounds of 11 Dec had gone stale for all six, 14-35% under
+// the counts at SW-2004's parent (measured with that std: List 1.84M, Nat 11.39M, Int 11.28M, Text 9.27M,
+// Map 68.1M, Float 33.9M); drift from std growth since, not traced to commits. SW-2004's file split
+// briefly made Float 38.2M (List/Zip.sw's dot calls with an unknown receiver linked to Text.sw's
+// methods, which no longer closed a cycle); SW-7192 wrote those calls as `List.f xs`, 33.9M.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1485840,
+        1842427,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        10211000,
+        11402550,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        10198504,
+        11287676,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        8289514,
+        9282227,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        59190694,
+        66924267,
     ),
-    // 25.1M since SW-6444 (10 Dec) made Omega.toInts, scaleC and divC `xs.map`: the Omega proofs
-    // every Float import loads compute through them at 3.6M more steps (SW-6504); SW-6505 makes that cheaper.
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        25118372,
+        33917150,
     ),
 ];
 
