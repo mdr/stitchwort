@@ -8927,7 +8927,7 @@
     {
       "id": 2186,
       "title": "[Opus] Search fixes from SW-2182's misses: split ∧ goals, read ↔ premises as two implications, match == with each type's own equality function",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -8937,7 +8937,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "\nFrom docs/research/std-lemma-libraries.md, T5, after SW-2182. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: still true as filed; search has had other fixes since (SW-4564, SW-4570, SW-4575, SW-4579, SW-4585).\n\nTriage (D3799, 2026-11-29): Blocked on SW-2182 (miss list). Fixes: split conjunction goals, read iff premises as two implications, match == per type. Size M. Evidence: no commit cites SW-2186\n\nSW-2182 measured (18 Dec, docs/reviews/SW-2182-search-misses.md): of 32 restated lemmas, search found 10, search --at 15 (all rank 1-2). Miss causes: equivalent conclusion shapes 9 (x ≠ 0 vs 0 < x, nonempty vs member, List.Any vs ∃, Bool = vs ↔), equality premise needing a rewrite 3, Nat.min/le vs generic Ord 2, target split across lemmas 2 (∧ vs two lemmas; sortPerm + memPerm), orientation 2, == via DecEq vs Nat.equal 2 (--at finds both). Re-scope from these before briefing.\n",
+      "body": "\nFrom docs/research/std-lemma-libraries.md, T5, after SW-2182. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: still true as filed; search has had other fixes since (SW-4564, SW-4570, SW-4575, SW-4579, SW-4585).\n\nTriage (D3799, 2026-11-29): Blocked on SW-2182 (miss list). Fixes: split conjunction goals, read iff premises as two implications, match == per type. Size M. Evidence: no commit cites SW-2186\n\nSW-2182 measured (18 Dec, docs/reviews/SW-2182-search-misses.md): of 32 restated lemmas, search found 10, search --at 15 (all rank 1-2). Miss causes: equivalent conclusion shapes 9 (x ≠ 0 vs 0 < x, nonempty vs member, List.Any vs ∃, Bool = vs ↔), equality premise needing a rewrite 3, Nat.min/le vs generic Ord 2, target split across lemmas 2 (∧ vs two lemmas; sortPerm + memPerm), orientation 2, == via DecEq vs Nat.equal 2 (--at finds both). Re-scope from these before briefing.\n\nUnblocked by SW-2182. Started 18 Dec 05:45, Opus, est. 60 min.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
