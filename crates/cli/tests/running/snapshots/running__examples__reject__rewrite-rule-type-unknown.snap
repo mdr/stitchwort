@@ -3,11 +3,11 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REWRITE-RULE] Error: this rule's type isn't known yet
-   ╭─[ reject/rewrite-rule-type-unknown.sw:6:40 ]
+   ╭─[ reject/rewrite-rule-type-unknown.sw:6:42 ]
    │
- 6 │ theorem bad (n: Nat): n = n := rewrite _
-   │                                        ┬  
-   │                                        ╰── nothing here fixes its type
+ 6 │ theorem bad ∀ (n: Nat): n = n := rewrite _
+   │                                          ┬  
+   │                                          ╰── nothing here fixes its type
    │ 
    │ Note: give the rule's type: write the proof with one, `(h: a = b)`, or bind it in a `let` with a stated type
 ───╯
