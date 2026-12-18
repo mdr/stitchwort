@@ -770,6 +770,42 @@ fn after_an_edit_a_panicked_search_is_tried_again() {
     s.stop();
 }
 
+/// SW-2119 (SW-2116 R6): a search also reads the other open files of its
+/// project, its configuration and the cache, so editing another open file
+/// forgets that this document's search panicked.
+#[test]
+fn after_another_open_file_changes_a_panicked_search_is_tried_again() {
+    const SIBLING: &str = "file:///memory/proj/src/Sibling.sw";
+    const SIBLING_TEXT: &str = "namespace Sibling\n\ndef sibling: Nat := 1\n";
+    let options = searching_options();
+    options.faults.search_panics.store(1, Ordering::SeqCst);
+    let mut s = Server::start(options);
+    s.open(SIBLING, SIBLING_TEXT);
+    s.wait_for(|m| m["method"] == "stitchwort/checked" && m["params"]["versions"][SIBLING] == 1);
+    let first = s.search();
+    assert!(
+        first.get("error").is_none() && first["result"].is_null(),
+        "{first}"
+    );
+    // Remembered for this version: asked again, it is answered null without
+    // running (the fault is spent, so a run would find the proof).
+    let remembered = s.search();
+    assert!(
+        remembered.get("error").is_none() && remembered["result"].is_null(),
+        "{remembered}"
+    );
+    s.change(SIBLING, 2, &format!("{SIBLING_TEXT}-- edited\n"));
+    s.wait_for(|m| m["method"] == "stitchwort/checked" && m["params"]["versions"][SIBLING] == 2);
+    let after = s.search();
+    assert!(
+        after["result"]["proofs"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty()),
+        "{after}"
+    );
+    s.stop();
+}
+
 #[test]
 fn two_search_workers_share_one_budget() {
     let mut options = Options::new(STACK);

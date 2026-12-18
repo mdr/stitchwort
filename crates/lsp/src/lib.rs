@@ -991,6 +991,9 @@ struct SearchJob {
     pending: Arc<PendingSearch>,
     /// The document version the search is computed from.
     version: i32,
+    /// The generation of the server's other search inputs when the job was
+    /// queued: a panic is remembered for those inputs only.
+    generation: u64,
     search: Search,
 }
 
@@ -1380,11 +1383,11 @@ fn progress_message(token: &str, value: serde_json::Value) -> Message {
 }
 
 /// What the main thread and the search workers share: the requests not
-/// answered, and the version of each open document now.
+/// answered, and the state of the open documents and panicked searches.
 #[derive(Default)]
 struct Searches {
     pending: Mutex<HashMap<lsp_server::RequestId, Arc<PendingSearch>>>,
-    versions: Mutex<HashMap<Url, i32>>,
+    state: Mutex<SearchState>,
     running: std::sync::atomic::AtomicUsize,
     /// The restarts the search workers share ([`Budget`]).
     budget: Mutex<Budget>,
@@ -1394,11 +1397,61 @@ struct Searches {
     /// The budget is spent: a search that is still taken by a live worker
     /// is answered with null at once.
     stopped: AtomicBool,
-    /// The searches that panicked: document, version and what was asked
-    /// ([`Search::key`]). Asking again at the same text would panic again
-    /// and spend the budget (VS Code asks whenever the cursor moves), so
-    /// it is answered with null; an edit or close forgets them.
-    panicked: Mutex<HashSet<(Url, i32, String)>>,
+}
+
+/// The open documents' versions and the searches that panicked. One lock
+/// keeps them consistent: a search finishing a panic records it only if
+/// neither its document's version nor the server's other inputs changed
+/// meanwhile (SW-2119 R7).
+#[derive(Default)]
+struct SearchState {
+    /// The version of each open document now.
+    versions: HashMap<Url, i32>,
+    /// Bumped when anything a search reads besides its document may have
+    /// changed: any document is opened, edited or closed, or the client
+    /// reports changed files (the project's configuration, its files on
+    /// disk, the cache).
+    generation: u64,
+    /// The searches that panicked, by document, version, generation and
+    /// what was asked ([`Search::key`]). Asking again at the same text and
+    /// generation would panic again and spend the budget (VS Code asks
+    /// whenever the cursor moves), so it is answered with null; an edit,
+    /// close or reload forgets them.
+    panicked: HashSet<(Url, i32, u64, String)>,
+}
+
+impl SearchState {
+    fn version(&self, uri: &Url) -> Option<i32> {
+        self.versions.get(uri).copied()
+    }
+}
+
+impl Searches {
+    fn version(&self, uri: &Url) -> Option<i32> {
+        lock(&self.state).version(uri)
+    }
+
+    /// A document's text changed (to `version`) or closed (`None`): remembers
+    /// its new version and forgets every panicked search, since a search
+    /// reads the project's other open files too.
+    fn document_moved(&self, uri: &Url, version: Option<i32>) {
+        let mut state = lock(&self.state);
+        match version {
+            Some(v) => state.versions.insert(uri.clone(), v),
+            None => state.versions.remove(uri),
+        };
+        state.generation += 1;
+        state.panicked.clear();
+    }
+
+    /// Forgets every panicked search: the project's configuration, its files
+    /// on disk or its cache may have changed. Holds the state lock so a
+    /// search finishing a panic can't record an entry just after the clear.
+    fn forget_panics(&self) {
+        let mut state = lock(&self.state);
+        state.generation += 1;
+        state.panicked.clear();
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -1670,7 +1723,12 @@ fn run_search(
     } else {
         let cancel = job.pending.cancel.clone();
         let search = job.search;
-        let key = (search.uri.clone(), job.version, search.key());
+        let key = (
+            search.uri.clone(),
+            job.version,
+            job.generation,
+            search.key(),
+        );
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if options.faults.search_panics_now() {
                 panic!("injected search fault");
@@ -1684,8 +1742,9 @@ fn run_search(
                 panic_message(&*payload)
             );
             survived = false;
-            if lock(&searches.versions).get(&key.0) == Some(&key.1) {
-                lock(&searches.panicked).insert(key);
+            let mut state = lock(&searches.state);
+            if state.version(&key.0) == Some(key.1) && state.generation == key.2 {
+                state.panicked.insert(key);
             }
             serde_json::Value::Null
         })
@@ -1705,7 +1764,7 @@ fn searched(
     sender: &Sender<Message>,
     searches: &Searches,
 ) {
-    let current = lock(&searches.versions).get(&pending.uri).copied();
+    let current = lock(&searches.state).version(&pending.uri);
     let result = if current == Some(version) && !pending.cancel.load(Ordering::Relaxed) {
         result
     } else {
@@ -2098,7 +2157,7 @@ impl Main {
         // variable's constructor patterns are already in its context, so
         // the list needs no search session and answers at once. Only the
         // search for a proof is slow, and it waits to be picked.
-        let version = lock(&self.searches.versions).get(&uri).copied();
+        let version = self.searches.version(&uri);
         let versioned = self.document_changes.then_some(version).flatten();
         let mut actions = fixes.as_array().cloned().unwrap_or_default();
         {
@@ -2222,7 +2281,7 @@ impl Main {
     ) -> Option<serde_json::Value> {
         let texts = self.texts.borrow();
         let text = texts.get(uri)?;
-        let version = lock(&self.searches.versions).get(uri).copied();
+        let version = self.searches.version(uri);
         let key = |p: Position| (p.line, p.character);
         let mut taken: Vec<lsp_types::TextEdit> = Vec::new();
         for d in diagnostics {
@@ -2285,7 +2344,7 @@ impl Main {
         let Some(text) = texts.get(uri) else {
             return serde_json::Value::Null;
         };
-        let version = lock(&self.searches.versions).get(uri).copied();
+        let version = self.searches.version(uri);
         let mut actions = Vec::new();
         let with_edits =
             |edits: &[lsp_types::TextEdit]| match version.filter(|_| self.document_changes) {
@@ -2543,7 +2602,10 @@ impl Main {
         make: impl FnOnce(i32) -> Search,
     ) {
         self.supersede(uri, Some(kind), "A newer request replaced this code action");
-        let Some(version) = lock(&self.searches.versions).get(uri).copied() else {
+        let Some((version, generation)) = ({
+            let state = lock(&self.searches.state);
+            state.version(uri).map(|v| (v, state.generation))
+        }) else {
             self.answer_null(id);
             return;
         };
@@ -2578,8 +2640,8 @@ impl Main {
         });
         let mut search = make(version);
         search.time_ms = self.settings.search_time();
-        let key = (uri.clone(), version, search.key());
-        if lock(&self.searches.panicked).contains(&key) {
+        let key = (uri.clone(), version, generation, search.key());
+        if lock(&self.searches.state).panicked.contains(&key) {
             self.answer_null(id);
             return;
         }
@@ -2588,6 +2650,7 @@ impl Main {
             id: id.clone(),
             pending,
             version,
+            generation,
             search,
         };
         if self.to_searches.send(job).is_err() {
@@ -2600,11 +2663,7 @@ impl Main {
     /// searches computing from the old text are stopped, answered with no
     /// action.
     fn document_moved(&self, uri: &Url, version: Option<i32>) {
-        match version {
-            Some(v) => lock(&self.searches.versions).insert(uri.clone(), v),
-            None => lock(&self.searches.versions).remove(uri),
-        };
-        lock(&self.searches.panicked).retain(|(u, ..)| u != uri);
+        self.searches.document_moved(uri, version);
         self.supersede(uri, None, "The text changed while looking for code actions");
     }
 
@@ -2769,6 +2828,7 @@ impl Main {
             notification::DidChangeConfiguration::METHOD => {
                 let settings = n.params.get("settings").unwrap_or(&n.params);
                 if self.settings.apply(settings) {
+                    self.searches.forget_panics();
                     self.refresh_client();
                 }
             }
@@ -2778,6 +2838,9 @@ impl Main {
                 else {
                     return;
                 };
+                // A watched file may be the project's configuration, a source
+                // on disk or its check cache, which every search reads.
+                self.searches.forget_panics();
                 for change in p.changes {
                     if let Some(path) = path(&change.uri) {
                         self.edit(Edit::Disk { path });
@@ -3263,7 +3326,7 @@ impl Main {
         };
         let (edits, bug) = format_edits(stitchwort_fmt::format(text), text, range);
         if bug {
-            let version = lock(&self.searches.versions).get(uri).copied().unwrap_or(0);
+            let version = self.searches.version(uri).unwrap_or(0);
             if self.formatter_bugs.borrow_mut().first_time(uri, version) {
                 self.notices
                     .plain(lsp_types::MessageType::WARNING, FORMATTER_BUG);
