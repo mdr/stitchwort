@@ -64889,7 +64889,7 @@
     {
       "id": 7230,
       "title": "[Opus] Close the rest of List.map's cost: unfold bindDv Total Empty c k straight to k c (row eliminators unfold seven definitions per element against one); moves read-backs and hashes; Float import still +1.1M over hand recursion, Omega.sw +22% (SW-6505)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64897,7 +64897,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 17:19, Opus, est. 50 min.",
+      "body": "Started 18 Dec 17:19, Opus, est. 50 min.\n\n18:35 (75 min, 1.5x): prototype committed (pinned pure-row shortcut for bindIn/bindDv/doneIn/doneD in case_tree; no std change, read-backs unchanged by design). Map pass 47.4k->30.6k (hand 17.7k), Float 22.16M->21.55M (hand 21.06M). Omega.sw gap is List/Toolkit.sw's load (~1.0M), not compute. Not yet run: tests, docs/core.md, perf log. Stopped at 1.5x to report.\n\n19:05 done (~105 min, est. 50 + 40 extension). Pinned pure-row shortcut for bindIn/bindDv/doneIn/doneD (value::row_shortcut, row_shortcut.rs); no hash moved. Map probe 47.4k->30.6k (hand 17.7k), Float 22.16M->21.55M (hand 21.06M); Omega.sw gap is List/Toolkit.sw's load. Bench allocations unchanged; SW-7236 = def_call's Box<DefCall>+Vec (perf log). Needs Fable review (pinned evaluator shortcut).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
