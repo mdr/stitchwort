@@ -64998,7 +64998,7 @@
     {
       "id": 7236,
       "title": "Bench allocations and peak heap up after SW-6505 (likely): counts_have_not_regressed fails on d3799867f: run-prints allocations +14.0%, run-proof-fields +15.2%, text-literal-walk +31.6%, text-nat-to-text +14.0%, text-split-join +10.9% and peak heap +66.1% (5.4 → 9.0 MB); steps down. Overmind confirming with before/after of the merge 463550df69. Profile def_call/def_call_args' argument vectors first; fix or argue the trade before SW-7231 re-records the baseline",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65007,7 +65007,7 @@
         "sev:major"
       ],
       "epic": "performance",
-      "body": "SW-7230 measured the cause (18 Dec): SW-6505's def_call allocates a Box<DefCall> plus a Vec of remaining arguments when any argument isn't quick. A scratch base that declines those calls: text-literal-walk allocations +31.6% → 0%, text-split-join peak heap 9.0 → 5.4 MB, others +11-15% → +3-6%, keeping most step savings (e.g. -55% → -36%). Started 19:02, Opus, est. 40 min.",
+      "body": "SW-7230 measured the cause (18 Dec): SW-6505's def_call allocates a Box<DefCall> plus a Vec of remaining arguments when any argument isn't quick. A scratch base that declines those calls: text-literal-walk allocations +31.6% → 0%, text-split-join peak heap 9.0 → 5.4 MB, others +11-15% → +3-6%, keeping most step savings (e.g. -55% → -36%). Started 19:02, Opus, est. 40 min.\n\n18 Dec 19:55: in review, c52aa529f6. Cause confirmed: Box<DefCall> + Vec per non-quick call (allocations), and the frame keeping env alive through the last argument (peak heap: 9.0 MB -> 7.7 MB after the inline frame alone). Fix: DefCall inline in the frame, arguments re-read from the term; last argument waits in Frame::DefCallLast (no env). All five benches: allocations at baseline (-0.8..+0.0%), text-split-join peak 5.4 MB, steps identical to SW-6505's. Tests: bench baseline, check_work, core it, soundness, hash_stability+import_cost, timings: pass. Baseline steps stale (improvements), for SW-7231.\n\nCorrection: the note above was written at 19:28, not 19:55 (lane took ~26 min, est. 40).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
