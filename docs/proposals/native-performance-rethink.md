@@ -227,7 +227,7 @@ written down so it is used every time.
    "freeing is 25%"; stacks told us half of it is closures. Tools:
    `task profile:native` (samply, Speedwell), `dev/perf_buckets.py` and
    `dev/perf_parts.py` (Overmind), `dev/samply_by_source.py`, the
-   `call-counts` build, and `sample` with `sample_cuts.py` for a
+   `call-counts` build, and `sample` with `dev/sample_cuts.py` for a
    two-minute look at any `run`.
 4. **Before designing, build the ceiling by hand.** Write, in Stitchwort,
    what the compiler would produce for one real benchmark, and time it on

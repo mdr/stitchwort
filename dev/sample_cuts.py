@@ -5,7 +5,7 @@ frame, and the cuts ask what else is on its stack (a closure being freed, an
 effect helper, ...). Buckets follow dev/perf_buckets.py.
 
     /usr/bin/sample PID 8 1 -mayDie -file out.sample
-    python3 -I sample_cuts.py out.sample
+    python3 -I dev/sample_cuts.py out.sample
 """
 import re, sys, collections
 lines = open(sys.argv[1]).read().split('\n')

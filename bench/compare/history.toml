@@ -143,3 +143,15 @@ native_over_lean = 7.67
 wide_native_over_cpython = 0.31
 wide_native_over_lean = 2.60
 wide_programs = ["spectral-norm", "const-fold", "rbmap", "rbmap-ck", "mapops"]
+
+# 12 Dec 2026, run on main at 29d2f6244; per-program times in the report's section 1.
+[[run]]
+date = "2026-12-12"
+host = "overmind"
+commit = "29d2f6244"
+report = "docs/reviews/SW-6653-stage0-baseline.md"
+native_over_cpython = 1.80
+native_over_lean = 7.57
+wide_native_over_cpython = 0.31
+wide_native_over_lean = 2.61
+wide_programs = ["spectral-norm", "const-fold", "rbmap", "rbmap-ck", "mapops"]
