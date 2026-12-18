@@ -63876,7 +63876,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 01:40, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 01:40, Sonnet, est. 30 min.\n\nCause: in the generated ext, x.f = y.f on a field of type Effect.Comp is elaborated with both operands run in place (Done (runPure x.f)), so the hypothesis isn't about the field and byComputing fails. Fix: plan excludes records with a Comp/CompIn/CompD data field; failures route through generated_failure. Test examples/accept/derive-ext-effect-field.sw: E-INTERNAL with routing only, checks after.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
