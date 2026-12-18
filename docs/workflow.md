@@ -207,6 +207,11 @@ Every review also:
   miss things. On 16 Nov 2026 a std change moved 268 hash snapshots and a
   native's pin, and its merge check saw neither.
 
+A measurement document in `docs/reviews/` (such as
+`SW-2182-search-misses.md`) keeps the exact inputs beside its table: the
+statements or probe files, and the command that runs them, so the result can
+be rerun. SW-2186 had to rebuild SW-2182's probe files from a log.
+
 Once a lane's result is merged or dropped, its agent is stopped with
 `TaskStop` in the same step as `worktree:rm` (Matt, 3 and 16 Nov 2026: no
 zombie lanes).
