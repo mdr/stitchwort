@@ -663,6 +663,7 @@ impl Checker<'_> {
         // A check may take its share of the time, and no more than is left.
         let limit = (began + self.per_check).min(self.deadline.max(began));
         let budget = &self.session.elab.kernel.machine.budget;
+        budget.take_timed_out();
         if let Some(cap) = self.work_cap {
             budget.set_work_cap(Some(cap.min(budget.clock() + self.per_check_work)));
         }
@@ -704,7 +705,7 @@ impl Checker<'_> {
                 self.session.elab.check_proof(&expr)
             }
         };
-        (self.session.elab.kernel.machine.budget).set_deadline(None);
+        (self.session.elab.kernel.machine.budget).set_deadline(Some(self.deadline));
         (self.session.elab.kernel.machine.budget).set_work_cap(self.work_cap);
         if self.session.elab.kernel.machine.budget.take_timed_out() {
             self.gave_up.push(proof.to_string());
@@ -1005,10 +1006,12 @@ impl Session {
         if let Ok(report) = &mut report {
             report.budget.work = self.elab.kernel.machine.budget.clock() - clock;
         }
-        // The work cap is the search's alone.
+        // The work cap and deadline are the search's alone.
         self.elab.kernel.machine.budget.set_work_cap(None);
+        self.elab.kernel.machine.budget.set_deadline(None);
         if let Some(other) = checker {
             other.elab.kernel.machine.budget.set_work_cap(None);
+            other.elab.kernel.machine.budget.set_deadline(None);
         }
         report
     }
@@ -1031,6 +1034,19 @@ impl Session {
             c.elab.generate_deferred_equations()?;
         }
         let started = Instant::now();
+        let deadline = started + options.time;
+        // The deadline stays on the budget through the planning between
+        // checks, not only inside a check (SW-1240); `check` tightens it to
+        // its own share and restores this one. `search_at` clears it.
+        self.elab.kernel.machine.budget.set_deadline(Some(deadline));
+        if let Some(other) = checker.as_deref_mut() {
+            other
+                .elab
+                .kernel
+                .machine
+                .budget
+                .set_deadline(Some(deadline));
+        }
         let work_cap = options
             .work
             .map(|w| self.elab.kernel.machine.budget.clock() + w);
@@ -1043,14 +1059,12 @@ impl Session {
         // sequences took seconds, AoC 2024 day 22), so it is under the
         // search's time too.
         self.elab.kernel.machine.budget.take_timed_out();
-        (self.elab.kernel.machine.budget).set_deadline(Some(started + options.time));
         let opened = open_goal_for(self, found, &snapshot, &data);
-        (self.elab.kernel.machine.budget).set_deadline(None);
         if self.elab.kernel.machine.budget.take_timed_out() {
             return Ok(ran_out_opening(found, file, options));
         }
         let mut goal: Goal = opened.map_err(|d| cannot_open(&data, d))?;
-        goal.deadline = Some(started + options.time);
+        goal.deadline = Some(deadline);
         let mut failed: Vec<String> = Vec::new();
         let mut ladder_checks = 0;
         let absurd = absurd_proofs(&self.elab, &data.hypotheses);
@@ -1067,7 +1081,7 @@ impl Session {
                 intros: goal.intros.clone(),
                 target_now: goal.target.clone(),
                 checks: 0,
-                deadline: started + options.time,
+                deadline,
                 work_cap: None,
                 per_check_work: u64::MAX,
                 per_check: options.time,
@@ -1101,14 +1115,22 @@ impl Session {
                     // including the goal's variables; open the goal again
                     // so the plans name its arguments rather than `_`.
                     self.elab.kernel.machine.budget.take_timed_out();
-                    (self.elab.kernel.machine.budget).set_deadline(Some(started + options.time));
+                    // The ladder's own limit is shorter than the search's.
+                    self.elab.kernel.machine.budget.set_deadline(Some(deadline));
+                    if let Some(other) = checker.as_deref_mut() {
+                        other
+                            .elab
+                            .kernel
+                            .machine
+                            .budget
+                            .set_deadline(Some(deadline));
+                    }
                     let reopened = open_goal_for(self, found, &snapshot, &data);
-                    (self.elab.kernel.machine.budget).set_deadline(None);
                     if self.elab.kernel.machine.budget.take_timed_out() {
                         return Ok(ran_out_opening(found, file, options));
                     }
                     goal = reopened.map_err(|d| cannot_open(&data, d))?;
-                    goal.deadline = Some(started + options.time);
+                    goal.deadline = Some(deadline);
                 }
             }
         }
@@ -1139,11 +1161,13 @@ impl Session {
         } else {
             Vec::new()
         };
+        debug_time("rewrites planned", started);
         // Calls of the declaration being proved (SW-993), for a goal in one.
         let recursive_plans = match snapshot.as_ref().and_then(|s| s.owner()) {
             Some(owner) if prop => self.elab.recursive_plans(&goal, owner, iff, 8),
             _ => Vec::new(),
         };
+        debug_time("recursive planned", started);
         // Its type and place, for what uses it (it isn't a declaration
         // the search found, and a file's own may not be found by name).
         let owner_place = (snapshot.as_ref().and_then(|s| s.owner())).map(|id| {
@@ -1216,7 +1240,7 @@ impl Session {
             intros: intros.clone(),
             target_now: target_now.clone(),
             checks: 0,
-            deadline: started + options.time,
+            deadline,
             work_cap: early_cap,
             per_check_work: options
                 .work
@@ -1228,7 +1252,7 @@ impl Session {
         };
         // The closers on their own first: a goal `arithmetic` closes needs no
         // lemma.
-        debug_time("rewrites planned", started);
+        debug_time("checker ready", started);
         let mut tactics = Vec::new();
         for text in absurd.iter().chain(closers.iter().map(|(_, text)| text)) {
             if failed.contains(text) {
