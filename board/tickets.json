@@ -18742,7 +18742,7 @@
     {
       "id": 3785,
       "title": "[DeepSeek] crates/elab/src/lib.rs builds E-DUPLICATE diagnostics in about a dozen places; share a helper (SW-3732 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -18750,9 +18750,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Share a helper. Size S. Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true (title says about a dozen; fine) Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites",
+      "body": "Triage (D3799, 2026-11-29): Share a helper. Size S. Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. still true (title says about a dozen; fine) Evidence: crates/elab/src/lib.rs has 9 E-DUPLICATE sites\n\nStarted 18 Dec 00:19, DeepSeek, est. 20 min.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
