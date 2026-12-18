@@ -53337,7 +53337,7 @@
     {
       "id": 6569,
       "title": "Pattern-let blocks are far slower than plain lets: 'let (v, w) := (1, i)' x 1,000 lines takes 1.76 GB and 29 s, time ~6x per doubling; profile and fix",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -53345,9 +53345,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-6557 (11 Dec 2026).",
+      "body": "From SW-6557 (11 Dec 2026).\n\nStarted 18 Dec 15:05, Sonnet, est. 40 min; profile first.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
