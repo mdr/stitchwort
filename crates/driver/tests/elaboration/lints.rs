@@ -1524,10 +1524,9 @@ fn a_failed_import_turns_the_import_lints_off() {
     };
     let mut session = Session::eager();
     let text = "import Std (Bool)\nimport Std (\n\ndef good: Nat := 1\n";
-    let errors = session
-        .load("failed-import.sw", text)
-        .err()
-        .expect("the failed import is a syntax error");
+    let Err(errors) = session.load("failed-import.sw", text) else {
+        panic!("the failed import is a syntax error");
+    };
     assert!(lint_codes(&errors).is_empty(), "{errors:#?}");
 
     let mut session = Session::eager();
@@ -1544,10 +1543,11 @@ fn a_failed_import_turns_the_import_lints_off() {
                 .to_string(),
         ),
     ];
-    let errors = session
-        .load_project_sources("failed-import-shadow", files, &Target::Everything)
-        .err()
-        .expect("the failed import is a syntax error");
+    let Err(errors) =
+        session.load_project_sources("failed-import-shadow", files, &Target::Everything)
+    else {
+        panic!("the failed import is a syntax error");
+    };
     assert!(lint_codes(&errors).is_empty(), "{errors:#?}");
 }
 
