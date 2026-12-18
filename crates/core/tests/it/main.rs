@@ -9,6 +9,7 @@ mod assumptions;
 mod case_other_type;
 mod common;
 mod data_groups;
+mod def_call;
 mod fuzz;
 mod glue;
 mod groups;

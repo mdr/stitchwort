@@ -2639,8 +2639,10 @@ fn quick(g: &Ev, term: &Rc<Term>, env: &Env) -> Option<Value> {
 /// `None` for any other term. Applied one at a time, each application short
 /// of the arity costs steps and frames to give only what this gives: with
 /// too few arguments [`unfold_now`] runs no case tree, native or float
-/// operation, and an opaque, frozen or proof-erased definition gives the
-/// same at any length. So a call of `List.map`, whose pure use goes through
+/// operation (every native's arity equals its definition's, checked where
+/// the native is registered: `native.rs` `register_shaped` and `float.rs`
+/// `register_def`), and an opaque, frozen or proof-erased definition gives
+/// the same at any length. So a call of `List.map`, whose pure use goes through
 /// six-argument `Effect.bindDv`s, costs about what a hand-written recursion
 /// does (SW-6505). A definition the head itself evaluates specially (an
 /// erased proof, an assumption) is left to the general path.
