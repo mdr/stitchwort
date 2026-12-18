@@ -1,5 +1,5 @@
 {
-  "next": 7222,
+  "next": 7223,
   "tickets": [
     {
       "id": 47,
@@ -64735,6 +64735,23 @@
       "commits": [
         "034c64da87"
       ]
+    },
+    {
+      "id": 7222,
+      "title": "search_bench::proof_uses_find_their_lemma_among_the_first_ten (all tier) runs over 36 min after SW-7218 added 784 queries (Overmind, d1353da991, cut at 2,173 s by a 40-min cap, nothing printed); find the slow queries (Overmind rerun with SEARCH_BENCH_TRACE, timestamped) and bound them (a per-query deadline: the bench passes deadline: None)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "proof-search",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
     }
   ]
 }
