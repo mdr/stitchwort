@@ -6,6 +6,21 @@ theorem List.distinctNil: List.Distinct ([]: List a) := Trivial
 
 theorem List.distinctCons ∀ (x: a) (xs: List a) (h: x ∉ xs) (d: List.Distinct xs): List.Distinct [x, ..xs] := Both h d
 
+--| A list with a member is not `[]`.
+theorem List.notNilOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): xs ≠ [] := match xs, member with
+  | [], m => m.impossible
+  | [y, ..rest], _ => List.consNotNil y rest
+
+--| A list is not `[]` just when it has a member: [`List.notNilOfMem`] and,
+--| the other way, taking the head, as one statement, to rewrite with.
+theorem List.notNilIffExists ∀ (xs: List a): (xs ≠ []) ↔ (∃ (x: a) => x ∈ xs) := {
+  forward = some =>
+    match xs with
+      | [] => (some byComputing).impossible
+      | [x, ..rest] => Witness x (Inl byComputing),
+  backward = found => Exists.elim found (x member => List.notNilOfMem xs x member)
+}
+
 --| An element of two lists joined is in one of them.
 theorem List.memAppend ∀ (x: a) (xs ys: List a) (h1: x ∈ List.append xs ys): (x ∈ xs) ∨ (x ∈ ys) := match xs, h1 with
   | [], h => Inr h
@@ -70,6 +85,17 @@ theorem List.anyMember ∀ (p: a → Prop) (xs: List a) (none: List.Any p xs): E
     | [x, ..rest], Inl here => Witness x (Both (Inl byComputing) here)
     | [x, ..rest], Inr later =>
       Exists.elim (List.anyMember p rest later) (found both => Witness found (Both (Inr both.left) both.right))
+
+--| An element of the list that satisfies `p` gives `List.Any p xs`: the
+--| converse of [`List.anyMember`].
+theorem List.anyOfExists ∀ (p: a → Prop) (xs: List a) (found: Exists a (x => (x ∈ xs) ∧ (p x))): List.Any p xs :=
+  Exists.elim found (x both => List.anyIntro p x xs both.left both.right)
+
+--| Some element of the list satisfies `p` just when there is a member of the
+--| list that does: [`List.anyMember`] and [`List.anyOfExists`] as one
+--| statement, to rewrite with.
+theorem List.anyIffExists ∀ (p: a → Prop) (xs: List a): (List.Any p xs) ↔ (∃ (x ∈ xs) => p x) :=
+  { forward = List.anyMember p xs, backward = List.anyOfExists p xs }
 
 --| A member of a mapped list is the image of a member.
 theorem List.memMapElim ∀ (f: a → b) (y: b) (xs: List a)
