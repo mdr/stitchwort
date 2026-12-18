@@ -8912,7 +8912,7 @@
     {
       "id": 2185,
       "title": "[Sonnet] search --duplicates NAMESPACE: report project theorems an existing lemma already proves (Isabelle's solve_direct)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
