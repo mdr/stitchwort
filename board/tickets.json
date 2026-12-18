@@ -1,5 +1,5 @@
 {
-  "next": 7226,
+  "next": 7227,
   "tickets": [
     {
       "id": 47,
@@ -64802,6 +64802,22 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7226,
+      "title": "Long literal disjunctions probably make proof terms quadratic in their length: each nested Decidable.or's implicit {p} {q} carries the rest of the proposition written out (SW-6572 found it for list membership, fixed there by trying List.decMem first); measure for a long ∨ goal by auto, then consider sharing or eliding those arguments",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
