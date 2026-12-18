@@ -64682,7 +64682,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 12:26, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked, ~16 min (est. 35). Cause: use_pattern forced the conclusion and refused a function type, so 784 fully applied uses whose conclusion unfolds to a function (Parse.ReadsIn, Runs, Declines; 566 in Std.Parse) got no pattern. Now built from the conclusion as written. NoPattern: Partial (102), BareConclusion (8), OutOfBudget (20). Pin 914 → 130. search unchanged. Recall on the 784 new queries only shows in the all-tier bench: Overmind asked to run it on this commit.",
+      "body": "Started 18 Dec 12:26, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked, ~16 min (est. 35). Cause: use_pattern forced the conclusion and refused a function type, so 784 fully applied uses whose conclusion unfolds to a function (Parse.ReadsIn, Runs, Declines; 566 in Std.Parse) got no pattern. Now built from the conclusion as written. NoPattern: Partial (102), BareConclusion (8), OutOfBudget (20). Pin 914 → 130. search unchanged. Recall on the 784 new queries only shows in the all-tier bench: Overmind asked to run it on this commit.\n\nAll-heavy bench after SW-7218 (Overmind, 40552c20f6): PASS, 15,513 proof-use queries, recall@10 55.9%, MRR 0.471, 0 internal errors, no-pattern 130 (= pin). See SW-7222 for timing.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": [
@@ -64750,7 +64750,7 @@
     {
       "id": 7222,
       "title": "search_bench::proof_uses_find_their_lemma_among_the_first_ten (all tier) runs over 36 min after SW-7218 added 784 queries (Overmind, d1353da991, cut at 2,173 s by a 40-min cap, nothing printed); find the slow queries (Overmind rerun with SEARCH_BENCH_TRACE, timestamped) and bound them (a per-query deadline: the bench passes deadline: None)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64759,7 +64759,7 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Overmind trace run 18 Dec on 40552c20f6: PASS in 2,999 s (all-heavy, SEARCH_BENCH_TRACE). Slow by volume, not outliers: 15,513 queries, mean 0.19 s; 19 over 5 s (225 s, 14 in Std.Float.Theory: infinityAbove, roundsToInfinity/Finite, largestBelow, overflowHalf), 107 over 1 s. Std.Parse owners (mostly SW-7218's new queries) 1,231 queries, 0.16 s each, none over 5 s. Closed, no change: the test belongs in all-heavy with a cap of at least ~60 min (Overmind's 40-min cap was too short). Recall: top-1 41.9%, MRR 0.471, recall@10 55.9% (bar 50%), 4,761 not found, 0 internal errors; no-pattern 130 (pin 130).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
