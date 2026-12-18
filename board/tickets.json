@@ -4322,7 +4322,7 @@
     {
       "id": 1715,
       "title": "Search's per-goal deadline bounds evaluation only; printing and other non-evaluating work can run past it (one slow print stalled search_at_aoc); check the budget in the printer or print less; and look for other tactics that print messages they only use on failure (SW-1708)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -4333,9 +4333,9 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input known where printing outruns the search deadline",
+      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input known where printing outruns the search deadline\n\nStarted 18 Dec 10:11, Sonnet, est. 35 min; reproduce first.",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
