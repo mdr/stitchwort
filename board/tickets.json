@@ -64677,7 +64677,7 @@
     {
       "id": 7219,
       "title": "E-REWRITE-RULE on a rule whose type isn't worked out yet says 'this has type `_`, which isn't an equation'; say the rule's type isn't known yet (seen with every readsThen step `_`, SW-7214)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64685,7 +64685,8 @@
         "impact:low",
         "sev:minor"
       ],
-      "body": "",
+      "epic": "diagnostics",
+      "body": "Started 18 Dec 13:39, DeepSeek, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64701,6 +64702,7 @@
         "impact:low",
         "sev:minor"
       ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
