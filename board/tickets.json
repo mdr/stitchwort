@@ -22307,7 +22307,7 @@
     {
       "id": 4584,
       "title": "[Sonnet] search_bench: 753 proof uses get no pattern (many out of budget, mostly Float.Theory) and silently drop out of recall; report the count in the bench summary and pin it; and note whether use_pattern (only the bench uses it) should build queries the way stitchwort search does",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -22315,7 +22315,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Triage (D3799, 2026-11-29): search_bench: report and pin the 753 proof uses with no pattern. Size S. Evidence: no commit cites SW-4584\n\nStarted 18 Dec 12:02, Sonnet, est. 30 min.",
+      "body": "Triage (D3799, 2026-11-29): search_bench: report and pin the 753 proof uses with no pattern. Size S. Evidence: no commit cites SW-4584\n\nStarted 18 Dec 12:02, Sonnet, est. 30 min.\n\n18 Dec: use_pattern returns Result<Pattern, NoPattern>; bench reports and pins uses with no pattern: 914 of 15,643 (894 unfit, 20 out of budget; Std.Parse 581). Pin is MOST_USES_WITHOUT_A_PATTERN. The all-tier test itself was not run (heavy); the count came from the same calls in a temporary test.",
       "created": "2026-11-22",
       "updated": "2026-12-18",
       "commits": []
