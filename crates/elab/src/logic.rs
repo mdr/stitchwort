@@ -392,8 +392,7 @@ fn decided(
             }));
         }
         Err(e)
-            if e.code == "E-AUTO-NONE"
-                && matches!(not_bool.code, "E-AUTO-NONE" | "E-INSTANCE-NONE") =>
+            if e.code == "E-AUTO-NONE" && not_bool.kind == stitchwort_syntax::Kind::NoInstance =>
         {
             return Ok(None);
         }

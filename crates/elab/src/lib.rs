@@ -210,7 +210,7 @@ use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::value::{Apart, Head, Spine, eval, force};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Kernel, Name, Sort, Term, Value, pretty};
 use stitchwort_syntax::ast::{Decl, Expr, Pattern};
-use stitchwort_syntax::{Diagnostic, Span, ast};
+use stitchwort_syntax::{Diagnostic, Kind, Span, ast};
 
 use check::{Ctx, check, check_type, infer};
 use module::Phase;
@@ -2416,10 +2416,9 @@ impl Elaborator {
             {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let name = self.attempt.parameter_metas.borrow()[&m].clone();
-                Diagnostic::error(
-                    "E-CANNOT-INFER",
-                    format!("can't work out the type of this function's parameter `{name}`"),
-                )
+                Diagnostic::cannot_infer(format!(
+                    "can't work out the type of this function's parameter `{name}`"
+                ))
                 .with_label(span, format!("add a type annotation: `({name}: T)`"))
                 .with_note(
                     "without an annotation, a parameter's type comes from its pattern, the \
@@ -2510,11 +2509,10 @@ impl Elaborator {
             ));
         }
         let Some(bool_data) = self.kernel.env.registry().data(Builtin::Bool) else {
-            return Err(error(
-                "E-UNKNOWN-NAME",
-                span,
-                "tests need the prelude's `Bool`",
-            ));
+            return Err(
+                error("E-UNKNOWN-NAME", span, "tests need the prelude's `Bool`")
+                    .with_kind(Kind::UnknownName),
+            );
         };
         let label: Name = if self.unit.loading_prelude {
             format!("test \"{name}\"")
@@ -2609,12 +2607,12 @@ impl Elaborator {
                 Ok((body, probe, ty))
             });
             match result {
-                Err(d) if !partial && d.code == "E-PARTIAL" => partial = true,
-                Err(d) if !fallible && d.code == "E-ABILITY" => {
+                Err(d) if !partial && d.kind == Kind::Partial => partial = true,
+                Err(d) if !fallible && d.kind == Kind::Ability => {
                     self.load_test_outcome()?;
                     fallible = true;
                 }
-                Err(d) if fallible && d.code == "E-ABILITY" => {
+                Err(d) if fallible && d.kind == Kind::Ability => {
                     return Err(effects::not_allowed_in_test(d));
                 }
                 result => break result?,
@@ -2731,6 +2729,7 @@ impl Elaborator {
                         ability.text
                     ),
                 )
+                .with_kind(Kind::Ability)
             };
             let (x, dom, row, cod) = match ty {
                 Expr::Arrow(a, b) => match b.as_ref() {
@@ -2772,7 +2771,8 @@ impl Elaborator {
                         "an operation of `{}` performs just `{}`",
                         ability.text, ability.text
                     ),
-                ));
+                )
+                .with_kind(Kind::Ability));
             }
             // Its argument and result can't use the ability itself: that's
             // Landin's knot (`Cell` in DESIGN.md §8).
@@ -2786,6 +2786,7 @@ impl Elaborator {
                             ability.text
                         ),
                     )
+                    .with_kind(Kind::Ability)
                     .with_note(
                         "storing or returning a computation that uses the same ability could \
                          loop forever (Landin's knot)",
@@ -7294,6 +7295,7 @@ impl Elaborator {
                 span,
                 format!("this needs the prelude's `{}`", b.name()),
             )
+            .with_kind(Kind::UnknownName)
         })
     }
 
@@ -7333,7 +7335,8 @@ impl Elaborator {
                     "E-NOT-A-CONSTRUCTOR",
                     span,
                     format!("`{ctor}` isn't a constructor"),
-                );
+                )
+                .with_kind(Kind::NotAConstructor);
                 Err(match self.hiding_note(ctor) {
                     Some(note) => error.with_note(note),
                     None => error,
@@ -8342,7 +8345,7 @@ fn repeat_without_eq(e: Diagnostic, repeats: &[ast::Repeat]) -> Diagnostic {
             names.join(", ")
         )
     };
-    let mut d = Diagnostic::error(e.code, message);
+    let mut d = Diagnostic::error(e.code, message).with_kind(e.kind);
     for r in repeats
         .iter()
         .take(if one_name { 1 } else { repeats.len() })
@@ -8510,7 +8513,7 @@ fn check_guard<'a>(
             if !entered.get() && e.code == "E-INSTANCE-NONE" && !guard.repeats.is_empty() {
                 return repeat_without_eq(e, &guard.repeats);
             }
-            if entered.get() || e.code != "E-ABILITY" {
+            if entered.get() || e.kind != Kind::Ability {
                 return e;
             }
             error(
@@ -8518,6 +8521,7 @@ fn check_guard<'a>(
                 guard.span,
                 "a condition after a pattern can't perform operations",
             )
+            .with_kind(Kind::Ability)
             .with_note("run it before the `match` with `let`, or test it inside the arm")
         });
     cx.reset(mark);
@@ -8724,6 +8728,7 @@ fn tuple_at_unknown_prop(cx: &Ctx, pattern: Span, ty: &Value) -> Diagnostic {
         pattern,
         "can't tell which proof this tuple takes apart",
     )
+    .with_kind(Kind::CannotInfer)
     .with_note(format!(
         "it was read as a pair because nothing said what it proves when it was \
          checked, but its type is a proposition not yet worked out (`{}`): give \

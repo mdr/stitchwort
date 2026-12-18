@@ -326,7 +326,7 @@ pub(super) fn unconfirmed_warning(
 /// Whether `e` is a check running out: of resources ([`recoverable`]) or of
 /// the `rewrite`'s search budget.
 fn ran_out(cx: &Ctx, e: &Diagnostic) -> bool {
-    e.code == "E-REWRITE-BUDGET" || recoverable(cx, e)
+    e.kind == stitchwort_syntax::Kind::RewriteBudget || recoverable(cx, e)
 }
 
 /// How much [`search`] checks.

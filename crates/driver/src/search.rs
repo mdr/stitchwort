@@ -1023,7 +1023,7 @@ impl Session {
             let expr = self.parse_pattern("<pattern>", text)?;
             match self.elab.search_pattern(&expr, &holes) {
                 Ok(patterns) => return Ok((patterns, holes)),
-                Err(d) if d.code == "E-UNKNOWN-NAME" => {
+                Err(d) if d.kind == stitchwort_syntax::Kind::UnknownName => {
                     let unknown = (d.labels.first())
                         .and_then(|l| text.get(l.span.range()))
                         .filter(|name| is_hole_name(name) && is_name(name))

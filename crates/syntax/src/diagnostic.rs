@@ -433,6 +433,58 @@ impl Diagnostic {
         Self::new(Severity::Goal, "GOAL", message)
     }
 
+    /// An `E-RESOURCE` error: ran out of `limit`.
+    pub fn resource(limit: Limit, message: impl Into<String>) -> Self {
+        Self::error("E-RESOURCE", message).with_kind(Kind::Resource(limit))
+    }
+
+    /// An `E-CANNOT-INFER` error ([`Kind::CannotInfer`]).
+    pub fn cannot_infer(message: impl Into<String>) -> Self {
+        Self::error("E-CANNOT-INFER", message).with_kind(Kind::CannotInfer)
+    }
+
+    /// An `E-ABILITY` error ([`Kind::Ability`]).
+    pub fn ability(message: impl Into<String>) -> Self {
+        Self::error("E-ABILITY", message).with_kind(Kind::Ability)
+    }
+
+    /// An `E-PARTIAL` error ([`Kind::Partial`]).
+    pub fn partial(message: impl Into<String>) -> Self {
+        Self::error("E-PARTIAL", message).with_kind(Kind::Partial)
+    }
+
+    /// An `E-NOT-A-CONSTRUCTOR` error ([`Kind::NotAConstructor`]).
+    pub fn not_a_constructor(message: impl Into<String>) -> Self {
+        Self::error("E-NOT-A-CONSTRUCTOR", message).with_kind(Kind::NotAConstructor)
+    }
+
+    /// An `E-AUTO-NONE` error: nothing decides the proposition
+    /// ([`Kind::NoInstance`]).
+    pub fn auto_none(message: impl Into<String>) -> Self {
+        Self::error("E-AUTO-NONE", message).with_kind(Kind::NoInstance)
+    }
+
+    /// An `E-INSTANCE-NONE` error: no instance found
+    /// ([`Kind::NoInstance`]).
+    pub fn instance_none(message: impl Into<String>) -> Self {
+        Self::error("E-INSTANCE-NONE", message).with_kind(Kind::NoInstance)
+    }
+
+    /// An `E-UNKNOWN-NAME` error ([`Kind::UnknownName`]).
+    pub fn unknown_name(message: impl Into<String>) -> Self {
+        Self::error("E-UNKNOWN-NAME", message).with_kind(Kind::UnknownName)
+    }
+
+    /// An `E-REWRITE-PREMISE` error ([`Kind::RewritePremise`]).
+    pub fn rewrite_premise(message: impl Into<String>) -> Self {
+        Self::error("E-REWRITE-PREMISE", message).with_kind(Kind::RewritePremise)
+    }
+
+    /// An `E-REWRITE-BUDGET` error ([`Kind::RewriteBudget`]).
+    pub fn rewrite_budget(message: impl Into<String>) -> Self {
+        Self::error("E-REWRITE-BUDGET", message).with_kind(Kind::RewriteBudget)
+    }
+
     fn new(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
         Diagnostic::from(DiagnosticData {
             severity,
@@ -483,5 +535,60 @@ impl Diagnostic {
 
     pub fn primary_span(&self) -> Option<Span> {
         self.labels.first().map(|label| label.span)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each kind's constructor sets the code users see and the kind the
+    /// compiler reads together (SW-1974).
+    #[test]
+    fn the_kind_constructors_set_code_and_kind() {
+        let made = [
+            (
+                Diagnostic::resource(Limit::Size, "m"),
+                "E-RESOURCE",
+                Kind::Resource(Limit::Size),
+            ),
+            (
+                Diagnostic::cannot_infer("m"),
+                "E-CANNOT-INFER",
+                Kind::CannotInfer,
+            ),
+            (Diagnostic::ability("m"), "E-ABILITY", Kind::Ability),
+            (Diagnostic::partial("m"), "E-PARTIAL", Kind::Partial),
+            (
+                Diagnostic::not_a_constructor("m"),
+                "E-NOT-A-CONSTRUCTOR",
+                Kind::NotAConstructor,
+            ),
+            (Diagnostic::auto_none("m"), "E-AUTO-NONE", Kind::NoInstance),
+            (
+                Diagnostic::instance_none("m"),
+                "E-INSTANCE-NONE",
+                Kind::NoInstance,
+            ),
+            (
+                Diagnostic::unknown_name("m"),
+                "E-UNKNOWN-NAME",
+                Kind::UnknownName,
+            ),
+            (
+                Diagnostic::rewrite_premise("m"),
+                "E-REWRITE-PREMISE",
+                Kind::RewritePremise,
+            ),
+            (
+                Diagnostic::rewrite_budget("m"),
+                "E-REWRITE-BUDGET",
+                Kind::RewriteBudget,
+            ),
+        ];
+        for (d, code, kind) in made {
+            assert_eq!((d.severity, d.code, d.kind), (Severity::Error, code, kind));
+            assert_eq!(d.message, "m");
+        }
     }
 }

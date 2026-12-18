@@ -501,8 +501,8 @@ impl Session {
             .map_err(|e| e.diagnostic(main))?;
         match outcome {
             Outcome::Finished => Ok(printed),
-            Outcome::OutOfTicks => Err(Diagnostic::error(
-                "E-RESOURCE",
+            Outcome::OutOfTicks => Err(Diagnostic::resource(
+                stitchwort_syntax::Limit::Work,
                 format!(
                     "ran out of resources: `main` made more than {SIMULATED_TICKS} recursive calls"
                 ),

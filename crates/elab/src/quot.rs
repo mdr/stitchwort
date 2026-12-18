@@ -31,7 +31,7 @@ use stitchwort_core::term::QuotForm;
 use stitchwort_core::value::Head;
 use stitchwort_core::{DataId, DefId, Ev, Icit, Name, Sort, Term, Value, pretty};
 use stitchwort_syntax::ast::Expr;
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Arg, Ctx, check, check_type};
 
@@ -159,10 +159,10 @@ fn elaborate_own(
                 }
                 None => {
                     let listed: Vec<String> = names.iter().map(|n| format!("[{n}]")).collect();
-                    return Err(Diagnostic::error(
-                        "E-UNKNOWN-NAME",
-                        format!("no implicit parameter named `{}` here", name.text),
-                    )
+                    return Err(Diagnostic::unknown_name(format!(
+                        "no implicit parameter named `{}` here",
+                        name.text
+                    ))
                     .with_label(name.span, "not an implicit parameter of this function")
                     .with_note(if listed.is_empty() {
                         format!("`{}` has no implicit parameters", form.name())
@@ -176,13 +176,10 @@ fn elaborate_own(
                 }
             },
             Arg::NamedExplicit(name, _) => {
-                return Err(Diagnostic::error(
-                    "E-UNKNOWN-NAME",
-                    format!(
-                        "`{}`'s explicit arguments are given by position",
-                        form.name()
-                    ),
-                )
+                return Err(Diagnostic::unknown_name(format!(
+                    "`{}`'s explicit arguments are given by position",
+                    form.name()
+                ))
                 .with_label(name.span, "can't be given by name"));
             }
             Arg::Piped(_) => {
@@ -328,6 +325,7 @@ fn elaborate_own(
                         "can't work out what `Quot.ind` proves",
                         "give its motive: `Quot.ind [p := q => …] h q`",
                     )
+                    .with_kind(Kind::CannotInfer)
                     .with_note("`p q` is the proposition proved about the quotient `q`"));
             };
             let motive_ty = pi("q", quot_ty.clone(), Term::Sort(Sort::Prop));
@@ -393,7 +391,7 @@ const USE_LIFT: &str = "to compute from a quotient, use `Quot.lift f respects q`
 /// R2): a quotient can't be matched on, since two equal quotients can be
 /// made from different values, which a match could tell apart.
 pub(crate) fn mk_pattern_error(span: Span) -> Diagnostic {
-    Diagnostic::error("E-NOT-A-CONSTRUCTOR", "a quotient can't be matched on")
+    Diagnostic::not_a_constructor("a quotient can't be matched on")
         .with_label(span, "`Quot.mk` isn't a constructor")
         .with_note(
             "`Quot.mk x` and `Quot.mk y` are equal whenever `x` and `y` are related, so a match \

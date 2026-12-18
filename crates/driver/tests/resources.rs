@@ -282,8 +282,9 @@ fn a_value_too_large_to_show_names_the_declaration_and_what_it_unfolds() {
         .iter()
         .find(|d| d.code == "E-RESOURCE")
         .unwrap_or_else(|| panic!("{diagnostics:?}"));
-    assert!(
-        stitchwort_core::budget::ResourceError::is_size_message(&resource.message),
+    assert_eq!(
+        resource.kind,
+        stitchwort_syntax::Kind::Resource(stitchwort_syntax::Limit::Size),
         "{resource:?}"
     );
     let notes = resource.notes.join("\n");

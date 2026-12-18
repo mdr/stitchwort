@@ -40,10 +40,10 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, Spine, apply, force};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
+use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::Global;
 use crate::check::{
@@ -411,11 +411,8 @@ fn row_value(cx: &Ctx, row: &Row) -> Result<Value> {
 /// The definition admitted as primitive `prim`.
 fn primitive(cx: &Ctx, prim: Primitive) -> Result<DefId> {
     cx.g().env.builtins().primitive_id(prim).ok_or_else(|| {
-        cx.error(
-            "E-UNKNOWN-NAME",
-            format!("`Partial` needs the prelude's `{}`", prim.name()),
-            "here",
-        )
+        Diagnostic::unknown_name(format!("`Partial` needs the prelude's `{}`", prim.name()))
+            .with_label(cx.span, "here")
     })
 }
 
@@ -996,6 +993,7 @@ fn not_allowed(cx: &Ctx, label: &Label) -> Diagnostic {
         format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
         format!("`{name}` isn't in the abilities of the enclosing function or handler"),
     )
+    .with_kind(Kind::Ability)
     .with_note(format!(
         "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
         label_written(cx, label)
@@ -1094,10 +1092,9 @@ fn passed_not_allowed(
             names.join(", ")
         ),
     };
-    let mut d = Diagnostic::error(
-        "E-ABILITY",
-        format!("this argument may perform `{name}`, but its parameter takes {wanted}"),
-    )
+    let mut d = Diagnostic::ability(format!(
+        "this argument may perform `{name}`, but its parameter takes {wanted}"
+    ))
     .with_label(
         span,
         format!("this is passed to the parameter as a computation, so it can't perform `{name}`"),
@@ -1209,6 +1206,7 @@ fn partial_in_total(cx: &Ctx, term: &Term) -> Diagnostic {
         "a computation that might not finish can't run here",
         label,
     )
+    .with_kind(Kind::Partial)
     .with_note(
         "code whose type doesn't say `Partial` must finish, so it can't run anything that might \
          not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it \
@@ -1354,6 +1352,7 @@ fn divergent_in_total(cx: &Ctx) -> Diagnostic {
         "a computation that might not finish can't run here",
         "this runs a computation in the row `e`, which may be partial",
     )
+    .with_kind(Kind::Partial)
     .with_note(
         "a row variable such as `e` in `{e}` or `{A | e}` may stand for a partial row, and \
          partial code can't run in a total row",
@@ -1933,11 +1932,13 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                 None => false,
             };
             if !same {
-                return Err(cx.error(
-                    "E-ABILITY",
-                    "this may perform abilities that aren't allowed here",
-                    "its row variable isn't part of the enclosing function's abilities",
-                ));
+                return Err(cx
+                    .error(
+                        "E-ABILITY",
+                        "this may perform abilities that aren't allowed here",
+                        "its row variable isn't part of the enclosing function's abilities",
+                    )
+                    .with_kind(Kind::Ability));
             }
             injection(cx, to, to.labels.len())?
         }
@@ -2165,14 +2166,13 @@ fn open_row_type(
         })
         .unwrap_or(row.span);
     if cx.e.decl.search_rows.borrow().is_none() {
-        return Err(Diagnostic::error(
-            "E-ABILITY",
-            "`_` for any abilities is only for search patterns",
-        )
-        .with_label(hole_span, "here")
-        .with_note(
-            "in a signature, a row variable says \"whatever else\": `{e}`, or `{Fail | e}`",
-        ));
+        return Err(
+            Diagnostic::ability("`_` for any abilities is only for search patterns")
+                .with_label(hole_span, "here")
+                .with_note(
+                    "in a signature, a row variable says \"whatever else\": `{e}`, or `{Fail | e}`",
+                ),
+        );
     }
     if !sole && row.abilities.iter().any(|a| matches!(a, Expr::Hole(_))) {
         return Err(
@@ -2263,7 +2263,7 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
     }
     args.reverse();
     let Expr::Var(name) = head else {
-        return Err(cx.error("E-ABILITY", "expected an ability", "here"));
+        return Err(Diagnostic::ability("expected an ability").with_label(cx.span, "here"));
     };
     cx.e.note_name(name);
     let found = cx.e.named(&name.text).copied();
@@ -2277,11 +2277,13 @@ fn ability_label(cx: &mut Ctx, expr: &Expr) -> Result<Label> {
         return Err(cx.e.unloaded(name, file));
     }
     let Some((Global::Ability(a), _)) = found else {
-        let mut d = cx.error(
-            "E-ABILITY",
-            format!("`{}` isn't an ability", name.text),
-            "rows list abilities, declared with `ability`",
-        );
+        let mut d = cx
+            .error(
+                "E-ABILITY",
+                format!("`{}` isn't an ability", name.text),
+                "rows list abilities, declared with `ability`",
+            )
+            .with_kind(Kind::Ability);
         // A library ability outside the prelude needs an import (D266).
         if found.is_none()
             && cx.e.scope.is_std_root(&name.text)
@@ -3467,11 +3469,13 @@ fn comp_check_in_unhinted(
                 });
             }
             if binder.is_some() {
-                return Err(cx.error(
-                    "E-ABILITY",
-                    "`if h: P` needs a proposition, which can't perform operations",
-                    "here",
-                ));
+                return Err(cx
+                    .error(
+                        "E-ABILITY",
+                        "`if h: P` needs a proposition, which can't perform operations",
+                        "here",
+                    )
+                    .with_kind(Kind::Ability));
             }
             // Run the condition first, then branch on its result.
             let bool_ty = Value::Data(data(cx, Builtin::Bool)?, Vec::new().into());
@@ -6136,24 +6140,22 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                     return Err(cx.e.unloaded(op, file));
                 }
                 let Some((Global::Op(a, _), _)) = found else {
-                    return Err(Diagnostic::error(
-                        "E-ABILITY",
-                        format!("`{}` isn't an operation", op.text),
-                    )
-                    .with_label(op.span, "a handler clause needs an operation"));
+                    return Err(
+                        Diagnostic::ability(format!("`{}` isn't an operation", op.text))
+                            .with_label(op.span, "a handler clause needs an operation"),
+                    );
                 };
                 if ability.is_some_and(|b| b != a) {
-                    return Err(
-                        Diagnostic::error("E-ABILITY", "a handler handles one ability")
-                            .with_label(op.span, "this operation is from a different ability"),
-                    );
+                    return Err(Diagnostic::ability("a handler handles one ability")
+                        .with_label(op.span, "this operation is from a different ability"));
                 }
                 ability = Some(a);
             }
         }
     }
     let Some(a) = ability else {
-        return Err(cx.error("E-ABILITY", "this handler has no operation clauses", "here"));
+        return Err(Diagnostic::ability("this handler has no operation clauses")
+            .with_label(cx.span, "here"));
     };
     let Some((ret_var, ret_body)) = ret else {
         return Err(cx
@@ -6228,12 +6230,12 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
     let snapshot = crate::undo::Snapshot::take(cx);
     let (body_c, t_in) = match comp_infer(cx, body, &inner) {
         Ok(found) => found,
-        Err(e) if e.code == "E-PARTIAL" && out.partial => {
+        Err(e) if e.kind == Kind::Partial && out.partial => {
             snapshot.restore(cx);
             inner.partial = true;
             comp_infer(cx, body, &inner)?
         }
-        Err(mut e) if e.code == "E-PARTIAL" => {
+        Err(mut e) if e.kind == Kind::Partial => {
             e.notes.clear();
             return Err(e.with_note(
                 "the code this handler handles is partial, so the handler is too: its result \
@@ -6553,6 +6555,7 @@ pub fn partial_mismatch(
                         "a partial function can't be used where a total one is expected",
                         "this might not finish: its type says `Partial`",
                     )
+                    .with_kind(Kind::Partial)
                     .with_note(
                         "a function whose type doesn't say `Partial` must finish; a row variable \
                      in a signature, `{e}` or `{… | e}`, may stand for a partial row, but not \

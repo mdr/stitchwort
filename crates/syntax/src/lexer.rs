@@ -570,13 +570,12 @@ fn lex_keeping(file: FileId, text: &str, keep_trivia: bool) -> Result<Lexed, Dia
 fn size_error(len: usize) -> Option<Diagnostic> {
     let limit = u32::MAX as usize;
     (len > limit).then(|| {
-        Diagnostic::error(
-            "E-RESOURCE",
+        Diagnostic::resource(
+            crate::Limit::Size,
             format!(
                 "ran out of resources: the source is too large to lex ({len} bytes; the limit is 4 GiB)"
             ),
         )
-        .with_kind(crate::Kind::Resource(crate::Limit::Size))
         .with_note(
             "this isn't a syntax error: source positions are 32-bit, so a file must be at most 4 GiB",
         )

@@ -28,7 +28,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Sort, Term, Value};
 use stitchwort_syntax::ast::{BinOp, Expr, NeForm, NegForm};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind as ErrorKind, Span};
 
 mod quantity;
 
@@ -152,8 +152,7 @@ impl DecimalDefault {
             DecimalDefault::Float => float_data(cx),
             DecimalDefault::Rat => {
                 (cx.g().env.registry().loaded_data(Builtin::Rat)).ok_or_else(|| {
-                    Diagnostic::error(
-                        "E-UNKNOWN-NAME",
+                    Diagnostic::unknown_name(
                         "a decimal literal needs the library's `Rat`, which isn't loaded",
                     )
                     .with_label(cx.span, "this decimal")
@@ -247,22 +246,16 @@ fn float_data(cx: &Ctx) -> Result<DataId> {
         .registry()
         .loaded_data(Builtin::Float)
         .ok_or_else(|| {
-            cx.error(
-                "E-UNKNOWN-NAME",
-                "this needs the library's `Std.Float`, which isn't loaded",
-                "here",
-            )
+            Diagnostic::unknown_name("this needs the library's `Std.Float`, which isn't loaded")
+                .with_label(cx.span, "here")
         })
 }
 
 /// One of the library's `Float` definitions.
 fn float_def(cx: &Ctx, b: Builtin) -> Result<DefId> {
     cx.g().env.registry().loaded_def(b).ok_or_else(|| {
-        cx.error(
-            "E-UNKNOWN-NAME",
-            format!("this needs the library's `{}`", b.name()),
-            "here",
-        )
+        Diagnostic::unknown_name(format!("this needs the library's `{}`", b.name()))
+            .with_label(cx.span, "here")
     })
 }
 
@@ -282,11 +275,8 @@ fn is_rat(cx: &Ctx, ty: &Value) -> Result<bool> {
 /// One of the library's `Rat` definitions, loaded with `Rat` itself.
 fn rat_def(cx: &Ctx, b: Builtin) -> Result<DefId> {
     cx.g().env.registry().loaded_def(b).ok_or_else(|| {
-        cx.error(
-            "E-UNKNOWN-NAME",
-            format!("this needs the library's `{}`", b.name()),
-            "here",
-        )
+        Diagnostic::unknown_name(format!("this needs the library's `{}`", b.name()))
+            .with_label(cx.span, "here")
     })
 }
 
@@ -554,10 +544,10 @@ impl crate::queue::Check for Decimal {
 
     fn stuck_error(&self, _e: &crate::Elaborator, _blocker: Option<usize>) -> Option<Diagnostic> {
         Some(
-            Diagnostic::error(
-                "E-CANNOT-INFER",
-                format!("can't tell what type the number `{}` is", self.written()),
-            )
+            Diagnostic::cannot_infer(format!(
+                "can't tell what type the number `{}` is",
+                self.written()
+            ))
             .with_label(self.span, "nothing here says what type it should have"),
         )
     }
@@ -705,11 +695,8 @@ impl crate::queue::Check for Number {
 
     fn stuck_error(&self, _e: &crate::Elaborator, _blocker: Option<usize>) -> Option<Diagnostic> {
         Some(
-            Diagnostic::error(
-                "E-CANNOT-INFER",
-                format!("can't tell what type the number `{}` is", self.k),
-            )
-            .with_label(self.span, "nothing here says what type it should have"),
+            Diagnostic::cannot_infer(format!("can't tell what type the number `{}` is", self.k))
+                .with_label(self.span, "nothing here says what type it should have"),
         )
     }
 
@@ -818,11 +805,8 @@ fn fin_literal(cx: &Ctx, k: &BigUint, negative: bool, expected: &Value) -> Resul
         .registry()
         .loaded_def(Builtin::FinOfNatLt)
         .ok_or_else(|| {
-            cx.error(
-                "E-UNKNOWN-NAME",
-                "a numeral as a `Fin` needs the library's `Fin.ofNatLt`",
-                "here",
-            )
+            Diagnostic::unknown_name("a numeral as a `Fin` needs the library's `Fin.ofNatLt`")
+                .with_label(cx.span, "here")
         })?;
     let call = Term::app(Term::Def(of_nat_lt), Term::Nat(Rc::new(n)));
     let call = Term::app(call, Term::Nat(Rc::new(k.clone())));
@@ -2032,11 +2016,13 @@ fn group_with(
             // literals' would, also when it has none (`_ ≤ _`, `a < b` with
             // `a` and `b` of unknown type): a default of the type alone.
             if let Some(m) = head_meta(cx, &t)? {
-                let error = cx.error(
-                    "E-CANNOT-INFER",
-                    format!("can't tell what type this {what} is on"),
-                    "nothing here says what type its numbers are",
-                );
+                let error = cx
+                    .error(
+                        "E-CANNOT-INFER",
+                        format!("can't tell what type this {what} is on"),
+                        "nothing here says what type its numbers are",
+                    )
+                    .with_kind(ErrorKind::CannotInfer);
                 let check = GroupType {
                     t: t.clone(),
                     span: expr.span(),
@@ -2208,11 +2194,13 @@ fn queue_group(
         Some(BinOp::EqEq) => Value::Data(builtin_data(cx, Builtin::Bool)?, Vec::new().into()),
         Some(_) => Value::Sort(Sort::Prop),
     };
-    let error = cx.error(
-        "E-CANNOT-INFER",
-        format!("can't tell what type this {} is on", what(top)),
-        "nothing here says what type its numbers are",
-    );
+    let error = cx
+        .error(
+            "E-CANNOT-INFER",
+            format!("can't tell what type this {} is on", what(top)),
+            "nothing here says what type its numbers are",
+        )
+        .with_kind(ErrorKind::CannotInfer);
     let item = NumberGroup {
         expr: expr.clone(),
         decimal: g.has_decimal(),
@@ -2612,7 +2600,7 @@ fn speculate(
     .and_then(|(term, ty)| insert(cx, term, ty));
     match inferred {
         Ok(found) => Ok(Ok(found)),
-        Err(e) if e.code == "E-CANNOT-INFER" => {
+        Err(e) if e.kind == ErrorKind::CannotInfer => {
             snapshot.restore(cx);
             crate::queue::note_leaf_uninferred(cx.e);
             Ok(Err(e))
@@ -3311,9 +3299,7 @@ mod tests {
     #[test]
     fn long_chain_note_is_added_once() {
         let expr = chain("+", 1_001);
-        let d = Diagnostic::error("E-RESOURCE", "ran out of resources").with_kind(
-            stitchwort_syntax::Kind::Resource(stitchwort_syntax::Limit::Depth),
-        );
+        let d = Diagnostic::resource(stitchwort_syntax::Limit::Depth, "ran out of resources");
         let d = long_chain_note(&expr, d);
         let d = long_chain_note(&expr, d);
         let note = "this sum has 1,001 terms; write long sums as a list, `[…].sum`";
