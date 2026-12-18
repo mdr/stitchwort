@@ -416,13 +416,25 @@ fn no_example_snapshots_are_orphaned() {
     );
 }
 
+/// The byte index of the first `needle` in `text` whose neighbours (`None` at
+/// either end) satisfy `stands_alone`.
+fn find_word(
+    text: &str,
+    needle: char,
+    stands_alone: impl Fn(Option<char>, Option<char>) -> bool,
+) -> Option<usize> {
+    text.match_indices(needle).map(|(i, _)| i).find(|&i| {
+        let before = text[..i].chars().next_back();
+        let after = text[i + needle.len_utf8()..].chars().next();
+        stands_alone(before, after)
+    })
+}
+
 /// Whether `source` has `J` as a word of its own: a `J` the reader wrote.
 fn writes_j(source: &str) -> bool {
     let word =
         |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\'');
-    source.match_indices('J').any(|(i, _)| {
-        !word(source[..i].chars().next_back()) && !word(source[i + 1..].chars().next())
-    })
+    find_word(source, 'J', |before, after| !word(before) && !word(after)).is_some()
 }
 
 /// A `J` the compiler built (a rewrite, a transport, `cases`) is shown by
@@ -468,7 +480,24 @@ fn only_source_written_j_is_shown_as_j() {
 fn writes_j_finds_j_as_a_word() {
     assert!(writes_j("def n: Nat := J (y p => Nat) 0 same"));
     assert!(writes_j("(J m b p) q"));
+    assert!(writes_j("J"));
     assert!(!writes_j("theorem Jx: Joined = J2 := byComputing"));
+    assert!(!writes_j(""));
+
+    let not_word = find_word("a x b", 'x', |before, after| {
+        before.is_some_and(|c| c == ' ') && after.is_some_and(|c| c == ' ')
+    });
+    assert_eq!(not_word, Some(2));
+    assert_eq!(
+        find_word("ax b", 'x', |before, after| {
+            before.is_some_and(|c| c == ' ') && after.is_some_and(|c| c == ' ')
+        }),
+        None
+    );
+    assert_eq!(
+        find_word("é%x", '%', |before, _| before == Some('é')),
+        Some(2)
+    );
 }
 
 /// Examples run with this much stack (and the matching resource limits), as
@@ -656,17 +685,16 @@ fn assert_goals(
 /// exceptions. A `%` is one where a name follows it directly after a
 /// space, bracket or dot; `n % 2` and `n%2` are the modulo operator.
 fn assert_no_compiler_names(name: &str, output: &str) {
-    let chars: Vec<char> = output.chars().collect();
-    for (i, pair) in chars.windows(2).enumerate() {
-        let before = i.checked_sub(1).map(|j| chars[j]);
-        if pair[0] == '%'
-            && pair[1].is_ascii_alphabetic()
-            && before.is_some_and(|c| c == ' ' || c == '(' || c == '.')
-        {
-            let from = i.saturating_sub(40);
-            let around: String = chars[from..(i + 40).min(chars.len())].iter().collect();
-            panic!("{name}: the output shows a compiler-made name, near `{around}`");
-        }
+    let compiler_name = |before: Option<char>, after: Option<char>| {
+        before.is_some_and(|c| c == ' ' || c == '(' || c == '.')
+            && after.is_some_and(|c| c.is_ascii_alphabetic())
+    };
+    if let Some(byte) = find_word(output, '%', compiler_name) {
+        let chars: Vec<char> = output.chars().collect();
+        let i = output[..byte].chars().count();
+        let from = i.saturating_sub(40);
+        let around: String = chars[from..(i + 40).min(chars.len())].iter().collect();
+        panic!("{name}: the output shows a compiler-made name, near `{around}`");
     }
 }
 
