@@ -225,34 +225,27 @@ const ALLOWED: &[Allowed] = &[
         count: 1,
         reason: "no_instance_note: shaping note keyed on public code (§2.2)",
     },
-    // ---- Code-string decisions that are leftovers from stage 3 ----
+    // ---- Code-string decisions kept on E-AUTO-NONE only ----
     Allowed {
         file: "crates/elab/src/auto.rs",
         rule: Rule::Code,
         needle: "matches!(&found",
         count: 1,
-        reason: "LEFTOVER (stage 3): decision_as_written retries on E-AUTO-NONE code; should read Kind::NoInstance",
+        reason: "E-AUTO-NONE only: Kind::NoInstance also covers E-INSTANCE-NONE",
     },
     Allowed {
         file: "crates/elab/src/logic.rs",
         rule: Rule::Code,
         needle: "not_bool.kind == stitchwort_syntax::Kind::NoInstance",
         count: 1,
-        reason: "LEFTOVER (stage 3): decides on E-AUTO-NONE code beside the kind check; should read Kind::NoInstance",
+        reason: "E-AUTO-NONE only: Kind::NoInstance also covers E-INSTANCE-NONE",
     },
     Allowed {
         file: "crates/elab/src/logic.rs",
         rule: Rule::Code,
         needle: "if e.code == \"E-AUTO-NONE\"",
         count: 1,
-        reason: "LEFTOVER (stage 3): waits on E-AUTO-NONE code; should read Kind::NoInstance",
-    },
-    Allowed {
-        file: "crates/elab/src/rewrite/repeatedly.rs",
-        rule: Rule::Code,
-        needle: "\"E-REWRITE-PREMISE\"",
-        count: 1,
-        reason: "LEFTOVER (stage 3): DOES_NOT_APPLY skips rules by code; E-REWRITE-PREMISE has Kind::RewritePremise",
+        reason: "E-AUTO-NONE only: Kind::NoInstance also covers E-INSTANCE-NONE",
     },
     // ---- Message/label/note text reads: shaping, de-duplication, rewording ----
     Allowed {
