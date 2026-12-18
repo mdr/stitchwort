@@ -6955,7 +6955,7 @@
     {
       "id": 2001,
       "title": "[Sonnet] Std lane A: doc fixes (Nat.add's doc predates c + 1 computing; docs naming parameters that don't exist) and bridge lemmas: List.maximum/minimum/maxBy give Ord.max/min but omega knows only Nat.max/min",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -6964,7 +6964,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md (S2, S9). 45 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; no commit cites it. Bridge lemmas for List.maximum/minimum to Ord.max/min were not found.\n\nTriage (D3799, 2026-11-29): doc fixes plus bridge lemmas, still open Size S. Evidence: no bridge lemmas from List.maximum/minimum to Ord.max/min found\n\nStarted 18 Dec 01:01, Sonnet, est. 35 min.",
+      "body": "From docs/reviews/code-review-std.md (S2, S9). 45 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; no commit cites it. Bridge lemmas for List.maximum/minimum to Ord.max/min were not found.\n\nTriage (D3799, 2026-11-29): doc fixes plus bridge lemmas, still open Size S. Evidence: no bridge lemmas from List.maximum/minimum to Ord.max/min found\n\nStarted 18 Dec 01:01, Sonnet, est. 35 min.\n\nDone: Ord.maxNat/minNat, List.maximumNat/minimumNat, S9 doc fixes; prelude snapshot additions only; pins and recursion test pass.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
