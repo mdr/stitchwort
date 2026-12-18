@@ -64320,7 +64320,7 @@
     {
       "id": 7201,
       "title": "[DeepSeek] search --at --lemmas --simplest-first lists afterObligations entries such as Nat.leCongLeft a a b byComputing h, which action_options already filters out elsewhere: apply the same filter to the CLI list (SW-952 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64328,10 +64328,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 07:36, DeepSeek, est. 15 min.",
+      "body": "Started 18 Dec 07:36, DeepSeek, est. 15 min.\n\nModel result: DeepSeek, worked, ~15 min (est. 15). detours_through_a_closer moved to search_at.rs and extended (an afterObligations entry ending in a goal-closing hypothesis); applied to the printed closing list and the editor's actions. Test closing_lemmas_that_only_detour_through_a_closer_are_left_out, shown failing first.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "ee2cdfb527"
+      ]
     },
     {
       "id": 7202,
