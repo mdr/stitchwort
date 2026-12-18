@@ -28911,7 +28911,7 @@
     {
       "id": 5112,
       "title": "Session start returns a broken std as a typed error (Diagnostics), not a panic carrying a rendered string: so --json and the language server see E-STD-BROKEN / E-DUPLICATE / E-NAMESPACE-CYCLE as structured diagnostics",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -28919,7 +28919,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.\n\nStarted 18 Dec 00:23, Sonnet, est. 45 min.",
+      "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.\n\nStarted 18 Dec 00:23, Sonnet, est. 45 min.\n\nTyped StartFault (sources + diagnostics) from Session::try_for_stack/try_navigable_for_stack/try_editor_for_stack/try_linting_library_for_stack/try_probing_core_for_stack/try_with_library_tests/try_eager_library_for_stack; CLI new_session exits with the diagnostics (JSON object under --json); LSP shows a diagnostic on the open file plus a showMessage error. Tests: std_dir::a_broken_std_is_structured_diagnostics_under_json, the_language_server_reports_a_broken_std_instead_of_crashing.",
       "created": "2026-11-29",
       "updated": "2026-12-18",
       "commits": []
