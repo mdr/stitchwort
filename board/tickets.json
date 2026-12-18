@@ -53390,7 +53390,7 @@
     {
       "id": 6572,
       "title": "auto's list-membership proof work grows with the square of the list (≈73·n² budget clock: 9 → 26k, 100 → 897k, 400 → 11.7M); find why and make it linear if it can be; then tighten auto_membership_speed's 60x bar",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -53398,10 +53398,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "From SW-6558 (11 Dec 2026).\n\nStarted 18 Dec 14:49, Sonnet, est. 40 min; profile first.",
+      "body": "From SW-6558 (11 Dec 2026).\n\nStarted 18 Dec 14:49, Sonnet, est. 40 min; profile first.\n\nModel result: Sonnet, worked, ~40 min (est. 40). Cause: the goal computes to y1 = x ∨ y2 = x ∨ …, decided by nested Decidable.or whose implicit {q} carries the rest of the disjunction: n²/2 term; kernel, search and solving all walk it. decide_listed_membership tries List.decMem first when the goal is List.Mem and its test computes True; else the old path (false membership's E-AUTO-FALSE unchanged, auto-membership-absent byte-identical). 400 items 11.9M → 256k (~640·n). auto_membership_speed bar 60x → 16x. Hashes re-recorded: auto-membership-long-list, literal-match-facts, ranges-omega, stepped-range-omega. Long ∨ goals in general: SW-7226.",
       "created": "2026-12-11",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "156bfcd849"
+      ]
     },
     {
       "id": 6573,
