@@ -64227,7 +64227,7 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.",
+      "body": "Started 18 Dec 06:41, Opus paper lane, est. 40 min.\n\n18 Dec 06:50: note written, docs/proposals/search-equivalences.md. Of SW-2182's 18 remaining plain-search misses, 8 are equivalent forms; hand-written std forms find each at rank 1. Rec: @[search.equivalent] on ↔/= lemmas, read by search after an empty filtered pass (4 found at stage 1, 6-7 with stage 3). D-A..D-C in §6, plan in §7.\n",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
