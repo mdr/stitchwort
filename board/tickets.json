@@ -65168,7 +65168,7 @@
     {
       "id": 7245,
       "title": "[Opus] D4109 stage 1 (docs/proposals/partial-as-recursion.md): direct.rs pass giving pure-Partial definitions a direct twin with %tick() per partial call, tick primitive on machine and native, runtime-only Delay node, tests (native leg in tick_counts.rs, runaway depth/tick limit, unread partial call, deep finishing recursion). Predict Collatz native 270 G → ≤13.5 G, expressions probe 28.2 G → ≤9.5 G; stop if Collatz > 141 G or expressions > 18.9 G. Waits for D4112.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65176,7 +65176,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "D4112 now covers handled code too (D4114 merged in).\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nStarted 18 Dec 20:37, Opus, est. 60 min (note said ~2 h human-ish; Opus runs at ~0.3).",
+      "body": "D4112 now covers handled code too (D4114 merged in).\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nStarted 18 Dec 20:37, Opus, est. 60 min (note said ~2 h human-ish; Opus runs at ~0.3).\n\n21:2x: built. direct.rs (twins for pure-Partial defs, fallback by fixpoint, arm twins so no request cells), %tick on machine (State.ticks) and native (sw_prim via Context.run), ticks moved into the executor (shared::Ticks), runDirect as bindD(now(r), G.body[direct][run]) (no new Delay node), validate rule, source_name names twins by member. Measured (interleaved, 3 rounds): Collatz native 250.8 G -> 10.0 G (pred <=13.5), expressions 27.1 G -> 8.4 G (pred <=9.5), Collatz machine 18.7 -> 4.87 G (3.9x). Audit of later passes: sums and trmc drop a let of a call a branch doesn't read, so they skip twins; dead_params only drops pure args (validate keeps ticks/twin calls out of args); reuse fine.\n\nTests: partial_direct (7, native/machine/reference agree, every tick limit), rt tick_counts (8), rt lower::|effect_runtime:: minus the two heavy sweeps (52), cli partial_handlers + run_reference agreement with EXAMPLES=partial,collatz (7), shared source_name unit test: all pass. Clippy clean on rt and native.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
