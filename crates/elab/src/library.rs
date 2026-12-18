@@ -2113,9 +2113,13 @@ impl Elaborator {
                 || d.code == crate::redundant::CODE
                 || d.code == crate::no_effect::CODE
         });
-        // A file with a broken doc link is a warning for its author but
-        // isn't cached, so every `check --std` of it says so again.
-        let clean = ok && !diagnostics.iter().any(|d| d.code == crate::doc_links::CODE);
+        // A file with a broken doc link, or (when the library is linted, as
+        // by `check --std`) any warning or hint, is for its author, so it
+        // isn't cached: every `check --std` of it says so again. Other
+        // sessions keep caching files whose pinned lints they never show.
+        let clean = ok
+            && !diagnostics.iter().any(|d| d.code == crate::doc_links::CODE)
+            && !(self.options.library_lints && !diagnostics.is_empty());
         if let (Some(before), Some((unit, key))) = (before, &cached) {
             self.cache_after(f, before, clean, unit, key);
         }

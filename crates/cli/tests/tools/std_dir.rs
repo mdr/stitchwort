@@ -953,6 +953,105 @@ fn a_broken_doc_link_in_the_std_source_is_only_a_warning() {
     }
 }
 
+/// SW-3851: a passing `check --std` prints the named files' warnings and
+/// lint-hint count as `check FILE` does, before the summary line.
+#[test]
+fn check_std_prints_warnings_and_lint_hints_on_success() {
+    let scratch = scratch_dir("check-std-warnings");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    {
+        use std::io::Write;
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(std.join("Nat/Arith.sw"))
+            .unwrap()
+            .write_all(b"\ndef Nat.zzProbe (b: Bool): Bool := if b then True else False\n")
+            .unwrap();
+    }
+    let tokens = std.join("Parse/Tokens.sw");
+    let text = std::fs::read_to_string(&tokens).unwrap();
+    let edited = text.replacen(
+        "| [token, .._] => token.offset",
+        "| [token, ..more] => token.offset",
+        1,
+    );
+    assert_ne!(edited, text);
+    std::fs::write(&tokens, edited).unwrap();
+    let dir = std.display().to_string();
+    let (ok, text) = stitchwort_in(
+        &scratch,
+        &[
+            "--std-dir",
+            &dir,
+            "check",
+            "--std",
+            "--no-cache",
+            "Nat/Arith.sw",
+            "Parse/Tokens.sw",
+        ],
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(ok, "{text}");
+    assert!(text.contains("[L-BOOL-COMPARE] Warning:"), "{text}");
+    assert!(
+        text.contains("1 lint hint, not shown: `stitchwort lint` lists them"),
+        "{text}"
+    );
+    assert!(!text.contains("[L-UNUSED-PATTERN]"), "{text}");
+    let warning = text.find("[L-BOOL-COMPARE]").unwrap();
+    let hint = text.find("1 lint hint").unwrap();
+    let summary = text
+        .find("checked 2 standard library files")
+        .unwrap_or_else(|| panic!("no summary:\n{text}"));
+    assert!(warning < summary && hint < summary, "{text}");
+}
+
+/// SW-3851: a passing `check --std` on a core file prints its warning before
+/// the core summary, without an empty standard-library summary.
+#[test]
+fn check_std_of_a_core_file_prints_its_warning() {
+    let scratch = scratch_dir("check-std-core-warning");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    {
+        use std::io::Write;
+        std::fs::OpenOptions::new()
+            .append(true)
+            .open(std.join("core/Equality.sw"))
+            .unwrap()
+            .write_all(b"\ndef zzCoreProbe (b: Bool): Bool := if b then True else False\n")
+            .unwrap();
+    }
+    let dir = std.display().to_string();
+    let (ok, text) = stitchwort_in(
+        &scratch,
+        &[
+            "--std-dir",
+            &dir,
+            "check",
+            "--std",
+            "--no-cache",
+            "core/Equality.sw",
+        ],
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+    assert!(ok, "{text}");
+    assert!(text.contains("[L-BOOL-COMPARE] Warning:"), "{text}");
+    assert!(!text.contains("checked 0 standard library"), "{text}");
+    let warning = text.find("[L-BOOL-COMPARE]").unwrap();
+    let summary = text
+        .find("checked 1 core file")
+        .unwrap_or_else(|| panic!("no core summary:\n{text}"));
+    assert!(warning < summary, "{text}");
+}
+
 /// A recursive library definition whose result is a `Delay` is tied with
 /// `Effect.pfix`; written before the core declares `pfix`, it used to be
 /// dropped without an error and only failed at a use, as "isn't finished"

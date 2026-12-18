@@ -23,8 +23,8 @@ pub struct Options {
     pub library_tests: bool,
     /// Whether the library's own files are linted as a program's are, and
     /// their lints kept with the library's warnings (`stitchwort lint
-    /// --std`). Off, library files are pinned at the lints they had
-    /// (`warning_pins.tsv`) and programs never see their lints.
+    /// --std`, `check --std`). Off, library files are pinned at the lints
+    /// they had (`warning_pins.tsv`) and programs never see their lints.
     pub library_lints: bool,
     /// Resource limits for checking each declaration.
     pub limits: Limits,
@@ -188,9 +188,8 @@ impl Options {
             uniform_operators,
             glue,
             build,
-            // Only with `lint --std`, which uses no check cache: a file it
-            // answers for has no lints to give.
-            library_lints: _,
+            // The core's entry keeps the lints it gave under `library_lints`.
+            library_lints,
             // Not usable with the library test target (`cache_usable`).
             library_tests: _,
             // Where entries are kept, and a test's way of making replays fail.
@@ -239,7 +238,8 @@ impl Options {
                 wrong_run_body: _,
         } = self;
         format!(
-            "succ {} limits {} {} {} {} rewrite {:?} instances {:?} uniform {} glue {} build {}",
+            "succ {} limits {} {} {} {} rewrite {:?} instances {:?} uniform {} glue {} build {} \
+             library_lints {}",
             numbers_as_succ,
             limits.work,
             limits.stack,
@@ -250,6 +250,7 @@ impl Options {
             uniform_operators,
             glue,
             build,
+            library_lints,
         )
     }
 }
