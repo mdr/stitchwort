@@ -64873,7 +64873,7 @@
     {
       "id": 7229,
       "title": "def_call (SW-6505): docs/core.md's 'A call is one application' bullet should name the cap of eight (DEF_CALL_MAX); def_call's doc should name the native-arity checks it relies on (native.rs:463, float.rs:685); a crates/core it test for the 8/9-argument boundary and an erased parameter's non-quick argument (Fable review N1, N2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64881,7 +64881,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 18 Dec 17:12, DeepSeek, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
