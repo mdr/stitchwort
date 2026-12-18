@@ -721,6 +721,21 @@ fn std_loaded_by(program: &str) -> Vec<String> {
     })
 }
 
+/// SW-7194: `List/Zip.sw` writes dot calls on list literals, `a ++ b`,
+/// list-pattern tails and library call results, whose receivers the loader's
+/// pre-pass reads as `List`s (or `Vec`s); read as unknown they would link
+/// every namespace's `all`, `count`, `take` and `drop`, `Text`'s among them.
+/// A `Float` program has no use for `Text/Text.sw` or `List/Membership.sw`.
+#[test]
+fn importing_float_loads_neither_text_nor_membership() {
+    let loaded = std_loaded_by(
+        "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
+    );
+    for file in ["Text/Text.sw", "List/Membership.sw"] {
+        assert!(!loaded.iter().any(|f| f == file), "{file} in {loaded:?}");
+    }
+}
+
 #[test]
 fn small_programs_load_only_the_library_files_they_can_use() {
     // SW-234: `Mod.add`, `Mod.size`, `Mod.value` and the rest are reached

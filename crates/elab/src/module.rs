@@ -2487,6 +2487,9 @@ impl Elaborator {
             Receiver::Call(name, applied) => {
                 return self.call_result_head(name, applied, index, items);
             }
+            // A library type: the library pre-pass reads it
+            // (`Elaborator::receiver_namespace`).
+            Receiver::List => return None,
         };
         let crate::scope::Resolved::Found {
             global: Global::Unchecked(j),
@@ -4867,6 +4870,8 @@ pub(crate) enum Receiver<'a> {
     /// for a definition of this module, its type is its written result
     /// type ([`Elaborator::call_result_head`]).
     Call(&'a ast::Name, usize),
+    /// A list literal, `[x, ..acc]`: inferred, it is a `List`.
+    List,
 }
 
 /// Which argument of a constructor pattern.
@@ -5286,6 +5291,12 @@ fn receiver_within<'a>(bound: &Bound<'a>, e: &'a Expr, room: usize) -> Option<Re
             explicit,
         )),
         Expr::Ann(_, ty, _) if explicit == 0 => written_head(bound, ty).map(Receiver::Type),
+        // Inferred with no expected type, a list literal is a `List`.
+        Expr::List(..) if explicit == 0 => Some(Receiver::List),
+        // `a ++ b` has the type of `a`, which `b` is then checked against.
+        Expr::Binary(BinOp::Append, a, _, _) if explicit == 0 => {
+            receiver_within(bound, a, room.checked_sub(1)?)
+        }
         _ => None,
     }
 }

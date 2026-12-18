@@ -45,6 +45,10 @@ const TOLERANCE_PERCENT: u64 = 10;
 // Map 68.1M, Float 33.9M); drift from std growth since, not traced to commits. SW-2004's file split
 // briefly made Float 38.2M (List/Zip.sw's dot calls with an unknown receiver linked to Text.sw's
 // methods, which no longer closed a cycle); SW-7192 wrote those calls as `List.f xs`, 33.9M.
+// Float re-recorded 18 Dec 2026 (SW-7194): the pre-pass reads the receivers of list literals,
+// `a ++ b` and library call results, so a library file's dot call on one no longer links every
+// namespace's method of that name (Text's, Membership's): 30.8M. Map rose 0.14% (66.92M -> 67.02M),
+// within the tolerance and not re-recorded: Text/Slice.sw's `[..].slice` now links List/Slice.sw.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
@@ -74,7 +78,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        33917150,
+        30761638,
     ),
 ];
 
