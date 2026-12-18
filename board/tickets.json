@@ -8289,7 +8289,7 @@
     {
       "id": 2119,
       "title": "[DeepSeek] Panicked-search memory: include the other open files, the config and the cache in its key (R6); close the small race (R7)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -8300,9 +8300,9 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/SW-2116-lsp-recovery-round-3.md (lane 3). Only ever causes a null answer that an edit cures. After SW-2118. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: panicked searches are keyed (Url, version, kind) only (crates/lsp/src/lib.rs:1064-1068).\n\nTriage (D3799, 2026-11-29): Memory key too narrow; only causes a null answer an edit cures. Size S. Evidence: crates/lsp/src/lib.rs:1064-1068 panicked searches keyed (Url, version, kind) only\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
+      "body": "From docs/reviews/SW-2116-lsp-recovery-round-3.md (lane 3). Only ever causes a null answer that an edit cures. After SW-2118. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: panicked searches are keyed (Url, version, kind) only (crates/lsp/src/lib.rs:1064-1068).\n\nTriage (D3799, 2026-11-29): Memory key too narrow; only causes a null answer an edit cures. Size S. Evidence: crates/lsp/src/lib.rs:1064-1068 panicked searches keyed (Url, version, kind) only\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground\n\nStarted 18 Dec 12:55, DeepSeek, est. 25 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
