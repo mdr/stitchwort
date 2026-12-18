@@ -65052,7 +65052,7 @@
     {
       "id": 7239,
       "title": "[Sonnet] Build D4106: Map's and Set's own map, filter, folds, any/all, count, sumBy take effectful callbacks with List's promises, per docs/proposals/map-set-effectful-callbacks.md (two stages); guide + syntax.md; std pins",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65060,7 +65060,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From D4106 (Matt, 18 Dec 18:30). Design SW-7208. Queued after SW-5229.",
+      "body": "From D4106 (Matt, 18 Dec 18:30). Design SW-7208. Queued after SW-5229.\n\nStarted 18 Dec 19:10, Sonnet, est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65102,7 +65102,7 @@
     {
       "id": 7242,
       "title": "[Sonnet] Lane B (SW-7238 §6): rerun November's Std.Parse scratch variants (measured -63% expressions, -89% scan, never landed) on today's main, and add the plain twin programs (docs/reviews/SW-7238-probes) to bench/compare",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65110,10 +65110,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "SW-7241 already measured the findAll variant on today's main (-87% scan) and wrote scan-plain.sw; lane B's library half is now SW-7248; lane B = rerun expressions' first-character dispatch only if useful, and add the twins to bench/compare.\n\nStarted 18 Dec 19:06, Sonnet, est. 30 min; scope: add the plain and mechanical twins to bench/compare (SW-7241 measured the library variants already).",
+      "body": "SW-7241 already measured the findAll variant on today's main (-87% scan) and wrote scan-plain.sw; lane B's library half is now SW-7248; lane B = rerun expressions' first-character dispatch only if useful, and add the twins to bench/compare.\n\nStarted 18 Dec 19:06, Sonnet, est. 30 min; scope: add the plain and mechanical twins to bench/compare (SW-7241 measured the library variants already).\n\nModel result: Sonnet, worked, ~3 min (est. 30). bench/compare: expressions-plain, expressions-mechanical, scan-plain, scan-mechanical (same input/repeat/scale, expected.txt identical, checked with --check --runners native); compare.py twin_lines() table: backend gap (plain/Lean), abstraction tax (X/plain), handlers' share (X/mechanical), left over (mechanical/plain); README Twins section. Not timed here (no hyperfine).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "55dc9b9c79"
+      ]
     },
     {
       "id": 7243,
