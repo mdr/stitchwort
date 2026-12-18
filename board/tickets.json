@@ -10266,7 +10266,7 @@
     {
       "id": 2419,
       "title": "Audit native and rt tests that use x + total rest as their deep recursion (n1 SHAPES/l178, n2b l458/561/645/686, n3 l213, machine l1051): since SW-2405 these run as loops; keep each test's intent (products or Nat.max where depth matters); and bench/native/micro_call.sw (1 + down n) no longer measures non-tail calls: use 2 * down n",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -10275,9 +10275,9 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-2405. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: bench/native/bench.sh:22 still builds micro_call.sw; no commit names this ticket.\n\nTriage (D3799, 2026-11-29): Audit deep recursion tests. Size S. Evidence: unverified",
+      "body": "From SW-2405. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: bench/native/bench.sh:22 still builds micro_call.sw; no commit names this ticket.\n\nTriage (D3799, 2026-11-29): Audit deep recursion tests. Size S. Evidence: unverified\n\nStarted 18 Dec 00:35, DeepSeek, est. 30 min.",
       "created": "2026-11-08",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
