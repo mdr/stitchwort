@@ -64801,7 +64801,7 @@
     {
       "id": 7225,
       "title": "Count the held-lambda fallback and its kin (fallback_holding_lambdas, propagate_failed, after_arguments_failed, propagate's by_variables retry) as sites in retries.rs, split by where the held error was (whole call, first lemma, inside a lambda), then an Overmind corpus sweep: does the ordinary retry ever rescue a call whose held check failed inside a lambda? (retry-cost.md §5, evidence for its Q1); also a test that holding never rejects what the ordinary order accepts",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64809,10 +64809,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 16:02, Sonnet, est. 40 min (counting sites + test; the corpus sweep goes to Overmind).",
+      "body": "Started 18 Dec 16:02, Sonnet, est. 40 min (counting sites + test; the corpus sweep goes to Overmind).\n\nModel result: Sonnet, worked, ~15 min (est. 40). retries.rs sites held_whole/held_first/held_lambda (fallback_holding_lambdas, by where the held error was; rescues counted), propagate_failed, after_arguments, by_variables; shown by STITCHWORT_RETRY_METRICS=1. Tests elaboration held_lambdas::{a_chain_the_held_order_accepts_has_no_held_retry, a_slip_inside_a_held_lambda_is_not_rescued_by_the_ordinary_order}. No program found where the ordinary retry rescues a held failure (~6 readsThen shapes, AoC day 6, reads-* examples): evidence for retry-cost.md Q1. Corpus sweep asked of Overmind (aoc, rogue, tools/fmt). Counts nest (a site's fires aren't exclusive).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "93296580e3"
+      ]
     },
     {
       "id": 7226,
