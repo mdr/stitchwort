@@ -7296,6 +7296,7 @@ impl Elaborator {
                 format!("this needs the prelude's `{}`", b.name()),
             )
             .with_kind(Kind::UnknownName)
+            .with_needs_prelude()
         })
     }
 

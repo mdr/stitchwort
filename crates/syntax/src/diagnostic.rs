@@ -202,6 +202,9 @@ pub struct Detail {
     /// The same for a literal in the declaration's header
     /// (`numbers::explain_header_default`).
     pub header_literal_default_note: bool,
+    /// Set on "this needs the prelude's `X`": a built-in used before the
+    /// prelude has bound it, so the loader can say which file is misordered.
+    pub needs_prelude: bool,
 }
 
 /// [`Detail::missing_words`].
@@ -439,6 +442,19 @@ impl Diagnostic {
     /// `unknown name \`name\`` ([`Detail::unknown_name`]).
     pub fn with_unknown_name(mut self, name: impl Into<String>) -> Self {
         self.detail_mut().unknown_name = Some(name.into());
+        self
+    }
+
+    /// Whether this is the error for a built-in the prelude hasn't bound yet
+    /// ([`Detail::needs_prelude`]).
+    pub fn is_needs_prelude(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.needs_prelude)
+    }
+
+    /// Marks this as the error for a built-in the prelude hasn't bound yet
+    /// ([`Detail::needs_prelude`]).
+    pub fn with_needs_prelude(mut self) -> Self {
+        self.detail_mut().needs_prelude = true;
         self
     }
 

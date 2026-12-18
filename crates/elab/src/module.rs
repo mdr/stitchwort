@@ -3410,7 +3410,7 @@ impl Elaborator {
     /// doesn't say which declaration is in the wrong file. Names it, and
     /// says what to do.
     fn name_misplaced_core_item(&self, item: &Item, d: Diagnostic) -> Diagnostic {
-        if !self.unit.loading_prelude || !d.message.starts_with("this needs the prelude's `") {
+        if !self.unit.loading_prelude || !d.is_needs_prelude() {
             return d;
         }
         let Some(name) = declared_names(item.decl).0 else {

@@ -14326,6 +14326,7 @@ pub fn builtin_def(cx: &Ctx, b: Builtin) -> Result<stitchwort_core::DefId> {
 /// code isn't elaborated until every built-in is bound.
 fn missing_builtin(cx: &Ctx, b: Builtin) -> Diagnostic {
     Diagnostic::unknown_name(format!("this needs the prelude's `{}`", b.name()))
+        .with_needs_prelude()
         .with_label(cx.span, "here")
 }
 
