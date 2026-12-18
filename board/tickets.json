@@ -18835,7 +18835,7 @@
     {
       "id": 3791,
       "title": "[DeepSeek] std: named Float.leTrans / Float.leLtTrans outside Ord (SW-3790 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -18843,10 +18843,13 @@
         "impact:low"
       ],
       "epic": "floats",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Float.min and Float.max (JS Math.min/max semantics) landed in SW-3843, commit d4c603517 (Float.sw:753-757); only the named transitivity lemmas remain (Float.sw has ieeeLeTrans etc. for the IEEE comparisons, none named leTrans).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Float.sw has ieeeLeTrans; no Float.leTrans/leLtTrans\n\nStarted 18 Dec 08:11, DeepSeek, est. 20 min. Precheck: still no Float.leTrans/leLtTrans.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Float.min and Float.max (JS Math.min/max semantics) landed in SW-3843, commit d4c603517 (Float.sw:753-757); only the named transitivity lemmas remain (Float.sw has ieeeLeTrans etc. for the IEEE comparisons, none named leTrans).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Float.sw has ieeeLeTrans; no Float.leTrans/leLtTrans\n\nStarted 18 Dec 08:11, DeepSeek, est. 20 min. Precheck: still no Float.leTrans/leLtTrans.\n\nModel result: DeepSeek, needed fixes (named ltTrans/leLtTrans/ltLeTrans against std's less convention; renamed in a --continue), ~20 min (est. 20). Float.leTrans, lessTrans, leLessTrans, lessLeTrans in Float.sw, each from Ord's general lemma.",
       "created": "2026-11-17",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "af28c75a71",
+        "3b2b53a1bf"
+      ]
     },
     {
       "id": 3792,
