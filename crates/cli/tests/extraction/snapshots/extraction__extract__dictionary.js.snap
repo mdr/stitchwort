@@ -1004,6 +1004,16 @@ const $Std$dList$dfoldLeft$e = (v4, v5, v6) => {
   }
 };
 const $Std$dText$disEmpty = (t) => ({ tag: t === "" ? "True" : "False" });
+const $Std$dText$dtake = (t, n) => {
+  if (n >= BigInt(t.length)) return t;
+  const count = Number(n);
+  let i = 0;
+  for (let k = 0; k < count && i < t.length; k++) {
+    const unit = t.charCodeAt(i);
+    i += unit >= 0xd800 && unit <= 0xdbff ? 2 : 1;
+  }
+  return t.slice(0, i);
+};
 const $Std$dMap$dTree$dsize = (v2) => {
   switch (v2.tag) {
     case "Tip": {
@@ -1634,16 +1644,6 @@ const $Std$dMap$dRaw$dmerge = (v4, v5, v6, v7, v8, v9) => $Std$dMap$dRaw$dfromSo
 const $Std$dMap$dRaw$disSmall = (v2, v4, v5) => $Std$dNat$dleq($Std$dNat$dmul($Std$dMap$dRaw$dsize(v2, v4), 8n), $Std$dMap$dRaw$dsize(v2, v5));
 const $Std$dMap$dRaw$dunionWith = (v2, v3, v4, v5) => ($Std$dMap$dRaw$disSmall(v2, v4, v5).tag === "True" ? $Std$dMap$dRaw$dfoldLeft(v2, ((v7) => ((v8) => ((v9) => $Std$dMap$dTree$dinsertWith(v2, v3, v8, v9, v7)))), v5, v4) : ($Std$dMap$dRaw$disSmall(v2, v5, v4).tag === "True" ? $Std$dMap$dRaw$dfoldLeft(v2, ((v8) => ((v9) => ((v10) => $Std$dMap$dTree$dinsertWith(v2, ((v11) => ((v12) => (v3)(v12)(v11))), v9, v10, v8)))), v4, v5) : $Std$dMap$dRaw$dmerge(v2, ((v8) => ((v9) => ((v10) => ({ tag: "Some", value: (v3)(v9)(v10) })))), ((v8) => ((v9) => ({ tag: "Some", value: v9 }))), ((v8) => ((v9) => ({ tag: "Some", value: v9 }))), v4, v5)));
 const $Std$dMap$dRaw$dunion = (v2, v3, v4) => $Std$dMap$dRaw$dunionWith(v2, ((v5) => ((v6) => v5)), v3, v4);
-const $Std$dText$dtake = (t, n) => {
-  if (n >= BigInt(t.length)) return t;
-  const count = Number(n);
-  let i = 0;
-  for (let k = 0; k < count && i < t.length; k++) {
-    const unit = t.charCodeAt(i);
-    i += unit >= 0xd800 && unit <= 0xdbff ? 2 : 1;
-  }
-  return t.slice(0, i);
-};
 const $Std$dMap$draw = (v2, v3) => {
   const v4 = v3;
   return v4;
