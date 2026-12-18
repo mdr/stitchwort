@@ -1,0 +1,1397 @@
+use super::*;
+
+impl<'e> Ctx<'e> {
+    pub fn error(
+        &self,
+        code: &'static str,
+        message: impl Into<String>,
+        label: impl Into<String>,
+    ) -> Diagnostic {
+        Diagnostic::error(code, message).with_label(self.span, label)
+    }
+
+    /// A new metavariable, applied to every variable in scope (except those a
+    /// case branch has replaced by a constructor), so its solution may depend
+    /// on them.
+    pub fn fresh_meta(&self) -> Term {
+        let mut term = Term::Meta(self.metas().new_meta(self.span));
+        for (level, value) in self.env.iter().enumerate() {
+            if matches!(value, Value::Neutral(Head::Var(l, _, _), s) if *l == level && s.is_empty())
+            {
+                term = Term::app(term, Term::Var(self.level() - 1 - level));
+            }
+        }
+        term
+    }
+
+    /// [`Ctx::fresh_meta`], of type `ty`, recorded for unification
+    /// ([`stitchwort_core::globals::Meta::ty`]).
+    pub fn fresh_meta_of(&self, ty: &Value) -> Term {
+        let term = self.fresh_meta();
+        let (head, args) = term.spine();
+        if let Term::Meta(m) = head {
+            self.metas().set_meta_type(*m, ty.clone(), args.len());
+            let scope = args.iter().filter_map(|a| match a.strip_loc() {
+                Term::Var(ix) => Some(self.level() - 1 - ix),
+                _ => None,
+            });
+            self.metas().set_meta_scope(*m, scope.collect());
+        }
+        term
+    }
+
+    /// [`Ctx::show`], except that the expected type of the declaration's body
+    /// is shown as it was written when it is a comparison: `3 < n` rather
+    /// than `4 ≤ n`, what `<` computes to (SW-3100).
+    pub(super) fn show_expected(&self, expected: &Value) -> String {
+        if let Some(written) = self.written_form(expected) {
+            return self.show(&written);
+        }
+        if let Some((_, goal)) = &self.goal
+            && written_comparison(&self.g(), goal)
+            && let Some(goal) = self.goal_as_written(expected)
+        {
+            return self.show_term(&goal);
+        }
+        self.show(expected)
+    }
+
+    /// [`Ctx::show_expected`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    pub(super) fn show_expected_full_bool(&self, expected: &Value) -> String {
+        if let Some(written) = self.written_form(expected) {
+            return self.show_full_bool(&written);
+        }
+        if let Some((_, goal)) = &self.goal
+            && written_comparison(&self.g(), goal)
+            && let Some(goal) = self.goal_as_written(expected)
+        {
+            return self.show_term_full_bool(&goal);
+        }
+        self.show_full_bool(expected)
+    }
+
+    /// The expected type as the user wrote it (`Grid`), when `expected` is
+    /// what the type being checked against computes to (`List (List Nat)`):
+    /// the two print alike. Error path only.
+    pub(super) fn written_form(&self, expected: &Value) -> Option<Value> {
+        let written = self.e.decl.written_expected.borrow().clone()?;
+        (self.show_unfolded(&written) == self.show(expected)).then_some(written)
+    }
+
+    /// The declaration's statement as written, when `expected` is the type
+    /// of its whole body, folded or not: `Parse.Reads p spec`, where checking
+    /// may have unfolded it to the `∀` it stands for. Error path only, so
+    /// the comparison runs aside, on a budget of its own: without the
+    /// conversion shortcuts, two equal values with huge normal forms are
+    /// compared node by node, and that must not run out the declaration's
+    /// budget and turn the mismatch into E-RESOURCE (SW-3660).
+    pub(super) fn goal_as_written(&self, expected: &Value) -> Option<Rc<Term>> {
+        if let Some(term) = self.arm_goal_as_written(expected) {
+            return Some(Rc::new(term));
+        }
+        let (level, goal) = self.goal.as_ref()?;
+        let g = self.g();
+        let same = *level == self.level()
+            && g.machine.budget.aside(crate::assume::side_limits(), || {
+                self.eval(goal).is_ok_and(|v| {
+                    stitchwort_core::value::conv(&g, *level, &v, expected).unwrap_or(false)
+                })
+            });
+        same.then(|| goal.clone())
+    }
+
+    /// [`Ctx::goal_as_written`] inside a `match` arm: the statement's own
+    /// term is read at the arm's variables (`f` is `0` or `Succ g` there, and
+    /// `g` is a variable the statement never had), so it is evaluated in the
+    /// context as it was where the statement was written, which the arm's
+    /// context extends, and read back at the arm's level with calls kept
+    /// (SW-7160). `None` where the context is the statement's own (no
+    /// variable bound since, none of its variables given a value), or where
+    /// `expected` isn't that goal.
+    pub(crate) fn arm_goal_as_written(&self, expected: &Value) -> Option<Term> {
+        let (level, goal) = self.goal.as_ref()?;
+        let prefix = self.env.get(..*level)?;
+        let refined = prefix.iter().enumerate().any(|(l, v)| {
+            !matches!(v, Value::Neutral(stitchwort_core::value::Head::Var(m, ..), sp)
+                if *m == l && sp.is_empty())
+        });
+        if *level == self.level() && !refined {
+            return None;
+        }
+        let g = self.g();
+        let value = eval(&g, prefix, goal).ok()?;
+        let same = g.machine.budget.aside(crate::assume::side_limits(), || {
+            stitchwort_core::value::conv(&g, self.level(), &value, expected).unwrap_or(false)
+        });
+        if !same {
+            return None;
+        }
+        stitchwort_core::value::quote_as_written_shown(&g, self.level(), &value).ok()
+    }
+
+    /// Whether the declaration body being checked is a proof (its type is a
+    /// proposition) or a value, when the head of its written type shows it.
+    /// Error path only, so nothing is evaluated: a large or opaque type must
+    /// not be forced just to word a note.
+    pub(crate) fn body_wants_proof(&self) -> Option<bool> {
+        let (_, goal) = self.goal.as_ref()?;
+        let g = self.g();
+        let mut head: &Term = goal;
+        loop {
+            match head {
+                Term::Loc(_, inner) | Term::Ann(inner, _) => head = inner,
+                Term::Pi(_, _, _, cod, _) => head = cod,
+                Term::App(function, _, _) => head = function,
+                _ => break,
+            }
+        }
+        match head {
+            Term::Eq(..) => Some(true),
+            Term::Data(d, _) => match g.data(*d).sort() {
+                Sort::Prop => Some(true),
+                Sort::Type(0) => Some(false),
+                Sort::Type(_) => None,
+            },
+            // A predicate such as `x ≠ y`, or a name for a type of data.
+            Term::Def(id) => {
+                let mut result = g.def(*id).ty().strip_loc();
+                while let Term::Pi(_, _, _, cod, _) = result {
+                    result = cod.strip_loc();
+                }
+                match result {
+                    Term::Sort(Sort::Prop) => Some(true),
+                    Term::Sort(Sort::Type(0)) => Some(false),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn show_term(&self, term: &Term) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs_term(term) {
+            Some(shown) => pretty::term_for_message_in(&g, self.e, &names, &shown),
+            None => pretty::term_for_message_in(&g, self.e, &names, term),
+        }
+    }
+
+    /// [`Ctx::show_term`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    pub(super) fn show_term_full_bool(&self, term: &Term) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs_term(term) {
+            Some(shown) => pretty::term_for_message_full_bool_in(&g, self.e, &names, &shown),
+            None => pretty::term_for_message_full_bool_in(&g, self.e, &names, term),
+        }
+    }
+
+    /// For a mismatch of an unknown type constructor applied to an argument
+    /// (`_f _a`) with a type (`Pair Nat Bool`), where obligations ask an
+    /// interface of the constructor (`Functor _f`): why the instances didn't
+    /// say what it is (`unify::by_instance`). The type has no instance of
+    /// one of them, or two of them leave different arguments open.
+    pub(super) fn former_note(&self, expected: &Value, found: &Value) -> Option<String> {
+        let g = self.g();
+        let Ok(Value::Neutral(Head::Meta(m), spine)) = force(&g, expected.clone()) else {
+            return None;
+        };
+        let Ok(Value::Data(d, _)) = force(&g, found.clone()) else {
+            return None;
+        };
+        if spine.is_empty() {
+            return None;
+        }
+        // Those set aside too: a comparison resumed while the obligations
+        // are retried fails with them out of the list.
+        let mut asked =
+            crate::interfaces::former_obligations(&g, &self.e.attempt.obligations.borrow(), m)
+                .ok()?;
+        for found in
+            crate::interfaces::former_obligations(&g, &self.e.attempt.set_aside.borrow(), m).ok()?
+        {
+            if !asked.contains(&found) {
+                asked.push(found);
+            }
+        }
+        let instances = &self.e.tables.instances;
+        let data = g.data(d);
+        let type_name = data.name().rsplit('.').next().unwrap_or(data.name());
+        let mut open = Vec::new();
+        for (interface, _) in &asked {
+            let shown = g.data(*interface).name();
+            let shown = shown.rsplit('.').next().unwrap_or(shown).to_string();
+            match crate::interfaces::open_argument(&g, instances, *interface, d).ok()? {
+                Some(k) => open.push((shown, k)),
+                None if shown == "Monad" => {
+                    return Some(self.monad_callback_note(type_name));
+                }
+                None => {
+                    return Some(format!(
+                        "`{type_name}` has no `{shown}` instance, which is what would say which \
+                         of its arguments the type constructor leaves open"
+                    ));
+                }
+            }
+        }
+        let (first, k) = open.first()?;
+        let param = self.metas().metas.borrow().get(m)?.param.clone()?;
+        let (second, j) = open.iter().find(|(_, j)| j != k)?;
+        let params: Vec<String> = data
+            .params()
+            .iter()
+            .chain(data.indices())
+            .map(|(x, _)| x.to_string())
+            .collect();
+        let name = |k: usize| {
+            params
+                .get(k)
+                .cloned()
+                .unwrap_or_else(|| format!("{}", k + 1))
+        };
+        Some(format!(
+            "`{type_name}`'s `{first}` instance leaves its argument `{}` open and its `{second}` \
+             instance leaves `{}`, so `{param}` isn't worked out from a `{type_name}`: \
+             either could be meant",
+            name(*k),
+            name(*j)
+        ))
+    }
+
+    /// The note for a value of the plain type `type_name` where a `Monad`'s
+    /// applied type `f b` is wanted, as when a callback to `traverse` or
+    /// `flatMap` returns no container. It leaves the callee to the notes on
+    /// the unknown `f` (its origin), which not every call records, so it is
+    /// worded for either.
+    pub(super) fn monad_callback_note(&self, type_name: &str) -> String {
+        format!(
+            "this has to be a value inside a monad (such as `Option {type_name}`), but it is a \
+             plain `{type_name}`. If this is a callback to `traverse` or `flatMap` that needs \
+             no monad, `map` changes each element; an effect such as `{{Fail}}` goes in the \
+             callback's own row, not in a monad"
+        )
+    }
+
+    pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
+        self.mismatch_of(None, expected, found)
+    }
+
+    /// [`Ctx::mismatch`], with the term being compared where the caller has
+    /// it: a note names the fact a term was taken as a `Bool` equation
+    /// (`Eq.flipped same`), which the types alone don't.
+    pub(crate) fn mismatch_of(
+        &self,
+        term: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
+        // Only here are unknowns told apart by subscripts: two sides are
+        // compared, and `unknown_notes` shortens the labels again.
+        let store = &self.metas();
+        let before = store.label_subscripts.replace(true);
+        let d = self.mismatch_worded(term, expected, found);
+        store.label_subscripts.set(before);
+        d
+    }
+
+    /// Whether `value` is a `Bool` fact `e = True` at the top level: `Some(true)`
+    /// when it is shown as the bare test `e`, `Some(false)` when as the
+    /// explicit equation `e = True`, and `None` otherwise (SW-7179).
+    pub(super) fn bool_true_fact_bare_test(&self, value: &Value) -> Option<bool> {
+        let g = self.g();
+        let Value::Eq(_, _, rhs) = force(&g, value.clone()).ok()? else {
+            return None;
+        };
+        let Value::Ctor(d, c, _) = force(&g, (*rhs).clone()).ok()? else {
+            return None;
+        };
+        if g.env.registry().ctor(Builtin::True) != Some((d, c)) {
+            return None;
+        }
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::bool_true_fact_bare_test_in(&g, self.e, &names, &shown),
+            None => pretty::bool_true_fact_bare_test_in(&g, self.e, &names, value),
+        }
+    }
+
+    pub(super) fn mismatch_worded(
+        &self,
+        term: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
+        let mut expected_shown = self.show_expected(expected);
+        let mut found_shown = self.show(found);
+        // `e = True` and its short form `e` are the same proposition, but a
+        // mismatch compares them: when both sides are `Bool` facts `e = True`
+        // and exactly one is written as the bare test `e` while the other is
+        // an explicit equation, show both in full (SW-7179).
+        let expected_full = self.show_expected_full_bool(expected);
+        let found_full = self.show_full_bool(found);
+        let kinds = (
+            self.bool_true_fact_bare_test(expected),
+            self.bool_true_fact_bare_test(found),
+        );
+        let full_bool = matches!(kinds, (Some(a), Some(b)) if a != b)
+            && (expected_full != expected_shown) != (found_full != found_shown);
+        if full_bool {
+            expected_shown = expected_full;
+            found_shown = found_full;
+        }
+        if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
+            force(&self.g(), expected.clone()),
+            force(&self.g(), found.clone()),
+        ) {
+            let note = if (e == Sort::Prop) != (f == Sort::Prop) {
+                "`Prop` and `Type` are separate universes: a proposition isn't a type of data, \
+                 and a type of data isn't a proposition"
+            } else {
+                "`Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent"
+            };
+            return self
+                .error(
+                    "E-UNIVERSE",
+                    "universe mismatch",
+                    format!("expected something of type `{expected_shown}`, but this has type `{found_shown}`"),
+                )
+                .with_note(note);
+        }
+        // Two types that print the same may differ only in something the
+        // compiler fills in (an implicit argument, a proof): show those.
+        let (expected_shown, found_shown, hidden) = if expected_shown == found_shown {
+            let (e, f) = if full_bool {
+                (
+                    self.show_hidden_full_bool(expected),
+                    self.show_hidden_full_bool(found),
+                )
+            } else {
+                (self.show_hidden(expected), self.show_hidden(found))
+            };
+            if e != f && self.differ_only_in_hidden(expected, found) {
+                (e, f, true)
+            } else {
+                (expected_shown, found_shown, false)
+            }
+        } else {
+            (expected_shown, found_shown, false)
+        };
+        // A long type is shown as declared, and the two sides one above the
+        // other with the parts they agree on left out.
+        let long = |shown: &str| shown.chars().count() > LONG_MISMATCH;
+        // Read back from its value, calls kept: the term itself may hold
+        // what elaborating the statement made (`(x => x < h) (n * s)` for
+        // `n * s < h`).
+        let written = if !hidden && long(&expected_shown) {
+            self.goal_as_written(expected).and_then(|goal| {
+                let value = self.eval(&goal).ok()?;
+                stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), &value)
+                    .ok()
+                    .map(Rc::new)
+            })
+        } else {
+            None
+        };
+        let expected_shown = match &written {
+            Some(goal) if full_bool => self.show_term_full_bool(goal),
+            Some(goal) => self.show_term(goal),
+            None => expected_shown,
+        };
+        let rows = (!hidden && (long(&expected_shown) || long(&found_shown)))
+            .then(|| self.mismatch_rows(written.as_deref(), expected, found, full_bool))
+            .flatten();
+        let difference = rows
+            .is_some()
+            .then(|| self.folded_difference(written.as_deref(), expected, found))
+            .flatten()
+            // An unknown not worked out is no mistake to name: it would
+            // have been solved had the rest agreed.
+            .filter(|found| {
+                [&found.left, &found.right]
+                    .iter()
+                    .all(|part| part.chars().count() <= HEADLINE_PART && !part.starts_with('_'))
+            });
+        let d = match &rows {
+            Some(rows) => {
+                let headline = match &difference {
+                    Some(found) => {
+                        format!("`{}` here, but `{}` is expected", found.right, found.left)
+                    }
+                    None => "type mismatch".into(),
+                };
+                self.error(
+                    "E-TYPE-MISMATCH",
+                    headline,
+                    "this has the `found` type below",
+                )
+                .with_note(rows.clone())
+            }
+            None => self.error(
+                "E-TYPE-MISMATCH",
+                "type mismatch",
+                format!("expected `{expected_shown}`, but this has type `{found_shown}`"),
+            ),
+        };
+        let d = self.unknown_notes(d, &[&expected_shown, &found_shown], &[expected, found]);
+        let d = match self.former_note(expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
+        let d = crate::numbers::explain_header_default(self, d, expected, found);
+        // The expected type shown as written: say what it computes to.
+        let d = match self.written_form(expected) {
+            Some(written) => {
+                let unfolded = self.show_unfolded(&written);
+                let note = format!("`{expected_shown}` is `{unfolded}`");
+                // A call shown in notation (`k < n`) is a relation, not a
+                // name to explain (see `alias_notes`).
+                let named = match &written {
+                    Value::Call(id, ..) => {
+                        let g = self.g();
+                        g.def(*id)
+                            .path()
+                            .rsplit('.')
+                            .next()
+                            .is_some_and(|last| expected_shown.contains(last))
+                    }
+                    _ => true,
+                };
+                if named && expected_shown != unfolded && !d.notes.contains(&note) {
+                    d.with_note(note)
+                } else {
+                    d
+                }
+            }
+            None => d,
+        };
+        let d = if hidden {
+            d.with_note(
+                "the two types differ only in arguments the compiler fills in, shown here in \
+                 `[brackets]` (an implicit or instance argument; proofs are never compared)",
+            )
+        } else {
+            // The printed sides may hide where they differ: the same text,
+            // or parts shown as `…`.
+            let unclear = expected_shown == found_shown
+                || expected_shown.contains('…')
+                || found_shown.contains('…');
+            // Not when the rows already show both differing parts whole.
+            let shown_in_rows = |found: &pretty::Difference| {
+                rows.as_deref()
+                    .and_then(|rows| rows.strip_prefix(ROWS.0)?.split_once(ROWS.1))
+                    .is_some_and(|(e, f)| e.contains(&found.left) && f.contains(&found.right))
+            };
+            let note = (unclear && difference.is_none())
+                .then(|| self.first_difference(expected, found))
+                .flatten()
+                .filter(|found| !shown_in_rows(found))
+                .map(difference_note);
+            let d = match note {
+                Some(note) => d.with_note(note),
+                None => d,
+            };
+            if expected_shown == found_shown {
+                self.with_alike_updates_note(d, &[expected, found])
+            } else {
+                d
+            }
+        };
+        let d = match crate::data_auto::auto_mismatch_note(self, expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
+        let d = if bool_function_found_prop(&expected_shown, &found_shown) {
+            d.with_note(format!(
+                "a comparison such as `<` in a function written without its type is a `Prop`, \
+                 since nothing asked for a `Bool`: annotate it, `let f: {expected_shown} := …`, \
+                 or write the function where a `Bool` function is expected"
+            ))
+        } else {
+            d
+        };
+        let d = if !bool_function_found_prop(&expected_shown, &found_shown)
+            && bool_found_prop(&expected_shown, &found_shown)
+        {
+            d.with_note(
+                "a comparison such as `<` in a lambda written without its result type is a \
+                 `Prop`, since nothing asked for a `Bool`: annotate it, `n => (9 < n: Bool)`",
+            )
+        } else {
+            d
+        };
+        let d = if ne_read_as_prop_here(self, expected, found, &expected_shown, &found_shown) {
+            d.with_note(NE_AS_PROP_NOTE)
+        } else {
+            d
+        };
+        let d = match crate::reading::read_note(self, expected, found) {
+            Ok(Some(note)) => d.with_note(note),
+            _ => d,
+        };
+        let d = match crate::reading::under_head_note(self, expected, found) {
+            Ok(Some(note)) => d.with_note(note),
+            _ => d,
+        };
+        let d = match crate::reading::bool_equation_note(self, term, expected, found) {
+            Ok(Some(note)) => d.with_note(note),
+            _ => d,
+        };
+        // What an alias stands for helps against an expected type shown
+        // unfolded, not against the statement as written.
+        let mut notes = Vec::new();
+        if written.is_none() {
+            self.alias_notes(expected, found, ALIAS_NOTE_DEPTH, &mut notes);
+        }
+        let d = notes.into_iter().fold(d, |d, note| d.with_note(note));
+        let d = self.with_opaque_notes(d, &[expected, found]);
+        let d = self.with_text_fallback_label(d, expected, found);
+        // The declaration's own statement is the user's text already.
+        // Not where the sides differ only in what is hidden: the written
+        // form hides it as well.
+        let d = if rows.is_none() && !hidden {
+            // In an arm the statement's text is not the arm's goal.
+            let own_goal = self.arm_goal_as_written(expected).is_none()
+                && self.goal_as_written(expected).is_some();
+            let d = if own_goal {
+                d
+            } else {
+                self.with_equation_as_written_note(d, expected, &expected_shown, full_bool)
+            };
+            self.with_equation_as_written_note(d, found, &found_shown, full_bool)
+        } else {
+            d
+        };
+        self.unrefined_hint(d, expected, found)
+    }
+
+    /// An equation is shown with both sides computed (`kn 1 = 1` as
+    /// `1 = 1`): say what it was, when that differs. Only an equation
+    /// itself, whose sides are what a reader would try to match.
+    pub(super) fn with_equation_as_written_note(
+        &self,
+        d: Diagnostic,
+        side: &Value,
+        shown: &str,
+        full_bool: bool,
+    ) -> Diagnostic {
+        if !matches!(force(&self.g(), side.clone()), Ok(Value::Eq(..))) {
+            return d;
+        }
+        let written = if full_bool {
+            self.show_as_written_full_bool(side)
+        } else {
+            self.show_as_written(side)
+        };
+        let note = format!("`{written}` as written");
+        // Not when a note already quotes it (the false statement's).
+        let quoted = format!("`{written}`");
+        if written == shown || written.contains('…') || d.notes.iter().any(|n| n.contains(&quoted))
+        {
+            return d;
+        }
+        d.with_note(note)
+    }
+
+    /// Where `expected` and `found` first differ as written, calls kept
+    /// folded: in the forms shown, or else after unfolding each side to its
+    /// outermost layer (`Parse.Reads p s` and `Parse.ReadsIn inv q s` both
+    /// to a `∀`). Unlike [`Ctx::first_difference`], this never shows what
+    /// a call computes to, which for a parser or a handler is its runtime
+    /// form. Error path only.
+    pub(super) fn folded_difference(
+        &self,
+        written: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+    ) -> Option<pretty::Difference> {
+        let g = self.g();
+        let level = self.level();
+        let quote = |v: &Value| stitchwort_core::value::quote_shown(&g, level, v).ok();
+        let names = self.shown_names(false);
+        let differ = |x: &Term, y: &Term| {
+            pretty::first_difference_in(&g, self.e, &names, x, y)
+                .filter(|d| d.left != d.right && d.left != "…" && d.right != "…")
+        };
+        let shown = || {
+            let e = match written {
+                Some(t) => t.clone(),
+                None => quote(expected)?,
+            };
+            differ(&e, &quote(found)?)
+        };
+        let forced = || {
+            let e = force(&g, expected.clone()).ok()?;
+            let f = force(&g, found.clone()).ok()?;
+            differ(&quote(&e)?, &quote(&f)?)
+        };
+        shown().or_else(forced)
+    }
+
+    /// The `expected:` and `found:` rows of a long mismatch, with the parts
+    /// the two agree on as `…`; the expected side as `written` when there
+    /// is that form. `None` if a side can't be read back.
+    pub(super) fn mismatch_rows(
+        &self,
+        written: Option<&Term>,
+        expected: &Value,
+        found: &Value,
+        full_bool: bool,
+    ) -> Option<String> {
+        let g = self.g();
+        let quote = |v| stitchwort_core::value::quote_shown(&g, self.level(), v).ok();
+        let e = match written {
+            Some(t) => t.clone(),
+            None => quote(expected)?,
+        };
+        let (e, f) = pretty::elide_agreeing(&e, &quote(found)?);
+        let show = |t: &Term| {
+            if full_bool {
+                self.show_term_full_bool(t)
+            } else {
+                self.show_term(t)
+            }
+        };
+        Some(format!("{}{}{}{}", ROWS.0, show(&e), ROWS.1, show(&f)))
+    }
+
+    /// Points at the text pattern that made a value of a not yet known type
+    /// a `Text` (SW-3295), if the declaration has one: when the error is at
+    /// a use of a variable the pattern fixed, whichever side is the `Text`
+    /// (SW-3315); otherwise only when `Text` is expected, since a found
+    /// `Text` is as likely a string literal unrelated to the pattern, and
+    /// the solved unknown can't be told from any other `Text` (SW-3312).
+    pub(super) fn with_text_fallback_label(
+        &self,
+        d: Diagnostic,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
+        let Some(&first) = self.e.decl.text_fallbacks.borrow().first() else {
+            return d;
+        };
+        let at_use = self
+            .e
+            .decl
+            .text_fixed_uses
+            .borrow()
+            .iter()
+            .find(|(used, _)| *used == self.span)
+            .map(|&(_, pattern)| pattern);
+        let g = self.g();
+        let is_text = |v: &Value| {
+            matches!(force(&g, v.clone()), Ok(Value::Data(t, _))
+                if g.env.registry().data(Builtin::Text) == Some(t))
+        };
+        let at = match at_use {
+            Some(pattern) if is_text(expected) != is_text(found) => pattern,
+            _ if is_text(expected) && !is_text(found) => first,
+            _ => return d,
+        };
+        d.with_label(at, TEXT_FALLBACK_LABEL)
+    }
+
+    /// [`Self::with_text_fallback_label`] for an error made at `at`, a use
+    /// of a variable, without a mismatch of two types to look at.
+    pub(crate) fn with_text_fixed_use_label(&self, d: Diagnostic, at: Span) -> Diagnostic {
+        let uses = self.e.decl.text_fixed_uses.borrow();
+        match uses.iter().find(|(used, _)| *used == at) {
+            Some(&(_, pattern)) => d.with_label(pattern, TEXT_FALLBACK_LABEL),
+            None => d,
+        }
+    }
+
+    /// Whether `expected` and `found` differ somewhere that no solution of
+    /// an unknown could mend. Solves nothing: what the comparison solved is
+    /// taken back.
+    pub(super) fn differ_beyond_unknowns(&self, expected: &Value, found: &Value) -> bool {
+        let mark = self.e.attempt.mark();
+        let clash = crate::unify::unify_what_agrees(&self.u(), self.level(), expected, found);
+        self.e.attempt.restore(mark);
+        clash.is_ok_and(|c| c.any)
+    }
+
+    /// Whether `expected` and `found` are built from different type formers
+    /// (`Int` and a function type, say), so that no solution of an unknown
+    /// inside either would make them agree. A head that is computed, stuck
+    /// or an unknown itself settles nothing.
+    pub(super) fn heads_clash(&self, expected: &Value, found: &Value) -> bool {
+        let g = self.g();
+        let tag = |v: &Value| -> Option<String> {
+            match force(&g, v.clone()).ok()? {
+                Value::Sort(_) => Some("sort".into()),
+                Value::Pi(..) => Some("pi".into()),
+                Value::Data(id, _) => Some(format!("data{id:?}")),
+                Value::Eq(..) => Some("eq".into()),
+                _ => None,
+            }
+        };
+        matches!((tag(expected), tag(found)), (Some(a), Some(b)) if a != b)
+    }
+
+    /// A note for each unknown printed as `_name` in `shown` whose origin is
+    /// recorded ([`stitchwort_core::globals::Meta::origin`]): what it stands
+    /// for, so that the message doesn't leave `_name` unexplained.
+    pub(super) fn unknown_notes(
+        &self,
+        mut d: Diagnostic,
+        shown: &[&str],
+        values: &[&Value],
+    ) -> Diagnostic {
+        let mut seen = Vec::new();
+        let mut present: Vec<(usize, String)> = Vec::new();
+        let mut clashes = None;
+        let mut heads = None;
+        let mut plain: Vec<(String, String)> = Vec::new();
+        let mut noted: Vec<(usize, String, String)> = Vec::new();
+        for value in values {
+            let Ok(term) = crate::interfaces::scanned(self, value) else {
+                continue;
+            };
+            let Ok(term) = self.e.zonk_keeping(&term, self.level(), &|_| true) else {
+                continue;
+            };
+            for (t, _) in term.subterms() {
+                let Term::Meta(m) = t else { continue };
+                let Some(name) =
+                    stitchwort_core::Shown::unknown(self.e, *m, &self.shown_names(false))
+                else {
+                    continue;
+                };
+                if self.metas().meta_param_label(*m).is_none() {
+                    continue;
+                }
+                let instance = self.metas().meta_instance(*m).is_some();
+                let printed = shown.iter().any(|s| {
+                    s.match_indices(&name).any(|(i, _)| {
+                        !s[i + name.len()..]
+                            .starts_with(|c: char| c.is_alphanumeric() || c == '_' || c == '\'')
+                            && !s[i + name.len()..].starts_with(|c| ('₀'..='₉').contains(&c))
+                    })
+                });
+                if !printed || seen.contains(m) || self.g().meta_solution(*m).is_some() {
+                    continue;
+                }
+                seen.push(*m);
+                if !instance {
+                    present.push((*m, name.clone()));
+                }
+                if let Some(origin) = self.metas().meta_origin(*m) {
+                    // Where the types are built from different type formers,
+                    // no solution of the unknown would mend the mismatch, so
+                    // saying it is not worked out only distracts from it.
+                    // The name would then stand unexplained, so it is
+                    // printed as the bare `_`.
+                    if *heads.get_or_insert_with(|| {
+                        values.len() == 2 && self.heads_clash(values[0], values[1])
+                    }) {
+                        present.retain(|(o, _)| o != m);
+                        plain.push((name.clone(), "_".to_string()));
+                        continue;
+                    }
+                    // Where they clash elsewhere, giving it isn't the fix,
+                    // so the advice is left out.
+                    let origin: &str = &origin;
+                    let origin = match origin.split_once("; give it with") {
+                        Some((what, _))
+                            if *clashes.get_or_insert_with(|| {
+                                values.len() == 2
+                                    && self.differ_beyond_unknowns(values[0], values[1])
+                            }) =>
+                        {
+                            what
+                        }
+                        _ => origin,
+                    };
+                    d = d.with_note(format!("`{name}` is {origin}"));
+                    noted.push((*m, name.clone(), origin.to_string()));
+                }
+            }
+        }
+        // Two unknowns with the same origin (the `a` of two `List`s) have
+        // the same note, so a label says where each was made.
+        for (m, name, origin) in &noted {
+            let twins = noted.iter().filter(|(_, _, o)| o == origin).count();
+            let span = self.metas().metas.borrow()[*m].span;
+            if twins > 1 && span != self.span {
+                d = d.with_label(span, format!("`{name}` is made here"));
+            }
+        }
+        // Subscripts only tell apart the unknowns that are in this message.
+        let mut relabels = plain;
+        for (i, (m, label)) in present.iter().enumerate() {
+            let param = self.metas().metas.borrow()[*m].param.clone();
+            let earlier = present[..i]
+                .iter()
+                .filter(|(o, _)| self.metas().metas.borrow()[*o].param == param)
+                .count();
+            let compact = unknown_label(param.as_deref().unwrap_or(""), earlier);
+            if compact != *label {
+                relabels.push((label.clone(), compact));
+            }
+        }
+        if !relabels.is_empty() {
+            d.message = relabel_unknowns(&d.message, &relabels);
+            for l in &mut d.labels {
+                l.message = relabel_unknowns(&l.message, &relabels);
+            }
+            for n in &mut d.notes {
+                *n = relabel_unknowns(n, &relabels);
+            }
+        }
+        d
+    }
+
+    /// SW-832: a side that is a definition kept folded in the message (an
+    /// alias, `Q` for `Quot Bool AllTrue`) hides the difference when its
+    /// unfolding has the same head as the other side, which is not itself a
+    /// kept call: the two then differ in arguments that only the unfolded
+    /// form shows. So say what the alias is. When the heads differ
+    /// (`expected Nat, but this has type MyList`), the alias isn't what the
+    /// mismatch is about. When both sides are kept calls of the same
+    /// definition, their arguments are in the message. No note then.
+    ///
+    /// SW-845: the same inside the types, where they differ (`List Q`
+    /// against `List Other`: both aliases are named, since neither name says
+    /// what's different), and for a proposition named by a definition (`Same
+    /// x y` against `y = x`). A call shown in notation isn't named: `b ≤ c`
+    /// and `b < c` are relations in their own notation, and their unfoldings
+    /// would only add noise.
+    pub(super) fn alias_notes(
+        &self,
+        expected: &Value,
+        found: &Value,
+        depth: usize,
+        notes: &mut Vec<String>,
+    ) {
+        let g = self.g();
+        let (Ok(fe), Ok(ff)) = (force(&g, expected.clone()), force(&g, found.clone())) else {
+            return;
+        };
+        if depth == 0 || !same_type_head(&fe, &ff) {
+            return;
+        }
+        let mut name = |alias: &Value, unfolded: &Value| {
+            let shown = self.show(alias);
+            // A call shown in notation (`n < 3`, whose definition's name
+            // isn't in the text) is a relation, not a name to explain.
+            if let Value::Call(id, ..) = alias
+                && let Some(last) = g.def(*id).path().rsplit('.').next()
+                && !shown.contains(last)
+            {
+                return;
+            }
+            let full = self.show_unfolded(unfolded);
+            let note = format!("`{shown}` is `{full}`");
+            if shown != full && !notes.contains(&note) {
+                notes.push(note);
+            }
+        };
+        match (expected, found) {
+            (Value::Call(a, ..), Value::Call(b, ..)) => {
+                if a != b {
+                    name(expected, &fe);
+                    name(found, &ff);
+                }
+            }
+            (Value::Call(..), _) => name(expected, &fe),
+            (_, Value::Call(..)) => name(found, &ff),
+            _ => {
+                let pairs: Vec<(&Value, &Value)> = match (&fe, &ff) {
+                    (Value::Data(_, xs), Value::Data(_, ys)) => xs.iter().zip(ys).collect(),
+                    (Value::Pi(_, _, x, _, _), Value::Pi(_, _, y, _, _)) => vec![(&**x, &**y)],
+                    _ => Vec::new(),
+                };
+                for (x, y) in pairs {
+                    // An alias only where the two differ: the same type
+                    // written two ways says nothing. (Unfolded only for an
+                    // alias, since showing a type unfolded can be costly.)
+                    let alias = matches!(x, Value::Call(..)) || matches!(y, Value::Call(..));
+                    if !alias || self.show_unfolded(x) != self.show_unfolded(y) {
+                        self.alias_notes(x, y, depth - 1, notes);
+                    }
+                }
+            }
+        }
+    }
+
+    /// D230: inside a generalised `match`, a mismatch whose types still
+    /// contain the scrutinee comes from a term written out in the branch,
+    /// which the `match` didn't refine (only the goal and the variables in
+    /// scope are). Only looked for here, when the error is being reported.
+    pub(crate) fn unrefined_hint(
+        &self,
+        d: Diagnostic,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
+        if self.scrutinees.is_empty() {
+            return d;
+        }
+        let g = self.g();
+        let level = self.level();
+        let proof = crate::rewrite::is_proof_type(self, found).unwrap_or(false);
+        let (Ok(expected), Ok(found)) = (
+            quote_unfolded(&g, level, expected),
+            quote_unfolded(&g, level, found),
+        ) else {
+            return d;
+        };
+        for (base, needle, span, var, equation) in self.scrutinees.iter().rev() {
+            let Ok(needle) = needle.shift(&g, level - base, 0) else {
+                continue;
+            };
+            let contains = |t: &Term| crate::matching::occurs(&needle, t);
+            // A proof is rewritten along the `match`'s equation, if it has
+            // one, where the two differ only in scrutinee against value
+            // (`along_match_equation`): so name it.
+            let name_it = (proof && equation.is_none()).then_some(
+                "name the `match`'s equation, `match h: … with`: a proof whose type has the \
+                 scrutinee where this branch has its value, or the other way round, is then \
+                 rewritten along it where the rewritten type still checks (otherwise `rewrite \
+                 h at …` says why not). Or bind the lemma with `let` before the `match`, so it \
+                 is refined like the hypotheses",
+            );
+            // What's expected is `found` refined by the `match`: a hypothesis
+            // or `let`-bound lemma from before it, given the match's own
+            // equation or another term about the unrefined scrutinee.
+            if contains(&found)
+                && let Some(value) = self.refined_value(*var)
+                && self.refines_to(&needle, *var, &found, &expected)
+            {
+                let mut d = d
+                    .with_label(
+                        *span,
+                        format!(
+                            "this `match` replaced its scrutinee with `{value}` in this branch"
+                        ),
+                    )
+                    .with_note(format!(
+                        "what's expected was refined by the `match`: it has `{value}` where this \
+                         has the scrutinee. The goal, the hypotheses and the `let`-bound lemmas \
+                         from before the `match` are refined; the `match`'s own equation and \
+                         terms written in the branch aren't"
+                    ));
+                if let Term::Eq(_, l, r) = expected.strip_loc()
+                    && crate::matching::same(l, r)
+                    && let Ok(side) = self.eval(l)
+                {
+                    // What's expected may be written as a decided
+                    // proposition (`0 < 1`), whose sides aren't what it
+                    // says: so say what it computes to.
+                    let side = self.show(&side);
+                    d = d.with_note(format!(
+                        "what's expected computes to `{side} = {side}`, so `byComputing` proves it"
+                    ));
+                } else if let Some(note) = name_it {
+                    d = d.with_note(note);
+                }
+                return d;
+            }
+            // The other way round: this was refined (a hypothesis), and
+            // what's expected wasn't (a lemma's premise written in the
+            // branch).
+            if contains(&expected)
+                && let Some(value) = self.refined_value(*var)
+                && self.refines_to(&needle, *var, &expected, &found)
+            {
+                let mut d = d
+                    .with_label(
+                        *span,
+                        format!(
+                            "this `match` replaced its scrutinee with `{value}` in this branch"
+                        ),
+                    )
+                    .with_note(format!(
+                        "this was refined by the `match`: it has `{value}` where what's expected \
+                         has the scrutinee. The goal and the hypotheses are refined; what's \
+                         expected comes from terms written in the branch (a lemma's premise, or \
+                         an explicit argument), which aren't. Write `_` for such an argument, so \
+                         it is inferred from this"
+                    ));
+                if let Some(note) = name_it {
+                    d = d.with_note(note);
+                }
+                return d;
+            }
+            if contains(&expected) || contains(&found) {
+                return d
+                    .with_label(*span, "the `match`'s scrutinee, still in this type")
+                    .with_generic_note(
+                        "a term written out inside a branch (an explicit argument, or a type you \
+                     wrote) isn't refined by the `match`: only the goal and the variables in scope \
+                     are, so it still has the scrutinee in it. Write `_` for such an argument, so \
+                     it is inferred from the hypothesis (docs/syntax.md, \"Proving things about a \
+                     definition with an inner `match`\")",
+                    );
+            }
+        }
+        d
+    }
+
+    /// In a branch of a generalised `match`, what the variable at `var`
+    /// (standing for a scrutinee) is, shown: the branch's constructor or
+    /// number. `None` where it is still a variable (a catch-all arm).
+    pub(crate) fn refined_value(&self, var: usize) -> Option<String> {
+        let value = self.env.get(var)?;
+        if matches!(value, Value::Neutral(..)) {
+            return None;
+        }
+        Some(self.show(value))
+    }
+}
+
+/// Runs `f`, whose errors are only tested: its caller reads an error's code
+/// and message, if anything, and throws the rest away. The errors made
+/// meanwhile leave out their labels' read-backs and their notes, and the
+/// searches those make ([`crate::state::Decl::only_tested`]).
+pub(crate) fn only_tested<'e, T>(cx: &mut Ctx<'e>, f: impl FnOnce(&mut Ctx<'e>) -> T) -> T {
+    let depth = &cx.e.decl.only_tested;
+    depth.set(depth.get() + 1);
+    let out = f(cx);
+    let depth = &cx.e.decl.only_tested;
+    depth.set(depth.get() - 1);
+    out
+}
+
+impl crate::Elaborator {
+    /// Whether the errors made now are only tested ([`only_tested`]): a
+    /// note, and the search it makes, is left out.
+    pub(crate) fn only_tested(&self) -> bool {
+        self.decl.only_tested.get() > 0
+    }
+}
+
+/// The `E-REFL` error for sides `a` and `b` that aren't equal (kept out of
+/// `check`, whose stack frame is on every recursion).
+#[inline(never)]
+pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
+    let (shown_a, shown_b) = (cx.show(a), cx.show(b));
+    let sides = [NoteSide::new(a), NoteSide::new(b)];
+    // What the sides compute to: their normal forms, calls unfolded.
+    let (normal_a, normal_b) = if cx.g().machine.glue.get() {
+        (cx.show_unfolded(a), cx.show_unfolded(b))
+    } else {
+        (shown_a.clone(), shown_b.clone())
+    };
+    let computed = |sa: &str, sb: &str| match (sa != normal_a, sb != normal_b) {
+        (true, true) => Some(format!(
+            "computing both sides gives `{normal_a}` and `{normal_b}`"
+        )),
+        (true, false) => Some(format!("computing the left side gives `{normal_a}`")),
+        (false, true) => Some(format!("computing the right side gives `{normal_b}`")),
+        (false, false) => None,
+    };
+    let written = written_sides(cx, a, b);
+    let (side_a, side_b) = written.unwrap_or_else(|| (shown_a.clone(), shown_b.clone()));
+    let label = format!("`{side_a}` and `{side_b}` aren't equal");
+    let computed = computed(&side_a, &side_b);
+    // Both sides print the same, and differ only in what the compiler fills
+    // in (`Int.modNat x 3 [ok := p]` with two different proofs `p`).
+    let (label, hidden) = if shown_a == shown_b || side_a == side_b {
+        let (ha, hb) = (cx.show_hidden(a), cx.show_hidden(b));
+        if ha != hb && cx.differ_only_in_hidden_in(&sides[0], &sides[1]) {
+            (format!("`{ha}` and `{hb}` aren't equal"), true)
+        } else {
+            (label, false)
+        }
+    } else {
+        (label, false)
+    };
+    let alike = !hidden && (shown_a == shown_b || normal_a == normal_b || side_a == side_b);
+    // Whether a printed pair may hide where the sides differ: the same text,
+    // or parts shown as `…`.
+    let unclear = |x: &str, y: &str| x == y || x.contains('…') || y.contains('…');
+    let difference = !hidden
+        && (unclear(&side_a, &side_b) || computed.is_some() && unclear(&normal_a, &normal_b));
+    let mut error = cx.error("E-REFL", "`byComputing` can't prove this", label);
+    if hidden {
+        error = error.with_note(
+            "the two sides differ only in arguments the compiler fills in, shown here in \
+             `[brackets]` (an implicit or instance argument; proofs are never compared)",
+        );
+    } else if let Some(computed) = computed {
+        error = error.with_note(computed);
+    }
+    if difference && let Some(note) = cx.first_difference_note(a, b) {
+        error = error.with_note(note);
+    }
+    // Both sides still print the same, as written or computed.
+    if alike {
+        error = cx.with_alike_updates_note_in(error, &sides);
+    }
+    if let Some(note) = stuck_side_note(cx, a, b) {
+        error = error.with_note(note);
+        if let Some(note) = match_not_inside_note(cx, &sides) {
+            error = error.with_note(note);
+        }
+    }
+    let error = error.with_generic_note(
+        "`byComputing` proves `a = b` only when both sides compute to the same value",
+    );
+    // A comparison on variables against `True`: it can't compute, but
+    // `arithmetic` proves it from the order's laws (`m ≤ m`).
+    let comparison = |text: &str| {
+        text.chars().any(char::is_alphabetic)
+            && [" <= ", " < ", " >= ", " > "]
+                .iter()
+                .any(|op| text.contains(op))
+    };
+    let is_truth = |text: &str| text == "True" || text == "False";
+    let error = if (comparison(&side_a) && is_truth(&side_b))
+        || (comparison(&side_b) && is_truth(&side_a))
+    {
+        error.with_note(
+            "a comparison between variables doesn't compute; `arithmetic` proves it when it \
+             follows from the order's laws",
+        )
+    } else {
+        error
+    };
+    let error = match match_equation_note(cx, &sides[0], &sides[1]) {
+        Some(note) => error.with_note(note),
+        None => match match_equation_in_side_note(cx, &sides) {
+            Some(note) => error.with_note(note),
+            None => error,
+        },
+    };
+    let error = cx.with_unused_equation_notes_in(error, &sides);
+    // A side stuck on a lifted `match`: its branches' equations.
+    let read: Vec<&Term> = sides.iter().filter_map(|s| cx.normal_of(s)).collect();
+    let error = match crate::equation_notes::branch_note(cx.e, &read) {
+        Some(note) => error.with_note(note),
+        None => error,
+    };
+    cx.with_opaque_notes_in(error, &sides)
+}
+
+/// The expected and found sides of a type mismatch `d` made by
+/// [`Ctx::mismatch`], as printed: from its label, or from its `expected:`
+/// and `found:` rows when the sides were long.
+pub(crate) fn mismatch_sides(d: &Diagnostic) -> Option<(&str, &str)> {
+    let inline = d
+        .labels
+        .first()
+        .and_then(|l| l.message.strip_prefix("expected `"))
+        .and_then(|rest| rest.split_once("`, but this has type `"));
+    inline.or_else(|| {
+        d.notes
+            .iter()
+            .find_map(|n| n.strip_prefix(ROWS.0)?.split_once(ROWS.1))
+    })
+}
+
+/// [`Ctx::first_difference_note`]'s words for `found`.
+pub(super) fn difference_note(found: pretty::Difference) -> String {
+    let within = found
+        .within
+        .map(|call| format!(", in `{call}`"))
+        .unwrap_or_default();
+    format!(
+        "they first differ at `{}` against `{}`{within}",
+        found.left, found.right
+    )
+}
+
+/// How [`Ctx::mismatch_rows`] begins each row.
+pub(super) const ROWS: (&str, &str) = ("expected: ", "\n   found: ");
+
+/// How a message prints an unknown for parameter `param`, the `earlier`-th
+/// of that name in it: `_n`, `_n₂`, `_n₃`.
+pub(crate) fn unknown_label(param: &str, earlier: usize) -> String {
+    if earlier == 0 {
+        return format!("_{param}");
+    }
+    let digits: String = (earlier + 1)
+        .to_string()
+        .chars()
+        .filter_map(|c| c.to_digit(10).and_then(|d| char::from_u32('₀' as u32 + d)))
+        .collect();
+    format!("_{param}{digits}")
+}
+
+/// `text` with each unknown's label `from` replaced by its `to`, all at
+/// once, matching whole labels only.
+pub(crate) fn relabel_unknowns(text: &str, relabels: &[(String, String)]) -> String {
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'' || ('₀'..='₉').contains(&c);
+    let mut out = String::new();
+    let mut rest = text;
+    let mut prev: Option<char> = None;
+    while let Some(c) = rest.chars().next() {
+        let hit = relabels.iter().find(|(from, _)| {
+            rest.starts_with(from.as_str())
+                && !prev.is_some_and(word)
+                && !rest[from.len()..].chars().next().is_some_and(word)
+        });
+        if let Some((from, to)) = hit {
+            out.push_str(to);
+            prev = to.chars().last();
+            rest = &rest[from.len()..];
+        } else {
+            out.push(c);
+            prev = Some(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+/// `value` read back unfolded, for a small term the elaborator made itself
+/// (an instance's field, a declared type, a literal) or a read-back that
+/// has its own fallback (`.ok()?`, a cheap-limits side budget, a recovery):
+/// the elaborator's one raw `value::quote`, with
+/// [`quote_unfolded`], so that clippy finds any new direct call (SW-4336).
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn quote_internal(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<Term, ResourceError> {
+    quote(g, level, value)
+}
+
+/// `value` read back unfolded where the unfolded form is what the caller
+/// needs and the value may be a user's hypothesis or goal, so it can run out
+/// of resources (E-RESOURCE size): an occurrence or mention test, a
+/// comparison with another unfolded term, a scan for unsolved unknowns.
+/// Where the result need only be convertible, use [`quote_or_written`].
+#[allow(clippy::disallowed_methods)]
+pub(crate) fn quote_unfolded(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<Term, ResourceError> {
+    quote(g, level, value)
+}
+
+/// The most evaluation steps a read-back of a normal form that has a cheaper
+/// fallback may take ([`within_read_steps`]). Node caps alone don't bound
+/// such a read: a call whose value is small can take any number of steps to
+/// compute, as AoC 2026 day 5's graph search does under a lemma's type
+/// (221.6 M steps, SW-6122) or a hypothesis (over 2,000 M, SW-6127).
+pub(crate) const READ_STEPS: u64 = 2_000_000;
+
+/// `read` with at most [`READ_STEPS`] steps of its own: `None` where it
+/// takes more, for the caller to fall back to a read that computes nothing
+/// (calls as written). A note of where an earlier operation ran out is
+/// kept.
+pub(crate) fn within_read_steps<T, E>(
+    g: &Ev,
+    read: impl FnOnce() -> std::result::Result<T, E>,
+) -> std::result::Result<Option<T>, E> {
+    let budget = &g.machine.budget;
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    let mut steps = READ_STEPS;
+    let read = budget.limited(&mut steps, read)?;
+    if read.is_none() {
+        budget.set_ran_out_in(ran_out_in);
+    }
+    Ok(read)
+}
+
+/// `value` read back unfolded, or as written if that is too large or takes
+/// more than [`READ_STEPS`] steps to compute (then with `true`): a
+/// convertible term, since a call as written computes to the same value.
+/// Anything else that fails, running out of the operation's own work
+/// included, is passed on, and a value too large to write either way keeps
+/// the first error and its note of what was too large.
+pub(crate) fn quote_or_written(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<(Term, bool), ResourceError> {
+    match within_read_steps(g, || quote_or_written_by_size(g, level, value))? {
+        Some(read) => Ok(read),
+        None => Ok((
+            stitchwort_core::value::quote_as_written(g, level, value)?,
+            true,
+        )),
+    }
+}
+
+/// [`quote_or_written`] with no step cap of its own.
+pub(super) fn quote_or_written_by_size(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<(Term, bool), ResourceError> {
+    let budget = &g.machine.budget;
+    // A read-back that runs over notes where (`ran_out_in`) it ran out; one
+    // that finishes, as written or not, leaves the note as it was.
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    match quote_unfolded(g, level, value) {
+        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => {
+            let noted = budget.take_too_large();
+            let noted_in = budget.take_ran_out_in();
+            match stitchwort_core::value::quote_as_written(g, level, value) {
+                Ok(t) => {
+                    budget.set_too_large(noted);
+                    budget.set_ran_out_in(ran_out_in);
+                    Ok((t, true))
+                }
+                Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
+                    budget.set_too_large(noted);
+                    budget.set_ran_out_in(noted_in);
+                    Err(e)
+                }
+                Err(e) => Err(e),
+            }
+        }
+        read => read.map(|t| (t, false)),
+    }
+}
+
+/// The most nodes [`quote_folded`] writes out before writing calls as
+/// written instead: the read-back size limit's default, which also bounds a
+/// read-back outside any operation (printing an open goal), where no limit
+/// applies.
+pub(super) const FOLDED_NODES: u64 = 2_000_000;
+
+/// `value::quote_folded`, or, where a call that steps at once computes a
+/// value too large to write out (`grow 30 (Leaf x)` in a hypothesis that
+/// is only along for the ride) or takes more than [`READ_STEPS`] steps to,
+/// every call written as the call (`value::quote_as_written`): a
+/// convertible term, so a `rewrite`, a `match` or an open goal that merely
+/// carries such a hypothesis doesn't run out, or fill the memory (SW-4091).
+/// The node cap alone doesn't bound the memory: what the read forces stays
+/// kept in the value's calls, about 1 KB per node of `(count 2^128).length`
+/// unfolded `Succ` by `Succ` (2.3 GB for one `rewrite`, SW-7013). Only a
+/// value too large that way too is an error, the first one. The
+/// elaborator's only: the kernel reads back as it always has.
+pub(crate) fn quote_folded(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<Term, ResourceError> {
+    use stitchwort_core::value::{quote_as_written, quote_folded_at_most};
+    let budget = &g.machine.budget;
+    // What a later report names as being unfolded, kept as it was if the
+    // fallback succeeds.
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    let read = within_read_steps(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
+    let error = match read.map(Option::flatten) {
+        Ok(Some(term)) => return Ok(term),
+        Ok(None) => None,
+        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => Some(e),
+        Err(e) => return Err(e),
+    };
+    let noted = budget.take_too_large();
+    let noted_in = budget.take_ran_out_in();
+    match quote_as_written(g, level, value) {
+        Ok(term) => {
+            budget.set_ran_out_in(ran_out_in);
+            Ok(term)
+        }
+        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => {
+            budget.set_too_large(noted);
+            budget.set_ran_out_in(noted_in);
+            Err(error.unwrap_or(e))
+        }
+        Err(e) => Err(e),
+    }
+}
