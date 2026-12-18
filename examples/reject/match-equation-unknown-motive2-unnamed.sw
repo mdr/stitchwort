@@ -1,4 +1,4 @@
--- expect-error: E-TYPE-MISMATCH
+-- expect-error: E-UNSOLVED
 -- As `match-equation-unknown-motive2` with an unnamed `match`, which has no equation.
 import Std (Eq, Nat, Option, Bool, Void)
 

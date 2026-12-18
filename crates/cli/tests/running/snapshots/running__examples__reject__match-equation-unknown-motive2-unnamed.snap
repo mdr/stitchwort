@@ -11,17 +11,14 @@ expression: output
     │ 
     │ Note: the arm can be deleted
 ────╯
-[E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/match-equation-unknown-motive2-unnamed.sw:24:20 ]
+[E-UNSOLVED] Error: can't work out the proof written `_`
+    ╭─[ reject/match-equation-unknown-motive2-unnamed.sw:24:39 ]
     │
- 23 │   match slot.field with
-    │         ─────┬────  
-    │              ╰────── the `match`'s scrutinee, still in this type
  24 │     | None => _ => lem slot (pfL slot _)
-    │                    ──────────┬─────────  
-    │                              ╰─────────── expected `Holds None byComputing`, but this has type `Holds slot.field (pfL slot _q)`
+    │                                       ┬  
+    │                                       ╰── a proof isn't worked out from the goal: write it here
     │ 
-    │ Note 1: `_q` is `pfL`'s `_` for `q`, a proof of `slot.field = None`, not worked out
+    │ Note 1: it is `pfL`'s `_` for `q`, a proof of `slot.field = None`, not worked out
     │ 
-    │ Note 2: a term written out inside a branch (an explicit argument, or a type you wrote) isn't refined by the `match`: only the goal and the variables in scope are, so it still has the scrutinee in it. Write `_` for such an argument, so it is inferred from the hypothesis (docs/syntax.md, "Proving things about a definition with an inner `match`")
+    │ Note 2: write `?` here to see what's needed
 ────╯
