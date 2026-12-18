@@ -870,3 +870,6 @@ theorem Nat.mulAddInjective ∀ (x1 y1 x2 y2 w: Nat)
 test "Nat.divMonoLeft" := 7 / 2 ≤ 9 / 2 ∧ 7 / 0 ≤ 9 / 0
 test "Nat.mulAddDivSmall" := (3 * 10 + 4) / 10 == 3
 test "Nat.mulAddDivMatch" := (3 * 10 + 4 == 34) == (34 % 10 == 4 && 3 == 34 / 10)
+
+--| `<=` is total: if `m <= n` is false, then `n <= m`.
+theorem Nat.leqTotal ∀ (m n: Nat) (h: Nat.leq m n = False): Nat.leq n m = True := Nat.lessLe n m h.read

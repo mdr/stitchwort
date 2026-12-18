@@ -5,6 +5,11 @@
 -- which suits proofs. They agree, so the lemmas below are stated
 -- for `List.count` (the program's) and proved through `List.occurrences`.
 -- Also here: counting and `List.scanLeft` over `++`, and permutations.
+-- From List/SortLemmas.sw: `List.occurrencesConsTrue`, at the end. Counting a
+-- test apart from one value (`List.occurrencesSplit`, which needs `algebra`)
+-- and counting over the members of a list (`List.countLeMem`, which needs
+-- `∈` and so List/Membership.sw) are in List/PermMembers.sw: a program that
+-- counts shouldn't load them.
 
 --| Rearranging sums, for the counting lemmas below.
 theorem Nat.addRotate ∀ (a b c: Nat): (a + b) + c = b + (a + c) :=
@@ -290,3 +295,9 @@ theorem List.countWithIff ∀ [p: a → Prop] (decide: a → Bool)
                 | Inr (Both no number) => (later answer).forward number,
               backward = same => Inr (Both fails ((later answer).backward (arithmetic)))
             }
+
+--| Counting with a test the first element passes.
+theorem List.occurrencesConsTrue ∀ (xs: List a) (p: a → Bool) (x: a)
+    (px: p x = True):
+    List.occurrences [x, ..xs] p = Succ (List.occurrences xs p) :=
+  rewrite List.occurrencesCons xs x p, px
