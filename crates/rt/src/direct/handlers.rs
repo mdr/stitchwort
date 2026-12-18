@@ -40,8 +40,10 @@
 //! | `bind(c₁, k)`, `k` anything else | the same, with the residual fold of `apply k(x)` from `s₁` |
 //! | `f(as…)`, `f` a function | `f[handled](as…, s)`, its twin (made on demand) |
 //! | `apply (λ…)(as…)` | the lambda's body, inlined |
+//! | `let x = e; c`, `e` a closure literal or a computation, read once | `T(c, s)`, reading `e` where `x` is run or applied |
 //! | `let`, `match`, `if`, `switch` | the same, `T` in the body or arms |
-//! | anything else (`apply g(…)` of an unknown function, a variable, a nested handler) | the residual fold |
+//! | `handle c with inner`, `inner` transparent (§2.8: every clause forwards its operation unchanged, or never resumes and catches one that is Abort here) | `match T(c, s) { Done(v, s₁) => T(inner's return clause on v, s₁); Raised(o, s₁) => T(inner's clause for o, s₁), or the same `Raised` if it forwards o }` |
+//! | anything else (`apply g(…)` of an unknown function, a variable, another handler) | the residual fold |
 //!
 //! When `T(c₁, s)` is a chain of `let`s ending in a `Done` or a `Raised`
 //! (every operation whose clause has one resumption, every early return),
@@ -58,11 +60,15 @@
 //! twin runs. A twin is entered only where the fold would have run the
 //! computation, from the state at that point.
 //!
+//! A transparent inner handler is read from its fold's
+//! [`crate::effect::Forwards`] table, which the runtime already trusts to
+//! skip those clauses; it is transparent only for a convention whose row
+//! has the one ability, the inner handler's.
+//!
 //! **Not yet** (stage 1's second lane): closures' direct entries
 //! (`%applyDirect`, §2.6), so a parser that is a function value runs by the
-//! residual fold; handlers nested inside (`optionalFrom`, §2.8); twins of
-//! row-generic functions with the row put in first (§2.7); a second run of
-//! the optimiser over the twins.
+//! residual fold; twins of row-generic functions with the row put in first
+//! (§2.7); a second run of the optimiser over the twins.
 //!
 //! **Its own depth.** Like the rest of [`super`], the pass bounds its
 //! recursion over the IR ([`MAX_DEPTH`]): past it, that computation is a
@@ -73,8 +79,8 @@ use stitchwort_core::collections::HashMap;
 use super::{MAX_DEPTH, rename, with_lets};
 use crate::effect::EffectOp;
 use crate::ir::{
-    Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, LambdaId, MatchKind, PrimOp, Program,
-    Reuse, Slot, TypeId, TypeInfo,
+    Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, LambdaId, Lit, MatchKind, PrimOp,
+    Program, Reuse, Slot, TypeId, TypeInfo,
 };
 
 /// The marker in a handler twin's name: `Std.Parse.many[handled]`.
@@ -133,12 +139,16 @@ struct Convention {
     /// The dispatch's body with every Tail clause unreachable: what a
     /// raised operation runs at a handle site.
     aborts: Expr,
+    /// When the handler's row has one ability: its type, and the tags of
+    /// its Abort operations (what a transparent inner handler may catch).
+    ability: Option<(TypeId, Vec<u32>)>,
 }
 
 /// The types and shapes the rules match on.
 struct Cx<'a> {
     program: &'a Program,
     comp: TypeId,
+    plus: TypeId,
     step: TypeId,
     conventions: &'a [Convention],
 }
@@ -195,6 +205,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     let cx = Cx {
         program,
         comp,
+        plus,
         step,
         conventions: &conventions,
     };
@@ -425,6 +436,28 @@ fn mentions(e: &Expr, s: Slot) -> bool {
     false
 }
 
+/// How many times `e` reads slot `s` (a closure's captures included, not
+/// looking into lambdas' bodies).
+fn uses(e: &Expr, s: Slot) -> usize {
+    let mut n = 0;
+    super::walk_expr(e, |e| {
+        n += usize::from(matches!(e, Expr::Local(x) if *x == s))
+    });
+    n
+}
+
+/// `body` after the bindings it reads; the IR is pure, so the others can
+/// go.
+fn with_used_lets(lets: Vec<(Slot, Expr)>, body: Expr) -> Expr {
+    lets.into_iter().rev().fold(body, |e, (slot, value)| {
+        if mentions(&e, slot) {
+            Expr::Let(slot, Box::new(value), Box::new(e))
+        } else {
+            e
+        }
+    })
+}
+
 /// Adds `Direct.Step` (`Done(value, state)`, `Raised(op, state)`) to the
 /// program's types.
 fn add_step(program: &mut Program, comp: TypeId) -> TypeId {
@@ -456,6 +489,13 @@ fn convention(
 ) -> Convention {
     let left = program.shapes.left;
     let original = &program.lambdas[dispatch.0 as usize];
+    let ability = ability_of(&original.body.expr, OP, plus, left).map(|(t, ops)| {
+        let aborts = (ops.iter())
+            .filter(|a| classify(&a.body) == Some(Kind::Abort))
+            .map(|a| a.ctor)
+            .collect();
+        (t, aborts)
+    });
     let mut residual_body = original.body.expr.clone();
     let frame = original.body.frame;
     clauses_of_mut(
@@ -509,7 +549,63 @@ fn convention(
         residual_ret,
         residual_dispatch,
         aborts,
+        ability,
     }
+}
+
+/// A dispatch body (`op` its operation's slot) for a row of one ability:
+/// the ability's type and its clauses' arms. `None` for a row of more, or
+/// a body of another shape.
+fn ability_of(e: &Expr, op: Slot, plus: TypeId, left: u32) -> Option<(TypeId, &[Arm])> {
+    let Expr::Match(x, MatchKind::Data(t), arms) = e else {
+        return None;
+    };
+    if *t != plus || !matches!(**x, Expr::Local(s) if s == op) {
+        return None;
+    }
+    let mut found = None;
+    for arm in arms {
+        let field = arm.fields.first().map(|(_, s)| *s);
+        if arm.ctor == left {
+            let Expr::Match(y, MatchKind::Data(a), ops) = &arm.body else {
+                return None;
+            };
+            if field.is_none() || !matches!(**y, Expr::Local(s) if Some(s) == field) {
+                return None;
+            }
+            found = Some((*a, &ops[..]));
+        } else if matches!(&arm.body, Expr::Match(_, MatchKind::Data(t), _) if *t == plus) {
+            return None;
+        }
+    }
+    found
+}
+
+/// Whether clause `tag` of a fold whose skipped clauses are `table`
+/// ([`crate::effect::Forwards`]) performs the same operation again, with
+/// the same argument, as `L` of the same ability, and resumes with what it
+/// gives.
+fn forwards_same(table: &str, tag: u32, left: u32) -> bool {
+    let bytes = table.as_bytes();
+    let Some(width) = bytes.get(..2).and_then(hex) else {
+        return false;
+    };
+    let width = width as usize;
+    let start = 2 + tag as usize * width;
+    let Some(record) = bytes.get(start..start + width) else {
+        return false;
+    };
+    if record.contains(&b'|') || width < 6 || record[0] == b'-' {
+        return false;
+    }
+    let wraps: Vec<u8> = record[5..].iter().copied().filter(|b| *b != b'.').collect();
+    hex(&record[1..5]) == Some(tag) && wraps.len() == 1 && hex(&wraps).is_some_and(|w| w == left)
+}
+
+fn hex(bytes: &[u8]) -> Option<u32> {
+    bytes
+        .iter()
+        .try_fold(0u32, |n, b| Some(n * 16 + char::from(*b).to_digit(16)?))
 }
 
 /// `body` with its handle sites rewritten, if it has any.
@@ -527,6 +623,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         twins,
         conv: 0,
         next: body.frame,
+        known: HashMap::default(),
     };
     let mut stack: Vec<&mut Expr> = vec![&mut expr];
     while let Some(e) = stack.pop() {
@@ -603,6 +700,7 @@ fn make_twin(cx: &Cx, twins: &mut Twins, g: GlobalId, conv: usize) -> Global {
         twins,
         conv,
         next: body.frame + 1,
+        known: HashMap::default(),
     };
     // The state is the last parameter, so the body's other slots move up.
     let expr = match rename(&body.expr, &|x| Some(if x < p { x } else { x + 1 }), &[], 0) {
@@ -633,9 +731,52 @@ struct T<'a, 'b> {
     twins: &'b mut Twins,
     conv: usize,
     next: Slot,
+    /// Slots bound to a closure literal or a computation that `T` reads
+    /// through where the slot is applied or run.
+    known: HashMap<Slot, Expr>,
 }
 
 impl T<'_, '_> {
+    /// Records `slot`'s value if it is a closure literal or a copy of a
+    /// known slot.
+    fn learn(&mut self, slot: Slot, value: &Expr) {
+        match value {
+            Expr::Closure(..) => {
+                self.known.insert(slot, value.clone());
+            }
+            Expr::Local(y) => {
+                if let Some(v) = self.known.get(y).cloned() {
+                    self.known.insert(slot, v);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `f` as a closure literal, if it is one or a slot known to hold one.
+    fn closure(&self, f: &Expr) -> Option<Expr> {
+        match f {
+            Expr::Closure(..) => Some(f.clone()),
+            Expr::Local(x) => self
+                .known
+                .get(x)
+                .filter(|v| matches!(v, Expr::Closure(..)))
+                .cloned(),
+            _ => None,
+        }
+    }
+
+    /// Whether a `let`'s value may be read where its slot is used instead:
+    /// a closure literal, or a computation `T` has a rule for.
+    fn movable(&self, v: &Expr) -> bool {
+        match v {
+            Expr::Closure(..) => true,
+            Expr::Ctor(t, _, _) => *t == self.cx.comp,
+            Expr::Prim(PrimOp::Effect(EffectOp::Bind), _) => true,
+            _ => false,
+        }
+    }
+
     fn fresh(&mut self) -> Slot {
         self.next += 1;
         self.next - 1
@@ -797,6 +938,12 @@ impl T<'_, '_> {
             Expr::Prim(PrimOp::Effect(EffectOp::Bind), a) if a.len() == 2 => {
                 self.bind(&a[0], &a[1], s, depth)
             }
+            Expr::Prim(PrimOp::Effect(EffectOp::FoldForwarding), a) if a.len() == 5 => {
+                match self.forwarding(&a[1], &a[2], &a[3], &a[4], s, depth) {
+                    Some(e) => e,
+                    None => self.residual(c, s),
+                }
+            }
             Expr::Call(g, args) => match self.twin(*g) {
                 Some(twin) => {
                     let mut args = args.clone();
@@ -805,15 +952,45 @@ impl T<'_, '_> {
                 }
                 None => self.residual(c, s),
             },
-            Expr::Let(x, v, b) => Expr::Let(*x, v.clone(), Box::new(self.comp(b, s, depth))),
+            Expr::Let(x, v, b) => {
+                // A computation or closure bound once and read once is
+                // translated where it's read (SW-7256 §4(a): `List.find`'s
+                // test); a copy of a known one is known too.
+                let known = match &**v {
+                    Expr::Local(y) => self.known.get(y).cloned(),
+                    v if self.movable(v) && uses(b, *x) == 1 => Some(v.clone()),
+                    _ => None,
+                };
+                let Some(known) = known else {
+                    // Sibling branches may bind the same slot.
+                    self.known.remove(x);
+                    return Expr::Let(*x, v.clone(), Box::new(self.comp(b, s, depth)));
+                };
+                self.known.insert(*x, known);
+                let body = self.comp(b, s, depth);
+                if mentions(&body, *x) {
+                    Expr::Let(*x, v.clone(), Box::new(body))
+                } else {
+                    body
+                }
+            }
+            Expr::Local(x) if self.known.contains_key(x) => {
+                let known = self.known[x].clone();
+                self.comp(&known, s, depth)
+            }
             Expr::Match(x, kind, arms) => Expr::Match(
                 x.clone(),
                 *kind,
                 arms.iter()
-                    .map(|arm| Arm {
-                        ctor: arm.ctor,
-                        fields: arm.fields.clone(),
-                        body: self.comp(&arm.body, s, depth),
+                    .map(|arm| {
+                        for (_, slot) in &arm.fields {
+                            self.known.remove(slot);
+                        }
+                        Arm {
+                            ctor: arm.ctor,
+                            fields: arm.fields.clone(),
+                            body: self.comp(&arm.body, s, depth),
+                        }
                     })
                     .collect(),
             ),
@@ -830,9 +1007,12 @@ impl T<'_, '_> {
                 Box::new(self.comp(a, s, depth)),
                 Box::new(self.comp(b, s, depth)),
             ),
-            Expr::Apply(f, args) => match &**f {
-                Expr::Closure(l, caps) => match self.inline(*l, caps, args, depth) {
-                    Some((lets, body)) => with_lets(lets, self.comp(&body, s, depth)),
+            Expr::Apply(f, args) => match self.closure(f) {
+                Some(Expr::Closure(l, caps)) => match self.inline(l, &caps, args, depth) {
+                    Some((lets, body)) => {
+                        let body = self.comp(&body, s, depth);
+                        with_used_lets(lets, body)
+                    }
                     None => self.residual(c, s),
                 },
                 _ => self.residual(c, s),
@@ -860,6 +1040,9 @@ impl T<'_, '_> {
         let body = rename(&lambda.body.expr, &|x| Some(base + x), &slots, depth)?;
         let mut lets: Vec<(Slot, Expr)> = slots.into_iter().zip(caps.iter().cloned()).collect();
         lets.extend((0..).map(|i| base + i).zip(args.iter().cloned()));
+        for (slot, value) in &lets {
+            self.learn(*slot, value);
+        }
         Some((lets, body))
     }
 
@@ -871,7 +1054,8 @@ impl T<'_, '_> {
         }
         let head = self.comp(first, s, depth);
         let s1 = self.fresh();
-        match k {
+        let known = self.closure(k);
+        match known.as_ref().unwrap_or(k) {
             Expr::Closure(l, caps) if program.lambdas[l.0 as usize].params == 1 => {
                 let lambda = &program.lambdas[l.0 as usize];
                 if !lambda.dispatch {
@@ -880,10 +1064,14 @@ impl T<'_, '_> {
                     if let Some(body) =
                         rename(&lambda.body.expr, &|x| Some(base + x), &slots, depth)
                     {
+                        let lets: Vec<(Slot, Expr)> =
+                            slots.into_iter().zip(caps.iter().cloned()).collect();
+                        for (slot, value) in &lets {
+                            self.learn(*slot, value);
+                        }
                         let rest = self.comp(&body, s1, depth);
                         let out = self.seq(head, base, s1, rest, None);
-                        let lets = slots.into_iter().zip(caps.iter().cloned()).collect();
-                        return with_lets(lets, out);
+                        return with_used_lets(lets, out);
                     }
                 }
             }
@@ -956,6 +1144,92 @@ impl T<'_, '_> {
                 Some(with_lets(bound, body))
             }
         }
+    }
+
+    /// `T(handle c with inner, s)` for an inner handler transparent for this
+    /// convention (§2.8): each of its clauses either performs its operation
+    /// again unchanged ([`forwards_same`]), or never resumes and catches an
+    /// operation that is Abort here too. Code under it then performs
+    /// operations exactly as under the convention alone, so it is `T(c,
+    /// s)`, and the inner handle site is a match on that: `Done` runs the
+    /// inner return clause, `Raised` the inner clause for the operation,
+    /// which passes a forwarded one on. `None` if it isn't transparent.
+    fn forwarding(
+        &mut self,
+        ret: &Expr,
+        dispatch: &Expr,
+        table: &Expr,
+        c: &Expr,
+        s: Slot,
+        depth: usize,
+    ) -> Option<Expr> {
+        let program = self.cx.program;
+        let (Expr::Closure(rl, rcaps), Expr::Closure(dl, dcaps), Expr::Lit(Lit::Text(table))) =
+            (ret, dispatch, table)
+        else {
+            return None;
+        };
+        let (r, d) = (
+            &program.lambdas[rl.0 as usize],
+            &program.lambdas[dl.0 as usize],
+        );
+        if r.params != 1 || r.dispatch || d.params != 2 || !d.dispatch {
+            return None;
+        }
+        let (ability, aborts) = self.conv().ability.clone()?;
+        let left = program.shapes.left;
+        let (inner, ops) = ability_of(&d.body.expr, 0, self.cx.plus, left)?;
+        if inner != ability {
+            return None;
+        }
+        let forwarded: Vec<bool> = (ops.iter())
+            .map(|a| forwards_same(table, a.ctor, left))
+            .collect();
+        for (arm, forward) in ops.iter().zip(&forwarded) {
+            if !forward && (mentions(&arm.body, 1) || !aborts.contains(&arm.ctor)) {
+                return None;
+            }
+        }
+        // The inner lambdas' frames and captures, moved into this one.
+        let rbase = self.frame(r.body.frame);
+        let rslots: Vec<Slot> = rcaps.iter().map(|_| self.fresh()).collect();
+        let ret_body = rename(&r.body.expr, &|x| Some(rbase + x), &rslots, depth)?;
+        let dbase = self.frame(d.body.frame.max(2));
+        let dslots: Vec<Slot> = dcaps.iter().map(|_| self.fresh()).collect();
+        let mut handler = rename(&d.body.expr, &|x| Some(dbase + x), &dslots, depth)?;
+        let (s1, s2) = (self.fresh(), self.fresh());
+        // What a raised operation runs: its clause, or for a forwarded one
+        // the same `Raised`; nothing else in the row can be raised.
+        let Expr::Match(_, _, arms) = &mut handler else {
+            return None;
+        };
+        for arm in arms.iter_mut() {
+            if arm.ctor != left {
+                arm.body = Expr::Unreachable;
+                continue;
+            }
+            let Expr::Match(_, _, clauses) = &mut arm.body else {
+                return None;
+            };
+            for (clause, forward) in clauses.iter_mut().zip(&forwarded) {
+                clause.body = if *forward {
+                    Expr::Ctor(
+                        self.cx.step,
+                        RAISED,
+                        vec![Expr::Local(dbase), Expr::Local(s2)],
+                    )
+                } else {
+                    let body = std::mem::replace(&mut clause.body, Expr::Unreachable);
+                    self.comp(&body, s2, depth)
+                };
+            }
+        }
+        let first = self.comp(c, s, depth);
+        let rest = self.comp(&ret_body, s1, depth);
+        let out = self.seq(first, rbase, s1, rest, Some((dbase, s2, handler)));
+        let mut lets: Vec<(Slot, Expr)> = rslots.into_iter().zip(rcaps.iter().cloned()).collect();
+        lets.extend(dslots.into_iter().zip(dcaps.iter().cloned()));
+        Some(with_lets(lets, out))
     }
 
     /// A Tail clause's body with each `jump(v, s′)` in tail position read as

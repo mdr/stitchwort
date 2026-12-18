@@ -245,6 +245,41 @@ def main(): {IO} () :=
     agrees(source, "3 356\nfailed\n", false);
 }
 
+/// `Parse.optional`'s handler inside `Parse.run`'s, with the parsers
+/// called directly: the inner handler forwards every operation but `stop`
+/// (which it catches, resetting the outer state) and `fatal` (which it
+/// raises again), so it is a match on the result, and nothing runs by the
+/// effect runtime. A stop inside it, one outside it, and none.
+#[test]
+fn a_transparent_inner_handler_agrees_with_the_pass_off() {
+    let source = r#"
+import Std (Char, IO, List, Nat, Option, Parse, Result, Text)
+
+def item(): {Parse Char} Nat :=
+  let n := Parse.nat()
+  let comma := Parse.optional (() => Parse.char ',')
+  match comma with
+    | Some _ => n + 1000
+    | None => n
+
+def pair(): {Parse Char} Nat :=
+  let a := item()
+  let b := item()
+  let c := Parse.optional (() => Parse.char ';')
+  a + b
+
+def show (r: Result Nat Parse.Failure): Text := match r with
+  | Ok n => "${n}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  IO.print (show (Parse.run "1,22;".toList pair))
+  IO.print (show (Parse.run "1,x".toList pair))
+  IO.print (show (Parse.run "7,8".toList pair))
+"#;
+    agrees(source, "1023\nfailed\n1015\n", None);
+}
+
 /// A handled recursion that isn't a tail call holds a frame per level
 /// (D4112); a hundred thousand levels fit the default limits.
 #[test]
