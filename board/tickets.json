@@ -1,5 +1,5 @@
 {
-  "next": 7236,
+  "next": 7237,
   "tickets": [
     {
       "id": 47,
@@ -64917,7 +64917,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Held 18 Dec: don't re-record until SW-7236 (allocation regression) is fixed or accepted.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64981,6 +64981,23 @@
       "labels": [
         "kind:perf",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7236,
+      "title": "Bench allocations and peak heap up after SW-6505 (likely): counts_have_not_regressed fails on d3799867f: run-prints allocations +14.0%, run-proof-fields +15.2%, text-literal-walk +31.6%, text-nat-to-text +14.0%, text-split-join +10.9% and peak heap +66.1% (5.4 → 9.0 MB); steps down. Overmind confirming with before/after of the merge 463550df69. Profile def_call/def_call_args' argument vectors first; fix or argue the trade before SW-7231 re-records the baseline",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "performance",
       "body": "",
