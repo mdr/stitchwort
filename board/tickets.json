@@ -14124,7 +14124,7 @@
     {
       "id": 3037,
       "title": "[Sonnet] if a ∧ b on Bools decides a = True via Bool.decEq (a match), not Bool.decTrue, so its test is stuck on unknowns and isn't a && b (bool-as-proposition §13 in the core) (SW-3031 finding 2)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -14132,9 +14132,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): if a ∧ b should decide as a && b. Size M. Evidence: no commit; bool-as-proposition §13",
+      "body": "Triage (D3799, 2026-11-29): if a ∧ b should decide as a && b. Size M. Evidence: no commit; bool-as-proposition §13\n\nMoot (orchestrator, 18 Dec 07:24): on main, `def both (a b: Bool): Nat := if a ∧ b then 1 else 0` elaborates to `a b => if a && b then 1 else 0` (stitchwort dev term). Already fixed by later reader work.",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
