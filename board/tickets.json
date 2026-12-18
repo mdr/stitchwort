@@ -63822,7 +63822,7 @@
     {
       "id": 7176,
       "title": "[DeepSeek] The std index's load error is still a String (stored in the index cache); SW-5112 parses it back with stitchwort_elab::coded_error_diagnostic. Make it a Diagnostic (or a small typed error) end to end, remove coded_error_diagnostic, update tests that .contains() the string (SW-5112 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63830,7 +63830,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 00:43, Sonnet (DeepSeek slot busy), est. 25 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
