@@ -1095,7 +1095,19 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
         });
         (proof, ty) = insert(cx, Term::app(proof, meta), rest.apply(&g, value)?)?;
     }
-    let Value::Eq(carrier, left, right) = force(&g, ty.clone())? else {
+    let forced = force(&g, ty.clone())?;
+    let Value::Eq(carrier, left, right) = forced.clone() else {
+        if matches!(forced, Value::Neutral(Head::Meta(_), _)) {
+            return Err(Diagnostic::error(
+                "E-REWRITE-RULE",
+                "this rule's type isn't known yet",
+            )
+            .with_label(rule.proof.span(), "nothing here fixes its type")
+            .with_note(
+                "give the rule's type: write the proof with one, `(h: a = b)`, or bind it in a \
+                 `let` with a stated type",
+            ));
+        }
         let mut diagnostic =
             Diagnostic::error("E-REWRITE-RULE", "`rewrite` needs a proof of an equation")
                 .with_label(
@@ -1110,7 +1122,7 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
                      be an equation",
                 );
         if matches!(
-            force(&g, ty.clone())?,
+            forced,
             Value::Data(d, _) if g.env.registry().is_data(Builtin::Iff, d)
         ) {
             diagnostic = diagnostic.with_note(
