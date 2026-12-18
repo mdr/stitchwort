@@ -36,11 +36,15 @@ theorem onlyOmega (a: Nat) (b: Nat) (h: a < b): a ≤ b := ?
 
 theorem onlyRing (x: Nat) (y: Nat): (x + y) * (x + y) = x * x + 2 * x * y + y * y := ?
 
-theorem ruledOut (a: Nat) (h: Some a = None): a = 5 := ?
-
 theorem falseIsTrue (h: False = True): 1 = 2 := ?
 
 theorem trueIsFalse (n: Nat) (h: True = False): n = 5 := ?
+
+theorem someIsNone (a: Nat) (h: Some a = None): a = 5 := ?
+
+theorem consIsNil (x: Nat) (xs: List Nat) (h: [x, ..xs] = []): x = 5 := ?
+
+theorem sameHead (a: Nat) (h: Some (Some a) = Some None): a = 5 := ?
 
 theorem withoutMiddle (a: Nat) (c: Nat): a ≤ c := ?
 
@@ -807,7 +811,7 @@ fn simplest_first_offers_ring_when_omega_cannot() {
 
 #[test]
 fn simplest_first_offers_cases_for_an_impossible_hypothesis() {
-    only_offer("ruledOut", "cases", "cases");
+    only_offer("sameHead", "cases", "cases");
 }
 
 /// A case ruled out by `False = True` gets the direct proof, not `arithmetic` or
@@ -828,6 +832,28 @@ fn simplest_first_offers_the_direct_proof_of_an_impossible_bool_equation() {
     assert_eq!(
         full.tactics.first().map(String::as_str),
         Some("Std.Void.impossible (Bool.falseNotTrue h)"),
+        "{full:#?}"
+    );
+}
+
+/// Any equation of two different constructors gets the same direct proof,
+/// by the absurd pattern (SW-3081); one whose sides start alike is `cases`'s.
+#[test]
+fn simplest_first_offers_the_direct_proof_of_any_different_constructors() {
+    only_offer(
+        "someIsNone",
+        "absurd",
+        "Std.Void.impossible (match h with | ())",
+    );
+    only_offer(
+        "consIsNil",
+        "absurd",
+        "Std.Void.impossible (match h with | ())",
+    );
+    let full = at(GOALS, line_of("someIsNone"));
+    assert_eq!(
+        full.tactics.first().map(String::as_str),
+        Some("Std.Void.impossible (match h with | ())"),
         "{full:#?}"
     );
 }
