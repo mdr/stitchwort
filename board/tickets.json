@@ -14552,7 +14552,7 @@
     {
       "id": 3081,
       "title": "[Sonnet] Proof search: a direct proof for any h: C1 … = C2 … with different constructors (Some a = None, Cons = Nil), not only Bool's False = True (SW-2912 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -14560,9 +14560,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Triage (D3799, 2026-11-29): Direct proof for h: C1 = C2 with different constructors, beyond Bool's False = True. Size M. Evidence: no commit cites SW-3081",
+      "body": "Triage (D3799, 2026-11-29): Direct proof for h: C1 = C2 with different constructors, beyond Bool's False = True. Size M. Evidence: no commit cites SW-3081\n\nStarted 18 Dec 09:51, Sonnet, est. 30 min.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
@@ -18177,7 +18177,7 @@
     {
       "id": 3706,
       "title": "[Sonnet] Proof search suggests Shop.Spec.totalAppend _ _ with _ where arguments are fixed by unification; name them (xs ys) as for library lemmas (SW-3701)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -18185,9 +18185,9 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Triage (D3799, 2026-11-29): Name arguments fixed by unification (xs ys) for project lemmas as for library lemmas. Size S. Evidence: no commit cites SW-3706",
+      "body": "Triage (D3799, 2026-11-29): Name arguments fixed by unification (xs ys) for project lemmas as for library lemmas. Size S. Evidence: no commit cites SW-3706\n\nStarted 18 Dec 09:51, DeepSeek, est. 25 min.",
       "created": "2026-11-17",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
