@@ -1035,10 +1035,18 @@ fn apply_fact_lemma(
 /// is `(a && b) = True` read as `a ∧ b` and then split.
 const MAX_PART_DEPTH: usize = 8;
 
-/// How many test facts one collection of parts reads (each reading may
-/// unfold its test up to eight steps, `reading.rs`), latest hypotheses
-/// first, so that a large context costs a bounded amount of reading.
+/// How many test facts one collection of parts reads that give a part (each
+/// reading may unfold its test up to eight steps, `reading.rs`), latest
+/// hypotheses first, so that a large context costs a bounded amount of
+/// reading. A fact whose reading gives nothing, such as a leaf at `True`, or
+/// one whose reading yields no part, doesn't count ([`MAX_VISITED_FACTS`]
+/// bounds the total visited).
 const MAX_READS: usize = 64;
+
+/// How many test facts one collection of parts visits, including those whose
+/// reading gives nothing, so that a context full of leaves is still bounded
+/// work.
+const MAX_VISITED_FACTS: usize = 1024;
 
 /// A proof of `goal` from `parts`, the parts of the facts in scope
 /// ([`hypothesis_parts`]): one whose type is `goal`, or `d ≠ 0` from one
@@ -1089,7 +1097,8 @@ pub(crate) fn hypothesis_parts_unread(cx: &Ctx, levels: &[usize]) -> Result<Vec<
 }
 
 /// [`hypothesis_parts`], and whether taking them apart stopped at a bound
-/// ([`MAX_PART_DEPTH`], [`MAX_READS`]) with something left.
+/// ([`MAX_PART_DEPTH`], [`MAX_READS`], [`MAX_VISITED_FACTS`]) with something
+/// left.
 pub(crate) fn hypothesis_parts_cut(
     cx: &Ctx,
     levels: &[usize],
@@ -1169,8 +1178,12 @@ fn hypothesis_parts_cut_unmemoised(
 struct Taking {
     /// Each part with its proof and whether a reading was used on the way.
     parts: Vec<(Term, Value, bool)>,
-    /// How many test facts have been read, up to [`MAX_READS`].
+    /// How many test facts have been read that gave a part, up to
+    /// [`MAX_READS`].
     reads: usize,
+    /// How many test facts have been visited, including those that gave
+    /// nothing, up to [`MAX_VISITED_FACTS`].
+    visited: usize,
     /// Whether a bound stopped the search with something left.
     cut: bool,
 }
@@ -1235,11 +1248,15 @@ fn take_apart(
     if crate::reading::test_fact(cx, ty)?.is_none() {
         return Ok(());
     }
+    if taking.visited >= MAX_VISITED_FACTS {
+        taking.cut = true;
+        return Ok(());
+    }
+    taking.visited += 1;
     if taking.reads >= MAX_READS {
         taking.cut = true;
         return Ok(());
     }
-    taking.reads += 1;
     // A hypothesis is read by its type as written; a part of one already
     // has the type a conjunction or a reading gave it.
     let ty = if depth == 1 {
@@ -1254,6 +1271,10 @@ fn take_apart(
         crate::reading::hypothesis_reads(cx, &proof, &ty)?,
         crate::reading::hypothesis_quantifier_reads(cx, &proof, &ty)?,
     ];
+    if readings.iter().all(Option::is_none) {
+        return Ok(());
+    }
+    taking.reads += 1;
     for (part, part_ty) in readings.into_iter().flatten() {
         taking.parts.push((part.clone(), part_ty.clone(), true));
         take_apart(cx, part, &part_ty, depth + 1, true, taking)?;
