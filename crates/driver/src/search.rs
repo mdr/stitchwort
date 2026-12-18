@@ -221,6 +221,11 @@ pub fn parse(text: &str) -> Result<Query, String> {
 /// (SW-927).
 const MAX_RESOLUTIONS: usize = 16;
 
+/// The warning for results found only with an equation premise substituted.
+const SUBSTITUTED_WARNING: &str = "some results come after the pattern's equation premise was \
+     dropped and its hole replaced by the other side of the equation (rewriting with the \
+     premise does it); they are listed last";
+
 /// An overloaded operator whose operands' type nothing in its own group
 /// says: the byte range of the operand to ascribe, and the types to try it
 /// at, besides leaving it as written.
@@ -985,6 +990,9 @@ impl Session {
         let first = self
             .elab
             .search_passes(&patterns, candidates, opts, keep, false, Rows::Pure);
+        if first.tier == SearchTier::Filtered && !first.hits.is_empty() {
+            return Ok(self.with_substituted(&patterns, candidates, opts, keep, warnings, first));
+        }
         if !(first.hits.is_empty() && first.tier == SearchTier::Filtered) {
             return Ok(first);
         }
@@ -1023,6 +1031,38 @@ impl Session {
         patterns
     }
 
+    /// `first`, the filtered pass's hits, with after them the hits of each
+    /// equation premise on a hole dropped and the hole replaced
+    /// ([`stitchwort_elab::Elaborator::substituted_alternatives`], SW-7198)
+    /// that `first` doesn't have.
+    fn with_substituted(
+        &self,
+        patterns: &[Pattern],
+        candidates: &[Candidate],
+        opts: &Opts,
+        keep: &dyn Fn(&Candidate) -> bool,
+        warnings: &mut Vec<String>,
+        mut first: Found,
+    ) -> Found {
+        let alternatives: Vec<Pattern> = (patterns.iter())
+            .flat_map(|p| self.elab.substituted_alternatives(p))
+            .collect();
+        if alternatives.is_empty() {
+            return first;
+        }
+        let found =
+            (self.elab).search_passes(&alternatives, candidates, opts, keep, false, Rows::Written);
+        let new: Vec<_> = (found.hits.into_iter())
+            .filter(|h| !first.hits.iter().any(|f| f.item == h.item))
+            .collect();
+        if !new.is_empty() {
+            warnings.push(SUBSTITUTED_WARNING.to_string());
+            first.hits.extend(new);
+        }
+        first.stats = found.stats.after(first.stats);
+        first
+    }
+
     /// The filtered pass; if it finds nothing, the same statement written
     /// other ways ([`stitchwort_elab::Elaborator::search_alternatives`]: a
     /// conjunction's sides, an equation the other way round), filtered,
@@ -1037,6 +1077,9 @@ impl Session {
     ) -> Found {
         let first =
             (self.elab).search_passes(patterns, candidates, opts, keep, false, Rows::Written);
+        if first.tier == SearchTier::Filtered && !first.hits.is_empty() {
+            return self.with_substituted(patterns, candidates, opts, keep, warnings, first);
+        }
         if !(first.hits.is_empty() && first.tier == SearchTier::Filtered) {
             return first;
         }
@@ -1057,8 +1100,10 @@ impl Session {
                 warnings.push(
                     "nothing matched the pattern as written, so the same statement was \
                      searched written other ways: each side of a conjunction on its own (a \
-                     lemma for each side proves it), and an equation the other way round \
-                     (`Eq.flipped` turns it)"
+                     lemma for each side proves it), an equation the other way round \
+                     (`Eq.flipped` turns it), and an equation premise on a hole dropped \
+                     with the hole replaced by the other side (rewriting with the premise \
+                     does it)"
                         .to_string(),
                 );
                 return Found {

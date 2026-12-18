@@ -1586,7 +1586,12 @@ is a function of its own. A premise `A ↔ B` also matches lemmas that take
 written, a conclusion `A ∧ B` is searched a side at a time (`Nat.leMaxLeft`
 and `Nat.leMaxRight` for `m ≤ max m n ∧ n ≤ max m n`; prove it with `Both`),
 and an equation the other way round as well (use the lemma with
-`.flipped`); a warning says so. Equivalent conclusions that differ in shape
+`.flipped`); a warning says so. A premise `a = b` where one side is a
+hole (`?b`) is also searched with the premise dropped and the hole replaced
+by the other side, listed after the results for the pattern as written:
+`x = y → (x == y) = True` finds `DecEq.refl` (`(x == x) = True`) and `a = b →
+a.absDiff b = 0` finds `Nat.absDiffSelf`; apply the lemma after `rewrite`
+or `subst` with the premise. Equivalent conclusions that differ in shape
 (`x ≠ 0` against `0 < x`, a `Bool` `= True` against an `↔`) are still not
 matched: search for both forms.
 

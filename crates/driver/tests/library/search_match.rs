@@ -326,6 +326,69 @@ fn an_equation_is_also_searched_the_other_way_round() {
     );
 }
 
+/// A search of the library with `Std.DecEq.refl`'s file loaded as well.
+fn library_search_with_decidable(query: &str) -> (Report, Vec<String>) {
+    let source = format!(
+        "{SOURCE}\ntheorem loadsDecidable (n: Nat): n = n := Std.DecEq.sound (Std.DecEq.refl n)\n"
+    );
+    let report = with_session(STACK, Session::for_stack, |session| {
+        session.load("search.sw", &source).expect("the file checks");
+        session
+            .search(query, &Options::default(), &Scope::File)
+            .unwrap_or_else(|d| panic!("{query}: {} {}", d.code, d.message))
+    });
+    let names = report.results.iter().map(|r| r.name.clone()).collect();
+    (report, names)
+}
+
+#[test]
+fn an_equation_premise_on_a_hole_is_searched_with_the_hole_replaced() {
+    // `x = y → (x == y) = True` is proved by `DecEq.refl` once `y` is `x`
+    // (SW-7198; SW-2182's `eqTrue` and `equalOf`).
+    for query in [
+        "(?x: Nat) = ?y → ((?x) == ?y) = True",
+        "(?a: Nat) = ?b → ((?a) == ?b) = True",
+    ] {
+        let (report, names) = library_search_with_decidable(query);
+        assert_eq!(report.search_tier, Some("filtered"), "{query}");
+        assert!(
+            names.contains(&"Std.DecEq.refl".into()),
+            "{query}: {names:?}"
+        );
+        assert!(
+            report
+                .warnings
+                .iter()
+                .any(|w| w.contains("equation premise")),
+            "{:?}",
+            report.warnings
+        );
+    }
+}
+
+#[test]
+fn an_equation_premise_finds_the_lemma_about_one_value_twice() {
+    // `Nat.absDiffSelf` states `absDiff m m = 0`; the pattern has `a = b`
+    // as a premise (SW-7198; SW-2182's `absDiffFixed`).
+    let (_, names) = library_search("(?a: Nat) = ?b → ?a.absDiff ?b = 0");
+    assert!(names.contains(&"Std.Nat.absDiffSelf".into()), "{names:?}");
+}
+
+#[test]
+fn an_equation_premise_on_a_call_is_not_substituted() {
+    // Both sides are calls, not holes: nothing is substituted, so no
+    // alternative is searched.
+    let report = search("f ?a ?b = f ?b ?a → f ?a ?b = ?a").unwrap();
+    assert!(
+        !report
+            .warnings
+            .iter()
+            .any(|w| w.contains("equation premise")),
+        "{:?}",
+        report.warnings
+    );
+}
+
 /// Overloaded operators with operands nothing types (SW-927).
 const OVERLOADED: &str = "\
 theorem textJoin (a: Text) (b: Text): a ++ b = b ++ a := ?
