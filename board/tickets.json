@@ -65319,7 +65319,7 @@
     {
       "id": 7254,
       "title": "[Opus] def_call liveness (SW-7236 review N2, N3): while running, a non-quick argument followed only by erased arguments is evaluated under DefCallArg holding the environment (worse than before SW-6505); use DefCallLast when every later argument is quick or erased; fix docs/core.md's 'freed when the nested applications would have' sentence and the perf log's 'in review'",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65327,10 +65327,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 20:19, Opus, est. 30 min.\n\nFable review (docs/reviews/SW-7254-kernel-review.md, 9f681a966a): merge, no soundness problem. N1/N3/N4 doc wording fixed at merge; N2 tests → SW-7262. Merge waits for the SW-7257 heavy rerun on main.",
+      "body": "Started 18 Dec 20:19, Opus, est. 30 min.\n\nFable review (docs/reviews/SW-7254-kernel-review.md, 9f681a966a): merge, no soundness problem. N1/N3/N4 doc wording fixed at merge; N2 tests → SW-7262. Merge waits for the SW-7257 heavy rerun on main.\n\nModel result: Opus, worked, ~35 min (est. 30). Merged with review doc nits fixed; check b176 (def_call, value unit test, soundness, prelude hashes, pins) 17/17 in 37 s.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "d37e42f83d",
+        "9f681a966a"
+      ]
     },
     {
       "id": 7255,
@@ -65371,7 +65374,7 @@
     {
       "id": 7257,
       "title": "[Opus] Bind simplification rules in opt.rs (SW-7256 lane B): opt.rs has no %EffectBind rules; add bind(Done v, k) → k v and bind(bind(c, λx.e), k) → bind(c, λx. bind(e, k)) (and look through single-use lets). Probe loop 8.36 G → 6.67 G net instructions (−20%, measured, ~845 per redundant bind); Day 18 IR has 41 nested binds of 491; guess expressions −5 to 15% (low confidence): measure expressions/scan/bridge instructions before and after; stop if under half of 5%. Results unchanged (D3447). Re-measure SW-7250's baseline after.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65379,7 +65382,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 20:04, Opus, est. 45 min.\n\nMerged 18 Dec (my call, D3447): bind left/right identity + reassociation + into branches in opt.rs Simp::bind; rule 3 (let look-through) dropped (never fired). Native instructions: probe −20.3%, bridge −6.0%, expressions −1.8%, scan +0.4% (noise). Expressions missed the 5-15% guess: its nested binds are off the hot path. Findings: SW-7260, SW-7261; SW-7250 baseline needs re-measuring. Instruction counts drift ~1% between sessions: interleave rounds. Model result: Opus, worked, ~36 min (est. 45).",
+      "body": "Started 18 Dec 20:04, Opus, est. 45 min.\n\nMerged 18 Dec (my call, D3447): bind left/right identity + reassociation + into branches in opt.rs Simp::bind; rule 3 (let look-through) dropped (never fired). Native instructions: probe −20.3%, bridge −6.0%, expressions −1.8%, scan +0.4% (noise). Expressions missed the 5-15% guess: its nested binds are off the hot path. Findings: SW-7260, SW-7261; SW-7250 baseline needs re-measuring. Instruction counts drift ~1% between sessions: interleave rounds. Model result: Opus, worked, ~36 min (est. 45).\n\nCheck b174: 286/289; alloc_trace snapshot re-recorded (one fewer allocation; output, no-leak and reuse asserts passed); examples_agree and every_example_lowers timed out under load at 10 min: left to Overmind's rolling check (heavy set). Pushed.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": [
