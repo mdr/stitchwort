@@ -852,6 +852,36 @@ parser unit tests and layout tests pass). One more `Vec<i32>` per declaration.
 - **Array copies** (`run --machine --profile`): none on eight queens (S2 counted 931 in
   `Store.step` before 59f0ac39e) and none on day 9's three targets.
 
+## 18 Dec 2026
+
+### SW-6569: a pattern `let`'s zonk evaluates only the `let`s its value reads; 1,000 pattern lets 28 s to 2.8 s, the square in memory remains (SW-6568)
+
+- **Problem.** `let (v, w) := (1, i)` repeated n times: time grew about 4x
+  a doubling at 500 lines and 6x at 1,000. Release binary, `check
+  --no-cache`, `/usr/bin/time -l`, user seconds / peak RSS, measured on a
+  loaded machine. Pattern lets, before: 125 lines 0.70 s / 202 MB, 250 1.20
+  s / 275 MB, 500 4.9 s / 561 MB, 1,000 27.5 s / 1,793 MB. Plain
+  `let v := i` for comparison: 125 0.60 s, 250 0.61 s, 500 0.60 s / 226 MB.
+- **Cause.** Profile (macOS `sample`, 500 lines): nearly all time in
+  `zonk_let` under the final zonk, top frames `eval`, `Value::clone` and
+  its drop. A pattern `let` is a `let` of the tuple and a `let` per
+  variable whose value is a projection of the tuple, so every variable's
+  value mentions an enclosing `let`. `zonk_let` then reads its value back
+  "as elaborated" (SW-5953) by evaluating the normal form of every
+  enclosing `let` into a context, one `eval` per enclosing `let` per `let`:
+  n^2 evaluations (187,500 for 250 lines, 750,000 for 500). Plain lets
+  don't mention an enclosing `let`, so skip the step.
+- **Change.** Only the enclosing `let`s the value reads, directly or
+  through another one's value (a closure over the `lets`), are evaluated;
+  the other slots stay variables, which they would be read as anyway.
+  Same values read, same results.
+- **Result (measured).** Pattern lets: 250 lines 0.62 s, 500 1.0 s / 591
+  MB, 1,000 2.8 s / 1,789 MB (28 s before). Evaluations: 500 for 250 lines,
+  1,000 for 500 (two a line). What remains is SW-6568's square in memory
+  (a full `Ctx` copy per queued check): 1,000 lines still peak at 1.79 GB.
+  Guard: `nesting::a_long_pattern_block_does_work_linear_in_its_length`
+  (counts the evaluations; fails before: 187,500 then 750,000).
+
 ## 11 Dec 2026
 
 ### SW-6557: the effects memo stops recording a block's whole tail at every `let`; a quarter less memory, a third less time on 2,000 lines, the square remains

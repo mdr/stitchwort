@@ -9,6 +9,7 @@ thread_local! {
     static SCANNED: Cell<usize> = const { Cell::new(0) };
     static MEMO_PEAK: Cell<usize> = const { Cell::new(0) };
     static WALKED: Cell<usize> = const { Cell::new(0) };
+    static LET_VALUES: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What was counted since the last [`reset`].
@@ -23,6 +24,10 @@ pub struct Counts {
     /// The steps of the effects pre-pass's loop (`effects::walk_from`),
     /// each a part of an expression asked about.
     pub walked: usize,
+    /// The enclosing `let`s' values evaluated by the zonk of a `let`, to
+    /// read its own value back as it is where the body was elaborated
+    /// (`zonk_let`).
+    pub let_values: usize,
 }
 
 /// Starts counting from zero.
@@ -30,6 +35,7 @@ pub fn reset() {
     SCANNED.set(0);
     MEMO_PEAK.set(0);
     WALKED.set(0);
+    LET_VALUES.set(0);
 }
 
 /// The counts since the last [`reset`].
@@ -38,7 +44,12 @@ pub fn counts() -> Counts {
         scanned: SCANNED.get(),
         memo_peak: MEMO_PEAK.get(),
         walked: WALKED.get(),
+        let_values: LET_VALUES.get(),
     }
+}
+
+pub(crate) fn let_value() {
+    LET_VALUES.set(LET_VALUES.get().saturating_add(1));
 }
 
 pub(crate) fn walked() {

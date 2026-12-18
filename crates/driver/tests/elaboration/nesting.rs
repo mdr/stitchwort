@@ -686,6 +686,37 @@ fn long_pattern_blocks() {
     });
 }
 
+/// A block of pattern `let`s, each taking a tuple apart, checks in work
+/// linear in its length (SW-6569): the zonk of a `let` evaluated every
+/// enclosing `let`'s value to read back its own, a tuple's projection, so
+/// 500 lines took four times the work of 250 (1,000 took 29 s). Counted
+/// in the values evaluated, which are the same on every run.
+#[test]
+fn a_long_pattern_block_does_work_linear_in_its_length() {
+    isolated(
+        "a_long_pattern_block_does_work_linear_in_its_length",
+        || {
+            const ROOMY: usize = 256 * 1024 * 1024;
+            with_stack(ROOMY, || {
+                let evaluated = |n: usize| {
+                    let lines: String = (0..n)
+                        .map(|i| format!("  let (v{i}, w{i}) := (1, {i})\n"))
+                        .collect();
+                    let mut session = Session::for_stack(ROOMY);
+                    stitchwort_elab::work_counts::reset();
+                    let program = format!("def main : Nat :=\n{lines}  0\n");
+                    assert_eq!(first_error(&mut session, "x.sw", &program), None);
+                    stitchwort_elab::work_counts::counts().let_values
+                };
+                let (small, large) = (evaluated(250), evaluated(500));
+                println!("{small} values for 250 lines, {large} for 500");
+                assert!(large * 5 < small * 12, "{small} then {large}");
+                assert!(large < 10 * 500, "{large}");
+            });
+        },
+    );
+}
+
 /// Literals are flat to parse, but would be chains of constructors as deep as
 /// they are long once elaborated: a long one is cut into short chains joined
 /// by a balanced tree of `append`s, so 100,000 elements check and run
