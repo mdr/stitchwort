@@ -2448,15 +2448,42 @@ impl<'e> Ctx<'e> {
         d
     }
 
+    /// Whether `value` is a `Bool` fact `e = True` at the top level: `Some(true)`
+    /// when it is shown as the bare test `e`, `Some(false)` when as the
+    /// explicit equation `e = True`, and `None` otherwise (SW-7179).
+    fn bool_true_fact_bare_test(&self, value: &Value) -> Option<bool> {
+        let g = self.g();
+        let Value::Eq(_, _, rhs) = force(&g, value.clone()).ok()? else {
+            return None;
+        };
+        let Value::Ctor(d, c, _) = force(&g, (*rhs).clone()).ok()? else {
+            return None;
+        };
+        if g.env.registry().ctor(Builtin::True) != Some((d, c)) {
+            return None;
+        }
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::bool_true_fact_bare_test_in(&g, self.e, &names, &shown),
+            None => pretty::bool_true_fact_bare_test_in(&g, self.e, &names, value),
+        }
+    }
+
     fn mismatch_worded(&self, term: Option<&Term>, expected: &Value, found: &Value) -> Diagnostic {
         let mut expected_shown = self.show_expected(expected);
         let mut found_shown = self.show(found);
         // `e = True` and its short form `e` are the same proposition, but a
-        // mismatch compares them: when only one side would take the short
-        // form (a `Bool` constant on the other, say), show both in full.
+        // mismatch compares them: when both sides are `Bool` facts `e = True`
+        // and exactly one is written as the bare test `e` while the other is
+        // an explicit equation, show both in full (SW-7179).
         let expected_full = self.show_expected_full_bool(expected);
         let found_full = self.show_full_bool(found);
-        let full_bool = (expected_full != expected_shown) != (found_full != found_shown);
+        let kinds = (
+            self.bool_true_fact_bare_test(expected),
+            self.bool_true_fact_bare_test(found),
+        );
+        let full_bool = matches!(kinds, (Some(a), Some(b)) if a != b)
+            && (expected_full != expected_shown) != (found_full != found_shown);
         if full_bool {
             expected_shown = expected_full;
             found_shown = found_full;

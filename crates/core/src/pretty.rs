@@ -458,6 +458,30 @@ pub fn value_for_message_full_bool_in(
     })
 }
 
+/// Whether `value` is a `Bool` fact `e = True` at the top level, and if so
+/// whether its short form is the bare test `e` (`Some(true)`) or the explicit
+/// equation (`Some(false)`); `None` for anything else, comparisons and
+/// memberships included (SW-7179).
+pub fn bool_true_fact_bare_test_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    value: &Value,
+) -> Option<bool> {
+    let term = shown(g, names.len(), value).ok()?;
+    let Term::Eq(_, a, b) = term.strip_loc() else {
+        return None;
+    };
+    let printer = Printer::new(g, Some(scope));
+    if !printer.is_ctor(b, Builtin::True)
+        || printer.comparison(a).is_some()
+        || printer.keyed_membership(a).is_some()
+    {
+        return None;
+    }
+    Some(printer.bare_test(a, b))
+}
+
 /// [`value_for_message`], showing the arguments the compiler fills in, for
 /// two types that print the same without them.
 pub fn value_for_message_hidden(g: &Ev, names: &[Name], value: &Value) -> String {
@@ -2532,8 +2556,7 @@ impl<'g> Printer<'g> {
             // `a < b` and `a <= b` as propositions on `Nat`, `Int` and
             // `Float` compute to the `Bool` comparison being `True`.
             Term::Eq(_, a, b)
-                if !self.full_bool_equations.get()
-                    && self.is_ctor(b, Builtin::True)
+                if self.is_ctor(b, Builtin::True)
                     && let Some((op, lhs, rhs)) = self.comparison(a) =>
             {
                 let op = if op == "<" { op } else { self.sym("≤", "<=") };
@@ -2557,7 +2580,6 @@ impl<'g> Printer<'g> {
             // is written (docs/syntax.md, `L-MEMBERSHIP`).
             Term::Eq(_, a, b)
                 if !self.show_hidden.get()
-                    && !self.full_bool_equations.get()
                     && self.is_ctor(b, Builtin::True)
                     && let Some((x, container)) = self.keyed_membership(a) =>
             {
