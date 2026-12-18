@@ -8272,7 +8272,7 @@
     {
       "id": 2115,
       "title": "[Sonnet] Language server: a stopped search supervisor still drains the shared job queue and answers its share with null while other workers run; add a searches-off flag (SW-2087 C6)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -8283,9 +8283,9 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2091. After SW-2104 (same file). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has a search supervisor per worker (:496) and no searches-off flag.\n\nTriage (D3799, 2026-11-29): Stopped supervisor still drains the shared queue; answers null. Not run. Size S. Evidence: audit 22 Nov: no searches-off flag in crates/lsp/src/lib.rs\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Language-server worker/supervisor behaviour.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Supervisor stops only after repeated worker faults (keep_search_worker, lib.rs:735); needs fault injection via Options.faults in an in-process test, not stdio",
+      "body": "From SW-2091. After SW-2104 (same file). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has a search supervisor per worker (:496) and no searches-off flag.\n\nTriage (D3799, 2026-11-29): Stopped supervisor still drains the shared queue; answers null. Not run. Size S. Evidence: audit 22 Nov: no searches-off flag in crates/lsp/src/lib.rs\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Language-server worker/supervisor behaviour.\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: Supervisor stops only after repeated worker faults (keep_search_worker, lib.rs:735); needs fault injection via Options.faults in an in-process test, not stdio\n\nStarted 18 Dec 13:19, Sonnet, est. 35 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
