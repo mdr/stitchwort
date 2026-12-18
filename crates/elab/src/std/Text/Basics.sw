@@ -103,6 +103,23 @@ def Text.dropSpaces: (chars: List Char) → List Char
 def Text.trim (text: Text): Text :=
   MkText (List.reverseOnto (Text.dropSpaces (List.reverseOnto (Text.dropSpaces (Text.toList text)) [])) [])
 
+--| The text without whitespace at its start: `"  a b ".trimStart` is `"a b "`.
+def Text.trimStart (text: Text): Text := MkText (Text.dropSpaces (Text.toList text))
+
+--| The text without whitespace at its end: `"  a b ".trimEnd` is `"  a b"`.
+def Text.trimEnd (text: Text): Text :=
+  MkText (List.reverseOnto (Text.dropSpaces (List.reverseOnto (Text.toList text) [])) [])
+
+--| The characters in the opposite order: `"abc".reverse` is `"cba"`.
+def Text.reverse (text: Text): Text := MkText (List.reverseOnto (Text.toList text) [])
+
+--| `f` on each character, in order: `"abc".map Char.toUpper` upper-cases it. `f` may perform
+--| abilities, which run in character order.
+def Text.map (text: Text) (f: Char → {e} Char): {e} Text := MkText (List.map (Text.toList text) f)
+
+--| The characters satisfying `p`, in order. `p` may perform abilities, which run in character order.
+def Text.filter (text: Text) (p: Char → {e} Bool): {e} Text := MkText (List.filter (Text.toList text) p)
+
 --| The value of an ASCII digit: `Char.digitValue '7'` is `Some 7`, and a non-digit gives `None`.
 def Char.digitValue (char: Char): Option Nat :=
   if Nat.leq 48 (Char.toNat char) then (if Nat.leq (Char.toNat char) 57 then Some (Char.toNat char - 48) else None)

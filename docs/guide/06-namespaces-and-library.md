@@ -363,12 +363,16 @@ test "numbers" := "42".toNat == Some 42 ∧ "-7".toInt == Some (-7)
 test "toNat does not trim" := " 42 ".toNat == None ∧ " 42 ".trim.toNat == Some 42
 test "trim and slices" := "  tea ".trim == "tea" ∧ "teapot".take 3 == "tea"
 test "prefixes" := "L68".stripPrefix "L" == Some "68"
+test "replace, reverse and filter" :=
+  "a-b-c".replace "-" "+" == "a+b+c" ∧ "abc".reverse == "cba" ∧ "a1b2".filter .isAsciiDigit == "12"
 test "length counts characters" := "héllo".length == 5
 test "by position" := "teapot".get 3 == Some 'p' ∧ "teapot".slice 3 6 == "pot" ∧ "teapot".getOr 9 '.' == '.'
 test "concat" := Text.concat ["tea", "", "pot"] == "teapot"
 ```
 
 When a program runs, reading a text by position is cheap: `get`, `getOr`, `slice`, `take`, `drop`, `uncons` and `length` each take one step whatever the text's length, and a slice shares the text's characters rather than copying them. So a lexer can walk a source with `source.get pos` and cut each token out with `source.slice start pos`. Building a text piece by piece with `++` copies what came before each time; collect the pieces and join them once with `Text.concat` (or `joinWith`).
+
+Beside `trim`, a text has `trimStart` and `trimEnd`; `reverse`, `map` and `filter` work on its characters; and `replace text pattern replacement` changes each non-overlapping occurrence of `pattern`, left to right (an empty pattern changes nothing).
 
 Note that `Text.toNat` and `Text.toInt` don't trim spaces, while `Text.toNatOrFail` and `Text.toIntOrFail` do ([chapter 8](08-abilities.md)).
 
@@ -493,9 +497,13 @@ test "getOr gives a fallback" := (tally [3]).getOr 12 0 == 0
 test "set out of range changes nothing" := ([5, 6].toArray).set 2 9 == [5, 6].toArray
 
 test "getLt needs no Option when the index is in range" := ([7, 8, 9].toArray).getLt 1 == 8
+test "filter, take and append" :=
+  ([1, 2, 3, 4].toArray).filter (n => n > 2) == [3, 4].toArray
+    ∧ ([1, 2, 3].toArray).take 2 == [1, 2].toArray
+    ∧ ([1].toArray).append [2].toArray == [1, 2].toArray
 ```
 
-Nothing panics. `get array i` is an `Option`, `None` past the end; `getOr array i fallback` takes the answer for that case; and `getLt array i` takes a proof that `i < array.size`, found by `auto` where the compiler can see it (as for a literal array above, or after a check such as `if i < array.size`), so the result needs no `Option` at all. `set array i x` past the end leaves the array unchanged, as `List.set` does, and so do `modify` and `swap`. The rest: `size`, `push`, `pop`, `copy`, `replicate`, `tabulate`, `map`, `foldLeft`, `withIndex`, `toList` and `toVec`. Two arrays are equal when their lists are, and `toList` is what a proof sees: an array *is* its list, so every list lemma applies, and the proofs about a program that uses arrays are the proofs about the lists it would have used.
+Nothing panics. `get array i` is an `Option`, `None` past the end; `getOr array i fallback` takes the answer for that case; and `getLt array i` takes a proof that `i < array.size`, found by `auto` where the compiler can see it (as for a literal array above, or after a check such as `if i < array.size`), so the result needs no `Option` at all. `set array i x` past the end leaves the array unchanged, as `List.set` does, and so do `modify` and `swap`. The rest: `size`, `push`, `pop`, `copy`, `replicate`, `tabulate`, `map`, `filter`, `find`, `foldLeft`, `foldRight`, `any`, `all`, `count`, `contains`, `reverse`, `take`, `drop`, `append`, `withIndex`, `toList` and `toVec`. Two arrays are equal when their lists are, and `toList` is what a proof sees: an array *is* its list, so every list lemma applies, and the proofs about a program that uses arrays are the proofs about the lists it would have used.
 
 **In place.** `set`, `push`, `pop` and `modify` take the array and give back a new one, but when nothing else holds the old one, `stitchwort run` (native code or `--machine`, and the playground) changes the same buffer instead of copying it. That is what makes the loop above linear. It only works while you pass the new array on and don't use the old one again. If you do (the old array is kept in a variable you read later, a `Map`, a closure), the first change must copy it first: the answer is still right, but that step takes time in proportion to the array's size, which brings back the cost you used an array to avoid. Under `--js` (and in exported JavaScript) an array is a *version array*: the newest version holds the buffer and an older one a record of the changes since, so changing the newest is one step too and nothing is copied; reading or changing an old version rebuilds it first, which takes time in proportion to the changes made after it. So the advice is the same everywhere: pass the new array on.
 
