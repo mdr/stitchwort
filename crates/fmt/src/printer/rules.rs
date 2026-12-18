@@ -358,6 +358,7 @@ impl<'a> Rules<'a> {
                 text: text.to_string(),
                 src_indent: self.line_indent_at(range.start),
                 least: self.text_block_least(i),
+                hole: self.ends_at_hole(i),
             }
         } else {
             Doc::text(text)
@@ -414,13 +415,23 @@ impl<'a> Rules<'a> {
         if least == usize::MAX { 0 } else { least }
     }
 
+    /// Whether token `i` is a literal's piece that a `${` follows, so that
+    /// the last line of its text holds the `${` and is not blank.
+    fn ends_at_hole(&self, i: usize) -> bool {
+        matches!(self.tokens[i].tok, Tok::StrStart(_) | Tok::StrMid(_))
+    }
+
     /// The least indentation of a non-blank line after the first in token
     /// `j`'s text, or `usize::MAX` if it has none.
     fn piece_least(&self, j: usize) -> usize {
-        self.src[token_text_range(&self.tokens[j])]
-            .split('\n')
+        let text = &self.src[token_text_range(&self.tokens[j])];
+        let last = text.split('\n').count() - 1;
+        let hole = self.ends_at_hole(j);
+        text.split('\n')
+            .enumerate()
             .skip(1)
-            .filter(|line| !line.trim_matches([' ', '\r']).is_empty())
+            .filter(|&(k, line)| (hole && k == last) || !line.trim_matches([' ', '\r']).is_empty())
+            .map(|(_, line)| line)
             .map(|line| line.len() - line.trim_start_matches(' ').len())
             .min()
             .unwrap_or(usize::MAX)

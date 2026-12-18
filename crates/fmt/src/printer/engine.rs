@@ -106,6 +106,9 @@ pub enum Doc {
         text: String,
         src_indent: usize,
         least: usize,
+        /// The text ends where a `${` starts, so its last line is not blank
+        /// even if it holds only spaces: the `${` is on it, and it moves.
+        hole: bool,
     },
     /// Starts a new line here unless at the start of one: before an own-line
     /// comment. A line started this way is a comment break (S40), and the
@@ -648,7 +651,8 @@ impl Printer {
                     text,
                     src_indent,
                     least,
-                } => self.verbatim(text, *src_indent, *least, indent),
+                    hole,
+                } => self.verbatim(text, *src_indent, *least, *hole, indent),
             }
         }
     }
@@ -752,13 +756,18 @@ impl Printer {
         }
     }
 
-    fn verbatim(&mut self, text: &str, src_indent: usize, least: usize, indent: usize) {
+    fn verbatim(&mut self, text: &str, src_indent: usize, least: usize, hole: bool, indent: usize) {
         if text.is_empty() || !self.before_code(text, indent) {
             return;
         }
         self.comment_floor = None;
         self.pay_indent();
-        let shifted = shift_lines(text, self.line_indent as i64 - src_indent as i64, least);
+        let shifted = shift_lines(
+            text,
+            self.line_indent as i64 - src_indent as i64,
+            least,
+            hole,
+        );
         self.out.push_str(&shifted);
         match shifted.rfind('\n') {
             Some(k) => {
@@ -979,18 +988,20 @@ fn fits_flat(doc: &Doc, indent: usize, left: isize, at: &Measure<'_>) -> bool {
 
 /// `text` with every line after the first moved right by `shift` columns
 /// (left if negative), as far as `least`, the least indentation of a
-/// non-blank line, allows. Lines of only spaces stay as they are.
-pub(crate) fn shift_lines(text: &str, shift: i64, least: usize) -> String {
+/// non-blank line, allows. Lines of only spaces stay as they are, except
+/// the last when `hole` (a `${` follows the text on it).
+pub(crate) fn shift_lines(text: &str, shift: i64, least: usize, hole: bool) -> String {
     if shift == 0 || !text.contains('\n') {
         return text.to_string();
     }
     let blank = |line: &str| line.trim_matches([' ', '\r']).is_empty();
     let shift = shift.max(-(least as i64));
+    let last = text.split('\n').count() - 1;
     let mut out = String::with_capacity(text.len());
     for (k, line) in text.split('\n').enumerate() {
         if k > 0 {
             out.push('\n');
-            if !blank(line) {
+            if !blank(line) || (hole && k == last) {
                 if shift >= 0 {
                     out.extend(std::iter::repeat_n(' ', shift as usize));
                 } else {
@@ -1109,6 +1120,7 @@ mod tests {
                     text: "b\n    c".into(),
                     src_indent: 2,
                     least: 4,
+                    hole: false,
                 },
             ]),
         );
