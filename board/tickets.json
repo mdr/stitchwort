@@ -1,5 +1,5 @@
 {
-  "next": 7257,
+  "next": 7259,
   "tickets": [
     {
       "id": 47,
@@ -65258,7 +65258,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -65346,7 +65346,7 @@
     {
       "id": 7256,
       "title": "[Opus] [paper] Handler removal stage 1 prework (handler-removal.md §6 'first hour'): (1) is a lambda's body always recognisable as a computation in the erased IR; (2) does opt.rs keep one lambda identity when it inlines a handler (Parse.run) at several sites, i.e. do all Parse.run sites share one set of twins; also why December's specialiser skips closures applied inside %EffectBind continuations. Read-only, IR dumps (STITCHWORT_DUMP_IR=<def>)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65354,7 +65354,41 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Paper lane started 18 Dec 19:37, Opus, est. 30 min.",
+      "body": "Paper lane started 18 Dec 19:37, Opus, est. 30 min.\n\nOpus paper, ~8 min (est. 30). docs/reviews/SW-7256-stage1-prework.md: (1) lambdas carry no type in IR; positions guarantee computations; changes: classifier for direct entries, %applyDirect arity check, row constants first; (2) inlining keeps one lambda identity: one twin set per handler holds; (3) specialiser stops at lambda boundaries (fix: SW-7258); (4) design changes: look through single-use lets in §2.4, optimize needs a cache-keeping entry for twins, dead_params counts both entries, transparency from %EffectFoldForwarding. New: no bind rules in opt.rs (SW-7257, −20% on probe).",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "4cf8902c6c"
+      ]
+    },
+    {
+      "id": 7257,
+      "title": "[Opus] Bind simplification rules in opt.rs (SW-7256 lane B): opt.rs has no %EffectBind rules; add bind(Done v, k) → k v and bind(bind(c, λx.e), k) → bind(c, λx. bind(e, k)) (and look through single-use lets). Probe loop 8.36 G → 6.67 G net instructions (−20%, measured, ~845 per redundant bind); Day 18 IR has 41 nested binds of 491; guess expressions −5 to 15% (low confidence): measure expressions/scan/bridge instructions before and after; stop if under half of 5%. Results unchanged (D3447). Re-measure SW-7250's baseline after.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7258,
+      "title": "[Sonnet] Specialiser sees inside closures (SW-7256 lane A): calls/fixed/only_applied/redirect/Own::builds (opt.rs:1989, 2513) stop at a lambda's boundary, so a recursive call passing the closure on inside a bind continuation keeps each/NonEmptyList.find generic; follow closures into lambda bodies; ~4.7% on a probe loop (measured), less on parsers. Also reconcile calls vs Cx::recursive on recursion inside lambdas.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
