@@ -1,5 +1,5 @@
 {
-  "next": 7185,
+  "next": 7188,
   "tickets": [
     {
       "id": 47,
@@ -63982,6 +63982,54 @@
       ],
       "epic": "diagnostics",
       "body": "Started 18 Dec 02:40, Sonnet, est. 20 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7185,
+      "title": "[Sonnet] Complete D1140 (a) for dot-form operands of =: effects::passed_operand (effects.rs ~4069, via comp_value) only recognises a plain name (applied), so x.inner = y.inner on Effect.Comp fields runs both sides while Holder.inner x = … compares computations. Judge the operand by its type (fields, field chains, dot calls returning a computation, annotations). Repro: x.inner = Effect.Comp.Done 3 refused, Holder.inner x = Effect.Comp.Done 3 checks. Then drop SW-7178's T.ext skip for computation fields (derive_ext.rs has_comp_field). docs/reviews/SW-7183-equality-of-computations.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7186,
+      "title": "[Sonnet] An annotation with a computation type is always E-TYPE-MISMATCH: def f (c: Effect.Comp Effect.NoOp Effect.NoRes Nat): Effect.Comp Effect.NoOp Effect.NoRes Nat := (c : Effect.Comp Effect.NoOp Effect.NoRes Nat) is refused (SW-7183 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7187,
+      "title": "[DeepSeek] An ∧ in a def … : Prop body whose operands run (computation-typed operands) elaborates through a Bool if (if (decEq …).holds then … else False = True) instead of the ∧ written; same meaning, odd term (SW-7183 finding, low priority)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
