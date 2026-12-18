@@ -64344,7 +64344,7 @@
     {
       "id": 7202,
       "title": "[Sonnet] search ranking: std Float lemmas (Float.atLeastOf, Float.leOfLeqFalse) rank near the top for a plain Nat ≤ goal; add a relatedness signal by the goal's type (SW-952 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64352,10 +64352,12 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 08:23, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 08:23, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked, ~11 min (est. 30). Not a matcher bug: Float.Theory.atLeastOf etc. are Nat statements living under Std.Float. New sort key after relatedness: a Std.<Type>.… lemma whose type the goal's text doesn't name ranks later. Test lemmas_about_the_goals_types_come_before_other_types.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b3b904a8e6"
+      ]
     },
     {
       "id": 7203,
