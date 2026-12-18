@@ -74,8 +74,9 @@
 //!
 //! A table lists only *wholly direct* twins ([`finish_tables`]): an entry
 //! whose twin still holds a residual fold would start a new handler on
-//! every call (§2.6). Deep in a body, a bind's continuation is a call of
-//! its lambda's twin instead of inlined ([`OUTLINE`]), so a long straight
+//! every call (§2.6). Past a few binds deep, a bind's continuation is a
+//! call of its lambda's twin instead of inlined ([`OUTLINE`]), so twins
+//! stay small enough for native code to compile well, and a long straight
 //! line of operations doesn't end in a fold at the depth limit. A call
 //! passing constructors without fields gets a twin for them (§2.7, row
 //! constants first: `List.find[Ops][Total]`), where a `match` on one is
@@ -142,8 +143,10 @@ thread_local! {
 }
 
 /// Whether closures get direct entries (§2.6): off unless
-/// `STITCHWORT_DIRECT_ENTRY=1`, as so far native code runs Day 18 slower
-/// with them (the module's doc says why).
+/// `STITCHWORT_DIRECT_ENTRY=1`. With them native code runs Day 18 of 2020
+/// 2.7 times faster and Day 3 of 2024 a fifth faster
+/// (docs/reviews/SW-7250-native-spike.md); they stay off until the
+/// differential tests have run over the examples and AoC with them on.
 pub fn entries_enabled() -> bool {
     ENTRIES
         .get()
@@ -232,9 +235,18 @@ enum Of {
 type Consts = Rc<[(Slot, TypeId, u32)]>;
 
 /// How deeply `T` inlines a bind's continuation: past it, the continuation
-/// is a call of its lambda's twin ([`T::bind`]). Half the depth limit, so
-/// the matches and `if`s inside a clause still fit under it.
-const OUTLINE: usize = MAX_DEPTH / 2;
+/// is a call of its lambda's twin ([`T::bind`]). It keeps twins small. A
+/// continuation inlined is copied into every branch that reaches it, and
+/// native code compiles a body of over 512 instructions or 128 registers
+/// several times slower (a register file on the heap, in parts:
+/// `stitchwort_native::n1`, "Large bodies"). Day 18 of 2020, in units of
+/// 10⁹ instructions for 180 copies of its input, closures' entries on: 256
+/// at 100 (twins of up to 4,000 instructions), 61 at 24, 53 at 16 and 12,
+/// 56 at 8, 92 at 0 (a call for every bind). 8 leaves room under the 512:
+/// the largest twin there has about 370. A limit on the twin's size would
+/// fit better than one on depth: Day 3 of 2024's `findAllFuel` is 757
+/// instructions at 8, being wide rather than deep.
+const OUTLINE: usize = 8;
 
 /// The most twins one table of direct entries holds; a lambda past it has
 /// no direct entry.
@@ -1539,8 +1551,9 @@ impl T<'_, '_> {
         match known.as_ref().unwrap_or(k) {
             Expr::Closure(l, caps) if program.lambdas[l.0 as usize].params == 1 => {
                 let lambda = &program.lambdas[l.0 as usize];
-                // Deep in a body, the continuation is called, as its own
-                // twin translated from depth 0, instead of inlined: a long
+                // Past a few binds deep, the continuation is called, as
+                // its own twin translated from depth 0, instead of inlined
+                // ([`OUTLINE`]). Besides keeping twins small, a long
                 // straight line of operations (a parser's) would otherwise
                 // reach the depth limit and end in a residual fold, which
                 // makes the whole twin partial.

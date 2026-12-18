@@ -483,6 +483,19 @@ the exception, and is §6.
   parser, each about its original's size, so the code reachable from
   `main` grows by less than a quarter. Stage 5's per-closure copies are
   December's mechanism and spend December's budget.
+- **A twin's own size is bounded too** (learned in stage 1's spike,
+  [SW-7250](../reviews/SW-7250-native-spike.md)). Native code compiles
+  a body of over 128 registers or 512 bytecode instructions on a slow
+  path (its registers in a heap array made and released on every call),
+  and no ordinary body is near either. Twins that inlined every clause
+  and continuation were ten times over both, and Day 18 ran at 256 G
+  against main's 153 G; with continuations called past 8 binds deep and
+  slots shared by scope it runs at 56 G. So a twin stays under the
+  backend's limits by construction: past a size budget, a continuation
+  or clause is a call of its own twin. As built the rule is a depth (8);
+  a count of the body's size is the next step. Day 18's bytecode is 3.7
+  times its size with entries off, not the quarter more estimated
+  above.
 - **How it's measured**, in stage 2's report: the number of twins and
   the IR's `size` before and after for each of the core ten and for the
   largest AoC day; the native code bytes of `build --native`; and

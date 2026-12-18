@@ -1308,6 +1308,10 @@ pub(crate) fn emit(
         Some(n) => (0, n.max(1)),
         None => (VARIABLE_REGISTERS, PART_INSTRS),
     };
+    // With `STITCHWORT_NATIVE_SIZES` set, each body's size goes to standard
+    // error, and whether it has a register file: a body that has one runs
+    // several times slower, so a pass that makes large bodies shows here.
+    let sizes = std::env::var_os("STITCHWORT_NATIVE_SIZES").is_some();
     for &code in &plan.bodies {
         let body = &image.codes[code as usize];
         let params = body.params;
@@ -1317,6 +1321,14 @@ pub(crate) fn emit(
         // variables whatever its size (`borrow::MAX_REGS` keeps it small).
         let lends = body.borrowed.iter().any(|b| *b);
         let in_file = !lends && (body.regs > variable_registers || body.instrs.len() > part_instrs);
+        if sizes {
+            eprintln!(
+                "size: {} regs={} instrs={} file={in_file} lends={lends}",
+                symbols[&code],
+                body.regs,
+                body.instrs.len()
+            );
+        }
         // A body with a register file is compiled in parts of at most
         // `part_instrs` instructions, each its own function, so that no
         // function Cranelift is given grows with the program; the first is

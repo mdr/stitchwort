@@ -135,6 +135,41 @@ in [../proposals/README.md](../proposals/README.md).
   polish. What would decide whether the design can pay: a second
   optimiser run over the twins (slot reuse, smaller frames) and a look
   at the native code `level`'s twin compiles to, before more coverage.
+- **The spike (D4117, Fable): the twins were on native code's slow path
+  for large bodies; kept small, expressions is 2.75 times faster than
+  main with entries on.**
+  [../reviews/SW-7250-native-spike.md](../reviews/SW-7250-native-spike.md).
+  - *Problem.* Native code keeps a body's registers in machine registers
+    only up to 128 registers and 512 instructions; past either they live
+    in a heap array made, erased, walked and freed on every call
+    (`n1.rs`, "Large bodies"). The twins inlined every continuation (to
+    100 deep, copied into each branch) with fresh slots for each:
+    `level`'s had 1,575 registers and 4,064 instructions, 14 hot twins
+    were over the line, and 60% of the samples were that array's upkeep.
+  - *Change.* Continuations are called, not inlined, past 8 binds deep
+    (`OUTLINE`), and a last pass (`slots.rs`) renumbers a body of over
+    100 slots by scope, so branches share. `STITCHWORT_NATIVE_SIZES=1`
+    lists each body's size and whether it is on a register file.
+    Entries still off by default.
+  - *Measured* (four interleaved rounds, the first discarded, medians,
+    **a cache folder per variant**; same answers everywhere):
+
+    | program | main, net | entries off, net | entries on, net | lane 2's build, entries on |
+    |---|---:|---:|---:|---:|
+    | expressions (×180) | 153.1 G | 147.3 G (−3.8%) | **55.7 G (−63.6%)** | 256.2 G |
+    | scan (×200) | 170.2 G | 164.7 G (−3.2%) | 131.9 G (−22.5%) | 153.2 G |
+
+    Start-up 2.4 G on main, 3.4 G (expressions) with entries on. The
+    hand-written twin (SW-7241) at ×180 is 41.1 G. Day 18's bytecode:
+    2,340 instructions with entries off, 39,373 with lane 2's twins,
+    8,763 now. Scan's `findAllFuel` twin is still over 512 instructions
+    and 13% of its samples are still the effect runtime.
+  - *The earlier figures above include recompiling.* A project's native
+    code cache belongs to one build, so two binaries run in turn in one
+    folder each recompile everything on their long run and nothing on
+    the start-up run after it. That put about 2 G on ordinary runs and
+    40 G on lane 2's entries-on figure (296 G is 256 G of running), and
+    explains the 260 G. Measure with `--cache-dir` per binary.
 
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 
