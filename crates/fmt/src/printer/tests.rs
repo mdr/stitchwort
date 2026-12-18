@@ -77,6 +77,20 @@ fn a_forall_glued_to_the_theorem_name_is_separated() {
 }
 
 #[test]
+fn a_block_as_a_quantifier_body_goes_below_at_2() {
+    // SW-3981: the block's later lines were at the quantifier's column, so
+    // they read as new statements and the output didn't parse.
+    check(
+        "def P: Prop := ∀ (n: Nat) =>\n  let m := n + 1\n  m > n\n",
+        "def P: Prop := ∀ (n: Nat) =>\n  let m := n + 1\n  m > n\n",
+    );
+    check(
+        "def Q: Prop := ∃ (n: Nat) =>\n  let m := n + 1\n  m > n\n",
+        "def Q: Prop := ∃ (n: Nat) =>\n  let m := n + 1\n  m > n\n",
+    );
+}
+
+#[test]
 fn a_match_opens_on_the_header_line_and_two_arms_go_one_a_line() {
     // D3553, S20, D3566.
     check(
