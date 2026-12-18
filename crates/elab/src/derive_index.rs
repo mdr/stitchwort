@@ -125,15 +125,15 @@ impl Elaborator {
             self.clear_metas();
             if result.is_ok() {
                 result = self.definition(&definition.0, &definition.1);
-                if let Err(e) = &result {
-                    self.trace_derive_failure("the enum index family", d, &definition, e);
-                }
             }
         }
         self.clear_metas();
         match result {
             Err(e) if crate::undo::fatal(&e) => Err(e),
-            _ => Ok(()),
+            Err(e) => self
+                .generated_failure("the enum index family", d, &"(source not kept)", &e)
+                .map(drop),
+            Ok(()) => Ok(()),
         }
     }
 

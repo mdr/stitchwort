@@ -133,8 +133,7 @@ impl Elaborator {
             Ok(()) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
-                self.trace_derive_failure("`Finite`", d, &"(source not kept)", &e);
-                let why = self.derivation_bug("Finite", d, &e);
+                let why = self.generated_failure("`Finite`", d, &"(source not kept)", &e)?;
                 self.tables.no_finite.insert(&self.session.owners, d, why);
             }
         }

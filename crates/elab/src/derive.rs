@@ -523,8 +523,7 @@ impl Elaborator {
             Ok(()) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
-                self.trace_derive_failure("`==`", d, &"(source not kept)", &e);
-                let why = self.derivation_bug("DecEq", d, &e);
+                let why = self.generated_failure("`==`", d, &"(source not kept)", &e)?;
                 self.forget_new_instances(&before);
                 refuse(self, why)
             }
@@ -1097,12 +1096,42 @@ impl Elaborator {
         }
     }
 
-    /// The reason recorded when the source a derivation of `interface` for
-    /// `d` generated fails to check: that is the derivation's fault, so it
-    /// says so, with the internal error kept in brackets. Without this the
-    /// internal error reads as if the user's own code were wrong.
-    pub(crate) fn derivation_bug(&self, interface: &str, d: DataId, e: &Diagnostic) -> String {
-        derivation_bug_text(interface, self.kernel.data(d).name(), &e.message)
+    /// The one way a generated group of declarations fails (SW-1930), for
+    /// the plan-excluded failures: the deriver's checks ran before the
+    /// source was generated, so a refusal of that source that isn't
+    /// [`crate::undo::fatal`] is a compiler bug, reported as `E-INTERNAL` at
+    /// the type with the inner error in a note. A caller re-raises what
+    /// `fatal` says (resource errors, ill-typed terms), then returns this
+    /// for the rest.
+    ///
+    /// The exception is `E-INSTANCE-BUDGET`: a limit the plan can't rule
+    /// out (the user's `--instance-budget` can be tiny), not a bug. That
+    /// comes back as `Ok(reason)`, for the caller to store as the
+    /// derivation's "deriving it failed" note, as it does for a plan that
+    /// refuses. A derivation designed to say "not possible" (`Decidable` on
+    /// a record with an undecidable field) doesn't come here at all.
+    pub(crate) fn generated_failure(
+        &self,
+        what: &str,
+        d: DataId,
+        source: &dyn std::fmt::Debug,
+        e: &Diagnostic,
+    ) -> std::result::Result<String, Diagnostic> {
+        self.trace_derive_failure(what, d, source, e);
+        let data = self.kernel.data(d);
+        if e.code == "E-INSTANCE-BUDGET" {
+            return Ok(format!(
+                "deriving {what} for `{}` stopped at a limit: {}",
+                data.name(),
+                e.message
+            ));
+        }
+        Err(generated_failure_diagnostic(
+            what,
+            data.name(),
+            data.span(),
+            e,
+        ))
     }
 
     /// Declares `T.%tag : [params] -> T params -> Nat`.
@@ -2983,12 +3012,22 @@ pub(crate) fn let_in(span: Span, x: &str, ty: Option<Expr>, value: Expr, body: E
 /// A signature and its equations.
 type Definition = (Decl, Vec<Decl>);
 
-/// See [`Elaborator::derivation_bug`].
-fn derivation_bug_text(interface: &str, data: &str, inner: &str) -> String {
-    format!(
-        "the derivation of `{interface}` for `{data}` failed. This is a bug in Stitchwort, \
-         not a problem in your code (internal error: {inner})"
+/// [`Elaborator::generated_failure`]'s diagnostic.
+fn generated_failure_diagnostic(
+    what: &str,
+    data: &str,
+    span: stitchwort_syntax::Span,
+    inner: &Diagnostic,
+) -> Diagnostic {
+    Diagnostic::error(
+        "E-INTERNAL",
+        format!("internal error: deriving {what} for `{data}` failed"),
     )
+    .with_label(span, "generated for this type")
+    .with_note(format!(
+        "this is a bug in the compiler: {} {}",
+        inner.code, inner.message
+    ))
 }
 
 /// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.
@@ -3044,10 +3083,21 @@ mod trace_tests {
     }
 
     #[test]
-    fn derivation_bug_text_blames_the_derivation_and_keeps_the_inner_error() {
-        let text = derivation_bug_text("Finite", "Mid", "`MA` takes 2 arguments, but is given 3");
-        assert!(text.contains("derivation of `Finite` for `Mid` failed"));
-        assert!(text.contains("bug in Stitchwort, not a problem in your code"));
-        assert!(text.contains("`MA` takes 2 arguments, but is given 3"));
+    fn generated_failure_is_an_internal_error_at_the_type_with_the_inner_error() {
+        let inner = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch".to_string());
+        let e = generated_failure_diagnostic(
+            "`Show`",
+            "Main.Cell",
+            stitchwort_syntax::Span::NOWHERE,
+            &inner,
+        );
+        assert_eq!(e.code, "E-INTERNAL");
+        assert!(e.message.contains("deriving `Show` for `Main.Cell` failed"));
+        assert!(e.labels.len() == 1);
+        assert!(
+            e.notes
+                .iter()
+                .any(|n| n.contains("E-TYPE-MISMATCH type mismatch"))
+        );
     }
 }
