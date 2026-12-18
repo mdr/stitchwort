@@ -778,6 +778,26 @@ impl Elaborator {
         // The names of an import that failed (and was reported) aren't
         // reported again where they're used.
         diagnostics.retain(|d| !self.lost_to_a_failed_import(d));
+        // An `import` that didn't parse (and was reported by the parser)
+        // brought in nothing, so an unknown name in its file may be from it.
+        for d in &mut diagnostics {
+            if d.code != "E-UNKNOWN-NAME" {
+                continue;
+            }
+            let at = d.primary_span();
+            let first = files.iter().find_map(|unit| {
+                let in_file = unit.file.is_none() || unit.file == at.map(|s| s.file);
+                in_file
+                    .then(|| unit.module.failed_imports.first())
+                    .flatten()
+            });
+            if let Some(import) = first {
+                d.notes.push(format!(
+                    "the `import` on line {} didn't parse; this name may come from it",
+                    import.line
+                ));
+            }
+        }
         // Failing because something used failed goes without saying when
         // that failure is reported too.
         if diagnostics

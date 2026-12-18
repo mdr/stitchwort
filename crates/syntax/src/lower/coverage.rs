@@ -171,6 +171,20 @@ def f: Nat := (
         assert_eq!(unsplit.lowered, [NodeKind::Error]);
     }
 
+    /// An `import` that doesn't parse is recorded with its line, and
+    /// declares no names; one that parses isn't.
+    #[test]
+    fn a_failed_import_is_recorded_with_its_line() {
+        let text = "import Std (List)\nimport Std (\nimport Std.Foo (\n\ndef x: Nat := 1\n";
+        let file = SourceMap::new().next_id();
+        let (module, errors, _) = crate::parse_module_and_tree(file, text, crate::DEFAULT_STACK);
+        assert_eq!(errors.len(), 2, "{errors:#?}");
+        let lines: Vec<_> = module.failed_imports.iter().map(|f| f.line).collect();
+        assert_eq!(lines, [2, 3]);
+        assert_eq!(module.imports.len(), 1);
+        assert!(module.failed.is_empty());
+    }
+
     /// A single expression's tree has an `Expression` root holding it,
     /// even when one construct covers all of it.
     #[test]

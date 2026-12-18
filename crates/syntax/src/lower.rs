@@ -71,7 +71,7 @@
 //! frame small: a lowering function that inlines a large helper can cost the
 //! nesting limit more than a measurable slowdown would.
 
-use crate::ast::{Decl, Expr, FailedName, Import, Module, NamespaceDecl};
+use crate::ast::{Decl, Expr, FailedImport, FailedName, Import, Module, NamespaceDecl};
 use crate::source::FileId;
 use crate::stack::StackLimit;
 use crate::tree::{Node, NodeKind, SyntaxFile};
@@ -157,6 +157,8 @@ pub enum LoweredDecl {
     /// A declaration that didn't parse: the names it would have declared
     /// ([`Module::failed`]).
     Failed(Vec<FailedName>),
+    /// An `import` that didn't parse ([`Module::failed_imports`]).
+    FailedImport(FailedImport),
 }
 
 /// The lowering of one file's tree.
@@ -211,6 +213,7 @@ impl<'f> Lower<'f> {
                     module.decls.extend(decls);
                 }
                 Ok(LoweredDecl::Failed(names)) => module.failed.extend(names),
+                Ok(LoweredDecl::FailedImport(import)) => module.failed_imports.push(import),
                 Err(what) => {
                     module.decls.extend(self.signature_despite(root, &what));
                     unsupported.push((i, what));
@@ -261,6 +264,9 @@ impl<'f> Lower<'f> {
                 Ok(LoweredDecl::Decls(vec![self.kept_signature(root)?]))
             }
             NodeKind::Error => {
+                if let Some(import) = self.failed_import(root) {
+                    return Ok(LoweredDecl::FailedImport(import));
+                }
                 // A definition that failed after its header: the header's
                 // own error, such as a parameter named twice, came first.
                 if let Err(refused @ Unsupported::Invalid(_)) = self.header_of(root) {

@@ -1883,6 +1883,17 @@ pub struct FailedName {
     pub error_at: Option<Span>,
 }
 
+/// An `import` that failed to parse ([`Module::failed_imports`]): what it
+/// would have brought in is unknown, so a name that doesn't resolve may be
+/// from it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FailedImport {
+    /// The `import` keyword.
+    pub span: Span,
+    /// The keyword's line, counting from 1.
+    pub line: u32,
+}
+
 /// `namespace Day05`: the first line of a file, saying which namespace its
 /// declarations go in (docs/proposals/multi-file.md §4.2).
 #[derive(Clone, Debug)]
@@ -1902,6 +1913,9 @@ pub struct Module {
     /// Names declared by declarations that failed to parse, so aren't in
     /// `decls` (only `parse_module_recovering` fills it).
     pub failed: Vec<FailedName>,
+    /// The `import`s that failed to parse, in order, which brought in
+    /// nothing (only `parse_module_recovering` fills it).
+    pub failed_imports: Vec<FailedImport>,
     /// The doc links (``[`Name`]``) in the file's `--|` comments, in order:
     /// resolved after the namespace is checked
     /// (docs/proposals/documentation.md §7).
