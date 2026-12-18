@@ -13952,7 +13952,7 @@
     {
       "id": 2978,
       "title": "[DeepSeek] VS Code client tests: runner.test.js 'per-group runs against a stub CLI report progressively and a stop kills the rest' fails on main, also before SW-2965 (9bc119666; twice on Speedwell 12 Nov, not only under load): find when it broke and fix",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -13962,9 +13962,9 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): VS Code runner test fails on main. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. VS Code tests",
+      "body": "Triage (D3799, 2026-11-29): VS Code runner test fails on main. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. VS Code tests\n\n18 Dec precheck (orchestrator): not reproduced at 46366848aa: the named test passes alone (149 ms) and runner.test.js passes 18/18 five times in a row. Closed; reopen with a failing run.",
       "created": "2026-11-12",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
