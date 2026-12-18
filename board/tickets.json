@@ -64357,7 +64357,7 @@
     {
       "id": 7203,
       "title": "[Sonnet] search --at: misses lemmas that apply only after unfolding the goal's definition; slow re-checks (SW-952 parts 2 and 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64365,10 +64365,12 @@
         "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 07:39, Sonnet, est. 35 min: part 2 (unfolding) first, part 3 (slow re-checks) only if measured and in time.",
+      "body": "Started 18 Dec 07:39, Sonnet, est. 35 min: part 2 (unfolding) first, part 3 (slow re-checks) only if measured and in time.\n\nModel result: Sonnet, worked, ~43 min (est. 35). Part 2: goals arrive unfolded, so the miss was a lemma stating a definition that unfolds to a ∀ (Mono inc); unfold_conclusions opens such conclusions for matching; a warning names them; test a_lemma_stating_the_definition_the_goal_unfolds_from_closes. Part 3 measured: warm search --at 2.5 s (open 0.14 s, search 0.3 s, 521 kernel checks 0.9 s), no hotspot, no change. Findings SW-7204, SW-7205.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "287ddbbb7a"
+      ]
     },
     {
       "id": 7204,
