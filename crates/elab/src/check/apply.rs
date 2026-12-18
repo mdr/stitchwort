@@ -1,0 +1,2489 @@
+use super::*;
+
+pub(super) fn ctor_args<'a>(args: &[Arg<'a>]) -> Vec<CtorArg<'a>> {
+    args.iter()
+        .map(|a| match a {
+            Arg::Explicit(e) => CtorArg::Pos(e),
+            Arg::Named(n, e) => CtorArg::Named(n, e),
+            Arg::NamedExplicit(n, e) => CtorArg::NamedExplicit(n, e),
+            Arg::Piped(_) => unreachable!("`|>` applies a constructor as a function"),
+            Arg::Default(_) => unreachable!("a constructor's fields aren't filled by default"),
+        })
+        .collect()
+}
+
+/// The data type's parameters, then the fields of constructor `c` of `d`,
+/// as a signature for named arguments: `Cons [a := Nat] 1 Nil` names
+/// `List`'s parameter `a` (D3514). A parameter is implicit in the
+/// constructor whatever its bracket in the type's header, and `auto` stays
+/// `auto`. One that an implicit field of the same name shadows, as in the
+/// declaration, can't be named, so `[n := …]` still means the field.
+pub(super) fn ctor_signature(cx: &Ctx, d: DataId, c: usize) -> crate::named::Signature {
+    let g = cx.g();
+    let data = g.data(d);
+    let ctor = &data.ctors()[c];
+    let implicit = |i: usize| ctor.implicit.get(i).copied().unwrap_or(false);
+    let shadowed =
+        |name: &Name| (ctor.fields.iter().enumerate()).any(|(i, (f, _))| implicit(i) && f == name);
+    let params = data.params().iter().enumerate().map(|(j, (name, _))| {
+        let name = match shadowed(name) {
+            true => Name::from("%shadowed"),
+            false => name.clone(),
+        };
+        let icit = match data.auto_params().get(j).copied().unwrap_or(false) {
+            true => Icit::Auto,
+            false => Icit::Implicit,
+        };
+        (name, icit)
+    });
+    let fields = ctor.fields.iter().enumerate().map(|(i, (name, _))| {
+        let icit = if implicit(i) {
+            Icit::Implicit
+        } else {
+            Icit::Explicit
+        };
+        (name.clone(), icit)
+    });
+    crate::named::declared(params.chain(fields).collect::<Vec<_>>())
+}
+
+/// What a constructor's arguments give: the data type's parameters named,
+/// and each field.
+pub(super) struct CtorGiven<'a> {
+    pub(super) params: Vec<Option<&'a Expr>>,
+    pub(super) fields: Vec<Option<&'a Expr>>,
+}
+
+/// What `args` give each field of constructor `c` of `d`, and each of the
+/// data type's parameters named (§4.2 rule 1, D1096, D3514), or an error if
+/// they don't fit its signature.
+pub(super) fn ctor_fill<'a>(
+    cx: &Ctx,
+    d: DataId,
+    c: usize,
+    args: &[CtorArg<'a>],
+) -> Result<CtorGiven<'a>> {
+    let ctor = &cx.g().data(d).ctors()[c];
+    let as_args: Vec<Arg<'a>> = (args.iter())
+        .map(|a| match a {
+            CtorArg::Pos(e) => Arg::Explicit(e),
+            CtorArg::Named(n, e) => Arg::Named(n, e),
+            CtorArg::NamedExplicit(n, e) => Arg::NamedExplicit(n, e),
+        })
+        .collect();
+    let sig = ctor_signature(cx, d, c);
+    let (assigned, overflow) = crate::named::assign(cx, &sig, &as_args).map_err(|e| {
+        // The constructor's own wording for a field it doesn't have.
+        if e.code == "E-UNKNOWN-NAME" {
+            let mut e = e;
+            e.message = format!("`{}` has no such field or type parameter", ctor.name);
+            if let Some(label) = e.labels.first_mut() {
+                let data = cx.g().data(d).name().clone();
+                label.message =
+                    format!("not a field of `{}` or a parameter of `{data}`", ctor.name);
+            }
+            e
+        } else {
+            e
+        }
+    })?;
+    if !overflow.is_empty() {
+        let wanted = sig
+            .params
+            .iter()
+            .filter(|p| p.icit == Icit::Explicit)
+            .count();
+        let given = (args.iter())
+            .filter(|a| !matches!(a, CtorArg::Named(..)))
+            .count();
+        let mut error = match overflow.iter().find_map(argument_span) {
+            Some(span) => {
+                let plural = if wanted == 1 { "argument" } else { "arguments" };
+                Diagnostic::error(
+                    "E-NOT-A-FUNCTION",
+                    format!(
+                        "`{}` takes {wanted} {plural}, but is given {given}",
+                        ctor.name
+                    ),
+                )
+                .with_label(span, "this argument is extra")
+            }
+            None => cx.error(
+                "E-NOT-A-FUNCTION",
+                format!("`{}` takes {wanted} argument(s)", ctor.name),
+                format!("it's given {given}"),
+            ),
+        };
+        if let Some(note) = args.iter().find_map(|a| match a {
+            CtorArg::Pos(e) => negative_argument_note(e),
+            _ => None,
+        }) {
+            error = error.with_note(note);
+        }
+        // `Nil Nat`, as if the type's parameters were explicit: an extra
+        // argument that names a type.
+        let names_a_type = |arg: &Arg| {
+            let &Arg::Explicit(mut e) = arg else {
+                return false;
+            };
+            while let Expr::App(f, _) = e {
+                e = f;
+            }
+            matches!(e, Expr::Var(name)
+                if cx.lookup(&name.text).is_none()
+                    && matches!(cx.e.named(&name.text), Some((Global::Data(_), _))))
+        };
+        let data = cx.g().data(d);
+        if overflow.iter().any(names_a_type)
+            && let Some((param, _)) = (sig.params.iter().zip(data.params()))
+                .find(|(p, _)| p.icit != Icit::Explicit && !p.name.starts_with('%'))
+        {
+            error = error.with_note(format!(
+                "`{}`'s parameters are given by name, if at all: `{} [{} := …]`",
+                data.name(),
+                ctor.name,
+                param.name
+            ));
+        }
+        return Err(match cx.e.hiding_note(&ctor.name) {
+            Some(note) => error.with_note(note),
+            None => error,
+        });
+    }
+    let mut given: Vec<Option<&Expr>> = (assigned.into_iter())
+        .map(|a| match a {
+            Some(Arg::Explicit(e) | Arg::Named(_, e)) => Some(e),
+            _ => None,
+        })
+        .collect();
+    let fields = given.split_off(cx.g().data(d).params().len());
+    Ok(CtorGiven {
+        params: given,
+        fields,
+    })
+}
+
+/// The explicit fields of constructor `c` of `d` that `args` leave out: the
+/// parameters of the function the application is.
+pub(super) fn ctor_missing(cx: &Ctx, d: DataId, c: usize, args: &[CtorArg]) -> Result<Vec<Name>> {
+    let given = ctor_fill(cx, d, c, args)?.fields;
+    let ctor = &cx.g().data(d).ctors()[c];
+    Ok((ctor.fields.iter().enumerate())
+        .filter(|(i, _)| !ctor.implicit.get(*i).copied().unwrap_or(false) && given[*i].is_none())
+        .map(|(_, (name, _))| name.clone())
+        .collect())
+}
+
+/// Applies `head` to `args`, inserting implicit arguments where needed.
+pub(crate) fn apply_args(cx: &mut Ctx, head: (Term, Value), args: &[Arg]) -> Result<(Term, Value)> {
+    apply_args_with_at(cx, head, args, &mut Supply::new(), false)
+}
+
+/// [`apply_args`] for a call whose head is written as the function's name,
+/// so that too many arguments can name it.
+pub(super) fn apply_args_named(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+) -> Result<(Term, Value)> {
+    apply_args_with_at(cx, head, args, &mut Supply::new(), true)
+}
+
+/// Implicit arguments made in advance, used in order before any new ones:
+/// those [`written_result`] made, so the application is elaborated with the
+/// metavariables its expected type has already been compared with.
+pub(crate) type Supply = std::collections::VecDeque<Term>;
+
+/// [`apply_args`], taking implicit arguments from `supply` first.
+///
+/// An argument that is a lambda (or a method section) whose parameter type
+/// isn't known yet when it's reached is checked after the later arguments,
+/// which may fix that type: `List.map (p => p.name) people`. Only the
+/// checking order changes; the term's arguments stay in place. A section is
+/// always postponed then, unless a later parameter's type depends on it; a
+/// plain lambda, or a section with such a dependent, only if checking it in
+/// place fails, so what already worked is elaborated as before. A dependent
+/// parameter's type holds a placeholder for the lambda until it's checked,
+/// which the argument given may solve, as in `memMapElim (e => e.fst) y xs
+/// listed` with `listed: y ∈ xs.map (e => e.fst)`. If the application fails
+/// anyway, the error is the one checking it in place gave.
+pub(crate) fn apply_args_with(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+    supply: &mut Supply,
+) -> Result<(Term, Value)> {
+    apply_args_with_at(cx, head, args, supply, false)
+}
+
+/// [`apply_args_with`], also saying whether the head is written as the
+/// function's name: only then can too many arguments name it.
+pub(super) fn apply_args_with_at(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+    supply: &mut Supply,
+    named_head: bool,
+) -> Result<(Term, Value)> {
+    let _phase = step_phases().then(|| cx.g().machine.budget.phase(Phase::Apply));
+    // The rarer cases are functions of their own, so that this one's frame,
+    // which every nested application's argument stands on, holds only what
+    // the common path needs.
+    if crate::named::any(args) {
+        return apply_named_args(cx, head, args, supply, named_head);
+    }
+    apply_args_in_place(cx, head, args, supply, named_head)
+}
+
+/// [`apply_args_with_at`] for arguments all in their parameters' places.
+#[inline]
+pub(super) fn apply_args_in_place(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+    supply: &mut Supply,
+    named_head: bool,
+) -> Result<(Term, Value)> {
+    if (args.iter()).any(|a| matches!(a, Arg::Explicit(value) if numbers_in_list(value))) {
+        return apply_args_retrying(cx, head, args, supply, named_head);
+    }
+    apply_args_once(cx, head, args, supply, named_head)
+}
+
+/// [`apply_args_with_at`] for arguments some of which are named: in their
+/// parameters' places (`named.rs`).
+#[inline(never)]
+pub(super) fn apply_named_args(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+    supply: &mut Supply,
+    named_head: bool,
+) -> Result<(Term, Value)> {
+    let sig = crate::named::signature(cx, &head.1)?;
+    // Names behind a type that computes once the arguments are given:
+    // `(pick 1) (count := 2)` for `pick 1 (count := 2)`.
+    if let Some((first, rest)) = crate::named::split(cx, &sig, args)? {
+        let head = apply_args_with_at(cx, head, &first, supply, named_head)?;
+        return apply_args_with_at(cx, head, &rest, supply, named_head);
+    }
+    let slots = crate::named::plan(cx, &sig, args, None)?;
+    match crate::named::positional(&slots) {
+        Some(positional) => apply_args_in_place(cx, head, &positional, supply, named_head),
+        None => crate::named::apply_slots(cx, head, &slots),
+    }
+}
+
+/// The error of the first argument of an application that failed in place
+/// and was held for after the expected type: boxed, as it is rare, and the
+/// frames that pass it on are under every nested argument's check.
+pub(super) type FirstError = Option<Box<Diagnostic>>;
+
+/// One go at [`apply_args_postponing`], giving the first argument error kept
+/// for after the expected type where one failed in place.
+#[inline]
+pub(super) fn apply_args_once(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+    supply: &mut Supply,
+    named_head: bool,
+) -> Result<(Term, Value)> {
+    let mut first_error = None;
+    let settled = cx.e.decl.settled.borrow().len();
+    match apply_args_postponing(cx, head, args, supply, &mut first_error, named_head) {
+        Err(e) if !crate::undo::fatal(&e) => {
+            if cx.e.decl.settled.borrow().len() > settled {
+                settled_call_failed(cx, settled);
+            }
+            Err(first_error.map_or(e, |first| *first))
+        }
+        result => result,
+    }
+}
+
+/// A list with number literals among the arguments: as written first, and
+/// only if that fails with it checked last (`numbers_in_list`).
+#[inline(never)]
+pub(super) fn apply_args_retrying(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg],
+    supply: &mut Supply,
+    named_head: bool,
+) -> Result<(Term, Value)> {
+    let saved = supply.clone();
+    let (result, left) = retrying(cx, |cx| {
+        let mut left = saved.clone();
+        apply_args_once(cx, head.clone(), args, &mut left, named_head).map(|result| (result, left))
+    })?;
+    *supply = left;
+    Ok(result)
+}
+
+/// Runs `f`, an application; if it fails, once more with an argument that
+/// is a list of numbers whose element type isn't known checked after the
+/// arguments after it ([`numbers_in_list`]), so what already elaborated is
+/// elaborated as before. If that fails too, its error is the one given.
+///
+/// Kept by stage 5 (docs/proposals/postponement.md, "As built (stage 5)"):
+/// two programs still need it, each a gap in what waits. A tuple checked
+/// against an unknown infers its parts, so its literals are `Nat` at once
+/// (2021 Day17's `[(7, 2), …].map (((dx, dy)) => …)`), and a lambda checked
+/// against a type that is an unknown applied to variables fails rather
+/// than waiting (`reject/decreasing-lambda-in-data.sw`).
+pub(super) fn retrying<T>(cx: &mut Ctx, f: impl Fn(&mut Ctx) -> Result<T>) -> Result<T> {
+    if cx.e.decl.late_literals.get() > 0 {
+        return f(cx);
+    }
+    let first_try = crate::undo::Snapshot::take(cx);
+    let result = f(cx);
+    let first_error = match &result {
+        Err(e) if !crate::undo::fatal(e) => e,
+        _ => return result,
+    };
+    let fired = crate::retries::fire(crate::retries::Site::LateLiterals, None, first_error);
+    first_try.restore(cx);
+    crate::queue::note_retried(cx.e);
+    let second_try = crate::undo::Snapshot::take(cx);
+    cx.e.decl.late_literals.set(1);
+    let again = f(cx);
+    cx.e.decl.late_literals.set(0);
+    fired.outcome(&again);
+    match again {
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        // Its error blames the literal that doesn't fit the type its
+        // siblings gave, where the first one blames the siblings for not
+        // being the type the literal defaulted to.
+        Err(e) => {
+            second_try.restore(cx);
+            Err(e)
+        }
+        ok => ok,
+    }
+}
+
+/// [`apply_args_with`], keeping the error of the first argument that failed
+/// in place and was kept for after the expected type. Each kind of argument
+/// is applied by a function of its own, so that this loop's frame, which
+/// every nested argument's check stands on, holds only what they share.
+#[inline(never)]
+pub(super) fn apply_args_postponing<'a>(
+    cx: &mut Ctx,
+    head: (Term, Value),
+    args: &[Arg<'a>],
+    supply: &mut Supply,
+    first_error: &mut FirstError,
+    named_head: bool,
+) -> Result<(Term, Value)> {
+    let mut applied = head;
+    let mut held = Held::start(cx, args);
+    if let Some(expected) = held.expecting_named.clone() {
+        applied = settle_from_expected(cx, applied, args, &expected, supply)?;
+    }
+    // The argument just passed, when it was a name given as a function.
+    let mut function_name: Option<&AstName> = None;
+    for (i, arg) in args.iter().enumerate() {
+        let previous_function_name = function_name.take();
+        applied = match arg {
+            Arg::Explicit(value @ Expr::Lam(..)) => {
+                let later = &args[i + 1..];
+                lambda_arg(cx, applied, value, later, supply, &mut held, first_error)?
+            }
+            Arg::NamedExplicit(..) => {
+                unreachable!("`apply_args_with` puts named arguments in their places")
+            }
+            Arg::Named(name, value) => named_arg(cx, applied, name, value, supply)?,
+            Arg::Piped(piped) => piped_arg(cx, applied, piped, supply)?,
+            Arg::Default(default) => default_arg(cx, applied, *default, supply)?,
+            Arg::Explicit(value) => {
+                let at = Position {
+                    value,
+                    later: &args[i + 1..],
+                    previous_function_name,
+                    named_head,
+                };
+                let (next, name) = explicit_arg(cx, applied, at, supply, &mut held, first_error)?;
+                function_name = name;
+                next
+            }
+        };
+    }
+    let (term, ty) = applied;
+    finish_application(cx, term, ty, held, first_error)
+}
+
+/// The application `term` of type `ty` to `args`, whose expected type
+/// `expected` (unforced) is known, with its leading implicit type arguments
+/// given before its arguments are checked. Where the result its type
+/// promises is a call of the same definition as `expected`, an implicit
+/// type parameter that is an argument of that call on its own (`t` and `b`
+/// in `Parse.runsBind`'s `Parse.Runs [t] [b] …`) is given `expected`'s
+/// argument there, as `[t := Char]` would give it, if it has the type the
+/// definition's parameter there has; the other leading implicits get
+/// unknowns, as the first argument would give them. Types mentioning such
+/// a parameter (a parser's row, a lambda's result) are then known in
+/// everything checked after, rather than holding an unknown solved later,
+/// which every comparison reads through its solution: a nested chain of
+/// such lemmas took 60% more steps with `t` unknown (SW-3282), and 2020
+/// day 2's proofs 30% fewer once `b` was given too (SW-3307). The
+/// comparison at the end still checks the whole type. Where the guess was
+/// wrong (a call whose type matches `expected` only once unfolded: `Ph Nat
+/// 0` against `Ph Char 0`, where `Ph` doesn't use its type parameter), the
+/// declaration fails, and is elaborated once more with nothing settled
+/// (`Elaborator::settle_retried`).
+#[inline(never)]
+pub(super) fn settle_from_expected(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    args: &[Arg],
+    expected: &Value,
+    supply: &mut Supply,
+) -> Result<(Term, Value)> {
+    if !cx.e.decl.settling.get()
+        || !supply.is_empty()
+        || !matches!(args.first(), Some(Arg::Explicit(_)))
+        || args
+            .iter()
+            .any(|a| matches!(a, Arg::Named(..) | Arg::NamedExplicit(..)))
+    {
+        return Ok((term, ty));
+    }
+    let Some((want, want_spine)) = call_parts(expected) else {
+        return Ok((term, ty));
+    };
+    let g = cx.g();
+    let base = cx.level();
+    // The leading implicit parameters, whether each is a type, and the
+    // result past every parameter the type spells out, without unfolding a
+    // call (the result itself may unfold to a function type).
+    let mut types: Vec<Option<Value>> = Vec::new();
+    let mut leading = true;
+    let mut result = force(&g, ty.clone())?;
+    let mut level = base;
+    while let Value::Pi(_, icit, dom, cod, _) = result {
+        leading = leading && icit.is_implicit();
+        if leading {
+            let sort = force(&g, (*dom).clone())?;
+            let is_type = icit == Icit::Implicit && matches!(sort, Value::Sort(_));
+            types.push(is_type.then_some(sort));
+        }
+        result = cod.apply(&g, Value::var(level))?;
+        level += 1;
+    }
+    let implicit = types.len();
+    let Some((found, found_spine)) = call_parts(&result) else {
+        return Ok((term, ty));
+    };
+    // `expected` a call of another definition, defined as one of this
+    // (`Reads p spec`, which is `ReadsIn any p spec`): that call's
+    // arguments.
+    let unfolded;
+    let (want, want_spine) = if found != want
+        && let Value::Call(..) = expected
+        && let Value::Call(id, spine, _) =
+            stitchwort_core::value::unfold_once(&g, want, want_spine.clone())?
+        && id == found
+    {
+        unfolded = spine;
+        (id, &unfolded)
+    } else {
+        (want, want_spine)
+    };
+    if found != want || found_spine.len() != want_spine.len() {
+        return Ok((term, ty));
+    }
+    // For each leading implicit parameter, `expected`'s argument where the
+    // result has that parameter alone.
+    let mut given: Vec<Option<Term>> = vec![None; implicit];
+    for (position, (a, b)) in found_spine.iter().zip(want_spine.iter()).enumerate() {
+        let (stitchwort_core::value::Elim::App(a, _), stitchwort_core::value::Elim::App(b, _)) =
+            (a, b)
+        else {
+            continue;
+        };
+        if let Value::Neutral(Head::Var(l, _, _), spine) = force(&g, a.clone())?
+            && spine.is_empty()
+            && (base..base + implicit).contains(&l)
+            && let Some(sort) = &types[l - base]
+            && given[l - base].is_none()
+            && parameter_type_is(cx, want, want_spine, position, sort)?
+        {
+            given[l - base] = Some(quote_or_written(&g, base, b)?.0);
+        }
+    }
+    if given.iter().all(Option::is_none) {
+        return Ok((term, ty));
+    }
+    let mut noted = false;
+    for value in given {
+        let Value::Pi(x, icit, dom, cod, _) = force(&g, ty.clone())? else {
+            unreachable!("the leading implicit parameters were counted above");
+        };
+        let settled = value.is_some();
+        let arg = match value {
+            Some(arg) => arg,
+            None => {
+                let call = call_name(cx, &term);
+                let meta = supplied_arg(cx, icit, &dom, supply, call);
+                note_origin(cx, &meta, &x, &term, Some((icit, &dom)));
+                crate::lift::auto_proof_arg(cx, icit, meta, &dom)?
+            }
+        };
+        let value = cx.eval(&arg)?;
+        if settled && !std::mem::replace(&mut noted, true) {
+            note_settled(cx, args, &x, &value);
+        }
+        term = Term::app_icit(term, arg, icit);
+        ty = cod.apply(&g, value)?;
+    }
+    Ok((term, ty))
+}
+
+/// Notes that the call with `args` was given its type parameter `x` (and
+/// perhaps others) the type `given` from its expected type
+/// (`Decl::settled`), at the whole call if that is where elaboration is,
+/// or else at its arguments.
+pub(super) fn note_settled(cx: &Ctx, args: &[Arg], x: &Name, given: &Value) {
+    let Some(at) = args
+        .iter()
+        .filter_map(|a| match a {
+            Arg::Explicit(e) => Some(e.span()),
+            _ => None,
+        })
+        .reduce(Span::to)
+    else {
+        return;
+    };
+    let at = if crate::lift::within(cx.span, at) {
+        cx.span
+    } else {
+        at
+    };
+    cx.e.decl.settled.borrow_mut().push(crate::state::Settled {
+        span: at,
+        param: x.clone(),
+        given: given.clone(),
+        given_shown: None,
+        note: None,
+    });
+}
+
+/// After an application given type arguments from its expected type failed
+/// (its entry the `index`th of `Decl::settled`): the note its error gets if
+/// the body fails with it, printed now, while the unknowns in it are solved.
+/// Only the type given: printing the expected type at every failed call,
+/// most of them speculative, cost 2020 day 2's proofs 0.4% more steps.
+#[inline(never)]
+pub(super) fn settled_call_failed(cx: &Ctx, index: usize) {
+    let mut settled = cx.e.decl.settled.borrow_mut();
+    let Some(entry) = settled.get_mut(index) else {
+        return;
+    };
+    if entry.note.is_none() {
+        let given = cx.show(&entry.given);
+        entry.note = Some(format!(
+            "`{}` was taken as `{given}` from the expected type",
+            entry.param,
+        ));
+        entry.given_shown = Some(given);
+    }
+}
+
+/// Whether the parameter at `position` of the definition `id`, applied to
+/// `spine`, has type `sort`: a goal's argument given to a type parameter
+/// must be a type of that sort, not merely in the same place (`Dep (Type →
+/// Type) (b => List b) 0` against a result `Dep Type t n`).
+pub(super) fn parameter_type_is(
+    cx: &Ctx,
+    id: stitchwort_core::DefId,
+    spine: &stitchwort_core::value::Spine,
+    position: usize,
+    sort: &Value,
+) -> Result<bool> {
+    let g = cx.g();
+    let mut ty = crate::kernel::def_ty(&g, id)?;
+    for (i, elim) in spine.iter().enumerate() {
+        let (Value::Pi(_, _, dom, cod, _), stitchwort_core::value::Elim::App(arg, _)) =
+            (force(&g, ty)?, elim)
+        else {
+            return Ok(false);
+        };
+        if i == position {
+            return cx.conv_now(&dom, sort);
+        }
+        ty = cod.apply(&g, arg.clone())?;
+    }
+    Ok(false)
+}
+
+/// The definition `value` calls and the call's spine, if it is a call of a
+/// definition, folded or not.
+pub(super) fn call_parts(
+    value: &Value,
+) -> Option<(stitchwort_core::DefId, &stitchwort_core::value::Spine)> {
+    match value {
+        Value::Call(id, spine, _) | Value::Neutral(Head::Def(id), spine) => Some((*id, spine)),
+        _ => None,
+    }
+}
+
+/// A lambda argument `value` of the application `term` of type `ty`:
+/// checked in place, or held for after the expected type.
+#[inline(never)]
+pub(super) fn lambda_arg<'a>(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    value: &'a Expr,
+    later: &[Arg],
+    supply: &mut Supply,
+    held: &mut Held<'a>,
+    first_error: &mut FirstError,
+) -> Result<(Term, Value)> {
+    (term, ty) = insert_with(cx, term, ty, supply)?;
+    let (dom, cod) = function_parts(cx, &ty)?;
+    // A lambda is checked in place: what in it needs a type
+    // the later arguments give (a `.field`, a number, a record
+    // literal, a `match`) waits in the queue and is resumed at
+    // this application's end (W1). Where the application's
+    // expected type is known, a lambda whose type has unknowns
+    // that fails in place is checked again once the
+    // application's type has been compared with it, if no
+    // later parameter's type mentions it: a proof found from
+    // its goal (postponement.md §5.11, kept).
+    let late_able = held.expecting.is_some()
+        && only_lambdas_depend_on_it(&cod.body, &[])
+        && crate::interfaces::has_unsolved(cx, &dom)?;
+    if !late_able {
+        // A lambda whose parameter is a proposition not yet known, which
+        // it can't take apart (a tuple pattern can't tell `∧` from `∃`),
+        // is checked again after the arguments after it, which may say
+        // what it is: `applyP ((a, b) => b) h` (proof-tuples.md §4.2).
+        let waits = (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
+            && only_lambdas_depend_on_it(&cod.body, later)
+            && matches!(force(&cx.g(), dom.clone())?, Value::Pi(_, _, ref param, _, _)
+                if crate::prop_unknown(cx, &force(&cx.g(), (**param).clone())?));
+        let snapshot = waits.then(|| crate::undo::Snapshot::take(cx));
+        let value = match (check_arg(cx, &term, value, &dom), snapshot) {
+            (Ok(value), _) => value,
+            (Err(e), Some(snapshot)) if e.kind == Kind::CannotInfer && !crate::undo::fatal(&e) => {
+                snapshot.restore(cx);
+                let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+                held.deferred()
+                    .postponed
+                    .push((value, dom, placeholder, id));
+                return Ok((term, ty));
+            }
+            (Err(e), _) => return Err(e),
+        };
+        ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+        term = Term::app(term, value);
+        return Ok((term, ty));
+    }
+    // Inside another lambda's trial in place, in an application
+    // elaborated again after a propagation by `_`s failed, it
+    // waits for the expected type at once: tried in place and
+    // again after it at every level, a failing proof of n
+    // nested lambdas costs 2^n (SW-2638).
+    let again = cx.e.decl.no_hole_propagation.get() > 0;
+    if held.hold_lambdas || (again && cx.e.decl.in_place_trial.get() > 0) {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        held.after_expected.push((value, dom, placeholder, id));
+        return Ok((term, ty));
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let trial = &cx.e.decl.in_place_trial;
+    trial.set(trial.get() + usize::from(again));
+    // Held if it fails, so a retry inside waits for the check after it.
+    let (checked, _) = holes_retry_as(cx, HolesRetry::Deferred, |cx| {
+        check_arg(cx, &term, value, &dom)
+    });
+    let trial = &cx.e.decl.in_place_trial;
+    trial.set(trial.get() - usize::from(again));
+    match checked {
+        Ok(value) => {
+            ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+            term = Term::app(term, value);
+            Ok((term, ty))
+        }
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(e) => {
+            snapshot.restore(cx);
+            let failed = crate::retries::enabled().then(|| e.clone());
+            first_error.get_or_insert_with(|| Box::new(e));
+            let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+            if let Some(e) = failed {
+                held.failed_in_place.get_or_insert_default().push((id, e));
+            }
+            held.after_expected.push((value, dom, placeholder, id));
+            Ok((term, ty))
+        }
+    }
+}
+
+/// `[name := value]`, an implicit or `auto` argument by name, of the
+/// application `term` of type `ty`.
+#[inline(never)]
+pub(super) fn named_arg(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    name: &AstName,
+    value: &Expr,
+    supply: &mut Supply,
+) -> Result<(Term, Value)> {
+    (term, ty) = insert_until(cx, term, ty, name, supply)?;
+    let Value::Pi(_, icit, dom, cod, _) = force(&cx.g(), ty.clone())? else {
+        unreachable!("insert_until stops at the named implicit parameter");
+    };
+    let value_span = value.span();
+    let redundant = icit == Icit::Auto && crate::decreasing::auto_finds_given(cx, name, &dom)?;
+    let goals = cx.e.pending_goals();
+    let value = crate::lift::inside_proof(cx, &dom, |cx| check(cx, value, &dom))?;
+    // A `?` written in the proof is there to show its goal: not redundant.
+    if redundant && cx.e.pending_goals() == goals {
+        cx.e.note_lint_decreasing_redundant(value_span);
+    }
+    let value = crate::lift::lift_proof(cx, value, &dom)?;
+    ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+    term = Term::app_icit(term, value, icit);
+    Ok((term, ty))
+}
+
+/// The value piped in by `|>`, an argument of the application `term` of
+/// type `ty`.
+#[inline(never)]
+pub(super) fn piped_arg(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    piped: &Piped,
+    supply: &mut Supply,
+) -> Result<(Term, Value)> {
+    (term, ty) = insert_with(cx, term, ty, supply)?;
+    let (dom, cod) = function_parts(cx, &ty)?;
+    if !cx.unify(&piped.ty, &dom)? {
+        return Err(piped_mismatch(cx, piped, &dom));
+    }
+    ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &piped.term))?;
+    term = Term::app(term, piped.term.clone());
+    Ok((term, ty))
+}
+
+/// A parameter's default, the argument of the application `term` of type
+/// `ty` where the call leaves it out.
+#[inline(never)]
+pub(super) fn default_arg(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    default: crate::defaults::DefaultRef,
+    supply: &mut Supply,
+) -> Result<(Term, Value)> {
+    (term, ty) = insert_with(cx, term, ty, supply)?;
+    let (_, cod) = function_parts(cx, &ty)?;
+    let value = crate::defaults::helper_call(cx, default, &term)?;
+    ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+    term = Term::app(term, value);
+    Ok((term, ty))
+}
+
+/// An explicit argument other than a lambda, of the application `term` of
+/// type `ty`: checked in place, or held back. With the argument's name,
+/// if it is a name given as a function.
+///
+/// Its check, which may recurse to any depth, runs from here; what comes
+/// before and after it is out of line, so that this frame holds little more
+/// than what they share.
+#[inline(never)]
+pub(super) fn explicit_arg<'a>(
+    cx: &mut Ctx,
+    applied: (Term, Value),
+    at: Position<'a, '_>,
+    supply: &mut Supply,
+    held: &mut Held<'a>,
+    first_error: &mut FirstError,
+) -> Result<((Term, Value), Option<&'a AstName>)> {
+    let value = at.value;
+    let ready = match explicit_arg_ready(cx, applied, at, supply, held)? {
+        Ready::Held(applied) => return Ok((applied, None)),
+        Ready::Check(ready) => ready,
+    };
+    if let Some(applied) = by_arguments_first(cx, &ready, value, held)? {
+        return Ok((applied, None));
+    }
+    let (checked, deferred) = if ready.snapshot.is_some() {
+        holes_retry_as(cx, HolesRetry::Deferred, |cx| {
+            check_arg(cx, &ready.term, value, &ready.dom)
+        })
+    } else {
+        (check_arg(cx, &ready.term, value, &ready.dom), false)
+    };
+    match checked {
+        Ok(checked) => explicit_arg_checked(cx, ready, value, checked),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(e) => explicit_arg_failed(cx, ready, value, (e, deferred), held, first_error)
+            .map(|applied| (applied, None)),
+    }
+}
+
+/// What [`explicit_arg_ready`] made of an explicit argument.
+pub(super) enum Ready {
+    /// Held back, with the application as it now is.
+    Held((Term, Value)),
+    /// To check in place.
+    Check(Box<Checking>),
+}
+
+/// An explicit argument about to be checked in place, against `dom`, in
+/// the application `term` of type `ty`, a function from `dom` to `cod`.
+/// Boxed in [`Ready`]: the frame every nested argument's check stands on
+/// holds a pointer.
+pub(super) struct Checking {
+    term: Term,
+    ty: Value,
+    dom: Value,
+    cod: Closure,
+    /// The parameter's name, if the argument is a `_`.
+    hole_of: Option<Name>,
+    /// Whether `()` follows it.
+    next_is_unit: bool,
+    /// Where it was checked from, if it may be checked again after the
+    /// expected type.
+    snapshot: Option<crate::undo::Snapshot>,
+}
+
+/// [`explicit_arg`] up to the argument's check.
+#[inline(never)]
+pub(super) fn explicit_arg_ready<'a>(
+    cx: &mut Ctx,
+    (mut term, mut ty): (Term, Value),
+    at: Position<'a, '_>,
+    supply: &mut Supply,
+    held: &mut Held<'a>,
+) -> Result<Ready> {
+    let Position {
+        value,
+        later,
+        previous_function_name,
+        named_head,
+    } = at;
+    (term, ty) = insert_with(cx, term, ty, supply)?;
+    let hole_of = match (value, force(&cx.g(), ty.clone())?) {
+        (Expr::Hole(_), Value::Pi(x, _, _, cod, _)) => {
+            note_fixed_later(cx, value, &cod.body, later);
+            Some(x)
+        }
+        _ => None,
+    };
+    let (dom, cod) = match function_parts(cx, &ty) {
+        Ok(parts) => parts,
+        Err(e) => {
+            return Err(not_a_function_hint(
+                cx,
+                &term,
+                previous_function_name,
+                value,
+                named_head,
+                e,
+            )?);
+        }
+    };
+    // A proof search (`arithmetic`, `cases`, `algebra`, `rewrite`, `byComputing`) is
+    // checked last, once the other arguments, the application's
+    // own waiting checks, the expected type and the instances
+    // now findable have fixed its goal (stage 7, rule 1;
+    // docs/proposals/postponement.md): checked here, it would
+    // fail on the unknowns they fix, or solve them by a guess
+    // (`P.ext _ _ cases cases` making the second `_` the first).
+    if proof_search(cx, value) && only_lambdas_depend_on_it(&cod.body, later) {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        held.searches.push((value, dom, placeholder, id));
+        return Ok(Ready::Held((term, ty)));
+    }
+    // When retrying, a list of numbers whose element type isn't
+    // known is checked last: in `List.map [1, 2] (x => x): List
+    // Int` the list comes first (D303), and only the lambda ties
+    // its elements to `Int`.
+    let more = (later.iter()).any(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)));
+    if more
+        && cx.e.decl.late_literals.get() > 0
+        && only_lambdas_depend_on_it(&cod.body, later)
+        && numbers_in_list(value)
+        && crate::interfaces::has_unsolved(cx, &dom)?
+    {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        if crate::trace::rows_on() {
+            crate::trace::row_value(
+                &cx.g(),
+                cx.level(),
+                "argument held (postponed): its type has unknowns a later argument may fix; expected",
+                &dom,
+            );
+        }
+        held.deferred()
+            .postponed
+            .push((value, dom, placeholder, id));
+        return Ok(Ready::Held((term, ty)));
+    }
+    // A pure function where a function into a row still unknown is
+    // expected fits whatever row the later arguments need, so it doesn't
+    // decide the row: in `compose double parse`, `parse` makes it `{Fail}`.
+    // What it fixes of the types is fixed now; it is checked at the
+    // application's end, where the row is the empty one if nothing else
+    // settled it (SW-5435). Only when a later parameter's type has the
+    // row, and no later lambda performs nothing: checked with the row
+    // unknown, such a lambda's term would be built differently from the
+    // one it has with the row settled first.
+    if more
+        && only_lambdas_depend_on_it(&cod.body, later)
+        && let Some(row) = unknown_row_of(cx, &dom)?
+        && later_parameters_mention(cx, (&dom, &cod), later, row)?
+        && later_may_settle_row(cx, later)?
+        && pure_into_unknown_row(cx, value, &dom)?
+    {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        if crate::trace::rows_on() {
+            crate::trace::row_value(
+                &cx.g(),
+                cx.level(),
+                "argument held (open_rows): a pure function where the row is unknown; expected",
+                &dom,
+            );
+        }
+        held.deferred()
+            .open_rows
+            .push((value, dom, placeholder, id));
+        return Ok(Ready::Held((term, ty)));
+    }
+    let next_is_unit = matches!(later.first(), Some(Arg::Explicit(Expr::Unit(_))));
+    // An argument that fails in place while its type has
+    // unknowns is checked again once the application's type has
+    // been compared with the type expected of it, as a lambda is
+    // above: a proof found from its goal, as in
+    // `Eq.cong Some (arithmetic)` against `Some a = Some b`, or a
+    // proof about a `_` that only the expected type fixes, as in
+    // `walk _ rest (snocStep moved)` against
+    // `P (walk outcome (Cons x rest))`. Whether the type has
+    // unknowns is only asked after a failure: it reads the whole
+    // type back, which can be large.
+    let snapshot = (held.expecting.is_some() && only_lambdas_depend_on_it(&cod.body, &[]))
+        .then(|| crate::undo::Snapshot::take(cx));
+    Ok(Ready::Check(Box::new(Checking {
+        term,
+        ty,
+        dom,
+        cod,
+        hole_of,
+        next_is_unit,
+        snapshot,
+    })))
+}
+
+/// Whether `value`, a name or a call, is a pure function that fits `dom`, a
+/// function type into a bare row `{?e}` still unknown, with the types they
+/// share compared ([`effects::pure_fits_unknown_row`]); if not, nothing is
+/// changed.
+pub(super) fn pure_into_unknown_row(cx: &mut Ctx, value: &Expr, dom: &Value) -> Result<bool> {
+    if !matches!(value, Expr::Var(_) | Expr::Field(..) | Expr::App(..)) {
+        return Ok(false);
+    }
+    let fits = crate::undo::attempt(cx, |cx| {
+        crate::undo::transaction(cx, |cx| {
+            let (term, found) = infer(cx, value)?;
+            let (_, found) = insert(cx, term, found)?;
+            Ok(effects::pure_fits_unknown_row(cx, &found, dom)?.then_some(()))
+        })
+    })?;
+    let fits = matches!(fits, Some(Some(())));
+    if crate::trace::rows_on() {
+        crate::trace::row_value(
+            &cx.g(),
+            cx.level(),
+            if fits {
+                "pure_fits_unknown_row: yes, fits whatever the row turns out to be; expected"
+            } else {
+                "pure_fits_unknown_row: no; expected"
+            },
+            dom,
+        );
+    }
+    Ok(fits)
+}
+
+/// Whether an argument among `later` may settle a row a pure function
+/// before them leaves open: one that isn't a lambda, or a lambda whose body
+/// may perform abilities; and none is a lambda whose body performs
+/// nothing.
+pub(super) fn later_may_settle_row(cx: &Ctx, later: &[Arg]) -> Result<bool> {
+    let mut settles = false;
+    for arg in later {
+        match arg {
+            Arg::Explicit(lambda @ (Expr::Lam(..) | Expr::TypedLam(..))) => {
+                match effects::lambda_body_reached(lambda, usize::MAX) {
+                    Some(body) if effects::may_perform(cx, body)? => settles = true,
+                    _ => return Ok(false),
+                }
+            }
+            Arg::Explicit(_) | Arg::Piped(_) => settles = true,
+            _ => {}
+        }
+    }
+    Ok(settles)
+}
+
+/// The unknown `?e`, if `ty` is a function type whose result, after its
+/// explicit parameters, is a computation in a bare row `{?e}` still
+/// unknown.
+pub(super) fn unknown_row_of(cx: &mut Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    let mark = cx.mark();
+    let mut ty = force(&g, ty.clone())?;
+    let mut any = false;
+    let result = (|| -> Result<Option<usize>> {
+        while let Value::Pi(x, Icit::Explicit, dom, cod, _) = ty {
+            cx.bind_hidden(x, (*dom).clone());
+            let v = cx.last_var();
+            ty = force(&g, cod.apply(&g, v)?)?;
+            any = true;
+        }
+        if !any || effects::unknown_bare_value(cx, &ty)?.is_none() {
+            return Ok(None);
+        }
+        let tail = effects::comp_parts(cx, &ty)?.and_then(|(row, _)| row.tail);
+        Ok(match tail.map(|t| force(&g, t)).transpose()? {
+            Some(Value::Neutral(Head::Meta(m), _)) => Some(m),
+            _ => None,
+        })
+    })();
+    cx.reset(mark);
+    result
+}
+
+/// Whether the type of a parameter that the explicit arguments `later`
+/// go to, after the parameter of type `dom` before `cod`, mentions the unknown
+/// `row`: only such an argument can settle it.
+pub(super) fn later_parameters_mention(
+    cx: &mut Ctx,
+    (dom, cod): (&Value, &Closure),
+    later: &[Arg],
+    row: usize,
+) -> Result<bool> {
+    let mut left = (later.iter())
+        .filter(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
+        .count();
+    let g = cx.g();
+    let mark = cx.mark();
+    let result = (|| -> Result<bool> {
+        cx.bind_hidden(Name::from("_"), dom.clone());
+        let mut ty = force(&g, cod.apply(&g, cx.last_var())?)?;
+        while left > 0
+            && let Value::Pi(x, icit, dom, next, _) = ty
+        {
+            if icit == Icit::Explicit {
+                let written = cx.quote_folded(&dom)?;
+                if written
+                    .subterms()
+                    .any(|(t, _)| matches!(t, Term::Meta(m) if *m == row))
+                {
+                    return Ok(true);
+                }
+                left -= 1;
+            }
+            cx.bind_hidden(x, (*dom).clone());
+            ty = force(&g, next.apply(&g, cx.last_var())?)?;
+        }
+        Ok(false)
+    })();
+    cx.reset(mark);
+    result
+}
+
+/// [`explicit_arg`] after the argument `written` checked in place as
+/// `value`.
+#[inline(never)]
+pub(super) fn explicit_arg_checked<'a>(
+    cx: &mut Ctx,
+    ready: Box<Checking>,
+    written: &'a Expr,
+    value: Term,
+) -> Result<((Term, Value), Option<&'a AstName>)> {
+    let Checking {
+        term,
+        dom,
+        cod,
+        hole_of,
+        ..
+    } = *ready;
+    if let Some(x) = &hole_of {
+        note_proof_hole_origin(cx, &value, x, &term, &dom);
+        note_origin(cx, &value, x, &term, None);
+    }
+    let mut function_name = None;
+    if let Expr::Var(name) = written
+        && matches!(
+            force(&cx.g(), dom.clone())?,
+            Value::Pi(_, Icit::Explicit, ..)
+        )
+    {
+        function_name = Some(name);
+    }
+    let ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &value))?;
+    Ok(((Term::app(term, value), ty), function_name))
+}
+
+/// [`explicit_arg`] after the argument `value` failed in place with `e`, not
+/// for lack of resources: held for after the expected type if it may be, or
+/// the application's error; inside an argument checked again if it fails,
+/// that argument's error ([`HolesRetry::Deferred`]). If it can't be held
+/// and `deferred` (a [`holes_by_arguments`] retry or a held argument's check
+/// inside was put off for the check after the expected type), it is
+/// checked once more with nothing put off.
+#[inline(never)]
+pub(super) fn explicit_arg_failed<'a>(
+    cx: &mut Ctx,
+    ready: Box<Checking>,
+    value: &'a Expr,
+    (e, deferred): (Diagnostic, bool),
+    held: &mut Held<'a>,
+    first_error: &mut FirstError,
+) -> Result<(Term, Value)> {
+    let Checking {
+        mut term,
+        mut ty,
+        dom,
+        cod,
+        next_is_unit,
+        snapshot,
+        ..
+    } = *ready;
+    let Some(snapshot) = snapshot else {
+        return Err(unit_call_hint(cx, &term, value, &dom, next_is_unit, e));
+    };
+    snapshot.restore(cx);
+    if !crate::interfaces::has_unsolved(cx, &dom)? {
+        if deferred {
+            let snapshot = crate::undo::Snapshot::take(cx);
+            match holes_retry_as(cx, HolesRetry::Always, |cx| {
+                check_arg(cx, &term, value, &dom)
+            })
+            .0
+            {
+                Ok(checked) => {
+                    let ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &checked))?;
+                    return Ok((Term::app(term, checked), ty));
+                }
+                Err(again) if crate::undo::fatal(&again) => return Err(again),
+                Err(_) => snapshot.restore(cx),
+            }
+        }
+        return Err(unit_call_hint(cx, &term, value, &dom, next_is_unit, e));
+    }
+    // Inside an argument that is itself checked again after its expected
+    // type if it fails, the check of this one after its expected type is
+    // put off with it, as a retry is: held and checked again at every level,
+    // nested calls that each fail in place cost 2^n (AoC 2020 day 16's
+    // `runsNotes` elaborated its innermost of nine `Parse.runsBind`s 192
+    // times, SW-4582). Not inside a held argument's check after its own
+    // expected type within it (`holds_put_off`, cleared there): that check
+    // is the one that sees more known, and its success can be what fixes
+    // an unknown of the argument around, which the expected type further
+    // out can't (`Syntax.GoodItemProofs.readsAtFraction` in tools/fmt: the
+    // `Inr` given to `Parse.readsAtDone` in the lambda given to
+    // `readsAtThenMoved` waits for `readsAtDone`'s expected type, and only
+    // the lambda's success fixes the outer `readsAtThenMoved`'s `j`;
+    // SW-4595). If the argument around can't be held after all, it is
+    // checked once more with nothing put off. A walk's leaf that waits for
+    // an unknown the expected type fixes (`E-WALK`) is still held: put off
+    // with the argument around, the walk stopped on `_weaker value valueTwin`
+    // (`examples/reject/walk-nested-loop.sw`).
+    if cx.e.decl.holds_put_off.get() && e.code != "E-WALK" {
+        cx.e.decl.holes_retry_skipped.set(true);
+        return Err(e);
+    }
+    first_error.get_or_insert_with(|| Box::new(e));
+    let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+    held.after_expected.push((value, dom, placeholder, id));
+    Ok((term, ty))
+}
+
+/// In an application whose lambdas wait for its expected type
+/// ([`infer_expecting`]), the argument `value`, ready to be checked, by
+/// [`by_arguments_in_place`] before it is checked in place: `None`, with
+/// nothing changed, if that doesn't apply or doesn't match. Tried first
+/// because the in-place check, comparing a lemma's `Parse.Reads (() =>
+/// Parse.satisfy ?passes) …` with `Parse.Reads ?p ?first`, unfolds both
+/// calls before it fails, which cost most of a `readsThen` chain's steps
+/// (SW-3709); where it would fail, the result is the same.
+///
+/// Also in the application [`holes_by_arguments`] elaborates again, for an
+/// argument not written `_`: its type as written says what the `_`s before
+/// it are.
+#[inline(never)]
+pub(super) fn by_arguments_first(
+    cx: &mut Ctx,
+    ready: &Checking,
+    value: &Expr,
+    held: &Held<'_>,
+) -> Result<Option<(Term, Value)>> {
+    let waiting = held.hold_lambdas && ready.snapshot.is_some();
+    let after_holes = held.holes_by_arguments && ready.hole_of.is_none();
+    // A `_` inferred has an unknown type, which the comparison just sets
+    // to `dom`: what checking it against `dom` makes, without the notes
+    // [`hole_against`] keeps for its report (a proof left as `_`).
+    if matches!(value, Expr::Hole(_))
+        || !(waiting || after_holes)
+        || !crate::interfaces::has_unsolved(cx, &ready.dom)?
+    {
+        return Ok(None);
+    }
+    by_arguments_in_place(cx, &ready.term, &ready.cod, value, &ready.dom)
+}
+
+/// The argument `value` of the application `term`, whose parameter type is
+/// `dom` (with unknowns), inferred and compared with `dom` by the arguments
+/// of the two calls ([`crate::unify::unify_solving_arguments`]); `None`,
+/// with nothing changed, if they don't match so. In an application whose
+/// lambdas wait for its expected type ([`infer_expecting`]), this is how an
+/// argument fixes the unknowns the type applies: `Parse.readsMark`, of type
+/// `Parse.ReadsIn ?inv (() => Parse.mark()) …`, against `Parse.ReadsIn ?inv
+/// ?p ?first`, where the plain comparison unfolds both calls to a run stuck
+/// on `?p ()`.
+#[inline(never)]
+pub(super) fn by_arguments_in_place(
+    cx: &mut Ctx,
+    term: &Term,
+    cod: &Closure,
+    value: &Expr,
+    dom: &Value,
+) -> Result<Option<(Term, Value)>> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let inferred = (|| {
+        let (arg, found) = infer(cx, value)?;
+        insert(cx, arg, found)
+    })();
+    let (arg, found) = match inferred {
+        Ok(inferred) => inferred,
+        Err(e) if crate::undo::fatal(&e) => return Err(e),
+        Err(_) => {
+            snapshot.restore(cx);
+            return Ok(None);
+        }
+    };
+    if !crate::undo::unify_solving_arguments(cx, &found, dom)? {
+        snapshot.restore(cx);
+        return Ok(None);
+    }
+    let ty = cod.apply_lazy(&cx.g(), || eval(&cx.g(), &cx.env, &arg))?;
+    Ok(Some((Term::app(term.clone(), arg), ty)))
+}
+
+/// An explicit argument, where it is in its application.
+pub(super) struct Position<'a, 'b> {
+    value: &'a Expr,
+    /// The arguments after it.
+    later: &'b [Arg<'a>],
+    /// The argument before it, when that was a name given as a function.
+    previous_function_name: Option<&'a AstName>,
+    /// The head of the call is written as the function's name.
+    named_head: bool,
+}
+
+/// The arguments held to the end of the application, each checked there
+/// once the arguments after it have had their say.
+///
+/// Boxed in [`Held`] and made at the first hold: `Held` sits in the frame of
+/// every application on the way down, so a field's bytes are paid at every
+/// level of nesting (SW-5453).
+#[derive(Default)]
+pub(super) struct Deferred<'a> {
+    /// Those whose type a later argument may fix: a lambda whose parameter
+    /// is a proposition still unknown (proof-tuples.md §4.2), a list whose
+    /// element type is (D303).
+    postponed: Vec<(&'a Expr, Value, Value, usize)>,
+    /// Pure functions passed where the row is still unknown, checked once
+    /// the other arguments have had their say on it (SW-5435).
+    open_rows: Vec<(&'a Expr, Value, Value, usize)>,
+}
+
+/// The arguments [`apply_args_postponing`] held back, and where the
+/// application began.
+pub(super) struct Held<'a> {
+    searches: Vec<(&'a Expr, Value, Value, usize)>,
+    after_expected: Vec<(&'a Expr, Value, Value, usize)>,
+    /// For the held lambdas (by placeholder id) that failed in place, the
+    /// error, kept only under `STITCHWORT_RETRY_METRICS` to count the
+    /// check after the expected type as a retry. Boxed, being metrics only:
+    /// `held_size_is_bounded`.
+    #[allow(clippy::box_collection)] // one pointer in Held, not a Vec's three words
+    failed_in_place: Option<Box<Vec<(usize, Diagnostic)>>>,
+    deferred: Option<Box<Deferred<'a>>>,
+    expecting: Option<Value>,
+    /// `expecting` before it was forced.
+    expecting_named: Option<Value>,
+    /// Whether lambdas are held for after `expecting` without a trial in
+    /// place ([`infer_expecting`]).
+    hold_lambdas: bool,
+    /// Whether this is the application [`holes_by_arguments`] elaborates
+    /// again.
+    holes_by_arguments: bool,
+    queued_from: usize,
+    metas_from: usize,
+}
+
+impl<'a> Held<'a> {
+    /// Nothing held yet, for an application of `args` that starts here.
+    #[inline(never)]
+    pub(super) fn start(cx: &Ctx, args: &[Arg<'a>]) -> Held<'a> {
+        // The checks queued from here on are this application's
+        // (`queue.rs`), and so are the unknowns made from here on.
+        let queued_from = cx.e.attempt.queue.len();
+        let metas_from = cx.metas().metas.borrow().len();
+        // Lambdas to check after the application's type is compared with
+        // the type expected of it, if `infer_expecting` says what that is.
+        let (expecting, expecting_named, hold_lambdas) = match &*cx.e.decl.app_expected.borrow() {
+            Some(AppExpected {
+                key,
+                expected,
+                named,
+                hold_lambdas,
+            }) if args.iter().any(
+                |a| matches!(a, Arg::Explicit(e) if std::ptr::from_ref(*e) as usize == *key),
+            ) =>
+            {
+                (Some(expected.clone()), Some(named.clone()), *hold_lambdas)
+            }
+            _ => (None, None, false),
+        };
+        let again = cx.e.decl.holes_by_arguments.get();
+        let holes_by_arguments = again != 0
+            && args
+                .iter()
+                .any(|a| matches!(a, Arg::Explicit(e) if std::ptr::from_ref(*e) as usize == again));
+        Held {
+            // Proof searches, checked once the rest of the call has said
+            // what their goals are (rule 1 of stage 7).
+            searches: Vec::new(),
+            after_expected: Vec::new(),
+            failed_in_place: None,
+            deferred: None,
+            expecting,
+            expecting_named,
+            hold_lambdas,
+            holes_by_arguments,
+            queued_from,
+            metas_from,
+        }
+    }
+
+    /// The arguments held to this application's end, listed when the first
+    /// one is.
+    pub(super) fn deferred(&mut self) -> &mut Deferred<'a> {
+        self.deferred.get_or_insert_with(Default::default)
+    }
+}
+
+/// The end of [`apply_args_postponing`]: the held arguments, checked once
+/// the others are. Its own function so that the frame of the loop over the
+/// arguments, which each nested argument's check stands on, doesn't hold
+/// this part's locals.
+#[inline(never)]
+pub(super) fn finish_application(
+    cx: &mut Ctx,
+    mut term: Term,
+    mut ty: Value,
+    held: Held<'_>,
+    first_error: &mut FirstError,
+) -> Result<(Term, Value)> {
+    let Held {
+        searches,
+        after_expected,
+        failed_in_place,
+        deferred,
+        expecting,
+        expecting_named,
+        queued_from,
+        metas_from,
+        ..
+    } = held;
+    let Deferred {
+        postponed,
+        open_rows,
+    } = deferred.map_or_else(Deferred::default, |deferred| *deferred);
+    for (value, dom, placeholder, id) in postponed {
+        let checked = match check(cx, value, &dom) {
+            Ok(checked) => checked,
+            // An argument put last by `retrying` sees the types the later
+            // arguments gave, so its error is the real one. An earlier
+            // in-place error (an argument kept for after the expected
+            // type) is kept only when both are can't-infers: then the
+            // first names the unknown.
+            Err(e) if !crate::undo::fatal(&e) => {
+                if e.kind != Kind::CannotInfer
+                    || first_error
+                        .as_ref()
+                        .is_none_or(|f| f.kind != Kind::CannotInfer)
+                {
+                    *first_error = None;
+                }
+                return Err(e);
+            }
+            Err(e) => return Err(e),
+        };
+        let evaluated = cx.eval(&checked)?;
+        if !cx.unify(&evaluated, &placeholder)? {
+            return Err(cx.mismatch(&placeholder, &evaluated));
+        }
+        // The types see the placeholder's solution, a value; the term gets
+        // the lambda as it was checked. Reading the value back would write
+        // out what its calls unfold to (`r.id == target` on `Text`, with
+        // `r`'s type unknown until now, as `Text.decEqFrom … (List.decEq …)`
+        // instead of the call `Text.decEq`, which extraction runs natively).
+        term = fill_placeholder(&term, id, &checked).unwrap_or(term);
+    }
+    // Checked as they would have been in place: against the row the
+    // other arguments settled (made to fit it by `compare`), or, if none
+    // did, settling it as the empty one.
+    for (value, dom, placeholder, id) in open_rows {
+        if crate::trace::rows_on() {
+            crate::trace::row_value(
+                &cx.g(),
+                cx.level(),
+                "held pure argument checked now, against its row as settled (the empty row if nothing did)",
+                &dom,
+            );
+        }
+        let head = head_before_placeholder(&term, id).unwrap_or_else(|| term.clone());
+        let checked = check_arg(cx, &head, value, &dom)?;
+        let evaluated = cx.eval(&checked)?;
+        if !cx.unify(&evaluated, &placeholder)? {
+            return Err(cx.mismatch(&placeholder, &evaluated));
+        }
+        term = fill_placeholder(&term, id, &checked).unwrap_or(term);
+    }
+    // The application's end, before its type is compared with the type
+    // expected of it: the checks queued while it was elaborated, and those
+    // the values of the `let`s it uses left waiting, are resumed if they
+    // can be (W1, scoped; D2014, D3819).
+    cx.e.resume_adopting(cx, queued_from, &term)?;
+    if !searches.is_empty() {
+        let from = (queued_from, metas_from);
+        check_searches_last(cx, (&mut term, &mut ty), searches, expecting.as_ref(), from)?;
+    }
+    if let (false, Some(expected)) = (after_expected.is_empty(), &expecting) {
+        // The type as `fallback` will compare it: with no implicit
+        // parameters left to insert (they'd be made again there).
+        let implicit_next = matches!(
+            force(&cx.g(), ty.clone())?,
+            Value::Pi(_, Icit::Implicit | Icit::Auto, ..)
+        );
+        // Unknowns that only the arguments of a call can fix, as the
+        // functions in `List.sumBy xs ?f` with its `Add` dictionary still
+        // unknown, are solved from them if the plain comparison fails.
+        // A comparison stuck only on a literal the queue still has to type
+        // (`readsDone { first, second } _ …`, whose record waits for the
+        // `Pair` the expected type names) holds what it can and waits for
+        // the rest, so the unknowns it does fix reach the lambdas (SW-1406).
+        // Last, a dictionary of this call whose type is unknown is chosen
+        // from the expected type if exactly one instance makes them equal
+        // (`unify_guessing_instance`): `(a + a != n)` has its instance's
+        // method applied, so `decide ?d ?x ?y` can't be compared with it.
+        if implicit_next
+            || !(crate::undo::unify(cx, &ty, expected)?
+                || crate::undo::unify_solving_arguments(cx, &ty, expected)?
+                || crate::queue::compare_waiting(
+                    cx,
+                    &ty,
+                    expected,
+                    crate::queue::Failure::Mismatch,
+                )?
+                || crate::interfaces::unify_guessing_instance(
+                    cx,
+                    &ty,
+                    expected,
+                    &own_dictionaries(&term),
+                )?
+                || match &expecting_named {
+                    Some(named) => crate::undo::unify_abstracting(cx, &ty, named)?,
+                    None => false,
+                })
+        {
+            return Err(match first_error.take() {
+                // The earlier error is the lambda's, found in place; the
+                // call's own type failing to match what is expected is the
+                // other half of the story, so say so (SW-4355 blamed the
+                // order of elaboration for it). Only a type mismatch has this
+                // other half: an arithmetic failure or unknown name is not
+                // made clearer by it. Nor is a type whose every part is an
+                // unknown (`_ _`) worth printing. No length limit: the
+                // continuation cases it is for print types of 140 and 250
+                // characters, longer than the `decEq` type of the case it
+                // is noise in, so length cannot tell them apart.
+                Some(first) => {
+                    if first.code == "E-TYPE-MISMATCH" && !crate::numbers::all_unknown(cx, &ty)? {
+                        (*first).with_note(format!(
+                            "the call's own type `{}` also does not match the expected type `{}`",
+                            cx.show(&ty),
+                            cx.show_expected(expected)
+                        ))
+                    } else {
+                        *first
+                    }
+                }
+                None => cx.mismatch(expected, &ty),
+            });
+        }
+        // With the expected type compared, a lambda that still fails is
+        // blamed against the goal as it now stands, not the in-place one.
+        *first_error = None;
+        for (value, dom, placeholder, id) in after_expected {
+            let head = head_before_placeholder(&term, id).unwrap_or_else(|| term.clone());
+            // Held arguments inside are held again, not put off
+            // (`explicit_arg_failed`).
+            let put_off = cx.e.decl.holds_put_off.replace(false);
+            let first = failed_in_place
+                .as_deref()
+                .and_then(|f| f.iter().find(|(f, _)| *f == id));
+            let fired = first.map(|(_, first)| {
+                crate::retries::fire(crate::retries::Site::LambdaLate, Some(value.span()), first)
+            });
+            let checked = check_arg(cx, &head, value, &dom);
+            cx.e.decl.holds_put_off.set(put_off);
+            if let Some(fired) = fired {
+                fired.outcome(&checked);
+            }
+            let checked = checked?;
+            let evaluated = cx.eval(&checked)?;
+            if !cx.unify(&evaluated, &placeholder)? {
+                return Err(cx.mismatch(&placeholder, &evaluated));
+            }
+            term = fill_placeholder(&term, id, &checked).unwrap_or(term);
+        }
+    }
+    let own = own_dictionaries(&term);
+    Ok((term, found_dictionaries(cx, &own, ty)?))
+}
+
+/// Whether `value`, an argument, is a proof search that rule 1 of stage 7
+/// checks after the rest of its application: `arithmetic`, `cases`, `algebra` or
+/// `rewrite`, or the builtin `byComputing`, bracketed or not.
+///
+/// `byComputing` is a comparison, not a search, but checked early it chooses as a
+/// search does: against a goal whose unknowns the call will fix, it can
+/// only solve them by equating its sides, a guess (`Eq.cong (Call o) byComputing`
+/// against `Call o f = Call o g` made `g` be `f`), and a goal computed
+/// before a `_` was solved stays stuck (SW-1007).
+pub(super) fn proof_search(cx: &Ctx, value: &Expr) -> bool {
+    match value {
+        Expr::Omega { .. }
+        | Expr::Cases { .. }
+        | Expr::Facts(..)
+        | Expr::Ring { .. }
+        | Expr::Rewrite { .. } => true,
+        Expr::Var(name) => name.text == "byComputing" && cx.lookup("byComputing").is_none(),
+        Expr::Bracketed(inner, _) => proof_search(cx, inner),
+        _ => false,
+    }
+}
+
+/// An explicit argument held back: a placeholder in its place in `term`,
+/// and `ty` the rest of the application's type with the placeholder for
+/// it, of type `dom`. The placeholder's value and its unknown.
+#[inline(never)]
+pub(super) fn hold_argument(
+    cx: &mut Ctx,
+    term: &mut Term,
+    ty: &mut Value,
+    dom: &Value,
+    cod: &Closure,
+) -> Result<(Value, usize)> {
+    let meta = cx.fresh_meta_of(dom);
+    let placeholder = cx.eval(&meta)?;
+    *ty = cod.apply(&cx.g(), placeholder.clone())?;
+    let id = match meta.spine().0 {
+        Term::Meta(m) => *m,
+        _ => unreachable!("a fresh metavariable is headed by one"),
+    };
+    *term = Term::app(term.clone(), meta);
+    Ok((placeholder, id))
+}
+
+/// Rule 1 of stage 7 (docs/proposals/postponement.md): the proof searches
+/// `searches` of the application `term` of type `ty`, held back by
+/// `apply_args_postponing`, checked now that the other arguments are and
+/// the application's own waiting checks have been resumed (W1). First, if
+/// something is expected of the call and no implicit parameter is left to
+/// insert, its type is compared with it, as the after-expected path does
+/// (a failure is left for the call's own last comparison to report); then
+/// the instances whose types are now known are found and W1 runs again;
+/// then each search, in written order, against its goal read afresh, so a
+/// call stuck on an unknown solved since computes.
+///
+/// Only the application's own instances are found here, those made since
+/// it began (`metas_from`), as W1 resumes only its own checks (invariant
+/// 3). One of a call around it may belong to a lambda whose literal still
+/// waits for that call's W1 (`Eq.cong (x => x + 5) (f (Succ k) (arithmetic))`):
+/// found now, the outer call's type would compute through it to a value
+/// stuck on the literal's placeholder (`Succ (k + ?5)`), which isn't
+/// computed again once the literal is filled, and so no longer matches
+/// its expected type (`std/Float/Theory.sw`'s `unitsRoundNonpos`).
+///
+/// If instances were found, `ty` is read afresh too: a value computed while
+/// a dictionary was unknown stays stuck on it (`Add.%add [Nat] ?d x y`), and
+/// whoever reads the type next may not compute it again. A `rewrite` rule
+/// does so only if settling its own checks found something
+/// (`rewrite.rs`), which these instances, found here first, no longer are
+/// (`examples/accept/scan-layout.sw`).
+pub(super) fn check_searches_last(
+    cx: &mut Ctx,
+    (term, ty): (&mut Term, &mut Value),
+    searches: Vec<(&Expr, Value, Value, usize)>,
+    expecting: Option<&Value>,
+    (queued_from, metas_from): (usize, usize),
+) -> Result<()> {
+    if let Some(expected) = expecting {
+        let implicit_next = matches!(
+            force(&cx.g(), ty.clone())?,
+            Value::Pi(_, Icit::Implicit | Icit::Auto, ..)
+        );
+        if !implicit_next
+            && !(crate::undo::unify(cx, ty, expected)?
+                || crate::undo::unify_solving_arguments(cx, ty, expected)?)
+        {
+            // A search's error names the spec, not an unknown, when only
+            // another part of the call is wrong. Not if a type clashes: a
+            // solution beside it may have the wrong type, and the search
+            // would report on terms that can't exist.
+            let mark = cx.e.attempt.mark();
+            let clashes = crate::unify::unify_what_agrees(&cx.u(), cx.level(), ty, expected);
+            if clashes.as_ref().map_or(true, |c| c.types) {
+                cx.e.attempt.restore(mark);
+            }
+            clashes?;
+        }
+    }
+    let own: Vec<usize> = (cx.e.attempt.obligations.borrow().iter())
+        .filter_map(|ob| match ob.meta.spine().0 {
+            Term::Meta(m) if *m >= metas_from => Some(*m),
+            _ => None,
+        })
+        .collect();
+    if !own.is_empty() && cx.e.solve_ready_instances_keeping(&[], Some(&own))? {
+        *ty = cx.eval(&cx.quote_folded(ty)?)?;
+    }
+    cx.e.resume_application(queued_from)?;
+    for (value, dom, placeholder, id) in searches {
+        let dom = cx.eval(&cx.quote_folded(&dom)?)?;
+        let head = head_before_placeholder(term, id).unwrap_or_else(|| term.clone());
+        let checked = check_arg(cx, &head, value, &dom)?;
+        let evaluated = cx.eval(&checked)?;
+        if !cx.unify(&evaluated, &placeholder)? {
+            return Err(cx.mismatch(&placeholder, &evaluated));
+        }
+        if let Some(filled) = fill_placeholder(term, id, &checked) {
+            *term = filled;
+        }
+    }
+    cx.e.resume_adopting(cx, queued_from, term)
+}
+
+/// Whether `expr` is a number literal or a list of numbers: what it is
+/// depends on where it's used.
+pub(crate) fn literal_value(expr: &Expr) -> bool {
+    crate::numbers::any_literal(expr) || numbers_in_list(expr)
+}
+
+/// Whether `expr` is a list literal with a number literal in it: checked
+/// against a list type whose element type isn't known yet, the number would
+/// settle it as `Nat` before the arguments after it could say otherwise.
+pub(super) fn numbers_in_list(expr: &Expr) -> bool {
+    matches!(expr, Expr::List(..)) && crate::numbers::has_number(expr)
+}
+
+/// `term`, an application, with its argument that is the metavariable `id`
+/// (applied to the variables in scope) replaced by `with`; `None` if it has
+/// no such argument.
+/// The application `term` up to the argument that is placeholder `id`
+/// ([`fill_placeholder`]): the head that argument is passed to.
+pub(super) fn head_before_placeholder(term: &Term, id: usize) -> Option<Term> {
+    match term {
+        Term::Loc(_, t) => head_before_placeholder(t, id),
+        Term::App(f, a, _) => {
+            if matches!(a.strip_loc().spine().0, Term::Meta(m) if *m == id) {
+                return Some((**f).clone());
+            }
+            head_before_placeholder(f, id)
+        }
+        _ => None,
+    }
+}
+
+pub(super) fn fill_placeholder(term: &Term, id: usize, with: &Term) -> Option<Term> {
+    match term {
+        Term::Loc(span, t) => fill_placeholder(t, id, with).map(|t| Term::Loc(*span, Rc::new(t))),
+        Term::App(f, a, icit) => {
+            if matches!(a.strip_loc().spine().0, Term::Meta(m) if *m == id) {
+                return Some(Term::App(f.clone(), Rc::new(with.clone()), *icit));
+            }
+            fill_placeholder(f, id, with).map(|f| Term::App(Rc::new(f), a.clone(), *icit))
+        }
+        _ => None,
+    }
+}
+
+/// The unknowns an application `term` has as `auto` arguments: its own
+/// dictionaries (and proofs), not those of the applications in its
+/// arguments.
+pub(crate) fn own_dictionaries(mut term: &Term) -> Vec<usize> {
+    let mut out = Vec::new();
+    loop {
+        match term {
+            Term::Loc(_, t) => term = t,
+            Term::App(f, a, icit) => {
+                if *icit == Icit::Auto
+                    && let Term::Meta(m) = a.strip_loc().spine().0
+                {
+                    out.push(*m);
+                }
+                term = f;
+            }
+            _ => return out,
+        }
+    }
+}
+
+/// After an application with the dictionary obligations `own`, of type `ty`:
+/// one whose type its arguments have fixed (`List.sumBy f xs` once
+/// `f` is checked) is found now, so the result type computes (its `+` isn't
+/// stuck on the dictionary) wherever it's compared next, and `ty` is
+/// computed again if it is an equation stuck on one. What's found depends only on the
+/// type, so finding it earlier can't change it, unless unification could
+/// still solve it (an argument of a type in the result, `Tree k [ord :=
+/// ?d]`): those are left (docs/proposals/interfaces.md, "As built (stage
+/// 5)").
+pub(crate) fn found_dictionaries(cx: &mut Ctx, own: &[usize], ty: Value) -> Result<Value> {
+    if own.is_empty() || cx.e.tables.interfaces.is_empty() {
+        return Ok(ty);
+    }
+    Ok(crate::interfaces::find_ready_dictionaries(cx, &ty, Some(own))?.unwrap_or(ty))
+}
+
+/// Checks an explicit argument of `head` against its parameter type `dom`.
+pub(super) fn check_arg(cx: &mut Ctx, head: &Term, value: &Expr, dom: &Value) -> Result<Term> {
+    let expected = crate::reading::domain_as_written(cx, head, dom)?;
+    // A `?` as the argument shows the parameter's type as written
+    // (`0 < 1`, not `True = True`), where that is the goal.
+    let written = match value {
+        Expr::Goal(span) => parameter_statement(cx, head, *span),
+        _ => None,
+    };
+    let saved = std::mem::replace(&mut cx.statement, written.map(Rc::new));
+    let saved_arms = std::mem::replace(&mut cx.statement_arms, false);
+    let result = crate::queue::framed(
+        cx,
+        |cx| check(cx, value, &expected),
+        |_| ArgFrame {
+            head: head.clone(),
+            value: value.clone(),
+            dom: dom.clone(),
+        },
+    );
+    cx.statement = saved;
+    cx.statement_arms = saved_arms;
+    result
+}
+
+/// The next explicit parameter's type of `head` as `head`'s type writes it,
+/// as the statement a `?` at `at` is checked against ([`Ctx::statement`]).
+/// Only where the variables it mentions are the ones in scope here.
+pub(super) fn parameter_statement(cx: &Ctx, head: &Term, at: Span) -> Option<Statement> {
+    let (ty, env) = crate::dot::written_type_term(cx, head).ok()?.or_else(|| {
+        // The type of a variable the statement's lambda bound.
+        let Term::Var(ix) = head.strip_loc() else {
+            return None;
+        };
+        let level = cx.level().checked_sub(1 + ix)?;
+        let (_, ty) = cx.statement_params.iter().find(|(l, _)| *l == level)?;
+        Some((ty.clone(), cx.env[..level].to_vec()))
+    })?;
+    let Term::Pi(_, Icit::Explicit, dom, _, _) = ty.strip_loc() else {
+        return None;
+    };
+    let g = cx.g();
+    let same_scope = env.len() <= cx.level()
+        && env
+            .iter()
+            .zip(&cx.env)
+            .all(|(a, b)| stitchwort_core::value::conv(&g, cx.level(), a, b).unwrap_or(false));
+    same_scope.then(|| Statement {
+        term: dom.clone(),
+        level: env.len(),
+        at,
+        outer: None,
+    })
+}
+
+/// An explicit argument, as an error frame (D2091): the callback notes of
+/// [`check_arg`], also for a check inside it that waits and fails later.
+pub(super) struct ArgFrame {
+    head: Term,
+    value: Expr,
+    dom: Value,
+}
+
+impl crate::queue::ErrorFrame for ArgFrame {
+    fn map(&self, cx: &mut Ctx, e: Diagnostic) -> Diagnostic {
+        let (head, value, dom) = (&self.head, &self.value, &self.dom);
+        match e.code {
+            "E-PARTIAL-ESCAPE" => partial_callback(cx, head, value, dom).unwrap_or(e),
+            "E-TYPE-MISMATCH" => {
+                let e = local_signature(cx, head, e);
+                total_callback_note(cx, head, value, dom, e)
+            }
+            "E-PARTIAL" => {
+                let e = total_rows_note(cx, head, e);
+                total_lambda_note(cx, head, value, dom, e)
+            }
+            _ => e,
+        }
+    }
+}
+
+/// `play start ()` is `(play start) ()`: when the argument that doesn't fit is
+/// a name of a function from `()` and a `()` follows it, the call was meant to be
+/// the argument (`play (start ())`).
+#[inline(never)]
+pub(super) fn unit_call_hint(
+    cx: &Ctx,
+    head: &Term,
+    value: &Expr,
+    dom: &Value,
+    next_is_unit: bool,
+    e: Diagnostic,
+) -> Diagnostic {
+    let (Expr::Var(arg), true, "E-TYPE-MISMATCH") = (value, next_is_unit, e.code) else {
+        return e;
+    };
+    if matches!(force(&cx.g(), dom.clone()), Ok(Value::Pi(..))) {
+        return e;
+    }
+    match called_name(cx, head) {
+        Some(function) => e.with_note(unit_call_note(&function, &arg.text)),
+        None => e,
+    }
+}
+
+/// `apply start ()`, where `apply` takes a function and `start` is one: the
+/// call to `apply` isn't a function, so the `()` was meant for `start`
+/// (`apply (start ())`).
+#[inline(never)]
+pub(super) fn not_a_function_hint(
+    cx: &Ctx,
+    head: &Term,
+    previous_function_name: Option<&AstName>,
+    value: &Expr,
+    named_head: bool,
+    e: Diagnostic,
+) -> Result<Diagnostic> {
+    // `twice start ()` is a call missing its brackets, not one argument too
+    // many: keep its hint.
+    if let (Some(arg), Expr::Unit(_), "E-NOT-A-FUNCTION") = (previous_function_name, value, e.code)
+        && let Some(function) = called_name(cx, head)
+    {
+        return Ok(e.with_note(unit_call_note(&function, &arg.text)));
+    }
+    let negative = negative_argument_note(value);
+    // A named function given more explicit arguments than it takes: say so,
+    // and label the first one that doesn't fit. Only a call written with the
+    // name itself counts: a dot call may pass arguments to a function of its
+    // own (`h.read x m` is not `Iff.forward` given three).
+    if named_head
+        && e.code == "E-NOT-A-FUNCTION"
+        && let Some((name, wanted)) = head_function_arity(cx, head)?
+    {
+        let given = explicit_arguments(head) + 1;
+        if given > wanted {
+            let mut e = e;
+            let plural = if wanted == 1 { "argument" } else { "arguments" };
+            e.message = format!("`{name}` takes {wanted} {plural}, but is given {given}");
+            let label = "this argument is extra";
+            match e.labels.first_mut() {
+                Some(first) => {
+                    first.span = value.span();
+                    first.message = label.into();
+                }
+                None => e = e.with_label(value.span(), label),
+            }
+            // A failure finding the note keeps the error as it was.
+            if let Ok(Some(note)) = unfolded_function_note(cx, head) {
+                e = e.with_note(note);
+            }
+            return Ok(match negative {
+                Some(note) => e.with_note(note),
+                None => e,
+            });
+        }
+    }
+    Ok(match negative {
+        Some(note) if e.code == "E-NOT-A-FUNCTION" => e.with_note(note),
+        _ => e,
+    })
+}
+
+/// The note naming the definition whose unfolding gave `head` its function
+/// type, for an application of too many arguments: the type as written is a
+/// call of one (`Pred`), which unfolds to a function type.
+pub(super) fn unfolded_function_note(cx: &Ctx, head: &Term) -> Result<Option<String>> {
+    let g = cx.g();
+    let (written, env) = match head.spine().0.strip_loc() {
+        Term::Def(id) => (Rc::new(g.def(*id).ty().clone()), Vec::new()),
+        Term::Var(ix) => {
+            let level = cx.level() - 1 - ix;
+            let Some((written, env)) = crate::dot::written_at(cx, level) else {
+                return Ok(None);
+            };
+            (written, env)
+        }
+        _ => return Ok(None),
+    };
+    let Term::Def(_) = written.spine().0.strip_loc() else {
+        return Ok(None);
+    };
+    let shown = pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), &written);
+    let unfolded = force(&g, eval(&g, &env, &written)?)?;
+    let Some(wanted) = explicit_parameter_count(cx, &unfolded)? else {
+        return Ok(None);
+    };
+    let takes = match wanted {
+        0 => "takes no arguments".to_string(),
+        1 => "takes 1 argument".to_string(),
+        n => format!("takes {n} arguments"),
+    };
+    Ok(Some(format!(
+        "`{shown}` unfolds to `{}`, which {takes}",
+        cx.show(&unfolded)
+    )))
+}
+
+/// The name and number of explicit parameters of the definition or local
+/// variable `head` calls, if its type is a function type.
+pub(super) fn head_function_arity(cx: &Ctx, head: &Term) -> Result<Option<(String, usize)>> {
+    let (head, _) = head.spine();
+    let (name, ty) = match head {
+        Term::Def(id) => (
+            cx.g().def(*id).name().to_string(),
+            kernel::def_ty(&cx.g(), *id)?,
+        ),
+        Term::Var(ix) => {
+            let level = cx.level() - 1 - ix;
+            (cx.names[level].to_string(), cx.types[level].clone())
+        }
+        _ => return Ok(None),
+    };
+    let Some(wanted) = explicit_parameter_count(cx, &ty)? else {
+        return Ok(None);
+    };
+    Ok(Some((name, wanted)))
+}
+
+/// How many explicit parameters a function type `ty` has, or `None` if it
+/// isn't a function type at all.
+pub(super) fn explicit_parameter_count(cx: &Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    let mut ty = ty.clone();
+    let mut level = cx.level();
+    let mut wanted = 0;
+    let mut function = false;
+    loop {
+        match force(&g, ty)? {
+            Value::Pi(_, icit, _, cod, _) => {
+                function = true;
+                if icit == Icit::Explicit {
+                    wanted += 1;
+                }
+                ty = cod.apply(&g, Value::var(level))?;
+                level += 1;
+            }
+            _ => return Ok(function.then_some(wanted)),
+        }
+    }
+}
+
+/// How many explicit arguments `term` gives: only those count, not the
+/// implicit ones inserted for it.
+pub(super) fn explicit_arguments(term: &Term) -> usize {
+    let mut term = term.strip_loc();
+    let mut given = 0;
+    while let Term::App(f, _, icit) = term {
+        if *icit == Icit::Explicit {
+            given += 1;
+        }
+        term = f.strip_loc();
+    }
+    given
+}
+
+/// The note for an unbracketed negative argument, `n -1`, where the function
+/// it's given to isn't one (D1467). The elaborator has no source text, so it
+/// names the argument, not the head.
+pub(crate) fn negative_argument_note(arg: &Expr) -> Option<String> {
+    let Expr::Neg(inner, _, NegForm::Argument) = arg else {
+        return None;
+    };
+    fn text(e: &Expr) -> Option<String> {
+        match e {
+            Expr::Num(n, _) => Some(n.to_string()),
+            Expr::Float(t, _) => Some(t.clone()),
+            Expr::Var(n) => Some(n.text.clone()),
+            Expr::Field(e, n, _) => Some(format!("{}.{}", text(e)?, n.text)),
+            _ => None,
+        }
+    }
+    let shown = match text(inner) {
+        Some(t) => format!("`-{t}`"),
+        None => "this `-`".to_string(),
+    };
+    Some(format!(
+        "{shown} here is a negative argument (a space before the `-`, none after it); to \
+         subtract, put a space after the `-` as well"
+    ))
+}
+
+/// The name of the definition or local variable an application calls.
+pub(super) fn called_name(cx: &Ctx, head: &Term) -> Option<String> {
+    match head.spine().0.strip_loc() {
+        Term::Def(id) => Some(cx.g().def(*id).name().to_string()),
+        Term::Var(ix) => Some(cx.names[cx.level() - 1 - ix].to_string()),
+        _ => None,
+    }
+}
+
+/// The note suggesting `function (arg ())` for `function arg ()`.
+pub(crate) fn unit_call_note(function: &str, arg: &str) -> String {
+    format!(
+        "did you mean `{function} ({arg} ())`? Without brackets, `{function} {arg} ()` passes `{arg}` itself to `{function}` and then applies the result to `()`"
+    )
+}
+
+/// When the function given a partial argument was checked with its
+/// row variables total, because its body needs them total (D1215,
+/// docs/proposals/partial-stage-3.md §2.2): why it can't take a partial
+/// callback, where its signature alone suggests it could.
+pub(super) fn total_rows_note(cx: &Ctx, head: &Term, e: Diagnostic) -> Diagnostic {
+    let Term::Def(id) = head.spine().0.strip_loc() else {
+        return e;
+    };
+    let Some(at) = cx.e.tables.total_rows.get(id).copied() else {
+        return e;
+    };
+    let name = cx.g().def(*id).name().to_string();
+    e.with_label(
+        at,
+        format!("`{name}`'s body needs its row to be total here"),
+    )
+    .with_note(format!(
+        "`{name}` takes only total callbacks: its body puts a callback where only total code \
+         can go (a field of a data type, say), so its row variable stands for total rows only"
+    ))
+}
+
+/// When the function with a wrong argument is a local definition, its whole
+/// signature: its leading parameters are the variables it uses, in the order
+/// they are written (D228), which nobody could guess from the call.
+pub(super) fn local_signature(cx: &Ctx, head: &Term, e: Diagnostic) -> Diagnostic {
+    if let Term::Def(id) = head.spine().0 {
+        let def = cx.g().def(*id);
+        if cx.e.tables.helper_keys.contains_key(def.name().as_ref()) {
+            // The telescope with its parameters' names, as a signature.
+            let g = cx.g();
+            let mut names: Vec<Name> = Vec::new();
+            let mut shown = Vec::new();
+            let mut ty = def.ty().strip_loc();
+            while let Term::Pi(x, icit, dom, cod, _) = ty {
+                let dom = pretty::term_for_message_in(&g, cx.e, &names, dom);
+                shown.push(match (&**x, icit) {
+                    ("" | "_", Icit::Explicit) => dom,
+                    (x, Icit::Explicit) => format!("({x}: {dom})"),
+                    (x, _) => format!("[{x}: {dom}]"),
+                });
+                names.push(x.clone());
+                ty = cod.strip_loc();
+            }
+            shown.push(pretty::term_for_message_in(&g, cx.e, &names, ty));
+            return e.with_note(format!(
+                "`{}` is a local definition with the signature `{}`; its leading parameters \
+                 are the variables it uses, in the order they are written (the header's \
+                 parameters, then the arm's pattern variables from left to right)",
+                def.name(),
+                shown.join(" -> ")
+            ));
+        }
+    }
+    e
+}
+
+/// Binds `ty`'s parameters and calls `result` on what the function returns,
+/// swallowing errors (these only shape notes). `false` when `ty` is not a
+/// function type.
+pub(super) fn result_after_parameters(
+    cx: &mut Ctx,
+    ty: &Value,
+    result: impl FnOnce(&mut Ctx, &Value) -> Result<bool>,
+) -> bool {
+    let g = cx.g();
+    let mark = cx.mark();
+    let outcome = (|| -> Result<bool> {
+        let mut ty = force(&g, ty.clone())?;
+        if !matches!(ty, Value::Pi(..)) {
+            return Ok(false);
+        }
+        while let Value::Pi(x, _, d, c, _) = ty {
+            cx.bind_hidden(x, (*d).clone());
+            let v = cx.last_var();
+            ty = force(&g, c.apply(&g, v)?)?;
+        }
+        result(cx, &ty)
+    })();
+    cx.reset(mark);
+    outcome.unwrap_or(false)
+}
+
+/// Whether the function type `dom` ends in a result that must finish: not a
+/// computation at all, or one in a total row with no divergence index (a
+/// bare `{e}` has one, and may be partial).
+pub(super) fn expects_total_result(cx: &mut Ctx, dom: &Value) -> bool {
+    result_after_parameters(cx, dom, |cx, ty| {
+        Ok(match crate::effects::comp_parts(cx, ty)? {
+            Some((row, _)) => !row.partial && row.div.is_none(),
+            None => true,
+        })
+    })
+}
+
+/// Whether the function type `dom` ends in a `Delay` over signatures that
+/// aren't a row of abilities (`Effect.pfix`'s `Delay (Plus (Rec req) op) …`):
+/// the callback builds that computation as a value, so it must finish.
+pub(super) fn builds_delay_value(cx: &mut Ctx, dom: &Value) -> bool {
+    let Some(delay) = cx.g().env.builtins().primitive_id(Primitive::Delay) else {
+        return false;
+    };
+    result_after_parameters(cx, dom, |cx, ty| {
+        Ok(matches!(ty, Value::Neutral(Head::Def(d), _) if *d == delay)
+            && crate::effects::comp_parts(cx, ty)?.is_none())
+    })
+}
+
+/// Whether `ty` is a function type whose result is a partial computation.
+pub(super) fn gives_partial_result(cx: &mut Ctx, ty: &Value) -> bool {
+    result_after_parameters(cx, ty, |cx, ty| {
+        Ok(matches!(
+            crate::effects::comp_parts(cx, ty)?,
+            Some((row, _)) if row.partial
+        ))
+    })
+}
+
+/// The helper a callback is passed to, as the user wrote it, and whether it
+/// is in std.
+pub(super) fn helper_name(cx: &Ctx, head: &Term) -> Option<(String, bool)> {
+    match head.spine().0 {
+        Term::Def(id) => {
+            let def = cx.g().def(*id);
+            Some((def.name().to_string(), def.path().starts_with("Std.")))
+        }
+        _ => None,
+    }
+}
+
+/// Why `helper`, a std function, refuses a partial callback, from its
+/// callback's type `param` (shown): with no row there, or a fixed one, the
+/// callback must finish. The std functions whose callbacks may be partial
+/// say so with a row variable (`a → {e} Bool`), and those take one.
+pub(super) fn std_callback_note(helper: &str, param: &str) -> String {
+    let why = if param.contains('}') {
+        "whose row is fixed"
+    } else {
+        "which has no `{e}`"
+    };
+    format!(
+        "`{helper}` doesn't take partial callbacks: its callback has the type `{param}`, \
+         {why}, so it must finish"
+    )
+}
+
+/// A partial function given where the parameter's callback type must finish
+/// (`List.sortBy xs partialComparison`): a plain type mismatch, so say why.
+pub(super) fn total_callback_note(
+    cx: &mut Ctx,
+    head: &Term,
+    arg: &Expr,
+    dom: &Value,
+    e: Diagnostic,
+) -> Diagnostic {
+    let Expr::Var(name) = arg else {
+        return e;
+    };
+    let Some((helper, in_std)) = helper_name(cx, head) else {
+        return e;
+    };
+    if !expects_total_result(cx, dom) {
+        return e;
+    }
+    let mark = cx.mark();
+    let found = infer(cx, arg).map(|(_, ty)| ty);
+    let partial = match &found {
+        Ok(ty) => gives_partial_result(cx, ty),
+        Err(_) => false,
+    };
+    cx.reset(mark);
+    if !partial {
+        return e;
+    }
+    let param = cx.show(dom);
+    let note = if in_std {
+        format!(
+            "{}, and `{}` is partial",
+            std_callback_note(&helper, &param),
+            name.text
+        )
+    } else {
+        format!(
+            "`{helper}`'s parameter has the type `{param}`, which must finish, and `{}` is \
+             partial",
+            name.text
+        )
+    };
+    e.with_note(note)
+}
+
+/// A callback written as a lambda, given where the callback type must
+/// finish, and whose body is partial: the enclosing function's type isn't
+/// the one to change.
+pub(super) fn total_lambda_note(
+    cx: &mut Ctx,
+    head: &Term,
+    arg: &Expr,
+    dom: &Value,
+    mut e: Diagnostic,
+) -> Diagnostic {
+    if !matches!(arg, Expr::Lam(..) | Expr::TypedLam(..)) {
+        return e;
+    }
+    let Some((helper, in_std)) = helper_name(cx, head) else {
+        return e;
+    };
+    if !expects_total_result(cx, dom) {
+        return e;
+    }
+    if builds_delay_value(cx, dom) {
+        e.notes.clear();
+        return e.with_note(format!(
+            "`{helper}`'s callback builds a partial computation and returns it as a value: \
+             building it must finish, so the callback can't run anything that might not"
+        ));
+    }
+    if matches!(crate::interfaces::has_unsolved(cx, dom), Ok(true)) {
+        return e;
+    }
+    let param = cx.show(dom);
+    e.notes.clear();
+    e.with_note(if in_std {
+        std_callback_note(&helper, &param)
+    } else {
+        format!(
+            "`{helper}`'s parameter has the type `{param}`, which must finish, so its callback \
+             can't run anything partial"
+        )
+    })
+}
+
+/// Whether `ty` is a function type whose parameter's type isn't known yet:
+/// a lambda checked against it couldn't use its parameter.
+/// Whether the parameters after a postponed lambda, `rest` (the type of the
+/// application so far), have types that don't mention it, except where the
+/// argument given is a lambda too (which is then postponed with it, as in
+/// `List.sortBySorted (a b => …) (a b => …) xs`). The result type may mention
+/// it: it holds the placeholder, which the lambda then solves.
+pub(super) fn only_lambdas_depend_on_it(rest: &Term, args: &[Arg]) -> bool {
+    let mut explicit = args
+        .iter()
+        .filter(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_) | Arg::Default(_)));
+    let mut ty = rest;
+    let mut under = 0;
+    while let Term::Pi(_, icit, dom, cod, _) = ty.strip_loc() {
+        let arg = (*icit == Icit::Explicit).then(|| explicit.next()).flatten();
+        if dom.mentions(under) && !matches!(arg, Some(Arg::Explicit(Expr::Lam(..)))) {
+            return false;
+        }
+        ty = cod;
+        under += 1;
+    }
+    true
+}
+
+/// The domain and codomain of `ty`, a function type with an explicit
+/// parameter (made one, if it's unknown).
+pub(crate) fn function_parts(cx: &mut Ctx, ty: &Value) -> Result<(Value, Closure)> {
+    let mut ty = ty.clone();
+    loop {
+        return match force(&cx.g(), ty.clone())? {
+            Value::Pi(_, Icit::Explicit, dom, cod, _) => Ok(((*dom).clone(), cod)),
+            Value::Neutral(Head::Meta(_), _) => {
+                // Unknown type: it must be a function type.
+                let dom = cx.fresh_meta();
+                let dom = cx.eval(&dom)?;
+                let mark = cx.mark();
+                cx.bind_hidden("x".into(), dom.clone());
+                let cod = cx.fresh_meta();
+                cx.reset(mark);
+                let cod = Closure {
+                    env: cx.env.as_slice().into(),
+                    body: Rc::new(cod),
+                };
+                let pi = Value::Pi(
+                    "x".into(),
+                    Icit::Explicit,
+                    Rc::new(dom.clone()).into(),
+                    cod.clone(),
+                    ProofMark::Unknown,
+                );
+                if !cx.unify(&ty, &pi)? {
+                    return Err(cx.mismatch(&pi, &ty));
+                }
+                Ok((dom, cod))
+            }
+            // A call's result in a row nothing has settled, as
+            // `[double, succ].foldRight id (g f => x => g (f x))` gives with the
+            // lambda pure: given an argument, it is a function, which a
+            // computation isn't, so the row is the empty one (SW-5451).
+            other if let Some(value) = effects::unknown_bare_value(cx, &other)? => {
+                effects::settle_empty(cx, &other)?;
+                ty = value;
+                continue;
+            }
+            other => {
+                let error = cx.error(
+                    "E-NOT-A-FUNCTION",
+                    "this isn't a function",
+                    format!(
+                        "it's applied to an argument, but its type is `{}`",
+                        cx.show(&other)
+                    ),
+                );
+                Err(match crate::reading::applied_fact_note(cx, &other)? {
+                    Some(note) => error.with_note(note),
+                    None => match crate::reading::cons_step_note(cx, &other)? {
+                        Some(note) => error.with_note(note),
+                        None => error,
+                    },
+                })
+            }
+        };
+    }
+}
+
+/// `x |> f` or `x.f`, where `x`'s type isn't what `f` takes first.
+pub(crate) fn piped_mismatch(cx: &Ctx, piped: &Piped, dom: &Value) -> Diagnostic {
+    let dot = match piped.origin {
+        PipeOrigin::Made(site) => return site(cx, piped, dom),
+        PipeOrigin::Dot => true,
+        PipeOrigin::Pipe => false,
+    };
+    let (message, how, before) = if dot {
+        (
+            "the value before `.` doesn't fit the function",
+            "dot notation",
+            "`.`",
+        )
+    } else {
+        (
+            "the value piped in doesn't fit the function",
+            "`|>`",
+            "`|>`",
+        )
+    };
+    Diagnostic::error("E-TYPE-MISMATCH", message).with_label(
+        piped.span,
+        format!(
+            "{how} passes the value as the first argument, which takes `{}`, but the value \
+             before {before} has type `{}`",
+            cx.show(dom),
+            cx.show(&piped.ty)
+        ),
+    )
+}
+
+/// A recursive call of the partial group being described, passed as `arg`
+/// to `head`, whose parameter of type `dom` is a function with a fixed row:
+/// nothing in `head` can answer its requests (docs/proposals/partial.md
+/// §7.3.4).
+pub(super) fn partial_callback(
+    cx: &Ctx,
+    head: &Term,
+    arg: &Expr,
+    dom: &Value,
+) -> Option<Diagnostic> {
+    if !matches!(force(&cx.g(), dom.clone()), Ok(Value::Pi(..))) {
+        return None;
+    }
+    let (helper, in_std) = match head.spine().0 {
+        Term::Def(id) => {
+            let def = cx.g().def(*id);
+            (def.name().to_string(), def.path().starts_with("Std."))
+        }
+        Term::Var(ix) => (cx.names[cx.level() - 1 - ix].to_string(), false),
+        _ => return None,
+    };
+    let members = cx.e.decl.recursion.as_ref()?.names.clone();
+    let shown = |n: &String| format!("`{n}`");
+    let what = match arg {
+        Expr::Var(name) if !name.text.starts_with('%') => format!("`{}`", name.text),
+        _ => "this".to_string(),
+    };
+    let param = cx.show(dom);
+    // A row that is already open (`| e`), or whose type isn't solved yet,
+    // is not one a signature edit can fix: the row variable stands for total
+    // rows only.
+    let open = in_std
+        || matches!(crate::interfaces::has_unsolved(cx, dom), Ok(true))
+        || param.contains('|');
+    let mut diagnostic = Diagnostic::error(
+        "E-PARTIAL-CALLBACK",
+        format!("{what} can't be passed to `{helper}` here"),
+    )
+    .with_label(
+        arg.span(),
+        format!(
+            "{what} calls {}, so as a value it makes requests that only {}'s own \
+             definition can answer",
+            members.iter().map(shown).collect::<Vec<_>>().join(", "),
+            shown(&members[0]),
+        ),
+    );
+    if in_std {
+        diagnostic = diagnostic.with_note(std_callback_note(&helper, &param));
+    } else if open {
+        diagnostic = diagnostic.with_note(format!(
+            "`{helper}`'s parameter has the type `{param}`, whose row variable stands only for \
+             total rows here: `{helper}`'s body needs it total, or it's an argument of a data \
+             type, so changing `{helper}`'s signature won't help"
+        ));
+    } else if !param.contains('}') {
+        diagnostic = diagnostic.with_note(format!(
+            "`{helper}`'s parameter has the type `{param}`, which must finish: give it a \
+             `{{Partial | e}}` result and add `| e` to `{helper}`'s own row too"
+        ));
+    } else {
+        // The parameter's type with a row variable added to its last row.
+        let suggested = match param.rfind('}') {
+            Some(i) => format!("{} | e{}", &param[..i], &param[i..]),
+            None => param.clone(),
+        };
+        diagnostic = diagnostic
+            .with_note(format!(
+                "`{helper}`'s parameter has the type `{param}`, whose row is fixed"
+            ))
+            .with_note(format!(
+                "make `{helper}` polymorphic in the rest of the row: give the parameter the type \
+                 `{suggested}`, and add `| e` to `{helper}`'s own row too"
+            ));
+    }
+    Some(diagnostic)
+}

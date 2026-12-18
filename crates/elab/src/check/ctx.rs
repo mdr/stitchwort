@@ -1,0 +1,1468 @@
+use super::*;
+
+impl<'e> Ctx<'e> {
+    pub fn new(e: &'e Elaborator, span: Span) -> Self {
+        let identity = fresh_identity();
+        Ctx {
+            e,
+            identity,
+            epoch: identity,
+            env: Frozen(Vec::new()),
+            types: Frozen(Vec::new()),
+            reach: Vec::new(),
+            names: Frozen(Vec::new()),
+            written: Frozen(Vec::new()),
+            scope: Frozen(Vec::new()),
+            scope_index: std::cell::RefCell::new(None),
+            kinds: Frozen(Vec::new()),
+            locals: Vec::new(),
+            lets: Frozen(Vec::new()),
+            goal: None,
+            written_goal: None,
+            order: Vec::new(),
+            tree_start: 0,
+            scrutinees: Vec::new(),
+            unread_scrutinees: Vec::new(),
+            reify_display: None,
+            cases: None,
+            auto_call: None,
+            parts_as_written: false,
+            guard_facts: Vec::new(),
+            guard_written: Vec::new(),
+            guard_copies: Rc::from([]),
+            guard_splits: Rc::from([]),
+            statement: None,
+            statement_arms: false,
+            kept_matches: false,
+            statement_params: Vec::new(),
+            fn_depth: None,
+            last_bind: None,
+            span,
+        }
+    }
+
+    /// A context with the given variables in scope (none of them by name).
+    pub fn from_parts(
+        e: &'e Elaborator,
+        env: Vec<Value>,
+        types: Vec<Value>,
+        names: Vec<Name>,
+        span: Span,
+    ) -> Self {
+        let written = vec![None; env.len()];
+        let kinds = vec![Icit::Explicit; env.len()];
+        let lets = vec![None; env.len()];
+        let identity = fresh_identity();
+        Ctx {
+            e,
+            identity,
+            epoch: identity,
+            env: Frozen(env),
+            types: Frozen(types),
+            reach: Vec::new(),
+            names: Frozen(names),
+            written: Frozen(written),
+            scope: Frozen(Vec::new()),
+            scope_index: std::cell::RefCell::new(None),
+            kinds: Frozen(kinds),
+            locals: Vec::new(),
+            lets: Frozen(lets),
+            goal: None,
+            written_goal: None,
+            order: Vec::new(),
+            tree_start: 0,
+            scrutinees: Vec::new(),
+            unread_scrutinees: Vec::new(),
+            reify_display: None,
+            cases: None,
+            auto_call: None,
+            parts_as_written: false,
+            guard_facts: Vec::new(),
+            guard_written: Vec::new(),
+            guard_copies: Rc::from([]),
+            guard_splits: Rc::from([]),
+            statement: None,
+            statement_arms: false,
+            kept_matches: false,
+            statement_params: Vec::new(),
+            fn_depth: None,
+            last_bind: None,
+            span,
+        }
+    }
+
+    /// The context a helper's draft was elaborated in, with its bindings'
+    /// kinds, `let`s and capture order, so that what is elaborated in it
+    /// lifts as the draft's own body does.
+    pub(crate) fn from_draft(e: &'e Elaborator, d: &crate::lift::Draft, span: Span) -> Self {
+        let mut cx = Ctx::from_parts(e, d.env.clone(), d.types.clone(), d.names.clone(), span);
+        cx.kinds = Frozen(d.kinds.clone());
+        cx.lets = Frozen(d.lets.clone());
+        cx.order = d.order.clone();
+        cx
+    }
+
+    /// Everything but the elaborator, for a queued check ([`Saved`]).
+    pub(crate) fn save(&self) -> Saved {
+        self.save_sharing(None)
+    }
+
+    /// [`Ctx::save`], sharing what `last` keeps if this is the same context
+    /// but for its span (`SavedContext::is`): checks queued one after
+    /// another in one context (a list's literals) keep it once.
+    pub(crate) fn save_sharing(&self, last: Option<&Saved>) -> Saved {
+        let context = match last {
+            Some(last) if last.context.is(self) => last.context.clone(),
+            _ => Rc::new(SavedContext {
+                identity: self.identity,
+                env: self.env.0.clone(),
+                types: self.types.0.clone(),
+                names: self.names.0.clone(),
+                written: self.written.0.clone(),
+                scope: self.scope.0.clone(),
+                kinds: self.kinds.0.clone(),
+                locals: self.locals.clone(),
+                lets: self.lets.0.clone(),
+                goal: self.goal.clone(),
+                order: self.order.clone(),
+                tree_start: self.tree_start,
+                scrutinees: self.scrutinees.clone(),
+                unread_scrutinees: self.unread_scrutinees.clone(),
+                reify_display: self.reify_display.clone(),
+                cases: self.cases.clone(),
+                fn_depth: self.fn_depth,
+            }),
+        };
+        Saved {
+            context,
+            span: self.span,
+        }
+    }
+
+    /// What the evaluator reads, with the elaborator's metavariables.
+    pub fn g(&self) -> Ev<'e> {
+        self.e.ev()
+    }
+
+    /// The elaborator's metavariables.
+    pub(crate) fn metas(&self) -> &'e crate::state::MetaStore {
+        &self.e.attempt.store
+    }
+
+    /// The unifier, on this elaborator's metavariables and attempt.
+    pub(crate) fn u(&self) -> crate::unify::Unifier<'e> {
+        self.e.unifier()
+    }
+
+    pub fn level(&self) -> usize {
+        self.env.len()
+    }
+
+    /// `f`, checking a lambda: inside a computation, one deeper
+    /// ([`Ctx::fn_depth`]).
+    pub(crate) fn in_lambda<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let saved = self.fn_depth;
+        self.fn_depth = saved.map(|depth| depth + 1);
+        let result = f(self);
+        self.fn_depth = saved;
+        result
+    }
+
+    /// `f`, checking a computation: the first one is at depth 0
+    /// ([`Ctx::fn_depth`]).
+    pub(crate) fn in_computation<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let saved = self.fn_depth;
+        self.fn_depth = Some(saved.unwrap_or(0));
+        let result = f(self);
+        self.fn_depth = saved;
+        result
+    }
+
+    pub fn mark(&self) -> Mark {
+        Mark {
+            level: self.level(),
+            scope: self.scope.len(),
+            locals: self.locals.len(),
+            identity: self.identity,
+            epoch: self.epoch,
+        }
+    }
+
+    pub fn reset(&mut self, mark: Mark) {
+        self.env.0.truncate(mark.level);
+        self.types.0.truncate(mark.level);
+        self.reach.truncate(mark.level);
+        self.names.0.truncate(mark.level);
+        self.written.0.truncate(mark.level);
+        self.kinds.0.truncate(mark.level);
+        self.lets.0.truncate(mark.level);
+        self.guard_facts.retain(|&l| l < mark.level);
+        self.guard_written.retain(|(l, _)| *l < mark.level);
+        self.scope.0.truncate(mark.scope);
+        self.locals.truncate(mark.locals);
+        self.identity = if self.epoch == mark.epoch {
+            mark.identity
+        } else {
+            fresh_identity()
+        };
+    }
+
+    /// Names the variables, types, scope and local definitions as they are
+    /// now: two contexts, or one at two times, with the same identity have
+    /// the same ones. A new binding and every change of them gets a fresh
+    /// identity, and [`Ctx::reset`] and [`Ctx::restore_values`] bring back
+    /// the one they restore, so a pop followed by a different push is never
+    /// taken for the context before it. The display names ([`Ctx::names`]),
+    /// the bindings' kinds and the goal are not part of it.
+    pub(crate) fn identity(&self) -> u64 {
+        self.identity
+    }
+
+    /// The values and types of the variables, to put back with
+    /// [`Ctx::restore_values`].
+    pub(crate) fn save_values(&self) -> Values {
+        Values {
+            env: self.env.0.clone(),
+            types: self.types.0.clone(),
+            reach: self.reach.clone(),
+            identity: self.identity,
+            epoch: self.epoch,
+        }
+    }
+
+    /// Puts back what [`Ctx::save_values`] or [`Ctx::narrow`] kept,
+    /// with the identity the context had then.
+    pub(crate) fn restore_values(&mut self, saved: Values) {
+        self.env.0 = saved.env;
+        self.types.0 = saved.types;
+        self.reach = saved.reach;
+        self.identity = saved.identity;
+        self.epoch = saved.epoch;
+    }
+
+    /// Replaces the variables' values and types (a case split's refinement
+    /// of them), under a fresh identity.
+    pub(crate) fn set_values(&mut self, env: Vec<Value>, types: Vec<Value>) {
+        self.env.0 = env;
+        self.types.0 = types;
+        self.reach.clear();
+        self.change_wholesale();
+    }
+
+    /// [`Ctx::set_values`], returning what it replaced.
+    pub(crate) fn narrow(&mut self, env: Vec<Value>, types: Vec<Value>) -> Values {
+        self.narrow_with_reach(env, types, Vec::new())
+    }
+
+    /// [`Ctx::narrow`] to a context [`Ctx::refined`] made.
+    pub(crate) fn narrow_refined(&mut self, refined: Refinement) -> Values {
+        self.narrow_with_reach(refined.env, refined.types, refined.reach)
+    }
+
+    pub(super) fn narrow_with_reach(
+        &mut self,
+        env: Vec<Value>,
+        types: Vec<Value>,
+        reach: Vec<VarReach>,
+    ) -> Values {
+        let saved = Values {
+            env: std::mem::replace(&mut self.env.0, env),
+            types: std::mem::replace(&mut self.types.0, types),
+            reach: std::mem::replace(&mut self.reach, reach),
+            identity: self.identity,
+            epoch: self.epoch,
+        };
+        self.change_wholesale();
+        saved
+    }
+
+    /// A case split's refinement of the context: `value` for variable `x`
+    /// in the variables' values and types and in `goal`
+    /// (`kernel::refine_in`), skipping the variables [`Ctx::reach`] says
+    /// it would give back as they are. Each level of a nested `match`
+    /// binds a few more variables and splits several times, so refining
+    /// every variable at every split cost the square of the depth
+    /// (SW-7086); the variables bound before `x`, most of them, are
+    /// skipped once their reach is known.
+    pub(crate) fn refined(
+        &mut self,
+        x: usize,
+        value: &Value,
+        goal: &Value,
+    ) -> stitchwort_core::budget::Result<Refinement> {
+        let g = self.g();
+        let n = self.env.len();
+        if self.reach.len() != n {
+            self.reach = vec![VarReach::Unknown; n];
+        }
+        // Only a variable before `x` can be skipped (its own value
+        // mentions it otherwise), so only those are worked out, once for
+        // this context.
+        for l in 0..x.min(n) {
+            if let VarReach::Unknown = self.reach[l] {
+                let reach = |v: &Value| kernel::substitution_reach(&g, &self.env, v);
+                self.reach[l] = match (reach(&self.env[l]), reach(&self.types[l])) {
+                    (Some(a), Some(b)) => VarReach::From(kernel::Reach {
+                        level: a.level.max(b.level),
+                        calls: a.calls || b.calls,
+                    }),
+                    _ => VarReach::Never,
+                };
+            }
+        }
+        let gluing = g.machine.glue.get();
+        let reach = &self.reach;
+        let refined = kernel::refine_in(&g, &self.env, &self.types, x, value, goal, |l| {
+            reach[l].skips(x, gluing)
+        })?;
+        // What's known stays known of a variable that came back as it
+        // was, unless some other variable's facts changed, which the
+        // reach of one mentioning it took as they were. That shouldn't
+        // happen: a slot holding its own variable is substituted into as
+        // `identity_in`'s entry for it, which is the slot itself, and no
+        // other slot becomes one. Only `x`'s slot changes, and the
+        // variables mentioning `x` weren't skipped. It's a guard against a
+        // stale cache, not a case that arises.
+        let facts_changed = (0..n).any(|m| {
+            m != x
+                && !refined.unchanged[m]
+                && own_facts(m, &self.env[m]) != own_facts(m, &refined.env[m])
+        });
+        let reach = if facts_changed {
+            vec![VarReach::Unknown; n]
+        } else {
+            (0..n)
+                .map(|l| {
+                    if refined.unchanged[l] {
+                        self.reach[l]
+                    } else {
+                        VarReach::Unknown
+                    }
+                })
+                .collect()
+        };
+        Ok(Refinement {
+            env: refined.env,
+            types: refined.types,
+            reach,
+            goal: refined.goal,
+        })
+    }
+
+    /// The type of the variable at `level`, read again after metavariables
+    /// were solved.
+    pub(crate) fn set_type(&mut self, level: usize, ty: Value) {
+        self.types.0[level] = ty;
+        if let Some(reach) = self.reach.get_mut(level) {
+            *reach = VarReach::Unknown;
+        }
+        self.change_wholesale();
+    }
+
+    /// Puts back the display names a caller took (`cx.names.clone()`),
+    /// after it renamed or hid some.
+    pub(crate) fn set_shown_names(&mut self, names: Vec<Name>) {
+        self.names.0 = names;
+    }
+
+    /// Shows the variable at `level` as `name`.
+    pub(crate) fn rename(&mut self, level: usize, name: Name) {
+        self.names.0[level] = name;
+    }
+
+    /// Puts back the first `n` display names from `names`.
+    pub(crate) fn set_shown_names_before(&mut self, n: usize, names: &[Name]) {
+        self.names.0[..n].clone_from_slice(&names[..n]);
+    }
+
+    /// Sets the types written and the names in scope to those a waiting
+    /// obligation kept, under a fresh identity.
+    pub(crate) fn set_written_scope(
+        &mut self,
+        written: Vec<Option<crate::dot::Written>>,
+        scope: Vec<(String, usize)>,
+    ) {
+        self.written.0 = written;
+        self.scope.0 = scope;
+        self.change_wholesale();
+    }
+
+    pub(super) fn change_wholesale(&mut self) {
+        self.identity = fresh_identity();
+        self.epoch = self.identity;
+    }
+
+    /// Whether a variable of type `ty`, here, is a proof
+    /// ([`stitchwort_core::value::mark_of_type`]), for its mark. Unknown
+    /// if working it out runs out of budget: the mark only lets
+    /// comparison skip the variable.
+    pub fn mark_of_type(&self, ty: &Value) -> stitchwort_core::ProofMark {
+        let g = self.g();
+        let types = |l: usize| self.types.get(l).cloned();
+        stitchwort_core::value::mark_of_type(&g, ty, &types, self.level() + 1_000_000)
+            .unwrap_or(stitchwort_core::ProofMark::Unknown)
+    }
+
+    /// The variable binding of type `ty` at an explicit `level` makes, with
+    /// its mark. For walks whose level runs ahead of the context's.
+    pub fn var_at(&self, level: usize, ty: &Value) -> Value {
+        Value::var_marked(level, self.mark_of_type(ty))
+    }
+
+    /// The variable the next binding of type `ty` makes, with its mark.
+    pub fn fresh_var(&self, ty: &Value) -> Value {
+        self.var_at(self.level(), ty)
+    }
+
+    /// The variable bound last, as the context holds it (with its mark).
+    pub fn last_var(&self) -> Value {
+        self.env.last().cloned().expect("a variable is bound")
+    }
+
+    /// Binds a variable that can be referred to by `name`.
+    pub fn bind(&mut self, name: &str, ty: Value) {
+        let before = self.identity;
+        self.scope.0.push((name.to_string(), self.level()));
+        self.bind_hidden(
+            repeat_base(name).map_or_else(|| name.into(), Name::from),
+            ty,
+        );
+        self.last_bind = Some((self.identity, before));
+    }
+
+    /// The identity of the context this one extends by a single named
+    /// binding, the last of `scope` and `types`, if it does: what the
+    /// effects memo reuses answers across (`performs_memo`).
+    pub(crate) fn extends(&self) -> Option<u64> {
+        self.last_bind
+            .and_then(|(now, before)| (now == self.identity).then_some(before))
+    }
+
+    /// Binds a variable that can't be referred to by name.
+    pub fn bind_hidden(&mut self, name: Name, ty: Value) {
+        self.forget_text_fixed_from(self.level());
+        let mark = self.mark_of_type(&ty);
+        if self.reach.len() == self.env.len() {
+            self.reach.push(VarReach::Unknown);
+        }
+        self.env.0.push(Value::var_marked(self.level(), mark));
+        self.types.0.push(ty);
+        self.names.0.push(name);
+        self.written.0.push(None);
+        self.kinds.0.push(Icit::Explicit);
+        self.lets.0.push(None);
+        self.identity = fresh_identity();
+    }
+
+    /// Binds `name` (or, with `None`, a variable that can't be referred to,
+    /// shown as `shown`) as a transparent local definition `value : ty`,
+    /// where `ty_term` and `value` are terms in the current context. The
+    /// variable takes a slot, but what it evaluates to there is `value`'s
+    /// value, never a variable of its own (docs/proposals/let.md §6.1 rule
+    /// 1). So nothing computed under it mentions it, and `fresh_meta`,
+    /// lifting and matching, which look for slots that are their own
+    /// variable, leave it out of metavariable spines and captures.
+    ///
+    /// A value that's cheap to compute (`unify::cheaply`: most are, being
+    /// stuck on the context's variables) is computed now, once. Otherwise,
+    /// as in the kernel, it's computed only when something needs it (a type
+    /// that mentions the variable is compared, printed or read back), so a
+    /// `let` of a large value that no type needs, like a long list in
+    /// `main`, costs nothing to check (docs/proposals/let.md §A.3, "Cost at
+    /// check time"). Such a *deferred* slot holds a solved metavariable
+    /// applied to the context, `?d _ x₀ … xₙ`, whose solution is
+    /// `_ x₀ … xₙ => value`: forcing it, as everything that looks at a value
+    /// does, computes the value, again each time. It's not the slot's own
+    /// variable, so the placeholder can't be taken for one (a pending slot
+    /// has its own marker, stage 2's warning), and since the context is in
+    /// its spine, a case split's refinement of a variable reaches the value.
+    pub(crate) fn define(
+        &mut self,
+        name: Option<&str>,
+        shown: Name,
+        ty: Value,
+        ty_term: Term,
+        value: Term,
+    ) -> Result<()> {
+        let before = self.identity;
+        let g = self.g();
+        let v = match crate::unify::cheaply(&g, || eval(&g, &self.env, &value)) {
+            Some(v) => v,
+            None => self.deferred(&value)?,
+        };
+        self.forget_text_fixed_from(self.level());
+        if let Some(name) = name {
+            self.scope.0.push((name.to_string(), self.level()));
+        }
+        if self.reach.len() == self.env.len() {
+            self.reach.push(VarReach::Unknown);
+        }
+        self.env.0.push(v);
+        self.types.0.push(ty);
+        self.names.0.push(shown);
+        self.written.0.push(None);
+        self.kinds.0.push(Icit::Explicit);
+        self.lets.0.push(Some(Rc::new(LetDef {
+            ty: ty_term,
+            value,
+            owned: crate::queue::Owned::default(),
+        })));
+        self.identity = fresh_identity();
+        if name.is_some() {
+            self.last_bind = Some((self.identity, before));
+        }
+        Ok(())
+    }
+
+    /// Gives the `let` just defined ([`Ctx::define`]) the checks its value
+    /// left waiting ([`crate::Elaborator::owned_by_let`]).
+    pub(crate) fn own_checks(&mut self, owned: crate::queue::Owned) {
+        if owned.is_empty() {
+            return;
+        }
+        if let Some(Some(def)) = self.lets.0.last_mut() {
+            *def = Rc::new(LetDef {
+                ty: def.ty.clone(),
+                value: def.value.clone(),
+                owned,
+            });
+        }
+    }
+
+    /// `value`, a term in the context, computed when it's forced: see
+    /// [`Ctx::define`].
+    pub(super) fn deferred(&self, value: &Term) -> Result<Value> {
+        let g = self.g();
+        let mut solution = value.clone();
+        for x in self.names.iter().rev() {
+            solution = Term::Lam(
+                x.clone(),
+                Icit::Explicit,
+                Rc::new(solution),
+                ProofMark::Unknown,
+            );
+        }
+        let solution = Term::Lam(
+            "_".into(),
+            Icit::Explicit,
+            Rc::new(solution),
+            ProofMark::Unknown,
+        );
+        let m = self.metas().new_meta(self.span);
+        self.metas().solve_meta(m, eval(&g, &[], &solution)?);
+        let spine = std::iter::once(Value::Sort(Sort::Prop))
+            .chain(self.env.iter().cloned())
+            .map(|v| stitchwort_core::value::Elim::App(v, Icit::Explicit))
+            .collect();
+        Ok(Value::Neutral(Head::Meta(m), spine))
+    }
+
+    /// Records that the latest variable is an implicit or `auto` parameter.
+    pub(crate) fn set_kind(&mut self, icit: Icit) {
+        if let Some(last) = self.kinds.0.last_mut() {
+            *last = icit;
+            self.identity = fresh_identity();
+        }
+    }
+
+    /// Makes `name` refer to a local definition: `term`, in the context of
+    /// the variables now in scope, of type `ty`.
+    pub(crate) fn bind_local(&mut self, name: &str, term: Term, ty: Value) {
+        self.bind_local_method(name, None, term, ty);
+    }
+
+    /// [`Ctx::bind_local`], for a local method if `method` is its type's
+    /// namespace key and short name: dot notation on a value of that type
+    /// finds it too ([`Ctx::local_method`]).
+    pub(crate) fn bind_local_method(
+        &mut self,
+        name: &str,
+        method: Option<(String, String)>,
+        term: Term,
+        ty: Value,
+    ) {
+        self.locals.push(LocalName {
+            name: name.to_string(),
+            scope: self.scope.len(),
+            term,
+            base: self.level(),
+            ty,
+            method,
+        });
+        self.identity = fresh_identity();
+    }
+
+    /// The local method `field` on the type whose namespace key is `ns`, if
+    /// one is in scope: its term in the current context, and its type.
+    pub(crate) fn local_method(&self, ns: &str, field: &str) -> Result<Option<(Term, Value)>> {
+        let Some(local) = self.locals.iter().rev().find(|l| {
+            l.method
+                .as_ref()
+                .is_some_and(|(n, f)| n == ns && f == field)
+        }) else {
+            return Ok(None);
+        };
+        if !self
+            .local_entry(&local.name)
+            .is_some_and(|l| std::ptr::eq(l, local))
+        {
+            return Ok(None);
+        }
+        let term = local.term.shift(&self.g(), self.level() - local.base, 0)?;
+        Ok(Some((term, local.ty.clone())))
+    }
+
+    /// The local definition `name` refers to, if it does: one bound after
+    /// any variable of that name. Its term (in the current context) and type.
+    pub(crate) fn local(&self, name: &str) -> Result<Option<(Term, Value)>> {
+        let Some(local) = self.local_entry(name) else {
+            let call = self.decreasing_call(name);
+            if call.is_some() {
+                crate::performs_memo::read(self, name, true);
+            }
+            return Ok(call);
+        };
+        let term = local.term.shift(&self.g(), self.level() - local.base, 0)?;
+        Ok(Some((term, local.ty.clone())))
+    }
+
+    /// A use of `name`, resolved by `local`: a local definition is noted as a
+    /// local, but the recursive call of a definition with `decreasing` (stood
+    /// in for by `%rec`) is a use of the global definition.
+    pub(crate) fn note_local_use(&self, name: &AstName, ty: &Value) {
+        if self.local_entry(&name.text).is_some() {
+            self.e.note_local(self, name, ty);
+        } else {
+            self.e.note_name(name);
+        }
+    }
+
+    /// A new binder at `level` ends the variables fixed by text patterns
+    /// at that level or deeper: their scopes are over, and the level is
+    /// reused by an unrelated variable (SW-3315).
+    pub(super) fn forget_text_fixed_from(&self, level: usize) {
+        let mut fixed = self.e.decl.text_fixed_vars.borrow_mut();
+        if !fixed.is_empty() {
+            fixed.retain(|(l, _)| *l < level);
+        }
+    }
+
+    /// A use of the variable at `level`: remembered when a text pattern
+    /// fixed its type to `Text`, so that an error at the use points at the
+    /// pattern (SW-3315).
+    pub(crate) fn note_text_fixed_use(&self, level: usize, at: Span) {
+        let fixed = self.e.decl.text_fixed_vars.borrow();
+        if fixed.is_empty() {
+            return;
+        }
+        if let Some(&(_, pattern)) = fixed.iter().find(|(l, _)| *l == level) {
+            self.e.decl.text_fixed_uses.borrow_mut().push((at, pattern));
+        }
+    }
+
+    /// Every local definition that can be referred to: its name, its term in
+    /// the current context, and its type (for `arithmetic`, which reads them as
+    /// facts).
+    pub(crate) fn visible_locals(&self) -> Result<Vec<(String, Term, Value)>> {
+        let mut out = Vec::new();
+        for local in &self.locals {
+            if self
+                .local_entry(&local.name)
+                .is_some_and(|l| std::ptr::eq(l, local))
+            {
+                let term = local.term.shift(&self.g(), self.level() - local.base, 0)?;
+                out.push((local.name.clone(), term, local.ty.clone()));
+            }
+        }
+        Ok(out)
+    }
+
+    /// The name `level` can be referred to by, if any.
+    pub(crate) fn name_of_level(&self, level: usize) -> Option<&str> {
+        self.scope
+            .iter()
+            .rev()
+            .find(|(n, l)| *l == level && self.lookup(n) == Some(level))
+            .map(|(n, _)| n.as_str())
+    }
+
+    /// Whether a local definition called `name` is in scope.
+    pub(crate) fn has_local(&self, name: &str) -> bool {
+        self.local_entry(name).is_some()
+    }
+
+    pub(super) fn local_entry(&self, name: &str) -> Option<&LocalName> {
+        let found = self
+            .locals
+            .iter()
+            .rev()
+            .find(|l| l.name == name)
+            .and_then(|local| {
+                let shadowed = self.scope[local.scope..].iter().any(|(n, _)| n == name);
+                (!shadowed).then_some(local)
+            });
+        crate::performs_memo::read(self, name, found.is_some());
+        found
+    }
+
+    /// Every name a variable or local definition in scope can be referred to by.
+    pub(crate) fn scope_names(&self) -> Vec<String> {
+        crate::performs_memo::read_all(self);
+        self.scope
+            .iter()
+            .map(|(n, _)| n.clone())
+            .chain(self.locals.iter().map(|l| l.name.clone()))
+            .collect()
+    }
+
+    /// Records the type the latest variable was declared with, as written: a
+    /// term in the context of the variables before it.
+    pub(crate) fn set_written(&mut self, ty: crate::dot::Written) {
+        if let Some(last) = self.written.0.last_mut() {
+            *last = Some(ty);
+            let was = self.identity;
+            self.identity = fresh_identity();
+            // Still one binding added, with its written type: only a read
+            // of its name can see that, and the memo treats any such read
+            // as one that may matter.
+            if let Some((now, before)) = self.last_bind
+                && now == was
+            {
+                self.last_bind = Some((self.identity, before));
+            }
+        }
+    }
+
+    /// Makes `name` refer to an existing variable.
+    pub fn alias(&mut self, name: &str, level: usize) {
+        self.scope.0.push((name.to_string(), level));
+        self.identity = fresh_identity();
+    }
+
+    /// The names made since `mark` ([`Ctx::alias`], [`Ctx::bind`]) taken out
+    /// of scope, for [`Ctx::restore_names`] to put back.
+    pub(crate) fn suspend_names(&mut self, from: usize, to: usize) -> Vec<(String, usize)> {
+        self.identity = fresh_identity();
+        self.scope.0.drain(from..to).collect()
+    }
+
+    /// Puts back names [`Ctx::suspend_names`] took out, at `at`.
+    pub(crate) fn restore_names(&mut self, at: usize, names: Vec<(String, usize)>) {
+        self.scope.0.splice(at..at, names);
+        self.identity = fresh_identity();
+    }
+
+    /// Where the next name goes, for [`Ctx::suspend_names`].
+    pub(crate) fn names_len(&self) -> usize {
+        self.scope.len()
+    }
+
+    /// Makes every name that now refers to the variable at `old` refer to
+    /// the one at `new` instead (a generalised `match`'s copies).
+    pub(crate) fn rebind(&mut self, old: usize, new: usize) {
+        let names: Vec<String> = self
+            .scope
+            .iter()
+            .filter(|(n, level)| *level == old && self.lookup(n) == Some(old))
+            .map(|(n, _)| n.clone())
+            .collect();
+        for n in names {
+            self.scope.0.push((n, new));
+        }
+        self.identity = fresh_identity();
+    }
+
+    /// Whether `name` now means a variable named before the first `end`
+    /// names, not a later one (a `let`'s) or a local definition.
+    pub(crate) fn is_bound_before(&self, name: &str, end: usize) -> bool {
+        let Some(position) = self.scope_position(name) else {
+            return false;
+        };
+        position < end
+            && !self
+                .locals
+                .iter()
+                .any(|l| l.name == name && l.scope > position)
+    }
+
+    /// The last position of `name` in `scope`. A long scope is indexed once
+    /// per identity ([`ScopeIndex`]), so a name is found in constant time
+    /// however many `let`s came before it.
+    pub(super) fn scope_position(&self, name: &str) -> Option<usize> {
+        let found = self.scope_position_unnoted(name);
+        crate::performs_memo::read(self, name, found.is_some());
+        found
+    }
+
+    pub(super) fn scope_position_unnoted(&self, name: &str) -> Option<usize> {
+        let scan = || {
+            let found = self.scope.iter().rposition(|(n, _)| n == name);
+            #[cfg(feature = "test-bypass")]
+            crate::work_counts::scanned(self.scope.len() - found.unwrap_or(0));
+            found
+        };
+        if self.scope.len() < INDEXED_SCOPE {
+            return scan();
+        }
+        let mut index = self.scope_index.borrow_mut();
+        let index = match &mut *index {
+            Some(i) if i.identity == self.identity && i.len == self.scope.len() => i,
+            stale => {
+                let mut last = stitchwort_core::collections::HashMap::default();
+                last.reserve(self.scope.len());
+                for (position, (n, _)) in self.scope.iter().enumerate() {
+                    last.insert(name_hash(n), position);
+                }
+                stale.insert(ScopeIndex {
+                    identity: self.identity,
+                    len: self.scope.len(),
+                    last,
+                })
+            }
+        };
+        let found = match index.last.get(&name_hash(name)) {
+            None => None,
+            Some(&position) if self.scope[position].0 == name => Some(position),
+            // Another name with the same hash is later: scanned.
+            Some(_) => scan(),
+        };
+        debug_assert_eq!(
+            found,
+            self.scope.iter().rposition(|(n, _)| n == name),
+            "a stale scope index for {name}"
+        );
+        found
+    }
+
+    /// The variable `name` refers to, unless it's a local definition bound
+    /// after it ([`Ctx::local`]).
+    pub(crate) fn lookup(&self, name: &str) -> Option<usize> {
+        let position = self.scope_position(name)?;
+        let level = self.scope[position].1;
+        let shadowed = self
+            .locals
+            .iter()
+            .any(|l| l.name == name && l.scope > position);
+        (!shadowed).then_some(level)
+    }
+
+    pub fn eval(&self, term: &Term) -> Result<Value> {
+        Ok(eval(&self.g(), &self.env, term)?)
+    }
+
+    /// Unfolded read-back, which runs out (E-RESOURCE size) where a user's
+    /// hypothesis or goal unfolds past the limit: callers that only need a
+    /// convertible term use [`Ctx::quote_or_written`] (SW-4336).
+    pub fn quote_unfolded(&self, value: &Value) -> Result<Term> {
+        Ok(quote_unfolded(&self.g(), self.level(), value)?)
+    }
+
+    /// Read-back of a small internal term (a builtin's type, a test value)
+    /// that cannot be a user's hypothesis or goal ([`quote_internal`]).
+    pub fn quote_internal(&self, value: &Value) -> Result<Term> {
+        Ok(quote_internal(&self.g(), self.level(), value)?)
+    }
+
+    /// [`Ctx::quote_unfolded`], or the value as written ([`quote_or_written`]) where
+    /// it is too large to read back unfolded: for a term the elaboration
+    /// keeps, such as the type an equation is at, when a user's hypothesis
+    /// or goal makes the unfolding huge (SW-4237).
+    pub fn quote_or_written(&self, value: &Value) -> Result<Term> {
+        Ok(quote_or_written(&self.g(), self.level(), value)?.0)
+    }
+
+    /// [`Ctx::quote_unfolded`] for a note in a message, or `None` past
+    /// [`UNFOLD_NODES`] nodes: `Parse.exactly 2^128 p` unfolds 2^128 levels
+    /// deep, and a note does without a side that big (SW-2580).
+    pub fn quote_for_note(&self, value: &Value) -> Option<Term> {
+        quote_at_most(&self.g(), self.level(), value, UNFOLD_NODES)
+            .ok()
+            .flatten()
+    }
+
+    /// `side`'s normal form for a note, read back on first use ([`NoteSide`]).
+    pub(crate) fn normal_of<'s>(&self, side: &'s NoteSide) -> Option<&'s Term> {
+        side.normal
+            .get_or_init(|| self.quote_for_note(side.value))
+            .as_ref()
+    }
+
+    /// `side` with calls written as calls, for a note, read back on first
+    /// use ([`NoteSide`]).
+    pub(crate) fn shown_of<'s>(&self, side: &'s NoteSide) -> Option<&'s Term> {
+        side.shown
+            .get_or_init(|| self.quote_shown_for_note(side.value))
+            .as_ref()
+    }
+
+    /// [`Ctx::quote_for_note`] with calls written as calls, one that steps
+    /// at once by that step (`value::quote_shown`).
+    pub fn quote_shown_for_note(&self, value: &Value) -> Option<Term> {
+        stitchwort_core::value::quote_shown_at_most(&self.g(), self.level(), value, UNFOLD_NODES)
+            .ok()
+            .flatten()
+    }
+
+    /// [`Ctx::quote_unfolded`] with calls written as calls, not their unfoldings
+    /// (`value::quote_folded`): for terms the elaboration produces, such as
+    /// annotations and helper types. A value too large to write out that
+    /// way is written as written instead ([`quote_folded`]).
+    pub fn quote_folded(&self, value: &Value) -> Result<Term> {
+        Ok(quote_folded(&self.g(), self.level(), value)?)
+    }
+
+    /// Whether a `let` in scope has a value that isn't cheap to compute
+    /// ([`crate::bind::cheap`]): one whose occurrences [`Ctx::share_lets`]
+    /// is worth folding back.
+    pub(crate) fn has_costly_lets(&self) -> bool {
+        (0..self.level()).any(|l| self.costly_let(l))
+    }
+
+    pub(super) fn costly_let(&self, level: usize) -> bool {
+        matches!(self.lets.get(level), Some(Some(def)) if !crate::bind::cheap(&def.value))
+    }
+
+    /// `term`, a term in the context read back as written, with each
+    /// occurrence of the value of a `let` in scope folded back to its
+    /// variable, as zonking does for a metavariable's solution inside the
+    /// `let` (`unify::zonk_in`); `None` if there's none. In a value, a
+    /// `let`'s variable is its value, so a term the program runs, read
+    /// back from one, would compute the value again at each occurrence
+    /// instead of sharing it.
+    ///
+    /// A `let`'s value is looked for in two forms: as the context holds it,
+    /// with the values of the `let`s it mentions in it, latest `let` first,
+    /// so that it is folded whole before its parts are (`192 * length`
+    /// computed with `length`'s value is no longer `192 * length`); then as
+    /// written, with those `let`s as variables, earliest first, as zonking
+    /// does.
+    pub(crate) fn share_lets(&self, term: &Term) -> Result<Option<Term>> {
+        use crate::unify::{cheaply, refold, value_forms, worth_folding};
+        let g = self.g();
+        let costly: Vec<usize> = (0..self.level()).filter(|&l| self.costly_let(l)).collect();
+        let forms = |l: usize, value: &dyn Fn() -> stitchwort_core::budget::Result<Value>| {
+            let Some(Some(def)) = self.lets.get(l) else {
+                return Vec::new();
+            };
+            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            cheaply(&g, || {
+                let ty = eval(&g, &env, &def.ty)?;
+                let proof =
+                    stitchwort_core::value::mark_of_type(&g, &ty, &|_| None, l + 1_000_000)?
+                        .is_proof();
+                value_forms(&g, l, &value()?, proof)
+            })
+            .unwrap_or_default()
+        };
+        let mut around = Vec::new();
+        for &l in costly.iter().rev() {
+            for normal in forms(l, &|| Ok(self.env[l].clone())) {
+                if worth_folding(&g, &normal) {
+                    around.push((l, l, Rc::new(normal)));
+                }
+            }
+        }
+        for &l in &costly {
+            let Some(Some(def)) = self.lets.get(l) else {
+                continue;
+            };
+            let env: Vec<Value> = (0..l).map(Value::var).collect();
+            for normal in forms(l, &|| eval(&g, &env, &def.value)) {
+                if worth_folding(&g, &normal) {
+                    around.push((l, l, Rc::new(normal)));
+                }
+            }
+        }
+        if around.is_empty() {
+            return Ok(None);
+        }
+        let shared = refold(&g, term.clone(), self.level(), &around).map_err(|e| match e {
+            crate::unify::ZonkError::Resource(e) => e,
+            crate::unify::ZonkError::Unsolved(_) => unreachable!("refolding solves nothing"),
+        })?;
+        Ok((!stitchwort_core::value::same_term(&shared, term)).then_some(shared))
+    }
+
+    /// `Ok(false)` if `a` and `b` can't be made equal; an error if it ran out
+    /// of resources finding out.
+    #[track_caller]
+    #[must_use = "`false` means the two can't be made equal"]
+    pub fn unify(&self, a: &Value, b: &Value) -> Result<bool> {
+        Ok(unify(&self.u(), self.level(), a, b)?)
+    }
+
+    /// [`Ctx::unify`] where the two are expected to be made equal (an
+    /// unknown row or divergence settled to the value a rule demands): a
+    /// failure (scope, occurs check) is a mismatch, not carried on from.
+    pub(crate) fn unify_settling(&self, a: &Value, b: &Value) -> Result<()> {
+        if self.unify(a, b)? {
+            Ok(())
+        } else {
+            Err(self.mismatch(b, a))
+        }
+    }
+
+    /// Whether `a` and `b` are equal by computation, solving nothing, with
+    /// a computation stuck on an unknown solved since either was computed
+    /// taken as what it computes to now. `value::conv` reads a solved
+    /// unknown as its solution wherever it meets one (`Box ?a`, with `?a`
+    /// solved as `Nat` since, is `Box Nat`), but a definition's `case` that
+    /// was stuck on the unknown stays the stuck call, which isn't the
+    /// constructor it now computes to (SW-862, SW-5640). So where `conv`
+    /// says they differ and something has been solved, both are computed
+    /// again (`interfaces::refresh`) and compared once more.
+    pub(crate) fn conv_now(&self, a: &Value, b: &Value) -> Result<bool> {
+        let g = self.g();
+        if stitchwort_core::value::conv(&g, self.level(), a, b)? {
+            return Ok(true);
+        }
+        if self.metas().meta_trail.borrow().is_empty() {
+            return Ok(false);
+        }
+        let a = crate::interfaces::refresh(self, a)?;
+        let b = crate::interfaces::refresh(self, b)?;
+        Ok(stitchwort_core::value::conv(&g, self.level(), &a, &b)?)
+    }
+
+    /// The names the variables are shown by in a message (SW-1000): each by
+    /// the name it can be referred to by here, if any (a `match` arm's own
+    /// name for a variable an earlier arm named otherwise), else by its own;
+    /// and never two different variables alike. Of variables shown alike,
+    /// those that can't be referred to get a `✝`, and those still alike are
+    /// numbered, the innermost unnumbered: `x✝`, then `x✝¹`, `x✝²`
+    /// outwards. With `dagger`, every variable that can't be referred to
+    /// gets a `✝`, as a goal's context lists it. A compiler-made `%x` or a
+    /// `_` is left as it is.
+    pub(crate) fn shown_names(&self, dagger: bool) -> Vec<Name> {
+        let level = self.level();
+        let mut referable: Vec<Option<&str>> = vec![None; level];
+        let mut seen: stitchwort_core::collections::HashSet<&str> = Default::default();
+        // A repeat's hidden binder can't be written: it is shown by the
+        // name it repeats, which the dagger below marks.
+        let mut repeats: Vec<Option<String>> = vec![None; level];
+        for (position, (n, l)) in self.scope.iter().enumerate().rev() {
+            if !seen.insert(n.as_str()) {
+                continue;
+            }
+            if let Some(base) = repeat_base(n) {
+                if *l < level && referable[*l].is_none() {
+                    repeats[*l] = Some(base.to_string());
+                }
+                continue;
+            }
+            let shadowed = (self.locals.iter()).any(|x| x.name == *n && x.scope > position);
+            if !shadowed && *l < level && referable[*l].is_none() {
+                referable[*l] = Some(n);
+            }
+        }
+        let mut shown: Vec<Name> = (referable.iter().zip(&self.names).zip(repeats))
+            .map(|((r, raw), repeat)| match (r, repeat) {
+                (Some(r), _) => Name::from(*r),
+                (None, Some(repeat)) => Name::from(repeat),
+                (None, None) => repeat_base(raw).map_or_else(|| raw.clone(), Name::from),
+            })
+            .collect();
+        let mut count: stitchwort_core::collections::HashMap<Name, usize> = Default::default();
+        for n in &shown {
+            *count.entry(n.clone()).or_default() += 1;
+        }
+        for l in 0..level {
+            let n = &shown[l];
+            if referable[l].is_some() || n.starts_with('%') || &**n == "_" || n.contains('✝') {
+                continue;
+            }
+            if dagger || count[n] > 1 {
+                shown[l] = format!("{n}✝").into();
+            }
+        }
+        // Those still alike, numbered from the innermost out.
+        let mut later: stitchwort_core::collections::HashMap<Name, usize> = Default::default();
+        for l in (0..level).rev() {
+            if !shown[l].ends_with('✝') {
+                continue;
+            }
+            let k = later.entry(shown[l].clone()).or_default();
+            if *k > 0 {
+                shown[l] = format!("{}{}", shown[l], superscript(*k)).into();
+            }
+            *k += 1;
+        }
+        shown
+    }
+
+    pub fn show(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// [`Ctx::show`], with `Bool` facts `e = True` written in full rather
+    /// than as the proposition `e` (SW-7179).
+    pub fn show_full_bool(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_full_bool_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_full_bool_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// The proofs a generalised `match` (`cases`) took out of its goal that
+    /// are in scope ([`crate::matching::TakenProof`]), each with the value
+    /// it was written with.
+    pub(super) fn taken_proofs_in_scope(&self) -> Vec<(usize, Value)> {
+        let taken = self.e.decl.taken_proofs.borrow();
+        let level = self.level();
+        if taken.iter().all(|t| t.level >= level) {
+            return Vec::new();
+        }
+        let g = self.g();
+        taken
+            .iter()
+            .filter(|t| t.level < level && t.vars <= self.env.len())
+            .filter_map(|t| {
+                let value = eval(&g, &self.env[..t.vars], &t.term).ok()?;
+                Some((t.level, value))
+            })
+            .collect()
+    }
+
+    /// [`Ctx::taken_proofs_in_scope`], as terms shifted into the current
+    /// context, for one already read back.
+    pub(super) fn taken_terms_in_scope(&self) -> Vec<(usize, Term)> {
+        let taken = self.e.decl.taken_proofs.borrow();
+        let level = self.level();
+        if taken.iter().all(|t| t.level >= level) {
+            return Vec::new();
+        }
+        let g = self.g();
+        taken
+            .iter()
+            .filter(|t| t.level < level && t.vars <= level)
+            .filter_map(|t| Some((t.level, t.term.shift(&g, level - t.vars, 0).ok()?)))
+            .collect()
+    }
+
+    /// `value` with the proofs a generalised `match` took out of its goal
+    /// written as they were (`(Some v).get (h n)`), the goal at an arm as
+    /// the user wrote it: display only, the value and the term are what they
+    /// were (SW-6899). `None` if no such proof is in scope, the usual case.
+    pub(super) fn with_taken_proofs(&self, value: &Value) -> Option<Value> {
+        let taken = self.taken_proofs_in_scope();
+        let g = self.g();
+        proofs_as_written(&g, &self.env, &taken, value)
+    }
+
+    /// What [`Ctx::with_taken_proofs`] needs, kept for a goal printed later
+    /// (at the end of the declaration, after the proofs are dropped from the
+    /// declaration): `None` if no such proof is in scope.
+    pub(crate) fn taken_display(&self) -> Option<TakenDisplay> {
+        let values = self.taken_proofs_in_scope();
+        let terms = self.taken_terms_in_scope();
+        if values.is_empty() && terms.is_empty() {
+            return None;
+        }
+        Some(TakenDisplay {
+            level: self.level(),
+            env: self.env.clone(),
+            values,
+            terms,
+        })
+    }
+
+    /// [`Ctx::with_taken_proofs`] for a term already read back: each proof
+    /// written as it was. `None` if no such proof is in scope.
+    pub(super) fn with_taken_proofs_term(&self, term: &Term) -> Option<Term> {
+        let taken = self.taken_terms_in_scope();
+        let g = self.g();
+        proofs_as_written_term(&g, self.level(), &taken, term)
+    }
+
+    /// [`Ctx::show`], but every call stays a call: the value as written,
+    /// after filling in the arguments, rather than what it computes to.
+    pub fn show_as_written(&self, value: &Value) -> String {
+        match stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), value) {
+            Ok(term) => self.show_term(&term),
+            Err(_) => "…".into(),
+        }
+    }
+
+    /// [`Ctx::show_as_written`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    pub(super) fn show_as_written_full_bool(&self, value: &Value) -> String {
+        match stitchwort_core::value::quote_as_written_shown(&self.g(), self.level(), value) {
+            Ok(term) => self.show_term_full_bool(&term),
+            Err(_) => "…".into(),
+        }
+    }
+
+    /// [`Ctx::show`] for one side of an equation written `a = b`.
+    pub fn show_side(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::side_for_message_in(&g, self.e, &names, &shown),
+            None => pretty::side_for_message_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// [`Ctx::show`], but with calls unfolded: what `value` computes to,
+    /// for a message that says so.
+    pub fn show_unfolded(&self, value: &Value) -> String {
+        // A message shows a few hundred characters of the top of a value, so
+        // only this many levels are read back (and [`UNFOLD_NODES`] nodes,
+        // for a value that is wide rather than deep).
+        const UNFOLD_DEPTH: usize = 12;
+        match stitchwort_core::value::quote_unfolded_shown_to_depth(
+            &self.g(),
+            self.level(),
+            value,
+            UNFOLD_NODES,
+            UNFOLD_DEPTH,
+        ) {
+            Ok(Some(term)) => {
+                let term = self.with_taken_proofs_term(&term).unwrap_or(term);
+                pretty::term_for_message_in(&self.g(), self.e, &self.shown_names(false), &term)
+            }
+            Ok(None) | Err(_) => "…".into(),
+        }
+    }
+
+    /// `d` with the "is opaque" notes (docs/proposals/opaque-definitions.md
+    /// §6.10) for the opaque definitions left folded in `values`, the sides
+    /// of a failed comparison. Error path only.
+    pub fn with_opaque_notes(&self, d: Diagnostic, values: &[&Value]) -> Diagnostic {
+        let sides: Vec<NoteSide> = values.iter().map(|v| NoteSide::new(v)).collect();
+        self.with_opaque_notes_in(d, &sides)
+    }
+
+    /// [`Ctx::with_opaque_notes`] over sides already (or yet to be) read back.
+    pub(crate) fn with_opaque_notes_in(&self, d: Diagnostic, sides: &[NoteSide]) -> Diagnostic {
+        let g = self.g();
+        if self.e.only_tested() || crate::opaque::none_opaque(&g) {
+            return d;
+        }
+        let terms: Vec<Term> = sides
+            .iter()
+            .filter_map(|s| self.normal_of(s).cloned())
+            .collect();
+        let ids = crate::opaque::declined_in(&g, &terms);
+        crate::opaque::opaque_notes(self.e, &ids)
+            .into_iter()
+            .fold(d, Diagnostic::with_note)
+    }
+
+    /// `d` with a note for each hypothesis `h: e = C` (`C` a constructor)
+    /// whose `e` occurs inside a function in `values`, as they compute
+    /// (SW-882): `byComputing` and `cases` compute and split, but don't rewrite with
+    /// `h`, so `anyRemoved (ys => ok x && …) rest` keeps its `ok x` though
+    /// `step: ok x = True` is in scope. `rewrite h` reaches it, since `e`
+    /// can't mention the function's parameter. If `e` is a `match`'s
+    /// scrutinee, the occurrence came in after the `match` refined the goal
+    /// (from a lemma's statement, or a term written in the branch). Error
+    /// path only.
+    pub(crate) fn with_unused_equation_notes(
+        &self,
+        d: Diagnostic,
+        values: &[&Value],
+    ) -> Diagnostic {
+        let sides: Vec<NoteSide> = values.iter().map(|v| NoteSide::new(v)).collect();
+        self.with_unused_equation_notes_in(d, &sides)
+    }
+
+    /// [`Ctx::with_unused_equation_notes`] over sides already (or yet to be)
+    /// read back.
+    pub(crate) fn with_unused_equation_notes_in(
+        &self,
+        mut d: Diagnostic,
+        sides: &[NoteSide],
+    ) -> Diagnostic {
+        let g = self.g();
+        let level = self.level();
+        let hay: Vec<&Term> = sides.iter().filter_map(|s| self.normal_of(s)).collect();
+        if hay.is_empty() {
+            return d;
+        }
+        for l in (0..level).rev() {
+            let Some(name) = self.name_of_level(l) else {
+                continue;
+            };
+            let Ok(Value::Eq(_, lhs, rhs)) = force(&g, self.types[l].clone()) else {
+                continue;
+            };
+            if !matches!(
+                force(&g, (*rhs).clone()),
+                Ok(Value::Ctor(..) | Value::Nat(_))
+            ) {
+                continue;
+            }
+            let Some(needle) = self.quote_for_note(&lhs) else {
+                continue;
+            };
+            if matches!(needle.strip_loc(), Term::Ctor(..) | Term::Nat(_)) {
+                continue;
+            }
+            let under_binder = |t: &&Term| {
+                t.subterms().any(|(sub, under)| {
+                    under > 0 && crate::matching::same_shifted(&needle, sub, under, 0)
+                })
+            };
+            if !hay.iter().any(under_binder) {
+                continue;
+            }
+            let shown = pretty::term_for_message_in(&g, self.e, &self.shown_names(false), &needle);
+            let ty = self.show(&self.types[l]);
+            let matched = self.scrutinees.iter().any(|(base, s, ..)| {
+                s.shift(&g, level - base, 0)
+                    .is_ok_and(|s| crate::matching::same(&s, &needle))
+            });
+            let why = if matched {
+                format!(
+                    " This `{shown}` came in after the `match` on it (from a lemma's statement \
+                     or a term written in the branch), so the `match` didn't replace it."
+                )
+            } else {
+                String::new()
+            };
+            d = d.with_note(format!(
+                "`{shown}` is inside a function here, where `{name}: {ty}` isn't used: `byComputing` \
+                 and `cases` compute, but don't rewrite with a hypothesis.{why} `rewrite \
+                 {name} then …` does, as `{shown}` doesn't mention the function's parameter"
+            ));
+        }
+        d
+    }
+
+    /// [`Ctx::show`], with the arguments the compiler fills in.
+    pub fn show_hidden(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => pretty::value_for_message_hidden_in(&g, self.e, &names, &shown),
+            None => pretty::value_for_message_hidden_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// [`Ctx::show_hidden`], with `Bool` facts written in full
+    /// ([`Ctx::show_full_bool`]).
+    pub fn show_hidden_full_bool(&self, value: &Value) -> String {
+        let g = self.g();
+        let names = self.shown_names(false);
+        match self.with_taken_proofs(value) {
+            Some(shown) => {
+                pretty::value_for_message_hidden_full_bool_in(&g, self.e, &names, &shown)
+            }
+            None => pretty::value_for_message_hidden_full_bool_in(&g, self.e, &names, value),
+        }
+    }
+
+    /// Whether `a` and `b` differ only in arguments the compiler fills in,
+    /// as shown (calls folded) or as computed. Error path only.
+    pub fn differ_only_in_hidden(&self, a: &Value, b: &Value) -> bool {
+        self.differ_only_in_hidden_in(&NoteSide::new(a), &NoteSide::new(b))
+    }
+
+    /// [`Ctx::differ_only_in_hidden`] over sides already (or yet to be) read back.
+    pub(crate) fn differ_only_in_hidden_in(&self, a: &NoteSide, b: &NoteSide) -> bool {
+        let g = self.g();
+        [
+            (self.shown_of(a), self.shown_of(b)),
+            (self.normal_of(a), self.normal_of(b)),
+        ]
+        .iter()
+        .any(|pair| match pair {
+            (Some(x), Some(y)) => pretty::differ_only_in_hidden(&g, x, y),
+            _ => false,
+        })
+    }
+
+    /// Where what `a` and `b` compute to first differ, as a note. Error
+    /// path only.
+    pub fn first_difference_note(&self, a: &Value, b: &Value) -> Option<String> {
+        self.first_difference(a, b).map(difference_note)
+    }
+
+    /// [`Self::first_difference_note`], but nothing when the parts that
+    /// differ are the whole sides, which the message has shown already.
+    pub fn first_difference_inside_note(&self, a: &Value, b: &Value) -> Option<String> {
+        let found = self.first_difference(a, b)?;
+        if found.left == self.show(a) && found.right == self.show(b) {
+            return None;
+        }
+        Some(difference_note(found))
+    }
+
+    /// Where what `a` and `b` compute to first differ, when that is below
+    /// their outermost layer and printed apart. Error path only.
+    pub(super) fn first_difference(&self, a: &Value, b: &Value) -> Option<pretty::Difference> {
+        let g = self.g();
+        let level = self.level();
+        // Read back only this deep: `Parse.exactly 2^128 p` unfolds 2^128
+        // levels deep (SW-2580). Deeper parts are `…` on both sides, which
+        // compare alike, so a difference is only found above the depth.
+        const DIFFERENCE_DEPTH: usize = 256;
+        let shown = |v| {
+            stitchwort_core::value::quote_unfolded_shown_to_depth(
+                &g,
+                level,
+                v,
+                UNFOLD_NODES,
+                DIFFERENCE_DEPTH,
+            )
+            .ok()
+            .flatten()
+        };
+        let (x, y) = (shown(a)?, shown(b)?);
+        let found = pretty::first_difference_in(&g, self.e, &self.shown_names(false), &x, &y)?;
+        if found.left == found.right || found.left == "…" || found.right == "…" {
+            return None;
+        }
+        Some(found)
+    }
+
+    /// `d` with a note saying the sides are different updates, for two
+    /// sides that print alike but whose values, as shown or computed, call
+    /// two different helpers of updates (each prints as `{ x | f = s }`).
+    /// Error path only.
+    pub fn with_alike_updates_note(&self, d: Diagnostic, values: &[&Value]) -> Diagnostic {
+        let sides: Vec<NoteSide> = values.iter().map(|v| NoteSide::new(v)).collect();
+        self.with_alike_updates_note_in(d, &sides)
+    }
+
+    /// [`Ctx::with_alike_updates_note`] over sides already (or yet to be)
+    /// read back.
+    pub(crate) fn with_alike_updates_note_in(
+        &self,
+        d: Diagnostic,
+        sides: &[NoteSide],
+    ) -> Diagnostic {
+        let mut helpers: Vec<stitchwort_core::DefId> = Vec::new();
+        for side in sides {
+            let terms = [self.shown_of(side), self.normal_of(side)];
+            for term in terms.iter().flatten() {
+                for (t, _) in term.subterms() {
+                    if let Term::Def(id) = t
+                        && self.e.tables.update_shown.contains_key(id)
+                        && !helpers.contains(id)
+                    {
+                        helpers.push(*id);
+                    }
+                }
+            }
+        }
+        if helpers.len() < 2 {
+            return d;
+        }
+        d.with_note(
+            "these are different updates that print alike: each `{ x | f = s }` is made into a \
+             hidden function of its own, and two are equal only when they replace the same \
+             fields with the same values and neither calls the definition it's written in \
+             (here they may differ in a part shown as `…`, or one may be in a recursive \
+             definition); to prove something about both, name the update as a `def` and use \
+             it in both places",
+        )
+    }
+}
