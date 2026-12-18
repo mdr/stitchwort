@@ -64341,7 +64341,7 @@
     {
       "id": 7202,
       "title": "[Sonnet] search ranking: std Float lemmas (Float.atLeastOf, Float.leOfLeqFalse) rank near the top for a plain Nat ≤ goal; add a relatedness signal by the goal's type (SW-952 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64349,7 +64349,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Started 18 Dec 08:23, Sonnet, est. 30 min.",
+      "body": "Started 18 Dec 08:23, Sonnet, est. 30 min.\n\nFloat.Theory.atLeastOf / leOfLeqFalse are stated about Nat (Nat.leq a b = True ⊢ a ≤ b), so they genuinely close/apply; they only live in Std.Float.Theory. Added a ranking key after relatedness: Std.<DataType> namespace not mentioned in the goal text sorts after. Test lemmas_about_the_goals_types_come_before_other_types.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
