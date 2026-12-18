@@ -64046,7 +64046,7 @@
     {
       "id": 7187,
       "title": "[DeepSeek] An ∧ in a def … : Prop body whose operands run (computation-typed operands) elaborates through a Bool if (if (decEq …).holds then … else False = True) instead of the ∧ written; same meaning, odd term (SW-7183 finding, low priority)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64054,15 +64054,17 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Started 18 Dec 03:29, DeepSeek, est. 25 min.",
+      "body": "Started 18 Dec 03:29, DeepSeek, est. 25 min.\n\nModel result: DeepSeek, worked, ~20 min (est. 25). Reproduced (not moot): x.inner + 1 = 3 ∧ … gave a Bool if; ∨ likewise; ↔ gave E-ARITY, ¬ E-TYPE-MISMATCH. prop_logic_in in effects.rs runs performing operands first and keeps the connective. New example prop-connectives-run-operands.sw.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "d3d631c543"
+      ]
     },
     {
       "id": 7188,
       "title": "[Sonnet] E-INSTANCE-BUDGET chooses a path (generated_failure in derive.rs, findable in interfaces.rs: re-raise, not 'no instance') but has no kind. Add Kind::InstanceBudget (not a resource: fatal must not treat it as one) and read it at those sites (SW-1974 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64070,10 +64072,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 18 Dec 03:50, Sonnet, est. 20 min.",
+      "body": "Started 18 Dec 03:50, Sonnet, est. 20 min.\n\nModel result: Sonnet, worked, ~9 min (est. 20). Kind::InstanceBudget (not a resource; fatal/recoverable unaffected), Diagnostic::instance_budget; generated_failure and findable read the kind.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "ce2b5171d5"
+      ]
     },
     {
       "id": 7189,
