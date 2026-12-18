@@ -173,6 +173,9 @@ followed by `Map.Raw.fromListFast`, which is O(n) on ascending keys
   (`E-TYPE-MISMATCH`, "the row of this call was set to the empty row")
   **[measured, probe C]**. Worth a small ticket: a row unknown compared with
   `Comp op res B` for abstract `op` should be solved to `Ops op res`.
+  *Fixed (SW-7252):* the arm's `Comp op res B` is now taken as code in the
+  row `Ops op res`, so effectful calls there are sequenced and calls need no
+  `[e := …]` (`docs/core.md`, Computation mode).
 
 ### (d) A `traverse` primitive on `Map.Raw`
 
