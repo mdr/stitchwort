@@ -6,7 +6,7 @@
 -- mention it follow it here rather than in Index.sw and Zip.sw, which that
 -- file needs.
 
---| Running accumulations, the initial value first (Haskell's `scanLeft`):
+--| Running accumulations, the initial value first (Haskell's `scanl`):
 --| `List.scanLeft [x, y] initial f` is `[initial, f initial x, f (f initial x) y]`. It is a
 --| `NonEmptyList`, one longer than the input ([`List.lengthScanLeft`]), so `.last`, `.maximum`
 --| and `.minimum` of a scan are values, and `.tail` is the accumulations after the initial value.

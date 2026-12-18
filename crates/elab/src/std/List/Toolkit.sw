@@ -8,7 +8,7 @@
 --|
 --| The callbacks of `map`, `filter`, `foldLeft`, `foldRight`, `sumBy`,
 --| `count`, `any`, `all`, `find`, `filterMap`, `findMap`, `takeWhile`,
---| `flatMap`, `partition` and `span` may perform abilities, such as `Fail`,
+--| `flatMap`, `partition`, `span`, `forEach` and `mapWithIndex` may perform abilities, such as `Fail`,
 --| `Log` or `Partial`. Their types say so with `{e}`: in `p: a → {e} Bool`,
 --| `e` is the callback's row, and the result `{e} List a` performs the same.
 --| With a pure callback the row is empty and `{e} b` is `b`, so each is the
@@ -124,15 +124,39 @@ def List.product [auto mul: Mul a] (xs: List a): a := List.foldLeft xs Mul.one M
 --| perform abilities, which run in list order.
 def List.productBy [auto mul: Mul b] (xs: List a) (f: a → {e} b): {e} b := List.foldLeft xs Mul.one (acc x => acc * f x)
 
---| The largest element by the type's `Ord`, the first of equal maxima, or `None` for an empty list; to compare by a key, use [`List.maxBy`].
+--| The largest element by the type's `Ord`, the first of equal maxima, or `None` for an empty list; to compare by a key, use [`List.maxBy`]. It folds with `Ord.max`, which `arithmetic` can't read; for numbers, [`List.maximumNat`] restates it with `Nat.max`.
 def List.maximum [auto ord: Ord a]: (xs: List a) → Option a
   | [] => None
   | [x, ..xs] => Some (List.foldLeft xs x Ord.max)
 
---| The smallest element by the type's `Ord`, the first of equal minima, or `None` for an empty list; to compare by a key, use [`List.minBy`].
+--| The smallest element by the type's `Ord`, the first of equal minima, or `None` for an empty list; to compare by a key, use [`List.minBy`]. It folds with `Ord.min`, which `arithmetic` can't read; for numbers, [`List.minimumNat`] restates it with `Nat.min`.
 def List.minimum [auto ord: Ord a]: (xs: List a) → Option a
   | [] => None
   | [x, ..xs] => Some (List.foldLeft xs x Ord.min)
+
+--| A fold with `Ord.max` over numbers is the fold with `Nat.max` ([`Ord.maxNat`]).
+theorem List.foldLeftOrdMaxNat ∀ (xs: List Nat) (z: Nat): List.foldLeft xs z Ord.max = List.foldLeft xs z Nat.max :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      Eq.trans (Eq.cong (r => List.foldLeft xs r Ord.max) (Ord.maxNat z x)) (List.foldLeftOrdMaxNat xs (Nat.max z x))
+
+--| A fold with `Ord.min` over numbers is the fold with `Nat.min` ([`Ord.minNat`]).
+theorem List.foldLeftOrdMinNat ∀ (xs: List Nat) (z: Nat): List.foldLeft xs z Ord.min = List.foldLeft xs z Nat.min :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      Eq.trans (Eq.cong (r => List.foldLeft xs r Ord.min) (Ord.minNat z x)) (List.foldLeftOrdMinNat xs (Nat.min z x))
+
+--| The largest of a list of numbers, as a fold with `Nat.max`, which `arithmetic`
+--| reads (`List.maximum` folds with `Ord.max`, which it doesn't: see [`Ord.maxNat`]).
+--| `(rows.map List.length).maximum` is then `Some` of such a fold.
+theorem List.maximumNat ∀ (x: Nat) (xs: List Nat): List.maximum [x, ..xs] = Some (List.foldLeft xs x Nat.max) :=
+  Eq.cong Some (List.foldLeftOrdMaxNat xs x)
+
+--| The smallest of a list of numbers, as a fold with `Nat.min` (see [`List.maximumNat`]).
+theorem List.minimumNat ∀ (x: Nat) (xs: List Nat): List.minimum [x, ..xs] = Some (List.foldLeft xs x Nat.min) :=
+  Eq.cong Some (List.foldLeftOrdMinNat xs x)
 
 --| The elements of two lists paired up, up to the shorter list's length: `[1, 2, 3].zip ["a", "b"]` is `[(1, "a"), (2, "b")]`.
 def List.zip: (xs: List a) → (ys: List b) → List (Pair a b)
@@ -303,7 +327,7 @@ def List.replicate: (count: Nat) → (x: a) → List a
   | Zero, _ => []
   | Succ n, x => [x, ..List.replicate n x]
 
---| `n` numbers counting up from `i`: `List.rangeFrom 3 5` is `[5, 6, 7]` ([`List.lengthRangeFrom`]).
+--| `count` numbers counting up from `start`: `List.rangeFrom 3 5` is `[5, 6, 7]` ([`List.lengthRangeFrom`]).
 def List.rangeFrom (count start: Nat): List Nat := match count with
   | Zero => []
   | Succ n => [start, ..List.rangeFrom n (Succ start)]
@@ -964,9 +988,9 @@ theorem List.dropConsLess ∀ (xs: List a) (n: Nat) (x: a)
     | Zero => (h byComputing).impossible
     | Succ n => Nat.leLessSucc (List.length (List.drop xs n)) (List.length xs) (List.lengthDropLe xs n)
 
---| Chunks of `n` elements, in order; the last chunk is shorter when `n` doesn't
---| divide the length. `n = 0` is no sensible chunk size, so it gives the whole
---| list as one chunk (`[xs]`, or `[]` for an empty `xs`).
+--| Chunks of `size` elements, in order; the last chunk is shorter when `size` doesn't
+--| divide the length. `size ≠ 0` is required (the `pos` argument); [`List.chunksOf`]
+--| is the total version.
 @[noReceiver]
 def List.chunksOfPositive (size: Nat) (xs: List a) [auto pos: size ≠ 0]: List (List a)
     decreasing List.length xs
@@ -1222,7 +1246,7 @@ test "List.windows" :=
     ∧ [1, 2].windows 0 == [[], [], []]
     ∧ ([]: List Nat).windows 1 == []
 
---| The index of the first element satisfying `p`, counting from `i`.
+--| The index of the first element satisfying `p`, counting from `start`.
 @[noReceiver]
 @[tailrec]
 def List.findIndexFrom (start: Nat) (p: a → Bool): (xs: List a) → Option Nat
@@ -1234,7 +1258,7 @@ def List.findIndexFrom (start: Nat) (p: a → Bool): (xs: List a) → Option Nat
 --| given value, [`List.indexOf`].
 def List.findIndex (xs: List a) (p: a → Bool): Option Nat := List.findIndexFrom 0 p xs
 
---| Each element with its index from `i`.
+--| Each element with its index, counting from `start`.
 @[noReceiver]
 def List.withIndexFrom (start: Nat): (xs: List a) → List (Pair Nat a)
   | [] => []
