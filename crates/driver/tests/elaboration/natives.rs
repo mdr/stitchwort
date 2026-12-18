@@ -882,6 +882,34 @@ fn prelude_with(extra: &str) -> (Elaborator, Vec<&'static str>) {
     (elab, errors)
 }
 
+/// In the `Ops` arm of a `match` on a signature's row `{e}`, the arm is
+/// checked against `Comp op res t` and is still code in the row: a call of
+/// the effectful `f` as a tuple component or as an argument is run first,
+/// as in the `{e}` body around the `match`, and another function over
+/// `{e}` is called without naming its row (SW-7252: `E-TYPE-MISMATCH`
+/// before, `f x` taken as a `Comp op res Nat` value; `std/Map/Map.sw`'s
+/// effectful arms needed helpers called with `[e := Ops op res]`). A row
+/// passed explicitly, `(row: Effects)`, still has its `Ops` arm build the
+/// tree itself, as the core's `doneIn` above does.
+#[test]
+fn an_ops_arm_of_a_row_match_sequences_effectful_calls() {
+    let (_, errors) = prelude_with(
+        "def Effect.probeTuple (x: Nat) (f: Nat → {e} Nat): {e} Pair Nat Nat := match e with\n  \
+         | Effect.Effects.Empty => (x, f x)\n  \
+         | Effect.Effects.Ops _ _ => (x, f x)\n\n\
+         def Effect.probeArg (x: Nat) (f: Nat → {e} Nat): {e} Nat := match e with\n  \
+         | Effect.Effects.Empty => Nat.Succ (f x)\n  \
+         | Effect.Effects.Ops _ _ => Nat.Succ (f x)\n\n\
+         def Effect.probeCall (x: Nat) (f: Nat → {e} Nat): {e} Nat := match e with\n  \
+         | Effect.Effects.Empty => f x\n  \
+         | Effect.Effects.Ops _ _ => Effect.probeArg x f\n\n\
+         def Effect.probeTree [a: Type] (row: Effect.Effects) (x: a): Effect.CompIn row a := match row with\n  \
+         | Effect.Effects.Empty => x\n  \
+         | Effect.Effects.Ops _ _ => Effect.Comp.Done x\n",
+    );
+    assert_eq!(errors, Vec::<&str>::new());
+}
+
 /// One step of unfolding (`unfold_once`) is the case tree's, not the
 /// pure-row shortcut's: `bindDv Total Empty c k` steps to the call `bindIn
 /// Empty c k`, so the unifier, meeting it against a `bindIn` call with an

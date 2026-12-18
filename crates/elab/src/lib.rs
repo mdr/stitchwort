@@ -2246,6 +2246,7 @@ impl Elaborator {
     pub(crate) fn clear_metas(&self) {
         self.flush_navigation();
         self.flush_goals();
+        self.drop_lint_map_elements();
         self.attempt.reset();
     }
 
