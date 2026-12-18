@@ -7057,7 +7057,7 @@
     {
       "id": 2007,
       "title": "[Sonnet] Std lane G: Set.fromList and Map.range speedups",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -7066,9 +7066,9 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts",
+      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts\n\nStarted 18 Dec 09:35, Sonnet, est. 35 min. Precheck: Set.fromList still folds insert; Map.range still filters.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
