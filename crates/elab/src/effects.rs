@@ -4080,14 +4080,30 @@ fn comp_value(cx: &Ctx, expr: &Expr, comp_only: bool) -> Result<bool> {
         }
         head = f;
     }
-    let Expr::Var(name) = head else {
-        return Ok(false);
-    };
-    let ty = match head_type(cx, name) {
-        HeadType::Ctor(d, _) => return Ok(Ok(d) == data(cx, Builtin::Comp)),
-        HeadType::Typed(ty) => ty,
-        HeadType::Def(id) => crate::kernel::def_ty(&cx.g(), id)?,
-        HeadType::Op | HeadType::Other => return Ok(false),
+    let ty = match head {
+        Expr::Var(name) => match head_type(cx, name) {
+            HeadType::Ctor(d, _) => return Ok(Ok(d) == data(cx, Builtin::Comp)),
+            HeadType::Typed(ty) => ty,
+            HeadType::Def(id) => crate::kernel::def_ty(&cx.g(), id)?,
+            HeadType::Op | HeadType::Other => return Ok(false),
+        },
+        // `x.inner`, `x.a.b`, `x.f y`: the call `T.f x y`, read off the
+        // function the dot finds, as the prefix spelling is. A receiver
+        // that is itself run makes the whole a run.
+        Expr::Field(recv, field, _) => {
+            if may_perform(cx, recv)? && !receiver_passed(cx, recv, field)? {
+                return Ok(false);
+            }
+            if let Some(f) = crate::dot::helper(cx, recv, field) {
+                crate::kernel::def_ty(&cx.g(), f)?
+            } else if let Some(f) = crate::dot::target(cx, recv, field)? {
+                explicit += 1;
+                crate::kernel::def_ty(&cx.g(), f)?
+            } else {
+                return Ok(false);
+            }
+        }
+        _ => return Ok(false),
     };
     let g = cx.g();
     let mut ty = ty;
