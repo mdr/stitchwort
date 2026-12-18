@@ -1,5 +1,5 @@
 {
-  "next": 7233,
+  "next": 7235,
   "tickets": [
     {
       "id": 47,
@@ -64925,7 +64925,7 @@
     {
       "id": 7232,
       "title": "[Opus] [paper] Kernel, unifier and solver walk Rc-shared terms as trees, so proof terms whose implicit arguments repeat a large proposition (nested ∨ / Decidable.or: SW-6572, SW-7226) cost O(n²) though they share in memory; survey where a memoised (pointer-keyed) walk would make checking linear in the DAG size, and what it costs (docs/proposals note)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64933,7 +64933,41 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Paper lane started 18 Dec 17:24, Opus, est. 45 min.",
+      "body": "Paper lane started 18 Dec 17:24, Opus, est. 45 min.\n\nNote docs/proposals/shared-term-walks.md (Opus paper, ~11 min). Terms aren't shared in memory: DataArgs is an owned Vec, read-back writes out in full; 96-99% of busy samples are value clone/free/alloc; steps k², time k³ (400 atoms 6.3 s, 700 37 s). Plan: stage 1 SW-7233 (share DataArgs); stage 2 auto proves long ∨/∧ through List.Any/List.All (design on SW-7226); no memo walks or hash-consing unless needed. The note's Q1 (share type args in core: trusted code, no rule change) taken as the orchestrator's call under D3447 (optimisation, results unchanged) with a Fable review. Also SW-7234.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "584b068607"
+      ]
+    },
+    {
+      "id": 7233,
+      "title": "[Opus] Share type values' arguments: Value::Data's DataArgs as Rc<[Value]>, with a pointer test in identical and push_all (docs/proposals/shared-term-walks.md stage 1): copying p ∨ (q ∨ …) copies the whole chain today, so long ∨/∧ goals take k³ time (6.3 s at 400 atoms; est. ~0.75 s after). No kernel rule changes; results unchanged (D3447: orchestrator's call); Fable review before merge. After SW-7230 (same file).",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7234,
+      "title": "auto.rs size (~2666) clones the value at every node it counts (quadratic per call); lift reads auto's solution back four times per declaration (parts, captures, parts again, proof_in_spine; ~half of elaboration at 700 atoms): count without cloning, read back once (shared-term-walks.md findings)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Started 18 Dec 17:36, Sonnet, est. 35 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
