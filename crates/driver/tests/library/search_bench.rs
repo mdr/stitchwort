@@ -15,12 +15,13 @@
 //! did; the broad tier all of them (about 7 s and 4 s); proof uses take minutes, so only the all tier
 //! runs them. The hand queries (draft 3 §6.3) run in every tier.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_core::{DataId, DefId, Term};
 use stitchwort_driver::driver::{Progress, Session, Tier, all_tier, tier, with_session};
 use stitchwort_elab::search::{
-    Candidate, Item, Kind, Mode, Opts, Pattern, SearchTier, Side, passes,
+    Candidate, Item, Kind, Mode, NoPattern, Opts, Pattern, SearchTier, Side, passes,
 };
 
 const STACK: usize = 64 * 1024 * 1024;
@@ -385,12 +386,22 @@ fn lemma_uses(g: &stitchwort_core::Ev, theorems: &BTreeSet<DefId>) -> Vec<Use> {
     uses
 }
 
+/// The most proof uses that may get no pattern from `use_pattern`. Those
+/// uses are not searched, so they count in neither the queries nor the
+/// recall: a rise here means recall is measured over fewer, easier uses.
+/// Measured on 18 Dec 2026 (SW-4584): 914 of 15,643 uses, 894 unfit (581 of
+/// them in proofs in `Std.Parse`, 80 in `Std.List`, 36 in `Std.Float.Theory`;
+/// `NoPattern::Unfit` doesn't say which of its two causes) and 20 out of
+/// budget. The ticket's 753 of 22 Nov was
+/// taken to be mostly out of budget; it no longer is.
+const MOST_USES_WITHOUT_A_PATTERN: usize = 914;
+
 #[test]
 fn proof_uses_find_their_lemma_among_the_first_ten() {
     if !all_tier("proof_uses_find_their_lemma_among_the_first_ten") {
         return;
     }
-    let score = with_session(STACK, Session::for_stack, |session| {
+    let (score, no_pattern) = with_session(STACK, Session::for_stack, |session| {
         load_library(session);
         let candidates = theorems(session);
         let g = &session.elab.ev();
@@ -412,13 +423,39 @@ fn proof_uses_find_their_lemma_among_the_first_ten() {
             filter: true,
             deadline: None,
         };
-        run(session, &candidates, &queries, &opts, &|session, n| {
+        let no_pattern = RefCell::new(Vec::new());
+        let score = run(session, &candidates, &queries, &opts, &|session, n| {
             let (_, lemma, args, depth) = &uses[n];
             let args: Vec<&Term> = args.iter().collect();
-            session.elab.use_pattern(*lemma, &args, *depth)
-        })
+            match session.elab.use_pattern(*lemma, &args, *depth) {
+                Ok(pattern) => Some(pattern),
+                Err(why) => {
+                    let g = &session.elab.ev();
+                    let owner = g.def(uses[n].0).path().to_string();
+                    no_pattern.borrow_mut().push((why, owner));
+                    None
+                }
+            }
+        });
+        (score, no_pattern.into_inner())
     });
     score.report("proof uses");
+    let count = |why| no_pattern.iter().filter(|(w, _)| *w == why).count();
+    let (unfit, out_of_budget) = (count(NoPattern::Unfit), count(NoPattern::OutOfBudget));
+    let mut by_owner: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, owner) in &no_pattern {
+        let namespace = owner.rsplit_once('.').map_or("", |(ns, _)| ns);
+        *by_owner.entry(namespace).or_default() += 1;
+    }
+    eprintln!(
+        "proof uses with no pattern, not searched: {} ({unfit} unfit, {out_of_budget} out of budget); by owner's namespace: {by_owner:?}",
+        no_pattern.len()
+    );
+    assert!(
+        no_pattern.len() <= MOST_USES_WITHOUT_A_PATTERN,
+        "{} proof uses got no pattern ({unfit} unfit, {out_of_budget} out of budget), more than the {MOST_USES_WITHOUT_A_PATTERN} pinned; look at why (by namespace above), or re-pin with a reason",
+        no_pattern.len()
+    );
     assert!(score.queries > 5000, "{} queries", score.queries);
     assert_eq!(score.internal_errors, 0, "{:#?}", score.internal);
     assert!(
