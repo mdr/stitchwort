@@ -849,11 +849,65 @@ fn absurd_proofs(elab: &stitchwort_elab::Elaborator, hypotheses: &[Hypothesis]) 
             let lemma = match h.ty.trim() {
                 "False = True" => &false_not_true,
                 "True = False" => &true_not_false,
+                // The absurd pattern `()` matches an equation of two
+                // different constructors with nothing to return; the
+                // kernel decides whether this one is such an equation.
+                ty if constructors_differ(ty) => {
+                    return Some(format!("{exfalso} (match {} with | ())", h.name));
+                }
                 _ => return None,
             };
             Some(format!("{exfalso} ({lemma} {})", h.name))
         })
         .collect()
+}
+
+/// Whether `ty` reads as an equation whose two sides start with different
+/// constructors (`Some a = None`, `[x, ..xs] = []`, `Low = High`). A guess
+/// from the text, since a hypothesis is only its printed type here: the
+/// proof offered for it is checked, so a wrong guess is dropped. Sides
+/// that start with the same constructor (`Some (Some a) = Some None`) are
+/// left to `cases`.
+fn constructors_differ(ty: &str) -> bool {
+    let mut depth = 0i32;
+    let mut split = None;
+    for (i, c) in ty.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            '=' if depth == 0 && ty[..i].ends_with(' ') && ty[i + 1..].starts_with(' ') => {
+                if split.is_some() {
+                    return false;
+                }
+                split = Some(i);
+            }
+            _ => {}
+        }
+    }
+    let Some(at) = split else { return false };
+    match (constructor_head(&ty[..at]), constructor_head(&ty[at + 1..])) {
+        (Some(left), Some(right)) => left != right,
+        _ => false,
+    }
+}
+
+/// The constructor a side of an equation starts with: `Some` for `Some a`,
+/// `[]` or `[…` for a list; none for anything else (a number, a call).
+fn constructor_head(side: &str) -> Option<&str> {
+    let side = side.trim();
+    if side == "[]" {
+        return Some("[]");
+    }
+    if side.starts_with('[') {
+        return Some("[…");
+    }
+    let head = side.split_whitespace().next()?;
+    let last = head.rsplit('.').next()?;
+    (last.starts_with(char::is_uppercase)
+        && head
+            .chars()
+            .all(|c| c.is_alphanumeric() || "._'".contains(c)))
+    .then_some(head)
 }
 
 /// Whether `name` can be written as a proof as it is.
