@@ -6623,7 +6623,7 @@
     {
       "id": 1972,
       "title": "[Sonnet] Error kinds stage 1: a kind field and limit type on Diagnostic; fatal, recoverable and the module report read them; a size assertion",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -6632,9 +6632,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. D2770 [rec: yes]. 45 min. First.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no kind field on Diagnostic yet. D2770-D2773 yes (orchestrator's call, 7 Nov).\n\nTriage (D3799, 2026-11-29): Error kinds stage 1 (D2770 yes) Size M. Evidence: crates/syntax/src/diagnostic.rs:27 Diagnostic has no kind field",
+      "body": "From docs/proposals/error-kinds.md. D2770 [rec: yes]. 45 min. First.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no kind field on Diagnostic yet. D2770-D2773 yes (orchestrator's call, 7 Nov).\n\nTriage (D3799, 2026-11-29): Error kinds stage 1 (D2770 yes) Size M. Evidence: crates/syntax/src/diagnostic.rs:27 Diagnostic has no kind field\n\nStarted 18 Dec 02:50, Sonnet, est. 35 min.",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
