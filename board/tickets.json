@@ -64296,7 +64296,7 @@
     {
       "id": 7200,
       "title": "[DeepSeek] docs/codes/W-DECISION-TEST.md, docs/syntax.md and docs/guide/10-proofs.md: mention that the warning now covers equations (an instance deciding a = b at a type with a @[reading] of =), with the example examples/accept/reading-decision-test-equality.sw (SW-3042 not done)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64304,7 +64304,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Started 18 Dec 07:17, DeepSeek, est. 15 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
