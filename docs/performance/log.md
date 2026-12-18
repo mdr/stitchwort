@@ -46,6 +46,56 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
+### SW-7250: handler removal, stage 1, lane 1: state handlers compiled as plain code, with the residual fold as fallback (−3.3% on expressions, −3.0% on scan)
+
+- **Status:** lane 1 of 2, on `lane/SW-7250` (`crates/rt/src/direct/handlers.rs`;
+  [../proposals/handler-removal.md](../proposals/handler-removal.md) §2,
+  §6 stage 1; D4108, D4112, D4116).
+- **Problem.** A parser written with `Std.Parse` spends about 72% of its
+  instructions carrying operations to their handler (SW-7241's twins:
+  3.59 times on expressions, 3.91 on scan).
+- **Change.** A pass after the optimiser: a closed state handler whose
+  clauses resume last or never (`Parse.runFrom`'s shape) is a
+  *convention*; its handle site becomes a match on `T(c, s)`, the
+  computation run directly from state `s`, giving `Done(v, s′)` or
+  `Raised(o, s′)`. Known calls go to per-handler twins
+  (`f[handled]`, the state their last argument), Tail clauses are inlined
+  with their `jump` read as `Done`, Abort clauses are an early `Raised`,
+  binds are matches taken at compile time when the first part is
+  straight-line, transparent inner handlers (`optionalFrom`, read from
+  their fold's `Forwards` table) are a match, and closures or computations
+  bound once by a `let` are read through. Everything else is the
+  *residual fold*: today's runtime from the current state.
+  `STITCHWORT_DIRECT=0` turns the pass off.
+- **Measured** (`stitchwort run --native`, main's release binary at
+  `c4800c618b` against the lane's, copied to scratch; inputs as in
+  `bench/compare/programs.toml`; four interleaved rounds under `nice -n
+  15` at load about 20, the first discarded, medians; start-up is three
+  lines of Day 18 or the first 200 characters of Day 3, taken off).
+  Every run printed the same answers.
+
+  | program | before, net | after, net | change |
+  |---|---:|---:|---:|
+  | expressions (Day 18 ×180) | 155.2 G | 150.0 G | −3.3% |
+  | scan (Day 3 ×200) | 172.6 G | 167.5 G | −3.0% |
+
+  Gross figures 157.65 / 152.41 G and 175.07 / 170.12 G; rounds within
+  0.2% of each other.
+- **Baseline re-measured.** SW-7241's 78.2 G was expressions ×90; at ×180
+  it is now 155.2 G net (SW-7257 moved it about 2%), so stage 1's
+  prediction (a third) is **about 52 G** and its stop (two thirds) **about
+  103 G**. Lane 1 alone is not gated, as the design says.
+- **Why so little.** Both benchmarks reach their parsers as function
+  values: Day 18's handle site runs `apply c0(UnitValue)`, the parser
+  closure `main` builds, and every combinator calls its parsers the same
+  way. Without closures' second entry (`%applyDirect`, §2.6) those calls
+  are residual folds, so nearly all parsing still runs on the effect
+  runtime: on Day 18 no twin is made at all, and the direct code is the
+  `mark`, `note` and `stop` that `whole` and `eachLine` wrap around each
+  line. A probe whose parsers are called directly (`fw.sw`: `item` and
+  `pair` with `optional`) runs with no residual fold left. The second
+  entry is lane 2's, and is where the gain is expected.
+
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 
 - **Status:** merged 18 Dec 2026, after a Fable review (docs/reviews/SW-7254-kernel-review.md) (kernel evaluator, `crates/core/src/value.rs`,
