@@ -576,6 +576,7 @@ fn size_error(len: usize) -> Option<Diagnostic> {
                 "ran out of resources: the source is too large to lex ({len} bytes; the limit is 4 GiB)"
             ),
         )
+        .with_kind(crate::Kind::Resource(crate::Limit::Size))
         .with_note(
             "this isn't a syntax error: source positions are 32-bit, so a file must be at most 4 GiB",
         )

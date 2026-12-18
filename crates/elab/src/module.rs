@@ -48,9 +48,9 @@ use stitchwort_core::budget::NO_ANSWER;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, DefId, ResourceError};
+use stitchwort_core::{DataId, DefId};
 use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, Module, Pattern};
-use stitchwort_syntax::{Diagnostic, FileId, Severity, Span};
+use stitchwort_syntax::{Diagnostic, FileId, Kind as ErrorKind, Limit, Severity, Span};
 
 use crate::construct_needs::{self, Construct};
 use crate::project::SourceUnit;
@@ -340,12 +340,12 @@ pub(crate) fn unfolding(name: &str) -> Option<String> {
     })
 }
 
-/// Whether an `E-RESOURCE` message is for running out of evaluation steps
-/// or of recursion depth.
-fn is_steps_or_depth(message: &str) -> bool {
-    [ResourceError::Work, ResourceError::Depth]
-        .iter()
-        .any(|e| message.ends_with(&e.to_string()))
+/// Whether `kind` is running out of evaluation steps or of recursion depth.
+fn is_steps_or_depth(kind: ErrorKind) -> bool {
+    matches!(
+        kind,
+        ErrorKind::Resource(Limit::Work) | ErrorKind::Resource(Limit::Depth)
+    )
 }
 
 /// Keeps the first `E-AMBIGUOUS` for each name in each file, and drops the
@@ -1034,18 +1034,18 @@ impl Elaborator {
     }
 
     /// The notes saying where checking `component` ran out of resources,
-    /// with `message`: the declarations, and what was being computed.
+    /// of `kind`: the declarations, and what was being computed.
     /// `too_large` is the call a value too large to write out was of, and
     /// `ran_out_in` the definition last unfolded.
     fn ran_out_notes(
         &self,
         component: &[usize],
-        message: &str,
+        kind: ErrorKind,
         too_large: Option<usize>,
         ran_out_in: Option<usize>,
     ) -> Vec<String> {
         let mut notes = vec![self.while_checking_note(component)];
-        let size = ResourceError::is_size_message(message);
+        let size = kind == ErrorKind::Resource(Limit::Size);
         if size {
             notes.extend(self.too_large_notes(component, too_large));
         }
@@ -1054,7 +1054,7 @@ impl Elaborator {
         // names it, or it is the standard library's (an `if` unfolds
         // `Decidable.holds`), which says nothing about the cause.
         let unfolding = ran_out_in.filter(|&id| {
-            is_steps_or_depth(message)
+            is_steps_or_depth(kind)
                 || (size
                     && ran_out_in != too_large
                     && (self.kernel.env.defs().get(id))
@@ -3320,7 +3320,7 @@ impl Elaborator {
             let ran_out_in = self.kernel.machine.budget.take_ran_out_in();
             for (position, d) in &mut diagnostics[before..] {
                 if crate::undo::fatal(d) {
-                    let notes = self.ran_out_notes(component, &d.message, too_large, ran_out_in);
+                    let notes = self.ran_out_notes(component, d.kind, too_large, ran_out_in);
                     // Where, before any advice the error came with.
                     let at = usize::from(d.notes.first().is_some_and(|n| n == NO_ANSWER));
                     d.notes.splice(at..at, notes);
