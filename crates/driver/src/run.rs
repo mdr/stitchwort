@@ -1137,23 +1137,48 @@ pub(crate) fn text_to_string(
     g: &stitchwort_core::Ev,
     value: &Value,
 ) -> Result<String, ResourceError> {
-    let Value::Ctor(_, 0, fields) = force(g, value.clone())? else {
-        unreachable!("a `Text` value")
+    let (Some(text_data), Some(list_data), Some(char_data)) = (
+        g.env.registry().loaded_data(Builtin::Text),
+        g.env.registry().loaded_data(Builtin::List),
+        g.env.registry().loaded_data(Builtin::Char),
+    ) else {
+        return Err(ResourceError::IllTyped);
+    };
+    let fields = match force(g, value.clone())? {
+        Value::Ctor(d, 0, fields) if d == text_data && fields.len() == 1 => fields,
+        Value::Neutral(..) => return Err(ResourceError::Unreachable),
+        _ => return Err(ResourceError::IllTyped),
     };
     let mut out = String::new();
-    // A compact list (a literal's) is taken a cell at a time, as matching
-    // would.
-    let mut list = expand_step(g, force(g, fields[0].clone())?);
-    while let Value::Ctor(_, 1, cell) = list {
-        let Value::Ctor(_, 0, c) = force(g, cell[0].clone())? else {
-            unreachable!("a `Char` value")
-        };
-        let code = native::as_nat(g, &c[0])?
-            .and_then(|n| u32::try_from(n).ok())
-            .and_then(char::from_u32)
-            .expect("a `Char` holds a scalar value");
-        out.push(code);
-        list = expand_step(g, force(g, cell[1].clone())?);
+    let mut list = force(g, fields[0].clone())?;
+    loop {
+        match list {
+            Value::Chars(chars) => {
+                for &c in chars.as_slice() {
+                    out.push(c);
+                }
+                break;
+            }
+            Value::Ctor(d, 0, _) if d == list_data => break,
+            Value::Ctor(d, 1, cell) if d == list_data && cell.len() == 2 => {
+                let (cd, c) = match force(g, cell[0].clone())? {
+                    Value::Ctor(cd, 0, c) => (cd, c),
+                    Value::Neutral(..) => return Err(ResourceError::Unreachable),
+                    _ => return Err(ResourceError::IllTyped),
+                };
+                if cd != char_data || c.len() != 2 {
+                    return Err(ResourceError::IllTyped);
+                }
+                let code = native::as_nat(g, &c[0])?
+                    .and_then(|n| u32::try_from(n).ok())
+                    .and_then(char::from_u32)
+                    .ok_or(ResourceError::IllTyped)?;
+                out.push(code);
+                list = force(g, cell[1].clone())?;
+            }
+            Value::Neutral(..) => return Err(ResourceError::Unreachable),
+            _ => return Err(ResourceError::IllTyped),
+        }
     }
     Ok(out)
 }

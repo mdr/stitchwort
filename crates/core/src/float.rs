@@ -12,7 +12,10 @@
 //!   It's admitted here once its type is checked to be exactly the one
 //!   [`Signature`] gives, as `Delay`'s constants are (`partial.rs`). It has
 //!   no reduction rule at all: each runtime supplies it (§2.6, D688), and
-//!   in the kernel an application of it is stuck.
+//!   in the kernel an application of it is stuck. While a program runs here
+//!   (`Erasure::program_running`), the reference evaluator supplies it too,
+//!   as [`js_to_string`], the Rust runtime's text; checking never computes
+//!   it.
 //! - **Natives** ([`FloatNative`]): `neg`, `abs`, `isNaN`, `isFinite`,
 //!   `ieeeLt`, `ieeeLe`, `toInt`, `Float.decEq`, and the rounding
 //!   operations `add`, `sub`, `mul`, `div`, `rem`, `floor`, `ceil`,
@@ -715,20 +718,32 @@ fn known_bits(g: &Ev, data: DataId, value: &Value, force: Force) -> budget::Resu
 
 /// Runs float native `id` on `spine`, if it has one that may fire now, it
 /// has all its arguments, and their bits are known: `None` otherwise (it's
-/// stuck, or its definition unfolds). The primitive `toText` never runs.
+/// stuck, or its definition unfolds). The primitive `toText` runs only while
+/// a program runs, as the Rust runtime's `js_to_string`; checking leaves it
+/// stuck.
 pub fn run(g: &Ev, id: DefId, spine: &[Elim], force: Force) -> budget::Result<Option<Value>> {
-    let Some(def) = g
-        .env
-        .builtins()
-        .float_def(id, g.machine.erasure.program_running())
-    else {
+    let running = g.machine.erasure.program_running();
+    let Some(def) = g.env.builtins().float_def(id, running) else {
         return Ok(None);
     };
     let Some(data) = g.env.builtins().float.data else {
         return Ok(None);
     };
     let native = match def {
-        FloatDef::Primitive(FloatOp::ToText) => return Ok(None),
+        FloatDef::Primitive(FloatOp::ToText) => {
+            let builtins = g.env.builtins();
+            if !running || builtins.disable_natives || builtins.disable_float_natives {
+                return Ok(None);
+            }
+            let [Elim::App(value, Icit::Explicit)] = spine else {
+                return Ok(None);
+            };
+            let Some(bits) = known_bits(g, data, value, force)? else {
+                return Ok(None);
+            };
+            let text = js_to_string(f64::from_bits(bits));
+            return Ok(crate::chars::text_value(g, &text));
+        }
         FloatDef::Native(n) => n,
     };
     let arity = native.arity();
