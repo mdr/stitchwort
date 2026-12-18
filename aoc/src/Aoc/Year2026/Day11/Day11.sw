@@ -12,15 +12,19 @@ type Condition = | LessThan (bound: Int) | GreaterThan (bound: Int)
 type Instruction = { operation: Operation, condition: Option Condition }
 
 def parseInstructions (input: Text): {Fail} List Instruction :=
+  def add(): {Parse Char} Operation := Add (Parse.text "acc + "; Parse.int())
+  def subtractFrom(): {Parse Char} Operation :=
+    let amount := Parse.int()
+    Parse.text " - acc"
+    SubtractFrom amount
   def operation(): {Parse Char} Operation :=
     Parse.text "acc = "
-    Parse.oneOf [
-      () => Add (Parse.text "acc + "; Parse.int()),
-      () => SubtractFrom (let amount := Parse.int(); Parse.text " - acc"; amount)
-    ]
+    Parse.oneOf [add, subtractFrom]
+  def lessThan(): {Parse Char} Condition := LessThan (Parse.text "< "; Parse.int())
+  def greaterThan(): {Parse Char} Condition := GreaterThan (Parse.text "> "; Parse.int())
   def condition(): {Parse Char} Condition :=
     Parse.text " if acc "
-    Parse.oneOf [() => LessThan (Parse.text "< "; Parse.int()), () => GreaterThan (Parse.text "> "; Parse.int())]
+    Parse.oneOf [lessThan, greaterThan]
   def instruction(): {Parse Char} Instruction := { operation = operation(), condition = Parse.optional condition }
   Parse.eachLine input instruction
 
