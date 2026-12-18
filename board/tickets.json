@@ -28911,7 +28911,7 @@
     {
       "id": 5112,
       "title": "Session start returns a broken std as a typed error (Diagnostics), not a panic carrying a rendered string: so --json and the language server see E-STD-BROKEN / E-DUPLICATE / E-NAMESPACE-CYCLE as structured diagnostics",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -28919,9 +28919,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.",
+      "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.\n\nStarted 18 Dec 00:23, Sonnet, est. 45 min.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
