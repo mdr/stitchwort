@@ -64280,7 +64280,7 @@
     {
       "id": 7199,
       "title": "[DeepSeek] Std gaps (SW-7196): List.anyMember goes only List.Any → ∃, add the reverse; add a lemma that a list with a member isn't [] (and its ↔ form); docs per std style",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -64288,10 +64288,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Started 18 Dec 07:00, DeepSeek, est. 20 min.",
+      "body": "Started 18 Dec 07:00, DeepSeek, est. 20 min.\n\nModel result: DeepSeek, worked, ~15 min (est. 20). List.notNilOfMem, List.notNilIffExists, List.anyOfExists, List.anyIffExists in List/Membership.sw; statements checked by the orchestrator; prelude hash snapshot gained only these. anyOfExists writes its premise as Exists a (x => …), not ∃ (minor).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "46a566ce00"
+      ]
     },
     {
       "id": 7200,
