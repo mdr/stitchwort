@@ -478,7 +478,7 @@ pub(crate) struct Settled {
     /// mention any below that.
     pub(crate) metas: usize,
     /// Set when the attempt that noted it was undone and dropped the
-    /// metavariables `given` may mention (`undo::Snapshot::restore`): it
+    /// metavariables `given` may mention (`Elaborator::restore_attempt`): it
     /// still counts as a settled call, but can't be printed.
     pub(crate) undone: bool,
     /// `given` printed, set with `note`: to tell whether an error is about it.

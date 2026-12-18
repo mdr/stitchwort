@@ -121,13 +121,7 @@ impl Snapshot {
 
     /// Undoes everything done since the snapshot was taken.
     pub(crate) fn restore(self, cx: &mut Ctx) {
-        // Calls noted as settled inside the attempt may mention the
-        // metavariables dropped next, which printing would read.
-        let before = self.attempt.metas();
-        for entry in cx.e.decl.settled.borrow_mut().iter_mut() {
-            entry.undone |= entry.metas > before;
-        }
-        cx.e.attempt.restore(self.attempt);
+        cx.e.restore_attempt(self.attempt);
         cx.e.drop_local_types_since(self.local_types);
         cx.e.drop_refs_since(self.refs);
         cx.e.drop_goals_since(self.goals);
@@ -139,6 +133,20 @@ impl Snapshot {
         cx.e.restore_probe_pending(self.probe_pending);
         cx.reset(self.mark);
         cx.span = self.span;
+    }
+}
+
+impl crate::Elaborator {
+    /// Undoes the attempt state to `mark`, through every path that restores
+    /// it. Calls noted as settled after the mark may mention the
+    /// metavariables dropped here, which printing would read: they are
+    /// marked undone first.
+    pub(crate) fn restore_attempt(&self, mark: AttemptMark) {
+        let before = mark.metas();
+        for entry in self.decl.settled.borrow_mut().iter_mut() {
+            entry.undone |= entry.metas > before;
+        }
+        self.attempt.restore(mark);
     }
 }
 
@@ -605,6 +613,47 @@ mod tests {
         .unwrap();
         assert!(found.is_none());
         assert!(!solved(&cx, b));
+    }
+
+    /// A call noted as settled inside an attempt undone through the
+    /// elaborator's attempt restore is marked undone when it may mention a
+    /// metavariable the restore drops (SW-7237).
+    #[test]
+    fn a_settled_call_noted_inside_a_direct_restore_is_marked_undone() {
+        let e = crate::Elaborator::test_elaborator();
+        let cx = Ctx::new(&e, span());
+        let kept = crate::state::Settled {
+            span: span(),
+            param: "t".into(),
+            given: ty(0),
+            metas: cx.e.attempt.store.mark().metas,
+            undone: false,
+            given_shown: None,
+            note: None,
+        };
+        cx.e.decl.settled.borrow_mut().push(kept);
+        let mark = cx.e.attempt.mark();
+        let (_, value) = meta(&cx, &[]);
+        let undone = crate::state::Settled {
+            span: span(),
+            param: "t".into(),
+            given: value,
+            metas: cx.e.attempt.store.mark().metas,
+            undone: false,
+            given_shown: None,
+            note: None,
+        };
+        cx.e.decl.settled.borrow_mut().push(undone);
+        cx.e.restore_attempt(mark);
+        let settled = cx.e.decl.settled.borrow();
+        assert!(
+            !settled[0].undone,
+            "a call noted before the mark stays printable"
+        );
+        assert!(
+            settled[1].undone,
+            "a call whose type argument was dropped can't be printed"
+        );
     }
 
     /// G2: a metavariable frozen inside an attempt is thawed when the

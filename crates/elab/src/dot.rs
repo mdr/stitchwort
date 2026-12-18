@@ -2054,7 +2054,7 @@ fn takes_receiver(cx: &Ctx, f: DefId, depth: usize, receiver: &Value) -> Result<
         let param = eval(&g, &env, &all[depth].ty)?;
         Ok(crate::unify::unify(&cx.u(), cx.level(), &param, receiver)?)
     })();
-    cx.e.attempt.restore(mark);
+    cx.e.restore_attempt(mark);
     match result {
         Ok(fits) => Ok(fits),
         Err(e) if crate::undo::fatal(&e) => Err(e),

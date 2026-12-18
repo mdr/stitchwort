@@ -1670,7 +1670,7 @@ pub(super) fn check_searches_last(
             let mark = cx.e.attempt.mark();
             let clashes = crate::unify::unify_what_agrees(&cx.u(), cx.level(), ty, expected);
             if clashes.as_ref().map_or(true, |c| c.types) {
-                cx.e.attempt.restore(mark);
+                cx.e.restore_attempt(mark);
             }
             clashes?;
         }

@@ -2228,7 +2228,7 @@ fn reads_as(cx: &Ctx, prop: &Value, expected: &Value) -> Result<bool> {
     }
     let mark = cx.e.attempt.mark();
     let unified = cx.unify(prop, expected);
-    cx.e.attempt.restore(mark);
+    cx.e.restore_attempt(mark);
     // A failure here only means no note: the mismatch is reported as is.
     Ok(matches!(unified, Ok(true)))
 }
