@@ -6681,7 +6681,7 @@
     {
       "id": 1975,
       "title": "[DeepSeek] Error kinds stage 4: the five sites that decide by message text (undo.rs:130, module.rs:214-218, :466, ...) read the kind; named constants for the public-code checks",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6691,10 +6691,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/proposals/error-kinds.md. After SW-1972, beside SW-1973. 40 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 4 Size S. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:51, DeepSeek, est. 30 min.",
+      "body": "From docs/proposals/error-kinds.md. After SW-1972, beside SW-1973. 40 min.\n\nD2770-D2773: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1972.\n\nTriage (D3799, 2026-11-29): Stage 4 Size S. Evidence: Waits on SW-1972\n\nStarted 18 Dec 03:51, DeepSeek, est. 30 min.\n\nModel result: DeepSeek, worked, ~25 min (est. 30). Message-text decisions now read recorded data: Detail::unknown_name (Diagnostic::bare_unknown_name), missing_words, literal_default_note flags; named constants for the report filters (module.rs, driver, project, lsp). Orchestrator's call: lost_to_a_failed_wildcard now skips unknown-name errors that aren't 'unknown name `x`' (e.g. 'no implicit parameter named'), which were hidden before.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "0b33f2deae"
+      ]
     },
     {
       "id": 1976,
@@ -64110,7 +64112,8 @@
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": [
-        "4fe7676705"
+        "4fe7676705",
+        "ffc436e89f"
       ]
     }
   ]
