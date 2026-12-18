@@ -64177,7 +64177,7 @@
     {
       "id": 7194,
       "title": "[Sonnet] Loader soft edges: dot calls on list literals ([x, ..acc].all), a ++ b, pattern-bound variables of library constructors, library call results and sections (.drop 1) have unknown receivers, so the pre-pass links every same-named method (Text.take etc., core so always reachable). Give the pre-pass those receiver kinds (or require a core target's namespace be mentioned); then restore List/Zip.sw's 17 calls SW-7192 wrote as List.f xs … to dot form, and add a test that Float's closure (ns_graph --std) has no Text.sw/Membership.sw. Import steps must not rise (SW-7192, SW-7193 findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64185,7 +64185,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "",
+      "body": "Started 18 Dec 05:26, Sonnet, est. 45 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
