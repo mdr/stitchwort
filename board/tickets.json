@@ -64799,7 +64799,7 @@
     {
       "id": 7225,
       "title": "Count the held-lambda fallback and its kin (fallback_holding_lambdas, propagate_failed, after_arguments_failed, propagate's by_variables retry) as sites in retries.rs, split by where the held error was (whole call, first lemma, inside a lambda), then an Overmind corpus sweep: does the ordinary retry ever rescue a call whose held check failed inside a lambda? (retry-cost.md §5, evidence for its Q1); also a test that holding never rejects what the ordinary order accepts",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -64807,7 +64807,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 16:02, Sonnet, est. 40 min (counting sites + test; the corpus sweep goes to Overmind).",
+      "body": "Started 18 Dec 16:02, Sonnet, est. 40 min (counting sites + test; the corpus sweep goes to Overmind).\n\nSites added in retries.rs: held_whole/held_first/held_lambda, propagate_failed, after_arguments, by_variables; tests held_lambdas:: (driver, elaboration). No program found where the held order fails and the ordinary one succeeds (probes in AoC day 6 proofs, reads-* examples: held never fires on a checking chain). Corpus sweep for Overmind: STITCHWORT_RETRY_METRICS=1 stitchwort check --no-cache in aoc/, games/rogue, tools/fmt; read 'retries total' held_lambda rescues.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
