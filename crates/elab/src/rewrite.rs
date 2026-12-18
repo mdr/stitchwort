@@ -59,7 +59,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, apply, eval, force};
 use stitchwort_core::{DataId, DefId, Icit, Term, Value};
 use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteRule};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::calc::lemma;
 use crate::check::{
@@ -1206,18 +1206,16 @@ fn unproved_premise(
         Some(name) if !matches!(name.as_ref(), "_" | "") => format!("`{name}: {shown_ty}`"),
         _ => format!("`{shown_ty}`"),
     };
-    let mut error = Diagnostic::error(
-        "E-REWRITE-PREMISE",
-        format!("`rewrite` can't prove the rule's premise {what}"),
-    )
-    .with_label(
-        rule.proof.span(),
-        format!("this rule matched, but nothing proves its premise {what}"),
-    )
-    .with_note(
-        "a premise left as `_`, or left off the end, is proved by a hypothesis in scope of \
+    let mut error =
+        Diagnostic::rewrite_premise(format!("`rewrite` can't prove the rule's premise {what}"))
+            .with_label(
+                rule.proof.span(),
+                format!("this rule matched, but nothing proves its premise {what}"),
+            )
+            .with_note(
+                "a premise left as `_`, or left off the end, is proved by a hypothesis in scope of \
          exactly its type, or else by `arithmetic`; neither did",
-    );
+            );
     let level = cx.level();
     let facts: Vec<String> = (level - recent..level)
         .filter(|&l| is_proof_type(cx, &cx.types[l]).unwrap_or(false))
@@ -1487,7 +1485,7 @@ fn rewrite_once(
                     Err(e)
                         if matches!(first, as_written::First::RanOut)
                             && (crate::undo::recoverable(cx, &e)
-                                || (e.code == "E-REWRITE-BUDGET"
+                                || (e.kind == Kind::RewriteBudget
                                     && crate::queue::search_pending_in(cx, goal)?.is_none())) =>
                     {
                         before.restore(cx);
@@ -4467,13 +4465,10 @@ fn budget_error(
 ) -> Diagnostic {
     let side = if rule.reverse { "right" } else { "left" };
     let long = shortened(cx, candidate) || folded(cx, lhs).is_some_and(|term| shortened(cx, &term));
-    let mut error = Diagnostic::error(
-        "E-REWRITE-BUDGET",
-        format!(
-            "`rewrite` couldn't decide whether a part of {} is the rule's {side} side",
-            place.the()
-        ),
-    )
+    let mut error = Diagnostic::rewrite_budget(format!(
+        "`rewrite` couldn't decide whether a part of {} is the rule's {side} side",
+        place.the()
+    ))
     .with_label(
         rule.span,
         "comparing them by computing ran out of budget, so the rewrite can't tell which \

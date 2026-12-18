@@ -33,7 +33,7 @@ use crate::kernel;
 use stitchwort_core::value::{ELIDED, Head, conv, force, quote_at_most, unfold_folded};
 use stitchwort_core::{DataId, DefId, Icit, Name, Term, Value, pretty};
 use stitchwort_syntax::ast::{self, Decl};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::auto::Obligation;
 use crate::check::{Ctx, Result, implicit_arg};
@@ -1754,6 +1754,7 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
                 ),
                 format!("this needs `{}`", cx.show(&goal)),
             )
+            .with_kind(Kind::NoInstance)
             .with_note(reason));
     }
     let (def, params) = (info.def, info.params.clone());
@@ -2039,11 +2040,13 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
         Value::Data(_, args) => args[0].clone(),
         _ => unreachable!(),
     };
-    let mut d = cx.error(
-        "E-INSTANCE-NONE",
-        format!("no `{iface_name}` instance for `{}`", cx.show(&arg)),
-        format!("this needs `{}`", cx.show(goal)),
-    );
+    let mut d = cx
+        .error(
+            "E-INSTANCE-NONE",
+            format!("no `{iface_name}` instance for `{}`", cx.show(&arg)),
+            format!("this needs `{}`", cx.show(goal)),
+        )
+        .with_kind(Kind::NoInstance);
     // For equality: why `==` wasn't derived, or why it can't be.
     if Some(interface) == dec_eq(e) {
         match force(&g, arg.clone()).unwrap_or(arg.clone()) {
@@ -2600,11 +2603,13 @@ pub(crate) fn decide_eq(cx: &mut Ctx, ty: &Value, x: &Value, y: &Value) -> Resul
 /// (SW-345).
 pub(crate) fn decide_eq_of(cx: &mut Ctx, ty: &Value, xt: Term, yt: Term) -> Result<Term> {
     let Some(dec) = dec_eq(cx.e) else {
-        return Err(cx.error(
-            "E-AUTO-NONE",
-            "no way to decide an equation here",
-            "the library's `DecEq` isn't available yet",
-        ));
+        return Err(cx
+            .error(
+                "E-AUTO-NONE",
+                "no way to decide an equation here",
+                "the library's `DecEq` isn't available yet",
+            )
+            .with_kind(Kind::NoInstance));
     };
     let goal = Value::Data(dec, vec![ty.clone()].into());
     let meta = implicit_arg(cx, Icit::Auto, &goal);

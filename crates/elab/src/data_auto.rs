@@ -104,10 +104,10 @@ pub(crate) fn data_app(cx: &mut Ctx, d: DataId, args: &[Arg]) -> Result<(Term, V
     if let Some(Arg::NamedExplicit(name, _)) =
         args.iter().find(|a| matches!(a, Arg::NamedExplicit(..)))
     {
-        return Err(Diagnostic::error(
-            "E-UNKNOWN-NAME",
-            format!("`{}`'s parameters are given by position", data.name()),
-        )
+        return Err(Diagnostic::unknown_name(format!(
+            "`{}`'s parameters are given by position",
+            data.name()
+        ))
         .with_label(name.span, "a type's parameters can't be given by name"));
     }
     let all = data.params().len() + data.indices().len();
@@ -310,7 +310,7 @@ fn misplaced_named(cx: &Ctx, d: DataId, name: &stitchwort_syntax::ast::Name) -> 
             name.text
         )
     };
-    Diagnostic::error("E-UNKNOWN-NAME", message).with_label(name.span, "here")
+    Diagnostic::unknown_name(message).with_label(name.span, "here")
 }
 
 /// A note for a type mismatch between two applications of the same data

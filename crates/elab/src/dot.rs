@@ -20,7 +20,7 @@ use stitchwort_core::{DataId, DefId, Ev, Icit, Term, Value};
 use stitchwort_syntax::ast::{
     Bracket, Expr, Name as AstName, NodeId, NodeKey, SECTION, generator_method,
 };
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert, note_origin};
 use crate::named::Slot;
@@ -1157,12 +1157,9 @@ fn no_update_lemma(cx: &Ctx, recv: &Expr, field: &AstName, owner: &str) -> Diagn
         Expr::Var(n) => n.span.to(field.span),
         _ => field.span,
     };
-    Diagnostic::error(
-        "E-UNKNOWN-NAME",
-        format!("unknown name `{shown_owner}.update…`"),
-    )
-    .with_label(span, "no such update lemma")
-    .with_note(note)
+    Diagnostic::unknown_name(format!("unknown name `{shown_owner}.update…`"))
+        .with_label(span, "no such update lemma")
+        .with_note(note)
 }
 
 /// What looking `.f` up in the type-head view found.
@@ -1410,6 +1407,7 @@ fn find_in_view(
                         ),
                         "its type isn't known yet here",
                     )
+                    .with_kind(Kind::CannotInfer)
                     .with_note(format!(
                         "`.{}` is looked up in the namespace of the value's type, so that type \
                          must be known where it's used: annotate it, as in \
@@ -1733,6 +1731,7 @@ fn section_unknown(cx: &Ctx, field: &AstName) -> Diagnostic {
         format!("can't tell what `.{}` is applied to", field.text),
         "the type of the value this section takes isn't known here",
     )
+    .with_kind(Kind::CannotInfer)
     .with_note(format!(
         "`.{f} …` is `x => x.{f} …`, and `{f}` is looked up in the namespace of `x`'s \
          type, so that type must be known: pipe a value into it (`xs |> .{f} …`), pass it \

@@ -2535,11 +2535,8 @@ impl Elaborator {
     /// import.)
     pub(crate) fn no_member(&self, name: &ast::Name, key: &str, member: &str) -> Diagnostic {
         let shown = self.written(key);
-        let mut d = Diagnostic::error(
-            "E-UNKNOWN-NAME",
-            format!("no function `{member}` in `{shown}`"),
-        )
-        .with_label(name.span, format!("`{shown}` has no `{member}`"));
+        let mut d = Diagnostic::unknown_name(format!("no function `{member}` in `{shown}`"))
+            .with_label(name.span, format!("`{shown}` has no `{member}`"));
         let prefix = format!("{key}.");
         let mut near: Vec<(usize, &str)> = self
             .scope
@@ -2820,7 +2817,8 @@ impl Elaborator {
                 "E-UNKNOWN-NAME",
                 name.span,
                 format!("`{}` has no `{}`", display(key), rest.join(".")),
-            )),
+            )
+            .with_kind(stitchwort_syntax::Kind::UnknownName)),
             // A `new` type's name, in a value or a pattern: its constructor.
             Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
                 let (_, ctor_key) = self
@@ -3149,7 +3147,7 @@ impl Elaborator {
         {
             return d;
         }
-        let mut d = Diagnostic::error("E-UNKNOWN-NAME", format!("unknown name `{}`", name.text))
+        let mut d = Diagnostic::unknown_name(format!("unknown name `{}`", name.text))
             .with_label(name.span, "not in scope");
         if let Some(note) = other_systems_word(&name.text) {
             return d.with_note(note);

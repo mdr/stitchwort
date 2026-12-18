@@ -9,7 +9,7 @@ use crate::term::ProofMark;
 use num_bigint::BigUint;
 use std::rc::Rc;
 
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::budget;
 use crate::collections::HashSet;
@@ -543,11 +543,13 @@ fn infer_leaf(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
             )),
         },
         Term::Meta(_) => Err(malformed(cx, "unsolved metavariable")),
-        Term::Lam(..) | Term::Refl | Term::Case(..) | Term::NumCase(..) => Err(cx.error(
-            "E-CANNOT-INFER",
-            "can't work out the type of this",
-            "add a type annotation: `(…: T)`",
-        )),
+        Term::Lam(..) | Term::Refl | Term::Case(..) | Term::NumCase(..) => Err(cx
+            .error(
+                "E-CANNOT-INFER",
+                "can't work out the type of this",
+                "add a type annotation: `(…: T)`",
+            )
+            .with_kind(Kind::CannotInfer)),
         Term::Loc(..)
         | Term::App(..)
         | Term::Data(..)
@@ -705,7 +707,7 @@ fn infer_eq_typed(cx: &mut Ctx, ty: &Term, a: &Term, b: &Term) -> Result<(Term, 
 fn infer_eq(cx: &mut Ctx, a: &Term, b: &Term) -> Result<(Term, Value)> {
     let (a, b, ty) = match infer(cx, a) {
         Ok((a, ty)) => (a, check(cx, b, &ty)?, ty),
-        Err(e) if e.code == "E-CANNOT-INFER" => {
+        Err(e) if e.kind == Kind::CannotInfer => {
             let (b, ty) = infer(cx, b)?;
             (check(cx, a, &ty)?, b, ty)
         }
@@ -748,11 +750,13 @@ fn infer_ctor(cx: &mut Ctx, term: &Term) -> Result<(Term, Value)> {
                 .collect::<budget::Result<Vec<Value>>>()?;
             Ok((Term::ctor(*d, *c, out), Value::Data(*d, indices.into())))
         }
-        _ => Err(cx.error(
-            "E-CANNOT-INFER",
-            "can't work out the type of this",
-            "add a type annotation: `(…: T)`",
-        )),
+        _ => Err(cx
+            .error(
+                "E-CANNOT-INFER",
+                "can't work out the type of this",
+                "add a type annotation: `(…: T)`",
+            )
+            .with_kind(Kind::CannotInfer)),
     }
 }
 
@@ -1809,6 +1813,7 @@ fn motive_error(cx: &Ctx) -> Diagnostic {
         "the first argument of `J` must be a function of two arguments",
         "write it as `y p => …`",
     )
+    .with_kind(Kind::CannotInfer)
 }
 
 /// `Case(x, D, branches) ⇐ G`, where `x : D ps is` (docs/core.md "Case

@@ -19,7 +19,7 @@ use stitchwort_syntax::ast::{
     Alt, BinOp, Bracket, Expr, MatchKind, Mode, Name as AstName, NegForm, NodeId, Pattern, SECTION,
     Scrutinee,
 };
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::unify::unify;
 use crate::{Elaborator, Global, effects, records, scope};
@@ -4205,7 +4205,7 @@ pub(crate) fn pure_first(
         // part too, so it can only fail the same way. It isn't tried: doing
         // so at every level of nested calls re-elaborated everything below
         // each one (SW-439), and the error names the call that performs.
-        Err(e) if e.code == "E-ABILITY" => {
+        Err(e) if e.kind == Kind::Ability => {
             snapshot.restore(cx);
             Err(e)
         }
@@ -4249,7 +4249,7 @@ impl PureFirst {
     /// can't perform, which is what the plain way's mismatch came from.
     fn error(plain_error: Option<Diagnostic>, run_error: Diagnostic) -> Diagnostic {
         match plain_error {
-            Some(plain) if run_error.code != "E-ABILITY" => plain,
+            Some(plain) if run_error.kind != Kind::Ability => plain,
             _ => run_error,
         }
     }
@@ -5012,11 +5012,13 @@ fn infer_unusual_name_app(
         return Some(crate::quot::elaborate(cx, form, args, None));
     }
     match name.text.as_str() {
-        "byComputing" => Some(Err(cx.error(
-            "E-CANNOT-INFER",
-            "can't work out what `byComputing` proves here",
-            "add a type annotation: `(byComputing: a = b)`",
-        ))),
+        "byComputing" => Some(Err(cx
+            .error(
+                "E-CANNOT-INFER",
+                "can't work out what `byComputing` proves here",
+                "add a type annotation: `(byComputing: a = b)`",
+            )
+            .with_kind(Kind::CannotInfer))),
         "J" => {
             let [
                 Arg::Explicit(motive),
@@ -5062,11 +5064,13 @@ fn infer_other_global_app(
         Global::Unchecked(item) => Err(cx.e.unchecked(name, *item)),
         Global::Failed => Err(cx.e.failed_global(name)),
         Global::Pending(file, _) => Err(cx.e.unloaded(name, *file)),
-        Global::Ability(_) => Err(cx.error(
-            "E-ABILITY",
-            format!("`{}` is an ability, not a type or a value", name.text),
-            "abilities go in a function type's row: `-> {State s} …`",
-        )),
+        Global::Ability(_) => Err(cx
+            .error(
+                "E-ABILITY",
+                format!("`{}` is an ability, not a type or a value", name.text),
+                "abilities go in a function type's row: `-> {State s} …`",
+            )
+            .with_kind(Kind::Ability)),
         Global::Op(a, i) if args.is_empty() => {
             let (term, ty) = effects::op_value(cx, *a, *i)?;
             let ty_term = cx.quote_folded(&ty)?;
@@ -5083,6 +5087,7 @@ fn infer_other_global_app(
                     ),
                     "this function's type has no abilities",
                 )
+                .with_kind(Kind::Ability)
                 .with_note(format!(
                     "add `{ability}` to the function's type: `-> {{{ability} …}} …`"
                 )))
@@ -6074,7 +6079,7 @@ fn lambda_arg<'a>(
         let snapshot = waits.then(|| crate::undo::Snapshot::take(cx));
         let value = match (check_arg(cx, &term, value, &dom), snapshot) {
             (Ok(value), _) => value,
-            (Err(e), Some(snapshot)) if e.code == "E-CANNOT-INFER" && !crate::undo::fatal(&e) => {
+            (Err(e), Some(snapshot)) if e.kind == Kind::CannotInfer && !crate::undo::fatal(&e) => {
                 snapshot.restore(cx);
                 let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
                 held.deferred()
@@ -6817,10 +6822,10 @@ fn finish_application(
             // type) is kept only when both are can't-infers: then the
             // first names the unknown.
             Err(e) if !crate::undo::fatal(&e) => {
-                if e.code != "E-CANNOT-INFER"
+                if e.kind != Kind::CannotInfer
                     || first_error
                         .as_ref()
-                        .is_none_or(|f| f.code != "E-CANNOT-INFER")
+                        .is_none_or(|f| f.kind != Kind::CannotInfer)
                 {
                     *first_error = None;
                 }
@@ -8361,10 +8366,10 @@ fn insert_until(
                 ty = cod.apply(&cx.g(), value)?;
             }
             _ => {
-                return Err(Diagnostic::error(
-                    "E-UNKNOWN-NAME",
-                    format!("no implicit parameter named `{}` here", name.text),
-                )
+                return Err(Diagnostic::unknown_name(format!(
+                    "no implicit parameter named `{}` here",
+                    name.text
+                ))
                 .with_label(name.span, "not an implicit parameter of this function"));
             }
         }
@@ -12530,7 +12535,7 @@ pub(crate) fn decide_or_wait(
     };
     // Reported only if it is what nothing unblocks, which it never is while
     // the check its placeholder stands for waits (§5.9).
-    let error = Diagnostic::error("E-CANNOT-INFER", "can't decide this proposition yet")
+    let error = Diagnostic::cannot_infer("can't decide this proposition yet")
         .with_label(span, "it holds a value whose type isn't known here");
     let decide = Decide {
         span,
@@ -12657,7 +12662,7 @@ pub(crate) fn decision_or_wait(
     };
     let decidable = builtin_data(cx, Builtin::Decidable)?;
     let ty = Value::Data(decidable, vec![cx.eval(prop)?].into());
-    let error = Diagnostic::error("E-CANNOT-INFER", "can't decide this proposition yet")
+    let error = Diagnostic::cannot_infer("can't decide this proposition yet")
         .with_label(span, "it holds a value whose type isn't known here");
     let check = DecideTerm {
         term: prop.clone(),
@@ -14316,11 +14321,8 @@ pub fn builtin_def(cx: &Ctx, b: Builtin) -> Result<stitchwort_core::DefId> {
 /// Only while the prelude loads, before `b`'s declaration is admitted: user
 /// code isn't elaborated until every built-in is bound.
 fn missing_builtin(cx: &Ctx, b: Builtin) -> Diagnostic {
-    cx.error(
-        "E-UNKNOWN-NAME",
-        format!("this needs the prelude's `{}`", b.name()),
-        "here",
-    )
+    Diagnostic::unknown_name(format!("this needs the prelude's `{}`", b.name()))
+        .with_label(cx.span, "here")
 }
 
 /// A qualified name that's really field access: its first component is a
@@ -14514,11 +14516,13 @@ fn ctor_app(
             }
             _ => {
                 cx.reset(mark);
-                return Err(cx.error(
-                    "E-CANNOT-INFER",
-                    format!("`{}` is missing {} argument(s)", ctor.name, missing.len()),
-                    "add the missing arguments, or a type annotation",
-                ));
+                return Err(cx
+                    .error(
+                        "E-CANNOT-INFER",
+                        format!("`{}` is missing {} argument(s)", ctor.name, missing.len()),
+                        "add the missing arguments, or a type annotation",
+                    )
+                    .with_kind(Kind::CannotInfer));
             }
         }
     }
@@ -14753,6 +14757,7 @@ fn infer_tuple(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
                 "can't tell which statement this tuple proves",
                 "a value and then a proof: a proof of an `∃`, but of which one?",
             )
+            .with_kind(Kind::CannotInfer)
             .with_note(
                 "a witness and a proof fit many `∃` statements: give the type, as in \
                  `(…: ∃ (x: T) => …)`, or use the tuple where the goal is known",
@@ -15118,20 +15123,15 @@ fn infer_j(cx: &mut Ctx, motive: &Expr, base: &Expr, proof: &Expr) -> Result<(Te
 }
 
 fn motive_error(cx: &Ctx) -> Diagnostic {
-    cx.error(
-        "E-CANNOT-INFER",
-        "the first argument of `J` must be a function of two arguments",
-        "write it as `y p => …`",
-    )
+    Diagnostic::cannot_infer("the first argument of `J` must be a function of two arguments")
+        .with_label(cx.span, "write it as `y p => …`")
 }
 
 /// `Nat`, which numbers need.
 pub(crate) fn nat(cx: &Ctx) -> Result<DataId> {
-    cx.e.kernel
-        .env
-        .builtins()
-        .nat
-        .ok_or_else(|| cx.error("E-UNKNOWN-NAME", "numbers need the prelude's `Nat`", "here"))
+    cx.e.kernel.env.builtins().nat.ok_or_else(|| {
+        Diagnostic::unknown_name("numbers need the prelude's `Nat`").with_label(cx.span, "here")
+    })
 }
 
 /// Arguments as written, for [`apply_args`].

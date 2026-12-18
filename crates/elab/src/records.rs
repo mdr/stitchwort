@@ -29,7 +29,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Expr, Pattern};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::abstract_types::Use;
 use crate::check::{Ctx, check, infer, insert};
@@ -269,6 +269,7 @@ impl Elaborator {
                     span,
                     "can't tell which record type this pattern matches",
                 )
+                .with_kind(Kind::CannotInfer)
                 .with_note(
                     "a record pattern needs the type of what it matches to be known: a \
                      parameter's type from the signature, or a field's from the constructor \
@@ -609,7 +610,7 @@ fn braces(
     match cx.e.ctor_named(&written.text, written.span) {
         Ok((d, c)) if cx.g().data(d).ctors()[c].braced => Ok(Braces::Fields(d, c)),
         Ok(_) => Ok(Braces::Argument(braces_record(written, base, fields, span))),
-        Err(e) if e.code == "E-NOT-A-CONSTRUCTOR" => {
+        Err(e) if e.kind == Kind::NotAConstructor => {
             not_a_ctor(cx, written, e)?;
             Ok(Braces::Argument(braces_record(written, base, fields, span)))
         }
@@ -1073,6 +1074,7 @@ fn record_type(cx: &Ctx, ty: &Value, what: &str) -> Result<(DataId, Vec<Value>)>
                 format!("can't tell which record type {what} is"),
                 "its type isn't known here",
             )
+            .with_kind(Kind::CannotInfer)
             .with_note("add a type annotation, as in `(p: Person)`")),
         other => Err(cx.error(
             "E-NOT-A-RECORD",
@@ -1277,11 +1279,13 @@ impl crate::queue::Check for Literal {
 /// field-name rule gives.
 fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -> Result<Term> {
     let candidates = with_field_names(cx, fields);
-    let mut error = cx.error(
-        "E-CANNOT-INFER",
-        "can't tell which record type this literal is",
-        "nothing here says what type it should have",
-    );
+    let mut error = cx
+        .error(
+            "E-CANNOT-INFER",
+            "can't tell which record type this literal is",
+            "nothing here says what type it should have",
+        )
+        .with_kind(Kind::CannotInfer);
     if candidates.len() <= 1 {
         error = error.with_note("add a type annotation, as in `({ x = 0, y = 0 }: Point)`");
     }

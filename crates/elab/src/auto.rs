@@ -60,7 +60,7 @@ use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force, is_folded, unfold_folded};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Name, Term, Value};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
 use crate::interfaces::{self, Attempt};
@@ -1965,6 +1965,7 @@ fn decide_unglued(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Term> {
             format!("no way to decide `{shown}`"),
             "the compiler needs a proof of this",
         )
+        .with_kind(Kind::NoInstance)
         .with_generic_note("supply a proof by name, or write a decision procedure: an `instance` returning `Decidable …`");
     if mentions_match(cx, prop) {
         error = error.with_note(

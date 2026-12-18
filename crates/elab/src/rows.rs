@@ -561,6 +561,7 @@ fn settled_too_early(cx: &Ctx, comp: &Value) -> stitchwort_syntax::Diagnostic {
         ),
         "this call's row was settled as the empty row (pure) before the callback's type was known",
     )
+    .with_kind(stitchwort_syntax::Kind::Ability)
     .with_note(
         "a callback that performs abilities makes the call perform them too (D1124), which \
          isn't allowed where a pure value is expected; handle the abilities, or make the \

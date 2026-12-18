@@ -22,8 +22,8 @@ use std::rc::Rc;
 
 use stitchwort_core::value::{Head, force};
 use stitchwort_core::{DataId, Icit, Term, Value};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::Name as AstName;
+use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::check::{Ctx, Result, implicit_arg};
 use crate::queue::Resumed;
@@ -68,6 +68,7 @@ fn elaborate(cx: &mut Ctx, name: &AstName, iface: DataId, field: usize) -> Resul
                     format!("can't tell which instance `{}` is the cost for", name.text),
                     "nothing here says which type's instance is meant",
                 )
+                .with_kind(Kind::CannotInfer)
                 .with_note(match arrows {
                     0 => format!(
                         "`{method}` takes no arguments, so `{}` has none to tell the type \

@@ -16,7 +16,7 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::ast::{BinOp, Expr};
-use stitchwort_syntax::{Diagnostic, Span};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Ctx;
 use crate::check::{Result, check, infer, insert};
@@ -67,18 +67,21 @@ pub(crate) fn elaborate(
                 format!("can't tell what `{symbol}` joins here"),
                 "nothing here says what type the two sides are",
             )
+            .with_kind(Kind::CannotInfer)
             .with_note("give one side a type: `(a: Set Nat) ∪ b`"));
     }
     let (path, field) = through(op);
     let Some(interface) = crate::interfaces::library_interface(cx.e, path) else {
-        return Err(cx.error(
-            "E-UNKNOWN-NAME",
-            format!(
-                "`{symbol}` needs the library's `{}`",
-                path.trim_start_matches("Std.")
-            ),
-            "here",
-        ));
+        return Err(cx
+            .error(
+                "E-UNKNOWN-NAME",
+                format!(
+                    "`{symbol}` needs the library's `{}`",
+                    path.trim_start_matches("Std.")
+                ),
+                "here",
+            )
+            .with_kind(Kind::UnknownName));
     };
     let term = crate::interfaces::method_call(cx, interface, field, &ty, vec![a, b], Some(at))
         .map_err(|e| no_instance_note(cx, op, &ty, e))?;

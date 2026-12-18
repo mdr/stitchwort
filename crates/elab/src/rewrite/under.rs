@@ -657,7 +657,7 @@ fn rewrite_body(
         _ => snapshot.restore(cx),
     }
     match result {
-        Err(e) if e.code == "E-REWRITE-PREMISE" => {
+        Err(e) if e.kind == stitchwort_syntax::Kind::RewritePremise => {
             missing.premise.get_or_insert(e);
             Ok(None)
         }

@@ -337,7 +337,8 @@ impl Elaborator {
                     "E-UNKNOWN-NAME",
                     field.span,
                     format!("`{}` has no implicit field `{}`", ctor.name, field.text),
-                );
+                )
+                .with_kind(stitchwort_syntax::Kind::UnknownName);
                 // `[a := …]` names a type parameter in an expression, but a
                 // pattern matches only what the constructor holds.
                 let data = self.kernel.data(d);

@@ -86,11 +86,10 @@ pub const MAX_UNIVERSE_LEVEL: u32 = 65535;
 /// `E-RESOURCE`, from the parser or the lowering running out of stack at
 /// `at`.
 pub(super) fn nested_too_deeply(at: Span) -> Diagnostic {
-    Diagnostic::error(
-        "E-RESOURCE",
+    Diagnostic::resource(
+        crate::Limit::Nesting,
         "ran out of resources: the program is nested too deeply to parse",
     )
-    .with_kind(crate::Kind::Resource(crate::Limit::Nesting))
     .with_label(at, "nested too deeply here")
     .with_note("this isn't a syntax error: there's a limit on how deeply expressions nest")
 }

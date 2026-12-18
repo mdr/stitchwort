@@ -292,21 +292,17 @@ fn alternatives(
                     return Err(cx.e.unloaded(op, file));
                 }
                 let Some((Global::Op(ability, index), _)) = found else {
-                    return Err(Diagnostic::error(
-                        "E-ABILITY",
-                        format!("`{}` isn't an operation", op.text),
-                    )
-                    .with_label(op.span, "a clause of `match reify` needs an operation"));
+                    return Err(
+                        Diagnostic::ability(format!("`{}` isn't an operation", op.text))
+                            .with_label(op.span, "a clause of `match reify` needs an operation"),
+                    );
                 };
                 let Some(position) = row.labels.iter().position(|l| l.ability == ability) else {
-                    return Err(Diagnostic::error(
-                        "E-ABILITY",
-                        format!(
-                            "`{}` isn't an operation this computation can perform: it is `{}`",
-                            op.text,
-                            cx.show(ty)
-                        ),
-                    )
+                    return Err(Diagnostic::ability(format!(
+                        "`{}` isn't an operation this computation can perform: it is `{}`",
+                        op.text,
+                        cx.show(ty)
+                    ))
                     .with_label(op.span, "not in the computation's row"));
                 };
                 if seen.contains(&(position, index)) {

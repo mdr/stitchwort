@@ -40,7 +40,7 @@ pub use std::time::Instant;
 pub use web_time::Instant;
 
 use stitchwort_syntax::stack::position as stack_position;
-use stitchwort_syntax::{Diagnostic, Kind, Limit};
+use stitchwort_syntax::{Diagnostic, Limit};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResourceError {
@@ -90,8 +90,7 @@ pub enum ResourceError {
 /// The start of [`ResourceError::IllTyped`]'s message.
 const WRONG_TYPE: &str = "internal error: the checker met a value of the wrong type";
 
-/// The start of [`ResourceError::Size`]'s message, which callers that
-/// treat that error specially look for ([`ResourceError::is_size_message`]).
+/// The start of [`ResourceError::Size`]'s message.
 const TOO_LARGE_TO_WRITE_OUT: &str = "a value was too large to write out";
 
 /// `n` with a comma between each group of three digits: `10,000,000,000`.
@@ -108,11 +107,6 @@ pub fn with_commas(n: u64) -> String {
 }
 
 impl ResourceError {
-    /// Whether a diagnostic's message is that of [`ResourceError::Size`].
-    pub fn is_size_message(message: &str) -> bool {
-        message.contains(TOO_LARGE_TO_WRITE_OUT)
-    }
-
     /// The limit this ran out of, or `None` for the two variants that
     /// aren't a resource ([`ResourceError::Unreachable`] and
     /// [`ResourceError::IllTyped`]).
@@ -396,9 +390,7 @@ impl From<ResourceError> for Diagnostic {
         }
         trace_resource_error(&e);
         let limit = e.limit().expect("the other variants returned above");
-        Diagnostic::error("E-RESOURCE", format!("ran out of resources: {e}"))
-            .with_kind(Kind::Resource(limit))
-            .with_note(NO_ANSWER)
+        Diagnostic::resource(limit, format!("ran out of resources: {e}")).with_note(NO_ANSWER)
     }
 }
 
@@ -1605,6 +1597,8 @@ impl Budget {
 
 #[cfg(test)]
 mod tests {
+    use stitchwort_syntax::Kind;
+
     use super::*;
 
     /// Each resource error becomes an `E-RESOURCE` diagnostic of its own
@@ -1640,7 +1634,6 @@ mod tests {
                 message,
                 format!("a value was too large to write out (over {shown} parts)")
             );
-            assert!(ResourceError::is_size_message(&message));
         }
         assert!(!ResourceError::Work.to_string().contains("write out"));
         assert_eq!(Limits::for_stack(1 << 20).size, 2_000_000);

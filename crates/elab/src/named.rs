@@ -458,28 +458,22 @@ fn wrong_bracket(name: &stitchwort_syntax::ast::Name, written_explicit: bool) ->
 fn unknown(cx: &Ctx, sig: &Signature, name: &stitchwort_syntax::ast::Name) -> Diagnostic {
     let _ = cx;
     if sig.unknown() {
-        return Diagnostic::error(
-            "E-UNKNOWN-NAME",
-            "the parameter names of this function aren't known here",
-        )
-        .with_label(name.span, format!("`{}` can't be found by name", name.text))
-        .with_note(
-            "names come from a declared signature or a type annotation; add one, as in \
+        return Diagnostic::unknown_name("the parameter names of this function aren't known here")
+            .with_label(name.span, format!("`{}` can't be found by name", name.text))
+            .with_note(
+                "names come from a declared signature or a type annotation; add one, as in \
              `let g: (low: Nat) -> (high: Nat) -> Nat := …`",
-        );
+            );
     }
     if sig.stuck && sig.params.is_empty() {
-        return Diagnostic::error(
-            "E-UNKNOWN-NAME",
-            "the parameter names of this function aren't known here",
-        )
-        .with_label(name.span, format!("`{}` can't be found by name", name.text))
-        .with_note("its type doesn't compute to a function type here");
+        return Diagnostic::unknown_name("the parameter names of this function aren't known here")
+            .with_label(name.span, format!("`{}` can't be found by name", name.text))
+            .with_note("its type doesn't compute to a function type here");
     }
-    let mut d = Diagnostic::error(
-        "E-UNKNOWN-NAME",
-        format!("this function has no parameter named `{}`", name.text),
-    )
+    let mut d = Diagnostic::unknown_name(format!(
+        "this function has no parameter named `{}`",
+        name.text
+    ))
     .with_label(name.span, "not a parameter of this function");
     let shown: Vec<String> = (sig.params.iter().enumerate())
         .filter(|(_, p)| !p.name.is_empty() && &*p.name != "_" && !p.name.starts_with('%'))
