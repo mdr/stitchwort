@@ -1001,7 +1001,7 @@ impl Session {
         }
         let g = &self.elab.ev();
         let prop = goal.prop;
-        let mut candidates = searchable(&self.elab, options, prop);
+        let (mut candidates, unfolded) = searchable(&self.elab, options, prop);
         // The theorem the goal is in is a candidate too once it is open
         // (it has this `?`), but closing the goal with it is circular.
         if let Some(owner) = snapshot.as_ref().and_then(|s| s.owner()) {
@@ -1404,6 +1404,18 @@ impl Session {
                 r.proof.insert_str(0, &prefix);
             }
         }
+        let unfolded_note = {
+            let names: Vec<&str> = (results.iter())
+                .filter(|s| unfolded.contains(&s.name))
+                .map(|s| s.name.as_str())
+                .collect();
+            (!names.is_empty()).then(|| {
+                format!(
+                    "{} state the goal as a definition that unfolds to what is shown (a `∀` or an arrow), so they apply to the unfolded goal",
+                    names.join(", ")
+                )
+            })
+        };
         let totals = Totals {
             closing: results.iter().filter(|s| s.class != "applicable").count(),
             applicable: results.iter().filter(|s| s.class == "applicable").count(),
@@ -1412,6 +1424,7 @@ impl Session {
         let mut warnings: Vec<String> =
             (crate::search::within_warning(&options.within, candidates.len()).into_iter())
                 .collect();
+        warnings.extend(unfolded_note);
         if !budget.exhausted {
             warnings.push(format!(
                 "the time ran out ({} s) before every candidate was checked: --time for more",
@@ -1623,15 +1636,23 @@ fn searchable(
     elab: &stitchwort_elab::Elaborator,
     options: &AtOptions,
     prop: bool,
-) -> Vec<Candidate> {
+) -> (Vec<Candidate>, Vec<String>) {
     let g = &elab.ev();
     let helpers = crate::search::partial_helpers(g);
-    elab.search_candidates(&|item, path| {
+    let mut candidates = elab.search_candidates(&|item, path| {
         (options.all || !(hidden(path) || helpers.contains(path)))
             && (!prop || item.kind(g) != Kind::Definition)
             && !options.exclude.iter().any(|e| e == path)
             && crate::search::in_namespaces(path, &options.within)
-    })
+    });
+    // A goal is opened with its `∀`s introduced, so a lemma stating a
+    // definition that unfolds to one is searched unfolded (SW-7203).
+    let unfolded = if prop {
+        elab.unfold_conclusions(&mut candidates)
+    } else {
+        Vec::new()
+    };
+    (candidates, unfolded)
 }
 
 /// A second round after a rewrite by a hypothesis (SW-993): the goal it
@@ -1661,7 +1682,7 @@ fn after_rewrite(
     let candidates = match candidates {
         Some(c) => c,
         None => {
-            own = searchable(&checker.session.elab, options, goal.prop);
+            own = searchable(&checker.session.elab, options, goal.prop).0;
             &own
         }
     };
