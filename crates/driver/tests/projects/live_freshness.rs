@@ -94,6 +94,31 @@ fn a_file_is_published_only_the_warnings_it_made() {
     })
 }
 
+/// SW-7221: a search from a file that panics doesn't leave the flag
+/// watched either.
+#[test]
+fn a_panicking_search_stops_watching_the_cancel_flag() {
+    with_stack(STACK, || {
+        let mut session = session();
+        let flag = session.cancel_flag();
+        stitchwort_driver::search_in::panic_hook::arm();
+        let panicked = catch_unwind(AssertUnwindSafe(|| {
+            let _ = session.search_in_text(
+                "a.sw",
+                "def a: Nat := 1\n",
+                "_ = _",
+                &stitchwort_driver::search::Options::default(),
+            );
+        }));
+        assert!(panicked.is_err());
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(
+            !session.elab.kernel.machine.budget.cancel_requested(),
+            "the flag is still watched"
+        );
+    })
+}
+
 /// L7: a check that panics doesn't leave the flag watched.
 #[test]
 fn a_panicking_check_stops_watching_the_cancel_flag() {
