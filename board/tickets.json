@@ -52194,7 +52194,7 @@
     {
       "id": 6505,
       "title": "Computing through List.map costs far more than through hand recursion: SW-6444 turned Omega.toInts, scaleC and divC into xs.map and the Omega proofs every Std Float import loads went from 21.3M to 24.9M steps (+3.6M; SW-6504 measured: hand recursion back gives 21.47M). Keep .map (readable) and make the checker compute it as cheaply (map's unfolding via foldRight? SW-6449's structural foldRight?); then lower import_cost's Float bound. Also measure other L-FOLD conversions in 408ea1147 (Doc, Map/Spec, NonEmptyList, Text/Basics, wordsFrom)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -52202,9 +52202,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 18 Dec 16:01, Opus, est. 45 min; profile first.",
       "created": "2026-12-11",
-      "updated": "2026-12-11",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
