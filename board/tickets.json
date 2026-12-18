@@ -1720,7 +1720,7 @@
     {
       "id": 1239,
       "title": "Search ranks Std.Map.indexByKey _ (n+m) (Nat.add m) n ? among the first candidates for m + n = n + m, and checking it takes about 4 s",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -1730,7 +1730,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1239; ranking changed in SW-4570/4585 (benchmark-driven) but this specific m + n = n + m case was not re-run.\n\nTriage (D3799, 2026-11-29): Ranking changed since (SW-4570/4585); the --at case that listed Std.Map.indexByKey first and took 4 s needs a rerun; likely already fine. Size S. Evidence: probe: 'stitchwort search (m: Nat) + n = n + m' ranks Nat.addComm first, 0.9 s warm (--at path not re-run)\n\nStarted 18 Dec 12:46, Sonnet, est. 30 min; rerun first.",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1239; ranking changed in SW-4570/4585 (benchmark-driven) but this specific m + n = n + m case was not re-run.\n\nTriage (D3799, 2026-11-29): Ranking changed since (SW-4570/4585); the --at case that listed Std.Map.indexByKey first and took 4 s needs a rerun; likely already fine. Size S. Evidence: probe: 'stitchwort search (m: Nat) + n = n + m' ranks Nat.addComm first, 0.9 s warm (--at path not re-run)\n\nStarted 18 Dec 12:46, Sonnet, est. 30 min; rerun first.\n\nModel result: Sonnet, worked (not reproduced, no change), ~2 min (est. 30). --at on m + n = n + m (bare, and with h and a Map in scope): Nat.addComm m n [exact] first after arithmetic/algebra/cases/byDecision; all checks at 0.00 s; indexByKey tried but not shown.",
       "created": "2026-11-04",
       "updated": "2026-12-18",
       "commits": []
