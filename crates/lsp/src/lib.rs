@@ -486,9 +486,18 @@ pub struct Faults {
     /// (`stitchwort/focus`) panics while it asked for this file, this many
     /// times: a panic no workspace can be blamed for.
     pub focus_panic: Mutex<Option<(PathBuf, usize)>>,
+    /// How many of the next search worker threads fail to start, as when
+    /// the system has no threads left.
+    pub worker_spawn_failures: std::sync::atomic::AtomicUsize,
 }
 
 impl Faults {
+    fn worker_spawn_fails_now(&self) -> bool {
+        self.worker_spawn_failures
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+    }
+
     fn search_panics_now(&self) -> bool {
         self.search_panics
             .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
@@ -769,7 +778,9 @@ pub fn serve_from(
     };
     let searches = Arc::new(Searches::default());
     let (to_searches, jobs) = crossbeam_channel::unbounded::<SearchJob>();
-    let workers = (0..options.search_workers.max(1))
+    let worker_count = options.search_workers.max(1);
+    searches.supervisors.store(worker_count, Ordering::SeqCst);
+    let workers = (0..worker_count)
         .map(|n| {
             let jobs = jobs.clone();
             let sender = connection.sender.clone();
@@ -1394,9 +1405,13 @@ struct Searches {
     /// The pop-up saying searches have stopped has been sent: once for the
     /// pool, whichever worker's supervisor finds the budget spent first.
     told_stopped: AtomicBool,
-    /// The budget is spent: a search that is still taken by a live worker
-    /// is answered with null at once.
+    /// Searches are off, because the budget is spent or no worker can be
+    /// started: a request is answered with null at once, and one a worker
+    /// still takes likewise.
     stopped: AtomicBool,
+    /// The search supervisors still running. A supervisor that gives up
+    /// leaves the queue; the last one to go switches searches off.
+    supervisors: std::sync::atomic::AtomicUsize,
 }
 
 /// The open documents' versions and the searches that panicked. One lock
@@ -1475,15 +1490,24 @@ fn keep_search_worker(
         let worker = {
             let (jobs, sender, searches) = (jobs.clone(), sender.clone(), searches.clone());
             let (options, source) = (options.clone(), source.clone());
-            std::thread::Builder::new()
-                .name(format!("stitchwort-search-{n}"))
-                .stack_size(options.stack)
-                .spawn(move || search_worker(jobs, sender, searches, options, source))
+            if options.faults.worker_spawn_fails_now() {
+                Err(std::io::Error::other("injected spawn failure"))
+            } else {
+                std::thread::Builder::new()
+                    .name(format!("stitchwort-search-{n}"))
+                    .stack_size(options.stack)
+                    .spawn(move || search_worker(jobs, sender, searches, options, source))
+            }
         };
         let worker = match worker {
             Ok(worker) => worker,
             Err(e) => {
                 eprintln!("stitchwort lsp: could not start a search worker: {e}");
+                // This supervisor leaves the queue to the others; the last
+                // one switches searches off and answers what is queued.
+                if searches.supervisors.fetch_sub(1, Ordering::SeqCst) == 1 {
+                    stop_searches(&jobs, &sender, &searches, &notices);
+                }
                 return;
             }
         };
@@ -1493,27 +1517,39 @@ fn keep_search_worker(
             Err(_) => notices.recovered(&format!("search worker {n} died; restarting it")),
         }
         if !lock(&searches.budget).spend() {
-            searches.stopped.store(true, Ordering::SeqCst);
-            if !searches.told_stopped.swap(true, Ordering::SeqCst) {
-                notices.recovery(
-                    lsp_types::MessageType::ERROR,
-                    "Stitchwort stopped running proof searches after repeated internal errors. \
-                     Restart the server to get them back.",
-                );
-            }
-            // Answered at once, rather than left waiting for a worker.
-            for job in jobs {
-                searched(
-                    &job.id,
-                    &job.pending,
-                    job.version,
-                    serde_json::Value::Null,
-                    &sender,
-                    &searches,
-                );
-            }
+            stop_searches(&jobs, &sender, &searches, &notices);
             return;
         }
+    }
+}
+
+/// Switches proof searches off for the whole pool, tells the user once,
+/// and answers with null every search queued, until the server ends. New
+/// requests don't queue ([`Searches::stopped`]); a request that raced the
+/// flag is answered here.
+fn stop_searches(
+    jobs: &Receiver<SearchJob>,
+    sender: &Sender<Message>,
+    searches: &Searches,
+    notices: &Notices,
+) {
+    searches.stopped.store(true, Ordering::SeqCst);
+    if !searches.told_stopped.swap(true, Ordering::SeqCst) {
+        notices.recovery(
+            lsp_types::MessageType::ERROR,
+            "Stitchwort stopped running proof searches after repeated internal errors. \
+             Restart the server to get them back.",
+        );
+    }
+    for job in jobs {
+        searched(
+            &job.id,
+            &job.pending,
+            job.version,
+            serde_json::Value::Null,
+            sender,
+            searches,
+        );
     }
 }
 
@@ -2609,6 +2645,10 @@ impl Main {
             self.answer_null(id);
             return;
         };
+        if self.searches.stopped.load(Ordering::SeqCst) {
+            self.answer_null(id);
+            return;
+        }
         // The proof search is the slow one (seconds, more the first time in
         // a browser): the client shows it as progress while it runs.
         let progress = (kind == "searchProof" && self.work_done_progress).then(|| {

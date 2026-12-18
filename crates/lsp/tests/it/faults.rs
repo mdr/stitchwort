@@ -824,6 +824,52 @@ fn two_search_workers_share_one_budget() {
     s.stop();
 }
 
+/// SW-2115: a supervisor that gave up (its worker thread can't start)
+/// leaves the others to answer; a search still gets a real answer.
+#[test]
+fn a_stopped_search_supervisor_leaves_the_queue_to_the_others() {
+    let mut options = searching_options();
+    options.search_workers = 2;
+    options
+        .faults
+        .worker_spawn_failures
+        .store(1, Ordering::SeqCst);
+    let mut s = Server::start(options);
+    let answer = search_after_edit(&mut s, 2);
+    let proofs = answer["result"]["proofs"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{answer}"));
+    assert!(!proofs.is_empty(), "{answer}");
+    s.stop();
+}
+
+/// SW-2115: with every supervisor stopped, searches are off: the pop-up
+/// is sent once and a search is answered with null at once, not queued
+/// for a worker that doesn't exist.
+#[test]
+fn with_every_search_supervisor_stopped_a_search_is_answered_with_null() {
+    let mut options = Options::new(STACK);
+    options.search_workers = 2;
+    options
+        .faults
+        .worker_spawn_failures
+        .store(2, Ordering::SeqCst);
+    let mut s = Server::start(options);
+    wait_for_searches_stopped(&s);
+    for version in 2..=3 {
+        let answer = search_after_edit(&mut s, version);
+        assert!(
+            answer.get("error").is_none() && answer["result"].is_null(),
+            "{answer}"
+        );
+    }
+    let told = (s.pop_ups().iter())
+        .filter(|p| p.contains("stopped running proof searches"))
+        .count();
+    assert_eq!(told, 1, "{:?}", s.pop_ups());
+    s.stop();
+}
+
 /// Panics until `uri`'s workspace, whose key is `key`, is retired.
 fn retire(s: &Server, uri: &str, text: &str, key: &str) {
     s.open(uri, text);
