@@ -55,36 +55,39 @@ const TOLERANCE_PERCENT: u64 = 10;
 // at once rather than one at a time, so every evaluation takes fewer steps (List -19%, Nat -25%,
 // Int -24%, Text -24%, Map -31%, Float -31%). Float's 30.76M had included 3.8M for SW-6444's
 // `xs.map` in Omega.toInts/scaleC/divC (SW-6504); that cost is now 1.1M.
+// All re-recorded 18 Dec 2026 (SW-7230): the row eliminators at the pure row (`bindDv Total Empty c k`
+// and the like) go straight to their reduct without their case trees (List -0.4%, Nat -1.2%,
+// Int -1.1%, Text -1.1%, Map -2.9%, Float -2.9%); Float's cost over hand recursion is now 0.49M.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1495795,
+        1489747,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        8580804,
+        8476468,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        8540831,
+        8447753,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        7031889,
+        6952673,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        46418279,
+        45080457,
     ),
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        21116778,
+        20506194,
     ),
 ];
 

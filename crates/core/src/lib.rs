@@ -39,6 +39,7 @@ pub mod proof_counts;
 #[cfg(any(test, feature = "reference"))]
 pub mod reference;
 pub mod registry;
+pub mod row_shortcut;
 pub mod sct;
 pub mod step;
 pub mod term;

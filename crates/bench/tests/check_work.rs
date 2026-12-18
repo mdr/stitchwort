@@ -806,7 +806,9 @@ fn by_facts_tells_a_proposition_without_computing_a_variables_type() {
 /// through two `Effect.bindDv` (six arguments) and two `Effect.bindIn` an
 /// element; applied one argument at a time, those arguments made a pass
 /// over 400 elements cost 5.4 times the hand recursion's (178k steps against
-/// 33k); taken as one call, 2.7 times.
+/// 33k); taken as one call, 2.7 times; with the row eliminators at the pure
+/// row taken straight to their reducts (SW-7230), 1.7 times (30.6k against
+/// 17.7k).
 #[test]
 fn a_pass_of_list_map_costs_about_what_hand_recursion_does() {
     let program = |pass: &str| {
@@ -826,7 +828,7 @@ fn a_pass_of_list_map_costs_about_what_hand_recursion_does() {
     let map = steps("scaleMap 3 big") - base;
     println!("a pass over 400 elements: hand {hand} steps, map {map}");
     assert!(
-        map < 4 * hand,
+        map < 2 * hand,
         "a `List.map` pass took {map} steps, a hand-written one {hand}"
     );
 }
