@@ -6169,7 +6169,7 @@
     {
       "id": 1938,
       "title": "[Sonnet] Counterexample search: key its inputs properly and lower the checker once per search, not per attempt (tactics code review F11, F12; F11 low confidence, run first)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6178,7 +6178,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F11, F12). 45 min. F11 low confidence: run first.\n\nAudit note (22 Nov): Audit 22 Nov: from docs/reviews/code-review-elab-tactics.md (F11, F12); no commit mentions SW-1938; counterexample code unchanged in the sense of the review.\n\nTriage (D3799, 2026-11-29): Counterexample search key inputs and lower checker once Size M. Evidence: F11 low confidence per ticket\n\nStarted 18 Dec 01:24, Sonnet, est. 35 min.",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F11, F12). 45 min. F11 low confidence: run first.\n\nAudit note (22 Nov): Audit 22 Nov: from docs/reviews/code-review-elab-tactics.md (F11, F12); no commit mentions SW-1938; counterexample code unchanged in the sense of the review.\n\nTriage (D3799, 2026-11-29): Counterexample search key inputs and lower checker once Size M. Evidence: F11 low confidence per ticket\n\nStarted 18 Dec 01:24, Sonnet, est. 35 min.\n\nClosed, no code change (Sonnet, ~8 min, est. 35). F11 already fixed by SW-7026 (387b110074): plans keyed by Inputs::identity (data ids, not printed text); its test a_list_of_a_type_named_nat_is_not_a_list_of_std_nat passes. F12 measured: ~14 fast batches per shrinking search, lowering 0.4-0.9 ms each (<10 ms, <2% of a 0.53 s check; worst case 200 rounds ~0.2 s); lowering once needs an rt API to turn input Terms into machine values. Not worth it.",
       "created": "2026-11-07",
       "updated": "2026-12-18",
       "commits": []
