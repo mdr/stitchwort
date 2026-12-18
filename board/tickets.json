@@ -1738,7 +1738,7 @@
     {
       "id": 1240,
       "title": "Search deadline overshoots: --time 5s ran checks for 10.8 s; the per-check budget isn't enforced strictly",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -1749,10 +1749,12 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1240; per-check budget still PER_CHECK_SHARE of --time (search_at.rs:363), so an overshoot is still possible; not re-run.\n\nTriage (D3799, 2026-11-29): Deadline overshoot (--time 5s ran 10.8 s) needs a repro on current main. Size S. Evidence: search_at.rs:363 per-check budget unchanged; not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `search --at repro/probes/SW-1240.sw:4:44 --time 5s` Saw: 3 closing, 2 applicable, 2 rewrites; tried 37 of 37 matching declarations, 91 checks ... 4.53 s wall (5 s budget) Expected: --time 5s should not overshoot much (the ticket saw 10.8 s) Note: One reconstructed search stopped within its 5 s budget; overshoot may need a heavier goal.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `search --at probes/SW-1240.sw:3:151 --time 5s (also 1s)` Saw: 5s: 3.67 s wall total; 1s: 2.75 s wall (includes ~1-2 s startup/elab); never beyond budget+startup Expected: --time 5s should not overshoot (ticket saw 10.8 s) Note: Goal is a list-lemma proof with 3 closings; the 10.8 s case needs a heavier goal from SW-1224; cannot tell overshoot from load\n\nStarted 18 Dec 12:07, DeepSeek, est. 25 min; reproduce first (SW-1715 saw at most 0.45 s over --time 1s).",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1240; per-check budget still PER_CHECK_SHARE of --time (search_at.rs:363), so an overshoot is still possible; not re-run.\n\nTriage (D3799, 2026-11-29): Deadline overshoot (--time 5s ran 10.8 s) needs a repro on current main. Size S. Evidence: search_at.rs:363 per-check budget unchanged; not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `search --at repro/probes/SW-1240.sw:4:44 --time 5s` Saw: 3 closing, 2 applicable, 2 rewrites; tried 37 of 37 matching declarations, 91 checks ... 4.53 s wall (5 s budget) Expected: --time 5s should not overshoot much (the ticket saw 10.8 s) Note: One reconstructed search stopped within its 5 s budget; overshoot may need a heavier goal.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `search --at probes/SW-1240.sw:3:151 --time 5s (also 1s)` Saw: 5s: 3.67 s wall total; 1s: 2.75 s wall (includes ~1-2 s startup/elab); never beyond budget+startup Expected: --time 5s should not overshoot (ticket saw 10.8 s) Note: Goal is a list-lemma proof with 3 closings; the 10.8 s case needs a heavier goal from SW-1224; cannot tell overshoot from load\n\nStarted 18 Dec 12:07, DeepSeek, est. 25 min; reproduce first (SW-1715 saw at most 0.45 s over --time 1s).\n\nModel result: DeepSeek, worked, ~45 min incl. load wait (est. 25). Reproduced: 30,000-element list target, --time 2s ran 7.96 s, in planning between checks (rewrite_plans printed every call's value; recursive_plans unbounded). Deadline set on both session budgets for the whole search; checks restore it; closing.rs planning loops stop at it; a call's value printed only when it yields a plan. Test planning_respects_the_deadline (≤ 2× --time). Two AoC search groups unchanged (pass with their minimums).",
       "created": "2026-11-04",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "4b8d84bdbe"
+      ]
     },
     {
       "id": 1241,
