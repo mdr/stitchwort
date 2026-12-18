@@ -63939,7 +63939,7 @@
     {
       "id": 7182,
       "title": "[Sonnet] Probe T.ext on a record with a computation nested in a field (List (Comp …), Option (Comp …), a tuple): SW-7178 excludes only a field whose type's head is Comp/CompIn/CompD; if a nested one fails the same way (= on a Comp operand runs it), it is now E-INTERNAL at the type. Probe, then widen the exclusion if needed (SW-7178 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63947,7 +63947,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 02:02, Sonnet, est. 20 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
