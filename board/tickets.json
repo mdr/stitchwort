@@ -1,5 +1,5 @@
 {
-  "next": 7200,
+  "next": 7201,
   "tickets": [
     {
       "id": 47,
@@ -64259,7 +64259,7 @@
     {
       "id": 7198,
       "title": "[Sonnet] Search: a premise a = b is also searched with b replaced by a (finds SW-2182's eqTrue, equalOf, absDiffFixed); logic like SW-2186's ∧ split, after an empty first pass (SW-7196 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64267,7 +64267,7 @@
         "impact:low"
       ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Started 18 Dec 07:01, Sonnet, est. 30 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
@@ -64284,6 +64284,22 @@
       ],
       "epic": "std-library",
       "body": "Started 18 Dec 07:00, DeepSeek, est. 20 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7200,
+      "title": "[DeepSeek] docs/codes/W-DECISION-TEST.md, docs/syntax.md and docs/guide/10-proofs.md: mention that the warning now covers equations (an instance deciding a = b at a type with a @[reading] of =), with the example examples/accept/reading-decision-test-equality.sw (SW-3042 not done)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
