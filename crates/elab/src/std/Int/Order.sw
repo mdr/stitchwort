@@ -1,8 +1,7 @@
 --| `Int.leq` and `Int.less` lemmas: transitivity and contradictions, moving a
---| comparison across equal values, bounds for `Int.signed` and negation, and
---| multiplying a comparison by a non-negative integer. They need `arithmetic`
---| and `algebra`, so they aren't in `Int/Int.sw`, which `arithmetic` itself
---| needs.
+--| comparison across equal values, and multiplying a comparison by a
+--| non-negative integer. They need `arithmetic` and `algebra`, so they aren't
+--| in `Int/Int.sw`, which `arithmetic` itself needs.
 
 --| Transporting `Int.leq` across equal values.
 theorem Int.leqVia ∀ (a b c d: Int) (ea: a = c) (eb: b = d) (h: Int.leq c d = True): Int.leq a b = True :=
@@ -45,20 +44,6 @@ theorem Int.negLess ∀ (a b c d: Int)
     (ec: c = Int.neg a)
     (ed: d = Int.neg b):
     Int.less c d = True :=
-  arithmetic
-
---| A non-negative signed natural is at least zero.
-theorem Int.signedNonneg ∀ (k: Nat): Int.leq (OfNat 0) (Int.signed False k) = True := arithmetic
-
---| A negative signed natural is at most zero.
-theorem Int.signedNonpos ∀ (k: Nat): Int.leq (Int.signed True k) (Int.signed True 0) = True := arithmetic
-
---| Natural `≤` from integer `≤` of their non-negative representations.
-theorem Int.natLeOfLeq ∀ (a b: Int) (ua ub: Nat)
-    (k: Int.leq a b = True)
-    (ea: a = OfNat ua)
-    (eb: b = OfNat ub):
-    ua ≤ ub :=
   arithmetic
 
 --| Multiplying `Int.leq` on the right by a non-negative integer.
