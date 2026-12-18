@@ -64094,7 +64094,7 @@
     {
       "id": 7190,
       "title": "[Sonnet] Mark docs/reviews/code-review-syntax.md F8 done (SW-1986); and check lint_import_shadow.rs / lint_unused_import.rs, which skip only when module.failed is non-empty: a file whose only error is a failed import doesn't skip them (probably harmless, lints run only without errors; confirm or make them also skip on failed_imports) (SW-1986 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -64102,7 +64102,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 18 Dec 04:01, DeepSeek, est. 15 min.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
       "commits": []
