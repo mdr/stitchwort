@@ -14661,7 +14661,7 @@
     {
       "id": 3089,
       "title": "[Sonnet] Elaborator: a reading declared too early in std core (Nat.leqReads in core/Division.sw) fails the whole prelude with a cascade of 'needs the prelude's …' errors and no hint; name the reading; and check --std on a core file panics instead of reporting (SW-3067 findings 1, 4)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -14671,9 +14671,9 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Cascade of 'needs the prelude' errors and a panic on check --std of a core file. Size M. Evidence: no commit; std-core authoring only\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. check --std of a core file now says E-STD-TARGET (no panic); misplaced-reading half not tried",
+      "body": "Triage (D3799, 2026-11-29): Cascade of 'needs the prelude' errors and a panic on check --std of a core file. Size M. Evidence: no commit; std-core authoring only\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. check --std of a core file now says E-STD-TARGET (no panic); misplaced-reading half not tried\n\nStarted 18 Dec 10:17, Sonnet, est. 35 min; panic half already fixed (E-STD-TARGET, SW-5099 pass); misplaced-reading half to reproduce.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-18",
       "commits": []
     },
     {
