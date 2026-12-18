@@ -65306,10 +65306,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.",
+      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.\n\nModel result: Sonnet, worked, ~14 min (est. 35). 5 tests in core it def_call.rs (Tag type for quick/non-quick; positions at arities 2/3/8, Loc/Ann, stuck read-back icities, nine args, erasure); a deliberate swap in def_call_arg fails 5 of them, old 3 pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "93e9621b60"
+      ]
     },
     {
       "id": 7254,
@@ -65338,10 +65340,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.",
+      "body": "Started 18 Dec 19:44, Sonnet (SW-7253 with SW-7255 in one lane), est. 35 min.\n\nModel result: Sonnet, worked, ~14 min (with SW-7253). natives::a_changed_bind_in_is_refused_with_e_builtin, ..._that_falls_back_binds_no_shortcut; run_reference::a_pure_list_map_program_prints_the_same_on_every_runner. (c) core-only test skipped: register needs the real library and builtins_mut is pub(crate); driver agreement test covers it.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "93e9621b60"
+      ]
     },
     {
       "id": 7256,
