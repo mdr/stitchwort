@@ -53,8 +53,9 @@ def Array.replicate (count: Nat) (x: a): Array a := { toList = List.replicate co
 @[nativeTime "Array.replicate"]
 def Array.replicateTime (count: Nat) (x: a): Nat := count + 1
 
---| The array of `f 0`, `f 1`, …, `f (count - 1)`.
-def Array.tabulate (count: Nat) (f: Nat → a): Array a := { toList = List.map (0 ..< count) f }
+--| The array of `f 0`, `f 1`, …, `f (count - 1)`. `f` may perform abilities,
+--| which run in index order.
+def Array.tabulate (count: Nat) (f: Nat → {e} a): {e} Array a := { toList = List.map (0 ..< count) f }
 
 --| The vector's elements as an array.
 def Vec.toArray (v: Vec a n): Array a := { toList = Vec.toList v }
@@ -154,8 +155,9 @@ def Array.pop (array: Array a): Option (Array a, a) := match List.reverse array.
 def Array.popTime (array: Array a): Nat := array.size + 1
 
 --| The array with `f` applied to the element at `index`; past the end,
---| unchanged. In place when nothing else holds the array.
-def Array.modify (array: Array a) (index: Nat) (f: a → a): Array a := match array.get index with
+--| unchanged (and `f` not called). In place when nothing else holds the array.
+--| `f` may perform abilities.
+def Array.modify (array: Array a) (index: Nat) (f: a → {e} a): {e} Array a := match array.get index with
   | Some x => array.set index (f x)
   | None => array
 

@@ -164,7 +164,7 @@ def loggedStep (n: Nat): {Log} Nat :=
 test "with an ability" := collectLog (() => applyTwice loggedStep 0) == (2, ["at 0", "at 1"])
 ```
 
-With a pure callback, `e` is empty and `applyTwice` is an ordinary pure function. This is how `List.map`, `List.filter`, the folds and the other list functions work, and `Option`'s and `Array`'s `map`, folds, `any`, `all` and `count`: `xs.map f` takes an `f` that may perform abilities, such as reading or failing, and with a pure `f` it is the ordinary pure `map`. The effects run in list order, each element's once, and `any`, `all`, `find` and `takeWhile` stop calling `f` once the answer is decided.
+With a pure callback, `e` is empty and `applyTwice` is an ordinary pure function. This is how `List.map`, `List.filter`, the folds and the other list functions work, and `Option`'s and `Array`'s `map`, folds, `any`, `all` and `count`, `Array.modify` and `Array.tabulate`, `Text.count`, `Text.any` and `Text.all`, and the searches `Map.find`, `Set.find` and `Set.findMap` (a `Map`'s or `Set`'s own `map`, `filter` and folds still take pure callbacks): `xs.map f` takes an `f` that may perform abilities, such as reading or failing, and with a pure `f` it is the ordinary pure `map`. The effects run in list order, each element's once, and `any`, `all`, `find` and `takeWhile` stop calling `f` once the answer is decided.
 
 A data type can carry callbacks with abilities too. Give it a parameter of type `Effects` (from `Std.Effect`), and use it as the row of its fields:
 

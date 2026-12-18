@@ -268,20 +268,24 @@ def Set.map [auto ord: Ord j] (set: Set k [ord := o]) (f: k → j): Set j :=
   Set.foldLeft set Set.empty (acc key => Set.insert acc (f key))
 
 --| The set of every value `f` gives for some key ([`Set.containsFlatMap`]).
-def Set.flatMap [auto ord: Ord j] (set: Set k [ord := o]) (f: k → List j): Set j := set.toList.flatMap f |> .toSet
+--| `f` may perform abilities, which run in key order.
+def Set.flatMap [auto ord: Ord j] (set: Set k [ord := o]) (f: k → {e} List j): {e} Set j :=
+  set.toList.flatMap f |> .toSet
 
 --| Whether some key satisfies `p`; the walk, in key order, stops at the first key that does.
 def Set.any (set: Set k [ord := o]) (p: k → Bool): Bool := Map.any set.items (key unit => p key)
 
 --| The first key, in the set's order, that satisfies `p`; `None` when no key does:
 --| `(Set.fromList [3, 1, 4]).find (> 2)` is `Some 3`. The walk stops at the
---| first match, O(n) at worst ([`Set.findEq`]).
-def Set.find (set: Set k [ord := o]) (p: k → Bool): Option k := List.find set.toList p
+--| first match, O(n) at worst ([`Set.findEq`]). `p` may perform abilities, which
+--| run in key order until the first match.
+def Set.find (set: Set k [ord := o]) (p: k → {e} Bool): {e} Option k := List.find set.toList p
 
 --| The first `Some` that `f` gives for a key, in the set's order; `None` when
 --| `f` gives none: `(Set.fromList [3, 1, 4]).findMap (n => if n > 2 then Some (n * 10) else None)`
---| is `Some 30` ([`Set.findMapEq`]).
-def Set.findMap (set: Set k [ord := o]) (f: k → Option b): Option b := List.findMap set.toList f
+--| is `Some 30` ([`Set.findMapEq`]). `f` may perform abilities, which run in key
+--| order until the first `Some`.
+def Set.findMap (set: Set k [ord := o]) (f: k → {e} Option b): {e} Option b := List.findMap set.toList f
 
 --| The number of keys satisfying `p`.
 def Set.count (set: Set k [ord := o]) (p: k → Bool): Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))

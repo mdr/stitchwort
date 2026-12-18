@@ -282,8 +282,9 @@ def Map.indexBy [auto ord: Ord k] (xs: List a) (key: a → k): Map k a :=
 
 -- More looking up
 
---| The first entry, in key order, for which `p` holds.
-def Map.find (m: Map k v [ord := o]) (p: k → v → Bool): Option (k, v) := m.toList.find (e => p e.fst e.snd)
+--| The first entry, in key order, for which `p` holds. `p` may perform
+--| abilities, which run in key order until the first match.
+def Map.find (m: Map k v [ord := o]) (p: k → v → {e} Bool): {e} Option (k, v) := m.toList.find (e => p e.fst e.snd)
 
 --| The entry with the largest key `f` gives, or `None` for an empty map:
 --| `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxBy (key value => Text.length value)`
