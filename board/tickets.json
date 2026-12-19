@@ -1,5 +1,5 @@
 {
-  "next": 7296,
+  "next": 7298,
   "tickets": [
     {
       "id": 47,
@@ -66063,6 +66063,38 @@
       "where": "",
       "labels": [
         "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7296,
+      "title": "[Sonnet] Shadow lint walks every enclosing name per binding (SW-7278 profile: lint_shadow::bind_exempt → scopes.find, 83/~400 samples at 8,000 lets): give Scopes a name index so the lookup is O(1); messages unchanged; measure l8000 before/after (probe as in docs/performance/log.md SW-7133/SW-7278)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7297,
+      "title": "[Opus] interfaces::locals under local_dictionary forces every local's type for each + (SW-7278 profile: 234 samples at k8000, now the top item): keep a per-context record of locals whose type is an interface, careful with case-split narrowing that changes types; results unchanged; measure k8000",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
         "impact:low"
       ],
       "epic": "performance",
