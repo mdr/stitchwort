@@ -78,7 +78,7 @@ pub use exports::{
     Boundary, Check, ExportSig, Options, Output, exportable, exports_fit_together,
     exports_fit_together_among, field_boundaries,
 };
-pub use expr::{FLOAT_BITS, float_literal_js};
+pub use expr::{FLOAT_BITS, SUBSTITUTED, float_literal_js};
 pub use names::{boundary_literal, encode, field_key, js_string_literal, record_key};
 
 #[cfg(test)]

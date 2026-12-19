@@ -2090,24 +2090,118 @@ impl<'g> Gen<'g> {
         Ok(Some(out))
     }
 
-    /// The body of `let x := value; body` with `value` in place of `x`, if
-    /// that computes `value` no more often than the `let` does: `value` is
-    /// a variable or a number, or `x` is used at most once, and not inside
-    /// a lambda ([`single_use`]). It may then be computed later than the
-    /// `let` would have, or not at all, which is fine: generated code is
-    /// pure and total (a computation with effects is a value until it's
-    /// run), so when it's computed doesn't matter (see `def_ref`).
-    pub(crate) fn inline_let(&self, value: &Term, body: &Term) -> Fallible<Option<Term>> {
-        let inline = match value.strip_loc() {
-            Term::Var(_) => true,
-            Term::Nat(_) => !scrutinised(body),
-            _ => single_use(self, body),
-        };
-        Ok(if inline {
-            Some(body.instantiate(self.g, value)?)
-        } else {
-            None
-        })
+    /// The run of `let`s at the start of `term` (looking through locations),
+    /// `let x1 := v1; …; let xn := vn; tail`, with each one that can be
+    /// replaced by its value left out, and the rest in order, in a context
+    /// of the surviving variables only; and the `tail` the same.
+    ///
+    /// A `let` is replaced by its value if that computes the value no more
+    /// often than the `let` does: the value is a variable or a number, or
+    /// `x` is used at most once, and not inside a lambda ([`Uses`]). It may
+    /// then be computed later than the `let` would have, or not at all,
+    /// which is fine: generated code is pure and total (a computation with
+    /// effects is a value until it's run), so when it's computed doesn't
+    /// matter (see `def_ref`).
+    ///
+    /// Whether `xi` is used once depends only on the later values and the
+    /// tail as written: the earlier values it could be substituted into
+    /// never mention it. So the uses of every variable are counted in one
+    /// walk over the run, and the substitution of all the replaced ones is
+    /// one more, instead of a pass over the rest of the term for each
+    /// `let` (SW-7083). An argument that a substitution makes erased (a
+    /// variable passed to a definition that's the value of an earlier
+    /// `let`) is still counted, so this may keep a `let` that substituting
+    /// one at a time would have replaced.
+    pub(crate) fn let_chain(&self, term: &Term) -> Fallible<(Vec<KeptLet>, Term)> {
+        let mut lets: Vec<(&Term, bool)> = Vec::new();
+        let mut tail = term;
+        while let Term::Let(_, _, value, body, erased, _) = tail.strip_loc() {
+            lets.push((value, *erased));
+            tail = body;
+        }
+        let n = lets.len();
+        let needs_scrutinee_scan = lets
+            .iter()
+            .any(|(value, erased)| !erased && matches!(value.strip_loc(), Term::Nat(_)));
+        let mut uses = vec![Uses::default(); n];
+        // `xj`'s value and the tail mention only the variables before them.
+        for (j, (value, _)) in lets.iter().enumerate().skip(1) {
+            count_uses(self, value, &mut uses[..j], needs_scrutinee_scan);
+        }
+        count_uses(self, tail, &mut uses, needs_scrutinee_scan);
+
+        let mut slots: Vec<Slot> = Vec::with_capacity(n);
+        let mut kept: Vec<KeptLet> = Vec::new();
+        for (c, (value, erased)) in lets.iter().enumerate() {
+            if *erased {
+                slots.push(Slot::Kept(kept.len()));
+                kept.push(KeptLet::Erased);
+                continue;
+            }
+            let inline = match value.strip_loc() {
+                Term::Var(_) => true,
+                Term::Nat(_) => !uses[c].scrutinee_anywhere,
+                _ => uses[c].count <= 1 && !uses[c].in_lambda && !uses[c].scrutinee,
+            };
+            let value = self.substitute_chain(value, &slots, kept.len())?;
+            if inline {
+                slots.push(Slot::Inlined(value, kept.len()));
+            } else {
+                slots.push(Slot::Kept(kept.len()));
+                kept.push(KeptLet::Value(value));
+            }
+        }
+        let tail = self.substitute_chain(tail, &slots, kept.len())?;
+        Ok((kept, tail))
+    }
+
+    /// `term`, which has the variables of `slots` as its innermost, with
+    /// each replaced by its slot, in a context with `kept` of them.
+    fn substitute_chain(&self, term: &Term, slots: &[Slot], kept: usize) -> Fallible<Term> {
+        let m = slots.len();
+        let g = self.g;
+        // The new index of free variable `f` (not counting binders entered).
+        let outer = |f: usize| f + kept - m;
+        Ok(term.map_vars_with(
+            g,
+            0,
+            &|ix, depth| {
+                if ix < depth {
+                    return Ok(Term::Var(ix));
+                }
+                SUBSTITUTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let f = ix - depth;
+                if f >= m {
+                    return Ok(Term::Var(outer(f) + depth));
+                }
+                match &slots[m - 1 - f] {
+                    Slot::Kept(rank) => Ok(Term::Var(kept - 1 - rank + depth)),
+                    Slot::Inlined(value, at) => match depth + kept - at {
+                        0 => Ok(value.clone()),
+                        by => value.shift(g, by, 0),
+                    },
+                }
+            },
+            &|ix, depth| {
+                if ix < depth {
+                    return ix;
+                }
+                let f = ix - depth;
+                if f >= m {
+                    return outer(f) + depth;
+                }
+                match &slots[m - 1 - f] {
+                    Slot::Kept(rank) => kept - 1 - rank + depth,
+                    // Only a variable can be a `match`'s scrutinee, and a
+                    // `let` whose variable is one isn't replaced by
+                    // anything else.
+                    Slot::Inlined(value, at) => match value.strip_loc() {
+                        Term::Var(j) => j + depth + kept - at,
+                        _ => ix,
+                    },
+                }
+            },
+        )?)
     }
 
     /// `term`'s JS as an arrow function's body (in `env`, which has the
@@ -2143,19 +2237,20 @@ impl<'g> Gen<'g> {
         let mut term = term.clone();
         loop {
             let next = match term.strip_loc() {
-                Term::Let(_, _, _, body, true, _) => {
-                    env.push(true);
-                    (**body).clone()
-                }
-                Term::Let(_, _, value, body, false, _) => match self.inline_let(value, body)? {
-                    Some(inlined) => inlined,
-                    None => {
-                        let value = self.expr(value, env)?;
-                        let _ = write!(statements, "const {} = {value}; ", var(env.len()));
-                        env.push(false);
-                        (**body).clone()
+                Term::Let(..) => {
+                    let (kept, tail) = self.let_chain(&term)?;
+                    for kept in kept {
+                        match kept {
+                            KeptLet::Erased => env.push(true),
+                            KeptLet::Value(value) => {
+                                let value = self.expr(&value, env)?;
+                                let _ = write!(statements, "const {} = {value}; ", var(env.len()));
+                                env.push(false);
+                            }
+                        }
                     }
-                },
+                    tail
+                }
                 Term::Ann(inner, _) => (**inner).clone(),
                 Term::App(..) => {
                     let (head, args) = term.spine();

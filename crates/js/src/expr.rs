@@ -62,28 +62,32 @@ impl<'g> Gen<'g> {
             }
             // A skipped `let` (a proof, a type, or unused) emits nothing: its
             // variable is `undefined`, as an erased parameter's is.
-            Term::Let(_, _, _, body, true, _) => {
-                env.push(true);
-                let body = self.expr(body, env);
-                env.pop();
-                body?
-            }
             // In an expression, computed once, before the body. (In a case
             // tree's leaf, it's a `const`: `Gen::let_statement`.)
-            Term::Let(_, _, value, body, false, _) => {
-                if let Some(inlined) = self.inline_let(value, body)? {
-                    return self.expr(&inlined, env);
+            Term::Let(..) => {
+                let (kept, tail) = self.let_chain(term)?;
+                let start = env.len();
+                let mut computed = Vec::new();
+                for kept in kept {
+                    match kept {
+                        KeptLet::Erased => env.push(true),
+                        KeptLet::Value(value) => {
+                            computed.push((var(env.len()), self.expr(&value, env)?));
+                            env.push(false);
+                        }
+                    }
                 }
-                let value = self.expr(value, env)?;
-                let level = env.len();
-                env.push(false);
-                let body = self.expr(body, env)?;
-                env.pop();
-                if body.starts_with('{') {
-                    format!("(({}) => ({body}))({value})", var(level))
-                } else {
-                    format!("(({}) => {body})({value})", var(level))
+                let body = self.expr(&tail, env);
+                env.truncate(start);
+                let mut body = body?;
+                for (name, value) in computed.into_iter().rev() {
+                    body = if body.starts_with('{') {
+                        format!("(({name}) => ({body}))({value})")
+                    } else {
+                        format!("(({name}) => {body})({value})")
+                    };
                 }
+                body
             }
             Term::Ctor(d, c, args) => {
                 let data = self.g.data(*d);
@@ -1844,28 +1848,82 @@ pub(crate) fn mentions(js: &str, name: &str) -> bool {
     })
 }
 
-/// Whether variable 0 of `body` (the body of a `let`) is used at most once,
-/// not inside a lambda (which may run any number of times) and not as a
-/// `match`'s scrutinee (which must be a variable), so that its value can
-/// be put in its place without computing it more often. Types and
-/// equations, which run as `undefined` (`Gen::expr`), don't count: a
-/// decision's proposition (`holds {a = b} d`) mentions its operands;
-/// nor do a definition's erased arguments, or a call that's erased.
-pub(crate) fn single_use<'t>(codegen: &Gen, body: &'t Term) -> bool {
-    let mut uses = 0;
-    let mut pending: Vec<(&'t Term, usize, bool)> = vec![(body, 0, false)];
+/// How a variable bound by a `let` is used in what follows it. A value can
+/// be put in the variable's place without computing it more often if it is
+/// used at most once, not inside a lambda (which may run any number of
+/// times) and not as a `match`'s scrutinee (which must be a variable).
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Uses {
+    pub(crate) count: usize,
+    pub(crate) in_lambda: bool,
+    pub(crate) scrutinee: bool,
+    /// Whether the variable is a scrutinee anywhere, also where `count`
+    /// doesn't look. Only worked out when `count_uses` is asked.
+    pub(crate) scrutinee_anywhere: bool,
+}
+
+/// A `let` of a run that stays ([`Gen::let_chain`]).
+pub(crate) enum KeptLet {
+    /// Erased: no value is computed.
+    Erased,
+    Value(Term),
+}
+
+/// What a `let` of a run became, for the substitution of the run's later
+/// terms: a variable of the result (by how many came before it), or the
+/// value to put in its place, written in a context with that many.
+pub(crate) enum Slot {
+    Kept(usize),
+    Inlined(Term, usize),
+}
+
+/// Terms the `let`-run substitution has visited: how much work
+/// [`Gen::let_chain`] does, for a test that it's linear (SW-7083).
+pub static SUBSTITUTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Adds the uses of the innermost `uses.len()` variables in `term` to
+/// `uses` (the last is the innermost). Types and equations, which run as
+/// `undefined` (`Gen::expr`), don't count: a decision's proposition
+/// (`holds {a = b} d`) mentions its operands; nor do a definition's erased
+/// arguments, or a call that's erased.
+pub(crate) fn count_uses<'t>(
+    codegen: &Gen,
+    term: &'t Term,
+    uses: &mut [Uses],
+    scrutinee_anywhere: bool,
+) {
+    let m = uses.len();
+    let slot = |ix: usize, binders: usize| {
+        (ix >= binders && ix - binders < m).then(|| m - 1 - (ix - binders))
+    };
+    if scrutinee_anywhere {
+        for (t, binders) in term.subterms() {
+            if let Term::Case(ix, ..) | Term::NumCase(ix, ..) = t
+                && let Some(c) = slot(*ix, binders)
+            {
+                uses[c].scrutinee_anywhere = true;
+            }
+        }
+    }
+    let mut pending: Vec<(&'t Term, usize, bool)> = vec![(term, 0, false)];
     while let Some((term, binders, in_lambda)) = pending.pop() {
+        SUBSTITUTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut visit = |child: &'t Term, under: usize, lambda: bool| {
             pending.push((child, binders + under, in_lambda || lambda));
         };
         match term {
-            Term::Var(ix) if *ix == binders => {
-                uses += 1;
-                if in_lambda || uses > 1 {
-                    return false;
+            Term::Var(ix) => {
+                if let Some(c) = slot(*ix, binders) {
+                    uses[c].count += 1;
+                    uses[c].in_lambda |= in_lambda;
                 }
             }
-            Term::Case(ix, ..) | Term::NumCase(ix, ..) if *ix == binders => return false,
+            Term::Case(ix, ..) | Term::NumCase(ix, ..) => {
+                if let Some(c) = slot(*ix, binders) {
+                    uses[c].scrutinee = true;
+                }
+                term.for_each_child(|child, under| visit(child, under, false));
+            }
             Term::Data(..)
             | Term::Sort(_)
             | Term::Pi(..)
@@ -1900,7 +1958,6 @@ pub(crate) fn single_use<'t>(codegen: &Gen, body: &'t Term) -> bool {
             _ => term.for_each_child(|child, under| visit(child, under, false)),
         }
     }
-    true
 }
 
 /// Whether variable 0 of `body` is a `match`'s scrutinee.
