@@ -65406,10 +65406,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.",
+      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.\n\nMerged 19 Dec. Probe 9.02 → 6.94 G native (−23%, pred −4-5%: SW-7257's bind laws join the binds once the copy sticks); expressions −0.03%, scan −0.85%, bridge +0.04%. Specialiser uses Cx::recursive, follows closures into lambdas (LAMBDA_DEPTH 4), Redirect copies a lambda without known captures. New test lower::a_closure_passed_on_inside_a_continuation_is_copied_for (not shown failing on old code; old IR shows the generic call it rejects). Heavy agreement pair asked of Overmind on the merge. Code growth across std/aoc not measured → SW-7272 covers code size. Model result: Sonnet, worked, ~12 min (est. 45).",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
-      "commits": []
+      "updated": "2026-12-19",
+      "commits": [
+        "4e166dd68d"
+      ]
     },
     {
       "id": 7259,
