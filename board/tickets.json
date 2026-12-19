@@ -1,5 +1,5 @@
 {
-  "next": 7285,
+  "next": 7286,
   "tickets": [
     {
       "id": 47,
@@ -62212,7 +62212,7 @@
     {
       "id": 7079,
       "title": "[Sonnet] Profile deriving for a data type with many constructors: check time grows faster than n² (100: 3 s, 200: 12 s, 400: over 58 s CPU; mostly time, not steps). Profile first (docs/testing.md), change only a measured hotspot, and log it (SW-1929 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62220,10 +62220,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:12, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 03:12, Sonnet, est. 40 min.\n\nMeasured 19 Dec: ticket's 3/12/58 s not reproduced (2 fields: 2.2/3.2/7.4 s; 3 fields: 2.4/5.9/18.5 s at 100/200/400); steps ~n^1.4, nodes ~n^1.7; flat profile (derive_data_eq 29%, define_group 25%, lifted_body 19%, zonk_changed 10%). No contained fix → SW-7285. Model result: Sonnet, worked (measurement), ~3 min wall (est. 40).",
       "created": "2026-12-16",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "2d2a6444dc"
+      ]
     },
     {
       "id": 7080,
@@ -65863,6 +65865,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7285,
+      "title": "[Sonnet] Find the derived term that grows ~n^1.7 with constructors (SW-7079 finding): nodes per constructor 6.9 K → 20.7 K from 100 to 400 constructors (3 fields); count nodes of each derived declaration at 100 and 200 with one deriver on at a time (derive_data_eq is 29% of the busy thread), then change how that deriver builds it; results/hashes unchanged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
