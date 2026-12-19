@@ -65910,7 +65910,7 @@
     {
       "id": 7287,
       "title": "[Sonnet] Audit: compare the cost model's in-place verdicts with the machine's copy counts (SW-7284 review finding 2): run each examples/accept/array-copy-* and time-* program with opaque inputs (built by a function the optimiser can't see through; no Unit-argument makers) under run --machine --profile, and check copies match the charges consume.rs made (reference.rs:276-282 says this belongs to the machine's copy count, but nothing runs it). A test or task, run by the verifier for consume.rs/opt.rs changes",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
