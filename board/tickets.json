@@ -1,5 +1,5 @@
 {
-  "next": 7277,
+  "next": 7278,
   "tickets": [
     {
       "id": 47,
@@ -63233,7 +63233,7 @@
     {
       "id": 7137,
       "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 9944, from accept/rewrite-waits-for-dictionary.sw): panic index out of bounds at crates/elab/src/state/metas.rs:166 (len 18, index 18). Mutation: line 13, List.sumBy ys g → List.xs ys g (unknown name) inside a rewrite's stated equation. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=9944. Reproduce, minimise, fix (likely metas rolled back while a deferred rewrite still holds an index), example",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63241,10 +63241,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 19 Dec 00:47, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 00:47, Sonnet, est. 35 min.\n\nMerged 19 Dec. Cause: Meta::subject (for the annotate hint on E-INSTANCE-UNKNOWN-TYPE) not on the undo trail; a rolled-back attempt left an older meta's subject naming dropped metas; retrying the waiting Add instance built the hint and panicked. Fix: MetaStore::subject_log cleared on restore. Reject example rewrite-unknown-name-in-waiting-equation (E-UNKNOWN-NAME) panicked before. Seed case drifted with the corpus; reproduced by hand. Follow-up SW-7277. Model result: Sonnet, worked, ~37 min (est. 35).",
       "created": "2026-12-17",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "b36129d5ce"
+      ]
     },
     {
       "id": 7138,
@@ -65714,6 +65716,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7277,
+      "title": "[Sonnet] Other per-meta fields set after creation may outlive an undo (SW-7137 finding): Meta::subject wasn't on the undo trail and kept a type naming dropped metas; check Meta::ty via set_meta_type and any other field written on an older meta, and put them on the trail or log them the same way",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
