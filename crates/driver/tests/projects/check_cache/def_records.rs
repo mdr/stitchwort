@@ -7,7 +7,7 @@
 //! diagnostics), `--verify-cache` must find nothing stale, and the counts
 //! say which components were elaborated.
 
-use super::proof_records::{assert_verifies, checked, project};
+use super::proof_records::{assert_verifies, checked, project, run_with};
 use super::*;
 
 /// `P.A`: a data type with derived instances, a record with an instance
@@ -524,4 +524,61 @@ fn removing_or_changing_a_spec_takes_the_fact_away() {
     assert!(changed.contains("E-AUTO-STUCK"), "{changed}");
     assert_verifies(&dir, &cache);
     clean(&dir, &cache);
+}
+
+/// Whether `auto` may use `arithmetic` is decided by the whole namespace:
+/// by whether anything in it uses `arithmetic`. `P.A` is `per`, whose
+/// `auto` argument only `arithmetic` proves at the call in `caller`, then
+/// `caller`, then the namespace's only `arithmetic` theorem. With that
+/// theorem deleted, a warm check must fail at `caller` as a fresh one
+/// does, and `--verify-cache` find nothing stale (SW-7318).
+///
+/// `P.B`, which `P.A` imports, uses `arithmetic` throughout: its library
+/// stays loaded whatever `P.A` holds, so nothing refuses `caller`'s record
+/// for those files' absence. Four sessions, each loading that library,
+/// which is most of the test's time: no step checks more than it must.
+pub(super) fn deleting_the_only_arithmetic_is_a_miss(name: &str, caller: &str) {
+    let start = "namespace P.A\n\nimport Std (Nat)\nimport P.B (gapB)\n\n\
+                 def per (n d: Nat) [auto ok: d ≠ 0]: Nat := n / d\n";
+    let gap = |name: &str| {
+        format!(
+            "\ntheorem {name} ∀ (low high: Nat) (below: low < high): \
+             0 < high - low := arithmetic\n"
+        )
+    };
+    let below = format!("namespace P.B\n\nimport Std (Nat)\n{}", gap("gapB"));
+    let with = format!("{start}{caller}{}", gap("gapPositive"));
+    let dir = temp_project(name, &[("src/P/A.sw", &with), ("src/P/B.sw", &below)]);
+    let cache = temp_cache(&format!("{name}-cache"));
+    let source = Source::Project("p".to_string(), dir.clone());
+    let cold = run(&source, false, Some(&cache));
+    assert!(cold.dump.contains("accepted true"), "{}", cold.dump);
+    write_file(&dir, "src/P/A.sw", &format!("{start}{caller}"));
+    let fresh = run_baseline(&source, false);
+    assert!(fresh.dump.contains("E-AUTO-STUCK"), "{}", fresh.dump);
+    let warm = run(&source, false, Some(&cache));
+    assert!(
+        warm.dump == fresh.dump,
+        "the cache changed the result: {}",
+        first_difference(&fresh.dump, &warm.dump)
+    );
+    let verified = run_with(&dir, &cache, |s| s.elab.set_verify_cache(true));
+    assert!(
+        verified.dump == fresh.dump,
+        "verifying changed the result: {}",
+        first_difference(&fresh.dump, &verified.dump)
+    );
+    assert_eq!(verified.stats.shadow_differ, 0, "{:?}", verified.stats);
+    clean(&dir, &cache);
+}
+
+/// A definition whose `auto` argument `arithmetic` proved is elaborated
+/// again once the namespace's only `arithmetic` is deleted elsewhere in
+/// it; before, its record replayed and the check passed (SW-7318).
+#[test]
+fn deleting_the_namespaces_only_arithmetic_misses_a_definition_auto_proved_by_it() {
+    deleting_the_only_arithmetic_is_a_miss(
+        "def-auto-arithmetic",
+        "\ndef quotientPastTwice (n d: Nat) (big: 2 * d > 4): Nat := per n d\n",
+    );
 }

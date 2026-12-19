@@ -23,6 +23,9 @@
 //!   types ([`Ask::OwnInstance`]), which deriving leaves out, and whether
 //!   the file writes a name ([`Ask::Referenced`]), which says whether a
 //!   constructor hides one the file still reaches for (`W-CTOR-HIDES`).
+//!   And what the module's needs switch on for all of it: whether `auto`
+//!   may use `arithmetic` ([`Ask::ArithmeticForAuto`]). The unit's plain
+//!   fields are classified in `Unit::asked` (`state/unit.rs`).
 //! - **D**, declarations: the kernel environment's read mark
 //!   (`stitchwort_core::env::Env::start_reads`), answered at the end with
 //!   each declaration's interface hash ([`Ask::Def`], [`Ask::Data`]).
@@ -151,6 +154,11 @@ pub(crate) enum Ask {
     /// as far as it resolves (`ModuleState::referenced`): whether a
     /// constructor hides one the file still reaches for (`W-CTOR-HIDES`).
     Referenced(String),
+    /// M: whether `auto` may prove by `arithmetic` what it can't decide:
+    /// whether the module's needs, found from all of its syntax, load
+    /// `arithmetic`'s library (`Unit::asked`, read by `auto::from_facts`).
+    /// A declaration anywhere in the namespace can change it (SW-7318).
+    ArithmeticForAuto,
     /// The project's namespace list (stage 1's questions).
     Project(crate::state::project_names::Question),
     /// S, P, and any read nothing narrower describes: everything the
