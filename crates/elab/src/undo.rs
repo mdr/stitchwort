@@ -466,6 +466,33 @@ mod tests {
         assert!(solved(&cx, m));
     }
 
+    /// A type or instance written to an older unknown in an attempt that
+    /// is undone goes back with it: it may name unknowns the attempt made
+    /// (SW-7277, as for the noted subject, SW-7137).
+    #[test]
+    fn a_type_or_instance_written_to_an_older_unknown_is_undone() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let (old, _) = meta(&cx, &[]);
+        let (typed, _) = meta(&cx, &[]);
+        cx.metas().set_meta_type(typed, ty(0), 0);
+        let before = Snapshot::take(&cx);
+        let (newer, newer_value) = meta(&cx, &[]);
+        cx.metas().set_meta_type(old, newer_value.clone(), 0);
+        cx.metas().set_meta_type(typed, newer_value.clone(), 1);
+        cx.metas().set_meta_instance(old, newer_value);
+        // Something made after, so the writes above aren't to the newest.
+        let _ = meta(&cx, &[]);
+        assert!(newer > typed);
+        before.restore(&mut cx);
+        assert!(cx.metas().meta_type(old).is_none());
+        assert!(cx.metas().meta_instance(old).is_none());
+        assert!(matches!(
+            cx.metas().meta_type(typed),
+            Some((Value::Sort(_), 0))
+        ));
+    }
+
     #[test]
     fn metavariables_made_by_pruning_are_dropped() {
         let e = crate::Elaborator::test_elaborator();

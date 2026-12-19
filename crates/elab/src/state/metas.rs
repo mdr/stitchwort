@@ -79,6 +79,21 @@ pub struct MetaSubject {
     pub ty: Value,
 }
 
+/// One [`MetaStore::field_log`] entry: the metavariable, how many there
+/// were when it was written, and the value the field had.
+pub enum FieldUndo {
+    Type(usize, usize, Option<(Value, usize)>),
+    Instance(usize, usize, Option<Value>),
+}
+
+impl FieldUndo {
+    fn made(&self) -> usize {
+        match self {
+            FieldUndo::Type(_, made, _) | FieldUndo::Instance(_, made, _) => *made,
+        }
+    }
+}
+
 /// A [`MetaStore::lifted_calls`] entry: how many variables the call is a
 /// function of, the call, and whether it annotates a `let`'s lambda it
 /// applies.
@@ -106,6 +121,12 @@ pub struct MetaStore {
     /// they may name a metavariable that no longer exists. Cleared with
     /// `metas`.
     pub subject_log: RefCell<Vec<(usize, usize)>>,
+    /// What [`Meta::ty`] and [`Meta::instance`] held before a write to a
+    /// metavariable that wasn't the newest, with how many metavariables
+    /// there were then: such a value can only mention those, so
+    /// [`MetaStore::restore`] to fewer puts back what was there. (A write
+    /// to the newest is dropped with it.) Cleared with `metas`.
+    pub field_log: RefCell<Vec<FieldUndo>>,
     /// For a frozen metavariable once solved with its helper's call: how many
     /// variables the call is a function of, and the call itself (a term in
     /// them). Zonking puts this term in, instead of reading the solution
@@ -145,6 +166,7 @@ impl Default for MetaStore {
             meta_trail: Default::default(),
             frozen_metas: Default::default(),
             subject_log: Default::default(),
+            field_log: Default::default(),
             lifted_calls: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
@@ -209,7 +231,14 @@ impl MetaStore {
 
     /// Records that unknown `m` is an instance of `ty`.
     pub fn set_meta_instance(&self, m: usize, ty: Value) {
-        self.metas.borrow_mut()[m].instance = Some(ty);
+        let mut metas = self.metas.borrow_mut();
+        let made = metas.len();
+        let old = metas[m].instance.replace(ty);
+        if m + 1 < made {
+            self.field_log
+                .borrow_mut()
+                .push(FieldUndo::Instance(m, made, old));
+        }
     }
 
     /// See [`Meta::instance`].
@@ -270,7 +299,13 @@ impl MetaStore {
     /// of `m` applied to its first `arity` arguments.
     pub fn set_meta_type(&self, m: usize, ty: Value, arity: usize) {
         let mut metas = self.metas.borrow_mut();
-        metas[m].ty = Some((ty, arity));
+        let made = metas.len();
+        let old = metas[m].ty.replace((ty, arity));
+        if m + 1 < made {
+            self.field_log
+                .borrow_mut()
+                .push(FieldUndo::Type(m, made, old));
+        }
         metas[m].mark.set(None);
     }
 
@@ -352,6 +387,7 @@ impl MetaStore {
             meta_trail,
             frozen_metas,
             subject_log,
+            field_log,
             lifted_calls,
             print_labels,
             // Put back by the queue's own restore, item by item
@@ -382,6 +418,23 @@ impl MetaStore {
                 meta.subject = None;
             }
         }
+        // Likewise a type or instance written to an older metavariable.
+        let mut fields = field_log.borrow_mut();
+        while fields.last().is_some_and(|f| f.made() > mark.metas) {
+            match fields.pop().expect("one") {
+                FieldUndo::Type(m, _, old) => {
+                    if let Some(meta) = metas.get_mut(m) {
+                        meta.ty = old;
+                        meta.mark.set(None);
+                    }
+                }
+                FieldUndo::Instance(m, _, old) => {
+                    if let Some(meta) = metas.get_mut(m) {
+                        meta.instance = old;
+                    }
+                }
+            }
+        }
         metas.truncate(mark.metas);
         frozen_metas.borrow_mut().truncate(mark.frozen);
         lifted_calls.borrow_mut().retain(|m, _| *m < mark.metas);
@@ -397,6 +450,7 @@ impl MetaStore {
             meta_trail,
             frozen_metas,
             subject_log,
+            field_log,
             lifted_calls,
             mirrors,
             print_labels,
@@ -408,6 +462,7 @@ impl MetaStore {
         metas.borrow_mut().clear();
         frozen_metas.borrow_mut().clear();
         subject_log.borrow_mut().clear();
+        field_log.borrow_mut().clear();
         lifted_calls.borrow_mut().clear();
         mirrors.clear();
         meta_trail.borrow_mut().clear();
