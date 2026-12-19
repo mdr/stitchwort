@@ -672,6 +672,38 @@ fn a_long_block_walks_its_lines_once() {
     });
 }
 
+/// A numeral `let` near the top of a block (`let n := 3`, whose type is a
+/// metavariable until it defaults) doesn't stop the pre-pass reusing what
+/// it found for the rest of the block (SW-7134): the walk still takes about
+/// 11 steps a line, where it was quadratic past the numeral.
+#[test]
+fn a_numeral_let_does_not_stop_the_walk_being_reused() {
+    isolated("a_numeral_let_does_not_stop_the_walk_being_reused", || {
+        const ROOMY: usize = 256 * 1024 * 1024;
+        with_stack(ROOMY, || {
+            let block = |n: usize| {
+                let lines: String = (1..=n)
+                    .map(|i| match i % 10 {
+                        0 => format!("  let n{i} := 3\n  let x{i} := x{} ++ \"a\"\n", i - 1),
+                        _ => format!("  let x{i} := x{} ++ \"a\"\n", i - 1),
+                    })
+                    .collect();
+                format!("def f (a: Text): Text :=\n  let x0 := a\n{lines}  x{n}\n")
+            };
+            let walked = |program: String| {
+                let mut session = Session::for_stack(ROOMY);
+                stitchwort_elab::work_counts::reset();
+                assert_eq!(first_error(&mut session, "x.sw", &program), None);
+                stitchwort_elab::work_counts::counts().walked
+            };
+            let (small, large) = (walked(block(1_000)), walked(block(2_000)));
+            println!("{small} steps for 1,000 lines, {large} for 2,000");
+            assert!(large * 2 < small * 5, "{small} then {large}");
+            assert!(large < 20 * 2_000, "{large}");
+        });
+    });
+}
+
 /// A pattern `let` is a `match` whose alternative holds the rest of the
 /// block (docs/proposals/syntax-conveniences.md §5.5), so those nest too.
 #[test]
