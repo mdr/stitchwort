@@ -1919,6 +1919,31 @@ theorem specTotalNil: specTotal [] = 0 := byComputing\n";
     assert_eq!(lint_codes("sum-by-type.sw", text), vec!["L-SUM-BY"]);
 }
 
+/// A map element type noted by a declaration part that then fails must not
+/// outlive the metavariable store it mentions when the next part of the same
+/// group finishes and settles the map elements for `L-SUM-BY` (SW-7267,
+/// SW-7252). The `map` is inside a lambda so the failing body is not first
+/// tried and undone as a whole performing expression; `first` and `second`
+/// are a mutual group, so `second`'s finish settles the note `first` left.
+#[test]
+fn a_failed_map_note_does_not_outlive_its_metavariables() {
+    let text = r#"namespace X
+
+import Std (List, Nat)
+
+def first (n: Nat): Nat :=
+  let f := (k: Nat) => [1, 2].map (x => x + k)
+  let zs := second n
+  True
+
+def second (n: Nat): Nat := first n
+"#;
+    let mut session = Session::new();
+    let errors = session.load("failed-map-note.sw", text).unwrap_err();
+    let codes: Vec<&str> = errors.iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"E-TYPE-MISMATCH"), "{codes:?}");
+}
+
 /// An `@[allow "sum-by"]` on a definition only spec code uses silences
 /// nothing, since the hint stays quiet there: it is reported unused
 /// (SW-6851).
