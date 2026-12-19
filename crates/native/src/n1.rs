@@ -4510,7 +4510,10 @@ impl Gen<'_, '_> {
                 let v = self.load(Loc::Reg(src));
                 self.assign(pc, dst, v);
             }
-            Instr::Forget { .. } => {}
+            // Emptied, as the machine empties it: `maybe_full` joins paths,
+            // so a register lent here may count as held where another path
+            // left it owned, and a later release would drop these words.
+            Instr::Forget { reg } => self.erase(Loc::Reg(reg)),
             Instr::Own { reg } => {
                 self.clone_from(Loc::Reg(reg));
             }

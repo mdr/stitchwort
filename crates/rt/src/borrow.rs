@@ -978,7 +978,11 @@ fn listing<'a>(code: &Code, name_of: &dyn Fn(u32) -> &'a str) -> String {
             Instr::Call { args, .. }
             | Instr::TailCall { args, .. }
             | Instr::Ctor { args, .. }
+            | Instr::CtorReuse { args, .. }
+            | Instr::Closure { args, .. }
+            | Instr::Pap { args, .. }
             | Instr::Prim { args, .. }
+            | Instr::TailPrim { args, .. }
             | Instr::Apply { args, .. }
             | Instr::TailApply { args, .. }
             | Instr::Unpack { fields: args, .. } => format!(" {:x?}", o(*args)),
