@@ -65434,7 +65434,7 @@
     {
       "id": 7260,
       "title": "[Sonnet] Bind continuation closure sunk into branches (SW-7257 finding): when a bind goes into a branching computation's leaves, the continuation's closure is built before the if even in branches that inline it; build it only in branches that use it (saves an allocation); measure on bridge",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
