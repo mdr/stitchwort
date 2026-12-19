@@ -1,5 +1,5 @@
 {
-  "next": 7301,
+  "next": 7302,
   "tickets": [
     {
       "id": 47,
@@ -65670,7 +65670,7 @@
     {
       "id": 7272,
       "title": "[Opus] parseCave's lowered code grows 10x with SW-7257's reassociation (555 → 5,449 IR lines, SW-7266/7268 finding); also reassociation moves a handler's translate out of tail position, keeping main's frame alive during the parse. Measure code size across aoc/ mains before/after and cap reassociation by copied size if it matters (start-up, compile time, native large-body cliff SW-7270)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -65678,7 +65678,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "SW-7298 (19 Dec) found handler-removal twins triple the code image (2021-11: 99 twins, +12.0k IR nodes; 85 from direct-entry tables); image peak counts in run-machine-aoc-* rows. After SW-7298's waste cuts, 2021-11 still holds 879 kB code vs 308 kB handlers off. Options (unmeasured): compile bodies on first run; ask tables for twins only of lambdas that reach a lookup under the handler; smaller size budget for table-only twins; smaller bytecode instruction (24 bytes now). Also: a separate image-size count in the bench.\n\nStarted 19 Dec 06:08, Opus, est. 60 min.",
+      "body": "SW-7298 (19 Dec) found handler-removal twins triple the code image (2021-11: 99 twins, +12.0k IR nodes; 85 from direct-entry tables); image peak counts in run-machine-aoc-* rows. After SW-7298's waste cuts, 2021-11 still holds 879 kB code vs 308 kB handlers off. Options (unmeasured): compile bodies on first run; ask tables for twins only of lambdas that reach a lookup under the handler; smaller size budget for table-only twins; smaller bytecode instruction (24 bytes now). Also: a separate image-size count in the bench.\n\nStarted 19 Dec 06:08, Opus, est. 60 min.\n\n19 Dec 07:45: crash traced to the table filter (sparse borrow states and body sizing not implicated) exposing a native ownership bug → SW-7301. Options: land the borrow/sizing parts alone after a fmt test, or wait for SW-7301. Back to doing-blocked; worktree kept.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": []
@@ -66173,6 +66173,22 @@
       "labels": [
         "kind:perf",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7301,
+      "title": "[Opus] Native heap corruption (mi_malloc EXC_BAD_ACCESS, exit 139) exposed by SW-7272's table filter: building Fmt.Twin.main --native on lane/SW-7272 (074f63f40f) and formatting 'def add (a: Nat) (b: Nat): Nat := a+b' crashes; machine build is right. Bisected: turning off borrowing for one lending twin, Std.Void.absurd.λ3625[closure][handled], stops it; its code is identical either way, but its callers (λ3881, chainLink.λ2777, logicLink.λ2788, λ3282) switch from borrowing to owning, and λ3881 becomes a register-file body (515 instrs). Not part splitting (STITCHWORT_NATIVE_PARTS=100000 still crashes). Hypothesis (unconfirmed): a non-lending caller calling a lending callee natively mishandles ownership; may be latent on main. Find the root cause, fix with a small native test failing before; then SW-7272 can land.",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
       ],
       "epic": "performance",
       "body": "",
