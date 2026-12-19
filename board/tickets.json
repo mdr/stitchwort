@@ -63215,7 +63215,7 @@
     {
       "id": 7136,
       "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 7813, from accept/not-equal-bool-in-statement.sw): E-INTERNAL panic at crates/core/src/value.rs:6208 'variable at level 2 read back with 2 in scope: the caller is quoting outside the context the value was made in'. Mutation: line 9 (xs: List Nat) → (xs: True Nat); line 13 drops the ': List Nat' on a lambda binder. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=7813. Reproduce, minimise, fix in the elaborator (an error, not a panic), example",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63223,9 +63223,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 19 Dec 00:37, Sonnet, est. 35 min.",
       "created": "2026-12-17",
-      "updated": "2026-12-17",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -65434,7 +65434,7 @@
     {
       "id": 7260,
       "title": "[Sonnet] Bind continuation closure sunk into branches (SW-7257 finding): when a bind goes into a branching computation's leaves, the continuation's closure is built before the if even in branches that inline it; build it only in branches that use it (saves an allocation); measure on bridge",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65442,10 +65442,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:22, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 00:22, Sonnet, est. 35 min.\n\nStop rule hit: closure copied into leaves instead of let-bound (patch kept in scratch, not merged): bridge +0.01%, expressions −0.005%, scan +0.002% (spread 0.03%); fires at 10/6/13 sites, off hot paths. Log entry merged only. Model result: Sonnet, worked (negative result), ~13 min (est. 35).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "4a99a1679b"
+      ]
     },
     {
       "id": 7261,
