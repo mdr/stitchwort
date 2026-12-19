@@ -65938,7 +65938,7 @@
     {
       "id": 7288,
       "title": "[Sonnet] Cost model over-charges a repeated match on the same option (SW-7287 finding, sound but loose): match o with Some a => match o with Some b => (a.push 1).size + (b.push 2).size is charged 2 copies, the machine makes 1 (bothPushed in crates/cli/tests/running/copy_model KNOWN_GAPS). Tighten consume.rs so the charge matches; remove the KNOWN_GAPS row",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65946,7 +65946,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.\n\n04:45 Machine makes 1 copy because the lifted match helper gets the array twice (a, Some a): first change copies, second finds one reference (refcount; same with a body too big to inline). consume.rs second_of_pair charges the earlier param only, when exactly two args hold the variable. bothPushed row removed; threeHeld (charged 3, machine 2) is a new known gap. copy_model, examples, hash_stability::examples, lints:: pass. Commit a3eb9dfd1b.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
