@@ -6936,13 +6936,22 @@ const ALIKE_EVERY: usize = 32;
 /// goes at most `d / 32` walks, each at most the `d` levels left, so about
 /// `d² / 64` pairs, with `d` itself bounded by the stack guard. That bound
 /// is per chain, so many chains side by side cost the sum of their bounds.
-/// The walk charges no budget and evaluates nothing, so it can't make a
-/// comparison run out of budget or stack space where it wouldn't have; it
-/// costs time, at most the pairs of parts it reaches, each pair once past
-/// the first [`IDENTICAL_UNRECORDED`] ([`identical_within`]).
+///
+/// The walk costs a budget step per pair of layers it compares
+/// ([`identical_charged`]), whatever it answers, so the budget bounds it
+/// like the rest of a comparison: nothing remembers a walk, and one pair
+/// can be met and walked many times while the comparison around it takes
+/// a few steps a meeting (two alike values built apart, shared by many
+/// siblings; a stuck pair not alike that the tree memo then answers,
+/// SW-6802). It evaluates nothing and keeps its own work list, so it can't
+/// make a comparison run out of stack space; it can run out of budget
+/// (`E-RESOURCE`), never change an answer. With the shortcuts off there is
+/// no walk and no charge.
 #[inline(never)]
-fn alike(memo: &CallMemo, a: &Value, b: &Value) -> bool {
-    memo.nested.is_multiple_of(ALIKE_EVERY) && same_value(a, b)
+fn alike(g: &Ev, memo: &CallMemo, a: &Value, b: &Value) -> Result<bool> {
+    Ok(memo.nested.is_multiple_of(ALIKE_EVERY)
+        && !shortcuts_disabled()
+        && identical_charged(g, Same::Values(a, b))?)
 }
 
 /// Where [`conv_step`] starts comparing a pair, or takes it up again after
@@ -7396,7 +7405,7 @@ fn recurse(
             let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
                 unreachable!("two calls, from conv_step")
             };
-            if alike(memo, a, b) || same_spines(g, level, s1, s2, memo)? {
+            if alike(g, memo, a, b)? || same_spines(g, level, s1, s2, memo)? {
                 memo.record(level, a, b, Found::Equal);
                 return Ok(Resume::Answer(true));
             }
@@ -7405,7 +7414,7 @@ fn recurse(
         }
         // Two neutral values with one head: alike ones are equal whichever
         // way below would compare them (SW-6794).
-        _ if alike(memo, a, b) => Ok(Resume::Answer(true)),
+        _ if alike(g, memo, a, b)? => Ok(Resume::Answer(true)),
         Recursion::Folded => {
             let (_, s1, s2) = def_spines(a, b);
             Ok(if same_spines(g, level, s1, s2, memo)? {
@@ -9450,7 +9459,8 @@ fn identical(first: Same) -> bool {
 }
 
 /// [`identical`] at a budget step per pair of layers compared, for the
-/// memos' lookups, which may walk many recorded pairs. Solved
+/// memos' lookups, which may walk many recorded pairs, and for
+/// conversion's walk of a pair it would recurse on ([`alike`]). Solved
 /// metavariables aren't looked through, as with `identical`'s `None`.
 fn identical_charged(g: &Ev, first: Same) -> Result<bool> {
     identical_within(first, None, Some(g))
