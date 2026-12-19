@@ -1,5 +1,5 @@
 {
-  "next": 7299,
+  "next": 7300,
   "tickets": [
     {
       "id": 47,
@@ -66034,7 +66034,7 @@
     {
       "id": 7293,
       "title": "[Opus paper] Derived field accessors are n² in constructors (SW-7285): each T.%C%k%at is a Case with one arm per constructor, non-matching arms refuted (absurd … Nat.equalFalse …, ~14 nodes), 3n such declarations → n² nodes (397 K of 528 K at 100 constructors, 1.59 M of 1.93 M at 200); 400 constructors check in 18.5 s. Design a linear form: one shared case tree per type that every at/view/etaAt reads, refutation once (docs/proposals/derived-equality.md §5.6 and derive_rebuild's doc call it linear); plus a node-count guard in derive_cost. Constant-factor options (shared refutation helper; tuple-valued at per constructor) ~1.3x, estimated",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66042,10 +66042,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:56, Opus paper, est. 40 min.",
+      "body": "Started 19 Dec 05:56, Opus paper, est. 40 min.\n\nDesign merged 19 Dec (docs/proposals/derived-linear.md): option 4.3, no statement or kernel change, no decisions for Matt; stage 1 → SW-7299. Model result: Opus, worked, ~7 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "bb5f98ede6"
+      ]
     },
     {
       "id": 7294,
@@ -66132,6 +66134,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 05:32, Opus, est. 45 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7299,
+      "title": "[Opus] Derived declarations linear in constructors, stage 1 (docs/proposals/derived-linear.md option 4.3): T.%F type family by tag (nested NumCase), shared T.%get/T.%getP, %C%k%at as a J cast (no refutation arms), %C%k/%pack via cast + one-arm NumCase; statements unchanged, kernel untouched; guard test derive_cost derived_nodes_grow_linearly_with_constructors (100 ≤ 2.2× 50's nodes, < 3.5 K nodes/constructor); measure run-time steps of derived == (keep %C%k a full Case if > 1.5×); check unify/fold.rs readback of stuck casts, JS extraction, universe levels; re-record hashes. Predicted 400×3: 18.5 s → ~6.5 s (est.). Est. 60 min",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
