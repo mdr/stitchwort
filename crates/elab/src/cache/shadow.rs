@@ -140,6 +140,14 @@
 //! component would be a scan
 //! (`library.rs`' `load_library_file`).
 //!
+//! **The unit's own switches** (SW-7318). A plain field of the unit that
+//! the whole namespace's syntax sets and a component reads is a question:
+//! [`Ask::ArithmeticForAuto`], whether `auto` may use `arithmetic`
+//! (`auto::from_facts`), set from the module's needs before its first
+//! component, so the same when the list is written and when it is asked
+//! again. `Unit::asked` (`state/unit.rs`) names every field of the unit
+//! with how a list covers it, so that the next one can't be left out.
+//!
 //! **The coarse question** ([`Elaborator::shadow_coarse_answer`]), which a
 //! list with a scan asks, covers the library files in reach by their keys,
 //! their text with that of the files they need, as the blunt key does: the
@@ -168,7 +176,7 @@ use stitchwort_syntax::ast::Decl;
 
 /// Part of every list's key: a change to what a list holds, or to what
 /// the recorder records, bumps it.
-const SHADOW_FORMAT: u32 = 13;
+const SHADOW_FORMAT: u32 = 14;
 
 /// The prefix of a list's unit.
 pub const UNIT_PREFIX: &str = "sh.";
@@ -289,6 +297,7 @@ fn put_ask(out: &mut Vec<u8>, ask: &Ask, files: &[&str]) {
         }
         Ask::Declares(name) => (32, name, 0),
         Ask::Referenced(key) => (33, key, 0),
+        Ask::ArithmeticForAuto => (34, "", 0),
     };
     out.push(tag);
     out.extend_from_slice(&(n as u32).to_le_bytes());
@@ -373,6 +382,7 @@ impl Cursor<'_> {
             30 => Ask::BranchEquations(s),
             32 => Ask::Declares(s),
             33 => Ask::Referenced(s),
+            34 => Ask::ArithmeticForAuto,
             _ => return None,
         })
     }
@@ -926,6 +936,7 @@ impl Elaborator {
             Ask::Referenced(key) => {
                 reads::answer_of([&[u8::from(self.unit.module.referenced.contains(key))][..]])
             }
+            Ask::ArithmeticForAuto => self.unit.asked().arithmetic_for_auto_answer(),
             _ => self.scope.answer(ask),
         }
     }
@@ -1448,6 +1459,7 @@ mod tests {
                 ),
                 (Ask::Declares("Colour.ext".into()), [8; 32]),
                 (Ask::Aliases(0), [10; 32]),
+                (Ask::ArithmeticForAuto, [11; 32]),
             ],
             fingerprint: [9; 32],
         };

@@ -1024,7 +1024,7 @@ fn from_facts(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     if let Some(proof) = size_from_member(cx, goal)? {
         return Ok(Some(proof));
     }
-    if cx.e.unit.omega_for_auto {
+    if cx.e.arithmetic_for_auto() {
         return crate::omega::prove_for_auto(cx, goal, cx.span);
     }
     Ok(None)

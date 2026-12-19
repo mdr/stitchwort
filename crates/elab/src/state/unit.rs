@@ -66,6 +66,9 @@ pub(crate) struct Unit {
     /// typed in afterwards (`eval` after `prepare_expr`, the REPL) is
     /// checked with the value of the last module, or the default (`false`)
     /// before any, and a rewind mark keeps it (SW-1150).
+    ///
+    /// Elaboration reads it through [`Unit::asked`] only, so the check
+    /// cache's read recorder hears of it.
     pub(crate) omega_for_auto: bool,
     /// The files `include` read in the namespace being elaborated, with a
     /// hash of their text, for its cache entry.
@@ -84,7 +87,73 @@ pub(crate) struct Mark {
     omega_for_auto: bool,
 }
 
+/// The fields of a [`Unit`] that a component's elaboration reads and that
+/// something outside the component's own text can change: each is a
+/// question on its read list ([`Unit::asked`]).
+pub(crate) struct Asked {
+    /// [`crate::reads::Ask::ArithmeticForAuto`]: `Unit::omega_for_auto`.
+    pub(crate) arithmetic_for_auto: bool,
+}
+
+impl Asked {
+    /// [`crate::reads::Ask::ArithmeticForAuto`]'s answer.
+    pub(crate) fn arithmetic_for_auto_answer(&self) -> [u8; 32] {
+        crate::reads::answer_of([&[u8::from(self.arithmetic_for_auto)][..]])
+    }
+}
+
 impl Unit {
+    /// How the check cache covers each field while a component of a
+    /// project namespace is elaborated with a read list
+    /// (`cache/shadow.rs`), and the fields that are questions. Every field
+    /// is named, so a new one doesn't compile until it is put in one of
+    /// three classes:
+    ///
+    /// - **keyed**: fixed by what the list's key holds
+    ///   (`Elaborator::shadow_start`), or the same for every component
+    ///   that gets a list (`shadow_possible`);
+    /// - **asked**: read through a question whose answer is on the list.
+    ///   A plain field of this class goes in [`Asked`], and elaboration
+    ///   reads it from there through an accessor that notes the question;
+    /// - **not read**: an output, or the host's or the cache's own
+    ///   bookkeeping, which no component's result depends on.
+    ///
+    /// A field that decides a result and is read straight from the unit
+    /// is in no key or list: a cached check then passes what a fresh one
+    /// rejects (SW-7318).
+    pub(crate) fn asked(&self) -> Asked {
+        let Unit {
+            // Asked: the module's items, files, imports and references
+            // are read through `reads.rs`' M and N questions, and its
+            // namespace and the component's own text are in the key.
+            module: _,
+            // Keyed: empty for every project namespace.
+            module_path: _,
+            // Keyed: the namespace, which the key holds.
+            namespace_root: _,
+            // Keyed: only set for a file loaded on its own, which gets no
+            // list.
+            file_mode: _,
+            // Not read: the host's, between files.
+            next_include_location: _,
+            // Keyed: off for every component that gets a list.
+            loading_prelude: _,
+            // Not read: an output.
+            warnings: _,
+            // Not read: the cache's own, compared when the namespace ends.
+            namespace_capture: _,
+            // Not read: taken when the module starts, before any component.
+            skip_navigation_walk: _,
+            // Asked: `Ask::ArithmeticForAuto`.
+            omega_for_auto,
+            // Asked: an output that `Ask::File` is answered from.
+            include_trace: _,
+        } = self;
+        Asked {
+            arithmetic_for_auto: *omega_for_auto,
+        }
+    }
+
     /// The full logical name of a declaration named `name` in the module
     /// being elaborated: what the kernel is given as its path, which is
     /// hashed for a data type (types are nominal).

@@ -1454,6 +1454,18 @@ impl Elaborator {
         self.unit.omega_for_auto
     }
 
+    /// Whether `auto` may try `arithmetic`, noted as
+    /// [`crate::reads::Ask::ArithmeticForAuto`]: the read that decides
+    /// something while a component is elaborated.
+    pub(crate) fn arithmetic_for_auto(&self) -> bool {
+        let asked = self.unit.asked();
+        crate::reads::note(
+            || crate::reads::Ask::ArithmeticForAuto,
+            || asked.arithmetic_for_auto_answer(),
+        );
+        asked.arithmetic_for_auto
+    }
+
     /// The warnings the library's own files reported as they loaded. They
     /// aren't shown to programs: a test of the library itself reads them.
     pub fn library_warnings(&self) -> &[Diagnostic] {
