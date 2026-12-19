@@ -512,3 +512,44 @@ fn suggested_imports_work_when_pasted() {
         }
     }
 }
+
+/// The note listing the library's names for an unknown bare name doesn't
+/// depend on which library files happen to be loaded (SW-7289).
+#[test]
+fn the_library_note_doesnt_depend_on_what_is_loaded() {
+    fn note(prefix: &str, call: &str) -> String {
+        let source = format!("{prefix}def g: Nat := {call}\n");
+        let mut session = Session::new();
+        let errors = session.load("test.sw", &source).expect_err("unknown name");
+        errors
+            .iter()
+            .flat_map(|d| &d.notes)
+            .find(|note| note.contains("the library has"))
+            .cloned()
+            .unwrap_or_default()
+    }
+    fn eager_note(call: &str) -> String {
+        let source = format!("def g: Nat := {call}\n");
+        let mut session = Session::eager();
+        let errors = session.load("test.sw", &source).expect_err("unknown name");
+        errors
+            .iter()
+            .flat_map(|d| &d.notes)
+            .find(|note| note.contains("the library has"))
+            .cloned()
+            .unwrap_or_default()
+    }
+    // Nothing loaded against everything loaded: `empty` lists the equations
+    // `Std.Map.map.eq.empty` and the like only while the file that might
+    // declare them is unloaded.
+    for name in ["empty", "map", "toText"] {
+        let call = format!("{name} 1 2");
+        assert_eq!(note("", &call), eager_note(&call), "`{name}`");
+    }
+    // One namespace loaded first.
+    let loads = "def warm: Nat := Std.Text.map \"a\" (c => c)\n\n";
+    assert_eq!(
+        note("", "map [1] (x => x)"),
+        note(loads, "map [1] (x => x)")
+    );
+}
