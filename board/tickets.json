@@ -66809,7 +66809,7 @@
     {
       "id": 7337,
       "title": "[Opus] Kernel Rebuild::read_back evaluates with a fresh copy of the whole context per closure (eval → env.into(), check.rs:2947, value.rs:1289): build the environment once and use eval_shared as Ctx does (check.rs:218). Results identical, no rule change. Predicted 400×3 List Node kernel 2.78 → ~2.4 s; stop if under 0.15 s. Guard test, perf-log entry, small Fable review (SW-7335 stage 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66817,7 +66817,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:23, Fable build (Matt: keep going until 21:00); hard stop 20:55; Fable review after.",
+      "body": "\nStarted 19 Dec 20:23, Fable build (Matt: keep going until 21:00); hard stop 20:55; Fable review after.\n\nLane, 19 Dec 20:44: done in 13e9b95399. Rebuild builds its Env at the first read-back and uses eval_shared. List Node 400x3 kernel 3.84 s -> 3.24 s (-0.60 s, predicted -0.3 to -0.4), instructions -6.7%; List Nat unchanged; steps, nodes, read-backs identical on every --timings=all row. Guard test rebuild::reread_function_types_share_one_environment (fails without the fix). Core lib+it 534 pass, soundness 1 pass, driver hash/pins/cost 19 pass. Note: a kache-restored \"before\" is not like for like with a locally compiled \"after\" (made List Nat look 0.12-0.17 s slower); perf-log entry records it.\n",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
