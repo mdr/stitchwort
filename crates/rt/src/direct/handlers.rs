@@ -65,6 +65,11 @@
 //! skip those clauses; it is transparent only for a convention whose row
 //! has the one ability, the inner handler's.
 //!
+//! **Switches.** `STITCHWORT_DIRECT=0` turns off the whole direct pass
+//! ([`enabled`]: this and the `{Partial}` twins of SW-7245);
+//! `STITCHWORT_DIRECT_HANDLERS=0` turns off handler removal alone
+//! ([`handlers_enabled`]); `STITCHWORT_DIRECT_ENTRY=0` turns off entries.
+//!
 //! **Direct entries** (§2.6), on unless `STITCHWORT_DIRECT_ENTRY=0`
 //! ([`entries_enabled`]): a function value applied under the handler is
 //! looked up with [`PrimOp::DirectEntry`] in a constant table of twins, of
@@ -138,7 +143,27 @@ pub fn enabled() -> bool {
         .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT").is_none_or(|v| v != "0"))
 }
 
+/// Whether handler removal runs, within the whole pass:
+/// `STITCHWORT_DIRECT_HANDLERS=0` turns it off and leaves SW-7245's
+/// `{Partial}` twins on, so the two can be compared separately.
+/// `STITCHWORT_DIRECT=0` still turns both off.
+pub fn handlers_enabled() -> bool {
+    HANDLERS
+        .get()
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_HANDLERS").is_none_or(|v| v != "0"))
+}
+
+/// `f`, with handler removal on or off on this thread (the `{Partial}`
+/// twins follow [`with_switch`] alone).
+pub fn with_handlers<R>(on: bool, f: impl FnOnce() -> R) -> R {
+    let old = HANDLERS.replace(Some(on));
+    let out = f();
+    HANDLERS.set(old);
+    out
+}
+
 thread_local! {
+    static HANDLERS: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static SWITCH: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static ENTRIES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }

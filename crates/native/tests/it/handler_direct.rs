@@ -2,7 +2,9 @@
 //! `stitchwort_rt::direct::handlers`): code under a state handler in view
 //! compiled as plain code, on the machine and natively, against the
 //! reference runner and against the same program with the pass off
-//! (`STITCHWORT_DIRECT=0`, here `direct::handlers::with_switch`).
+//! (`STITCHWORT_DIRECT_HANDLERS=0`, here `direct::handlers::with_handlers`,
+//! which leaves SW-7245's `{Partial}` twins on; and the whole pass,
+//! `STITCHWORT_DIRECT=0`, `with_switch`).
 
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::run::{Outcome as RefOutcome, Policy as RefPolicy};
@@ -26,16 +28,29 @@ fn session(source: &str) -> Session {
 /// The program lowered with the pass on or off, and with or without
 /// direct entries (off with `STITCHWORT_DIRECT_ENTRY=0`).
 fn lowered(session: &mut Session, direct: bool, entries: bool) -> (Program, Limits) {
-    use stitchwort_rt::direct::handlers::{with_entries, with_switch};
+    lowered_with(session, direct, direct, entries)
+}
+
+/// As [`lowered`], with handler removal switched apart from the rest of
+/// the pass (`direct`: the whole pass, so SW-7245's `{Partial}` twins too).
+fn lowered_with(
+    session: &mut Session,
+    direct: bool,
+    handlers: bool,
+    entries: bool,
+) -> (Program, Limits) {
+    use stitchwort_rt::direct::handlers::{with_entries, with_handlers, with_switch};
     let main = session.main().expect("`main` has the right type");
     let program = with_switch(direct, || {
-        with_entries(entries, || {
-            lower_main(
-                &session.elab.ev(),
-                session.elab.options.limits,
-                main.term(),
-                main.row,
-            )
+        with_handlers(handlers, || {
+            with_entries(entries, || {
+                lower_main(
+                    &session.elab.ev(),
+                    session.elab.options.limits,
+                    main.term(),
+                    main.row,
+                )
+            })
         })
     })
     .expect("lowers");
@@ -109,17 +124,25 @@ fn agrees_with(source: &str, expected: &str, twinned: Option<bool>, with_referen
         if with_reference {
             assert_eq!(reference(&mut session), expected, "reference");
         }
-        for (direct, entries) in [(true, false), (true, true), (false, false)] {
-            let (program, limits) = lowered(&mut session, direct, entries);
+        // Handler removal off keeps the `{Partial}` twins on, so the
+        // comparison isolates handler removal; the last row is the whole
+        // pass off.
+        for (direct, handlers, entries) in [
+            (true, true, false),
+            (true, true, true),
+            (true, false, false),
+            (false, false, false),
+        ] {
+            let (program, limits) = lowered_with(&mut session, direct, handlers, entries);
             let made = twins(&program);
-            if direct && !entries {
+            if handlers && !entries {
                 if let Some(twinned) = twinned {
                     assert_eq!(made > 0, twinned, "twins made: {made}");
                 }
-            } else if !direct {
-                assert_eq!(made, 0, "twins with the pass off");
+            } else if !handlers {
+                assert_eq!(made, 0, "handler twins with handler removal off");
             }
-            let on = format!("on: {direct}, entries: {entries}");
+            let on = format!("pass: {direct}, handlers: {handlers}, entries: {entries}");
             assert_eq!(machine(&program, limits), expected, "machine, {on}");
             assert_eq!(native(&program, limits), expected, "native, {on}");
         }

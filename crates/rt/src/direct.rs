@@ -66,7 +66,8 @@
 //! and the bounded walks are shared; only the translation of a computation
 //! ([`Translator::delay`]) is particular to `Delay`. Its first stage is
 //! [`handlers`], which runs first. `STITCHWORT_DIRECT=0` turns the whole
-//! pass off ([`handlers::enabled`]).
+//! pass off ([`handlers::enabled`]); `STITCHWORT_DIRECT_HANDLERS=0` turns
+//! off handler removal alone ([`handlers::handlers_enabled`]).
 
 pub mod handlers;
 
@@ -118,7 +119,9 @@ pub fn apply(program: &mut Program, facts: &Facts) {
     if !handlers::enabled() {
         return;
     }
-    handlers::apply(program, facts.comp, facts.plus);
+    if handlers::handlers_enabled() {
+        handlers::apply(program, facts.comp, facts.plus);
+    }
     let bodies = group_bodies(program);
     let n = program.globals.len();
     let mut candidate: Vec<bool> = (0..n)
