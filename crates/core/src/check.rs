@@ -3209,9 +3209,23 @@ pub fn later_types_mention(binders: &[(Name, Term)], i: usize) -> bool {
         .any(|(j, (_, ty))| ty.mentions(j - 1 - i))
 }
 
-/// Infers the type of a closed term.
+/// Infers the type of a closed term checked on its own: an expression to
+/// check, evaluate or run, which enters no definition.
+///
+/// A `case` anywhere in it is `E-MALFORMED`. Only a definition has a case
+/// tree: a `case` whose scrutinee is unknown stays stuck as its
+/// definition's folded call, and one in a bare term has no call to be
+/// (`value::stuck_tree`). So `n => case n …` could be checked but not read
+/// back.
 pub fn infer_closed(g: &Ev, term: &Term, span: Span) -> Result<(Term, Value)> {
-    infer(&mut Ctx::new(g, span), term)
+    let mut cx = Ctx::new(g, span);
+    if !case_only_in_tree(term, false) {
+        return Err(malformed(
+            &cx,
+            "`case` may only appear in a definition's case tree, and this term isn't a definition",
+        ));
+    }
+    infer(&mut cx, term)
 }
 
 /// Definition `def`'s type as a value under the current transparency set.
