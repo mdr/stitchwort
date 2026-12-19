@@ -236,8 +236,22 @@ pub(super) fn annotation_metas_may_ignore(cx: &Ctx, metas_from: usize) {
             Some((metas_from + i, ty, arity))
         })
         .collect();
+    // A meta made under binders of the annotation's own (the ascription
+    // `((xs != []): Bool)` binds a variable while it elaborates) is applied
+    // to more variables than the context has now, and its type mentions
+    // them: reading it back here would be outside the context it was made
+    // in.
+    let arguments = cx
+        .env
+        .iter()
+        .enumerate()
+        .filter(
+            |(l, v)| matches!(v, Value::Neutral(Head::Var(x, _, _), s) if x == l && s.is_empty()),
+        )
+        .count();
     for (m, ty, arity) in made {
-        if let Some(ignorable) = ignorable_arguments(cx, &ty)
+        if arity == arguments
+            && let Some(ignorable) = ignorable_arguments(cx, &ty)
             && ignorable.len() == arity
         {
             cx.metas().set_meta_ignorable(m, ignorable);
