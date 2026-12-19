@@ -66913,7 +66913,7 @@
     {
       "id": 7343,
       "title": "[Opus] auto for n ≠ 3 fails in the False arm of a nested match c inside a catch-all arm (True arm passes; arm order doesn't matter): E-TYPE-MISMATCH 'Trivial builds a Unit, but the expected type is (match …) n'. Reproducer in docs/proposals/semantic-body-readers.md §5 (SW-7342 F1)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66921,7 +66921,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
