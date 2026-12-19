@@ -66813,7 +66813,7 @@
     {
       "id": 7337,
       "title": "[Opus] Kernel Rebuild::read_back evaluates with a fresh copy of the whole context per closure (eval → env.into(), check.rs:2947, value.rs:1289): build the environment once and use eval_shared as Ctx does (check.rs:218). Results identical, no rule change. Predicted 400×3 List Node kernel 2.78 → ~2.4 s; stop if under 0.15 s. Guard test, perf-log entry, small Fable review (SW-7335 stage 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66821,10 +66821,13 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:23, Fable build (Matt: keep going until 21:00); hard stop 20:55; Fable review after.",
+      "body": "Started 19 Dec 20:23, Fable build (Matt: keep going until 21:00); hard stop 20:55; Fable review after.\n\nMerged 19 Dec after Fable review (docs/reviews/SW-7337-review.md: merge; rho is an immutable borrow, nothing to invalidate; no answer or kernel step changes; 14,783 rows identical on 10 examples). 400×3 List Node kernel 3.84 → 3.24 s. Check: 649 passed incl. all core, soundness, hashes, _cost. Model result: Fable, worked, 21 min (est. 20).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "13e9b95399",
+        "c5a6e12840"
+      ]
     },
     {
       "id": 7338,
