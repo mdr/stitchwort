@@ -67066,7 +67066,7 @@
     {
       "id": 7352,
       "title": "[Fable, paper] inline_proof checks uses_marks on the proof only: a lifted proof whose statement needs a catch-all's marks is a separate gap from SW-7343: probe and diagnose (SW-7343 design finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67074,7 +67074,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 19 Dec 20:52, Fable paper (last start before 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
