@@ -717,6 +717,83 @@ pub(crate) fn reads(e: &Expr, s: Slot) -> usize {
     }
 }
 
+/// Whether `e` reads `s` other than as the scrutinee of a one-arm match,
+/// the form a field read takes.
+fn read_whole(e: &Expr, s: Slot) -> bool {
+    let any = |a: &[Expr]| a.iter().any(|x| read_whole(x, s));
+    match e {
+        Expr::Local(t) => *t == s,
+        Expr::Captured(_)
+        | Expr::Global(_)
+        | Expr::Erased
+        | Expr::Lit(_)
+        | Expr::DoneK
+        | Expr::Unreachable => false,
+        Expr::Match(x, MatchKind::Data(_), arms)
+            if matches!(**x, Expr::Local(y) if y == s) && arms.len() == 1 =>
+        {
+            read_whole(&arms[0].body, s)
+        }
+        Expr::Call(_, a)
+        | Expr::Prim(_, a)
+        | Expr::PartialApp(_, a)
+        | Expr::Closure(_, a)
+        | Expr::Ctor(_, _, a) => any(a),
+        Expr::Apply(f, a) => read_whole(f, s) || any(a),
+        Expr::Let(_, v, b) => read_whole(v, s) || read_whole(b, s),
+        Expr::Match(x, _, arms) => read_whole(x, s) || arms.iter().any(|a| read_whole(&a.body, s)),
+        Expr::NumSwitch(x, arms, d) => {
+            read_whole(x, s) || arms.iter().any(|(_, b)| read_whole(b, s)) || read_whole(d, s)
+        }
+        Expr::If(c, t, f) => read_whole(c, s) || read_whole(t, s) || read_whole(f, s),
+    }
+}
+
+/// Whether `x`'s value is `v` or a field of it at any depth: `v`, or a
+/// one-arm match of such a value that gives one of the fields it binds.
+fn part_of(x: &Expr, v: Slot) -> bool {
+    match x {
+        Expr::Local(y) => *y == v,
+        Expr::Match(s, MatchKind::Data(_), arms) if arms.len() == 1 && part_of(s, v) => arms[0]
+            .fields
+            .iter()
+            .any(|(_, f)| part_of(&arms[0].body, *f)),
+        _ => false,
+    }
+}
+
+/// Whether `e` hands `v`, or a field of it at any depth (read through
+/// one-arm matches), to something that may change it in place: an array
+/// change (`set`, `push`, `pop`) or a call.
+fn hands_on(e: &Expr, v: Slot) -> bool {
+    let is_v = |x: &Expr| matches!(x, Expr::Local(y) if *y == v);
+    let passes = |a: &[Expr]| a.iter().any(|x| part_of(x, v) || hands_on(x, v));
+    let any = |a: &[Expr]| a.iter().any(|x| hands_on(x, v));
+    match e {
+        Expr::Local(_)
+        | Expr::Captured(_)
+        | Expr::Global(_)
+        | Expr::Erased
+        | Expr::Lit(_)
+        | Expr::DoneK
+        | Expr::Unreachable => false,
+        Expr::Prim(op, a) => (op.consumes() && a.first().is_some_and(|x| part_of(x, v))) || any(a),
+        Expr::Call(_, a) | Expr::PartialApp(_, a) => passes(a),
+        Expr::Apply(f, a) => hands_on(f, v) || passes(a),
+        Expr::Closure(_, a) | Expr::Ctor(_, _, a) => any(a),
+        Expr::Match(x, MatchKind::Data(_), arms) if is_v(x) && arms.len() == 1 => {
+            let arm = &arms[0];
+            arm.fields.iter().any(|(_, f)| hands_on(&arm.body, *f)) || hands_on(&arm.body, v)
+        }
+        Expr::Let(_, x, b) => hands_on(x, v) || hands_on(b, v),
+        Expr::Match(x, _, arms) => hands_on(x, v) || arms.iter().any(|a| hands_on(&a.body, v)),
+        Expr::NumSwitch(x, arms, d) => {
+            hands_on(x, v) || arms.iter().any(|(_, b)| hands_on(b, v)) || hands_on(d, v)
+        }
+        Expr::If(c, t, f) => hands_on(c, v) || hands_on(t, v) || hands_on(f, v),
+    }
+}
+
 /// `e` with each match of `s` (a variable whose type has one constructor)
 /// replaced by its arm, whose fields are to be read from `fields`: `map`
 /// gets what each slot the arms bound stands for.
@@ -1490,11 +1567,23 @@ impl Simp<'_> {
     /// An expression qualifies if it reads a field of a variable wherever
     /// it's evaluated (not only in a branch) and reads the variable again,
     /// a field or the whole: a constructor, a call, a native, a closure,
-    /// or a `let` whose value reads the field. Only a type with one
-    /// constructor is taken apart, so the match can't fail wherever it's
-    /// put. Everything here is pure, so reading the fields earlier changes
-    /// no result; a field read early is held a little longer, until its
-    /// last use.
+    /// a `let` whose value reads the field, or an `if`, number switch or
+    /// `match` whose condition or scrutinee hands the field to an array
+    /// change or a call, with the variable read again (perhaps in a
+    /// branch) but never whole: `if (d.left.push 1).size > 3 then
+    /// d.right.size else 0` pushes onto an unshared `left`. Only a type
+    /// with one constructor is taken apart, so the match can't fail
+    /// wherever it's put. Everything here is pure, so reading the fields
+    /// earlier changes no result; a field read early is held a little
+    /// longer, until its last use.
+    ///
+    /// The elaborator's cost model relies on this pass: its in-place
+    /// verdict for a change to one field of an unshared record
+    /// (`last_use` in crates/elab/src/consume.rs, and the `time` it
+    /// charges) assumes the runtime takes each field out on its own
+    /// wherever this pass does. A shape this pass leaves whole while
+    /// another field is read later makes the change copy, and `f.time`
+    /// undercount it.
     fn take_apart(&mut self, e: Expr) -> Expr {
         let e = match self.taken_apart_first(&e) {
             Some((s, t)) => {
@@ -1580,6 +1669,16 @@ impl Simp<'_> {
             Expr::Apply(f, a) => {
                 self.projections(f, &mut found);
                 a.iter().for_each(|x| self.projections(x, &mut found));
+            }
+            // Only a variable whose field the condition may change, and
+            // that nothing reads whole. Taken apart before the branches, a
+            // cell that a branch would have found unshared (another holder
+            // dropped as the branch starts) is unpacked while still shared,
+            // so its branch can't reuse it: worth it only to save the
+            // change's copy, and only if the record dies there anyway.
+            Expr::If(x, ..) | Expr::NumSwitch(x, ..) | Expr::Match(x, ..) => {
+                self.projections(x, &mut found);
+                found.retain(|(s, _)| hands_on(x, *s) && !read_whole(e, *s));
             }
             _ => return None,
         }

@@ -1,0 +1,817 @@
+//! Handler removal, stage 1 (docs/proposals/handler-removal.md;
+//! `stitchwort_rt::direct::handlers`): code under a state handler in view
+//! compiled as plain code, on the machine and natively, against the
+//! reference runner and against the same program with the pass off
+//! (`STITCHWORT_DIRECT_HANDLERS=0`, here `direct::handlers::with_handlers`,
+//! which leaves SW-7245's `{Partial}` twins on; and the whole pass,
+//! `STITCHWORT_DIRECT=0`, `with_switch`).
+
+use stitchwort_driver::driver::{Session, with_stack};
+use stitchwort_driver::run::{Outcome as RefOutcome, Policy as RefPolicy};
+use stitchwort_native::n1::{Options, compile, stack_for};
+use stitchwort_rt::{
+    Limits, Outcome, Policy, Program, lower_main, run_main_native_with, run_main_with,
+};
+
+use crate::common::STACK;
+
+fn session(source: &str) -> Session {
+    let mut session = Session::for_stack(STACK);
+    session.use_test_std_cache();
+    session
+        .load("test.sw", source)
+        .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+    session
+}
+
+/// `session`'s `main` lowered, with the pass on or off.
+/// The program lowered with the pass on or off, and with or without
+/// direct entries (off with `STITCHWORT_DIRECT_ENTRY=0`).
+fn lowered(session: &mut Session, direct: bool, entries: bool) -> (Program, Limits) {
+    lowered_with(session, direct, direct, entries)
+}
+
+/// As [`lowered`], with handler removal switched apart from the rest of
+/// the pass (`direct`: the whole pass, so SW-7245's `{Partial}` twins too).
+fn lowered_with(
+    session: &mut Session,
+    direct: bool,
+    handlers: bool,
+    entries: bool,
+) -> (Program, Limits) {
+    use stitchwort_rt::direct::handlers::{with_entries, with_handlers, with_switch};
+    let main = session.main().expect("`main` has the right type");
+    let program = with_switch(direct, || {
+        with_handlers(handlers, || {
+            with_entries(entries, || {
+                lower_main(
+                    &session.elab.ev(),
+                    session.elab.options.limits,
+                    main.term(),
+                    main.row,
+                )
+            })
+        })
+    })
+    .expect("lowers");
+    program.validate().expect("well formed");
+    (program, Limits::from_core(session.elab.options.limits))
+}
+
+fn reference(session: &mut Session) -> String {
+    let main = session.main().expect("`main` has the right type");
+    let mut output = Vec::new();
+    let result = session.run_main_with(
+        &main,
+        &mut "".as_bytes(),
+        &mut output,
+        &RefPolicy { max_ticks: None },
+        &mut |_| {},
+    );
+    assert!(matches!(result, Ok(RefOutcome::Finished)), "{result:?}");
+    String::from_utf8(output).expect("text")
+}
+
+fn machine(program: &Program, limits: Limits) -> String {
+    let mut output = Vec::new();
+    let result = run_main_with(
+        program,
+        limits,
+        &Policy { max_ticks: None },
+        &mut "".as_bytes(),
+        &mut output,
+    );
+    assert!(matches!(result, Ok(Outcome::Finished)), "{result:?}");
+    String::from_utf8(output).expect("text")
+}
+
+fn native(program: &Program, limits: Limits) -> String {
+    let image = stitchwort_rt::code::compile(program);
+    let islands = compile(program, image, Options::default()).expect("compiles");
+    let stack =
+        stack_for(limits.frames as u64, islands.max_frame, &islands.widest).expect("fits the cap");
+    let mut output = Vec::new();
+    let result = run_main_native_with(
+        Box::new(islands),
+        limits,
+        stack.min(STACK),
+        &Policy { max_ticks: None },
+        &mut "".as_bytes(),
+        &mut output,
+    );
+    assert!(matches!(result, Ok(Outcome::Finished)), "{result:?}");
+    String::from_utf8(output).expect("text")
+}
+
+/// How many handler twins `program` has.
+fn twins(program: &Program) -> usize {
+    (program.globals.iter())
+        .filter(|g| g.name.ends_with(stitchwort_rt::direct::handlers::MARK))
+        .count()
+}
+
+/// `source` prints `expected` on the reference runner, and on the machine
+/// and natively with the pass on and off; with it on, `twinned` says
+/// whether handler twins were made (`None`: not checked).
+fn agrees(source: &str, expected: &str, twinned: impl Into<Option<bool>>) {
+    agrees_with(source, expected, twinned.into(), true)
+}
+
+fn agrees_with(source: &str, expected: &str, twinned: Option<bool>, with_reference: bool) {
+    let (source, expected) = (source.to_string(), expected.to_string());
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        if with_reference {
+            assert_eq!(reference(&mut session), expected, "reference");
+        }
+        // Handler removal off keeps the `{Partial}` twins on, so the
+        // comparison isolates handler removal; the last row is the whole
+        // pass off.
+        for (direct, handlers, entries) in [
+            (true, true, false),
+            (true, true, true),
+            (true, false, false),
+            (false, false, false),
+        ] {
+            let (program, limits) = lowered_with(&mut session, direct, handlers, entries);
+            let made = twins(&program);
+            if handlers && !entries {
+                if let Some(twinned) = twinned {
+                    assert_eq!(made > 0, twinned, "twins made: {made}");
+                }
+            } else if !handlers {
+                assert_eq!(made, 0, "handler twins with handler removal off");
+            }
+            let on = format!("pass: {direct}, handlers: {handlers}, entries: {entries}");
+            assert_eq!(machine(&program, limits), expected, "machine, {on}");
+            assert_eq!(native(&program, limits), expected, "native, {on}");
+        }
+    });
+}
+
+/// A state handler whose `bump` resumes last and whose `quit` never does:
+/// the operation is answered in place and `quit` is an early return. The
+/// second run quits; the third runs a function value under the handler,
+/// which falls back to today's runtime from inside the twin.
+const COUNTER: &str = r#"
+import Std (Empty, IO, List, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+  quit: () → {Counter} Empty
+
+def sumUp (xs: List Nat) (total: Nat): {Counter} Nat := match xs with
+  | [] => total
+  | [x, ..rest] =>
+    let seen := Counter.bump x
+    if seen > 10 then Empty.absurd Counter.quit() else sumUp rest (total + seen)
+
+def each (xs: List Nat) (f: Nat → {Counter} ()): {Counter} () := match xs with
+  | [] => ()
+  | [x, ..rest] =>
+    f x
+    each rest f
+
+def runCounter (program: () → {Counter} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k state (state + by)
+      | Counter.quit u, k => state => 0
+  go 0
+
+def main(): {IO} () :=
+  IO.print "${runCounter (() => sumUp [1, 2, 3] 0)} ${runCounter (() => sumUp [5, 6, 7] 0)}"
+  let second := runCounter (() =>
+    each [1, 2, 3] (x =>
+      let _ := Counter.bump x
+      ())
+    7)
+  IO.print "${second}"
+"#;
+
+#[test]
+fn resuming_last_and_never_agree_with_the_pass_off() {
+    agrees(COUNTER, "10 0\n13\n", true);
+}
+
+/// A clause that resumes on one path only isn't in stage 1's scope: the
+/// handler keeps today's path whole.
+#[test]
+fn a_clause_that_resumes_on_some_paths_keeps_todays_path() {
+    let source = r#"
+import Std (IO, Nat)
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+def asks (n: Nat): {Ask} Nat := Ask.ask n + Ask.ask (n + 1)
+
+def runAsk (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => if n > 5 then 100 else k n (state + 1)
+  go 0
+
+def main(): {IO} () := IO.print "${runAsk (() => asks 1)} ${runAsk (() => asks 5)}"
+"#;
+    agrees(source, "5 100\n", false);
+}
+
+/// A handler inside the handled computation, a computation stored and run
+/// twice, and one built and never run.
+#[test]
+fn nested_handlers_and_stored_computations_agree() {
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def twice (c: () → {Counter} Nat): {Counter} Nat := c() + c()
+
+def nested(): {Counter} Nat :=
+  let inner := runCounter (() => sumUp [1, 2] 0)
+  let outer := Counter.bump inner
+  outer + inner
+
+def check(): {IO} () :=
+  let unused: List (() → {Counter} Nat) := [() => sumUp [100] 0]
+  IO.print "${runCounter (() => twice (() => sumUp [1, 1] 0))} ${runCounter nested} ${unused.length}"
+"#
+    )
+    .replace("def main(): {IO} () :=\n", "def main(): {IO} () :=\n  check()\n");
+    agrees(&source, "10 8 1\n10 0\n13\n", true);
+}
+
+/// A parser: `Parse.run`'s handler, with `many` and `optional` (a handler
+/// nested inside, function values) and a failure. The parser reaches the
+/// handler as a function value, run by its direct entry or, with entries
+/// off, by the residual fold; twins are made either way, for the code
+/// `Parse.whole` wraps around it.
+#[test]
+fn a_parser_agrees_with_the_pass_off() {
+    let source = r#"
+import Std (Char, IO, List, Nat, Parse, Result, Text)
+
+def item(): {Parse Char} Nat :=
+  let n := Parse.nat()
+  let _ := Parse.optional (() => Parse.char ',')
+  n
+
+def items(): {Parse Char} List Nat := Parse.many item
+
+def total: List Nat → Nat
+  | [] => 0
+  | [n, ..rest] => n + total rest
+
+def show (r: Result (List Nat) Parse.Failure): Text := match r with
+  | Ok ns => "${ns.length} ${total ns}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  IO.print (show (Parse.whole "1,22,333".toList items))
+  IO.print (show (Parse.whole "1,x".toList items))
+"#;
+    agrees(source, "3 356\nfailed\n", true);
+}
+
+/// `Parse.optional`'s handler inside `Parse.run`'s, with the parsers
+/// called directly: the inner handler forwards every operation but `stop`
+/// (which it catches, resetting the outer state) and `fatal` (which it
+/// raises again), so it is a match on the result, and nothing runs by the
+/// effect runtime. A stop inside it, one outside it, and none.
+#[test]
+fn a_transparent_inner_handler_agrees_with_the_pass_off() {
+    let source = r#"
+import Std (Char, IO, List, Nat, Option, Parse, Result, Text)
+
+def item(): {Parse Char} Nat :=
+  let n := Parse.nat()
+  let comma := Parse.optional (() => Parse.char ',')
+  match comma with
+    | Some _ => n + 1000
+    | None => n
+
+def pair(): {Parse Char} Nat :=
+  let a := item()
+  let b := item()
+  let c := Parse.optional (() => Parse.char ';')
+  a + b
+
+def show (r: Result Nat Parse.Failure): Text := match r with
+  | Ok n => "${n}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  IO.print (show (Parse.run "1,22;".toList pair))
+  IO.print (show (Parse.run "1,x".toList pair))
+  IO.print (show (Parse.run "7,8".toList pair))
+"#;
+    agrees(source, "1023\nfailed\n1015\n", None);
+}
+
+/// A handled recursion that isn't a tail call holds a frame per level
+/// (D4112); a hundred thousand levels fit the default limits.
+#[test]
+fn a_deep_handled_recursion_fits_the_default_limits() {
+    let source = r#"
+import Std (IO, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def deep: Nat → {Counter} Nat
+  | 0 => 0
+  | Succ below =>
+    let _ := Counter.bump 1
+    1 + deep below
+
+def counted (n: Nat): Nat :=
+  let go: Nat → Nat :=
+    handle deep n with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k state (state + by)
+  go 0
+
+def main(): {IO} () := IO.print "${counted 100000}"
+"#;
+    // The reference runner takes gigabytes for this depth.
+    agrees_with(source, "200000\n", Some(true), false);
+}
+
+/// A function of the program held as a value and applied under the
+/// handler (`Parse.findAll instruction`'s shape; a list keeps the
+/// optimiser from specialising it away) runs by its direct entry: its twin
+/// is listed in the table of entries, and the program agrees. Its
+/// continuation is a lifted constant (`Done(UnitValue)`), read in place.
+#[test]
+fn a_function_used_as_a_value_runs_by_its_direct_entry() {
+    use stitchwort_rt::ir::{Expr, GlobalKind};
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def bumpBy (x: Nat): {Counter} () :=
+  let _ := Counter.bump x
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [bumpBy, bumpBy] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#
+    )
+    .replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    );
+    agrees(&source, "17\n10 0\n13\n", true);
+    let source = source.clone();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, _) = lowered(&mut session, true, true);
+        let twin = (program.globals.iter())
+            .position(|g| g.name.ends_with(".bumpBy[handled]"))
+            .expect("bumpBy has a twin");
+        let listed = program.globals.iter().any(|g| {
+            matches!(&g.kind, GlobalKind::Constant { body }
+                if matches!(&body.expr, Expr::Ctor(_, _, fields)
+                    if fields.iter().any(|f| matches!(f, Expr::Global(id) if id.0 as usize == twin))))
+        });
+        assert!(listed, "bumpBy's twin is a direct entry");
+    });
+}
+
+/// A function value that has no direct entry, beside one that has: a
+/// partial application of a two-parameter function is a `Pap`, which the
+/// run-time lookup misses, so it runs by the residual fold while entries
+/// are on.
+#[test]
+fn a_function_value_with_no_entry_runs_by_the_fold() {
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def bumpBy (x: Nat): {Counter} () :=
+  let _ := Counter.bump x
+  ()
+
+def addThen (y: Nat) (x: Nat): {Counter} () :=
+  let _ := Counter.bump (x + y)
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [addThen 3, bumpBy] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#
+    )
+    .replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    );
+    agrees(&source, "20\n10 0\n13\n", true);
+}
+
+/// Two handle sites in sibling arms of one body, where the lowerer may give
+/// a slot bound inside the first site's computation the number of a
+/// variable the second reads from outside its own. Built by hand from
+/// `runBoth`'s IR (recursive and reached through a list, so the optimiser
+/// neither inlines nor specialises it), since the optimiser removes such
+/// `let`s from source probes: the `else` arm's site (translated first)
+/// binds `v4` to a closure inside its computation; the `then` arm binds
+/// `v4` to the parameter `f` outside its site and runs it. What the first
+/// site learned about `v4` must not be read through at the second, which
+/// runs `f`.
+#[test]
+fn a_slot_bound_at_one_handle_site_is_not_read_at_the_next() {
+    use stitchwort_rt::direct::{Facts, handlers::with_switch};
+    use stitchwort_rt::effect::EffectOp;
+    use stitchwort_rt::ir::{Body, Expr, GlobalKind, Lambda, LambdaId, PrimOp};
+    const K: u32 = 4;
+
+    /// The computation of the handle site `let v2 = fold(…, c); apply v2(0)`.
+    fn site_comp(e: &mut Expr) -> &mut Expr {
+        let Expr::Let(_, v, _) = e else {
+            panic!("a handle site: {e:?}")
+        };
+        let Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) = &mut **v else {
+            panic!("RunPure")
+        };
+        let Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), a) = &mut a[0] else {
+            panic!("FoldStateComp")
+        };
+        &mut a[2]
+    }
+
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def runBoth (n: Nat) (b: Bool) (f: () → {Counter} Nat): Nat := match n with
+  | Succ m => runBoth m b f
+  | Zero => if b then runCounter (() => sumUp [1, 2] 0) else runCounter f
+
+def runEach (fs: List (() → {Counter} Nat)) (b: Bool): List Nat := match fs with
+  | [] => []
+  | [f, ..rest] => [runBoth 1 b f, ..runEach rest b]
+
+def check(): {IO} () :=
+  IO.print "${runEach [() => sumUp [5] 0] True} ${runEach [() => sumUp [5] 0] False}"
+"#
+    )
+    .replace("import Std (Empty,", "import Std (Bool, Empty,")
+    .replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    );
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (mut program, limits) = lowered(&mut session, false, false);
+        let at = (program.globals.iter())
+            .position(|g| g.name.ends_with(".runBoth"))
+            .expect("runBoth");
+        let lambda = LambdaId(program.lambdas.len() as u32);
+        let GlobalKind::Function { body, .. } = &mut program.globals[at].kind else {
+            panic!("a function")
+        };
+        let Expr::Match(_, _, arms) = &mut body.expr else {
+            panic!("a match on n: {:?}", body.expr)
+        };
+        let zero = (arms.iter_mut())
+            .find_map(|a| match &mut a.body {
+                e @ Expr::If(..) => Some(e),
+                _ => None,
+            })
+            .expect("the `Zero` arm");
+        let Expr::If(_, then, other) = zero else {
+            unreachable!()
+        };
+        // `apply v2(UnitValue)`: the `else` site's computation.
+        let Expr::Apply(f, args) = site_comp(other).clone() else {
+            panic!("an apply")
+        };
+        assert!(matches!(*f, Expr::Local(2)), "f is v2");
+        // The `then` site's computation, `sumUp [1, 2] 0`, becomes a lambda
+        // the `else` site binds to v4 and runs.
+        let sum = std::mem::replace(
+            site_comp(then),
+            Expr::Apply(Box::new(Expr::Local(K)), args.clone()),
+        );
+        **then = Expr::Let(K, Box::new(Expr::Local(2)), then.clone());
+        *site_comp(other) = Expr::Let(
+            K,
+            Box::new(Expr::Closure(lambda, vec![])),
+            Box::new(Expr::Apply(Box::new(Expr::Local(K)), args)),
+        );
+        body.frame = body.frame.max(K + 1);
+        program.lambdas.push(Lambda {
+            params: 1,
+            captures: 0,
+            body: Body {
+                frame: 1,
+                expr: sum,
+            },
+            dispatch: false,
+        });
+        program.validate().expect("well formed by hand");
+        let expected = machine(&program, limits);
+        assert_eq!(expected, "[5] [4]\n10 0\n13\n", "the program as built");
+        let type_named = |name: &str| {
+            (program.types.iter())
+                .position(|t| &*t.name == name)
+                .map(|i| stitchwort_rt::ir::TypeId(i as u32))
+        };
+        let facts = Facts {
+            pure_partial: vec![false; program.globals.len()],
+            comp: Some(type_named("Effect.Comp").expect("Comp")),
+            plus: Some(type_named("Effect.Plus").expect("Plus")),
+            rec: None,
+            from_no: None,
+        };
+        with_switch(true, || stitchwort_rt::direct::apply(&mut program, &facts));
+        program.validate().expect("well formed after the pass");
+        assert!(twins(&program) > 0, "the pass translated the sites");
+        assert_eq!(machine(&program, limits), expected, "machine");
+        assert_eq!(native(&program, limits), expected, "native");
+    });
+}
+
+/// A handled function wide rather than deep (forty arms of six operations
+/// each): its twin calls its continuations' twins once it would pass the
+/// pass's size budget, so no body is on native code's slow path for large
+/// ones (over 128 registers or 512 instructions), and the program agrees.
+#[test]
+fn a_wide_twin_stays_within_native_codes_limits() {
+    let mut source = String::from(
+        r#"
+import Std (IO, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def wide (n: Nat): {Counter} Nat := match n with
+"#,
+    );
+    let arms = 40;
+    for arm in 0..arms {
+        let pattern = if arm + 1 == arms {
+            "_".to_string()
+        } else {
+            arm.to_string()
+        };
+        source.push_str(&format!("  | {pattern} =>\n"));
+        for i in 1..=6 {
+            source.push_str(&format!("    let a{i} := Counter.bump {}\n", arm + i));
+        }
+        source.push_str("    a1 + a2 + a3 + a4 + a5 + a6\n");
+    }
+    source.push_str(
+        r#"
+def counted (n: Nat): Nat :=
+  let go: Nat → Nat :=
+    handle wide n with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k (by + state) (state + 1)
+  go 0
+
+def main(): {IO} () := IO.print "${counted 0} ${counted 17} ${counted 99}"
+"#,
+    );
+    agrees(&source, "42 144 276\n", true);
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, _) = lowered(&mut session, true, true);
+        let image = stitchwort_rt::code::compile(&program);
+        let regs = image.codes.iter().map(|c| c.regs).max().unwrap_or(0);
+        let instrs = (image.codes.iter())
+            .map(|c| c.instrs.len())
+            .max()
+            .unwrap_or(0);
+        assert!(
+            regs <= 128 && instrs <= 512,
+            "largest body: {regs} registers, {instrs} instructions"
+        );
+    });
+}
+
+/// A body nested more deeply than the pass follows: past the depth cap the
+/// rest is a residual fold, and the program runs the same.
+#[test]
+fn a_body_nested_too_deeply_falls_back_and_agrees() {
+    let mut source = String::from(
+        r#"
+import Std (IO, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def long (n: Nat): {Counter} Nat :=
+  let a0 := n
+"#,
+    );
+    let lets = 400;
+    for i in 1..=lets {
+        source.push_str(&format!("  let a{i} := Counter.bump a{}\n", i - 1));
+    }
+    source.push_str(&format!(
+        "  a{lets}\n{}",
+        r#"
+def counted (n: Nat): Nat :=
+  let go: Nat → Nat :=
+    handle long n with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k (by + 1) state
+  go 0
+
+def main(): {IO} () := IO.print "${counted 3}"
+"#
+    ));
+    // The optimiser may inline `long` into the handle site, so whether a
+    // twin is made isn't the point here.
+    agrees(&source, "403\n", None);
+}
+
+/// `COUNTER` with `main` preceded by `check()`, which `body` defines.
+fn with_check(body: &str) -> String {
+    format!("{COUNTER}\n{body}").replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    )
+}
+
+/// Two handle sites in one body, one after the other, each with lets of
+/// its own in its computation, the second reading the first's result: the
+/// source-level counterpart of the IR test above, which pins what the
+/// first site learns about a slot staying out of the second.
+#[test]
+fn two_handle_sites_in_sequence_agree() {
+    let source = with_check(
+        r#"
+def both (a: Nat) (b: Nat): Nat :=
+  let first := runCounter (() =>
+    let x := Counter.bump a
+    let y := Counter.bump (x + 1)
+    x + y)
+  let second := runCounter (() =>
+    let y := Counter.bump b
+    let z := Counter.bump (y + first)
+    y * 10 + z)
+  first * 100 + second
+
+def check(): {IO} () := IO.print "${both 2 3} ${both 0 0}"
+"#,
+    );
+    agrees(&source, "511 101\n10 0\n13\n", true);
+}
+
+/// A closure of a lambda whose twin isn't wholly direct (it applies a
+/// partial application, which has no entry, so its twin holds a fallback
+/// fold), beside a function that is: the closure is not listed, and runs
+/// by the residual fold with entries on.
+#[test]
+fn a_closure_whose_twin_is_not_wholly_direct_agrees() {
+    let source = with_check(
+        r#"
+def bumpBy (x: Nat): {Counter} () :=
+  let _ := Counter.bump x
+  ()
+
+def addThen (y: Nat) (x: Nat): {Counter} () :=
+  let _ := Counter.bump (x + y)
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [bumpBy, x => runAll [addThen 3] x] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#,
+    );
+    agrees(&source, "20\n10 0\n13\n", true);
+}
+
+/// A closure with a capture from outside reaches its entry as a partial
+/// application of the twin and the capture.
+#[test]
+fn a_closure_with_captures_reaches_its_entry() {
+    let source = with_check(
+        r#"
+def shifted (y: Nat): {Counter} Nat :=
+  each [1, 2, 3] (x =>
+    let _ := Counter.bump (x + y)
+    ())
+  y
+
+def check(): {IO} () := IO.print "${runCounter (() => shifted 10)}"
+"#,
+    );
+    agrees(&source, "46\n10 0\n13\n", true);
+}
+
+/// A state handler for `Counter` over a program whose row also has `Stop`
+/// (the row's second ability), which an outer handler catches with an
+/// Abort clause: `Stop`'s operation is forwarded past the state handler.
+#[test]
+fn a_handler_for_two_abilities_with_an_abort_in_the_second_agrees() {
+    let source = r#"
+import Std (Empty, IO, List, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+ability Stop where
+  stop: () → {Stop} Empty
+
+def walk (xs: List Nat): {Counter, Stop} Nat := match xs with
+  | [] => 0
+  | [x, ..rest] =>
+    let seen := Counter.bump x
+    if seen > 10 then Empty.absurd Stop.stop() else walk rest
+
+def counting (program: () → {Counter, Stop} Nat): {Stop} Nat :=
+  let go: Nat → {Stop} Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k state (state + by)
+  go 0
+
+def stopping (program: () → {Stop} Nat): Nat :=
+  handle program() with
+    | return value => value
+    | Stop.stop u, k => 999
+
+def runBoth (xs: List Nat): Nat := stopping (() => counting (() => walk xs))
+
+def main(): {IO} () :=
+  IO.print "${runBoth [1, 2, 3]} ${runBoth [5, 6, 7]}"
+"#;
+    agrees(source, "6 999\n", None);
+}
+
+const ASK: &str = r#"
+import Std (IO, Nat)
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+def asks (n: Nat): {Ask} Nat := Ask.ask n + Ask.ask (n + 1)
+"#;
+
+/// A clause that resumes twice isn't in scope: the handler keeps today's
+/// path whole, and the continuation runs twice as before.
+#[test]
+fn a_clause_that_resumes_twice_keeps_todays_path() {
+    let source = format!(
+        "{ASK}\n{}",
+        r#"
+def runAsk (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => k n (state + 1) + k n (state + 2)
+  go 0
+
+def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
+"#
+    );
+    agrees(&source, "24\n", false);
+}
+
+/// A clause that resumes inside a lambda isn't in scope either: a closure
+/// capturing `k` is neither a jump nor a `let` or `match`.
+#[test]
+fn a_clause_that_resumes_inside_a_lambda_keeps_todays_path() {
+    let source = format!(
+        "{ASK}\n{}",
+        r#"
+def runAsk (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state =>
+        let later := () => k n (state + 1)
+        later()
+  go 0
+
+def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
+"#
+    );
+    agrees(&source, "5\n", false);
+}

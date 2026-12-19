@@ -112,6 +112,48 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7079: profile of `deriving` on a type with 100, 200 and 400 constructors: no single hotspot, time and terms grow about n^1.7 (no fix; stopped by the stop rule)
+
+- **Probe.** Generated at run time: `type Node` of N constructors, each
+  `Kn (a: Nat) (b: Text)` ("two fields") or `Kn (a: Nat) (b: Text) (c: List
+  Node)` ("three fields", the shape of `derive_cost.rs`'s second case). Every
+  deriver that applies by default runs (`==`, `<`, `${…}`, finiteness, …).
+  Release `check --no-cache --timings=all`, `STITCHWORT_JOBS=2`, one run
+  each, machine otherwise quiet (steps and nodes are exact):
+
+  | constructors | fields | wall s | elab ms | kernel ms | steps | nodes | kernel ms per M steps |
+  |---|---|---|---|---|---|---|---|
+  | 100 | 2 | 2.2 | 621 | 273 | 9.2 M | 0.44 M | 30 |
+  | 200 | 2 | 3.2 | 1,457 | 935 | 23.3 M | 1.46 M | 40 |
+  | 400 | 2 | 7.4 | 3,526 | 3,046 | 66.6 M | 5.24 M | 46 |
+  | 100 | 3 | 2.4 | 1,123 | 608 | 18.4 M | 0.69 M | 33 |
+  | 200 | 3 | 5.9 | 2,651 | 2,456 | 47.8 M | 2.29 M | 51 |
+  | 400 | 3 | 18.5 | 5,997 | 11,657 | 139.9 M | 8.26 M | 83 |
+
+  The ticket's 3 s / 12 s / over 58 s (from SW-1929, on the type's own
+  budget before each deriver got its own) is not reproduced: the same sizes
+  now take 2.4 / 5.9 / 18.5 s. The two-field type already meets the
+  prediction (400 constructors under 10 s); the three-field one does not.
+- **Growth.** Steps grow about n^1.4 (2.6x, then 2.9x per doubling), nodes
+  about n^1.7 (3.3x, 3.6x), and the kernel's time per step rises with the
+  node count (30 to 83 ms per M steps), so kernel time grows about n^2.2
+  (4.0x, 4.7x). Nodes per constructor go from 6.9 K to 20.7 K: some
+  derived term is bigger than linear in the constructors.
+- **Profile.** `sample` of the 400 three-field run (12 s, the busy thread:
+  6.5 K samples): flat. Self time is the evaluator (`run_on` 8%, `Rc<[Value]>`
+  construction in `enter` 7%, `mi_free`/`mi_malloc` 10%, `Term` drop 3%,
+  `quote_as_until`/`visit` 6%, `for_each_child` from `uses_parameter` and
+  `mentions` 4%): no function over 8%. By phase, under `data_group`: `==`'s
+  derivation 29% (`derive_data_eq`, `derive_rebuild` 27%), the kernel's
+  `define_group` 25%, `lifted_body` of the other derivers 19%, `zonk_changed`
+  10%.
+- **Not done, why.** Stop rule: no top item that a contained change fixes;
+  the time is spread over evaluation and term construction of several
+  derivers whose output is larger than linear. Finding for a follow-up:
+  measure the nodes of each derived declaration at 100 and 200 constructors
+  (a per-deriver run with the others off) to find which term grows n^1.7,
+  then change how that deriver builds it.
+
 ### SW-7282: profile of a numeral `let` every ten lines: the time is the `let` zonk's in-context evaluation, which runs to its 100,000-step cap at each `let` (no fix yet; stopped by the stop rule)
 
 - **Probe.** SW-7134's: a chain `let xI := x(I-1) ++ "a"` with `let nI := 3`
@@ -388,6 +430,193 @@ environment's representation is the kernel's. Left as findings.
 
 ## 18 Dec 2026
 
+### SW-7250: handler removal, stage 1: state handlers compiled as plain code, with the residual fold as fallback (−63.5% on expressions, −68.7% on scan)
+
+- **Status:** lanes 1 to 3 and a spike, on `lane/SW-7250` (`crates/rt/src/direct/handlers.rs`;
+  [../proposals/handler-removal.md](../proposals/handler-removal.md) §2,
+  §6 stage 1; D4108, D4112, D4116).
+- **Problem.** A parser written with `Std.Parse` spends about 72% of its
+  instructions carrying operations to their handler (SW-7241's twins:
+  3.59 times on expressions, 3.91 on scan).
+- **Change.** A pass after the optimiser: a closed state handler whose
+  clauses resume last or never (`Parse.runFrom`'s shape) is a
+  *convention*; its handle site becomes a match on `T(c, s)`, the
+  computation run directly from state `s`, giving `Done(v, s′)` or
+  `Raised(o, s′)`. Known calls go to per-handler twins
+  (`f[handled]`, the state their last argument), Tail clauses are inlined
+  with their `jump` read as `Done`, Abort clauses are an early `Raised`,
+  binds are matches taken at compile time when the first part is
+  straight-line, transparent inner handlers (`optionalFrom`, read from
+  their fold's `Forwards` table) are a match, and closures or computations
+  bound once by a `let` are read through. Everything else is the
+  *residual fold*: today's runtime from the current state.
+  `STITCHWORT_DIRECT=0` turns the pass off.
+- **Measured** (`stitchwort run --native`, main's release binary at
+  `c4800c618b` against the lane's, copied to scratch; inputs as in
+  `bench/compare/programs.toml`; four interleaved rounds under `nice -n
+  15` at load about 20, the first discarded, medians; start-up is three
+  lines of Day 18 or the first 200 characters of Day 3, taken off).
+  Every run printed the same answers.
+
+  | program | before, net | after, net | change |
+  |---|---:|---:|---:|
+  | expressions (Day 18 ×180) | 155.2 G | 150.0 G | −3.3% |
+  | scan (Day 3 ×200) | 172.6 G | 167.5 G | −3.0% |
+
+  Gross figures 157.65 / 152.41 G and 175.07 / 170.12 G; rounds within
+  0.2% of each other.
+- **Baseline re-measured.** SW-7241's 78.2 G was expressions ×90; at ×180
+  it is now 155.2 G net (SW-7257 moved it about 2%), so stage 1's
+  prediction (a third) is **about 52 G** and its stop (two thirds) **about
+  103 G**. Lane 1 alone is not gated, as the design says.
+- **Why so little.** Both benchmarks reach their parsers as function
+  values: Day 18's handle site runs `apply c0(UnitValue)`, the parser
+  closure `main` builds, and every combinator calls its parsers the same
+  way. Without closures' second entry (`%applyDirect`, §2.6) those calls
+  are residual folds, so nearly all parsing still runs on the effect
+  runtime: on Day 18 no twin is made at all, and the direct code is the
+  `mark`, `note` and `stop` that `whole` and `eachLine` wrap around each
+  line. A probe whose parsers are called directly (`fw.sw`: `item` and
+  `pair` with `optional`) runs with no residual fold left. The second
+  entry is lane 2's, and is where the gain is expected.
+- **First try at the second entry: four times slower, so off by
+  default.** Lane 1 also built closures' direct entries
+  (`%directEntry`, a constant table of lambda twins per arity; on with
+  `STITCHWORT_DIRECT_ENTRY=1`). With them on, expressions took **646.2 G**
+  gross (two runs, same answers), against 152.4 G off. 82 lambda twins are
+  made, but most still hold residual folds (`chainLeft`'s lambda has 50),
+  and each one now starts a new handler on every call, where the closure
+  called on the effect runtime ran inside the one handler already there.
+  Entries pay only for lambdas whose twins are wholly direct; choosing
+  those is lane 2's first job.
+- **Lane 2: the hot path reached, and slower natively; stopped at
+  D4111's bar.** Lane 2 lists only wholly direct twins (a fixed point
+  over the twins' calls), calls a bind's continuation through its
+  lambda's twin past half the depth limit instead of inlining it (a
+  parser's straight line of operations reached the limit and left a
+  residual fold, which made `level`'s twin partial), puts row constants
+  in first (`NonEmptyList.find[Ops][Total]`, §2.7), and reads a test's
+  `apply` where it's used. With entries on, every lookup on Day 18 then
+  finds a wholly direct twin (410 hits, no misses, on three lines), and
+  on the machine the run is about a fifth faster (0.025 s against
+  0.031 s on 60 lines, same call counts; small sample). Natively it is
+  slower: same method as above, three rounds, the first discarded, every
+  answer the same:
+
+  | program | main, net | entries off (default), net | entries on, net |
+  |---|---:|---:|---:|
+  | expressions (×180) | 155.3 G | 149.8 G (−3.5%) | 296 G (+91%) |
+  | scan (×200) | 172.6 G | 167.6 G (−2.9%) | 170.3 G (−1.3%) |
+
+  Start-up (three lines or 200 characters) is 2.6 G on main and 5.5 G
+  (expressions) or 4.3 G (scan) with entries on: the twins take longer
+  to compile. The native profile (`--profile`, 600 lines) puts 60% of
+  the samples in `level`'s own code: its twin has about 1,500 slots and
+  frames of up to 7.7 KB (3.6 KB with entries off), as every inlined
+  clause and continuation takes fresh slots. So entries stay off by
+  default (`STITCHWORT_DIRECT_ENTRY=1` turns them on) and stage 1 is
+  above the stop line (103 G); D4111 says to stop and write up, not
+  polish. What would decide whether the design can pay: a second
+  optimiser run over the twins (slot reuse, smaller frames) and a look
+  at the native code `level`'s twin compiles to, before more coverage.
+- **The spike (D4117, Fable): the twins were on native code's slow path
+  for large bodies; kept small, expressions is 2.75 times faster than
+  main with entries on.**
+  [../reviews/SW-7250-native-spike.md](../reviews/SW-7250-native-spike.md).
+  - *Problem.* Native code keeps a body's registers in machine registers
+    only up to 128 registers and 512 instructions; past either they live
+    in a heap array made, erased, walked and freed on every call
+    (`n1.rs`, "Large bodies"). The twins inlined every continuation (to
+    100 deep, copied into each branch) with fresh slots for each:
+    `level`'s had 1,575 registers and 4,064 instructions, 14 hot twins
+    were over the line, and 60% of the samples were that array's upkeep.
+  - *Change.* Continuations are called, not inlined, past 8 binds deep
+    (`OUTLINE`), and a last pass (`slots.rs`) renumbers a body of over
+    100 slots by scope, so branches share. `STITCHWORT_NATIVE_SIZES=1`
+    lists each body's size and whether it is on a register file.
+    Entries still off by default.
+  - *Measured* (four interleaved rounds, the first discarded, medians,
+    **a cache folder per variant**; same answers everywhere):
+
+    | program | main, net | entries off, net | entries on, net | lane 2's build, entries on |
+    |---|---:|---:|---:|---:|
+    | expressions (×180) | 153.1 G | 147.3 G (−3.8%) | **55.7 G (−63.6%)** | 256.2 G |
+    | scan (×200) | 170.2 G | 164.7 G (−3.2%) | 131.9 G (−22.5%) | 153.2 G |
+
+    Start-up 2.4 G on main, 3.4 G (expressions) with entries on. The
+    hand-written twin (SW-7241) at ×180 is 41.1 G. Day 18's bytecode:
+    2,340 instructions with entries off, 39,373 with lane 2's twins,
+    8,763 now. Scan's `findAllFuel` twin is still over 512 instructions
+    and 13% of its samples are still the effect runtime.
+  - *The earlier figures above include recompiling.* A project's native
+    code cache belongs to one build, so two binaries run in turn in one
+    folder each recompile everything on their long run and nothing on
+    the start-up run after it. That put about 2 G on ordinary runs and
+    40 G on lane 2's entries-on figure (296 G is 256 G of running), and
+    explains the 260 G. Measure with `--cache-dir` per binary.
+- **Lane 3: a size rule, functions' entries, and entries on by default.**
+  - *Size rule.* `OUTLINE` (a continuation called past 8 binds deep) is
+    replaced by a budget per twin: `T` counts the body in IR nodes as it
+    grows (what it started from, every lambda, clause and constant it
+    inlines, 8 for each step it must match on and 25 for each lookup of
+    an entry), and once a lambda (a bind's continuation, or one applied)
+    would take it past 300, calls the lambda's own twin instead; past half
+    the depth limit too. A continuation called that way gets a twin for
+    the constructors without fields among its captures, as calls do
+    (§2.7). Largest bodies, entries on (`STITCHWORT_NATIVE_SIZES=1`):
+
+    | budget (nodes) | Day 18: largest, total instructions | Day 3: largest, total | bodies on a register file |
+    |---:|---:|---:|---:|
+    | depth 8 (the spike) | 366, 8,763 | 918, 19,294 | 7 (Day 3) |
+    | 150 | 201, 6,981 | 306, 14,398 | 0 |
+    | 300 (committed) | 405, 9,185 | 468, 16,635 | 0 |
+    | 450 | 570, 10,683 | 664, 18,505 | 10 |
+
+    About 1.5 bytecode instructions per node. 300 keeps every body of
+    both benchmarks under 512 instructions and 128 registers; Day 3's
+    largest (`findAllFuel`'s twin) is mostly its own code.
+  - *Scan's fallback found.* 13% of scan's samples were still the effect
+    runtime, and the machine's profile showed why: `Std.Parse.runFrom`'s
+    dispatch ran 92,299 times on 20,000 characters, all from
+    `findAllFuel`. `findAll instruction` passes a *function* as the
+    parser, a `Fun::Global` value, and direct entries only looked up
+    closures, so every `parser()` in `findAllFuel` was a residual fold.
+    Now the table of entries lists the functions the program uses as
+    values as well as the lambdas it makes closures of (the index has a
+    second part, by function number), and a lifted constant computation
+    (`bumpBy.%match1 = Done(UnitValue)`) is read in place rather than
+    folded, when building it calls nothing. On the machine the 20,000
+    characters then run with no dispatch call at all (0.262 s to 0.086 s).
+    Scan has no residual fold left on its hot path; in D4116's scope.
+  - *Tried, not kept:* pushing what follows a step into the arms of a
+    `match` that builds it (so no `Done` is built and taken apart):
+    expressions 55.7 → 56.0 G, scan 53.2 → 54.0 G, bodies a third larger
+    and one past 512 instructions.
+  - *Entries on by default* (`STITCHWORT_DIRECT_ENTRY=0` switches them
+    off, `STITCHWORT_DIRECT=0` the whole pass), with the native `it`
+    binary's `handler_direct::` and `partial_direct::` tests (on, off,
+    and the pass off, against the reference runner) and `run_reference`
+    on the examples with handlers passing. The heavy differential runs
+    over every example and AoC day are Overmind's.
+  - *Measured* (four interleaved rounds, the first discarded, medians of
+    three, a cache folder per variant; every run printed the same
+    answers; the long runs within 0.2% across rounds):
+
+    | program | main `c4800c618b`, net | size rule (entries on) | + functions' entries (the default now) | entries off |
+    |---|---:|---:|---:|---:|
+    | expressions (×180) | 153.1 G | 54.7 G | **55.8 G (−63.5%)** | 148.2 G (−3.2%) |
+    | scan (×200) | 170.1 G | 126.7 G | **53.2 G (−68.7%)** | 165.4 G (−2.8%) |
+
+    Start-up (three lines, 200 characters): main 2.6 G and 2.6 G; now
+    3.4 G and 4.4 G, the lowering of the twins. Bytecode with entries on
+    against off: Day 18 9,185 instructions against 2,340 (3.9 times),
+    Day 3 16,635 against 2,973 (5.6 times), against §4's "a quarter
+    more"; the sizes stay under the backend's limits by the budget.
+  - *Against the predictions.* Stage 1 predicted expressions at or under
+    52 G at ×180: 55.8 G is 2.74 times main against the 2.94 predicted,
+    so just short, and under the 103 G stop. Scan is 3.20 times main,
+    which is stage 2's prediction (3.26 times) already. The hand twin is
+    41.1 G on expressions; the gap (1.36 times) is unchanged by this lane.
 ### SW-7268: the machine's register stack grows by powers of two; SW-7257's peak-heap rise was its doubling, not liveness
 
 - **Status:** in review (`crates/rt/src/machine.rs`, `grow_regs`).
@@ -6837,3 +7066,15 @@ rbmap-ck -13.9%, memory-game -1.3%, mapops -20.6%. `CellCache::full`, 15.3%
 of binary-trees' cycles before, is gone from every profile; LLC load misses
 fell 54% on binary-trees and from 3.8 M to 0.89 M on rbmap. The 0.3% more
 instructions measured on macOS buy this. Data on Overmind, job 44.
+
+### SW-7275: the size budget at a handle site counts from the site (19 Dec 2026)
+
+SW-7250's review (finding 6): `rewrite_sites` started the budget
+([`BUDGET`], 300 nodes) at the size of the whole enclosing body, so in a
+large function every continuation at a site was outlined from the start.
+It now counts from the site's computation, as a twin counts from its own
+body. Measured with `task bench:instructions` (3 runs, instructions
+retired, native, expressions ×180 and scan ×200, one binary per variant):
+expressions 57.66 G to 57.63 G (-0.06%), scan 53.82 G to 53.83 G (+0.01%);
+answers equal. Neutral on both, so kept as the principled rule. Finding 5
+(quadratic let-chain scans) left alone: nothing measured here suggests it.

@@ -426,6 +426,7 @@ impl Writer {
                 );
             }
             PrimOp::Tick => self.u8(11),
+            PrimOp::DirectEntry => self.u8(12),
         }
     }
 }
@@ -538,6 +539,7 @@ impl<'a> Reader<'a> {
             9 => PrimOp::Hole(self.variant(&HoleOp::ALL, "hole operation")?),
             10 => PrimOp::Array(self.variant(&ArrayNative::ALL, "array operation")?),
             11 => PrimOp::Tick,
+            12 => PrimOp::DirectEntry,
             t => return bad(format!("no native operation tagged {t}")),
         })
     }

@@ -2741,9 +2741,14 @@ thread_local! {
     /// innermost last, each with what its value stands for ([`LetValue`]).
     /// Only kept while some name is an alias, so a walk without one pays
     /// nothing.
-    static ALIASES: std::cell::RefCell<Vec<(String, LetValue)>> =
+    static ALIASES: std::cell::RefCell<Vec<(String, LetValue, Verdicts)>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
+
+/// What judging a bound value has answered so far, as `(explicit
+/// arguments, live, performs)`. Without it a chain of `let`s each using the
+/// last twice is judged in time doubling with its length.
+type Verdicts = Vec<(usize, bool, bool)>;
 
 /// What a `let`'s value stands for, judged by its syntax alone.
 #[derive(Clone)]
@@ -2804,7 +2809,7 @@ fn note_let(name: &str, value: &Expr) {
     ALIASES.with(|a| {
         let mut a = a.borrow_mut();
         if !matches!(bound, LetValue::Other) || !a.is_empty() {
-            a.push((name.to_string(), bound));
+            a.push((name.to_string(), bound, Vec::new()));
         }
     });
 }
@@ -2823,7 +2828,7 @@ fn alias_of(name: &str) -> Option<(LetValue, usize)> {
         let mut current = name.to_string();
         let mut below = a.len();
         let mut found = None;
-        while let Some(i) = a[..below].iter().rposition(|(n, _)| *n == current) {
+        while let Some(i) = a[..below].iter().rposition(|(n, ..)| *n == current) {
             match &a[i].1 {
                 LetValue::Name(target) => {
                     current = target.clone();
@@ -3124,15 +3129,29 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 })
             }
             LetValue::Value(value) => {
-                let performs = with_aliases_below(at, || -> Result<bool> {
-                    Ok(match lambda_body_reached(&value, explicit) {
-                        Some(body) => body_performs(cx, body, live)?,
-                        None if matches!(value, Expr::App(..)) => {
-                            call_performs(cx, &value, explicit, live)?
-                        }
-                        None => false,
-                    })
-                })?;
+                let known = ALIASES.with(|a| {
+                    a.borrow()[at]
+                        .2
+                        .iter()
+                        .find(|(e, l, _)| *e == explicit && *l == live)
+                        .map(|(.., p)| *p)
+                });
+                let performs = match known {
+                    Some(p) => p,
+                    None => {
+                        let p = with_aliases_below(at, || -> Result<bool> {
+                            Ok(match lambda_body_reached(&value, explicit) {
+                                Some(body) => body_performs(cx, body, live)?,
+                                None if matches!(value, Expr::App(..)) => {
+                                    call_performs(cx, &value, explicit, live)?
+                                }
+                                None => false,
+                            })
+                        })?;
+                        ALIASES.with(|a| a.borrow_mut()[at].2.push((explicit, live, p)));
+                        p
+                    }
+                };
                 if performs {
                     return Ok(true);
                 }

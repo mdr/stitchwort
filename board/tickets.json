@@ -1,5 +1,5 @@
 {
-  "next": 7285,
+  "next": 7293,
   "tickets": [
     {
       "id": 47,
@@ -55964,16 +55964,16 @@
     {
       "id": 6725,
       "title": "[Sonnet] Inline global reads in native code (speed-stage2 change 3): Gen::global in crates/native/src/n1.rs calls sw_global + clone each read (8% of octopus)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 03:46, Sonnet, est. 40 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -62212,7 +62212,7 @@
     {
       "id": 7079,
       "title": "[Sonnet] Profile deriving for a data type with many constructors: check time grows faster than n² (100: 3 s, 200: 12 s, 400: over 58 s CPU; mostly time, not steps). Profile first (docs/testing.md), change only a measured hotspot, and log it (SW-1929 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62220,10 +62220,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 03:12, Sonnet, est. 40 min.\n\nMeasured 19 Dec: ticket's 3/12/58 s not reproduced (2 fields: 2.2/3.2/7.4 s; 3 fields: 2.4/5.9/18.5 s at 100/200/400); steps ~n^1.4, nodes ~n^1.7; flat profile (derive_data_eq 29%, define_group 25%, lifted_body 19%, zonk_changed 10%). No contained fix → SW-7285. Model result: Sonnet, worked (measurement), ~3 min wall (est. 40).",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
-      "commits": []
+      "updated": "2026-12-19",
+      "commits": [
+        "2d2a6444dc"
+      ]
     },
     {
       "id": 7080,
@@ -65267,7 +65269,7 @@
     {
       "id": 7250,
       "title": "[Opus] Handler removal stage 1 (docs/proposals/handler-removal.md §6): direct.rs pass in the shared middle, per-handler direct twins for one closed state handler on expressions, transparent forwarding handlers, row-polymorphic twins, then the closures' second entry (%applyDirect); STITCHWORT_DIRECT=0 switch and on/off differential tests. Predict expressions 78.2 G → ≤26 G; stop above 52 G (first lane alone may show nothing). Two lanes ~3 h. Waits for D4114/D4116.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65275,11 +65277,15 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.\n\nOrchestrator's calls 18 Dec: D4116 scope = closed handlers resuming last or never; D4115 = --profile line only from stage 2. D4114 merged into D4112 (depth limit for effectful recursion); stage 1 waits only on D4112.\n\nWasm/playground (Matt asked, 18 Dec): program recursion runs on the machine's heap frame Vec (2M frames), unaffected by the wasm call stack. The new direct.rs pass is compiler code that runs in wasm: it must bound its recursion (like clauses.rs/fusion.rs MAX_DEPTH 200) or walk iteratively, with a test on deeply nested IR.\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nOrder: after SW-7245 (Partial stage 1 builds direct.rs first, same module) and SW-7257 (re-measure the 78.2 G baseline after it).\n\nSW-7257 merged: re-measure the expressions/scan baselines (lane measured 149.7 G expressions, 165.2 G scan with --native incl. check; method: interleaved rounds in one session, discard first cold run).\n\nLane 1 of 2 started 18 Dec 21:15, Opus, est. 75 min (note: ~3 h estimated; Opus runs ~0.3).\n\nLane 1 done 22:09 (cad9a8ae70): direct/handlers.rs (closed state handlers resuming last/never → plain code, transparent inner handlers as match, single-use lets read through, residual fold fallback, depth cap); expressions ×180 155.2 → 150.0 G (−3.3%), scan ×200 172.6 → 167.5 G (−3.0%); direct entries (%directEntry tables) behind STITCHWORT_DIRECT_ENTRY=1 made expressions 4x slower (copies still full of residual folds). Lane 2 started 22:09, same agent, est. 75 min: table only wholly direct copies (fixed point), entries on, dead_params guard, row-generic copies; targets at ×180 ≤52 G, stop >103 G. Lesson for §2.6: a direct entry must never be partial.\n\nLane 2 done 22:56 (b17ae62ebf): only wholly direct copies tabled (fixed point), row constants first, outlined continuations past half depth. Native net expressions ×180: main 155.3 G, entries off 149.8 G (−3.5%), entries ON 296 G (+91%); scan 172.6 / 167.6 / 170.3 G. Machine: entries on ~20% faster. Native profile: 60% in level's copy (~1,500 slots, 7.7 KB frames). Stop rule (103 G) hit: D4117 to Matt (spike vs stop). Not merged. Review flags: the apply read-through moves an apply to where it's read (relies on 'IR is pure'; could skip a diverging call): needs review before any merge. Findings: per-level rename budget (may affect direct.rs Partial pass), copy names show as Std.Nat.add.λN.\n\nD4117 (Matt, 18 Dec ~23:00): A, the spike, on Fable 'to properly understand it'. Spike started 23:01 on lane/SW-7250, est. 60 min; continue only if expressions ×180 with entries on < 103 G.\n\nFable spike 23:02-23:49 (99089d1277, docs/reviews/SW-7250-native-spike.md): cause = copies far over n1.rs's large-body limits (128 regs / 512 instrs) → per-call heap register arrays (60% of samples). Fix: OUTLINE 100 → 8, slots.rs renumbers bodies >100 slots by scope. Expressions ×180 entries ON 55.7 G vs main 153.1 G (2.75x; stop line 103 G met → D4117 condition met, continue); scan ×200 entries on 131.9 G vs 170.2 G (−22.5%); hand twin 41.1 G. Measuring method recompiled (use --cache-dir per binary): lane 2's 296 G was 256 + 40 compile. Findings filed: SW-7269 (method), SW-7270 (silent cliff), SW-7271 (backend parts). Next lane: size budget instead of depth, scan coverage, entries on by default after differential tests.\n\nLane 3 started 23:50, Opus, est. 60 min: size budget per copy, scan coverage, entries on by default after differential tests. Before merge: Overmind heavy agreement run on the branch (examples_agree, aoc_agrees, every_*_lowers, ~1 h+) and a review of the whole branch (apply read-through).\n\nOpus review 19 Dec (docs/reviews/SW-7250-review.md, 5a050551c9): merge after one fix: handlers.rs:1045-1067 rewrite_sites shares one T across sites; T::known/T::consts not cleared between sites, slot numbers reused across sibling scopes → wrong closure/computation/arm at a later site (fix: clear per site + IR-level test). Also: entry() &index[..functions] → .get (line 315). Read-throughs safe (before ticks; pure, total). Rest → SW-7275. Fix queued for the next free build slot.\n\nReview fix 19 Dec (0f533c18ea): T::site clears known/consts per site; entry() .get bound check. New test handler_direct::a_slot_bound_at_one_handle_site_is_not_read_at_the_next fails before (machine printed [4] [4] vs [5] [4]); a_function_value_with_no_entry_runs_by_the_fold added. 18+20+38 tests pass. Expressions 55.6 G, scan 51.0 G after. Waiting on Overmind's heavy run on the branch, then merge.",
+      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.\n\nOrchestrator's calls 18 Dec: D4116 scope = closed handlers resuming last or never; D4115 = --profile line only from stage 2. D4114 merged into D4112 (depth limit for effectful recursion); stage 1 waits only on D4112.\n\nWasm/playground (Matt asked, 18 Dec): program recursion runs on the machine's heap frame Vec (2M frames), unaffected by the wasm call stack. The new direct.rs pass is compiler code that runs in wasm: it must bound its recursion (like clauses.rs/fusion.rs MAX_DEPTH 200) or walk iteratively, with a test on deeply nested IR.\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nOrder: after SW-7245 (Partial stage 1 builds direct.rs first, same module) and SW-7257 (re-measure the 78.2 G baseline after it).\n\nSW-7257 merged: re-measure the expressions/scan baselines (lane measured 149.7 G expressions, 165.2 G scan with --native incl. check; method: interleaved rounds in one session, discard first cold run).\n\nLane 1 of 2 started 18 Dec 21:15, Opus, est. 75 min (note: ~3 h estimated; Opus runs ~0.3).\n\nLane 1 done 22:09 (cad9a8ae70): direct/handlers.rs (closed state handlers resuming last/never → plain code, transparent inner handlers as match, single-use lets read through, residual fold fallback, depth cap); expressions ×180 155.2 → 150.0 G (−3.3%), scan ×200 172.6 → 167.5 G (−3.0%); direct entries (%directEntry tables) behind STITCHWORT_DIRECT_ENTRY=1 made expressions 4x slower (copies still full of residual folds). Lane 2 started 22:09, same agent, est. 75 min: table only wholly direct copies (fixed point), entries on, dead_params guard, row-generic copies; targets at ×180 ≤52 G, stop >103 G. Lesson for §2.6: a direct entry must never be partial.\n\nLane 2 done 22:56 (b17ae62ebf): only wholly direct copies tabled (fixed point), row constants first, outlined continuations past half depth. Native net expressions ×180: main 155.3 G, entries off 149.8 G (−3.5%), entries ON 296 G (+91%); scan 172.6 / 167.6 / 170.3 G. Machine: entries on ~20% faster. Native profile: 60% in level's copy (~1,500 slots, 7.7 KB frames). Stop rule (103 G) hit: D4117 to Matt (spike vs stop). Not merged. Review flags: the apply read-through moves an apply to where it's read (relies on 'IR is pure'; could skip a diverging call): needs review before any merge. Findings: per-level rename budget (may affect direct.rs Partial pass), copy names show as Std.Nat.add.λN.\n\nD4117 (Matt, 18 Dec ~23:00): A, the spike, on Fable 'to properly understand it'. Spike started 23:01 on lane/SW-7250, est. 60 min; continue only if expressions ×180 with entries on < 103 G.\n\nFable spike 23:02-23:49 (99089d1277, docs/reviews/SW-7250-native-spike.md): cause = copies far over n1.rs's large-body limits (128 regs / 512 instrs) → per-call heap register arrays (60% of samples). Fix: OUTLINE 100 → 8, slots.rs renumbers bodies >100 slots by scope. Expressions ×180 entries ON 55.7 G vs main 153.1 G (2.75x; stop line 103 G met → D4117 condition met, continue); scan ×200 entries on 131.9 G vs 170.2 G (−22.5%); hand twin 41.1 G. Measuring method recompiled (use --cache-dir per binary): lane 2's 296 G was 256 + 40 compile. Findings filed: SW-7269 (method), SW-7270 (silent cliff), SW-7271 (backend parts). Next lane: size budget instead of depth, scan coverage, entries on by default after differential tests.\n\nLane 3 started 23:50, Opus, est. 60 min: size budget per copy, scan coverage, entries on by default after differential tests. Before merge: Overmind heavy agreement run on the branch (examples_agree, aoc_agrees, every_*_lowers, ~1 h+) and a review of the whole branch (apply read-through).\n\nOpus review 19 Dec (docs/reviews/SW-7250-review.md, 5a050551c9): merge after one fix: handlers.rs:1045-1067 rewrite_sites shares one T across sites; T::known/T::consts not cleared between sites, slot numbers reused across sibling scopes → wrong closure/computation/arm at a later site (fix: clear per site + IR-level test). Also: entry() &index[..functions] → .get (line 315). Read-throughs safe (before ticks; pure, total). Rest → SW-7275. Fix queued for the next free build slot.\n\nReview fix 19 Dec (0f533c18ea): T::site clears known/consts per site; entry() .get bound check. New test handler_direct::a_slot_bound_at_one_handle_site_is_not_read_at_the_next fails before (machine printed [4] [4] vs [5] [4]); a_function_value_with_no_entry_runs_by_the_fold added. 18+20+38 tests pass. Expressions 55.6 G, scan 51.0 G after. Waiting on Overmind's heavy run on the branch, then merge.\n\nMerged and pushed 19 Dec ~03:35 after Overmind's all-heavy run on 0f533c18ea all PASS (every_aoc_main_lowers, every_example_lowers, aoc_agrees, examples_agree, run_reference) and a lean check on main (90 tests). Stage 1 result: expressions ×180 153 → 55.7 G (−64%), scan ×200 170 → 51-53 G (−69%), entries on by default. Follow-ups SW-7275, SW-7270, SW-7271.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": [
-        "99089d1277"
+        "99089d1277",
+        "b17ae62ebf",
+        "6b5ad0efb7",
+        "92179a1a13",
+        "0f533c18ea"
       ]
     },
     {
@@ -65622,7 +65628,7 @@
     {
       "id": 7270,
       "title": "[Sonnet] Native backend's large-body cliff is silent (SW-7250 spike finding 2): past 128 registers or 512 bytecode instructions (crates/native/src/n1.rs 'Large bodies') a body's registers live in a heap array allocated, cleared, walked and freed per call, several times slower, and nothing reports it. Have --profile flag a hot body on the heap array (STITCHWORT_NATIVE_SIZES=1 exists on lane/SW-7250), and release only registers that can hold something",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65630,9 +65636,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 04:07, Sonnet, est. 40 min.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -65702,7 +65708,7 @@
     {
       "id": 7275,
       "title": "[Sonnet] Handler removal follow-ups (SW-7250 review, docs/reviews/SW-7250-review.md): separate switch for handler removal apart from SW-7245's partial twins (STITCHWORT_DIRECT=0 turns off both, so 'pass off' tests compare both vs neither); the review's missing tests (two handle sites in one body, run-time lookup finding no entry with entries on, and the rest of its list); quadratic let-chain scans (live_uses, mentions, size per binding) and the size budget counting the whole enclosing body at a handle site; measure compile time on the largest AoC day",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65710,15 +65716,19 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 03:30, Sonnet, est. 45 min.\n\nMerged 19 Dec: STITCHWORT_DIRECT_HANDLERS=0 switch (tests compare against handlers off, partial twins on); 6 source-level tests in 4 modes + 4 unit tests, no wrong result; budget counts from the site (expressions -0.06%, scan +0.01%). Not done: >100-slot non-twin compaction test; finding 5. Check: 93 tests. Model result: Sonnet, worked, ~15 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "b4b325cd53",
+        "1b6c9e0211",
+        "cc08eb517d"
+      ]
     },
     {
       "id": 7276,
       "title": "[Sonnet] Native profile helper (SW-7273 finding): turn a macOS sample address into a body and bytecode instruction; pc_map exists but only tests reach it (expose via CLI or env), and STITCHWORT_NATIVE_DUMP's @@ addresses didn't match sampled ones; add the recipe to the measuring guide in docs/performance/log.md",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65786,7 +65796,7 @@
     {
       "id": 7280,
       "title": "[Sonnet] Effects pre-pass: let-bound effectful values that aren't a bare name (SW-7132 left): let step := (x => next x) and let step := next 1 in a {Fail} fn still give E-ABILITY at step start; keep the let's value expression (or the walk's bindings in a scope the walk sees) so the call head is judged by what it stands for; reject→accept example; no types needed",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65794,10 +65804,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 02:17, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 02:17, Sonnet, est. 35 min.\n\nReverted 19 Dec 03:05 (b12034a68c, merge d8d2e379ce): verifier's hash_stability::examples timed out at 600 s; examples/accept/let-chain-match.sw (40 lets, each 'let tK := f tJ tJ') hangs check: judging a call through a LetValue::Value alias re-judges the alias's value, which reads the previous alias twice → 2^40. Branch lane/SW-7280 kept (8a70638479). Fix: memoise each alias's verdict (performs or not) per walk, or judge an alias's value once when recorded; add let-chain-match to the lane's tests. Model result: Sonnet, needed fixes (exponential on let chains; lane tests didn't include the let-chain example), 16 min.\n\nRe-merged 19 Dec with linear alias judging (verdicts stored per alias entry): let-chain-match 1.4 s (hung before). Check: 103 tests incl. all hash_stability, examples. Model result: Sonnet, needed fixes (exponential on let chains, caught by verifier), ~16 + 12 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "de64090cc0"
+      ]
     },
     {
       "id": 7281,
@@ -65862,7 +65874,137 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nFixed in fb6e0debc9: uses carry their projected field path (disjoint if paths diverge at a named step); a let bound to a field path (record update's base) holds nothing when read only through fields apart from the change. Examples array-copy-nested-other-field (accept, time theorems) and array-copy-nested-same (expect-warning). Before the fix both false cases warned.",
+      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nOpus review 19 Dec (c44c806485, docs/reviews/SW-7284-review.md): don't merge yet: condNested/condAlias (push in an if's condition, other field read in a branch) charged in place but the machine copies, because take_apart gives up at an if; the same gap is on main for flat records (condFlat). Waits for SW-7286 (runtime fix); then add the review's F2 examples and F3 comment fix. Audit gap → SW-7287.\n\nResumed 19 Dec 04:07, Sonnet, est. 30 min: merge main (SW-7286 in), add review F2 examples, F3 comment fix, update copy_model KNOWN_GAPS.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7285,
+      "title": "[Sonnet] Find the derived term that grows ~n^1.7 with constructors (SW-7079 finding): nodes per constructor 6.9 K → 20.7 K from 100 to 400 constructors (3 fields); count nodes of each derived declaration at 100 and 200 with one deriver on at a time (derive_data_eq is 29% of the busy thread), then change how that deriver builds it; results/hashes unchanged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7286,
+      "title": "[Opus] Cost model undercounts an array push in an if's condition (SW-7284 review F1, on main today): def condFlat (d: Duo): Nat := if (d.left.push 1).size > 3 then d.right.size else 0 is charged in place (consume.rs verdict, f.time) but the machine copies the array, because Simp::take_apart's taken_apart_first (crates/rt/src/opt.rs ~1571) gives up at an if (~1584), so the record is alive during the push. Fix the runtime to match the model: take a record apart before an if / NumSwitch / match whose condition reads one of its fields while a branch reads it again. Add condFlat (and nested/alias shapes from docs/reviews/SW-7284-review.md on lane/SW-7284) as examples with time theorems, and check the machine's copy count with opaque inputs (recursive hide wrapper, see the review's friction). Then SW-7284 can merge",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 03:18, Opus, est. 45 min.\n\nSW-7287's copy_model test lists condFlat in KNOWN_GAPS: remove that row when the fix lands (the test fails if a listed gap stops mismatching).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7287,
+      "title": "[Sonnet] Audit: compare the cost model's in-place verdicts with the machine's copy counts (SW-7284 review finding 2): run each examples/accept/array-copy-* and time-* program with opaque inputs (built by a function the optimiser can't see through; no Unit-argument makers) under run --machine --profile, and check copies match the charges consume.rs made (reference.rs:276-282 says this belongs to the machine's copy count, but nothing runs it). A test or task, run by the verifier for consume.rs/opt.rs changes",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 03:19, Sonnet, est. 40 min.\n\nMerged 19 Dec: running test copy_model::copy_model_charges_match_machine_copies (14 cases, ~9 s): model's charged copies (f.time / 1000) vs run --machine --profile copies with opaque inputs; KNOWN_GAPS condFlat (under, SW-7286) and bothPushed (over, SW-7288). docs/testing.md: run it for consume.rs/opt.rs/time.rs changes. Model result: Sonnet, worked, ~9 min (est. 40).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "d4ef2025f5"
+      ]
+    },
+    {
+      "id": 7288,
+      "title": "[Sonnet] Cost model over-charges a repeated match on the same option (SW-7287 finding, sound but loose): match o with Some a => match o with Some b => (a.push 1).size + (b.push 2).size is charged 2 copies, the machine makes 1 (bothPushed in crates/cli/tests/running/copy_model KNOWN_GAPS). Tighten consume.rs so the charge matches; remove the KNOWN_GAPS row",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7289,
+      "title": "[Sonnet] 'the library has …: write it in full' note depends on what's loaded (Overmind red 19 Dec, import-not-shared): scope.rs suggests_bare drops a Global::Def that is_member (loaded) but keeps a Pending one, so Std.Text.map vanished from the list while it happened to be loaded and List.map/Array.map (pending) stayed; tonight's std change stopped Text.map loading early and the snapshot changed. Make the judgement independent of load state (use the library index's member info for pending names too, or don't exclude loaded members), decide which is right for the note (members are written with a dot: maybe excluded both ways), and re-record affected snapshots",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7290,
+      "title": "[Sonnet] bench/baseline.toml is stale for the run-* rows (SW-7286 finding: run-prints steps -57%, several allocation rows -26% to -36% against it), so lanes comparing to it are misled: re-record the baseline on main (task bench update or --update) and note in the measuring guide when to refresh it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:chore",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7291,
+      "title": "[Sonnet] Native copy counter not checked for the copy_model shapes (SW-7286 finding): extend crates/cli/tests/running/copy_model (SW-7287) or crates/native/tests/it/arrays.rs so native copies are compared with the machine's for condFlat/condNested/condAlias/matchFlat etc.; and note in code.rs's reuse docs that taking a record apart before branches can lose cell reuse (joinTouching)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7292,
+      "title": "[Sonnet] Measuring guide gaps (SW-7286 friction): don't compare build --native executables from two compiler binaries (they link the worktree's libstitchwort_standalone); STITCHWORT_NATIVE_DUMP per-body sizes as the conclusive 'native code unchanged' check; the cache-file mtime check is unreliable, say what to use; how to get a 'before' for in-process benches (--update --baseline FILE on a no-fix build)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []

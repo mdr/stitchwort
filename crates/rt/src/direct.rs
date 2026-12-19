@@ -64,7 +64,12 @@
 //! translates `Comp` expressions under a handler with the same machinery:
 //! candidates, the fixpoint, the twin table and names, the entry rewrite,
 //! and the bounded walks are shared; only the translation of a computation
-//! ([`Translator::delay`]) is particular to `Delay`.
+//! ([`Translator::delay`]) is particular to `Delay`. Its first stage is
+//! [`handlers`], which runs first. `STITCHWORT_DIRECT=0` turns the whole
+//! pass off ([`handlers::enabled`]); `STITCHWORT_DIRECT_HANDLERS=0` turns
+//! off handler removal alone ([`handlers::handlers_enabled`]).
+
+pub mod handlers;
 
 use stitchwort_core::DefId;
 use stitchwort_core::collections::HashMap;
@@ -111,6 +116,12 @@ pub struct Facts {
 /// and that translates, a direct twin, and enters the twins wherever code
 /// builds a `pfix` of one.
 pub fn apply(program: &mut Program, facts: &Facts) {
+    if !handlers::enabled() {
+        return;
+    }
+    if handlers::handlers_enabled() {
+        handlers::apply(program, facts.comp, facts.plus);
+    }
     let bodies = group_bodies(program);
     let n = program.globals.len();
     let mut candidate: Vec<bool> = (0..n)
@@ -275,6 +286,15 @@ fn pfix_sites(program: &Program) -> Vec<GlobalId> {
         }
     });
     sites
+}
+
+/// Calls `visit` on every expression in `root`, without recursing.
+fn walk_expr(root: &Expr, mut visit: impl FnMut(&Expr)) {
+    let mut stack: Vec<&Expr> = vec![root];
+    while let Some(e) = stack.pop() {
+        visit(e);
+        push_children(e, &mut stack);
+    }
 }
 
 /// Calls `visit` on every expression of the program, without recursing.
