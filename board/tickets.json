@@ -1,5 +1,5 @@
 {
-  "next": 7289,
+  "next": 7290,
   "tickets": [
     {
       "id": 47,
@@ -65936,6 +65936,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7289,
+      "title": "[Sonnet] 'the library has …: write it in full' note depends on what's loaded (Overmind red 19 Dec, import-not-shared): scope.rs suggests_bare drops a Global::Def that is_member (loaded) but keeps a Pending one, so Std.Text.map vanished from the list while it happened to be loaded and List.map/Array.map (pending) stayed; tonight's std change stopped Text.map loading early and the snapshot changed. Make the judgement independent of load state (use the library index's member info for pending names too, or don't exclude loaded members), decide which is right for the note (members are written with a dot: maybe excluded both ways), and re-record affected snapshots",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
