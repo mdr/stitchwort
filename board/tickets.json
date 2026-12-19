@@ -1,5 +1,5 @@
 {
-  "next": 7335,
+  "next": 7336,
   "tickets": [
     {
       "id": 47,
@@ -66479,7 +66479,7 @@
     {
       "id": 7317,
       "title": "[Opus] Charge the unifier's alike walks (SW-6802 review): alike_calls (unify/calls.rs:637) and asking points calls.rs:530, structure.rs:517/542/565/602 call uncharged same_value; export a charged same_value from core and use it. Lands on tight attempt limits (10k/100k/1M), so compare verdicts and step counts across corpora (verifier or Overmind), not a sample. Also core.md Rule C: 'no walk is remembered' holds for neutral pairs; glued pairs are in CallMemo (review N2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66487,7 +66487,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "19 Dec 20:11: Fable paper first: measure the unifier's alike walks and predict the step-limit risk of charging them, before a build.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66766,6 +66766,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7335,
+      "title": "[Fable, paper] After SW-7322, the 400×3 List Node derive probe still has ~1 s more kernel time and ~10 M more values copied than the List Nat variant: attribute it (T.%cases%induct's n-armed case under n function-typed hypotheses / Unchanged::look; inductMem's n adapters; other) with SW-7322's binary, and plan",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 20:11, Fable paper (Matt: keep going until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
