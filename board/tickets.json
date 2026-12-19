@@ -1,5 +1,5 @@
 {
-  "next": 7310,
+  "next": 7313,
   "tickets": [
     {
       "id": 47,
@@ -66314,7 +66314,7 @@
     {
       "id": 7308,
       "title": "[Fable, paper] Soundness review: live in-place array/record/text updates (SW-1637, SW-5935, SW-7071, W-ARRAY-COPY reuse) against the effect runtime: a continuation resumed twice (multishot), unwinding by error/Fail through frames holding a value about to be updated, drop order on unwind, handler-captured state; machine vs native vs --reference. First check docs/reviews/SW-2393-reuse-across-calls-review.md, SW-2565-borrow-b1-review.md, SW-1163-in-place-reuse-fresh-eyes.md for coverage",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66322,10 +66322,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 18:10, Fable paper (Matt: Fable lanes until 21:00).",
+      "body": "Started 19 Dec 18:10, Fable paper (Matt: Fable lanes until 21:00).\n\n19 Dec, Fable review (docs/reviews/SW-7308-in-place-vs-effects.md): sound; 37 probe cases agree on reference/machine/native (probes kept in docs/reviews/SW-7308-probes). In place only at count 1, captures counted on read, no frame ever resumed twice, errors end the run. Findings: F1 unfused state handler copies its array per modify → SW-7310 (docs), SW-7311 (design); F2 no array+resumption tests → SW-7312; text is never changed in place on main. Model result: Fable, worked, ~15 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "cf8891de9f"
+      ]
     },
     {
       "id": 7309,
@@ -66338,6 +66340,54 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7310,
+      "title": "[Sonnet] State handler docs (SW-7308 F1 fix-now): State.modify is in place only when the state loop is fused (closed row, or State.run outermost); under an outer ability (Fail.toResult (() => State.run …)) each modify copies an array state (3,000 pushes: 3,000 copies, 4.5 M moves; reproducer in docs/reviews/SW-7308-in-place-vs-effects.md). Say so in std State.sw's modify doc, the guide and the W-ARRAY-COPY page",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7311,
+      "title": "[Fable, paper] Design: keep state-handler updates in place under an outer ability (SW-7308 F1): fuse the state loop under an open row, or let a closure unique at its last call hand over its captures (multishot-safe only with a run-time count test at the call); confirm the cause with a bytecode dump first; note in docs/proposals with D questions",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7312,
+      "title": "[Sonnet] Tests pairing arrays with resumptions (SW-7308 F2): turn docs/reviews/SW-7308-probes (A-E: multishot resume over an array, unwind after take_apart, state-held array) into tests against the reference evaluator and under same_trace; give the effect fuzzer (crates/cli/tests/extraction/effect_differential.rs) an array local. Land before any capture-moving optimisation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
