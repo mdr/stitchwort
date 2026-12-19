@@ -451,6 +451,7 @@ fn component(
             unfolding: None,
             proof: false,
             in_scope: Vec::new(),
+            decision: false,
         });
     }
     Ok(())
@@ -596,6 +597,7 @@ pub(crate) fn draft(
         unfolding: None,
         proof: false,
         in_scope: Vec::new(),
+        decision: false,
     });
     Ok(call)
 }
@@ -670,8 +672,8 @@ impl Elaborator {
             let inside = drafts
                 .iter()
                 .any(|o| o.local.as_ref().is_some_and(|l| within(l.whole, d.span)));
-            top.push(d.in_body && !inside);
-            let again = early.iter().any(|(_, span, _, _)| *span == d.span);
+            top.push(d.in_body && !inside && !d.decision);
+            let again = self.decl.preadmitted.borrow().holds(d);
             let n = d.env.len();
             let mut ok = d.local.is_some() || inside || ((d.in_body || d.proof) && !again);
             // A local definition, and a `match` in one, unfinished but for
@@ -827,16 +829,18 @@ impl Elaborator {
             .filter_map(|(d, ok)| ok.then_some(d))
             .unzip();
         // What each chosen draft is kept by: a local definition by its key,
-        // one of the body's `match`es or a lifted proof by its span.
+        // one of the body's `match`es, a decision of one or a lifted proof
+        // by its span.
         let kept: Vec<Option<std::result::Result<String, Span>>> = chosen
             .iter()
             .zip(&top)
             .map(|(d, &top)| match &d.local {
                 Some(l) => Some(Ok(l.key.clone())),
-                None if top || d.proof => Some(Err(d.span)),
+                None if top || d.proof || (d.decision && d.in_body) => Some(Err(d.span)),
                 None => None,
             })
             .collect();
+        let decisions: Vec<bool> = chosen.iter().map(|d| d.decision).collect();
         let wholes: Vec<Span> = chosen
             .iter()
             .filter_map(|d| d.local.as_ref().map(|l| l.whole))
@@ -858,7 +862,7 @@ impl Elaborator {
         )?;
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         preadmitted.local_spans.extend(wholes);
-        for (kept, r) in kept.into_iter().zip(resolved) {
+        for ((kept, r), decision) in kept.into_iter().zip(resolved).zip(decisions) {
             // Only a lifted proof is left unresolved (inlined).
             let Some(r) = r else { continue };
             match kept {
@@ -869,7 +873,10 @@ impl Elaborator {
                     let (list, number) = match r.key.rsplit_once("%proof") {
                         Some((_, n)) => (&mut preadmitted.proofs, n),
                         None => (
-                            &mut preadmitted.matches,
+                            match decision {
+                                true => &mut preadmitted.decisions,
+                                false => &mut preadmitted.matches,
+                            },
                             r.key.rsplit_once("%match").map_or("", |(_, n)| n),
                         ),
                     };
