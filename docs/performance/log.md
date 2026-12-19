@@ -44,6 +44,65 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 19 Dec 2026
+
+### SW-7258: the specialiser follows closures into their lambdas, so an effectful loop's copy for a known function is kept (−23% on the probe, parsers unchanged)
+
+- **Status:** in review (`crates/rt/src/opt.rs`: `Simp::specialise`,
+  `copy_for`, `Reads`, `Redirect`, `Own::builds`).
+- **Problem** (SW-7256, answer 3). December's specialiser copies a
+  recursive function for a known closure argument, but its analyses
+  (`calls`, `fixed`, `only_applied`, `redirect`, `Own::builds`) stop at a
+  lambda's boundary. In effectful code the recursive call that passes the
+  closure on is in a bind's continuation, which captures the closure, so
+  `calls` said `each` wasn't recursive, `redirect` left the self-call
+  generic, and the copy rebuilt the closure every round, was judged worse
+  and was dropped. `Std.Parse.pick` → `NonEmptyList.find` failed the same
+  way.
+- **Change.** `Simp::specialise` and `copy_for` use `Cx::recursive`,
+  which already follows lambdas (SW-253), in place of `calls`.
+  `fixed`, `only_applied` and `Own::builds` follow a closure built in the
+  body into its lambda, where the parameter is `Captured(j)` for the
+  captures that are it (to `LAMBDA_DEPTH` 4). `redirect` is a `Redirect`
+  that does the same and, for a lambda that captures all the known
+  parameters and calls the function, makes a copy of the lambda without
+  those captures: the shapes are put in, its open values are captured
+  instead, and its self-calls call the copy. So `λ4[c0, c1 = f](v0) =>
+  each(c0, c1)` becomes `λ8[c0](v0) => each[0](c0)`.
+- **Why results can't change.** Every one of these checks only decides
+  whether a copy is made, and whether a call calls the copy; the copy is
+  the original with a known argument substituted, and each lambda copy is
+  the original with that same substitution. Nothing about evaluation
+  order or values differs. Outputs of every run below matched (md5).
+- **Measured** (`stitchwort run --native`, release binaries of `main` at
+  `20d0788f52` and of this change copied to scratch, each with its own
+  `--cache-dir`, four interleaved rounds, the first dropped, medians of
+  the other three; instructions retired from `/usr/bin/time -l`; inputs
+  as in `bench/compare/programs.toml`; start-up not taken off, the probe
+  has 0.76 G of it).
+
+  | program | before | after | change |
+  |---|---:|---:|---:|
+  | probe (`spec.sw` `generic`, 2 M rounds) | 9.019 G | 6.935 G | −23.1% |
+  | expressions (Day 18 ×180) | 147.63 G | 147.59 G | −0.03% |
+  | scan (Day 3 ×200) | 162.87 G | 161.49 G | −0.85% |
+  | bridge (Day 7 ×150) | 49.02 G | 49.04 G | +0.04% |
+
+  The prediction was −4 to 5% on the probe (met, far exceeded) and less
+  on the parsers (met). The prework measured 8.77 → 8.36 G for a copy
+  with `f` known, because that copy still had two binds a round; here
+  SW-7257's bind laws then join them (`bind (bind c k1) k2` with a
+  `Done` at the end), so the loop becomes the one-bind form (`loopBump`,
+  6.67 G). The parsers move little: their hot `pick` and `many` are
+  under handlers whose cost is the handler machinery, which is handler
+  removal's (SW-7250). Scan's 0.85% is outside the 0.2% spread of a
+  session.
+- **Not done.** `%applyDirect` (handler removal's stage 5) isn't counted
+  by `only_applied` and `exploited`, as the prework says it must be
+  later.
+
+---
+
 ## 18 Dec 2026
 
 ### SW-7268: the machine's register stack grows by powers of two; SW-7257's peak-heap rise was its doubling, not liveness

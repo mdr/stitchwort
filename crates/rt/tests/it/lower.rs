@@ -913,6 +913,58 @@ def main(): {IO} () := IO.print "${(digits 12345678).length}"
     assert!(unrolled < 10, "{unrolled} AccIntro in the IR of main");
 }
 
+/// An effectful loop passes its function argument on from inside the
+/// continuation of a bind (`f m` then `loop m f`), so the recursive call
+/// is in a lambda that captures `f`. The copy for a known `f` is made and
+/// kept, its continuation calls the copy and captures nothing of `f`:
+/// before, the copy was built with `f` captured again and dropped as
+/// worse, and `main` called the generic loop with the closure.
+#[test]
+fn a_closure_passed_on_inside_a_continuation_is_copied_for() {
+    let ir = ir(r#"
+import Std (Nat, Text)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def loop (n: Nat) (f: Nat → {Counter} ()): {Counter} () := match n with
+  | 0 => ()
+  | Succ m =>
+    f m
+    loop m f
+
+def runCounter (program: () → {Counter} ()): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => state
+      | Counter.bump by, k => state => k state (state + by)
+  go 0
+
+def main(): {IO} () :=
+  let total := runCounter (() =>
+    loop 20 (x =>
+      let _ := Counter.bump x
+      ()))
+  IO.print "${total}"
+"#);
+    let main = function(&ir, "Main.main");
+    assert!(!main.contains("Main.loop("), "{main}");
+    let name = callee(main, "Main.loop[");
+    let copy = function(&ir, name);
+    let copy = copy
+        .split("\nentry")
+        .next()
+        .expect("a split has a first part");
+    assert!(
+        !copy.contains("apply") && !copy.contains("Main.loop("),
+        "{copy}"
+    );
+    assert!(
+        copy.matches(name).count() >= 2,
+        "the continuation calls the copy:\n{copy}"
+    );
+}
+
 /// A pure use of an effect-polymorphic function calls its empty-row variant
 /// (docs/proposals/effect-polymorphism.md, design E): `List.map` at the
 /// empty row is a plain map's code, with no row passed and no test of one.
