@@ -60961,7 +60961,7 @@
     {
       "id": 7008,
       "title": "[Sonnet] Bool if retry (SW-6988): the early auto check (unprovable_since) drops the proofs it finds, so obligations in a plain Bool if are searched twice; keep them and measure. Also auto_equation_failed keeps spans from undone attempts (SW-6988 review findings)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60969,9 +60969,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 19 Dec 07:09, Sonnet, est. 30 min.",
       "created": "2026-12-15",
-      "updated": "2026-12-15",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -61372,7 +61372,7 @@
     {
       "id": 7031,
       "title": "[Sonnet] Lifted %match helpers take a let-bound variable (e.g. side) as a parameter, then rebind it from the captured value and never use the parameter: an unused argument, and arms depend on the source instead of the let (SW-7025 finding; matters for the lifted-if proposal)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61380,7 +61380,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 07:02, Sonnet, est. 35 min (reproduce on main first).",
+      "body": "Started 19 Dec 07:02, Sonnet, est. 35 min (reproduce on main first).\n\n19 Dec, orchestrator: reproduced, but by design: lift.rs unrefine_body/recreate re-create the let in kernel arms (let.md §6.1 rule 4) because the arms need its value to type-check; passing the parameter instead breaks std core (update-lemma deriving: E-TYPE-MISMATCH). Run body already uses the parameter. Making the kernel arms use it needs a design choice (helper type carrying the let's value, or a let in the binder; or separate run signature), which touches trusted run bodies: a paper question to take with the lifted-if proposal. Back to backlog. Model result: Sonnet, worked (diagnosis, no change), ~6 min (est. 35).",
       "created": "2026-12-15",
       "updated": "2026-12-19",
       "commits": []
