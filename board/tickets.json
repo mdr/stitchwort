@@ -65764,7 +65764,7 @@
     {
       "id": 7279,
       "title": "[DeepSeek] Remove the dead Meta::fallback field (SW-7277 finding): crates/elab/src/state/metas.rs, never set to anything but None, read once in lib.rs; delete it and the read, no behaviour change",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65772,7 +65772,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 19 Dec 02:04, DeepSeek, est. 15 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
