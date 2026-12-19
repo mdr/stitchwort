@@ -1,5 +1,5 @@
 {
-  "next": 7283,
+  "next": 7284,
   "tickets": [
     {
       "id": 47,
@@ -65716,7 +65716,7 @@
     {
       "id": 7276,
       "title": "[Sonnet] Native profile helper (SW-7273 finding): turn a macOS sample address into a body and bytecode instruction; pc_map exists but only tests reach it (expose via CLI or env), and STITCHWORT_NATIVE_DUMP's @@ addresses didn't match sampled ones; add the recipe to the measuring guide in docs/performance/log.md",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65724,7 +65724,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 02:33, Sonnet, est. 35 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -65816,7 +65816,7 @@
     {
       "id": 7282,
       "title": "[Sonnet] Numeral lets make a block quadratic (SW-7134 finding): a let nI := 3 every ten lines costs 86.8 M eval steps at 1,000 lines (6.4 s) and 287 M at 3,000 (28 s), vs 0.1 M for a plain chain; not the effects pre-pass (linear since SW-7134). Suspects: the queue of waiting numerals (defaulting) or the let zonk. Profile with sample first (generator kept at scratchpad/gen-every.sh: gen.sh DIR every N), fix the top item, results identical",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65824,7 +65824,25 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:18, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 02:18, Sonnet, est. 40 min.\n\nProfile merged 19 Dec: 97% in zonk_let's cheaply closure (in_context evaluation of the let chain), steps/line level at cheap_limits' 100 K cap; not the numeral queue. Slot index + arrays tried: ~8%, reverted. Fix not contained → SW-7283 (design, low). Model result: Sonnet, worked (diagnosis), ~14 min (est. 40).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "9daaf29e44"
+      ]
+    },
+    {
+      "id": 7283,
+      "title": "[Opus] zonk_let's in-context evaluation re-evaluates the let chain per let (SW-7282 profile): with an unsolved meta below many lets (e.g. a numeral let every 10 lines), each let's cheaply closure (unify/zonk.rs, SW-5953 in_context) evaluates the whole chain it reads, up to cheap_limits' 100,000-step cap: ~90 K steps per line, 2,000 lines 15.6 s. Design + implement a per-zonk cache of each slot's evaluated value and cost that gives up exactly where today's evaluation gives up (or a skip rule when nothing in the body can use the in-context forms), so terms and hashes are unchanged; measure with scratchpad/gen-every.sh; guard hash_stability. Mostly synthetic: check real code first (largest AoC/std let blocks) before building",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
