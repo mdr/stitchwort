@@ -132,7 +132,15 @@ pub fn run(
         )]);
     }
     match summarise(&saved) {
-        Ok(profile) => eprint!("{}", profile.report(top)),
+        Ok(profile) => {
+            eprint!("{}", profile.report(top));
+            #[cfg(feature = "native")]
+            {
+                let image = stitchwort_rt::code::compile(program);
+                let large = stitchwort_native::n1::large_bodies(program, &image);
+                eprint!("{}", profile.large_body_note(&large));
+            }
+        }
         Err(e) => eprintln!("error: can't read samply's profile: {e}"),
     }
     Outcome::Ran(if INTERRUPTED.load(std::sync::atomic::Ordering::SeqCst) {
@@ -219,6 +227,56 @@ impl Profile {
                 "  ({} more; --profile-top 0 shows them all)",
                 rows.len() - shown
             );
+        }
+        out
+    }
+}
+
+#[cfg(feature = "native")]
+impl Profile {
+    /// A note on the sampled bodies that keep their registers in a heap
+    /// array (`large`, from `stitchwort_native::n1::large_bodies`): such a
+    /// body allocates, clears, walks and frees the array on every call, and
+    /// runs several times slower, which nothing else in the profile shows.
+    /// Up to ten, those with the most self time first; empty if none was
+    /// sampled. A definition's samples are its bodies' together, so a
+    /// lambda's row is `Owner.λ`.
+    pub fn large_body_note(&self, large: &[stitchwort_native::n1::LargeBody]) -> String {
+        let mut hot: Vec<(u64, &stitchwort_native::n1::LargeBody, String)> = large
+            .iter()
+            .filter_map(|body| {
+                let row = definition(&body.symbol)?;
+                let own = self.rows.get(&row)?.0;
+                (own > 0).then_some((own, body, row))
+            })
+            .collect();
+        if hot.is_empty() {
+            return String::new();
+        }
+        hot.sort_by(|a, b| b.0.cmp(&a.0).then(a.2.cmp(&b.2)));
+        let mut out = String::new();
+        let _ = writeln!(
+            out,
+            "note: {} sampled bod{} keep{} registers in a heap array (over 128 registers or 512 \
+             instructions), which makes each call several times slower; split the body up, or \
+             avoid a long literal:",
+            hot.len(),
+            if hot.len() == 1 { "y" } else { "ies" },
+            if hot.len() == 1 { "s" } else { "" },
+        );
+        let _ = writeln!(out, "  self %  registers  instructions  definition");
+        let percent = |n: u64| n as f64 * 100.0 / self.samples.max(1) as f64;
+        for (own, body, row) in hot.iter().take(10) {
+            let _ = writeln!(
+                out,
+                "{:>7.1}%  {:>9}  {:>12}  {row}",
+                percent(*own),
+                body.regs,
+                body.instrs
+            );
+        }
+        if hot.len() > 10 {
+            let _ = writeln!(out, "  ({} more)", hot.len() - 10);
         }
         out
     }
@@ -382,6 +440,38 @@ pub fn summarise(path: &Path) -> Result<Profile, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "native")]
+    #[test]
+    fn large_bodies_are_noted_when_sampled() {
+        use stitchwort_native::n1::LargeBody;
+        let large = |symbol: &str, regs, instrs| LargeBody {
+            symbol: symbol.into(),
+            regs,
+            instrs,
+        };
+        let mut profile = Profile {
+            interval_ms: 1.0,
+            samples: 100,
+            ..Profile::default()
+        };
+        profile.rows.insert("Big.table".into(), (60, 60));
+        profile.rows.insert("Small.go".into(), (40, 40));
+        let note = profile.large_body_note(&[
+            large("Big.table#3", 900, 2000),
+            large("Idle.big#4", 300, 700),
+        ]);
+        assert!(note.starts_with("note: 1 sampled body keeps registers in a heap array"));
+        assert!(
+            note.contains("   60.0%        900          2000  Big.table\n"),
+            "{note}"
+        );
+        assert!(!note.contains("Idle.big"), "{note}");
+        assert_eq!(
+            profile.large_body_note(&[large("Idle.big#4", 300, 700)]),
+            ""
+        );
+    }
 
     #[test]
     fn native_symbols_name_their_definitions() {

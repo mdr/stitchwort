@@ -1128,6 +1128,63 @@ fn profile_samples_native_code_by_definition() {
     );
 }
 
+/// SW-7270: a hot body past 128 registers (a long list literal) keeps them
+/// in a heap array, several times slower, which `--profile` notes with its
+/// size; a program of small bodies gets no note.
+#[test]
+fn profile_notes_a_hot_body_on_the_heap_register_array() {
+    let on_path = std::env::var_os("PATH")
+        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("samply").is_file()));
+    if !cfg!(feature = "native") || !on_path {
+        eprintln!("skipped: no samply on the PATH");
+        return;
+    }
+    if let Some(level) = std::fs::read_to_string("/proc/sys/kernel/perf_event_paranoid")
+        .ok()
+        .and_then(|text| text.trim().parse::<i32>().ok())
+        .filter(|level| *level > 1)
+    {
+        eprintln!("skipped: samply needs perf_event_paranoid of 1 or lower, it is {level}");
+        return;
+    }
+    let items = (0..300)
+        .map(|i| format!("step k {i}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let big = format!(
+        "namespace Wide\n\nimport Std (List, Nat)\n\n\
+         def step (k: Nat) (x: Nat): Nat := (x * 7 + k) % 1000\n\n\
+         def table (k: Nat): List Nat := [{items}]\n\n\
+         def spin: Nat -> Nat -> Nat\n  | 0, acc => acc\n  | Succ n, acc => spin n (acc + (table n).length)\n\n\
+         def main(): {{IO}} () := IO.print \"${{spin 20000 0}}\"\n"
+    );
+    let profile = |name: &str, source: &str| {
+        let path = source_file(name, source);
+        let output = common::cli_plain("run")
+            .args(["--cache-dir", CACHE, "--profile"])
+            .arg(&path)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        assert!(output.status.success(), "{}", stderr(&output));
+        (stdout(&output).to_string(), stderr(&output).to_string())
+    };
+    let (out, err) = profile("profile-wide.sw", &big);
+    assert_eq!(out, "6000000\n");
+    assert!(
+        err.contains("keeps registers in a heap array")
+            && err.contains("  self %  registers  instructions  definition\n")
+            && err.lines().any(|l| l.ends_with("  Wide.table")
+                && l.contains("%")
+                && l.split_whitespace()
+                    .nth(1)
+                    .is_some_and(|r| r.parse::<u32>().is_ok_and(|r| r > 128))),
+        "no note on Wide.table:\n{err}"
+    );
+    let (_, err) = profile("profile-small.sw", SPIN);
+    assert!(!err.contains("heap array"), "{err}");
+}
+
 /// `run --machine --profile` profiles on the machine, with each
 /// definition's calls counted.
 #[test]
