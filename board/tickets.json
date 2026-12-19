@@ -65628,7 +65628,7 @@
     {
       "id": 7270,
       "title": "[Sonnet] Native backend's large-body cliff is silent (SW-7250 spike finding 2): past 128 registers or 512 bytecode instructions (crates/native/src/n1.rs 'Large bodies') a body's registers live in a heap array allocated, cleared, walked and freed per call, several times slower, and nothing reports it. Have --profile flag a hot body on the heap array (STITCHWORT_NATIVE_SIZES=1 exists on lane/SW-7250), and release only registers that can hold something",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65636,7 +65636,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:07, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 04:07, Sonnet, est. 40 min.\n\nDone 19 Dec: --profile on native code now ends with a note listing sampled large (heap register array) bodies, top 10, with registers and instructions (n1::large_bodies). Part 2 (release only registers that can hold something) not kept: first_fills' never-filled registers are none in a body whose regs is its highest register, so no change on a 300-element list body (603 regs, all filled); a numbers-only fact needs type info the bytecode lacks. Model result: Sonnet, worked, ~45 min (est. 40).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": []
