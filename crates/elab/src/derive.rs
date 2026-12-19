@@ -52,7 +52,8 @@
 //! - with two constructors or more, `T.%C2%k%at`, `T.%view`, `T.%eta` and
 //!   `T.%etaAt` ([`Elaborator::derive_rebuild`]): field `k` of a value known
 //!   to be a `C2`, and the proof that a value whose tag is a number `c` is
-//!   constructor `c` of those fields;
+//!   constructor `c` of those fields; the `at`s of data fields read
+//!   `T.%get k s`, typed by the field family `T.%F (T.%tag s) k`;
 //! - and, as source:
 //!
 //! ```text
@@ -1274,6 +1275,11 @@ impl Elaborator {
             )
             .with_note("this is a bug in the compiler, not in your program"));
         }
+        // A match on every constructor, one node an arm: quadratic in the
+        // constructors over the type, but the derived `==` and `<` read
+        // every field of the second value through it when they run. A cast
+        // of the field family's `get`, as `pack` is, made a run of them
+        // 1.8 times slower (SW-7299; docs/proposals/derived-linear.md).
         let env: Vec<Value> = (0..np)
             .map(Value::var)
             .chain((0..k).map(|_| unused()))
@@ -1325,6 +1331,95 @@ impl Elaborator {
         self.declare_member(owner, d, &member, ty, body)
     }
 
+    /// `[params] -> (default : A) -> (r : D params) -> (t : Nat) -> tag r =
+    /// t -> A`, the type of `pack`'s `packSel` (`a` is `A` in the context
+    /// `params`, `a_under` in `params, default, r, t, h`).
+    fn pack_sel_type(
+        d: DataId,
+        nat: DataId,
+        tag: DefId,
+        np: usize,
+        a: &Term,
+        a_under: &Term,
+    ) -> Term {
+        let params =
+            |depth: usize| -> Vec<Term> { (0..np).map(|j| Term::Var(depth - 1 - j)).collect() };
+        let nat_ty = || Rc::new(Term::data(nat, Vec::new()));
+        Term::Pi(
+            "default".into(),
+            Icit::Explicit,
+            Rc::new(a.clone()),
+            Rc::new(Term::Pi(
+                "r".into(),
+                Icit::Explicit,
+                Rc::new(Term::data(d, params(np + 1))),
+                Rc::new(Term::Pi(
+                    "t".into(),
+                    Icit::Explicit,
+                    nat_ty(),
+                    Rc::new(Term::Pi(
+                        "h".into(),
+                        Icit::Explicit,
+                        Rc::new(Term::Eq(
+                            Some(nat_ty()),
+                            Rc::new(Term::app(Self::at_params(tag, np, np + 3), Term::Var(1))),
+                            Rc::new(Term::Var(0)),
+                        )),
+                        Rc::new(a_under.clone()),
+                        ProofMark::Unknown,
+                    )),
+                    ProofMark::Unknown,
+                )),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        )
+    }
+
+    /// `packSel`'s body, `default r t h => NumCase t | c => found | _ =>
+    /// default`.
+    fn pack_sel_body(c: usize, found: Term) -> Term {
+        let arm = NumArm {
+            value: Rc::new(BigUint::from(c)),
+            body: Rc::new(found),
+        };
+        ["default", "r", "t", "h"].iter().rev().fold(
+            Term::NumCase(1, Rc::from([arm]), Rc::new(Term::Var(3))),
+            |body, x| {
+                Term::Lam(
+                    (*x).into(),
+                    Icit::Explicit,
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                )
+            },
+        )
+    }
+
+    /// `pack`'s body, `default r => packSel default r (tag r) byComputing`,
+    /// in the context `params`.
+    fn pack_sel_call(sel: DefId, tag: DefId, np: usize) -> Term {
+        let depth = np + 2;
+        let call = Term::app(
+            Term::app(
+                Term::app(
+                    Term::app(Self::at_params(sel, np, depth), Term::Var(1)),
+                    Term::Var(0),
+                ),
+                Term::app(Self::at_params(tag, np, depth), Term::Var(0)),
+            ),
+            Term::Refl,
+        );
+        ["default", "r"].iter().rev().fold(call, |body, x| {
+            Term::Lam(
+                (*x).into(),
+                Icit::Explicit,
+                Rc::new(body),
+                ProofMark::Unknown,
+            )
+        })
+    }
+
     /// Declares, for constructor `c` of `D` (`d`, `T` itself or a container
     /// of it) whose fields are all data, its fields as nested pairs and
     /// back, in `T`'s (`owner`'s) namespace:
@@ -1350,6 +1445,17 @@ impl Elaborator {
     ) -> Result<()> {
         let Some(pair) = self.kernel.env.registry().data(Builtin::Pair) else {
             return Ok(());
+        };
+        let family = {
+            let ctor = &self.kernel.data(d).ctors()[c];
+            let by_tag = !ctor.fields.is_empty()
+                && (0..ctor.fields.len()).all(|k| Self::read_by_tag(ctor, k));
+            let unpack = format!("{prefix}{}%unpack", ctor.name);
+            if by_tag && !self.has_member(owner, &unpack) {
+                self.field_family(owner, d, prefix)?
+            } else {
+                None
+            }
         };
         let g = &self.ev();
         let data = g.data(d);
@@ -1436,6 +1542,33 @@ impl Elaborator {
             )),
             ProofMark::Unknown,
         );
+        if let Some((tag, f, get)) = family {
+            // Through the field family ([`Self::field_family`]), one arm
+            // instead of one per constructor: `pack default r = packSel
+            // default r (tag r) byComputing`, and `packSel default r t h =
+            // NumCase t | c => MkPair (cast of get 0 r) … | _ => default`.
+            // On a constructor it computes to what the match did. Proofs
+            // use `pack`, never a run, so its extra steps don't matter.
+            let nat = self
+                .kernel
+                .env
+                .registry()
+                .data(Builtin::Nat)
+                .expect("the field family needs `Nat`");
+            let sel_ty = Self::pack_sel_type(d, nat, tag, np, &tuple(np)?, &tuple(np + 4)?);
+            let cast = |k: usize| Self::cast_field((f, get), np, np + 4, k, 2, 0);
+            let mut found = cast(n - 1);
+            for k in (0..n - 1).rev() {
+                found = Term::ctor(pair, 0, vec![cast(k), found]);
+            }
+            let sel_body = Self::pack_sel_body(c, found);
+            let sel_name = format!("{pack_name}Sel");
+            self.declare_member(owner, d, &unpack_name, unpack_ty, unpack_body)?;
+            self.declare_member(owner, d, &sel_name, sel_ty, sel_body)?;
+            let sel = self.member_def(owner, &sel_name).expect("just declared");
+            let pack_body = Self::pack_sel_call(sel, tag, np);
+            return self.declare_member(owner, d, &pack_name, pack_ty, pack_body);
+        }
         let branches: Vec<Branch> = data
             .ctors()
             .iter()
@@ -1694,8 +1827,211 @@ impl Elaborator {
         })
     }
 
+    /// Whether field `k` of `ctor` is read through the type's field family
+    /// ([`Self::field_family`]): a data field whose type is in `Type` and
+    /// mentions no earlier field, so a function of the tag and `k` alone.
+    /// Any other field keeps a reader that matches on every constructor.
+    fn read_by_tag(ctor: &stitchwort_core::globals::Ctor, k: usize) -> bool {
+        !ctor.field_erased[k]
+            && ctor.field_sorts[k] == Sort::Type(0)
+            && !(0..k).any(|i| ctor.fields[k].1.mentions(i))
+    }
+
+    /// The field family of `D` (`d`, `T` itself or a container of it), in
+    /// `T`'s (`owner`'s) namespace, declared on first use: `(tag, F, get)`,
+    ///
+    /// ```text
+    /// T.{prefix}F : [params] -> (t : Nat) -> (k : Nat) -> Type
+    /// T.{prefix}F t k = NumCase t | c => NumCase k | k => A_ck | … | _ => Nat
+    ///                             | …  | _ => Nat
+    /// T.{prefix}get : [params] -> (k : Nat) -> (s : D params) -> T.{prefix}F (T.{prefix}tag s) k
+    /// T.{prefix}get k (C x0 …) = NumCase k | 0 => x0 | … | _ => 0
+    /// ```
+    ///
+    /// over the fields [`Self::read_by_tag`] takes. A reader of field `k` of
+    /// a `C` is then a cast of `get k s` along `h : tag s = c`, whose type
+    /// `F c k` computes to the field's: one match on `s` for the whole type
+    /// instead of one per field, and nothing to refute, since the cast
+    /// computes by rule K once `s` is a constructor (docs/proposals/
+    /// derived-linear.md, option 4.3). `None` for a type with one
+    /// constructor, before its tag or `Nat` exists, or with no such field.
+    fn field_family(
+        &mut self,
+        owner: DataId,
+        d: DataId,
+        prefix: &str,
+    ) -> Result<Option<(DefId, DefId, DefId)>> {
+        let Some(nat) = self.kernel.env.registry().data(Builtin::Nat) else {
+            return Ok(None);
+        };
+        let Some(tag) = self.member_def(owner, &format!("{prefix}tag")) else {
+            return Ok(None);
+        };
+        let (f_name, get_name) = (format!("{prefix}F"), format!("{prefix}get"));
+        if let (Some(f), Some(get)) = (
+            self.member_def(owner, &f_name),
+            self.member_def(owner, &get_name),
+        ) {
+            return Ok(Some((tag, f, get)));
+        }
+        let number = |x: usize| Term::Nat(Rc::new(BigUint::from(x)));
+        let nat_ty = || Term::data(nat, Vec::new());
+        let (f_ty, f_body, get_ty_parts, get_branches) = {
+            let g = &self.ev();
+            let data = g.data(d);
+            if data.ctors().len() < 2 {
+                return Ok(None);
+            }
+            let np = data.params().len();
+            // In the context `params, t, k`.
+            let mut outer = Vec::new();
+            let mut branches = Vec::new();
+            for (c, ctor) in data.ctors().iter().enumerate() {
+                let n = ctor.fields.len();
+                let mut inner = Vec::new();
+                let mut reads = Vec::new();
+                for k in (0..n).filter(|&k| Self::read_by_tag(ctor, k)) {
+                    let env: Vec<Value> = (0..np)
+                        .map(Value::var)
+                        .chain((0..k).map(|_| unused()))
+                        .collect();
+                    let field = eval(g, &env, &ctor.fields[k].1)?;
+                    inner.push(NumArm {
+                        value: Rc::new(BigUint::from(k)),
+                        body: Rc::new(quote_internal(g, np + 2, &field)?),
+                    });
+                    // In `get`'s branch, the context `params, k, s, fields`.
+                    reads.push(NumArm {
+                        value: Rc::new(BigUint::from(k)),
+                        body: Rc::new(Term::Var(n - 1 - k)),
+                    });
+                }
+                let body = if reads.is_empty() {
+                    number(0)
+                } else {
+                    outer.push(NumArm {
+                        value: Rc::new(BigUint::from(c)),
+                        body: Rc::new(Term::NumCase(0, inner.into(), Rc::new(nat_ty()))),
+                    });
+                    Term::NumCase(n + 1, reads.into(), Rc::new(number(0)))
+                };
+                branches.push(Branch {
+                    body: Some(Rc::new(body)),
+                    names: ctor.fields.iter().map(|(x, _)| x.clone()).collect(),
+                });
+            }
+            if outer.is_empty() {
+                return Ok(None);
+            }
+            let f_ty = Term::Pi(
+                "t".into(),
+                Icit::Explicit,
+                Rc::new(nat_ty()),
+                Rc::new(Term::Pi(
+                    "k".into(),
+                    Icit::Explicit,
+                    Rc::new(nat_ty()),
+                    Rc::new(Term::Sort(Sort::Type(0))),
+                    ProofMark::Unknown,
+                )),
+                ProofMark::Unknown,
+            );
+            let f_body = Term::Lam(
+                "t".into(),
+                Icit::Explicit,
+                Rc::new(Term::Lam(
+                    "k".into(),
+                    Icit::Explicit,
+                    Rc::new(Term::NumCase(1, outer.into(), Rc::new(nat_ty()))),
+                    ProofMark::Unknown,
+                )),
+                ProofMark::Unknown,
+            );
+            let params: Vec<Term> = (0..np).map(|j| Term::Var(np - j)).collect();
+            (f_ty, f_body, (np, params), branches)
+        };
+        self.declare_member(owner, d, &f_name, f_ty, f_body)?;
+        let f = self.member_def(owner, &f_name).expect("just declared");
+        let (np, params) = get_ty_parts;
+        // In the context `params, k, s`.
+        let get_ty = Term::Pi(
+            "k".into(),
+            Icit::Explicit,
+            Rc::new(nat_ty()),
+            Rc::new(Term::Pi(
+                "s".into(),
+                Icit::Explicit,
+                Rc::new(Term::data(d, params)),
+                Rc::new(Term::app(
+                    Term::app(
+                        Self::at_params(f, np, np + 2),
+                        Term::app(Self::at_params(tag, np, np + 2), Term::Var(0)),
+                    ),
+                    Term::Var(1),
+                )),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        );
+        let get_body = Term::Lam(
+            "k".into(),
+            Icit::Explicit,
+            Rc::new(Term::Lam(
+                "s".into(),
+                Icit::Explicit,
+                Rc::new(Term::Case(0, d, get_branches.into())),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        );
+        self.declare_member(owner, d, &get_name, get_ty, get_body)?;
+        let get = self.member_def(owner, &get_name).expect("just declared");
+        Ok(Some((tag, f, get)))
+    }
+
+    /// Field `k` of `s` (`Var(s)`), known to be constructor `c` by `h :
+    /// tag s = c` (`Var(h)`), in a context `depth` deep whose first `np`
+    /// variables are the parameters: `J (y _ => F y k) (get k s) h`, the
+    /// cast [`Self::field_family`] describes.
+    fn cast_field(
+        (f, get): (DefId, DefId),
+        np: usize,
+        depth: usize,
+        k: usize,
+        s: usize,
+        h: usize,
+    ) -> Term {
+        let k_term = || Term::Nat(Rc::new(BigUint::from(k)));
+        let motive = Term::Lam(
+            "y".into(),
+            Icit::Explicit,
+            Rc::new(Term::Lam(
+                "q".into(),
+                Icit::Explicit,
+                Rc::new(Term::app(
+                    Term::app(Self::at_params(f, np, depth + 2), Term::Var(1)),
+                    k_term(),
+                )),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        );
+        let base = Term::app(
+            Term::app(Self::at_params(get, np, depth), k_term()),
+            Term::Var(s),
+        );
+        Term::J(
+            Rc::new(motive),
+            Rc::new(base),
+            Rc::new(Term::Var(h)),
+            ProofMark::Unknown,
+        )
+    }
+
     /// Declares `T.{prefix}C%k%at : [params] -> (s : D params) -> T.{prefix}tag
     /// s = c -> A`, field `k` of `s`, known to be a `C` (constructor `c`):
+    /// a cast of `T.{prefix}get k s` along `h` when the field family reads
+    /// the field ([`Self::field_family`]); otherwise a match on `s` in which
     /// for any other constructor the equation of the tags is refuted. A
     /// field's type that mentions earlier fields mentions `C%j%at s h` for
     /// them. For `D` (`d`) `T` itself or a container of it, in `T`'s
@@ -1721,6 +2057,11 @@ impl Elaborator {
             return Ok(());
         };
         let ctor_name = self.kernel.data(d).ctors()[c].name.clone();
+        let family = if Self::read_by_tag(&self.kernel.data(d).ctors()[c], k) {
+            self.field_family(owner, d, prefix)?
+        } else {
+            None
+        };
         let earlier: Vec<DefId> = (0..k)
             .map(|j| self.member_def(owner, &format!("{prefix}{ctor_name}%{j}%at")))
             .collect::<Option<_>>()
@@ -1729,17 +2070,23 @@ impl Elaborator {
         let data = g.data(d);
         let np = data.params().len();
         let ctor = &data.ctors()[c];
-        // The field's type, in the context `params, s, h`.
-        let here: Vec<Value> = (0..np + 2).map(Value::var).collect();
-        let mut env: Vec<Value> = (0..np).map(Value::var).collect();
-        for &at in &earlier {
+        // The field's type, in the context `params, s, h`, each earlier
+        // field `C%j%at s h`, written as that call. It is computed with the
+        // earlier fields as variables after `s, h`, which are then replaced
+        // by the calls: evaluating a call of an `at` that is a cast would
+        // unfold it, where one that matches on `s` stays a call.
+        let env: Vec<Value> = (0..np)
+            .map(Value::var)
+            .chain((0..k).map(|j| Value::var(np + 2 + j)))
+            .collect();
+        let mut field_ty = quote_internal(g, np + 2 + k, &eval(g, &env, &ctor.fields[k].1)?)?;
+        for (j, &at) in earlier.iter().enumerate().rev() {
             let call = Term::app(
-                Term::app(Self::at_params(at, np, np + 2), Term::Var(1)),
-                Term::Var(0),
+                Term::app(Self::at_params(at, np, np + 2 + j), Term::Var(j + 1)),
+                Term::Var(j),
             );
-            env.push(eval(g, &here, &call)?);
+            field_ty = field_ty.instantiate(g, &call)?;
         }
-        let field = eval(g, &env, &ctor.fields[k].1)?;
         let prop = ctor.field_sorts[k] == Sort::Prop;
         let params: Vec<Term> = (0..np).map(|j| Term::Var(np - 1 - j)).collect();
         let tag_of_s = Term::app(Self::at_params(tag, np, np + 1), Term::Var(0));
@@ -1755,11 +2102,26 @@ impl Elaborator {
                     Rc::new(tag_of_s),
                     Rc::new(Term::Nat(Rc::new(BigUint::from(c)))),
                 )),
-                Rc::new(quote_internal(g, np + 2, &field)?),
+                Rc::new(field_ty.clone()),
                 ProofMark::Unknown,
             )),
             ProofMark::Unknown,
         );
+        let member = format!("{prefix}{ctor_name}%{k}%at");
+        if let Some((_, f, get)) = family {
+            let body = Term::Lam(
+                "s".into(),
+                Icit::Explicit,
+                Rc::new(Term::Lam(
+                    "h".into(),
+                    Icit::Explicit,
+                    Rc::new(Self::cast_field((f, get), np, np + 2, k, 1, 0)),
+                    ProofMark::Unknown,
+                )),
+                ProofMark::Unknown,
+            );
+            return self.declare_member(owner, d, &member, ty, body);
+        }
         let mut branches = Vec::new();
         for (other, o) in data.ctors().iter().enumerate() {
             let n = o.fields.len();
@@ -1777,11 +2139,7 @@ impl Elaborator {
                 );
                 let elim = if prop { exfalso } else { absurd };
                 Term::app(
-                    Term::app_icit(
-                        Term::Def(elim),
-                        quote_internal(g, np + 2 + n, &field)?,
-                        Icit::Implicit,
-                    ),
+                    Term::app_icit(Term::Def(elim), field_ty.shift(g, n, 0)?, Icit::Implicit),
                     refuted,
                 )
             };
@@ -1801,7 +2159,6 @@ impl Elaborator {
             )),
             ProofMark::Unknown,
         );
-        let member = format!("{prefix}{ctor_name}%{k}%at");
         self.declare_member(owner, d, &member, ty, body)
     }
 
@@ -1900,7 +2257,10 @@ impl Elaborator {
     ///
     /// Each is linear in the number of constructors: `etaAt` at a number
     /// `k` turns any `s` whose tag is `k` into a constructor, so a proof
-    /// about `C %a…` and `s` needs to match only the first.
+    /// about `C %a…` and `s` needs to match only the first. So are the
+    /// `at`s of data fields in all, being casts of the one getter
+    /// `T.{prefix}get` ([`Self::field_family`]) rather than matches that
+    /// refute every other constructor (docs/proposals/derived-linear.md).
     pub(crate) fn derive_rebuild(&mut self, plan: &Plan) -> Result<()> {
         // Everything `at` and `view` are built from, checked once: a missing
         // one skips the whole rebuild, since each generator below expects

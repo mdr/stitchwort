@@ -181,6 +181,67 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7299: derived field readers `T.%C%k%at` and `T.%C%pack` are casts of one shared getter; 400 constructors × 3 fields: nodes 8.26 M to 1.87 M, steps 140 M to 85 M, 18.7 s to 14.9 s (prediction 6.5 s missed)
+
+- **Problem.** SW-7285: each `T.%C%k%at` matched on every constructor and
+  refuted the n-1 others, so 3n declarations of n arms of 14 nodes: n²
+  nodes, 82% of `==`'s at 200 constructors.
+- **Change.** Stage 1 of docs/proposals/derived-linear.md (option 4.3),
+  in `derive.rs`: a field family `T.%F t k` (a type, by `NumCase` on the
+  tag and then the field number) and one getter `T.%get k s : T.%F (T.%tag
+  s) k` (one `case` on `s`, a `NumCase` on `k` in each branch). Each data
+  field's `at` is `J (y _ => T.%F y k) (T.%get k s) h`, nothing refuted;
+  `%pack` is `%packSel default r (T.%tag r) byComputing`, a one-arm
+  `NumCase` on the tag pairing up the casts. Every derived declaration's
+  type is unchanged (printed types of all 72 shared declarations of a
+  probe with parameters, a container, and one and two proof fields,
+  identical before and after). Kept as they were: proof fields' `at`s (no
+  `%PF`/`%getP` yet), fields above `Type`, and the field accessors `%C%k`
+  (below).
+- **`%C%k` stays a full match.** Built first as a cast plus a one-arm
+  `%C%k%sel`, as the note proposed: a run of derived `==` and `<` (20
+  constructors, 400,000 pairs compared, `run --machine --profile`) went
+  from 0.67 s to 1.25 s (1.84x), and the checker's steps for `countEq
+  (build 200) (build 200) = 400` by computing from 1.43 M to 2.17 M
+  (1.52x): every field of the second value is read through `%C%k`, which
+  became `tag`, a `NumCase`, a cast and `get`'s `case` and `NumCase`. Over
+  the note's 1.5x bar, so `%C%k` is a `case` again (one node an arm, 3n²
+  nodes); run time and those steps are back to the same as before (0.66 s,
+  1,425,061 steps exactly). JS output for `examples/extract/derive-ord.sw` is
+  byte-identical.
+- **Result** (release, `check --no-cache --timings=all`, `STITCHWORT_JOBS=2`,
+  the `NAME` row, one run each, before and after back to back, load 5 to 8):
+
+| constructors × 3 fields | nodes before | after | steps before | after | kernel ms before | after | wall s before | after |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 687 K | 320 K | 18.4 M | 15.9 M | 603 | 424 | 2.5 | 2.4 |
+| 200 | 2,291 K | 737 K | 47.8 M | 35.3 M | 2,400 | 1,613 | 5.8 | 5.0 |
+| 400 | 8,257 K | 1,869 K | 140.1 M | 85.1 M | 11,631 | 8,136 | 18.7 | 14.9 |
+
+  Nodes fit 2,860 n + 4.5 n² (the n² is `%C%k`'s 3 and the 1.5 that `<`
+  adds, stage 2 of the note); the predicted 1.0 M at 400 assumed `%C%k`
+  linear too. The prediction for time missed: kernel time per M steps
+  stayed at about 95 ms at 400 (the note assumed it falls with the node
+  count, to 35), and elaboration (6.0 s) barely moved, so 14.9 s against
+  the predicted 6.5 s. A sample of the 400 check (after) has
+  `value::enter`'s copy of the environment (`Rc<[Value]>::from_iter`) as
+  the top self time, 17% of the busy thread; not looked into here.
+- **Guard.** `derive_cost::derived_nodes_grow_linearly_with_constructors`
+  (50 and 100 constructors × 3): 149,752 and 320,402 nodes now (2.14x,
+  bound 2.2x; under 350 K); before, 230,511 and 687,211 (2.98x), failing
+  both bounds.
+- **Probes** (generated into scratch at run time, zsh, with `N` set to 100,
+  200 or 400), then `cd n$N && STITCHWORT_JOBS=2 stitchwort check --no-cache
+  --timings=all`:
+
+  ```
+  mkdir -p n$N && printf 'sources: [.]\n' > n$N/stitchwort.yaml && { printf 'namespace N%d\n\ntype Node =\n' $N; for ((i=0;i<N;i++)); do printf '  | K%d (a: Nat) (b: Text) (c: List Node)\n' $i; done; } > n$N/N$N.sw
+  ```
+
+  The run-time probe is the same type with 20 constructors, `build n`
+  making `2n` values and `countEq` adding up `x == y` and `x < y` over two
+  such lists, run on `build 200000`.
+
 ### SW-7298: the machine's image keeps no unused room, one copy of each text and no code for unreachable twins; peak heap with handler removal on 2021-11 1.5 MB to 1.0 MB, 2020-19 4.5 MB to 3.8 MB (not back to handlers-off)
 
 - **Problem.** With handler removal (SW-7250) on, `run-machine-aoc-2021-11`'s

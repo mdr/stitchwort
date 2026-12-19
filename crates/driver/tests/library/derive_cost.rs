@@ -7,6 +7,7 @@
 //!
 //! Each type is checked on its own, with the prelude's steps taken away.
 
+use stitchwort_core::Term;
 use stitchwort_driver::driver::{Session, par_map};
 
 const STACK: usize = 64 * 1024 * 1024;
@@ -78,6 +79,67 @@ fn derived_instances_grow_linearly_with_constructors() {
     if full > 5_000_000 {
         failures.push(format!(
             "one field: 94 constructors took {full} steps, over 5 M"
+        ));
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// The term nodes of the declarations `program` makes, source locations
+/// left out, as `--timings` counts them: types and bodies of definitions,
+/// and the data types' parameters, indices, fields and results.
+fn nodes(program: &str) -> usize {
+    let mut session = Session::for_stack(STACK);
+    load(&mut session, "");
+    let env = &session.elab.kernel.env;
+    let (defs, datas) = (env.defs().len(), env.datas().len());
+    load(&mut session, program);
+    let env = &session.elab.kernel.env;
+    let size = |t: &Term| {
+        t.subterms()
+            .filter(|(t, _)| !matches!(t, Term::Loc(..)))
+            .count()
+    };
+    let mut nodes = 0;
+    for def in &env.defs()[defs..] {
+        nodes += size(def.ty()) + def.body().map_or(0, |b| size(b));
+    }
+    for data in &env.datas()[datas..] {
+        let fields = data
+            .ctors()
+            .iter()
+            .flat_map(|c| c.fields.iter().map(|(_, t)| t).chain(c.result.iter()));
+        let params = data.params().iter().chain(data.indices()).map(|(_, t)| t);
+        nodes += params.chain(fields).map(size).sum::<usize>();
+    }
+    nodes
+}
+
+/// Guards the size of what a type with many constructors derives. Each
+/// field's reader `T.%C%k%at` matched on every constructor, refuting the
+/// others, so 3n readers of n arms made nodes quadratic: 687 K for 100
+/// constructors of three fields and 8.26 M for 400 (SW-7285). They are casts
+/// of one shared getter now (docs/proposals/derived-linear.md, SW-7299). The
+/// field accessors `T.%C%k` still match on every constructor, one node an
+/// arm, since the derived `==` and `<` run through them; with what `<`
+/// adds, that is about 4.5 nodes per constructor squared.
+#[test]
+fn derived_nodes_grow_linearly_with_constructors() {
+    let three = |_: usize| " (a: Nat) (b: Text) (c: List Node)".to_string();
+    let counts = par_map(STACK, &[50, 100], |n| nodes(&program(*n, &three)));
+    let [half, full] = counts[..] else {
+        unreachable!()
+    };
+    println!("50 constructors {half} nodes, 100 constructors {full}");
+    let mut failures = Vec::new();
+    if full * 10 > half * 22 {
+        failures.push(format!(
+            "100 constructors made {full} nodes, {:.2} times 50's {half}",
+            full as f64 / half as f64
+        ));
+    }
+    if full > 350_000 {
+        failures.push(format!(
+            "100 constructors made {full} nodes, over 3.5 K a constructor"
         ));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
