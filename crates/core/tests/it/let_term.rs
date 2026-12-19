@@ -771,8 +771,10 @@ fn a_pending_let_computes_the_ones_its_value_mentions() {
 /// on `a` (`Case`/`NumCase` index 1) or on `b` (index 0), and the other
 /// `let` is unmentioned and skipped.
 ///
-/// A bare term, since no definition can hold one: admission refuses a
-/// `case` under a `let` (`rejects_a_case_under_a_let`), but the term rules
+/// Checked by the term rules in a context of the test's own (`n : Nat`),
+/// since nothing that enters the kernel can hold one: admission refuses a
+/// `case` under a `let` (`rejects_a_case_under_a_let`), and so does a term
+/// checked on its own (`rejects_a_case_in_a_bare_term`). But the term rules
 /// don't ask where a `case` is, and the `skip` they record must be right
 /// for whatever they accept. A skipped `let` that a match scrutinises would
 /// run the match on the placeholder.
@@ -801,26 +803,18 @@ fn a_match_on_a_let_variable_keeps_that_let() {
     ];
     for (last, expected) in matches {
         let last_dbg = format!("{last:?}");
-        let term = ann(
-            lam(
-                "n",
-                let_(
-                    "a",
-                    p.nat_ty(),
-                    p.num(3),
-                    let_("b", p.nat_ty(), p.num(4), last),
-                ),
-            ),
-            arrow(p.nat_ty(), p.nat_ty()),
+        let term = let_(
+            "a",
+            p.nat_ty(),
+            p.num(3),
+            let_("b", p.nat_ty(), p.num(4), last),
         );
-        let (checked, _) = infer_closed(&p.g.ev(), &term, span()).expect("checks");
-        let Term::Ann(lam_term, _) = &checked else {
-            panic!("not an annotation: {checked:?}");
-        };
-        let Term::Lam(_, _, let_a, _) = &**lam_term else {
-            panic!("not a lambda: {lam_term:?}");
-        };
-        let Term::Let(_, _, _, let_b, skip_a, _) = &**let_a else {
+        let g = p.g.ev();
+        let nat_value = eval(&g, &[], &p.nat_ty()).unwrap();
+        let mut cx = check::Ctx::new(&g, span());
+        cx.bind("n".into(), nat_value.clone(), ProofMark::NotProof);
+        let let_a = check::check(&mut cx, &term, &nat_value).expect("checks");
+        let Term::Let(_, _, _, let_b, skip_a, _) = &let_a else {
             panic!("not a let: {let_a:?}");
         };
         let Term::Let(_, _, _, _, skip_b, _) = &**let_b else {

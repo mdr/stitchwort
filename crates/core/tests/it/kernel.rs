@@ -179,6 +179,59 @@ fn rejects_a_case_in_a_type() {
     );
 }
 
+/// A term checked on its own has no case tree, so a `case` anywhere in it
+/// is refused (SW-7129): only a definition's call can stay folded when its
+/// tree is stuck, and reading back `n => case n …` evaluates the `case`
+/// with `n` unknown. Each term here is well scoped and well typed.
+#[test]
+fn rejects_a_case_in_a_bare_term() {
+    let p = Prelude::new();
+    let nat_to_nat = || Rc::new(arrow(p.nat_ty(), p.nat_ty()));
+    let on = |ix: usize| case(ix, p.nat, vec![(vec![], p.num(0)), (vec!["k"], v(0))]);
+    let num_case = Term::NumCase(
+        0,
+        Rc::new([stitchwort_core::term::NumArm {
+            value: Rc::new(num_bigint::BigUint::from(1u32)),
+            body: Rc::new(p.num(1)),
+        }]),
+        Rc::new(p.num(0)),
+    );
+    let terms = [
+        // Where a definition's tree would be: under the first lambda.
+        Term::Ann(Rc::new(lam("n", on(0))), nat_to_nat()),
+        Term::Ann(Rc::new(lam("n", num_case)), nat_to_nat()),
+        Term::Loc(
+            span(),
+            Rc::new(Term::Ann(
+                Rc::new(lam("n", Term::Loc(span(), Rc::new(on(0))))),
+                nat_to_nat(),
+            )),
+        ),
+        // In an argument, and applied: `(n => case n …) 3` would compute.
+        app(
+            Term::Ann(Rc::new(lam("n", on(0))), nat_to_nat()),
+            [p.num(3)],
+        ),
+    ];
+    for term in terms {
+        match infer_closed(&p.g.ev(), &term, span()) {
+            Err(d) => {
+                let text = format!("{d:?}");
+                assert_eq!(d.code, "E-MALFORMED", "{text}");
+                assert!(text.contains("`case`"), "not refused for the case: {text}");
+            }
+            // Accepted, it evaluates, and reading the lambda back is the
+            // kernel's internal error "a case outside a definition's case
+            // tree got stuck".
+            Ok((checked, _)) => {
+                let value = eval(&p.g.ev(), &[], &checked).unwrap();
+                let read_back = quote(&p.g.ev(), 0, &value);
+                panic!("accepted {term:?}, read back as {read_back:?}");
+            }
+        }
+    }
+}
+
 #[test]
 fn rejects_a_case_on_a_variable_of_another_type() {
     let mut p = Prelude::new();
