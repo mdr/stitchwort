@@ -816,7 +816,7 @@ impl Term {
     /// [`Term::map_vars`], with a term for each occurrence of a variable,
     /// `var(ix, depth)`, and the new index of a `match`'s scrutinee (which
     /// stays a variable), `f(ix, depth)`.
-    fn map_vars_with(
+    pub fn map_vars_with(
         &self,
         g: &Ev,
         cutoff: usize,

@@ -326,6 +326,55 @@ fn proof_only_helpers_are_not_emitted() {
     );
 }
 
+/// A run of single-use `let`s is substituted in one pass: four times as many
+/// `let`s take about four times the work, not sixteen (SW-7083; it was a pass
+/// over the rest of the term for each `let`: 5.5 s at 4,000).
+#[test]
+fn a_long_run_of_lets_is_substituted_in_linear_work() {
+    let work = |lets: usize| {
+        let mut source =
+            String::from("namespace LongLets\n\nexport def f (a: Text): Text :=\n  let x0 := a\n");
+        for i in 1..=lets {
+            writeln!(source, "  let x{i} := x{} ++ \"a\"", i - 1).unwrap();
+        }
+        writeln!(source, "  x{lets}").unwrap();
+        let mut session = new_session();
+        if let Err(diagnostics) = session.load("long-lets.sw", &source) {
+            let rendered: String = diagnostics
+                .iter()
+                .map(|d| render(&session.sources, d, false))
+                .collect();
+            panic!("the long run of lets doesn't check:\n{rendered}");
+        }
+        let before = stitchwort_js::SUBSTITUTED.load(std::sync::atomic::Ordering::Relaxed);
+        let limits = Limits {
+            stack: STACK / 2,
+            ..session.elab.options.limits
+        };
+        stitchwort_js::generate(&session.elab.backend(), limits).expect("extraction succeeds");
+        stitchwort_js::SUBSTITUTED.load(std::sync::atomic::Ordering::Relaxed) - before
+    };
+    // Checking and generating recurse as deeply as the run is long.
+    let on_big_stack = |lets: usize| {
+        std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(STACK)
+                .spawn_scoped(scope, || work(lets))
+                .expect("a thread")
+                .join()
+                .expect("generation succeeds")
+        })
+    };
+    // What the rest of the module takes is the same each time.
+    let base = on_big_stack(0);
+    let small = on_big_stack(100) - base;
+    let large = on_big_stack(400) - base;
+    assert!(
+        large < small * 6,
+        "{small} terms visited for 100 lets, {large} for 400 (beside {base} for the rest)"
+    );
+}
+
 /// The generated declarations type-check. The `tsc` runs, one per example,
 /// take about 10 s, so this is in the broad tier and `generated_code_is_stable`
 /// in the quick tier.

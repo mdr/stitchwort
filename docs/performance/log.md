@@ -181,6 +181,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7083: a run of `let`s is counted and substituted in one pass in the JS backend; `build --js` of 4,000 single-use `let`s from 5.55 s to 26 ms of generation, output byte-identical
+
+- **Problem.** `Gen::inline_let` decided each `let` with `single_use` (a walk
+  over the rest of the term) and substituted it with `Term::instantiate` (a
+  rebuild of the rest): two passes over the body per `let`, n²/2 for a block of
+  n. Reproduced on main (`build --js --no-cache --timings`, `STITCHWORT_JOBS=2`,
+  the SW-7296 probe with `export def`, one run each): JS generation 0.33 s at
+  1,000 `let`s, 1.41 s at 2,000, 5.55 s at 4,000, against 0.55 to 0.62 s to
+  check: 90% of the 4,000 build.
+- **Change.** `Gen::let_chain` takes the whole run of leading `let`s. Whether
+  `xi` is used once depends only on the later values and the tail as
+  written (the earlier values never mention it), so one walk counts every
+  variable's uses (`count_uses`, the old `single_use`'s rules, for all the
+  run's variables at once), and one `map_vars_with` per value and for the tail
+  substitutes the replaced ones, sharing each substituted value
+  (`Rc`) instead of copying it. Callers (`function_statements`,
+  `Gen::expr`) write the kept `let`s in order, as before.
+- **Prediction.** Linear: under 50 ms at 4,000 (the stop rule: under 50% off
+  at 3,000).
+- **Result** (release, one run each, machine busy): 4.2 ms, 9.8 ms and 26 ms
+  of generation at 1,000, 2,000 and 4,000 `let`s (0.33 s, 1.41 s, 5.55 s
+  before): 210× at 4,000. The generated JS is byte-identical for the three
+  probes and for all 61 `examples/extract` snapshots
+  (`extract::generated_code_is_stable`). A test counts the terms visited
+  (`stitchwort_js::SUBSTITUTED`): four times the `let`s, under six times the
+  work.
+- **One difference in principle.** The old code decided each `let` after the
+  earlier ones were substituted, so a variable passed to a definition that
+  an earlier `let` had made the head of a call, in an argument that
+  definition erases, no longer counted. Now it still counts, so a `let`
+  may be kept (a `const`) where it used to be replaced. That is correct and
+  slightly slower code; no example differs.
+- **Probe** (zsh, `N` = 1000, 2000, 4000): `mkdir -p lN && printf 'sources: [.]\n' > lN/stitchwort.yaml && { printf 'namespace LN\n\nexport def f (a: Text): Text :=\n  let x0 := a\n'; for ((i=1;i<=N;i++)); do printf '  let x%d := x%d ++ "a"\n' $i $((i-1)); done; printf '  x%d\n' N; } > lN/LN.sw`,
+  then `cd lN && STITCHWORT_JOBS=2 stitchwort build --js --no-cache --timings -o out LN`.
+
 ### SW-7272: tables of direct entries twin no continuations, and borrowing keeps sparse states; twins' code on 2021-11 10.9 k to 2.2 k IR nodes, peak 1.0 MB to 637 kB (2020-19 3.8 to 3.3 MB); native expressions −1.5%, scan −3.8%
 
 - **Problem.** After SW-7298, handler removal still raised
