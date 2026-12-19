@@ -5,6 +5,10 @@
 //! machine's copy count's to check"). The probe programs are in
 //! `copy_model/copy_model.sw`, which says how each case is built.
 //!
+//! Native code's copies for the same probes are checked against the
+//! machine's in `crates/native/tests/it/copy_model.rs` (`run --profile` has
+//! no native copy counter).
+//!
 //! Run it after a change to `consume.rs`, `opt.rs` or `time.rs`.
 
 use std::path::{Path, PathBuf};
