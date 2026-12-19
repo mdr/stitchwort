@@ -66039,7 +66039,7 @@
     {
       "id": 7294,
       "title": "Handler removal: native build of tools/fmt fails with adapter DuplicateDefinition(\"Syntax.headerGroupEnd[GroupParam][True][None][None][handled]/value\") (Overmind cycle 67265088b, test build::fmt_answers_for_a_folder_of_files_under_run_and_built; last pass 066beb990, before SW-7250 merged): two handled twins get the same name",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66048,10 +66048,12 @@
         "sev:major"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:38, Opus, est. 35 min; fallback: revert or switch handlers off by default if not fixed by ~05:30.",
+      "body": "Started 19 Dec 04:38, Opus, est. 35 min; fallback: revert or switch handlers off by default if not fixed by ~05:30.\n\nMerged 19 Dec: twin names mark open parameters ([_]), clashing constructor names by type, conventions [#n]; native adapter symbols {name}/value#{g}. Test handler_direct::twins_for_one_constructor_in_different_places_have_their_own_names fails before. Check incl. fmt_answers_for_a_folder_of_files_under_run_and_built passed. Model result: Opus, worked, ~11 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "d82759b2a0"
+      ]
     },
     {
       "id": 7295,
