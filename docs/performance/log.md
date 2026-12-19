@@ -7066,3 +7066,15 @@ rbmap-ck -13.9%, memory-game -1.3%, mapops -20.6%. `CellCache::full`, 15.3%
 of binary-trees' cycles before, is gone from every profile; LLC load misses
 fell 54% on binary-trees and from 3.8 M to 0.89 M on rbmap. The 0.3% more
 instructions measured on macOS buy this. Data on Overmind, job 44.
+
+### SW-7275: the size budget at a handle site counts from the site (19 Dec 2026)
+
+SW-7250's review (finding 6): `rewrite_sites` started the budget
+([`BUDGET`], 300 nodes) at the size of the whole enclosing body, so in a
+large function every continuation at a site was outlined from the start.
+It now counts from the site's computation, as a twin counts from its own
+body. Measured with `task bench:instructions` (3 runs, instructions
+retired, native, expressions ×180 and scan ×200, one binary per variant):
+expressions 57.66 G to 57.63 G (-0.06%), scan 53.82 G to 53.83 G (+0.01%);
+answers equal. Neutral on both, so kept as the principled rule. Finding 5
+(quadratic let-chain scans) left alone: nothing measured here suggests it.

@@ -285,7 +285,9 @@ type Consts = Rc<[(Slot, TypeId, u32)]>;
 /// rather than deep. A body's bytecode is about one and a half instructions
 /// per node: at 300, the largest body of Day 18 has 405 instructions and of
 /// Day 3 468 (`findAllFuel`, mostly its own code); at 450 both pass 512.
-/// See the performance log (SW-7250) for the figures.
+/// See the performance log (SW-7250) for the figures. A handle site in an
+/// original body counts from its own computation, as a twin counts from
+/// its own body, not from the whole enclosing function.
 const BUDGET: usize = 300;
 
 /// Past this depth a bind's continuation is called whatever the size, so
@@ -1075,7 +1077,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         known: HashMap::default(),
         hard: Default::default(),
         consts: HashMap::default(),
-        size: size(&body.expr),
+        size: 0,
     };
     let mut stack: Vec<&mut Expr> = vec![&mut expr];
     while let Some(e) = stack.pop() {
@@ -1083,6 +1085,10 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
             && let Some(conv) = cx.convention(ret, dispatch)
         {
             t.conv = conv;
+            // The budget counts from the site's computation, not the
+            // enclosing body: a site in a large function is as free to
+            // inline as one in a small one.
+            t.size = size(c);
             if let Some(new) = t.site(c, s0) {
                 *e = new;
                 continue;
