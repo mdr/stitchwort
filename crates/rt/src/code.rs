@@ -349,7 +349,9 @@ pub fn compile(program: &Program) -> Image {
         ],
         texts: HashMap::default(),
     };
-    let mut codes = Vec::new();
+    // Kept for the whole run: grown by doubling, it held up to twice the
+    // room it needed (SW-7272).
+    let mut codes = Vec::with_capacity(program.globals.len() + program.lambdas.len() + 1);
     let mut global_code = Vec::with_capacity(program.globals.len());
     for global in &program.globals {
         use crate::ir::GlobalKind;
