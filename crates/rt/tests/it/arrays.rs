@@ -349,6 +349,74 @@ fn a_waiting_method_call_keeps_a_let_shared() {
     assert_eq!(copies, ArrayCopies::default());
 }
 
+/// A change to one field of an unshared record in an `if`'s condition or a
+/// `match`'s scrutinee, with another field read in a branch, is in place:
+/// the record is taken apart before the `if`, as the time functions charge
+/// it (SW-7286; `array-copy-condition.sw` pins the `time` values). The
+/// records come through `hide`, a recursion the optimiser can't see
+/// through, so it can't build their fields at the change.
+#[test]
+fn a_change_in_a_condition_with_a_field_read_in_a_branch_is_in_place() {
+    let prelude = "type Duo = { left: Array Nat, right: Array Nat }\n\n\
+         type Boxed = { inner: Duo, tag: Nat }\n\n\
+         def hide [a: Type] (x: a) (fuel: Nat): a := match fuel with\n  \
+         | 0 => x\n  \
+         | Succ k => hide x k\n\n\
+         def mkDuo (n: Nat): Duo := { left = Array.replicate n 0, right = Array.replicate n 1 }\n\n\
+         def mk (n: Nat): Boxed := { inner = mkDuo n, tag = 0 }\n\n\
+         def whole (duo: Duo): Nat := duo.left.size + duo.right.size\n\n";
+    let cases = [
+        (
+            "def f (duo: Duo): Nat := if (duo.left.push 1).size > 3 then duo.right.size else 0\n\n\
+             def main (): {IO} () := IO.print (Show.toText (f (hide (mkDuo 50) 3)))\n",
+            "50",
+        ),
+        (
+            "def f (duo: Duo): Nat :=\n  \
+             if (duo.left.push 1).size > duo.right.size then duo.right.size + 1 else duo.right.size\n\n\
+             def main (): {IO} () := IO.print (Show.toText (f (hide (mkDuo 50) 3)))\n",
+            "51",
+        ),
+        (
+            "def f (b: Boxed): Nat := if (b.inner.left.push 1).size > 3 then b.inner.right.size else 0\n\n\
+             def main (): {IO} () := IO.print (Show.toText (f (hide (mk 50) 3)))\n",
+            "50",
+        ),
+        (
+            "def f (b: Boxed): Nat :=\n  \
+             let r := b.inner\n  \
+             if (b.inner.left.push 1).size > 3 then r.right.size else 0\n\n\
+             def main (): {IO} () := IO.print (Show.toText (f (hide (mk 50) 3)))\n",
+            "50",
+        ),
+        (
+            "def f (duo: Duo): Nat := match (duo.left.push 1).size with\n  \
+             | 0 => 0\n  \
+             | Succ k => k + duo.right.size\n\n\
+             def main (): {IO} () := IO.print (Show.toText (f (hide (mkDuo 50) 3)))\n",
+            "100",
+        ),
+        (
+            "def f (duo: Duo) (c: Bool): Nat := if c then whole duo else (duo.left.push duo.right.size).size\n\n\
+             def main (): {IO} () :=\n  \
+             IO.print (Show.toText (f (hide (mkDuo 50) 3) (hide False 2) + f (hide (mkDuo 50) 3) (hide True 2)))\n",
+            "151",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (source, expected) in cases {
+        let (out, made) = run(&format!("{prelude}{source}"));
+        assert_eq!(out, expected, "{source}");
+        if made.count != 0 {
+            wrong.push((
+                source.lines().next().unwrap_or_default().to_string(),
+                made.count,
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "(first line, copies made): {wrong:#?}");
+}
+
 /// A projection of an array field at the record's last use takes the array,
 /// whether the record is rebuilt around it or not, so nothing is copied
 /// (SW-6585; `array-copy-none.sw` is its check that `W-ARRAY-COPY` agrees).
