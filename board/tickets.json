@@ -1,5 +1,5 @@
 {
-  "next": 7305,
+  "next": 7307,
   "tickets": [
     {
       "id": 47,
@@ -66236,7 +66236,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "19 Dec: SW-7304's review §reproducer has the 40-line program that fails natively before SW-7301's fix (exit 139) and passes after (non-inlined recursive fn, if as an operand, non-constant flag); add it to crates/native/tests/it/n1.rs and show it failing with the erase removed. Plus its p9 error-exit variant (panicked at text.rs:240 before).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66244,7 +66244,7 @@
     {
       "id": 7304,
       "title": "[Fable] Native stale-register audit (SW-7301 class): maybe_full joins paths (held if any path holds), so any native instruction that leaves words in a register it counts as empty can make a later release drop a value too often. Check every instruction's native lowering against that rule; list cases with reproducers or a clean bill",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66252,7 +66252,41 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "D4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.",
+      "body": "D4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.\n\n19 Dec, Fable audit (docs/reviews/SW-7304-native-stale-registers.md): clean: no second SW-7301-class bug; the Forget narrowing is complete (over all pcs, so registers reused across loans are erased). Produced a 40-line failing-first reproducer for SW-7301 (exit 139 on the 17 Dec binary, right on main). Findings 1 → SW-7303, 2-4+6 → hardening ticket, 5 → DeepSeek ticket. Model result: Fable, worked, ~20 min (est. 45).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "6247a6109f"
+      ]
+    },
+    {
+      "id": 7305,
+      "title": "[Sonnet] Native: assert the two liveness analyses agree (SW-7304 findings 2-4, 6): when compiling a lending body, no register of borrow::lent_table(code)[pc] is in full[pc], and an unerased Forget's register is in full nowhere; panic in Peek/Lend/Forget/Own arms when in_file (register-file bodies hold no loans, only keeps_register_file's !lends prevents it); fix maybe_full's and the module doc's stale invariant comments; compute the ever-full set once instead of scanning per Forget; optional poison-value debug mode for the fuzzers. Opus review before merge",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7306,
+      "title": "[DeepSeek] Hole Fill: the machine leaves dst untouched (machine.rs ~1384) while native writes Erased and drops the old value; make the machine assign Value::Erased to dst so the two agree (SW-7304 finding 5); a test showing the same allocation trace",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
