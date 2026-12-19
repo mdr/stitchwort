@@ -770,6 +770,158 @@ def check(): {IO} () := IO.print "${runCounter (() => bumpTwice 10)}"
     });
 }
 
+/// The twins of `program` that nothing reaches from its own code (its
+/// globals before the first twin, its lambdas and its entry) but that
+/// still have a body of their own.
+fn unreachable_twins_with_code(program: &Program) -> Vec<String> {
+    use stitchwort_rt::ir::{Expr, GlobalKind};
+    let is_twin =
+        |i: usize| (program.globals[i].name).ends_with(stitchwort_rt::direct::handlers::MARK);
+    let mut seen = vec![false; program.globals.len()];
+    let mut stack: Vec<usize> = (0..program.globals.len())
+        .filter(|&i| !is_twin(i))
+        .collect();
+    let mut bodies: Vec<&Expr> = program.lambdas.iter().map(|l| &l.body.expr).collect();
+    bodies.push(&program.entry.expr);
+    loop {
+        for body in bodies.drain(..) {
+            let mut exprs = vec![body];
+            while let Some(e) = exprs.pop() {
+                if let Expr::Call(g, _) | Expr::PartialApp(g, _) | Expr::Global(g) = e {
+                    stack.push(g.0 as usize);
+                }
+                match e {
+                    Expr::Local(_)
+                    | Expr::Captured(_)
+                    | Expr::Global(_)
+                    | Expr::Erased
+                    | Expr::Lit(_)
+                    | Expr::DoneK
+                    | Expr::Unreachable => {}
+                    Expr::Call(_, a)
+                    | Expr::Prim(_, a)
+                    | Expr::PartialApp(_, a)
+                    | Expr::Closure(_, a)
+                    | Expr::Ctor(_, _, a) => exprs.extend(a),
+                    Expr::Apply(f, a) => {
+                        exprs.push(f);
+                        exprs.extend(a);
+                    }
+                    Expr::Let(_, v, b) => exprs.extend([&**v, &**b]),
+                    Expr::Match(x, _, arms) => {
+                        exprs.push(x);
+                        exprs.extend(arms.iter().map(|a| &a.body));
+                    }
+                    Expr::NumSwitch(x, cases, default) => {
+                        exprs.push(x);
+                        exprs.extend(cases.iter().map(|(_, e)| e));
+                        exprs.push(default);
+                    }
+                    Expr::If(c, t, e) => exprs.extend([&**c, &**t, &**e]),
+                }
+            }
+        }
+        let Some(i) = stack.pop() else { break };
+        if std::mem::replace(&mut seen[i], true) {
+            continue;
+        }
+        if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } =
+            &program.globals[i].kind
+        {
+            bodies.push(&body.expr);
+        }
+    }
+    (0..program.globals.len())
+        .filter(|&i| is_twin(i) && !seen[i])
+        .filter(|&i| match &program.globals[i].kind {
+            GlobalKind::Function { body, .. } => !matches!(body.expr, Expr::Unreachable),
+            _ => true,
+        })
+        .map(|i| program.globals[i].name.to_string())
+        .collect()
+}
+
+/// A twin asked for by a table of direct entries but left out of it (not
+/// wholly direct), which nothing else calls, keeps no code: the image is
+/// built at the start of every run and lives as long as it, so code for
+/// twins that never run cost a parser's run its peak heap (SW-7298).
+#[test]
+fn a_twin_no_table_lists_and_nothing_calls_has_no_code() {
+    let source = with_check(
+        r#"
+def addThen (y: Nat) (x: Nat): {Counter} () :=
+  let _ := Counter.bump (x + y)
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [x => runAll [addThen 3] x] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#,
+    );
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, limits) = lowered(&mut session, true, true);
+        assert_eq!(unreachable_twins_with_code(&program), Vec::<String>::new());
+        assert_eq!(machine(&program, limits), "15\n10 0\n13\n");
+    });
+}
+
+/// A parser looks up direct entries in many places, each with the same
+/// index (a text of four digits per lambda of the program): the image
+/// holds it once, and its code with no room to spare (SW-7298).
+#[test]
+fn a_parsers_image_holds_each_text_once() {
+    let source = r#"
+import Std (Char, IO, List, Nat, Parse, Result, Text)
+
+def item(): {Parse Char} Nat :=
+  let n := Parse.nat()
+  let _ := Parse.optional (() => Parse.char ',')
+  n
+
+def items(): {Parse Char} List Nat := Parse.many item
+
+def main(): {IO} () := match Parse.whole "1,22,333".toList items with
+  | Ok ns => IO.print "${ns.length}"
+  | Err _ => IO.print "failed"
+"#;
+    with_stack(STACK, move || {
+        use stitchwort_rt::value::Value;
+        let mut session = session(source);
+        let (program, limits) = lowered(&mut session, true, true);
+        let image = stitchwort_rt::code::compile(&program);
+        let mut texts: Vec<String> = (image.pool.iter())
+            .filter_map(|v| match v {
+                Value::Text(t) => Some(t.to_string()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.len() > 8 && t.as_bytes()[..8].iter().all(u8::is_ascii_hexdigit)),
+            "a lookup's index is in the pool"
+        );
+        let all = texts.len();
+        texts.sort();
+        texts.dedup();
+        assert_eq!(texts.len(), all, "a text is in the pool more than once");
+        for code in &image.codes {
+            assert_eq!(code.instrs.len(), code.instrs.capacity());
+            assert_eq!(code.ops.len(), code.ops.capacity());
+        }
+        assert_eq!(machine(&program, limits), "3\n");
+    });
+}
+
 /// A closure with a capture from outside reaches its entry as a partial
 /// application of the twin and the capture.
 #[test]

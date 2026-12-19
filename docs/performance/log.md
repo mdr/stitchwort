@@ -181,6 +181,50 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7298: the machine's image keeps no unused room, one copy of each text and no code for unreachable twins; peak heap with handler removal on 2021-11 1.5 MB to 1.0 MB, 2020-19 4.5 MB to 3.8 MB (not back to handlers-off)
+
+- **Problem.** With handler removal (SW-7250) on, `run-machine-aoc-2021-11`'s
+  peak heap went from 469 kB (`STITCHWORT_DIRECT_HANDLERS=0`) to 1.5 MB and
+  2020-19's from 3.1 to 4.5 MB.
+- **Cause (measured).** Not the run: the bench's measured part includes
+  `code::compile`, the bytecode image built at the start of every run and
+  kept to its end. Compiled on its own, 2021-11's image peaked at 443 kB
+  with 49 k allocations handlers off and 1.48 MB with 141 k on; the run's
+  own allocations were 7 k fewer on, and `--profile` shows no array copies.
+  So hypotheses (a) and (b) (an extra reference to the state, garbage kept
+  alive by slots) were ruled out. The image grew because the twins tripled
+  the code: 99 twins of 12.0 k IR nodes beside 7.7 k nodes of the program's
+  own (2020-19: 199 twins, 20.4 k nodes beside 9 k), 25.4 k instructions
+  against 7.3 k. With entries off (`STITCHWORT_DIRECT_ENTRY=0`) 2021-11 had
+  14 twins: 85 come from the tables of direct entries, which ask for a twin
+  of every lambda of the arity that may give a computation. Three wastes
+  on top: (1) each body's `instrs` and `ops` vectors kept the room they
+  grew into (875 kB of capacity for 610 kB of instructions); (2) every
+  lookup carried its own copy of the table's index text (61 copies, 39 kB
+  on 2021-11; 91 copies of 2 kB on 2020-19); (3) twins a table asked for
+  but left out (not wholly direct), which nothing calls, were compiled
+  (26 twins, 1.0 k nodes on 2021-11; 19 and 1.7 k on 2020-19).
+- **Change.** `code::compile` shrinks each kept body's vectors when it is
+  compiled (so the room isn't held while the rest compile either) and
+  again after borrowing; text literals are pooled by content; the direct
+  pass gives every twin nothing reaches an `Unreachable` body
+  (`empty_unused_twins`), keeping global numbers.
+- **Result (measured, `stitchwort-bench --no-time`).** Handlers on: 2021-11
+  1.5 MB to 1.0 MB, 1,867,246 to 1,860,441 allocations; 2020-19 4.5 MB to
+  3.8 MB, 1,711,718 to 1,700,200. Handlers off: 2021-11 469 kB to 379 kB,
+  2020-19 3.1 to 3.0 MB. Machine instructions and answers unchanged. Guard
+  (native, instructions retired, base `fcbf601151` against the lane, one
+  cache folder per binary, warmed, 3 interleaved rounds, medians):
+  expressions ×180 58.24 G to 58.03 G (−0.4%), scan ×200 55.13 G to
+  55.05 G (−0.1%), within noise.
+- **Left.** The rest of the gap is the twins' code itself: 2021-11's image
+  still holds 24.5 k instructions (879 kB) against 7.3 k (308 kB) handlers
+  off, at 24 bytes an instruction. Ways to close it, not tried here:
+  compile a body when it is first entered rather than all at the start;
+  ask a table for twins only of lambdas whose closures can reach a lookup
+  of that convention; a smaller budget for twins entered only from a
+  table; a smaller `Instr`.
+
 ### SW-7296: the shadow lint finds the enclosing binding of a name through a name index; 8,000 `let`s from 196 ms to 87 ms to elaborate, steps unchanged
 
 - **Problem.** `lint_shadow`'s `Scopes::find` walked every enclosing binding

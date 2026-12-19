@@ -342,10 +342,13 @@ pub const DONE_K: u32 = 1;
 pub fn compile(program: &Program) -> Image {
     #[cfg(feature = "apply-sites")]
     crate::apply_sites::CLASSES.with(|c| *c.borrow_mut() = crate::apply_sites::classify(program));
-    let mut pool = vec![
-        Value::Erased,
-        Value::Fun(crate::value_census::new_fun(crate::value::Fun::DoneK)),
-    ];
+    let mut pool = Pool {
+        values: vec![
+            Value::Erased,
+            Value::Fun(crate::value_census::new_fun(crate::value::Fun::DoneK)),
+        ],
+        texts: HashMap::default(),
+    };
     let mut codes = Vec::new();
     let mut global_code = Vec::with_capacity(program.globals.len());
     for global in &program.globals {
@@ -410,10 +413,16 @@ pub fn compile(program: &Program) -> Image {
         global_code,
         lambda_code,
         entry_code,
-        pool,
+        pool: pool.values,
         folds,
     };
     crate::borrow::apply(program, &mut image);
+    // What borrowing added to a body ([`Compiler::compile`]).
+    for code in &mut image.codes {
+        code.instrs.shrink_to_fit();
+        code.ops.shrink_to_fit();
+    }
+    image.pool.shrink_to_fit();
     #[cfg(feature = "apply-sites")]
     record_apply_sites(&image);
     image
@@ -463,7 +472,7 @@ pub(crate) fn plan(
     token: Option<usize>,
     wants: &dyn Fn(GlobalId, usize) -> bool,
 ) -> Vec<(GlobalId, usize)> {
-    let mut pool = Vec::new();
+    let mut pool = Pool::default();
     let mut cx = Compiler::new(
         program,
         &mut pool,
@@ -668,9 +677,19 @@ enum Copies<'a> {
 
 // ---------------------------------------------------------------- compiler
 
+/// The constant pool as it is built.
+#[derive(Default)]
+struct Pool {
+    values: Vec<Value>,
+    /// Each text literal's constant: one text however many bodies use it.
+    /// The direct pass puts the same index of direct entries, a few
+    /// kilobytes, in every lookup (`direct::handlers`, SW-7298).
+    texts: HashMap<std::rc::Rc<str>, u32>,
+}
+
 struct Compiler<'a> {
     program: &'a Program,
-    pool: &'a mut Vec<Value>,
+    pool: &'a mut Pool,
     copies: Copies<'a>,
     code: Code,
     /// The next free temporary.
@@ -700,7 +719,7 @@ struct Compiler<'a> {
 impl<'a> Compiler<'a> {
     fn new(
         program: &'a Program,
-        pool: &'a mut Vec<Value>,
+        pool: &'a mut Pool,
         copies: Copies<'a>,
         params: u32,
         frame: u32,
@@ -760,6 +779,13 @@ impl<'a> Compiler<'a> {
         fill(expr, &mut self.cache);
         let dst = self.temp();
         self.expr(expr, dst, true, &Slots::default());
+        // Code that is kept lives as long as the run: without this, the
+        // room the vectors kept for growing was about a third of the
+        // image (SW-7298).
+        if let Copies::Made = self.copies {
+            self.code.instrs.shrink_to_fit();
+            self.code.ops.shrink_to_fit();
+        }
     }
 
     /// Adds the slots `e` reads to `out`.
@@ -788,8 +814,17 @@ impl<'a> Compiler<'a> {
     }
 
     fn constant(&mut self, v: Value) -> u32 {
-        self.pool.push(v);
-        u32::try_from(self.pool.len() - 1).expect("pool fits")
+        self.pool.values.push(v);
+        u32::try_from(self.pool.values.len() - 1).expect("pool fits")
+    }
+
+    fn text(&mut self, t: &std::rc::Rc<str>) -> u32 {
+        if let Some(k) = self.pool.texts.get(t) {
+            return *k;
+        }
+        let k = self.constant(Value::Text(crate::text::Text::from(&**t)));
+        self.pool.texts.insert(t.clone(), k);
+        k
     }
 
     fn push_ops(&mut self, regs: impl IntoIterator<Item = Reg>) -> Ops {
@@ -895,14 +930,15 @@ impl<'a> Compiler<'a> {
             Expr::Erased => self.simple(Instr::Const { dst, k: ERASED }, dst, tail),
             Expr::DoneK => self.simple(Instr::Const { dst, k: DONE_K }, dst, tail),
             Expr::Lit(lit) => {
-                let v = match lit {
-                    Lit::Nat(n) => Value::nat(n.clone()),
-                    Lit::Int(n) => Value::int(n.clone()),
-                    Lit::Text(t) => Value::Text(crate::text::Text::from(&**t)),
-                    Lit::Chars(t) => crate::prims::str_chars(&self.program.shapes, t),
-                    Lit::Float(bits) => Value::float(f64::from_bits(*bits)),
+                let k = match lit {
+                    Lit::Nat(n) => self.constant(Value::nat(n.clone())),
+                    Lit::Int(n) => self.constant(Value::int(n.clone())),
+                    Lit::Text(t) => self.text(t),
+                    Lit::Chars(t) => {
+                        self.constant(crate::prims::str_chars(&self.program.shapes, t))
+                    }
+                    Lit::Float(bits) => self.constant(Value::float(f64::from_bits(*bits))),
                 };
-                let k = self.constant(v);
                 self.simple(Instr::Const { dst, k }, dst, tail);
             }
             Expr::Call(g, args) => {

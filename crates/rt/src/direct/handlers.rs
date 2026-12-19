@@ -504,6 +504,49 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         made.into_iter()
             .map(|t| t.expect("every twin asked for is made")),
     );
+    empty_unused_twins(program, n);
+}
+
+/// Gives every twin that nothing can reach an unreachable body. A twin
+/// asked for by a table but not wholly direct is left out of it
+/// ([`finish_tables`]), and is often called by nothing else; its code
+/// would still be compiled and kept for the whole run (SW-7298). The
+/// twins `n..` keep their places, so no global is renumbered. Reachable
+/// means from the program's own globals, lambdas and entry, through
+/// calls, partial applications and global values: the only ways IR names
+/// a global.
+fn empty_unused_twins(program: &mut Program, n: usize) {
+    let mut seen = vec![false; program.globals.len()];
+    let mut stack: Vec<usize> = (0..n).collect();
+    let refs = |e: &Expr, out: &mut Vec<usize>| {
+        super::walk_expr(e, |e| {
+            if let Expr::Call(g, _) | Expr::PartialApp(g, _) | Expr::Global(g) = e {
+                out.push(g.0 as usize);
+            }
+        });
+    };
+    for lambda in &program.lambdas {
+        refs(&lambda.body.expr, &mut stack);
+    }
+    refs(&program.entry.expr, &mut stack);
+    while let Some(i) = stack.pop() {
+        if std::mem::replace(&mut seen[i], true) {
+            continue;
+        }
+        if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } =
+            &program.globals[i].kind
+        {
+            refs(&body.expr, &mut stack);
+        }
+    }
+    for (global, seen) in program.globals[n..].iter_mut().zip(&seen[n..]) {
+        if let (GlobalKind::Function { params, body }, false) = (&mut global.kind, seen) {
+            *body = Body {
+                frame: *params,
+                expr: Expr::Unreachable,
+            };
+        }
+    }
 }
 
 /// The tables of direct entries, each with its twins and index, listing
