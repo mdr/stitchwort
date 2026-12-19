@@ -2370,9 +2370,14 @@ pub(super) fn whole_test(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
     ) {
         return Ok(None);
     }
+    // Only a proposition is looked at, and that is the cheap question: a
+    // block of `n` lines would otherwise walk its `n` results at each line.
+    if !matches!(force(&cx.g(), expected.clone())?, Value::Sort(Sort::Prop)) {
+        return Ok(None);
+    }
     let mut at = Vec::new();
     results(expr, &mut at);
-    if at.is_empty() || !matches!(force(&cx.g(), expected.clone())?, Value::Sort(Sort::Prop)) {
+    if at.is_empty() {
         return Ok(None);
     }
     let pushed = without_coercion(cx, at, |cx| {

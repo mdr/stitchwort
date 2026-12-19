@@ -102,12 +102,12 @@ impl<'a, T> IntoIterator for &'a Frozen<T> {
 }
 
 /// For a context whose `scope` is long: the last position of each name's
-/// hash in it, built for the context with `identity` (equal identities
-/// mean equal scopes) and `len` names. Without it, the effects pre-pass
-/// scanned the whole scope for every name in the rest of a block, at every
-/// `let` of the block: cubic in a block's length (SW-2021).
+/// hash in its first `len` names, kept as names are added at the end and
+/// dropped when the scope is cut or rewritten. Without it, the effects
+/// pre-pass scanned the whole scope for every name in the rest of a block,
+/// at every `let` of the block: cubic in a block's length (SW-2021); and
+/// rebuilt at every `let`, quadratic (SW-7133).
 struct ScopeIndex {
-    identity: u64,
     len: usize,
     last: stitchwort_core::collections::HashMap<u64, usize>,
 }

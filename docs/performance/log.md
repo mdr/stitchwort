@@ -99,6 +99,49 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7133: a long `let` block's scope-name index is kept as names are added, and `whole_test` asks for a proposition before it walks the results; 8,000 `let`s from 1.94 s to 0.46 s to elaborate, steps unchanged
+
+Probes as SW-7126's `l` (`let xi := x(i-1) ++ "a"`, result `x(n)`) and a Nat
+one, `k` (`def f (m: Nat): Nat`, `let xi := x(i-1) + 1`), generated into
+scratch at run time. `sample` of l8000 on the base binary (2,475 samples,
+825 of them the main thread waiting for the elaborating one): `check::whole_test` 309,
+`HashMap::insert` from `Ctx::scope_position` 265 (316 with its hashing),
+`eval` under `Ctx::define` 137, then small items.
+
+- `whole_test` is asked about every expression and, for an `if`, `let`,
+  `match` or bracket, collected the whole rest of the block's results
+  (`results`) before asking whether the expected type was `Prop`: a block of
+  n lines walked n²/2 nodes though nothing here is a proposition. It now asks
+  `Prop` first (`force` of the expected type; `results` is pure, so nothing
+  else moves).
+- `scope_position`'s index (SW-2021) was rebuilt from the whole scope at
+  every new context identity, so each `let` of a block rebuilt it. It now
+  keeps the index and adds the names pushed since it was last used; the
+  places that cut the scope or put names anywhere but the end (`reset`,
+  `suspend_names`, `restore_names`, `set_written_scope`) drop it.
+
+Release `check --no-cache --timings=all`, `STITCHWORT_JOBS=2`, `Probe.f`'s
+elaboration ms (measured, one run each, machine busy; steps and nodes the
+same before and after in every row):
+
+| probe | before | after | steps |
+|---|---|---|---|
+| l1000 | 23.1 | 12.0 | 37,065 |
+| l3000 | 207.2 | 74.4 | 101,065 |
+| l8000 | 1,937.4 | 460.3 | 261,065 |
+| k3000 | 247.3 | 121.5 | 90,777 |
+| k8000 | 2,125.9 | 779.6 | 240,777 |
+
+Prediction: l8000 at least 2x faster (met, 4.2x), growth closer to linear
+(only partly: l3000 to l8000 went from 9.4x to 6.2x for 2.7x the size; 3x
+would be linear). `sample` of l8000 after: `whole_test` and the index are
+gone; what is left is `eval` under `Ctx::define` (243 of about 380 elaborating
+samples; building each `let`'s `Env` copies the whole environment, in
+`stitchwort_core::value::eval`) and `used_owning_lets` (19). `sample` of k8000
+adds `interfaces::locals`, under `local_dictionary` (144 of about 880: it
+walks every local for each `+`). None is a contained change: the
+environment's representation is the kernel's. Left as findings.
+
 ### SW-7260: building the bind continuation only in the branches that use it (dropped: no change in instructions)
 
 - **Status:** dropped; no code merged. The patch (about 10 lines in
