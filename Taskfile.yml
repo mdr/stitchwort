@@ -1071,6 +1071,17 @@ tasks:
     cmds:
       - awk -f '{{.ROOT_DIR}}/dev/sample-top.awk' {{.CLI_ARGS}}
 
+  perf:native-annotate:
+    desc: 'Annotate a macOS sample(1) report of native code with bodies and bytecode instructions (args after --: report, pc map)'
+    summary: |
+      Runs dev/native_annotate.py on a `sample` report of a `stitchwort run
+      --native` that ran with `STITCHWORT_NATIVE_PC_MAP=FILE` set, and that
+      file: self samples by compiled body, by bytecode instruction and part
+      within the top bodies, and by function outside the bodies. The
+      recipe is in docs/performance/log.md, "Profiling native code on macOS".
+    cmds:
+      - python3 -I '{{.ROOT_DIR}}/dev/native_annotate.py' {{.CLI_ARGS}}
+
   bench:compare:proofs:
     desc: 'Checking speed, Stitchwort against Lean (bench/compare/lean-proofs): three AoC days, cold, library load apart; on a quiet machine (args after --: --runs N, day names)'
     summary: |

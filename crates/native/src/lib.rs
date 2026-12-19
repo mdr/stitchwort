@@ -25,4 +25,5 @@ pub mod frames;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub mod map_jit;
 pub mod n1;
+mod pc_map_file;
 pub mod spike;

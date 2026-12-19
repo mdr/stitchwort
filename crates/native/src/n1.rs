@@ -130,7 +130,10 @@
 //! address (to place a profiler's samples). With [`Options::pc_map`],
 //! each body's machine code is mapped to the bytecode instruction, and the
 //! [`Part`] of it, each stretch is for ([`BodyMap`]), through Cranelift's
-//! source locations, which leave the code as it is.
+//! source locations, which leave the code as it is. With
+//! `STITCHWORT_NATIVE_PC_MAP=FILE`, a run's compile turns that on and writes the
+//! map with each body's address in the process (`pc_map_file`), for
+//! `task perf:native-annotate`.
 //!
 //! **Reference counts.** Clones and drops are inline (an increment, or a
 //! decrement unless the count is 1, when the runtime frees the value), as
@@ -835,6 +838,7 @@ fn compile_audited(
     if let Some(why) = crate::map_jit::jit_unavailable() {
         return Err(vec![why]);
     }
+    let options = crate::pc_map_file::with_env(options);
     let plan = plan(program, image, roots)?;
     let dump = stitchwort_core::env_flag::env_flag("STITCHWORT_NATIVE_DUMP");
     let start = Instant::now();
@@ -859,7 +863,7 @@ fn compile_audited(
         n_caches,
         max_frame,
         widest,
-        ..
+        pc_map,
     } = emit(
         &mut module,
         program,
@@ -884,6 +888,7 @@ fn compile_audited(
     module
         .finalize_definitions()
         .map_err(|e| fail(e.to_string()))?;
+    crate::pc_map_file::write_if_requested(&module, pc_map.as_deref());
 
     let mut table = vec![std::ptr::null::<u8>(); program.globals.len()].into_boxed_slice();
     for (g, global) in program.globals.iter().enumerate() {
