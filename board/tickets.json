@@ -61360,7 +61360,7 @@
     {
       "id": 7030,
       "title": "[Opus] Proposal: let rewrite reach inside a lifted Bool if's arms (SW-7025, AoC day 6). Option A: compile a Bool if whose arms need the equation with arms as lambdas, as a Prop-decided if already is (cleanest; moves hashes). Option B: a rewrite step splitting a stuck helper call by a generic std lemma (moves terms of rewrites that succeed today). Write docs/proposals/ note, then a D question for Matt. Lane leaned A. Not before Matt has bandwidth for decisions.",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61368,10 +61368,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.",
+      "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.\n\n19 Dec: Fable design note docs/proposals/lifted-context.md: one rule: (A) a fact-needing Bool if is never a helper (arms in place, as a Prop if; no kernel change) and (Q) set_run_body checks run bodies with let parameters bound as definitions (small Fable-reviewed kernel change). Finding: today a run body whose arm holds a proof about a let fails its check and is dropped silently, so the let is computed twice (day 6 getSquare). D4120 (A), D4121 (Q) on the decisions page.",
       "created": "2026-12-15",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "f41e1b44c0"
+      ]
     },
     {
       "id": 7031,
@@ -61384,7 +61386,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 07:02, Sonnet, est. 35 min (reproduce on main first).\n\n19 Dec, orchestrator: reproduced, but by design: lift.rs unrefine_body/recreate re-create the let in kernel arms (let.md §6.1 rule 4) because the arms need its value to type-check; passing the parameter instead breaks std core (update-lemma deriving: E-TYPE-MISMATCH). Run body already uses the parameter. Making the kernel arms use it needs a design choice (helper type carrying the let's value, or a let in the binder; or separate run signature), which touches trusted run bodies: a paper question to take with the lifted-if proposal. Back to backlog. Model result: Sonnet, worked (diagnosis, no change), ~6 min (est. 35).",
+      "body": "Started 19 Dec 07:02, Sonnet, est. 35 min (reproduce on main first).\n\n19 Dec, orchestrator: reproduced, but by design: lift.rs unrefine_body/recreate re-create the let in kernel arms (let.md §6.1 rule 4) because the arms need its value to type-check; passing the parameter instead breaks std core (update-lemma deriving: E-TYPE-MISMATCH). Run body already uses the parameter. Making the kernel arms use it needs a design choice (helper type carrying the let's value, or a let in the binder; or separate run signature), which touches trusted run bodies: a paper question to take with the lifted-if proposal. Back to backlog. Model result: Sonnet, worked (diagnosis, no change), ~6 min (est. 35).\n\n19 Dec: Fable design note docs/proposals/lifted-context.md: one rule: (A) a fact-needing Bool if is never a helper (arms in place, as a Prop if; no kernel change) and (Q) set_run_body checks run bodies with let parameters bound as definitions (small Fable-reviewed kernel change). Finding: today a run body whose arm holds a proof about a let fails its check and is dropped silently, so the let is computed twice (day 6 getSquare). D4120 (A), D4121 (Q) on the decisions page.",
       "created": "2026-12-15",
       "updated": "2026-12-19",
       "commits": []
