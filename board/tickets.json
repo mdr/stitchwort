@@ -62588,7 +62588,7 @@
     {
       "id": 7100,
       "title": "[Sonnet] W-ARRAY-COPY overcharge: a lambda changing one field of a handed argument (b.inner.left) is charged a copy when the shared array sits in another field (.right): the handed argument is judged whole; judge each source only at the position the callback changes (SW-7093 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62596,7 +62596,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 19 Dec 02:34, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 02:34, Sonnet, est. 35 min.\n\nPrecheck 19 Dec: not reproduced on main (SW-7093's positioned hands list already judges only the changed position): a lambda changing b.inner.left, array in .right, via record literal, a function result or a direct duo handed, charges nothing (time 13/16/12, no warning). Pinned as examples/accept/array-copy-callback-other-field.sw. Related false warning remains, not through callbacks: g (b: Boxed) := (b.inner.left.push 1).size + b.inner.right.size warns 'record used again' though the machine makes no copy (run --machine --profile: none); last_use's other-field test (consume.rs) compares only the first path step. Not fixed here.",
       "created": "2026-12-16",
       "updated": "2026-12-19",
       "commits": []
