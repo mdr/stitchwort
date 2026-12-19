@@ -57275,7 +57275,7 @@
     {
       "id": 6802,
       "title": "[Opus] kernel: charge or memoise the alike walk for neutral pairs (Fable F1 on SW-6794: a non-alike neutral pair is re-walked at every stride meeting, uncharged; charge via identical_charged or ask alike after the tree memo lookup); the other half of SW-6787's N2. See docs/reviews/SW-6794-kernel-alike-neutrals.md",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -57283,7 +57283,7 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 18:30, Fable build (Matt: Fable lanes until 21:00), est. 40 min; Fable review before merge.",
+      "body": "Started 19 Dec 18:30, Fable build (Matt: Fable lanes until 21:00), est. 40 min; Fable review before merge.\n\nLane (Fable, 19 Dec): reproduced (core test: a stuck pair not alike, met 300 times at nested depth 32 inside one tree comparison, walked 600,000 layers for 12,520 steps; at depth 0 the tree memo is emptied between sibling meetings, so each meeting already paid about 5 steps a layer). Fix b73db74d3b: value::alike goes through identical_charged, a step per pair of layers, both arms (glued calls and neutral pairs). Chosen over asking after the tree memo because that covers only stuck calls: alike pairs built apart, and folded, sealed and partial calls, have no memo and were walked free too. Hashes, pinned hashes, the six library cost tests, soundness set, alike-chain nesting tests and value.rs unit tests pass unchanged. Finding: the unifier's alike_calls/alike_stuck (crates/elab/src/unify/calls.rs) still walk uncharged.",
       "created": "2026-12-13",
       "updated": "2026-12-19",
       "commits": []
