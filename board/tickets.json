@@ -60211,7 +60211,7 @@
     {
       "id": 6966,
       "title": "[Opus] SW-6921's arm-by-arm decision stops applying after an early-admission retry (D admitted as owner.%match1, not a frozen draft), so acceptance depends on whether an unrelated failure caused a retry; decide an admitted non-opaque %match helper's call the same way, or reuse D′ (SW-6921 review F4)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -60219,9 +60219,9 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 19 Dec 18:37, Fable paper (reproduce + design note with SW-6964; Matt: Fable lanes until 21:00).",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
