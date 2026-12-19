@@ -165,6 +165,7 @@ use stitchwort_rt::native_abi::{
     Tables, UNREACHABLE, VALUE_SIZE, WEAK_AT,
 };
 use stitchwort_rt::natives::{ArrayNative, IntNative, TextNative};
+use stitchwort_rt::shared::Ticks;
 use stitchwort_rt::value::Value;
 
 use crate::code_cache::{self, CodeCache};
@@ -1081,6 +1082,16 @@ impl Audit {
         }
     }
 
+    /// Heads the next function's text in a listing with the name of the
+    /// body it compiles (`;; Main.f`), so a test can find a body's code.
+    fn name(&mut self, name: &str) {
+        if let Some(listing) = &mut self.listing {
+            listing.push_str(";; ");
+            listing.push_str(name);
+            listing.push('\n');
+        }
+    }
+
     /// Checks `func`, and keeps its text for a listing.
     fn function(&mut self, func: &ir::Function) -> Result<(), String> {
         if let Some(listing) = &mut self.listing {
@@ -1423,6 +1434,7 @@ pub(crate) fn emit(
                 context.set_disasm(true);
                 eprintln!("==== {name} (body{code})\n{}", context.func.display());
             }
+            audit.name(&name);
             audit
                 .function(&context.func)
                 .map_err(|e| fail(format!("{name} ({e})")))?;
@@ -5052,6 +5064,10 @@ impl Gen<'_, '_> {
             self.array_get_or(pc, dst, &o, slow);
             self.b.ins().jump(after, &[]);
             self.b.set_cold_block(slow);
+        } else if op == PrimOp::Tick && o.is_empty() {
+            self.tick(pc, dst, slow);
+            self.b.ins().jump(after, &[]);
+            self.b.set_cold_block(slow);
         } else if fast {
             let loaded: Vec<Val> = o.iter().map(|r| self.load(Loc::Reg(*r))).collect();
             let mut both = self.is_tag(loaded[0], TAG_NAT);
@@ -5126,6 +5142,30 @@ impl Gen<'_, '_> {
         self.assign(pc, dst, v);
         self.b.ins().jump(after, &[]);
         self.b.switch_to_block(after);
+    }
+
+    /// `%tick()` that the limit allows, as `Ticks::take` and `sw_prim` take
+    /// it, with no call: the count goes up by one and a new stretch of steps
+    /// starts (all the limit left). A tick at the limit goes to `slow`, the
+    /// generic call, which refuses it, so a run ends out of ticks at the
+    /// same point and in the same way.
+    fn tick(&mut self, pc: usize, dst: Reg, slow: Block) {
+        let ticks = self.ctx_load(Context::TICKS_AT);
+        let count = self
+            .b
+            .ins()
+            .load(types::I64, flags(), ticks, Ticks::COUNT_AT);
+        let max = self.b.ins().load(types::I64, flags(), ticks, Ticks::MAX_AT);
+        let allowed = self.b.ins().icmp(IntCC::UnsignedLessThan, count, max);
+        let taken = self.b.create_block();
+        self.b.ins().brif(allowed, taken, &[], slow, &[]);
+        self.b.switch_to_block(taken);
+        let next = self.b.ins().iadd_imm_u(count, 1);
+        self.b.ins().store(flags(), next, ticks, Ticks::COUNT_AT);
+        let limit = self.ctx_load(Context::STEP_LIMIT_AT);
+        self.b.ins().set_pinned_reg(limit);
+        let unit = self.small(TAG_TAG, self.program.shapes.unit, 0);
+        self.assign(pc, dst, unit);
     }
 
     /// `Take cell` and `Fill cell i v` on a cell of a chain a loop is

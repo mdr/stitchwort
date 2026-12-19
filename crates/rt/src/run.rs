@@ -678,7 +678,7 @@ impl<'t, E: Executor> Runner<'t, E> {
         policy: Policy,
         terminal: Box<dyn Terminal + 't>,
     ) -> Runner<'t, E> {
-        m.ticks().max = policy.max_ticks;
+        m.ticks().max = policy.max_ticks.unwrap_or(u64::MAX);
         Runner {
             m,
             frames: Vec::new(),

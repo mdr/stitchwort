@@ -46,6 +46,61 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7265: native code takes a `{Partial}` tick inline (Collatz −23%, at 1.14× its fuel twin)
+
+- **Status:** in review (`crates/native/src/n1.rs`, `Gen::tick`;
+  `crates/rt/src/shared.rs`, `Ticks`; `Context::ticks` in
+  `crates/rt/src/native_abi.rs`).
+- **Profile** (`sample` on Collatz at N = 2,000,000 with SW-7245's
+  release binary, its code's addresses from `STITCHWORT_NATIVE_DUMP`):
+  13 to 15% of the samples were in `sw_prim` and the `Value` drop it calls
+  when it writes its result, all from `%tick()`; the twin's machine code
+  around the call (steps written out to the context and read back, the
+  argument array, the result register's old value dropped) added more.
+  The `[run]` wrapper is entered once per partial loop from outside (once
+  in Collatz), so its frame costs nothing measurable. The rest of the gap
+  to the fuel twin is the non-tail recursion: the fuel version's
+  `collatzSteps` is a loop (`sums`), the twin keeps a frame per level.
+  Expressions-partial: its partial code is `lineValue`, `{Fail, Partial}`,
+  which has no twin (stage 3), so the profile is the runner and
+  allocation, and the tick is a small part.
+- **Change.** `%tick()` compiles to: load the run's `Ticks` through the
+  context, compare the count with the limit, and if allowed add one and
+  set the steps-left register to the step limit (a new stretch), writing
+  unit to the result. A tick the limit refuses takes the generic
+  `sw_prim` call on a cold path, which refuses it as before. `Ticks::max`
+  became a plain `u64` with `u64::MAX` for no limit, so the check is one
+  compare.
+- **Why results can't change.** The inline path does what `Ticks::take`
+  and `sw_prim` did for an allowed tick (count + 1, steps reset, unit);
+  the refused tick is the same call. `partial_direct::` (ticks at every
+  limit up to one past, natively, against the reference runner and the
+  machine) and `tick_counts::` pass; every run below printed the same
+  output (md5).
+- **Measured** (`stitchwort run --native`, release binaries of
+  `969cc68e23` and of the lane copied to scratch, each with its own
+  `--cache-dir`, four interleaved rounds, the first dropped, medians of the
+  other three, `nice -n 15`; instructions retired from `/usr/bin/time -l`;
+  start-up not taken off):
+
+  | program | before | after | change |
+  |---|---:|---:|---:|
+  | Collatz, N = 300,000 (`CollatzPartial.sw`) | 10.31 G | 7.94 G | −23.0% |
+  | expressions-partial, input × 90 | 9.13 G | 8.90 G | −2.5% |
+  | expressions (Day 18 ×180) | 147.54 G | 147.55 G | 0.0% |
+  | scan (Day 3 ×200) | 161.52 G | 161.56 G | +0.02% |
+
+  The fuel ceilings on the same binary: `CollatzFuel.sw` 6.98 G,
+  `expressions-pure.sw` 7.79 G, so both now run at 1.14× (were 1.48× and
+  1.17×). The prediction was Collatz toward 7 G: 7.94 G.
+- **Not done.** Letting `sums` and `trmc` run on twins (keeping each
+  tick before its call) would make Collatz's twin a loop like its fuel
+  twin, about the last 1 G. It isn't result-preserving as D3447 means it:
+  a runaway non-tail partial recursion (`down n := 1 + down (n + 1)`)
+  would run forever, as a partial tail loop does, instead of stopping at
+  the depth limit with its note (D4112), and a deep one that finishes
+  past the depth limit would then finish. That is a decision for Matt.
+
 ### SW-7258: the specialiser follows closures into their lambdas, so an effectful loop's copy for a known function is kept (−23% on the probe, parsers unchanged)
 
 - **Status:** in review (`crates/rt/src/opt.rs`: `Simp::specialise`,
