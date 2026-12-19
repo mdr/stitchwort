@@ -66074,7 +66074,7 @@
     {
       "id": 7296,
       "title": "[Sonnet] Shadow lint walks every enclosing name per binding (SW-7278 profile: lint_shadow::bind_exempt → scopes.find, 83/~400 samples at 8,000 lets): give Scopes a name index so the lookup is O(1); messages unchanged; measure l8000 before/after (probe as in docs/performance/log.md SW-7133/SW-7278)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66082,7 +66082,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 04:52, Sonnet, est. 30 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
