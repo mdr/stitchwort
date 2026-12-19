@@ -1079,6 +1079,44 @@ struct Slot {
     key: Key,
 }
 
+/// A step in [`Occ::fields`] that isn't a record field.
+const UNNAMED: usize = usize::MAX;
+
+/// Whether two field paths into one record diverge at a step both name:
+/// then they are different parts, and a use of one holds nothing of the
+/// other. One a prefix of the other, or an unnamed step first, is not
+/// disjoint.
+fn disjoint(a: &[usize], path: &[Step]) -> bool {
+    for (x, s) in a.iter().zip(path) {
+        match s {
+            Step::Field(y) if *x != UNNAMED => {
+                if x != y {
+                    return true;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// Whether the variable `r`, bound to the field path `o` names, holds
+/// nothing of the part `path` below that variable's: the record update
+/// `{ b.inner | left = b.inner.left.push 1 }` binds `r := b.inner` and reads
+/// only `r.right`, so `r` is `b.inner.right` and the change in `b.inner.left`
+/// copies nothing. Every use of `r` must be a field apart from the part
+/// changed.
+fn alias_holds_nothing(r: Key, o: &Occ, path: &[Step], lf: &Leaf) -> bool {
+    let below = path.get(o.fields.len()..).unwrap_or(&[]);
+    !below.is_empty()
+        && path.len() > o.fields.len()
+        && lf
+            .occs
+            .iter()
+            .filter(|u| u.key == r)
+            .all(|u| u.lam == o.lam && disjoint(&u.fields, below))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     /// Read and let go: the array of a reading native.
@@ -1118,6 +1156,14 @@ struct Occ {
     call: Option<(usize, DefId, usize)>,
     /// Whether that is as a field of a record literal.
     in_literal: bool,
+    /// The record fields projected from the variable at this use,
+    /// outermost first (`b.inner.left` is `[inner, left]`).
+    fields: Vec<usize>,
+    /// When the use is the value of a `let` that is a field path
+    /// (`let r := b.inner`, as a record update binds its base): the `let`'s
+    /// variable, which holds what the use does only as far as it is used
+    /// (`alias_holds`).
+    alias: Option<Key>,
 }
 
 /// A leaf's uses, in strict evaluation order, and where each node's
@@ -1136,6 +1182,11 @@ struct Leaf {
     pending_holder: Option<Key>,
     /// Set for one field of that literal: the key its bare variable is held by.
     field_holder: Option<Key>,
+    /// The record projections being descended, innermost last to be read
+    /// ([`Occ::fields`], reversed).
+    proj: Vec<usize>,
+    /// Set for the value of a `let` that is a field path: [`Occ::alias`].
+    let_alias: Option<Key>,
     /// Set for one argument of a call: [`Occ::call`].
     arg_call: Option<(usize, DefId, usize)>,
     /// Set for an argument of a call that is a record literal, taken by
@@ -1468,6 +1519,37 @@ impl An<'_> {
                 .is_some_and(|(r, _)| matches!(r.strip_loc(), Term::Var(_)))
     }
 
+    /// Whether `t` is a variable's field, or its field's field: a chain of
+    /// record projections down to a variable.
+    fn is_field_path(&self, t: &Term) -> bool {
+        let g = self.kernel();
+        let mut t = peel(t);
+        let mut steps = 0;
+        loop {
+            match t {
+                Term::Var(_) => return steps > 0,
+                Term::Proj(d, _, x)
+                    if record(g, *d) && !g.env.registry().is_data(Builtin::Array, *d) =>
+                {
+                    t = peel(x);
+                }
+                Term::App(..) => {
+                    let (head, args) = crate::time::spine(t);
+                    let Term::Def(id) = head else { return false };
+                    if self.projection_field(*id).is_none() || args.len() != g.def(*id).arity() {
+                        return false;
+                    }
+                    let Some((r, _)) = args.last() else {
+                        return false;
+                    };
+                    t = peel(r);
+                }
+                _ => return false,
+            }
+            steps += 1;
+        }
+    }
+
     /// `t`'s parts, if it is a call of a row eliminator.
     fn glue<'t>(&self, t: &'t Term) -> Option<Glue<'t>> {
         let (head, args) = crate::time::spine(t);
@@ -1535,6 +1617,22 @@ impl An<'_> {
             return;
         }
         let g = self.kernel();
+        // The projections being descended belong to the variable at their
+        // end, not to anything else under them.
+        let accessor = matches!(t, Term::App(..)) && {
+            let (head, args) = crate::time::spine(t);
+            matches!(head, Term::Def(id)
+                if self.projection_field(*id).is_some() && args.len() == g.def(*id).arity())
+        };
+        let outer = if accessor
+            || matches!(
+                t,
+                Term::Loc(..) | Term::Ann(..) | Term::Var(_) | Term::Proj(..)
+            ) {
+            None
+        } else {
+            Some(std::mem::take(&mut lf.proj))
+        };
         match t {
             Term::Loc(s, x) => self.order(x, lam, kind, Some(*s), keys, lf),
             Term::Ann(x, _) => self.order(x, lam, kind, span, keys, lf),
@@ -1551,6 +1649,8 @@ impl An<'_> {
                         holder: lf.field_holder.take(),
                         call: lf.arg_call.take(),
                         in_literal: std::mem::take(&mut lf.in_literal),
+                        fields: lf.proj.iter().rev().copied().collect(),
+                        alias: lf.let_alias.take(),
                     });
                 }
                 lf.field_holder = None;
@@ -1651,7 +1751,20 @@ impl An<'_> {
                                         _ => {}
                                     }
                                 }
+                                // The accessor of a record's field, with its
+                                // argument the record, as a projection.
+                                let accessor = args.len() == def.arity()
+                                    && self.projection_field(*id).is_some();
+                                if accessor {
+                                    lf.proj.push(match kind {
+                                        Kind::Field(j) => j,
+                                        _ => UNNAMED,
+                                    });
+                                }
                                 self.order(a, lam, kind, span, keys, lf);
+                                if accessor {
+                                    lf.proj.pop();
+                                }
                                 lf.arg_call = None;
                                 lf.literal_call = None;
                             }
@@ -1683,8 +1796,12 @@ impl An<'_> {
                     {
                         lf.pending_holder = Some((ptr(t), 0));
                     }
+                    if self.is_field_path(v) {
+                        lf.let_alias = Some((ptr(t), 0));
+                    }
                     self.order(v, lam, Kind::Plain, span, keys, lf);
                     lf.pending_holder = None;
+                    lf.let_alias = None;
                 }
                 keys.push(((ptr(t), 0), lam));
                 self.order(b, lam, Kind::Plain, span, keys, lf);
@@ -1713,7 +1830,12 @@ impl An<'_> {
                 } else {
                     Kind::Field(*j)
                 };
+                let record_field = record(g, *d) && !g.env.registry().is_data(Builtin::Array, *d);
+                // A projection that isn't a record's names no field to compare
+                // ([`UNNAMED`]).
+                lf.proj.push(if record_field { *j } else { UNNAMED });
                 self.order(x, lam, kind, span, keys, lf);
+                lf.proj.pop();
                 lf.last += 1;
             }
             Term::J(_, base, _, mark) => {
@@ -1742,6 +1864,8 @@ impl An<'_> {
                         holder: None,
                         call: None,
                         in_literal: false,
+                        fields: Vec::new(),
+                        alias: None,
                     });
                 }
                 lf.last += 1;
@@ -1770,6 +1894,8 @@ impl An<'_> {
                         holder: None,
                         call: None,
                         in_literal: false,
+                        fields: Vec::new(),
+                        alias: None,
                     });
                 }
                 lf.last += 1;
@@ -1783,6 +1909,9 @@ impl An<'_> {
                 lf.arms.pop();
             }
             _ => {}
+        }
+        if let Some(outer) = outer {
+            lf.proj = outer;
         }
         lf.end.insert(ptr(t), lf.last);
     }
@@ -3204,7 +3333,13 @@ impl An<'_> {
             // of an unshared record on its own, so `{ cells = s.cells.set
             // i m, mark = s.mark }` makes no copy. Aliased fields are
             // caught where the record is built, by the caller's summary.
-            if matches!((o.kind, path.first()), (Kind::Field(j), Some(Step::Field(f))) if *f != j) {
+            // The whole path counts: `b.inner.left` and `b.inner.right` are
+            // other fields, `b.inner` and `b.inner.left` are not.
+            if disjoint(&o.fields, path)
+                || o.alias.is_some_and(|r| alias_holds_nothing(r, o, path, lf))
+                || (o.fields.is_empty()
+                    && matches!((o.kind, path.first()), (Kind::Field(j), Some(Step::Field(f))) if *f != j))
+            {
                 continue;
             }
             let used = match o.kind {
