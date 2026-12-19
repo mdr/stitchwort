@@ -656,7 +656,10 @@ taking its fallback. The second lane adds the second entry and
   expressions **55.8 G** (2.74 times; the prediction, scaled, was 52 G,
   so just short; the stop, 103 G, is far off), scan **53.2 G** (3.20
   times, stage 2's predicted ratio already). Entries are on by default
-  (`STITCHWORT_DIRECT_ENTRY=0` switches them off). Two things the plan
+  (`STITCHWORT_DIRECT_ENTRY=0` switches them off;
+  `STITCHWORT_DIRECT_HANDLERS=0` switches off handler removal alone,
+  keeping SW-7245's `{Partial}` twins, and `STITCHWORT_DIRECT=0` both).
+  Two things the plan
   didn't have: a size budget per twin (§4), and entries for functions
   used as values, not only closures (`findAll instruction` passes a
   function; without its entry, scan's hot path stayed a residual fold).

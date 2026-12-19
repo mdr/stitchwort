@@ -65,6 +65,11 @@
 //! skip those clauses; it is transparent only for a convention whose row
 //! has the one ability, the inner handler's.
 //!
+//! **Switches.** `STITCHWORT_DIRECT=0` turns off the whole direct pass
+//! ([`enabled`]: this and the `{Partial}` twins of SW-7245);
+//! `STITCHWORT_DIRECT_HANDLERS=0` turns off handler removal alone
+//! ([`handlers_enabled`]); `STITCHWORT_DIRECT_ENTRY=0` turns off entries.
+//!
 //! **Direct entries** (§2.6), on unless `STITCHWORT_DIRECT_ENTRY=0`
 //! ([`entries_enabled`]): a function value applied under the handler is
 //! looked up with [`PrimOp::DirectEntry`] in a constant table of twins, of
@@ -138,7 +143,27 @@ pub fn enabled() -> bool {
         .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT").is_none_or(|v| v != "0"))
 }
 
+/// Whether handler removal runs, within the whole pass:
+/// `STITCHWORT_DIRECT_HANDLERS=0` turns it off and leaves SW-7245's
+/// `{Partial}` twins on, so the two can be compared separately.
+/// `STITCHWORT_DIRECT=0` still turns both off.
+pub fn handlers_enabled() -> bool {
+    HANDLERS
+        .get()
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_HANDLERS").is_none_or(|v| v != "0"))
+}
+
+/// `f`, with handler removal on or off on this thread (the `{Partial}`
+/// twins follow [`with_switch`] alone).
+pub fn with_handlers<R>(on: bool, f: impl FnOnce() -> R) -> R {
+    let old = HANDLERS.replace(Some(on));
+    let out = f();
+    HANDLERS.set(old);
+    out
+}
+
 thread_local! {
+    static HANDLERS: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static SWITCH: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static ENTRIES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
@@ -260,7 +285,9 @@ type Consts = Rc<[(Slot, TypeId, u32)]>;
 /// rather than deep. A body's bytecode is about one and a half instructions
 /// per node: at 300, the largest body of Day 18 has 405 instructions and of
 /// Day 3 468 (`findAllFuel`, mostly its own code); at 450 both pass 512.
-/// See the performance log (SW-7250) for the figures.
+/// See the performance log (SW-7250) for the figures. A handle site in an
+/// original body counts from its own computation, as a twin counts from
+/// its own body, not from the whole enclosing function.
 const BUDGET: usize = 300;
 
 /// Past this depth a bind's continuation is called whatever the size, so
@@ -1050,7 +1077,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         known: HashMap::default(),
         hard: Default::default(),
         consts: HashMap::default(),
-        size: size(&body.expr),
+        size: 0,
     };
     let mut stack: Vec<&mut Expr> = vec![&mut expr];
     while let Some(e) = stack.pop() {
@@ -1058,6 +1085,10 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
             && let Some(conv) = cx.convention(ret, dispatch)
         {
             t.conv = conv;
+            // The budget counts from the site's computation, not the
+            // enclosing body: a site in a large function is as free to
+            // inline as one in a small one.
+            t.size = size(c);
             if let Some(new) = t.site(c, s0) {
                 *e = new;
                 continue;
@@ -2098,5 +2129,108 @@ impl T<'_, '_> {
         lets.extend(slots.into_iter().zip(args.iter().cloned()));
         lets.push((entry, lookup));
         with_lets(lets, choose)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::text::Text;
+
+    /// Twins `Nat(10)`, `Nat(11)`; an index with lambdas 0 (twin 1) and 1
+    /// (none), then functions 0 (twin 0) and 1 (none).
+    const INDEX: &str = "000000100001----0000----";
+
+    fn closure(lambda: u32, captures: Vec<Value>) -> Value {
+        Value::Fun(new_fun(Fun::Closure {
+            lambda,
+            captures: captures.into(),
+        }))
+    }
+
+    fn lookup(g: Value, index: &str) -> Value {
+        let table = Value::data(0, [Value::Nat(10), Value::Nat(11)]);
+        entry(&g, &Value::text(Text::from(index.to_string())), &table)
+    }
+
+    fn entered(v: &Value) -> Option<&Value> {
+        match v {
+            Value::Data(ENTRY, fields) => Some(&fields[0]),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_closure_or_function_the_index_lists_enters_its_twin() {
+        let hit = lookup(closure(0, vec![]), INDEX);
+        assert!(matches!(entered(&hit), Some(Value::Nat(11))), "{hit:?}");
+        let hit = lookup(Value::Fun(new_fun(Fun::Global(0))), INDEX);
+        assert!(matches!(entered(&hit), Some(Value::Nat(10))), "{hit:?}");
+    }
+
+    #[test]
+    fn captures_are_applied_to_the_twin() {
+        let hit = lookup(closure(0, vec![Value::Nat(5)]), INDEX);
+        let Some(Value::Fun(f)) = entered(&hit) else {
+            panic!("{hit:?}");
+        };
+        assert!(
+            matches!(&**f, Fun::Pap { head: Value::Nat(11), args } if matches!(&args[..], [Value::Nat(5)])),
+            "{f:?}"
+        );
+    }
+
+    #[test]
+    fn every_miss_is_no_entry() {
+        let misses = [
+            // Listed as `----`.
+            (closure(1, vec![]), INDEX),
+            (Value::Fun(new_fun(Fun::Global(1))), INDEX),
+            // Past the index's end.
+            (closure(5, vec![]), INDEX),
+            (Value::Fun(new_fun(Fun::Global(9))), INDEX),
+            // A twin's place past the table.
+            (closure(0, vec![]), "0000000C0009"),
+            // A malformed or truncated index.
+            (closure(0, vec![]), "zz"),
+            (closure(0, vec![]), "0000"),
+            (closure(0, vec![]), "00000099000100"),
+            (closure(0, vec![]), "0000000C000x"),
+            // Not a closure or a function.
+            (
+                Value::Fun(new_fun(Fun::Pap {
+                    head: closure(0, vec![]),
+                    args: vec![Value::Nat(1)].into(),
+                })),
+                INDEX,
+            ),
+            (Value::Nat(3), INDEX),
+        ];
+        for (g, index) in misses {
+            let miss = lookup(g.clone(), index);
+            assert!(
+                matches!(miss, Value::Tag(NO_ENTRY)),
+                "{g:?} in {index}: {miss:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn forwards_same_reads_one_record_per_clause() {
+        // Width 6: a field letter, the tag in four hex digits, one wrap.
+        let table = "06------n00011";
+        assert!(forwards_same(table, 1, 1));
+        assert!(!forwards_same(table, 1, 0), "another ability's wrap");
+        assert!(!forwards_same(table, 0, 0), "a clause that isn't skipped");
+        assert!(!forwards_same(table, 2, 1), "past the table");
+        // The record's tag must be the clause's own.
+        assert!(!forwards_same("06n00021", 0, 1));
+        // Padding dots don't count as wraps; two wraps do.
+        assert!(forwards_same("08n00001..", 0, 1));
+        assert!(!forwards_same("08n000012.", 0, 1));
+        // Too narrow to hold a wrap, a rule section, a malformed width.
+        assert!(!forwards_same("05n0001", 0, 1));
+        assert!(!forwards_same("06n00011|0:1;.", 1, 1), "the rules section");
+        assert!(!forwards_same("zzn00011", 0, 1));
     }
 }
