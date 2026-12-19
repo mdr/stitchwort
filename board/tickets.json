@@ -1,5 +1,5 @@
 {
-  "next": 7345,
+  "next": 7346,
   "tickets": [
     {
       "id": 47,
@@ -66863,7 +66863,7 @@
     {
       "id": 7340,
       "title": "[Sonnet] An n-arm match in a plain def goes through the match compiler three times (SW-7331 counted 3n²+5n+3 lookups before, 8n+3 after): find why and whether two passes can be avoided; helps every large match",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66871,10 +66871,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:30, Fable paper (Matt: keep going until 21:00).",
+      "body": "Started 19 Dec 20:30, Fable paper (Matt: keep going until 21:00).\n\n19 Dec, Fable investigation docs/reviews/SW-7340-match-compiled-thrice.md: premise wrong: the match is compiled once; the n² was equation probes (one two-arm probe per arm). Fix → SW-7345 (low priority). Model result: Fable, worked, ~6 min (est. 20).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "35f8b4dd14"
+      ]
     },
     {
       "id": 7341,
@@ -66937,6 +66939,22 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7345,
+      "title": "[Opus] Equation probes are quadratic in arms (SW-7340): each arm's two-arm probe match (arm i, then _) builds and checks a branch for every constructor; steps 17n²+50n+30 (400 arms: 259 ms, 2.74 M steps). In check_case_tree, while a probe is wanted, give branches whose subtree is the _ arm's probe leaf a placeholder without entering them; restrict to unindexed types unless shown safe; check arm_reach/warn_unreached/LeafLog. Statements/proofs/hashes/messages unchanged. Guard: 200 arms ≤ 2.5× 100's steps. Low priority (only ~100+ arm hand-written matches)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
