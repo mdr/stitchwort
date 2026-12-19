@@ -34,6 +34,59 @@ too.
   "Instructions" means native instructions retired. Merge-commit hashes are on
   `main`; `keep/...` branches hold work that was not merged.
 
+### Measuring native code: one cache folder per binary
+
+A project's native code cache (`<cache dir>/native-code`) belongs to one
+build of the compiler: a file written by another build is ignored and
+replaced (`crates/native/src/code_cache.rs`). If two binaries (main's and
+a lane's) take turns in one folder, each run recompiles everything and
+adds the compile's instructions to the count. SW-7250's lane 2 reported
+296 G that was 256 G of running and 40 G of compiling (spike note §5).
+`bench:instructions` and `bench:compare` use one `stitchwort`, so they
+don't hit this; hand-run comparisons of two binaries do.
+
+- **One `--cache-dir` per binary, and per variant** if the variants differ
+  in what they compile: `main-bin run --native --cache-dir
+  /tmp/me/cache-main FILE`, `lane-bin run --native --cache-dir
+  /tmp/me/cache-lane FILE`. The flag is on `run`, `build`, `test` and
+  `check`; `--no-cache` instead compiles every time and is no use here.
+- **Warm each cache first**: run each binary once on a tiny input, or
+  once on the real one, and throw that run away. A cache holds the code of
+  every program it has compiled, up to a size limit, so the real program
+  must have been compiled by that binary.
+- **Confirm a measured run compiled nothing**: the file is rewritten (a
+  temporary file renamed over it) only when a run compiled something new,
+  so its modification time (`stat -f %m DIR/native-code`) is the same
+  before and after. If it moved, discard the run. A run's instruction count
+  also drops by the compile's share once warm; a count that falls on the
+  second run of the same binary means the first was compiling.
+- Interleave the binaries as before, three rounds, median; the
+  `/usr/bin/time -l` instruction counts are only comparable between runs
+  that both compiled nothing.
+
+**Which programs and inputs.** `bench/compare/programs.toml` names the
+benchmark programs and what each is given (an `input` file, or a scaled
+copy of a source file); `bench/compare/README.md` has the runners.
+
+**Profiling native code on macOS** (SW-7265's recipe):
+
+1. Build the executable (`stitchwort build --native FILE -o OUT`, with
+   `--pc-map` to also get `OUT.pcmap.json`, which maps each body's machine
+   code to bytecode instructions and the part of the work) with
+   `STITCHWORT_NATIVE_DUMP=1` set and stderr sent to a file: compiling
+   prints each global function's address and its machine code.
+2. Run it on a large input and `sample PID 10 -file OUT.txt` from a second
+   shell (`pgrep -f` on your own run's executable only; never signal by
+   name). Match the sampled addresses to the dump's function addresses and
+   to the pc map's offsets.
+3. Entries from `sw_prim` and `Value` drops show calls the compiled code
+   still makes into the runtime: candidates for inlining.
+
+**Finding leftover effect-runtime fallbacks**: `stitchwort run --machine
+--profile NAMESPACE.main` lists call counts per function; a function that
+native code still hands to the effect runtime shows up with a large count
+and a high share (SW-7250 lane 3's recipe).
+
 Earlier work, recorded elsewhere: the first evaluator and Map fixes in
 [../evaluator-speed.md](../evaluator-speed.md) and
 [../proposals/interpreter-speed.md](../proposals/interpreter-speed.md); the

@@ -860,6 +860,12 @@ added after a lane missed it and a batch failed:
   too, so they aren't tried again unknowingly. The orchestrator checks the
   entry in review (D3444, Matt, 9 Nov 2026: "say what we did, why, what we
   objected to, dropped").
+- **Measures native code with two binaries** (main's and the lane's): "give
+  each binary its own `--cache-dir`, warm it before measuring, and check
+  the cache file's modification time didn't move in a measured run; see
+  'Measuring native code: one cache folder per binary' in
+  `docs/performance/log.md`" (SW-7250: a shared folder made every run
+  recompile, 40 G of a 296 G figure).
 - **AoC and other application code:** small domain types, forward-reading
   call sites, statements with operators (CLAUDE.md, "Lane agents").
 - **A new AoC day** (Opus, D2427) asks for the gap analysis in its friction

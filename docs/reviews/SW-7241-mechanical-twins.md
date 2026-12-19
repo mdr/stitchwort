@@ -35,7 +35,14 @@ input (three lines of day 18; the first 200 characters of day 3), taken off.
 Three rounds, interleaved, one run at a time under `nice -n 15`, the median
 kept; `/usr/bin/time -l` for instructions retired and user time. Every run
 of every version printed the same answers as today's program on the same
-input. One run was dropped: the first round of the hand-written
+input. **Correction (SW-7269, from SW-7250's spike §5):** this method put
+both binaries in one project folder, so each run found the other build's
+native code cache, ignored it and compiled everything again. For these
+ordinary-sized programs that is about 2 G of 155 G, so the ratios stand;
+for a program with large bodies it was 40 G. The method to use is in
+[docs/performance/log.md](../performance/log.md#measuring-native-code-one-cache-folder-per-binary):
+each binary and variant gets its own `--cache-dir`, warmed before the
+measured runs. One run was dropped: the first round of the hand-written
 expressions probe (28.8 G, 3.5 s), against 8.41 G and 8.39 G in the other
 two and §3.3's 6.8 G net; probably a first native compile of that file
 under the path it was run from.
