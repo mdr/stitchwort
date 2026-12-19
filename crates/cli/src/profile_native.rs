@@ -283,7 +283,7 @@ impl Profile {
 }
 
 /// The definition a native symbol belongs to, if it is a compiled body's
-/// (`Name#N`, `Name/value`, `Owner/lambda12#N`, `Owner/dispatch3#N`): the
+/// (`Name#N`, `Name/value#G`, `Owner/lambda12#N`, `Owner/dispatch3#N`): the
 /// definition's name, with `.λ` for a lambda's or a handler's step, as the
 /// machine profile names them. The optimiser's copies (`Name[2]`,
 /// `go[cells]`) and an elaborated `match` (`Name.%match1`) count under
@@ -480,6 +480,10 @@ mod tests {
             Some("Std.List.get")
         );
         assert_eq!(definition("Busy.spin/value").as_deref(), Some("Busy.spin"));
+        assert_eq!(
+            definition("Busy.spin/value#12").as_deref(),
+            Some("Busy.spin")
+        );
         assert_eq!(
             definition("Day05.main/lambda12#340").as_deref(),
             Some("Day05.main.λ")

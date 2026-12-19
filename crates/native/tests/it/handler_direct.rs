@@ -675,6 +675,43 @@ def check(): {IO} () := IO.print "${both 2 3} ${both 0 0}"
     agrees(&source, "511 101\n10 0\n13\n", true);
 }
 
+/// One function called under the handler with the same constructor for
+/// different parameters gets two twins, which native code tells apart by
+/// name (SW-7294: both were `pick[True][handled]`, a duplicate definition).
+#[test]
+fn twins_for_one_constructor_in_different_places_have_their_own_names() {
+    let source = with_check(
+        r#"
+def pick (a: Bool) (b: Bool) (xs: List Nat): {Counter} Nat := match xs with
+  | [] => if a then 0 else if b then 100 else 1000
+  | [x, ..rest] =>
+    let seen := Counter.bump x
+    seen + pick a b rest
+
+def both (flag: Bool): Nat := runCounter (() =>
+  let x := pick True flag [1]
+  let y := pick flag True [2]
+  x + y)
+
+def check(): {IO} () := IO.print "${both False} ${both True}"
+"#,
+    );
+    let probe = source.clone();
+    with_stack(STACK, move || {
+        let mut session = session(&probe);
+        let (program, _) = lowered(&mut session, true, false);
+        let mut names: Vec<&str> = (program.globals.iter())
+            .map(|g| &*g.name)
+            .filter(|name| name.contains(".pick"))
+            .collect();
+        let all = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), all, "twins share a name: {names:?}");
+    });
+    agrees(&source, "104 4\n10 0\n13\n", true);
+}
+
 /// A closure of a lambda whose twin isn't wholly direct (it applies a
 /// partial application, which has no entry, so its twin holds a fallback
 /// fold), beside a function that is: the closure is not listed, and runs
