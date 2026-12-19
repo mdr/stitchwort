@@ -1,5 +1,5 @@
 {
-  "next": 7313,
+  "next": 7315,
   "tickets": [
     {
       "id": 47,
@@ -66356,7 +66356,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "19 Dec: word after SW-7313 lands: the state is then in place under any handler; a local array kept across an operation isn't until capture move-out (D4122).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66364,7 +66364,7 @@
     {
       "id": 7311,
       "title": "[Fable, paper] Design: keep state-handler updates in place under an outer ability (SW-7308 F1): fuse the state loop under an open row, or let a closure unique at its last call hand over its captures (multishot-safe only with a run-time count test at the call); confirm the cause with a bytecode dump first; note in docs/proposals with D questions",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -66372,10 +66372,12 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 18:27, Fable paper (Matt: Fable lanes until 21:00).",
+      "body": "Started 19 Dec 18:27, Fable paper (Matt: Fable lanes until 21:00).\n\n19 Dec, Fable design note docs/proposals/state-in-place-open-row.md: cause confirmed (closure bodies clone captures while the frame holds the closure; modify defers f st into a bind closure; the runner clones the continuation at {IO}). Wider than State: any array kept across an operation is copied at its next change. Plan: stage 0 SW-7313, stage 1 SW-7314 (orchestrator's call, results identical), stage 2 SW-7312 tests first, stages 3-6 capture move-out (D4122, Matt's: rewrites SW-7308 invariant I3). Option B (fuse under open row) not recommended; D1291/D3918 stand. Probes in docs/reviews/SW-7311-probes. Model result: Fable, worked, ~9 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "03384b903f"
+      ]
     },
     {
       "id": 7312,
@@ -66386,6 +66388,38 @@
       "labels": [
         "kind:test",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7313,
+      "title": "[Sonnet] State.run's modify clause computes eagerly (SW-7311 stage 0): write the clause as let next := f st; k () next (crates/elab/src/std/State/State.sw) so the bind continuation doesn't capture the old state; reproducer (3,000 pushes under Fail.toResult (() => State.run …): 3,000 copies → 0) in docs/proposals/state-in-place-open-row.md; copy-count test; State.run's hash changes (re-record)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7314,
+      "title": "[Sonnet] Runner: move the continuation out of a unique Call node and call it by value (SW-7311 stage 1): run.rs ~861/921 clone it, so at main's {IO} row a local array kept across an operation copies every turn (2,000 turns → 1,999 copies); copy-count test with the note's {IO} probe",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
       ],
       "epic": "performance",
       "body": "",
