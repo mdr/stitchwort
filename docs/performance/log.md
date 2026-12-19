@@ -46,9 +46,9 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 18 Dec 2026
 
-### SW-7250: handler removal, stage 1, lane 1: state handlers compiled as plain code, with the residual fold as fallback (−3.3% on expressions, −3.0% on scan)
+### SW-7250: handler removal, stage 1: state handlers compiled as plain code, with the residual fold as fallback (−63.5% on expressions, −68.7% on scan)
 
-- **Status:** lane 1 of 2, on `lane/SW-7250` (`crates/rt/src/direct/handlers.rs`;
+- **Status:** lanes 1 to 3 and a spike, on `lane/SW-7250` (`crates/rt/src/direct/handlers.rs`;
   [../proposals/handler-removal.md](../proposals/handler-removal.md) §2,
   §6 stage 1; D4108, D4112, D4116).
 - **Problem.** A parser written with `Std.Parse` spends about 72% of its
@@ -170,6 +170,69 @@ in [../proposals/README.md](../proposals/README.md).
     the start-up run after it. That put about 2 G on ordinary runs and
     40 G on lane 2's entries-on figure (296 G is 256 G of running), and
     explains the 260 G. Measure with `--cache-dir` per binary.
+- **Lane 3: a size rule, functions' entries, and entries on by default.**
+  - *Size rule.* `OUTLINE` (a continuation called past 8 binds deep) is
+    replaced by a budget per twin: `T` counts the body in IR nodes as it
+    grows (what it started from, every lambda, clause and constant it
+    inlines, 8 for each step it must match on and 25 for each lookup of
+    an entry), and once a lambda (a bind's continuation, or one applied)
+    would take it past 300, calls the lambda's own twin instead; past half
+    the depth limit too. A continuation called that way gets a twin for
+    the constructors without fields among its captures, as calls do
+    (§2.7). Largest bodies, entries on (`STITCHWORT_NATIVE_SIZES=1`):
+
+    | budget (nodes) | Day 18: largest, total instructions | Day 3: largest, total | bodies on a register file |
+    |---:|---:|---:|---:|
+    | depth 8 (the spike) | 366, 8,763 | 918, 19,294 | 7 (Day 3) |
+    | 150 | 201, 6,981 | 306, 14,398 | 0 |
+    | 300 (committed) | 405, 9,185 | 468, 16,635 | 0 |
+    | 450 | 570, 10,683 | 664, 18,505 | 10 |
+
+    About 1.5 bytecode instructions per node. 300 keeps every body of
+    both benchmarks under 512 instructions and 128 registers; Day 3's
+    largest (`findAllFuel`'s twin) is mostly its own code.
+  - *Scan's fallback found.* 13% of scan's samples were still the effect
+    runtime, and the machine's profile showed why: `Std.Parse.runFrom`'s
+    dispatch ran 92,299 times on 20,000 characters, all from
+    `findAllFuel`. `findAll instruction` passes a *function* as the
+    parser, a `Fun::Global` value, and direct entries only looked up
+    closures, so every `parser()` in `findAllFuel` was a residual fold.
+    Now the table of entries lists the functions the program uses as
+    values as well as the lambdas it makes closures of (the index has a
+    second part, by function number), and a lifted constant computation
+    (`bumpBy.%match1 = Done(UnitValue)`) is read in place rather than
+    folded, when building it calls nothing. On the machine the 20,000
+    characters then run with no dispatch call at all (0.262 s to 0.086 s).
+    Scan has no residual fold left on its hot path; in D4116's scope.
+  - *Tried, not kept:* pushing what follows a step into the arms of a
+    `match` that builds it (so no `Done` is built and taken apart):
+    expressions 55.7 → 56.0 G, scan 53.2 → 54.0 G, bodies a third larger
+    and one past 512 instructions.
+  - *Entries on by default* (`STITCHWORT_DIRECT_ENTRY=0` switches them
+    off, `STITCHWORT_DIRECT=0` the whole pass), with the native `it`
+    binary's `handler_direct::` and `partial_direct::` tests (on, off,
+    and the pass off, against the reference runner) and `run_reference`
+    on the examples with handlers passing. The heavy differential runs
+    over every example and AoC day are Overmind's.
+  - *Measured* (four interleaved rounds, the first discarded, medians of
+    three, a cache folder per variant; every run printed the same
+    answers; the long runs within 0.2% across rounds):
+
+    | program | main `c4800c618b`, net | size rule (entries on) | + functions' entries (the default now) | entries off |
+    |---|---:|---:|---:|---:|
+    | expressions (×180) | 153.1 G | 54.7 G | **55.8 G (−63.5%)** | 148.2 G (−3.2%) |
+    | scan (×200) | 170.1 G | 126.7 G | **53.2 G (−68.7%)** | 165.4 G (−2.8%) |
+
+    Start-up (three lines, 200 characters): main 2.6 G and 2.6 G; now
+    3.4 G and 4.4 G, the lowering of the twins. Bytecode with entries on
+    against off: Day 18 9,185 instructions against 2,340 (3.9 times),
+    Day 3 16,635 against 2,973 (5.6 times), against §4's "a quarter
+    more"; the sizes stay under the backend's limits by the budget.
+  - *Against the predictions.* Stage 1 predicted expressions at or under
+    52 G at ×180: 55.8 G is 2.74 times main against the 2.94 predicted,
+    so just short, and under the 103 G stop. Scan is 3.20 times main,
+    which is stage 2's prediction (3.26 times) already. The hand twin is
+    41.1 G on expressions; the gap (1.36 times) is unchanged by this lane.
 
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 

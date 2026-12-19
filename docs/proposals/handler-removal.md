@@ -313,7 +313,9 @@ As built (stage 1), the entry is a leaf primitive, `%directEntry(g,
 index, table)`, rather than an instruction: it reads the closure's
 lambda, looks its twin up in a per-handler, per-arity constant table,
 and gives `Entry(twin applied to the captures)` or `NoEntry`; the
-twin is then called with the arguments and the state. The machine
+twin is then called with the arguments and the state. A function used
+as a value (`findAll instruction`) has an entry too, its own twin, from
+a second part of the table's index by function number. The machine
 and native code share the closure layout, so the one primitive serves
 both, with no call-site cache.
 
@@ -492,10 +494,12 @@ the exception, and is §6.
   against main's 153 G; with continuations called past 8 binds deep and
   slots shared by scope it runs at 56 G. So a twin stays under the
   backend's limits by construction: past a size budget, a continuation
-  or clause is a call of its own twin. As built the rule is a depth (8);
-  a count of the body's size is the next step. Day 18's bytecode is 3.7
-  times its size with entries off, not the quarter more estimated
-  above.
+  or a lambda applied is a call of its own twin. As built (lane 3) the
+  budget is 300 IR nodes, counted as the twin grows (about 1.5 bytecode
+  instructions each); every body of Day 18 and Day 3 of 2024 is then
+  under 512 instructions and 128 registers. Day 18's bytecode is 3.9
+  times its size with entries off and Day 3's 5.6 times, not the quarter
+  more estimated above.
 - **How it's measured**, in stage 2's report: the number of twins and
   the IR's `size` before and after for each of the core ten and for the
   largest AoC day; the native code bytes of `build --native`; and
@@ -647,6 +651,16 @@ taking its fallback. The second lane adds the second entry and
   alone, which is expected to be near zero or a loss: without the
   second entry almost every parser is behind an unknown call. That is
   not a stop.
+- *As built* (SW-7250, three lanes and a spike; measured at ×180 for
+  expressions and ×200 for scan, where main is 153.1 G and 170.1 G):
+  expressions **55.8 G** (2.74 times; the prediction, scaled, was 52 G,
+  so just short; the stop, 103 G, is far off), scan **53.2 G** (3.20
+  times, stage 2's predicted ratio already). Entries are on by default
+  (`STITCHWORT_DIRECT_ENTRY=0` switches them off). Two things the plan
+  didn't have: a size budget per twin (§4), and entries for functions
+  used as values, not only closures (`findAll instruction` passes a
+  function; without its entry, scan's hot path stayed a residual fold).
+  Details in the performance log.
 
 **Stage 2: the rest of the parsers, and the accounting** (Sonnet, about
 2 hours). Whatever scan, bridge and disk reach that stage 1 didn't

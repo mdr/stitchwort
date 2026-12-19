@@ -24,7 +24,7 @@ fn session(source: &str) -> Session {
 
 /// `session`'s `main` lowered, with the pass on or off.
 /// The program lowered with the pass on or off, and with or without
-/// closures' direct entries (`STITCHWORT_DIRECT_ENTRY=1`).
+/// direct entries (off with `STITCHWORT_DIRECT_ENTRY=0`).
 fn lowered(session: &mut Session, direct: bool, entries: bool) -> (Program, Limits) {
     use stitchwort_rt::direct::handlers::{with_entries, with_switch};
     let main = session.main().expect("`main` has the right type");
@@ -313,6 +313,113 @@ def main(): {IO} () := IO.print "${counted 100000}"
 "#;
     // The reference runner takes gigabytes for this depth.
     agrees_with(source, "200000\n", Some(true), false);
+}
+
+/// A function of the program held as a value and applied under the
+/// handler (`Parse.findAll instruction`'s shape; a list keeps the
+/// optimiser from specialising it away) runs by its direct entry: its twin
+/// is listed in the table of entries, and the program agrees. Its
+/// continuation is a lifted constant (`Done(UnitValue)`), read in place.
+#[test]
+fn a_function_used_as_a_value_runs_by_its_direct_entry() {
+    use stitchwort_rt::ir::{Expr, GlobalKind};
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def bumpBy (x: Nat): {Counter} () :=
+  let _ := Counter.bump x
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [bumpBy, bumpBy] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#
+    )
+    .replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    );
+    agrees(&source, "17\n10 0\n13\n", true);
+    let source = source.clone();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, _) = lowered(&mut session, true, true);
+        let twin = (program.globals.iter())
+            .position(|g| g.name.ends_with(".bumpBy[handled]"))
+            .expect("bumpBy has a twin");
+        let listed = program.globals.iter().any(|g| {
+            matches!(&g.kind, GlobalKind::Constant { body }
+                if matches!(&body.expr, Expr::Ctor(_, _, fields)
+                    if fields.iter().any(|f| matches!(f, Expr::Global(id) if id.0 as usize == twin))))
+        });
+        assert!(listed, "bumpBy's twin is a direct entry");
+    });
+}
+
+/// A handled function wide rather than deep (forty arms of six operations
+/// each): its twin calls its continuations' twins once it would pass the
+/// pass's size budget, so no body is on native code's slow path for large
+/// ones (over 128 registers or 512 instructions), and the program agrees.
+#[test]
+fn a_wide_twin_stays_within_native_codes_limits() {
+    let mut source = String::from(
+        r#"
+import Std (IO, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+def wide (n: Nat): {Counter} Nat := match n with
+"#,
+    );
+    let arms = 40;
+    for arm in 0..arms {
+        let pattern = if arm + 1 == arms {
+            "_".to_string()
+        } else {
+            arm.to_string()
+        };
+        source.push_str(&format!("  | {pattern} =>\n"));
+        for i in 1..=6 {
+            source.push_str(&format!("    let a{i} := Counter.bump {}\n", arm + i));
+        }
+        source.push_str("    a1 + a2 + a3 + a4 + a5 + a6\n");
+    }
+    source.push_str(
+        r#"
+def counted (n: Nat): Nat :=
+  let go: Nat → Nat :=
+    handle wide n with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k (by + state) (state + 1)
+  go 0
+
+def main(): {IO} () := IO.print "${counted 0} ${counted 17} ${counted 99}"
+"#,
+    );
+    agrees(&source, "42 144 276\n", true);
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, _) = lowered(&mut session, true, true);
+        let image = stitchwort_rt::code::compile(&program);
+        let regs = image.codes.iter().map(|c| c.regs).max().unwrap_or(0);
+        let instrs = (image.codes.iter())
+            .map(|c| c.instrs.len())
+            .max()
+            .unwrap_or(0);
+        assert!(
+            regs <= 128 && instrs <= 512,
+            "largest body: {regs} registers, {instrs} instructions"
+        );
+    });
 }
 
 /// A body nested more deeply than the pass follows: past the depth cap the

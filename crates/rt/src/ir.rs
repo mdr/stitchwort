@@ -486,9 +486,9 @@ pub enum PrimOp {
     Tick,
     /// `%directEntry(g, index, table)`: function value `g`'s direct entry
     /// for a handler ([`crate::direct::handlers`], handler-removal.md
-    /// §2.6): if `g` is a closure whose lambda `index` lists, the twin
-    /// `table` holds for it with `g`'s captures applied, as
-    /// `Direct.Step`'s `Entry`; otherwise `NoEntry`.
+    /// §2.6): if `g` is a closure whose lambda `index` lists, or a function
+    /// it lists, the twin `table` holds for it with `g`'s captures applied,
+    /// as `Direct.Step`'s `Entry`; otherwise `NoEntry`.
     DirectEntry,
 }
 

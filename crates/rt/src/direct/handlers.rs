@@ -65,32 +65,33 @@
 //! skip those clauses; it is transparent only for a convention whose row
 //! has the one ability, the inner handler's.
 //!
-//! **Closures' direct entries** (§2.6), off unless
-//! `STITCHWORT_DIRECT_ENTRY=1` ([`entries_enabled`]): a function value
-//! applied under the handler is looked up with [`PrimOp::DirectEntry`] in
-//! a constant table of lambda twins (captures, parameters, then the state);
-//! a closure of a listed lambda runs its twin, anything else the residual
-//! fold. Off, every such apply is the residual fold.
+//! **Direct entries** (§2.6), on unless `STITCHWORT_DIRECT_ENTRY=0`
+//! ([`entries_enabled`]): a function value applied under the handler is
+//! looked up with [`PrimOp::DirectEntry`] in a constant table of twins, of
+//! the lambdas the program makes closures of (captures, parameters, then
+//! the state) and of the functions it uses as values (parameters, then the
+//! state); a closure of a listed lambda, or a listed function, runs its
+//! twin, anything else the residual fold. Off, every such apply is the
+//! residual fold.
 //!
 //! A table lists only *wholly direct* twins ([`finish_tables`]): an entry
 //! whose twin still holds a residual fold would start a new handler on
-//! every call (§2.6). Past a few binds deep, a bind's continuation is a
-//! call of its lambda's twin instead of inlined ([`OUTLINE`]), so twins
-//! stay small enough for native code to compile well, and a long straight
-//! line of operations doesn't end in a fold at the depth limit. A call
+//! every call (§2.6). Once a twin would grow past a size, a lambda it
+//! would inline (a bind's continuation, or one applied) is a call of the
+//! lambda's own twin instead ([`BUDGET`]), so twins stay small enough for
+//! native code to compile well; past half the depth limit too, so a long
+//! straight line of operations doesn't end in a fold at the limit. A call
 //! passing constructors without fields gets a twin for them (§2.7, row
 //! constants first: `List.find[Ops][Total]`), where a `match` on one is
-//! taken at compile time.
+//! taken at compile time; so does a continuation called in place of being
+//! inlined, for the constants among its captures.
 //!
-//! **Why entries are still off by default:** with them, Day 18's hot path
-//! runs wholly direct (every lookup finds an entry), and the machine runs
-//! it faster, but native code runs it about 1.7 times slower than the
-//! effect runtime: the twins are large (1,500 slots, frames of 7.7 KB),
-//! and `level`'s own code takes 60% of the samples. See the performance
-//! log (SW-7250).
-//!
-//! **Not yet:** a second run of the optimiser over the twins (slot reuse,
-//! smaller frames); lambda twins with known captures.
+//! **Not yet:** twins for a function value whose callee is known at the
+//! call (`findAllFuel[instruction]`), which would call it without a
+//! lookup. A `match` on a step built by a `match` still builds each arm's
+//! `Done` and takes it apart: pushing what follows into the arms instead
+//! was tried, and gained nothing on Day 18 of 2020 or Day 3 of 2024 while
+//! the bodies grew by a third.
 //!
 //! **Its own depth.** Like the rest of [`super`], the pass bounds its
 //! recursion over the IR ([`MAX_DEPTH`]): past it, that computation is a
@@ -142,15 +143,14 @@ thread_local! {
     static ENTRIES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
-/// Whether closures get direct entries (§2.6): off unless
-/// `STITCHWORT_DIRECT_ENTRY=1`. With them native code runs Day 18 of 2020
-/// 2.7 times faster and Day 3 of 2024 a fifth faster
-/// (docs/reviews/SW-7250-native-spike.md); they stay off until the
-/// differential tests have run over the examples and AoC with them on.
+/// Whether function values get direct entries (§2.6): on unless
+/// `STITCHWORT_DIRECT_ENTRY=0`. Without them every function value applied
+/// under the handler is a residual fold, which is nearly all of a parser
+/// (see the performance log, SW-7250).
 pub fn entries_enabled() -> bool {
     ENTRIES
         .get()
-        .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_ENTRY").is_some_and(|v| v == "1"))
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_ENTRY").is_none_or(|v| v != "0"))
 }
 
 /// `f`, with direct entries on or off on this thread.
@@ -201,6 +201,17 @@ struct Cx<'a> {
     /// The lambdas the program makes closures of, with where one is made
     /// (for a twin's name and definition), in order.
     closures: Vec<(LambdaId, DefId, Rc<str>)>,
+    /// The functions the program uses as values (`findAll(instruction)`),
+    /// in order.
+    fun_values: Vec<GlobalId>,
+}
+
+/// What a direct entry is for: a closure of a lambda, or a function used
+/// as a value.
+#[derive(Clone, Copy)]
+enum Key {
+    Lambda(LambdaId),
+    Global(GlobalId),
 }
 
 /// The twins asked for so far: `(function, convention)` to the twin's id,
@@ -211,7 +222,7 @@ struct Twins {
     next: u32,
     /// The tables of direct entries asked for: each one's constant, and
     /// the lambdas it may list with their twins.
-    pending: Vec<(GlobalId, Vec<(LambdaId, GlobalId)>)>,
+    pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
     /// The table of direct entries for a convention and an arity: its
     /// constant and its index ([`entry`]); `None` if no lambda qualifies.
     tables: HashMap<(usize, u32), Option<Table>>,
@@ -227,26 +238,48 @@ enum Of {
     /// pass for some parameters (§2.7: a row-generic function's row
     /// constants, put in first).
     Fun(GlobalId, Consts),
-    Lambda(LambdaId),
+    /// A lambda, with the constructors without fields that some of its
+    /// captures hold (where it is a continuation called from a twin that
+    /// knew them).
+    Lambda(LambdaId, Consts),
 }
 
 /// Parameters known to hold a constructor without fields: the parameter,
 /// the type and the tag.
 type Consts = Rc<[(Slot, TypeId, u32)]>;
 
-/// How deeply `T` inlines a bind's continuation: past it, the continuation
-/// is a call of its lambda's twin ([`T::bind`]). It keeps twins small. A
-/// continuation inlined is copied into every branch that reaches it, and
-/// native code compiles a body of over 512 instructions or 128 registers
-/// several times slower (a register file on the heap, in parts:
-/// `stitchwort_native::n1`, "Large bodies"). Day 18 of 2020, in units of
-/// 10⁹ instructions for 180 copies of its input, closures' entries on: 256
-/// at 100 (twins of up to 4,000 instructions), 61 at 24, 53 at 16 and 12,
-/// 56 at 8, 92 at 0 (a call for every bind). 8 leaves room under the 512:
-/// the largest twin there has about 370. A limit on the twin's size would
-/// fit better than one on depth: Day 3 of 2024's `findAllFuel` is 757
-/// instructions at 8, being wide rather than deep.
-const OUTLINE: usize = 8;
+/// How large a body `T` lets a twin grow by inlining, in IR nodes
+/// ([`size`]): once a lambda (a bind's continuation, or one applied) would
+/// take it past this, the lambda's own twin is called instead ([`T::bind`],
+/// [`T::comp`]). Native code compiles a body of over 512 bytecode
+/// instructions or 128 registers several times slower (a register file on
+/// the heap, in parts: `stitchwort_native::n1`, "Large bodies"), and a twin
+/// that inlines without limit passes both: Day 18 of 2020's `level` reached
+/// 4,000 instructions. A rule on depth instead (a call past 8 binds deep)
+/// let Day 3 of 2024's `findAllFuel` reach 757 instructions, being wide
+/// rather than deep. A body's bytecode is about one and a half instructions
+/// per node: at 300, the largest body of Day 18 has 405 instructions and of
+/// Day 3 468 (`findAllFuel`, mostly its own code); at 450 both pass 512.
+/// See the performance log (SW-7250) for the figures.
+const BUDGET: usize = 300;
+
+/// Past this depth a bind's continuation is called whatever the size, so
+/// a long straight line of operations doesn't reach [`MAX_DEPTH`] and end
+/// in a residual fold.
+const OUTLINE_DEPTH: usize = MAX_DEPTH / 2;
+
+/// What `T` adds to a body besides what it inlines, in IR nodes: a `match`
+/// on a step it can't take at compile time ([`T::seq`]), and a lookup of a
+/// direct entry with its fallback ([`T::apply_direct`]).
+const SEQ_SIZE: usize = 8;
+const LOOKUP_SIZE: usize = 25;
+
+/// How many IR nodes `e` has: [`BUDGET`]'s measure of a body.
+fn size(e: &Expr) -> usize {
+    let mut n = 0;
+    super::walk_expr(e, |_| n += 1);
+    n
+}
 
 /// The most twins one table of direct entries holds; a lambda past it has
 /// no direct entry.
@@ -257,27 +290,38 @@ pub const ENTRY: u32 = 2;
 pub const NO_ENTRY: u32 = 3;
 
 /// [`PrimOp::DirectEntry`] on function value `g`: if it is a closure of a
-/// lambda that `index` lists (four hex digits per lambda, by its number:
-/// its twin's place in `table`, or `----`), `Entry` of that twin with the
-/// closure's captures applied; otherwise `NoEntry`. The twin takes the
-/// captures, then the lambda's parameters, then the state.
+/// lambda, or a function, that `index` lists, `Entry` of its twin with the
+/// closure's captures applied; otherwise `NoEntry`. A lambda's twin takes
+/// the captures, then the lambda's parameters, then the state; a
+/// function's, its parameters and then the state.
+///
+/// `index` is eight hex digits giving where its part for functions starts,
+/// then four hex digits per lambda by its number, then four per function
+/// by its number: the twin's place in `table`, or `----`.
 pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
     let found = || -> Option<Value> {
         let (Value::Fun(f), Value::Text(index), Value::Data(_, twins)) = (g, index, table) else {
             return None;
         };
-        let Fun::Closure { lambda, captures } = &**f else {
-            return None;
+        let index = index.ascii()?.as_bytes();
+        let functions = hex(index.get(..8)?)? as usize;
+        let (at, captures) = match &**f {
+            Fun::Closure { lambda, captures } => (8 + *lambda as usize * 4, &captures[..]),
+            Fun::Global(g) => (functions + *g as usize * 4, &[][..]),
+            _ => return None,
         };
-        let at = *lambda as usize * 4;
-        let place = hex(index.ascii()?.as_bytes().get(at..at + 4)?)?;
+        let part = match &**f {
+            Fun::Closure { .. } => &index[..functions],
+            _ => index,
+        };
+        let place = hex(part.get(at..at + 4)?)?;
         let twin = twins.get(place as usize)?.clone();
         Some(if captures.is_empty() {
             twin
         } else {
             Value::Fun(new_fun(Fun::Pap {
                 head: twin,
-                args: captures.clone(),
+                args: captures.into(),
             }))
         })
     };
@@ -317,6 +361,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         return;
     }
     let closures = closures(program);
+    let fun_values = fun_values(program);
     let (step, table) = add_types(program, comp);
     let mut conventions = Vec::new();
     for (ret, dispatch) in pairs {
@@ -338,6 +383,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         step,
         conventions: &conventions,
         closures,
+        fun_values,
     };
     let mut places = vec![Place::Entry];
     places.extend((0..program.globals.len()).map(Place::Global));
@@ -362,7 +408,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     while let Some((of, conv, id)) = twins.todo.pop() {
         let (twin, hard) = match of {
             Of::Fun(g, consts) => make_twin(&cx, &mut twins, g, &consts, conv),
-            Of::Lambda(l) => make_lambda_twin(&cx, &mut twins, l, conv),
+            Of::Lambda(l, consts) => make_lambda_twin(&cx, &mut twins, l, &consts, conv),
         };
         let at = (id.0 as usize) - n;
         if made.len() <= at {
@@ -444,7 +490,7 @@ fn finish_tables(
     n: usize,
     made: &[Option<Global>],
     partial: &[bool],
-    pending: Vec<(GlobalId, Vec<(LambdaId, GlobalId)>)>,
+    pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
 ) -> Vec<(GlobalId, Vec<Expr>, Rc<str>)> {
     let callees: Vec<Vec<usize>> = (made.iter())
         .map(|twin| {
@@ -480,19 +526,25 @@ fn finish_tables(
     pending
         .into_iter()
         .map(|(id, entries)| {
-            let mut index = String::new();
+            // The lambdas' part, then the functions' ([`entry`]).
+            let mut parts = [String::new(), String::new()];
             let mut fields = Vec::new();
-            for (l, twin) in entries {
+            for (key, twin) in entries {
                 if !direct[twin.0 as usize - n] {
                     continue;
                 }
-                let at = l.0 as usize * 4;
-                if index.len() < at {
-                    index.push_str(&"-".repeat(at - index.len()));
+                let (part, at) = match key {
+                    Key::Lambda(l) => (&mut parts[0], l.0 as usize * 4),
+                    Key::Global(g) => (&mut parts[1], g.0 as usize * 4),
+                };
+                if part.len() < at {
+                    part.push_str(&"-".repeat(at - part.len()));
                 }
-                index.push_str(&format!("{:04x}", fields.len()));
+                part.push_str(&format!("{:04x}", fields.len()));
                 fields.push(Expr::Global(twin));
             }
+            let [lambdas, globals] = parts;
+            let index = format!("{:08x}{lambdas}{globals}", 8 + lambdas.len());
             (id, fields, Rc::from(index))
         })
         .collect()
@@ -779,6 +831,42 @@ fn closures(program: &Program) -> Vec<(LambdaId, DefId, Rc<str>)> {
     out
 }
 
+/// Whether `e` only builds values (constructors, literals, closures,
+/// binds), calling nothing.
+fn only_built(e: &Expr) -> bool {
+    let mut cheap = true;
+    super::walk_expr(e, |e| {
+        cheap &= matches!(
+            e,
+            Expr::Ctor(..)
+                | Expr::Lit(_)
+                | Expr::Global(_)
+                | Expr::Closure(..)
+                | Expr::DoneK
+                | Expr::Prim(PrimOp::Effect(EffectOp::Bind), _)
+        );
+    });
+    cheap
+}
+
+/// The functions `program` uses as values rather than calls, in order.
+fn fun_values(program: &Program) -> Vec<GlobalId> {
+    let mut found: Vec<GlobalId> = Vec::new();
+    super::walk_all(program, |e| {
+        if let Expr::Global(g) = e
+            && matches!(
+                program.globals[g.0 as usize].kind,
+                GlobalKind::Function { .. }
+            )
+        {
+            found.push(*g);
+        }
+    });
+    found.sort_by_key(|g| g.0);
+    found.dedup();
+    found
+}
+
 /// Whether every result of a lambda's body is positively a value, not a
 /// computation (SW-7256 §1): such a lambda gets no direct entry. A call, an
 /// apply or a variable may be either, so it counts as a computation.
@@ -962,6 +1050,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         known: HashMap::default(),
         hard: Default::default(),
         consts: HashMap::default(),
+        size: size(&body.expr),
     };
     let mut stack: Vec<&mut Expr> = vec![&mut expr];
     while let Some(e) = stack.pop() {
@@ -1051,15 +1140,9 @@ fn make_twin(
         consts: (consts.iter())
             .map(|(x, ty, tag)| (*x, (*ty, *tag)))
             .collect(),
+        size: size(&body.expr),
     };
-    let known: String = (consts.iter())
-        .map(
-            |(_, ty, tag)| match cx.program.types[ty.0 as usize].ctors.get(*tag as usize) {
-                Some(ctor) => format!("[{}]", ctor.name),
-                None => format!("[{tag}]"),
-            },
-        )
-        .collect();
+    let known = const_names(cx, consts);
     // The state is the last parameter, so the body's other slots move up.
     let expr = match rename(&body.expr, &|x| Some(if x < p { x } else { x + 1 }), &[], 0) {
         Some(e) => t.comp(&e, p, 0),
@@ -1083,10 +1166,29 @@ fn make_twin(
     (global, t.hard.get() > 0)
 }
 
+/// `[Ctor]` for each constructor in `consts`, for a twin's name.
+fn const_names(cx: &Cx, consts: &[(Slot, TypeId, u32)]) -> String {
+    (consts.iter())
+        .map(
+            |(_, ty, tag)| match cx.program.types[ty.0 as usize].ctors.get(*tag as usize) {
+                Some(ctor) => format!("[{}]", ctor.name),
+                None => format!("[{tag}]"),
+            },
+        )
+        .collect()
+}
+
 /// Lambda `l`'s twin for convention `conv`, its direct entry: its captures,
 /// then its parameters, then the state; its body `T` of the lambda's. With
-/// it, whether the body has a residual fold of its own.
-fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> (Global, bool) {
+/// it, whether the body has a residual fold of its own. Its calls pass
+/// constructors `consts` for those captures.
+fn make_lambda_twin(
+    cx: &Cx,
+    twins: &mut Twins,
+    l: LambdaId,
+    consts: &[(Slot, TypeId, u32)],
+    conv: usize,
+) -> (Global, bool) {
     let lambda = &cx.program.lambdas[l.0 as usize];
     let (caps, p) = (lambda.captures, lambda.params);
     let state = caps + p;
@@ -1097,7 +1199,10 @@ fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> (Gl
         next: state + 1 + lambda.body.frame,
         known: HashMap::default(),
         hard: Default::default(),
-        consts: HashMap::default(),
+        consts: (consts.iter())
+            .map(|(x, ty, tag)| (*x, (*ty, *tag)))
+            .collect(),
+        size: size(&lambda.body.expr),
     };
     let captured: Vec<Slot> = (0..caps).collect();
     let moved = |x: Slot| Some(if x < p { caps + x } else { state + 1 + x });
@@ -1118,7 +1223,7 @@ fn make_lambda_twin(cx: &Cx, twins: &mut Twins, l: LambdaId, conv: usize) -> (Gl
             cx.program.globals[0].name.clone(),
         ));
     let global = Global {
-        name: format!("{name}.λ{}{MARK}", l.0).into(),
+        name: format!("{name}.λ{}{}{MARK}", l.0, const_names(cx, consts)).into(),
         def,
         kind: GlobalKind::Function {
             params: state + 1,
@@ -1148,6 +1253,9 @@ struct T<'a, 'b> {
     /// Slots known to hold a constructor without fields: its type and tag.
     /// A `match` on one is taken at compile time.
     consts: HashMap<Slot, (TypeId, u32)>,
+    /// The body's size so far, in IR nodes: what it started from and
+    /// everything inlined into it ([`BUDGET`]).
+    size: usize,
 }
 
 impl T<'_, '_> {
@@ -1339,6 +1447,7 @@ impl T<'_, '_> {
                 }
             },
             other => {
+                self.size += SEQ_SIZE;
                 let r = self.fresh();
                 let raised = match raised {
                     None => Arm {
@@ -1457,6 +1566,19 @@ impl T<'_, '_> {
                 let known = self.known[x].clone();
                 self.comp(&known, s, depth)
             }
+            // A constant computation the optimiser lifted out
+            // (`bumpBy.%match1 = Done(UnitValue)`): its body reads no slot,
+            // and the IR is pure, so it is read in place, if building it
+            // computes nothing a constant would have saved.
+            Expr::Global(g)
+                if let GlobalKind::Constant { body } =
+                    &self.cx.program.globals[g.0 as usize].kind
+                    && body.frame == 0
+                    && only_built(&body.expr) =>
+            {
+                self.size += size(&body.expr);
+                self.comp(&body.expr, s, depth)
+            }
             Expr::Match(x, MatchKind::Data(t), arms)
                 if let Expr::Local(y) = &**x
                     && let Some((ty, tag)) = self.consts.get(y).copied()
@@ -1497,6 +1619,15 @@ impl T<'_, '_> {
                 Box::new(self.comp(b, s, depth)),
             ),
             Expr::Apply(f, args) => match self.closure(f) {
+                Some(Expr::Closure(l, caps))
+                    if !self.fits(&l)
+                        && self.cx.program.lambdas[l.0 as usize].params as usize == args.len()
+                        && let Some(twin) = self.outlined(&l, &caps) =>
+                {
+                    let mut args: Vec<Expr> = caps.iter().chain(args).cloned().collect();
+                    args.push(Expr::Local(s));
+                    Expr::Call(twin, args)
+                }
                 Some(Expr::Closure(l, caps)) => match self.inline(l, &caps, args) {
                     Some((lets, body)) => {
                         let body = self.comp(&body, s, depth);
@@ -1523,6 +1654,7 @@ impl T<'_, '_> {
         if lambda.dispatch || lambda.params as usize != args.len() {
             return None;
         }
+        self.size += size(&lambda.body.expr);
         let base = self.frame(lambda.body.frame);
         let slots: Vec<Slot> = caps.iter().map(|_| self.fresh()).collect();
         // `rename` is a walk of its own, bounded by its own depth, so it
@@ -1551,15 +1683,12 @@ impl T<'_, '_> {
         match known.as_ref().unwrap_or(k) {
             Expr::Closure(l, caps) if program.lambdas[l.0 as usize].params == 1 => {
                 let lambda = &program.lambdas[l.0 as usize];
-                // Past a few binds deep, the continuation is called, as
-                // its own twin translated from depth 0, instead of inlined
-                // ([`OUTLINE`]). Besides keeping twins small, a long
-                // straight line of operations (a parser's) would otherwise
-                // reach the depth limit and end in a residual fold, which
-                // makes the whole twin partial.
-                if !lambda.dispatch
-                    && depth > OUTLINE
-                    && let Some(twin) = self.twin_of(Of::Lambda(*l))
+                // Once inlining it would make this body too large, or deep
+                // in a straight line of operations, the continuation is
+                // called, as its own twin translated from depth 0
+                // ([`BUDGET`], [`OUTLINE_DEPTH`]).
+                if (!self.fits(l) || depth > OUTLINE_DEPTH)
+                    && let Some(twin) = self.outlined(l, caps)
                 {
                     let x = self.fresh();
                     let mut args = caps.clone();
@@ -1568,6 +1697,7 @@ impl T<'_, '_> {
                     return self.seq(head, x, s1, Expr::Call(twin, args), None);
                 }
                 if !lambda.dispatch {
+                    self.size += size(&lambda.body.expr);
                     let base = self.frame(lambda.body.frame);
                     let slots: Vec<Slot> = caps.iter().map(|_| self.fresh()).collect();
                     if let Some(body) = rename(&lambda.body.expr, &|x| Some(base + x), &slots, 0) {
@@ -1636,6 +1766,7 @@ impl T<'_, '_> {
                 vec![op.clone(), Expr::Local(s)],
             )),
             Kind::Tail => {
+                self.size += size(e);
                 let base = self.frame(d.frame.max(4));
                 let body = rename(e, &|x| Some(base + x), &[], 0)?;
                 // A walk of its own, like `rename`'s.
@@ -1699,6 +1830,7 @@ impl T<'_, '_> {
             }
         }
         // The inner lambdas' frames and captures, moved into this one.
+        self.size += size(&r.body.expr) + size(&d.body.expr);
         let rbase = self.frame(r.body.frame);
         let rslots: Vec<Slot> = rcaps.iter().map(|_| self.fresh()).collect();
         let ret_body = rename(&r.body.expr, &|x| Some(rbase + x), &rslots, 0)?;
@@ -1785,6 +1917,24 @@ impl T<'_, '_> {
         })
     }
 
+    /// Whether inlining lambda `l` keeps this body within [`BUDGET`].
+    fn fits(&self, l: &LambdaId) -> bool {
+        self.size + size(&self.cx.program.lambdas[l.0 as usize].body.expr) <= BUDGET
+    }
+
+    /// The twin to call in place of inlining lambda `l` with captures
+    /// `caps`: one for the constructors without fields among them.
+    fn outlined(&mut self, l: &LambdaId, caps: &[Expr]) -> Option<GlobalId> {
+        if self.cx.program.lambdas[l.0 as usize].dispatch {
+            return None;
+        }
+        let consts: Vec<(Slot, TypeId, u32)> = (caps.iter().enumerate())
+            .filter_map(|(i, a)| Some((i as Slot, self.constant(a)?)))
+            .map(|(i, (t, tag))| (i, t, tag))
+            .collect();
+        self.twin_of(Of::Lambda(*l, consts.into()))
+    }
+
     /// The twin of function `g` for this convention, asked for if new.
     fn twin(&mut self, g: GlobalId) -> Option<GlobalId> {
         self.twin_called(g, &[])
@@ -1855,12 +2005,27 @@ impl T<'_, '_> {
             })
             .take(MAX_TABLE)
             .collect();
+        let functions: Vec<GlobalId> = (self.cx.fun_values.iter().copied())
+            .filter(|g| match &program.globals[g.0 as usize].kind {
+                GlobalKind::Function { params, body } => {
+                    *params == arity && !gives_a_value(&body.expr, self.cx.comp)
+                }
+                _ => false,
+            })
+            .take(MAX_TABLE - lambdas.len())
+            .collect();
         let mut entries = Vec::new();
         for l in lambdas {
-            let Some(twin) = self.twin_of(Of::Lambda(l)) else {
+            let Some(twin) = self.twin_of(Of::Lambda(l, Rc::from([]))) else {
                 break;
             };
-            entries.push((l, twin));
+            entries.push((Key::Lambda(l), twin));
+        }
+        for g in functions {
+            let Some(twin) = self.twin_of(Of::Fun(g, Rc::from([]))) else {
+                break;
+            };
+            entries.push((Key::Global(g), twin));
         }
         // The constant and the index are made once every twin is, listing
         // only those that are wholly direct ([`finish_tables`]); until
@@ -1889,6 +2054,7 @@ impl T<'_, '_> {
         let Some((table, index)) = table else {
             return self.residual(&apply(g.clone(), args.to_vec()), s);
         };
+        self.size += LOOKUP_SIZE;
         let f = self.fresh();
         let slots: Vec<Slot> = args.iter().map(|_| self.fresh()).collect();
         let (entry, twin) = (self.fresh(), self.fresh());
