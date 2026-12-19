@@ -62289,7 +62289,7 @@
     {
       "id": 7083,
       "title": "[Sonnet] JS backend: Gen::inline_let substitutes once per let (Term::instantiate), quadratic on long single-use let chains (backend CPU 0.76/1.79/4.5 s at 1k/2k/3k lets; SW-1945). Substitute a whole chain in one pass and replace single_use with one use-count pass per body; after SW-2021, since check is the larger cost today",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62297,9 +62297,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 06:47, Sonnet, est. 30 min.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
