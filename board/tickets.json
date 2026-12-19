@@ -65728,7 +65728,7 @@
     {
       "id": 7277,
       "title": "[Sonnet] Other per-meta fields set after creation may outlive an undo (SW-7137 finding): Meta::subject wasn't on the undo trail and kept a type naming dropped metas; check Meta::ty via set_meta_type and any other field written on an older meta, and put them on the trail or log them the same way",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
