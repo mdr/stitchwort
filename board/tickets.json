@@ -63187,7 +63187,7 @@
     {
       "id": 7134,
       "title": "[Sonnet] let n := 3 (literal with a metavariable type until defaulted) stops SW-7126's effects-memo reuse for the rest of a block; decide inertness after defaulting or treat numeric-literal metas as inert data, keeping answers identical (shadow memo)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
