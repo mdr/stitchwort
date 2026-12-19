@@ -425,14 +425,16 @@ def guessed (z: Nat) (h: ∀ (x: Nat) (y: Nat) => y = y → x < 5): Nat := small
 }
 
 /// `auto` reads at most 64 test facts in a context, the latest first, so
-/// an older one past that many isn't seen (§9; auto.rs, `MAX_READS`).
-/// `h` takes three reads: itself, then its parts `b = True` and
-/// `xs.contains x = True`.
+/// an older one past that many isn't seen (§9; auto.rs, `MAX_READS`). Only
+/// a fact whose reading gives a part counts, so each later fact is
+/// `(c && c) = True`, which reads as a conjunction; a leaf `c = True` would
+/// cost nothing. `h` takes two reads: itself, then its part
+/// `xs.contains x = True` (the other part, `b = True`, is a leaf).
 #[test]
 fn auto_reads_at_most_64_test_facts() {
     let source = |later: usize| {
         let leaves: String = (0..later)
-            .map(|i| format!(" (c{i}: Bool) (f{i}: c{i} = True)"))
+            .map(|i| format!(" (c{i}: Bool) (f{i}: (c{i} && c{i}) = True)"))
             .collect();
         format!(
             "import Std (Bool, List, Nat)
@@ -443,8 +445,8 @@ def found (x: Nat) (xs: List Nat) (b: Bool) (h: (b && xs.contains x) = True){lea
 "
         )
     };
-    assert_eq!(errors(&source(61)), Vec::<String>::new());
-    let errors = errors(&source(62));
+    assert_eq!(errors(&source(62)), Vec::<String>::new());
+    let errors = errors(&source(63));
     assert!(
         errors.iter().any(|e| e.starts_with("E-AUTO-STUCK")),
         "{errors:#?}"
