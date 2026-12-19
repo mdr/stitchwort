@@ -181,6 +181,57 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7337: the kernel's re-reads of a context share one environment; deriving on 400 constructors (`List Node`) kernel 3.84 s to 3.24 s, instructions −6.7%, same steps and terms; the `List Nat` variant unchanged
+
+- **Problem** (SW-7335's stage 1, `docs/reviews/SW-7335-induct-kernel-remainder.md`).
+  `Rebuild::read_back` (`crates/core/src/check.rs`), which reads a value
+  back and evaluates it again when a context is refined, called `eval(g,
+  rho, term)`, and `eval` copies the whole slice into a new environment.
+  Under a derived `induct`'s 400-armed `case`, each branch re-reads the 400
+  function-typed cases, and each re-read copied the 405-value context for
+  the one closure it made: n² copies of n values, built and later freed.
+- **Change.** `Rebuild` builds its environment at the first read-back and
+  passes it to `eval_shared`, as `Ctx::eval` does; the closures it makes
+  share it. No rule changes. A test
+  (`rebuild::reread_function_types_share_one_environment`) checks that two
+  function types substituted into, or re-read, hold the same environment;
+  it fails with a copy per read-back.
+- **Prediction.** Kernel time on SW-7299's 400 × 3 `List Node` probe
+  2.78 s to about 2.4 s (−0.3 to −0.4 s); stop under 0.15 s.
+- **Measured** (`check --no-cache --timings=all` under `/usr/bin/time -l`,
+  `STITCHWORT_JOBS=2`, three interleaved pairs a probe, load 5 to 6; both
+  binaries compiled in the lane's worktree, the "before" with the one call
+  put back; the kernel time on this machine today is 3.8 s before, not the
+  review's quiet 2.78 s):
+
+  | probe | kernel ms before | after | user CPU s before | after | instructions before | after |
+  |---|---|---|---|---|---|---|
+  | `List Node` | 3,798, 3,943, 3,781 | 3,223, 3,313, 3,189 | 8.37, 8.41, 8.36 | 7.81, 7.88, 7.72 | 87.78, 87.78, 87.72 G | 81.95, 81.92, 81.85 G |
+  | `List Nat` | 1,701, 1,777, 1,716 | 1,729, 1,711, 1,684 | 6.93, 7.04, 6.95 | 7.03, 6.98, 6.83 | 72.27, 72.31, 72.27 G | 72.32, 72.30, 72.23 G |
+
+  `List Node`: kernel **−0.60 s** on the means (3.84 to 3.24 s), user CPU
+  −0.58 s, instructions retired −6.7%: more than predicted. `List Nat`
+  (no `induct`, so few such re-reads): unchanged within the spread. Peak
+  memory unchanged on both (470 MB and 495 MB). Steps (73,895,422;
+  60,813,522), nodes (1,869,302; 1,574,854), read-back sizes and frames are
+  identical on every row of `--timings=all` for both probes, and the
+  output is identical.
+- **A trap on the way: a "before" restored from the compiler cache.** The
+  first "before" was the base commit built in the worktree before the
+  edit, which kache restored in 32 s from another checkout's compile; the
+  "after" was compiled locally (2 min 20 s). Those two binaries differed by
+  840 kB, and against that "before" `List Nat` looked 0.12 to 0.17 s
+  *slower* in kernel time (1,552 to 1,577 ms against 1,678 to 1,742, four
+  pairs) while retiring no more instructions and with identical
+  environment counters (`STITCHWORT_ENV_METRICS=1`), and `List Node`'s gain
+  looked like 0.40 s. With the "before" compiled the same way (the
+  binaries then 20 kB apart) the difference went away. So a restored
+  binary and a locally compiled one aren't like for like: for a timing
+  comparison, compile both sides locally in the same checkout, or compare
+  instructions.
+- **Next.** SW-7335's stage 2 (`Unchanged` accepting a function type whose
+  environment is clean) removes the n² re-reads themselves.
+
 ### SW-7331: the match compiler resolves each arm's constructor once per split; a 200-arm match 121,003 lookups to 1,603, deriving on 400 constructors 9.24 s to 8.11 s CPU, same terms and steps
 
 - **Problem.** Stage 3a of the SW-7323 profile
