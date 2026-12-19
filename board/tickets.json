@@ -1,5 +1,5 @@
 {
-  "next": 7363,
+  "next": 7364,
   "tickets": [
     {
       "id": 47,
@@ -66925,7 +66925,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.\n\n19 Dec 20:43: Fable paper: design section for the fix (always vs on refusal; early admission; capture paths), before the Opus build.\n\n19 Dec, Fable design docs/proposals/catch-all-facts-in-helpers.md: on refusal only (always would break rewrite etc. on calls with proof args); retry in the attempt loop, so programs that check today keep terms/hashes; ≠ params trailing, NumCase wrapper, J transport at call; Resolved.facts; marks are number sets only (confirmed); more failing shapes (local defs, nested helpers, char/text). Next: Opus build 60 min (stop 90) + Opus review. Also SW-7352. Model result: Fable, worked, ~6 min.",
+      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.\n\n19 Dec 20:43: Fable paper: design section for the fix (always vs on refusal; early admission; capture paths), before the Opus build.\n\n19 Dec, Fable design docs/proposals/catch-all-facts-in-helpers.md: on refusal only (always would break rewrite etc. on calls with proof args); retry in the attempt loop, so programs that check today keep terms/hashes; ≠ params trailing, NumCase wrapper, J transport at call; Resolved.facts; marks are number sets only (confirmed); more failing shapes (local defs, nested helpers, char/text). Next: Opus build 60 min (stop 90) + Opus review. Also SW-7352. Model result: Fable, worked, ~6 min.\n\n19 Dec: fold SW-7352's fix into this build (docs/reviews/SW-7352-lifted-proof-marks.md §4-5): proof drafts not fact candidates; refused lifted proofs under a mark stay in place; +15-20 min, its tests.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": [
@@ -67066,7 +67066,7 @@
     {
       "id": 7352,
       "title": "[Fable, paper] inline_proof checks uses_marks on the proof only: a lifted proof whose statement needs a catch-all's marks is a separate gap from SW-7343: probe and diagnose (SW-7343 design finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67074,10 +67074,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:52, Fable paper (last start before 21:00).",
+      "body": "Started 19 Dec 20:52, Fable paper (last start before 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7352-lifted-proof-marks.md: separate gap, 6 failing probes: lifted proofs whose statement needs the mark (ill-typed without it) or whose proof holds only by computation under it. Fix: a lifted proof the kernel refuses while a captured variable is marked stays in place (proofs_in_place, next attempt); fold into SW-7343's Opus build (+15-20 min). Findings SW-7363. Model result: Fable, worked, ~4 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "967918ccef"
+      ]
     },
     {
       "id": 7353,
@@ -67234,6 +67236,22 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7363,
+      "title": "[Sonnet] Kernel debug output reports refusals in programs that check: under a catch-all, | _ => apart n prints 'kernel refused (not yet declared): E-TYPE-MISMATCH' then checks (a trial declaration refused and recovered: wasted kernel work); find which; also declare_helper says 'this match can't be given a type' for a lifted proof's statement (should name the proof); STITCHWORT_KERNEL_DEBUG should print a refused type (SW-7352 findings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
