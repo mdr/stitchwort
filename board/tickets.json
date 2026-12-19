@@ -61372,7 +61372,7 @@
     {
       "id": 7031,
       "title": "[Sonnet] Lifted %match helpers take a let-bound variable (e.g. side) as a parameter, then rebind it from the captured value and never use the parameter: an unused argument, and arms depend on the source instead of the let (SW-7025 finding; matters for the lifted-if proposal)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -61380,9 +61380,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 19 Dec 07:02, Sonnet, est. 35 min (reproduce on main first).",
       "created": "2026-12-15",
-      "updated": "2026-12-15",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
