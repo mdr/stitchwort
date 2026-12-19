@@ -65724,10 +65724,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:33, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 02:33, Sonnet, est. 35 min.\n\nMerged 19 Dec: STITCHWORT_NATIVE_PC_MAP=FILE (run --native, skips the code cache) writes bodies' real addresses + pc map; task perf:native-annotate -- REPORT MAP (dev/native_annotate.py) gives self samples by body and instruction; measuring guide recipe rewritten. Test relocatable::the_pc_map_file_places_each_body_where_it_was_loaded. Collatz probe: 99.6% in the twin, 28% at the non-tail call. Model result: Sonnet, worked, ~25 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "5d02016c0d"
+      ]
     },
     {
       "id": 7277,
