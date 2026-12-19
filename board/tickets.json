@@ -66067,7 +66067,7 @@
     {
       "id": 7295,
       "title": "[Sonnet] Check global names are unique in Program::validate (debug builds), so a name clash fails at lowering instead of only in native code (SW-7294 finding: twin names clashed silently); also check lambda twins {owner}.λ{l} can't clash with opt.rs's lifted lambdas of the same name (opt.rs ~2441)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66075,10 +66075,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:38, Sonnet, est. 25 min.",
+      "body": "Started 19 Dec 05:38, Sonnet, est. 25 min.\n\nMerged 19 Dec: Program::validate refuses two globals of one name (always on; cost estimated, not measured); closure twins renamed {owner}.λ{l}[closure]… (clash with lifted lambdas possible in principle, not reproduced). Wider check: whole native it, rt light it + lib, cli run::/build::/copy_model (rc 0). Model result: Sonnet, worked, ~7 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "d9121ed63c"
+      ]
     },
     {
       "id": 7296,
