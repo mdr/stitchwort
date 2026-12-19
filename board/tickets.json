@@ -1,5 +1,5 @@
 {
-  "next": 7304,
+  "next": 7305,
   "tickets": [
     {
       "id": 47,
@@ -59126,7 +59126,7 @@
     {
       "id": 6905,
       "title": "[Fable review + Matt] SW-6874's held commit 588104323 (branch lane/SW-6874): walk_tree in crates/core/src/value.rs reduces a NumCase on k + x (NatAdd) to its default arm when k is above every arm's number. walk_tree is used by unfolding (value.rs ~7292), not only the lint trial, so this is a new reduction rule in the kernel's evaluator: needs docs/core.md, a Fable soundness review and Matt's go (overnight plan excludes kernel changes). Sound on its face (k + x ≥ k).",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -59134,9 +59134,9 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "D4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -62902,7 +62902,7 @@
     {
       "id": 7117,
       "title": "[Opus] Persistent environment stage 2: chunked representation (32-value shared blocks + tail) behind Env; Fable review. NEEDS MATT before starting: the recommended node uses ~20 lines of unsafe code in the trusted evaluator (16-byte fat pointer to keep Value at 56 bytes); a safe fallback costs two allocations per extension. Trust is Matt's call; raise when he has time for decisions. Est. depth 400 29.7 → ~19 s (estimated)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62910,9 +62910,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].",
+      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].\n\nD4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -66233,6 +66233,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7304,
+      "title": "[Fable] Native stale-register audit (SW-7301 class): maybe_full joins paths (held if any path holds), so any native instruction that leaves words in a register it counts as empty can make a later release drop a value too often. Check every instruction's native lowering against that rule; list cases with reproducers or a clean bill",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:audit",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "D4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
