@@ -63215,7 +63215,7 @@
     {
       "id": 7136,
       "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 7813, from accept/not-equal-bool-in-statement.sw): E-INTERNAL panic at crates/core/src/value.rs:6208 'variable at level 2 read back with 2 in scope: the caller is quoting outside the context the value was made in'. Mutation: line 9 (xs: List Nat) → (xs: True Nat); line 13 drops the ': List Nat' on a lambda binder. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=7813. Reproduce, minimise, fix in the elaborator (an error, not a panic), example",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -63223,10 +63223,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 19 Dec 00:37, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 00:37, Sonnet, est. 35 min.\n\nMerged 19 Dec. Minimised: let f := (xs) (h: ((xs != []): Bool) = True) => 1; cause: annotation_metas_may_ignore read back a meta made under the ascription's own binder in the outer context; fix skips metas whose arity differs from the context's plain variables. Reject example ascribed-not-equal-unannotated-binder (E-INSTANCE-UNKNOWN-TYPE), accept example not-equal-bool-unannotated-binder (the original panicking shape). Panic shown on probes, not on the committed files. Model result: Sonnet, worked, ~45 min (est. 35).",
       "created": "2026-12-17",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "0c16f35e98"
+      ]
     },
     {
       "id": 7137,
@@ -65406,7 +65408,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.\n\nMerged 19 Dec. Probe 9.02 → 6.94 G native (−23%, pred −4-5%: SW-7257's bind laws join the binds once the copy sticks); expressions −0.03%, scan −0.85%, bridge +0.04%. Specialiser uses Cx::recursive, follows closures into lambdas (LAMBDA_DEPTH 4), Redirect copies a lambda without known captures. New test lower::a_closure_passed_on_inside_a_continuation_is_copied_for (not shown failing on old code; old IR shows the generic call it rejects). Heavy agreement pair asked of Overmind on the merge. Code growth across std/aoc not measured → SW-7272 covers code size. Model result: Sonnet, worked, ~12 min (est. 45).",
+      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.\n\nMerged 19 Dec. Probe 9.02 → 6.94 G native (−23%, pred −4-5%: SW-7257's bind laws join the binds once the copy sticks); expressions −0.03%, scan −0.85%, bridge +0.04%. Specialiser uses Cx::recursive, follows closures into lambdas (LAMBDA_DEPTH 4), Redirect copies a lambda without known captures. New test lower::a_closure_passed_on_inside_a_continuation_is_copied_for (not shown failing on old code; old IR shows the generic call it rejects). Heavy agreement pair asked of Overmind on the merge. Code growth across std/aoc not measured → SW-7272 covers code size. Model result: Sonnet, worked, ~12 min (est. 45).\n\nOvermind 19 Dec: heavy agreement on 969cc68e23 both PASS (every_example_lowers 1125.6 s, examples_agree 1116.7 s).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": [
