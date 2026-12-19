@@ -62297,7 +62297,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 06:47, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 06:47, Sonnet, est. 30 min.\n\nDone: Gen::let_chain, one pass; 4k lets 5.55 s -> 26 ms gen, JS byte-identical (61 extract snapshots). Test extract::a_long_run_of_lets_is_substituted_in_linear_work. Model result: Sonnet, worked, 45 min (est. 30)",
       "created": "2026-12-16",
       "updated": "2026-12-19",
       "commits": []
