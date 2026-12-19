@@ -99,6 +99,50 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7282: profile of a numeral `let` every ten lines: the time is the `let` zonk's in-context evaluation, which runs to its 100,000-step cap at each `let` (no fix yet; stopped by the stop rule)
+
+- **Probe.** SW-7134's: a chain `let xI := x(I-1) ++ "a"` with `let nI := 3`
+  every ten lines (generated at run time), release `check --no-cache
+  --timings=all`, `STITCHWORT_JOBS=2`, `Probe.f`, one run each (steps are
+  exact, the times are on a loaded machine):
+
+  | lines | numerals | elab ms | steps | steps per numeral | steps per line |
+  |---|---|---|---|---|---|
+  | 500 | 50 | 2,689 | 36.7 M | 735 K | 73 K |
+  | 1,000 | 100 | 6,817 | 86.8 M | 868 K | 87 K |
+  | 2,000 | 200 | 15,594 | 186.9 M | 934 K | 93 K |
+
+  So it is not the queue of waiting numerals: the steps per line rise
+  slowly and level off near 100 K, the work limit of `cheaply`
+  (`cheap_limits`, 100,000), not with the number of numerals waiting.
+- **Profile.** `sample` of the 2,000-line run (8 s, the busy thread: 2.7 K
+  samples): 97% under `zonk_let`'s `cheaply` closure that evaluates "the
+  value as computed where the enclosing `let`s are their values" (SW-5953,
+  `unify/zonk.rs`, `in_context`): 48% in `eval` and its callees (`run_on`,
+  `unfold`, `def_call_args`, drops), the rest the closure's own loops.
+- **Why.** `zonk_changed` descends only into nodes with a changed
+  metavariable below them (`Changing`). With one numeral at the top, only the
+  first `let` is on that path, and the zonk is cheap (86 ms at 3,000 lines).
+  With a numeral every ten lines, every `let` above the last numeral is on
+  it, and each one whose value reads the previous `let` (the chain does)
+  evaluates all of the `let`s it transitively reads: a chain of up to `i`
+  evaluations, about 90 steps each, so past about 1,000 `let`s each `let`
+  uses the whole 100,000 and gives up (`unwrap_or_default`: no in-context
+  forms). Work per `let` is bounded, so the total is linear in lines with a
+  constant of 90 K steps a line (a plain chain: 0.1 M steps in all at 1,000
+  lines).
+- **Tried.** Indexing `lets` by slot and the `needed`/`seen` sets by array
+  (the closure's own loops, which were quadratic per `let`): elab ms 2,679,
+  6,384 and 14,203, steps unchanged. Not kept: 8% is inside the noise, and
+  the remaining cost is the evaluation.
+- **Not done, why.** Removing the evaluation needs either a cache of each
+  slot's evaluated value across the `let`s of one zonk with its cost, so a
+  `let` whose chain would exceed the cap still gives up exactly as now
+  (otherwise the cap's exhaustion, which now yields no folds, would yield
+  some and change terms and hashes), or a rule that skips the in-context
+  forms when nothing in the body could use them. Neither is a contained
+  change; filed as a finding.
+
 ### SW-7134: the effects memo's reuse continues across a `let` whose type is still an unsolved metavariable (`let n := 3`); pre-pass steps from quadratic to linear, elaboration time unchanged (the time is elsewhere)
 
 - **Problem.** SW-7126's reuse stopped at any binding that isn't inert by
