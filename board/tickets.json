@@ -65814,7 +65814,7 @@
     {
       "id": 7282,
       "title": "[Sonnet] Numeral lets make a block quadratic (SW-7134 finding): a let nI := 3 every ten lines costs 86.8 M eval steps at 1,000 lines (6.4 s) and 287 M at 3,000 (28 s), vs 0.1 M for a plain chain; not the effects pre-pass (linear since SW-7134). Suspects: the queue of waiting numerals (defaulting) or the let zonk. Profile with sample first (generator kept at scratchpad/gen-every.sh: gen.sh DIR every N), fix the top item, results identical",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65822,7 +65822,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:18, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 02:18, Sonnet, est. 40 min.\n\nProfiled (see docs/performance/log.md): zonk_let's in-context evaluation (SW-5953) runs to cheap_limits' 100K-step cap at every let on the changing path; 90K steps/line, linear but huge. Slot-index of lets: 8%, not kept. Needs a cross-let value cache with cost, or a skip rule: not contained; stopped.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
