@@ -2905,13 +2905,16 @@ impl Elaborator {
                 // Both directions from one decision `%d` of `C %a… = C %b…`.
                 let both_ways = |b: &dyn Fn(usize) -> String| {
                     let laws = record(vec![
-                        ("forward", apps(var("Std.Decidable.sound"), vec![var("%d")])),
+                        (
+                            "forward",
+                            apps(var("Std.Decidable.sound"), vec![var(DECISION)]),
+                        ),
                         (
                             "backward",
-                            apps(var("Std.Decidable.complete"), vec![var("%d")]),
+                            apps(var("Std.Decidable.complete"), vec![var(DECISION)]),
                         ),
                     ]);
-                    let_in(span, "%d", None, whole(b), laws)
+                    let_in(span, DECISION, None, whole(b), laws)
                 };
                 if ctors.len() == 1 {
                     let both = |extra| with(pattern(&b), extra);
@@ -3354,6 +3357,11 @@ pub(crate) fn fields_equal(
     }
     proof
 }
+
+/// The `let` in a derived `%sameIff` that holds one constructor's decision
+/// of `C %a… = C %b…`. Zonking knows it by this name (`unify::zonk_let`):
+/// no other generated `let` may use it.
+pub(crate) const DECISION: &str = "%d";
 
 /// `let x : ty := value` then `body`, in generated source.
 pub(crate) fn let_in(span: Span, x: &str, ty: Option<Expr>, value: Expr, body: Expr) -> Expr {

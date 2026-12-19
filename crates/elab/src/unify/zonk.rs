@@ -460,11 +460,18 @@ pub(super) fn zonk_let(
     let v_now = v2.clone().unwrap_or_else(|| v.clone());
     let env: Vec<Value> = (0..level).map(Value::var).collect();
     let a_now = a2.clone().unwrap_or_else(|| a.clone());
+    // A derived `==`'s decision for one constructor is read back as written
+    // and folded only. Its unfolding is a `match` on the fields' decisions,
+    // which `worth_folding` drops (no form but the one as written was kept
+    // for any derived type measured), and in a type of hundreds of
+    // constructors reading it runs to `cheap_limits`' 10,000 nodes before
+    // giving up: 1.8 ms a constructor at 400 (SW-7321).
+    let unfolded = &**x != crate::derive::DECISION;
     let normals = cheaply(g, || {
         let ty = eval(g, &env, &a_now)?;
         let proof =
             stitchwort_core::value::mark_of_type(g, &ty, &|_| None, level + 1_000_000)?.is_proof();
-        value_forms(g, level, &eval(g, &env, &v_now)?, proof)
+        value_forms_reading(g, level, &eval(g, &env, &v_now)?, proof, unfolded)
     });
     let mut normals: Vec<Term> = normals
         .unwrap_or_default()
