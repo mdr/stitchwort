@@ -1,5 +1,5 @@
 {
-  "next": 7276,
+  "next": 7277,
   "tickets": [
     {
       "id": 47,
@@ -65654,7 +65654,7 @@
     {
       "id": 7273,
       "title": "[Sonnet] Simplify {Partial} twins after translation (SW-7265 finding): twins keep let v2 = v1 and lets nested in a let's value, so native code carries big frames (Collatz twin 528-byte frame, many owning-tag drop checks per level); run the optimiser's clean-up (or a small copy-propagation/flatten pass) on twins after direct.rs builds them; measure Collatz (7.94 G now, fuel version 6.98 G) and expressions-partial; also find the hot refcount decrement (~20% of Collatz samples) with pc_map",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65662,7 +65662,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:21, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 00:21, Sonnet, est. 40 min.\n\nStop rule hit: twin clean-up pass (direct/clean.rs, f91df1ee8b) gave Collatz −0.005%, expressions-partial −0.14%; native frame unchanged (544 B). Remaining cost is the per-level return after the recursive call (≈1/3 of samples) → only SW-7274 (sums/trmc on twins) would remove it. Branch dropped, not merged (orchestrator's call). Profile helper → SW-7276. Model result: Sonnet, worked (negative result), ~13 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -65692,6 +65692,22 @@
       "labels": [
         "kind:improvement",
         "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7276,
+      "title": "[Sonnet] Native profile helper (SW-7273 finding): turn a macOS sample address into a body and bytecode instruction; pc_map exists but only tests reach it (expose via CLI or env), and STITCHWORT_NATIVE_DUMP's @@ addresses didn't match sampled ones; add the recipe to the measuring guide in docs/performance/log.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
