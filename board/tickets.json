@@ -65434,7 +65434,7 @@
     {
       "id": 7260,
       "title": "[Sonnet] Bind continuation closure sunk into branches (SW-7257 finding): when a bind goes into a branching computation's leaves, the continuation's closure is built before the if even in branches that inline it; build it only in branches that use it (saves an allocation); measure on bridge",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65442,9 +65442,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 00:22, Sonnet, est. 35 min.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -65588,7 +65588,7 @@
     {
       "id": 7269,
       "title": "[Sonnet] Measuring method fix (SW-7250 spike finding 1): a project's native code cache belongs to one build, so interleaving two binaries in one folder recompiles everything on each long run (lane 2's 296 G was 256 G running + 40 G compiling). Document 'give each binary its own --cache-dir' in docs/reviews/SW-7241-mechanical-twins.md's method, docs/performance/ and the brief template (docs/workflow.md 'Writing a brief' perf lines); check bench/compare's runner does the same",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65596,9 +65596,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 00:22, Sonnet paper (docs only), est. 15 min.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
