@@ -65892,7 +65892,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:17, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 04:17, Sonnet, est. 40 min.\n\nMeasured: derived %C%k%at accessors (one per field, n-arm refutation case each) are 58-82% of derived nodes, n^2 by construction; no contained fix reaches the prediction; needs a design change (shared case tree). See docs/performance/log.md SW-7285. Model result: Sonnet, measurement only, ~15 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
