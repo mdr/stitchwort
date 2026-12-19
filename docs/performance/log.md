@@ -54,10 +54,10 @@ don't hit this; hand-run comparisons of two binaries do.
   once on the real one, and throw that run away. A cache holds the code of
   every program it has compiled, up to a size limit, so the real program
   must have been compiled by that binary.
-- **Confirm a measured run compiled nothing**: the file is rewritten (a
-  temporary file renamed over it) only when a run compiled something new,
-  so its modification time (`stat -f %m DIR/native-code`) is the same
-  before and after. If it moved, discard the run. A run's instruction count
+- **Confirm a measured run compiled nothing**: run with `--verbose` and
+  read its `functions compiled` count (below, "What to trust"); discard a
+  run that compiled any. The file's modification time is not a reliable
+  check. A run's instruction count
   also drops by the compile's share once warm; a count that falls on the
   second run of the same binary means the first was compiling.
 - Interleave the binaries as before, three rounds, median; the
@@ -94,6 +94,75 @@ For a built executable (`build --native`) the code sits at another address
 every run; `--pc-map` writes `OUT.pcmap.json` with offsets from each body's
 symbol, for tools that read the symbol and offset (`dev/perf_parts.py`,
 Linux `perf`).
+
+**Sampling a short native run, and finding the PID** (SW-6725, SW-7282).
+A run under about 5 s is mostly compile, so a `sample` started at once
+profiles Cranelift. Size the input so the run lasts 10 s or more, and
+start `sample` after the compile: take the window from the middle of the
+run (`sleep` first), not the start. To get the PID of a check or run
+without `pgrep -f` on a path (which also matches other lanes' and the
+editor's processes), start it from a script and use `$!`, or select it by
+parent: `ps -axo pid=,ppid=,command= | awk -v p=$SCRIPT_PID '$2==p'`.
+`task perf:sample-top -- REPORT` summarises a check's sample.
+
+### Getting a "before" (SW-7292)
+
+Never `git stash` or check out the base in your worktree.
+
+- **A detached worktree of the base commit in scratch**: `git worktree add
+  --detach SCRATCH/base BASE` (the commit you branched from, from
+  `git merge-base HEAD main`). Build it there (it has no `.cargo/config.toml`
+  for kache unless you write one, see "A 'before' binary" in
+  [../testing.md](../testing.md#measuring-a-probe); a first build is
+  minutes), with its own `--cache-dir` for every run (above). Remove it
+  with `git worktree remove --force SCRATCH/base` when done.
+- **In-process benches** (`crates/bench`): the baseline is a file, and a
+  missing one reads as empty. On the base build, record a scratch baseline,
+  `cargo run --release -p stitchwort-bench -- --update --baseline
+  SCRATCH/before.toml NAME` (a name filter is positional; `--update` records
+  only the benchmarks run, and writes no baseline if one failed), then on
+  your build run the same filter with `--baseline SCRATCH/before.toml` to
+  compare. Use the same `--jobs` (the baseline records it, and another value
+  is refused), and for counters that need one thread, `STITCHWORT_JOBS=1`.
+  Counts are exact, so one run says; times need the repeat below.
+- **Native instruction counts** (`bench/compare` programs):
+  `task bench:instructions -- --save before` on the base worktree, then
+  `task bench:instructions -- --against before` on yours. Both write to
+  `target/bench/instructions/` of the checkout they run in, so copy
+  `before.json` into your worktree's folder of that name before
+  `--against`.
+
+### What to trust when comparing two compilers (SW-7292)
+
+- **Don't compare `build --native` executables from two compiler
+  binaries.** `build --native` links `libstitchwort_standalone.a` found
+  beside the `stitchwort` that runs, or for a copy moved out of `target/`, in
+  its build tree's `target/release/` (`find_library` in
+  `crates/cli/src/build.rs`), and refuses one from other runtime sources. So
+  a copied binary links whatever runtime its worktree holds now, not the one
+  it was built with, and two executables can differ in the runtime, not
+  only the compiled code (SW-7286, SW-7260). Use
+  `run --native --cache-dir DIR` per binary, as above; if you need an
+  executable, build each side's right after building that side, from that
+  side's checkout.
+- **"Native code unchanged"**: compile the probe with `STITCHWORT_NATIVE_SIZES=1`
+  (one `size: SYMBOL regs=N instrs=N file=… lends=…` line per body on
+  standard error) before and after, with no cache (`--no-cache`, or a fresh
+  `--cache-dir`: a cached function isn't compiled and prints nothing).
+  Equal listings mean the same bodies and sizes. For byte equality,
+  `STITCHWORT_NATIVE_DUMP=1` writes each body's IR and machine code (large:
+  about 1 GB in ten minutes on a big program; use a small probe), and the
+  two dumps diff.
+- **Did the run compile anything?** Don't use the cache file's modification
+  time (SW-7286 found it unreliable). Use `run --native --verbose`, whose note
+  ends `; N functions compiled, M from the cache` (`build --native
+  --verbose` says the same): a measured run must say `0 functions
+  compiled`. Instruction counts that agree over repeated runs are the second
+  check.
+- **Repeat a baseline timing once**: the first run of anything is cold
+  (page cache, the library's check cache), so throw it away. Under load,
+  interleave before and after (A B A B), not all of one then all of the
+  other, and compare CPU time or instructions.
 
 **Finding leftover effect-runtime fallbacks**: `stitchwort run --machine
 --profile NAMESPACE.main` lists call counts per function; a function that
