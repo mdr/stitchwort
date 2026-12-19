@@ -65442,7 +65442,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:22, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 00:22, Sonnet, est. 35 min.\n\nDropped, no code: fix (copy a variables-only closure continuation into each leaf) works (lower test showed the closure before the if gone) but moves native instructions bridge +0.01%, expressions -0.005%, scan +0.002%, under the 0.5% stop rule. Static fires: bridge 10 sites, expressions 6, scan 13. Patch at scratchpad SW-7260/fix.patch. Perf-log entry added.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": []
