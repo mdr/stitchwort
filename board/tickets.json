@@ -1,5 +1,5 @@
 {
-  "next": 7309,
+  "next": 7310,
   "tickets": [
     {
       "id": 47,
@@ -66296,7 +66296,7 @@
     {
       "id": 7307,
       "title": "[Fable] Kernel evaluator speed-ups, interaction audit (10-19 Dec): SW-6505 one-call evaluation, SW-7230 row eliminators at the pure row, SW-7236 env freed before the last argument, SW-7254 calls holding no environment, SW-7101/7115 kept free-variable records, SW-7116 Env newtype, SW-7233 DataArgs compared by address, SW-7229 def_call cap; each had its own review, this checks them together on today's main for conversion/evaluation disagreements a single review couldn't see",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66304,10 +66304,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.",
+      "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.\n\n19 Dec, Fable audit (docs/reviews/SW-7307-kernel-speedups-audit.md): clean; 8 interactions checked with their invariants, 4 probe files kept in docs/reviews/SW-7307-probes (run/--reference/--machine agree). Follow-ups → SW-7309. (Board state re-entered: the first entry was lost to a refused merge's tickets.json checkout; the probes commit f648f25c42 says SW-7308, which is now the in-place review; read it as SW-7309.) Model result: Fable, worked, ~8 min (est. 50).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "ad355ecb94"
+      ]
     },
     {
       "id": 7308,
@@ -66321,6 +66323,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 18:10, Fable paper (Matt: Fable lanes until 21:00).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7309,
+      "title": "[Sonnet] SW-7307 follow-ups: (N1) turn the audit's probes (docs/reviews/SW-7307-probes/A-D.sw) into example files, esp. handlers resuming inside an argument of a one-call (c1, c4, c5); (N2) Rebuild in check.rs keys two memos by raw address relying on a comment that inputs outlive it: tie inputs to a lifetime on Rebuild or keep an owner per key; (N3) docs/core.md: a bindDv/doneD taken by the pure-row shortcut never enters bindIn/doneIn, so resource messages don't name them; (O1) check whether xss.map (List.map f) refused with E-TYPE-MISMATCH (xs => xs.map f works) is known, file if not",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
