@@ -1,5 +1,5 @@
 {
-  "next": 7315,
+  "next": 7316,
   "tickets": [
     {
       "id": 47,
@@ -66423,6 +66423,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7315,
+      "title": "[Fable, paper] Check-cache soundness audit since SW-6412's review: changes to the cache's keys, records and reuse (smart cache stages, carried entries, miss cache SW-7127, cached equations, interface digests) and how today's features meet it (handler twins, derived J readers SW-7299, decisions by arm SW-6921, early admission retries): can a stale entry let a changed program pass without rechecking a proof? Reproducer or invariant per path; SW-7057's stale-hover case as a lead",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Started 19 Dec 18:46, Fable paper (Matt: Fable lanes until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
