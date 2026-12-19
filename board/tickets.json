@@ -64941,9 +64941,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Held 18 Dec: don't re-record until SW-7236 (allocation regression) is fixed or accepted.\n\nBaseline re-record unblocked once SW-7254 (def_call liveness, may move allocations) merges: steps are 40-57% better than recorded since SW-6505.",
+      "body": "Held 18 Dec: don't re-record until SW-7236 (allocation regression) is fixed or accepted.\n\nBaseline re-record unblocked once SW-7254 (def_call liveness, may move allocations) merges: steps are 40-57% better than recorded since SW-6505.\n\nOvermind recorded 19 Dec on cf8552b552 → local branch bench-baseline-SW-7231 ef5d2f72c3 (2319 s). Held: includes handler-removal peak rises (2021-11 +268%, 2020-19 +49%); re-record after SW-7298 lands.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
