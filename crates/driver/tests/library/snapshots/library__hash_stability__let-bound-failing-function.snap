@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.previous c963d00923e59a78b771a683833f0d9b2351c58526298f9039387f259cfbada6
+Main.stepBack 94f705ea93ec31258cb1f66cd1d66b17de42d9a6aa481e24284b3dca431acc98
+Main.shadowed 09a07b24504bb4821a5a27f464619a2f0135f05e0b631ad442cf14cfec246b94
+Main.test "steps back" 67ce87bdc6ff24584bc5f7b853fc545a644013de90135ccf2e8a4eb3ca3ff257
+Main.test "shadowed" 76241557f554c7074471eb84af537d87724c4a018869fb482d67dfc9401cdaa6

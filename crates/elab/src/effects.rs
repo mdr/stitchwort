@@ -2736,12 +2736,87 @@ fn walk(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool) -> Result<b
     performs
 }
 
+thread_local! {
+    /// The `let` names the pre-pass has gone past in the walk in progress,
+    /// innermost last, each with the name its value is when the value is a
+    /// bare variable (`let step := next`), else `None`. Only kept while
+    /// some name is an alias, so a walk without one pays nothing.
+    static ALIASES: std::cell::RefCell<Vec<(String, Option<String>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Truncates [`ALIASES`] to its length at creation when dropped, so the
+/// names a walk went past aren't seen by the walks after it.
+struct AliasMark(usize);
+
+impl AliasMark {
+    fn new() -> AliasMark {
+        AliasMark(ALIASES.with(|a| a.borrow().len()))
+    }
+}
+
+impl Drop for AliasMark {
+    fn drop(&mut self) {
+        ALIASES.with(|a| a.borrow_mut().truncate(self.0));
+    }
+}
+
+/// Notes that the walk goes past `let name := value`. The rest of a block
+/// is judged without the name in scope (it's asked again once it is), so a
+/// call of a name bound to an effectful function, in a block that is the
+/// value of another `let`, would otherwise be judged pure (SW-7132). A
+/// name bound to another name is judged as that name; any other binding
+/// only hides an alias of the same name from before.
+fn note_let(name: &str, value: &Expr) {
+    let mut value = value;
+    while let Expr::Bracketed(inner, _) = value {
+        value = inner;
+    }
+    let target = match value {
+        Expr::Var(v) => Some(v.text.clone()),
+        _ => None,
+    };
+    ALIASES.with(|a| {
+        let mut a = a.borrow_mut();
+        if target.is_some() || !a.is_empty() {
+            a.push((name.to_string(), target));
+        }
+    });
+}
+
+/// The name a call's head `name` stands for through the `let`s the walk is
+/// inside, if it is bound to another name by one of them; the innermost
+/// binding of a name decides.
+fn alias_of(name: &str) -> Option<String> {
+    ALIASES.with(|a| {
+        let a = a.borrow();
+        if a.is_empty() {
+            return None;
+        }
+        let mut current = name.to_string();
+        let mut below = a.len();
+        let mut changed = false;
+        while let Some(i) = a[..below].iter().rposition(|(n, _)| *n == current) {
+            match &a[i].1 {
+                Some(target) => {
+                    current = target.clone();
+                    changed = true;
+                    below = i;
+                }
+                None => break,
+            }
+        }
+        changed.then_some(current)
+    })
+}
+
 fn walk_from(
     cx: &Ctx,
     expr: &Expr,
     expected: Option<&Value>,
     memo: &mut crate::performs_memo::Walk,
 ) -> Result<bool> {
+    let _aliases = AliasMark::new();
     let (mut expr, mut expected) = (expr, expected);
     // `memo.live`, for the parts: past a `let`, the rest of the block is in
     // a context that won't ask about them again.
@@ -2803,10 +2878,13 @@ fn walk_from(
             // (docs/proposals/let.md §5). The rest is judged here without the
             // name in scope, and asked again once it is (so a call of a bound
             // effectful function is judged by its type then).
-            Expr::Let { value, body, .. } => {
+            Expr::Let {
+                name, value, body, ..
+            } => {
                 if may_perform(cx, value)? {
                     return Ok(true);
                 }
+                note_let(&name.text, value);
                 // The rest of a block is asked about again, a `let` later,
                 // in a context with one more name: a different key, which
                 // finds this walk's answer for it only across inert
@@ -2992,8 +3070,20 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
     // becomes (docs/proposals/named-arguments.md §4.5 R3).
     // A function with parameter defaults reaches the defaulted parameters
     // too (docs/proposals/signature-defaults.md §6.1).
+    // A name the walk went past a `let` for, bound to another name, is
+    // judged as that name ([`note_let`]).
+    let aliased = match head {
+        Expr::Var(name) => alias_of(&name.text).map(|text| {
+            crate::performs_memo::read(cx, &name.text, true);
+            AstName {
+                text,
+                span: name.span,
+            }
+        }),
+        _ => None,
+    };
     let defaults = match head {
-        Expr::Var(name) => crate::defaults::of_name(cx, &name.text),
+        Expr::Var(name) => crate::defaults::of_name(cx, &aliased.as_ref().unwrap_or(name).text),
         _ => None,
     };
     let named = defaults.is_some()
@@ -3005,7 +3095,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
         crate::named::reached(cx, ty, expr, &args, extra, defaults.clone()).unwrap_or(explicit)
     };
     Ok(match head {
-        Expr::Var(name) => match head_type(cx, name) {
+        Expr::Var(name) => match head_type(cx, aliased.as_ref().unwrap_or(name)) {
             // An operation on its own is a function value.
             HeadType::Op => explicit > 0,
             HeadType::Typed(ty) if named => performs_after(cx, ty.clone(), reached(&ty))?,
