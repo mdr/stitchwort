@@ -66543,7 +66543,7 @@
     {
       "id": 7321,
       "title": "[Sonnet] Deriving stage 1 (SW-7300 profile): stop zonk_let's failed fold-back attempts on derived == and < (reads back to its 10,000-node limit and gives up; ~0.85 s in == alone on 400×3). Count attempts first, then skip them where they can't succeed; predicted 400×3 10.5 → ~9.4 s; results and hashes unchanged",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66551,7 +66551,7 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 19:41, Fable build (Matt: Fable lanes until 21:00), est. 25 min; hard stop 20:50.",
+      "body": "Started 19 Dec 19:41, Fable build (Matt: Fable lanes until 21:00), est. 25 min; hard stop 20:50.\n\nLane (Fable, 19 Dec): counted first: 10,881 lets zonked on 400x3, 400 unfolded reads fail at Size(10000), all for %sameIff's `%d` (0.71 s; not the field lets the profile guessed); List Nat variant the same. Fix: zonk_let skips the unfolded read for derive::DECISION (`%d`); worth_folding never kept that form (237 %d lets over 5 examples + std: kept set identical with and without). 400x3 10.20 -> 9.32 s user CPU (predicted ~9.4), List Nat 9.00 -> 8.06 s; steps 86.0 M -> 73.9 M; per-declaration nodes and hash snapshots unchanged. Perf-log entry added.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
