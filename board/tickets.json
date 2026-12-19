@@ -1,5 +1,5 @@
 {
-  "next": 7281,
+  "next": 7282,
   "tickets": [
     {
       "id": 47,
@@ -65738,7 +65738,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 01:32, Sonnet, est. 30 min.\n\nMerged 19 Dec. Field audit table in the lane report; only Meta::ty (set_meta_type) and Meta::instance could hold a stale type naming dropped metas; MetaStore::field_log restores them (defensive: no live path found). Test undo::tests::a_type_or_instance_written_to_an_older_unknown_is_undone fails without the restore. Dead Meta::fallback → SW-7279. Model result: Sonnet, worked, ~25 min (est. 30).",
+      "body": "Started 19 Dec 01:32, Sonnet, est. 30 min.\n\nMerged 19 Dec. Field audit table in the lane report; only Meta::ty (set_meta_type) and Meta::instance could hold a stale type naming dropped metas; MetaStore::field_log restores them (defensive: no live path found). Test undo::tests::a_type_or_instance_written_to_an_older_unknown_is_undone fails without the restore. Dead Meta::fallback → SW-7279. Model result: Sonnet, worked, ~25 min (est. 30).\n\nCorrection 19 Dec: the audit's 'fallback: never written, dead' row is wrong; it's set in fill_arguments and read in zonk_reporting (SW-7279). Undo gap filed as SW-7281.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": [
@@ -65786,6 +65786,22 @@
       "labels": [
         "kind:bug",
         "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7281,
+      "title": "[Sonnet] Meta::fallback outlives an undo (SW-7277 audit missed it; SW-7279 found it live): unify/calls.rs:445 fill_arguments sets metas[m].fallback = Some(solution) (SW-5454 Filling arguments), possibly on a meta older than the undo mark, and lib.rs:2339 zonk_reporting solves an unsolved meta with it; a rolled-back attempt can leave a fallback naming dropped metas or one the surviving attempt never chose. Add it to MetaStore::field_log (SW-7277) or the trail; test like undo::tests::a_type_or_instance_written_to_an_older_unknown_is_undone; then try for a user-level reproducer (eta-implicit-from-arguments shapes inside a failing attempt)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "elaborator-kernel",
       "body": "",
