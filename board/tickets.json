@@ -62588,7 +62588,7 @@
     {
       "id": 7100,
       "title": "[Sonnet] W-ARRAY-COPY overcharge: a lambda changing one field of a handed argument (b.inner.left) is charged a copy when the shared array sits in another field (.right): the handed argument is judged whole; judge each source only at the position the callback changes (SW-7093 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62596,9 +62596,9 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Started 19 Dec 02:34, Sonnet, est. 35 min.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
