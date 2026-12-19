@@ -1484,3 +1484,189 @@ fn open_scope_body() {
     let published = settle(&mut server);
     assert!(published[&uri("Other2")] > 0, "{published:?}");
 }
+
+/// A project in memory whose configuration lists `sources`, with `First`
+/// in folder `a` and `Second` (which imports it) in folder `b`.
+fn two_folder_project(sources: &[&str]) -> MemoryProject {
+    MemoryProject {
+        root: "/memory/proj".into(),
+        sources: sources.iter().map(|s| s.to_string()).collect(),
+        files: Arc::new(
+            [
+                (
+                    "a/First.sw".to_string(),
+                    "namespace First\n\ndef one: Nat := 1\n".to_string(),
+                ),
+                (
+                    "b/Second.sw".to_string(),
+                    "namespace Second\nimport First (one)\n\ndef two: Nat := one\n".to_string(),
+                ),
+            ]
+            .into(),
+        ),
+    }
+}
+
+/// A server over `two_folder_project(["a"])` that has `a/First.sw` open.
+struct Reread {
+    server: Inline,
+    memory: Arc<stitchwort_lsp::Memory>,
+    counts: std::collections::BTreeMap<String, usize>,
+}
+
+impl Reread {
+    fn start() -> Reread {
+        let memory = common::cached_memory(STACK);
+        memory.add(two_folder_project(&["a"]));
+        let server = Inline::new(Options::new(STACK), memory.clone()).unwrap();
+        let mut r = Reread {
+            server,
+            memory,
+            counts: Default::default(),
+        };
+        r.send(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}}));
+        r.send(json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}));
+        r.open("a/First");
+        r
+    }
+
+    fn uri(name: &str) -> String {
+        format!("file:///memory/proj/{name}.sw")
+    }
+
+    fn send(&mut self, message: Value) {
+        let out = self.server.receive(&message.to_string());
+        self.record(out);
+        self.settle();
+    }
+
+    fn record(&mut self, out: Vec<String>) {
+        for m in out {
+            let m: Value = serde_json::from_str(&m).unwrap();
+            if m["method"] == "textDocument/publishDiagnostics" {
+                let n = m["params"]["diagnostics"].as_array().unwrap().len();
+                self.counts
+                    .insert(m["params"]["uri"].as_str().unwrap().to_string(), n);
+            }
+        }
+    }
+
+    fn settle(&mut self) {
+        loop {
+            let (out, more) = self.server.tick();
+            self.record(out);
+            if !more {
+                return;
+            }
+        }
+    }
+
+    fn open(&mut self, name: &str) {
+        let path = format!("/memory/proj/{name}.sw");
+        let text =
+            stitchwort_lsp::Source::read(&*self.memory, std::path::Path::new(&path)).unwrap();
+        self.send(
+            json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+                "uri": Self::uri(name), "languageId": "stitchwort", "version": 1, "text": text,
+            }}}),
+        );
+    }
+
+    fn close(&mut self, name: &str) {
+        self.send(
+            json!({"jsonrpc": "2.0", "method": "textDocument/didClose", "params": {"textDocument": {
+                "uri": Self::uri(name),
+            }}}),
+        );
+    }
+
+    /// The configuration now lists `sources`, and the client reports the change.
+    fn configure(&mut self, sources: &[&str]) {
+        self.memory.add(two_folder_project(sources));
+        self.send(
+            json!({"jsonrpc": "2.0", "method": "workspace/didChangeWatchedFiles", "params": {
+                "changes": [{"uri": "file:///memory/proj/stitchwort.yaml", "type": 2}],
+            }}),
+        );
+    }
+
+    fn count(&self, name: &str) -> Option<usize> {
+        self.counts.get(&Self::uri(name)).copied()
+    }
+}
+
+#[test]
+fn a_source_folder_added_to_the_configuration_joins_the_project_without_a_restart() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(|| {
+            let mut r = Reread::start();
+            r.configure(&["a", "b"]);
+            r.open("b/Second");
+            // `Second` sees `First` through the project: no import error.
+            assert_eq!(r.count("b/Second"), Some(0));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn an_open_file_that_the_configuration_now_lists_moves_into_the_project() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(|| {
+            let mut r = Reread::start();
+            r.open("b/Second");
+            // Not listed: checked on its own, where `First` is unknown.
+            assert!(r.count("b/Second").unwrap() > 0);
+            r.configure(&["a", "b"]);
+            assert_eq!(r.count("b/Second"), Some(0));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn an_open_file_that_the_configuration_no_longer_lists_goes_on_its_own() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(|| {
+            let mut r = Reread::start();
+            r.configure(&["a", "b"]);
+            r.open("b/Second");
+            assert_eq!(r.count("b/Second"), Some(0));
+            r.configure(&["a"]);
+            assert!(r.count("b/Second").unwrap() > 0);
+            assert_eq!(r.count("a/First"), Some(0));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn a_project_is_dropped_when_its_last_file_closes_and_the_last_one_is_kept() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(|| {
+            let root = std::path::PathBuf::from("/memory/proj");
+            let mut r = Reread::start();
+            r.configure(&["a", "b"]);
+            r.open("b/Second");
+            assert_eq!(r.server.held_projects(), (vec![root.clone()], None));
+            r.close("a/First");
+            // `Second` still holds the project.
+            assert_eq!(r.server.held_projects(), (vec![root.clone()], None));
+            r.close("b/Second");
+            assert_eq!(r.server.held_projects(), (vec![], Some(root.clone())));
+            // Opening a file again takes the kept project back.
+            r.open("a/First");
+            assert_eq!(r.server.held_projects(), (vec![root.clone()], None));
+            assert_eq!(r.count("a/First"), Some(0));
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
