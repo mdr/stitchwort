@@ -1,5 +1,5 @@
 {
-  "next": 7298,
+  "next": 7299,
   "tickets": [
     {
       "id": 47,
@@ -65602,7 +65602,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).\n\nOvermind cycle 066beb990 (19 Dec): run-machine-aoc-2021-11 peak heap +16.5% (403 → 469 kB), no step/allocation change: consistent with power-of-two register-stack capacity; accepted into the SW-7231 baseline (small absolute size).",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).\n\nOvermind cycle 066beb990 (19 Dec): run-machine-aoc-2021-11 peak heap +16.5% (403 → 469 kB), no step/allocation change: consistent with power-of-two register-stack capacity; accepted into the SW-7231 baseline (small absolute size).\n\nCorrection 19 Dec: the 2021-11 +66 kB was SW-7268; the later +1.1 MB (and 2020-19 +1.5 MB) is handler removal → SW-7298.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": [
@@ -66104,6 +66104,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 05:11, Opus, est. 40 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7298,
+      "title": "[Opus] Handler removal raises machine peak heap (SW-7250 regression, measured 19 Dec on main 866411d59d with stitchwort-bench): run-machine-aoc-2021-11 peak 469 kB (STITCHWORT_DIRECT_HANDLERS=0) → 1.5 MB (on), allocations 1.78 M → 1.87 M (+6%); run-machine-aoc-2020-19 peak 3.1 → 4.5 MB though allocations -26%. Suspect a twin holding an extra reference to the handler's state (e.g. a Map) across an update, so it copies instead of changing in place and old and new coexist. Find it (alloc_trace / --profile copies, both modes), fix so peak is back near handlers-off, keep the speedups; test pinning no extra copy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
