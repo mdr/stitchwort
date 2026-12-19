@@ -1,5 +1,5 @@
 {
-  "next": 7348,
+  "next": 7352,
   "tickets": [
     {
       "id": 47,
@@ -62940,9 +62940,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "19 Dec SW-7339 stage B: lighter, wider form: Slots extends/prefixes its cached Env; goal evals shared; one Rebuild per branch in refine_branch, the number case and determined.rs. After SW-7337 merges. Opus 25 min + Fable review 10. 4,000-let f kernel 184 → ~80 ms.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -66847,7 +66847,7 @@
     {
       "id": 7339,
       "title": "[Sonnet] Audit value::eval's whole-slice env copy per call on long contexts (refine_branch's eval(&g,&cx.env,goal) per branch, others); refine_branch's three substitute_in calls don't share seen; 'values copied' counter misses closure_env::build (missed 65 M copies in SW-7335)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66855,10 +66855,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:38, Fable paper (audit and plan).",
+      "body": "Started 19 Dec 20:38, Fable paper (audit and plan).\n\n19 Dec, Fable audit docs/reviews/SW-7339-eval-env-copies.md: ordinary code doesn't pay (0.01% on Day13 proofs); ranked: Rebuild (SW-7337), elaborator Ctx (SW-7349), kernel Slots (SW-7118 stage B), refine_branch (trivial). Counter → SW-7348. Findings SW-7350, SW-7351. Model result: Fable, worked, ~8 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "8c03c578fa"
+      ]
     },
     {
       "id": 7340,
@@ -66990,6 +66992,70 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Started 19 Dec 20:43, Fable paper.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7348,
+      "title": "[DeepSeek] Env metrics: a separate 'values copied by whole builds' figure counting closure_env::build (From/collect), enter_run and Control::Tree copies; 'values copied' stays extensions only; report line in STITCHWORT_ENV_METRICS output; test (SW-7339 stage D)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7349,
+      "title": "[Sonnet] Elaborator Ctx::eval/Ctx::define copy the whole context per call (check/ctx.rs:897, :537; closures from cx.env.as_slice().into(); 23 direct eval(&g,&cx.env,…)): cache a shared Env on the context, remove env_for/reach trimming; hashes must hold (report, don't re-record). Predicted 4,000-let elaboration 1.75 → ~1.5 s; nothing on ordinary files; stop under 0.1 s. Opus review (SW-7339 stage C, low priority)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7350,
+      "title": "[Sonnet] Shadow lint is quadratic for one name bound in sibling scopes: lint_shadow::Scopes::find (lint_shadow.rs:70) scans every earlier binding of the name; 4,000 lambdas binding y: 30% of the run. SW-7296 fixed only distinct names. Fix + linear guard test (SW-7339 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7351,
+      "title": "[Fable, paper] A let chain of matches runs out of budget: 500 lines of let x{i} := match x{i-1} with | 0 => a | _ => x{i-1} + 1 fail after 4.3 s with 'no answer within the limits' (SW-7339 finding; generator in scratch SW-7339/gen.zsh match): diagnose",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 20:47, Fable paper.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
