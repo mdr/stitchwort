@@ -1,5 +1,5 @@
 {
-  "next": 7294,
+  "next": 7295,
   "tickets": [
     {
       "id": 47,
@@ -65768,7 +65768,7 @@
     {
       "id": 7278,
       "title": "[Opus] Long let blocks, what's left after SW-7133 (l8000 4.2x faster, still superlinear): Ctx::define's eval copies the whole Env for each let (243/380 elaborating samples at l8000; value::eval, kernel's Env representation: persistent env, cf. SW-7118); interfaces::locals under local_dictionary walks every local for each + (144/880 at k8000); queue::used_owning_lets (19). Profile, fix the top item; kernel Env change needs docs/core.md if semantics are touched (they shouldn't be)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -65776,7 +65776,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:28, Opus, est. 50 min.",
+      "body": "Started 19 Dec 04:28, Opus, est. 50 min.\n\nStopped 19 Dec 04:38 after ~5 min for the SW-7294 regression fix; requeue.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66032,6 +66032,23 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7294,
+      "title": "Handler removal: native build of tools/fmt fails with adapter DuplicateDefinition(\"Syntax.headerGroupEnd[GroupParam][True][None][None][handled]/value\") (Overmind cycle 67265088b, test build::fmt_answers_for_a_folder_of_files_under_run_and_built; last pass 066beb990, before SW-7250 merged): two handled twins get the same name",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 04:38, Opus, est. 35 min; fallback: revert or switch handlers off by default if not fixed by ~05:30.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
