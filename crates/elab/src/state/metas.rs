@@ -99,6 +99,13 @@ pub struct MetaStore {
     /// them directly once the helpers are declared. Few, so a list; cleared
     /// with `metas`.
     pub frozen_metas: RefCell<Vec<usize>>,
+    /// The metavariables that got a [`Meta::subject`], in order, each with
+    /// how many metavariables there were then. The subject's type can only
+    /// mention those, so when the store goes back to fewer
+    /// ([`MetaStore::restore`]) the subjects noted with more are cleared:
+    /// they may name a metavariable that no longer exists. Cleared with
+    /// `metas`.
+    pub subject_log: RefCell<Vec<(usize, usize)>>,
     /// For a frozen metavariable once solved with its helper's call: how many
     /// variables the call is a function of, and the call itself (a term in
     /// them). Zonking puts this term in, instead of reading the solution
@@ -137,6 +144,7 @@ impl Default for MetaStore {
             metas: Default::default(),
             meta_trail: Default::default(),
             frozen_metas: Default::default(),
+            subject_log: Default::default(),
             lifted_calls: Default::default(),
             mirrors: Default::default(),
             print_labels: Default::default(),
@@ -242,12 +250,14 @@ impl MetaStore {
     /// before the checks around it, and names the value more precisely.
     pub fn note_subject(&self, m: usize, term: &Term, ty: &Value) {
         let mut metas = self.metas.borrow_mut();
+        let made = metas.len();
         let Some(meta) = metas.get_mut(m) else { return };
         if meta.subject.is_none() {
             meta.subject = Some(MetaSubject {
                 term: term.clone(),
                 ty: ty.clone(),
             });
+            self.subject_log.borrow_mut().push((m, made));
         }
     }
 
@@ -341,6 +351,7 @@ impl MetaStore {
             metas,
             meta_trail,
             frozen_metas,
+            subject_log,
             lifted_calls,
             print_labels,
             // Put back by the queue's own restore, item by item
@@ -362,6 +373,15 @@ impl MetaStore {
                 meta.solution = old;
             }
         }
+        // A subject noted since may name a metavariable made since, which
+        // is dropped below; one of an older metavariable is cleared here.
+        let mut log = subject_log.borrow_mut();
+        while log.last().is_some_and(|&(_, made)| made > mark.metas) {
+            let (m, _) = log.pop().expect("one");
+            if let Some(meta) = metas.get_mut(m) {
+                meta.subject = None;
+            }
+        }
         metas.truncate(mark.metas);
         frozen_metas.borrow_mut().truncate(mark.frozen);
         lifted_calls.borrow_mut().retain(|m, _| *m < mark.metas);
@@ -376,6 +396,7 @@ impl MetaStore {
             metas,
             meta_trail,
             frozen_metas,
+            subject_log,
             lifted_calls,
             mirrors,
             print_labels,
@@ -386,6 +407,7 @@ impl MetaStore {
         self.metas_taken_back();
         metas.borrow_mut().clear();
         frozen_metas.borrow_mut().clear();
+        subject_log.borrow_mut().clear();
         lifted_calls.borrow_mut().clear();
         mirrors.clear();
         meta_trail.borrow_mut().clear();
