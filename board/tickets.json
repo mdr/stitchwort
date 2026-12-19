@@ -66551,7 +66551,7 @@
     {
       "id": 7322,
       "title": "[Opus] Deriving stage 2 (SW-7300 profile): derived induct in step form: helpers take one step function instead of the n cases, so checking induct isn't cubic in constructors (556 M of 565 M values copied on 400×3 before SW-7117); T.induct's statement unchanged; predicted with stage 1 ~8.5 s",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66559,7 +66559,7 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 19:18, Fable build (Matt: Fable lanes until 21:00), est. 40 min; hard stop 20:50.",
+      "body": "Started 19 Dec 19:18, Fable build (Matt: Fable lanes until 21:00), est. 40 min; hard stop 20:50.\n\nLane done 19 Dec 19:40: helpers take one step function (T.%hyp%induct, T.%step%induct, T.%cases%induct); n400 wall 10.9 -> 9.5 s, kernel 3.9 -> 2.8 s, values copied 45.2 M -> 17.6 M, nodes 1.87 M -> 1.56 M; statements of induct/inductMem unchanged (printed before/after; inductMem's hash unmoved); 17 example hash snapshots re-recorded; guard test derive_cost::derived_induct_grows_linearly_with_constructors; perf-log entry.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
