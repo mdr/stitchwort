@@ -66671,7 +66671,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.",
+      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.\n\n19 Dec 21:02: built (20b857a476): 8 shapes accepted with one retry, only the new snapshot; needs a review of the generated terms (D2364) before merge; held: no new lanes after 21:00 (pause). Lane notes: sealed computations admitted only beside other candidates; a left-out one now ranked in keys (could move hashes only for an accepted-with-retry program in a state no snapshot has). Model result: Fable, worked, 16 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
