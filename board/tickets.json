@@ -1,5 +1,5 @@
 {
-  "next": 7331,
+  "next": 7334,
   "tickets": [
     {
       "id": 47,
@@ -66575,7 +66575,7 @@
     {
       "id": 7323,
       "title": "[Sonnet] Deriving stage 3 (SW-7300 profile): profile derived <'s apply_args_postponing (1.9 s) and the update lemmas' signature (0.7 s) on the 400×3 and List Nat probes; plan only",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66583,10 +66583,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 19:43, Fable paper (Matt: Fable lanes until 21:00), est. 30 min.",
+      "body": "Started 19 Dec 19:43, Fable paper (Matt: Fable lanes until 21:00), est. 30 min.\n\n19 Dec, Fable profile docs/reviews/SW-7323-derived-ord-profile.md: < is ~86% linear; apply_args_postponing is a frame, not a cost; quadratics: match compiler n² lookups (1.25 s whole run) → SW-7331, obligation scan → SW-7332; refold → SW-7333; SW-7321 overlaps < only 0.11 s. Predicted 400×3 with SW-7322, SW-7321, SW-7331: ~7.4 s. Model result: Fable, worked, ~7 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "386485bcf2"
+      ]
     },
     {
       "id": 7324,
@@ -66697,6 +66699,54 @@
         "impact:user"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7331,
+      "title": "[Sonnet] Match compiler: compile_rows (crates/elab/src/lib.rs:5923) calls pattern_ctor for every row inside its loop over every constructor, so an n-armed match does n² constructor lookups (scales 4.1× 200→400); resolve each row's pattern once per split, lazily (no new error for a type with no constructors); guard test that lookups are linear. Predicted 400×3 −1.2 s (List Node), −1.3 s (List Nat); results, messages, hashes unchanged (SW-7323 stage 3a)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7332,
+      "title": "[Sonnet] find_ready_dictionaries walks the whole obligation list after every application, and Term::spine allocates a vector per entry to read the head: add a non-allocating head accessor; count the list length first. Predicted −0.15 s List Node, −0.4 s List Nat (SW-7323 stage 3b)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7333,
+      "title": "[Opus] refold (zonk_solved → refold → fold_back) walks each solved unknown's solution once per let in scope: count first, then one walk testing all lets; terms must come out identical. Predicted −0.3 s on 400×3, uncertain (SW-7323 stage 3c)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
