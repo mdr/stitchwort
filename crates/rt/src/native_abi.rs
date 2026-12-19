@@ -536,6 +536,9 @@ pub struct Context {
     /// With [`UNREACHABLE`]: the body (as the image numbers them) that
     /// stopped.
     pub reached: u64,
+    /// The run's ticks: compiled code takes one the limit allows itself,
+    /// and calls [`sw_prim`] to refuse one.
+    pub ticks: *mut Ticks,
 }
 
 impl Context {
@@ -549,6 +552,7 @@ impl Context {
     pub const DEFERRED_AT: i32 = std::mem::offset_of!(Context, deferred) as i32;
     pub const CELLS_AT: i32 = std::mem::offset_of!(Context, cells) as i32;
     pub const REACHED_AT: i32 = std::mem::offset_of!(Context, reached) as i32;
+    pub const TICKS_AT: i32 = std::mem::offset_of!(Context, ticks) as i32;
 
     /// The error native code stopped with, if any.
     pub fn result(&self) -> Result<(), ResourceError> {
@@ -1084,6 +1088,7 @@ impl Crossing {
             deferred: 0,
             cells: run.cells.lend(),
             reached: 0,
+            ticks: &raw mut *run.ticks,
         }
     }
 
@@ -1953,7 +1958,7 @@ pub unsafe extern "C" fn sw_prim(
             // As the machine's: refused at the limit (the runner then ends
             // the run as out of ticks), else counted, and a new stretch.
             let context = &mut *context.cast_mut();
-            if !(*context.run).ticks.take() {
+            if !(*context.ticks).take() {
                 context.steps = context.step_limit;
                 context.error = OUT_OF_STEPS;
                 return;

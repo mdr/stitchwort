@@ -15,22 +15,39 @@ use crate::value::{Fun, Value};
 /// A run's ticks (docs/proposals/partial.md §7.4.3): one per recursive
 /// call of partial code, whether the runner answers it (a recursion
 /// request) or the code makes it itself (`%tick()`, [`crate::direct`]).
-/// Kept by the executor, so that both kinds add up to one count.
-#[derive(Clone, Copy, Debug, Default)]
+/// Kept by the executor, so that both kinds add up to one count. Native
+/// code takes a tick the limit allows inline, at the offsets
+/// [`Ticks::COUNT_AT`] and [`Ticks::MAX_AT`], and calls the runtime only to
+/// refuse one.
+#[derive(Clone, Copy, Debug)]
 pub struct Ticks {
     pub count: u64,
-    /// A limit of `n` allows exactly `n` ticks.
-    pub max: Option<u64>,
+    /// A limit of `n` allows exactly `n` ticks; no limit is `u64::MAX`
+    /// (a count that can't be reached), so that the check is one compare.
+    pub max: u64,
     /// Set when a tick was refused: the run ends as out of ticks
     /// (inconclusive), whatever error the executor stopped with.
     pub out: bool,
 }
 
+impl Default for Ticks {
+    fn default() -> Ticks {
+        Ticks {
+            count: 0,
+            max: u64::MAX,
+            out: false,
+        }
+    }
+}
+
 impl Ticks {
+    pub const COUNT_AT: i32 = std::mem::offset_of!(Ticks, count) as i32;
+    pub const MAX_AT: i32 = std::mem::offset_of!(Ticks, max) as i32;
+
     /// Takes the next tick: false, with [`Ticks::out`] set, if the limit
     /// doesn't allow it.
     pub fn take(&mut self) -> bool {
-        if self.max.is_some_and(|max| self.count >= max) {
+        if self.count >= self.max {
             self.out = true;
             return false;
         }

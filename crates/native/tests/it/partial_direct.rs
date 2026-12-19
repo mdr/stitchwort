@@ -200,6 +200,50 @@ fn collatz_ticks_the_same_natively() {
     needs(COLLATZ, 7 + 16 + 111 + 3);
 }
 
+/// Native code takes a tick the limit allows inline (SW-7265): in the
+/// compiled twin, the generic operation call (`sw_prim`, the signature
+/// `(ctx, op, args, n, dst)`) is only on cold paths, where the limit
+/// refuses a tick or a number overflows a word. Ticking the same at every
+/// limit is `collatz_ticks_the_same_natively`.
+#[test]
+fn a_twins_tick_calls_the_runtime_only_to_refuse_it() {
+    with_stack(STACK, || {
+        let mut session = session(COLLATZ);
+        let (program, _) = lowered(&mut session);
+        let image = stitchwort_rt::code::compile(&program);
+        let listing = stitchwort_native::n1::listing(&program, &image, Options::default())
+            .unwrap_or_else(|e| panic!("{e:#?}"));
+        let twin = listing
+            .split(";; ")
+            .find(|f| f.starts_with("Main.collatzSteps.description[direct]\n"))
+            .unwrap_or_else(|| panic!("no compiled twin in {listing}"));
+        let prim_sigs: Vec<&str> = twin
+            .lines()
+            .filter_map(|l| l.trim().split_once(" = (i64, i32, i64, i64, i64) "))
+            .map(|(sig, _)| sig)
+            .collect();
+        let prim_fns: Vec<String> = twin
+            .lines()
+            .filter_map(|l| l.trim().split_once(" = "))
+            .filter(|(f, rest)| {
+                f.starts_with("fn") && prim_sigs.iter().any(|s| rest.ends_with(&format!(" {s}")))
+            })
+            .map(|(f, _)| format!("call {f}("))
+            .collect();
+        assert!(!prim_fns.is_empty(), "no operation call in {twin}");
+        let mut cold = false;
+        let mut hot_calls = Vec::new();
+        for line in twin.lines() {
+            if line.starts_with("block") {
+                cold = line.contains(" cold");
+            } else if !cold && prim_fns.iter().any(|f| line.contains(f.as_str())) {
+                hot_calls.push(line.trim());
+            }
+        }
+        assert!(hot_calls.is_empty(), "{hot_calls:?} in\n{twin}");
+    });
+}
+
 /// A loop that never ends, written as a tail call, and a call whose result
 /// nothing reads: both run until the tick limit stops them.
 #[test]
