@@ -65600,9 +65600,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).\n\nOvermind cycle 066beb990 (19 Dec): run-machine-aoc-2021-11 peak heap +16.5% (403 → 469 kB), no step/allocation change: consistent with power-of-two register-stack capacity; accepted into the SW-7231 baseline (small absolute size).",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": [
         "3752254279"
       ]
@@ -65898,7 +65898,7 @@
     {
       "id": 7286,
       "title": "[Opus] Cost model undercounts an array push in an if's condition (SW-7284 review F1, on main today): def condFlat (d: Duo): Nat := if (d.left.push 1).size > 3 then d.right.size else 0 is charged in place (consume.rs verdict, f.time) but the machine copies the array, because Simp::take_apart's taken_apart_first (crates/rt/src/opt.rs ~1571) gives up at an if (~1584), so the record is alive during the push. Fix the runtime to match the model: take a record apart before an if / NumSwitch / match whose condition reads one of its fields while a branch reads it again. Add condFlat (and nested/alias shapes from docs/reviews/SW-7284-review.md on lane/SW-7284) as examples with time theorems, and check the machine's copy count with opaque inputs (recursive hide wrapper, see the review's friction). Then SW-7284 can merge",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65906,10 +65906,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:18, Opus, est. 45 min.\n\nSW-7287's copy_model test lists condFlat in KNOWN_GAPS: remove that row when the fix lands (the test fails if a listed gap stops mismatching).",
+      "body": "Started 19 Dec 03:18, Opus, est. 45 min.\n\nSW-7287's copy_model test lists condFlat in KNOWN_GAPS: remove that row when the fix lands (the test fails if a listed gap stops mismatching).\n\nMerged 19 Dec: take_apart before if/NumSwitch/match whose condition hands a field to an array change or call (and never reads the record whole). Machine copies condFlat/condBoth/condNested/condAlias 1 → 0; native 1,000-call loop 3.41 → 2.37 s; guard benches unchanged (native bodies identical). Example array-copy-condition.sw with time theorems; rt test arrays::a_change_in_a_condition_…; copy_model KNOWN_GAPS updated by orchestrator. Findings SW-7290/7291/7292. Model result: Opus, worked, ~47 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "5bbe0bd626"
+      ]
     },
     {
       "id": 7287,
@@ -65972,7 +65974,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Covered by Overmind's SW-7231 baseline re-record (19 Dec ~04:15) on then-current origin/main; close when it merges.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
