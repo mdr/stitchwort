@@ -1173,7 +1173,7 @@ fn make_twin(
             .collect(),
         size: size(&body.expr),
     };
-    let known = const_names(cx, consts);
+    let known = const_names(cx, consts, conv);
     // The state is the last parameter, so the body's other slots move up.
     let expr = match rename(&body.expr, &|x| Some(if x < p { x } else { x + 1 }), &[], 0) {
         Some(e) => t.comp(&e, p, 0),
@@ -1197,16 +1197,41 @@ fn make_twin(
     (global, t.hard.get() > 0)
 }
 
-/// `[Ctor]` for each constructor in `consts`, for a twin's name.
-fn const_names(cx: &Cx, consts: &[(Slot, TypeId, u32)]) -> String {
-    (consts.iter())
-        .map(
-            |(_, ty, tag)| match cx.program.types[ty.0 as usize].ctors.get(*tag as usize) {
-                Some(ctor) => format!("[{}]", ctor.name),
-                None => format!("[{tag}]"),
-            },
-        )
-        .collect()
+/// What sets a twin apart from the other twins of its function or lambda,
+/// for its name, which must be unique (native code declares a symbol by
+/// it): for each slot up to the last in `consts` (which ascend), `[Ctor]`
+/// or `[_]` for a slot not among them (`pick[_][True]` beside
+/// `pick[True]`); the type too, `[Type.Ctor]`, where another type has a
+/// constructor of that name; and `[#conv]` for a convention after the
+/// first. Profiles name a twin by what comes before its first `[`.
+fn const_names(cx: &Cx, consts: &[(Slot, TypeId, u32)], conv: usize) -> String {
+    let types = &cx.program.types;
+    let mut out = String::new();
+    let mut next: Slot = 0;
+    for (x, ty, tag) in consts {
+        for _ in next..*x {
+            out.push_str("[_]");
+        }
+        next = x + 1;
+        let info = &types[ty.0 as usize];
+        match info.ctors.get(*tag as usize) {
+            Some(ctor) => {
+                let shared = (types.iter().enumerate())
+                    .filter(|(t, _)| *t != ty.0 as usize)
+                    .any(|(_, other)| other.ctors.iter().any(|c| c.name == ctor.name));
+                if shared {
+                    out.push_str(&format!("[{}.{}]", info.name, ctor.name));
+                } else {
+                    out.push_str(&format!("[{}]", ctor.name));
+                }
+            }
+            None => out.push_str(&format!("[{}.{tag}]", info.name)),
+        }
+    }
+    if conv > 0 {
+        out.push_str(&format!("[#{conv}]"));
+    }
+    out
 }
 
 /// Lambda `l`'s twin for convention `conv`, its direct entry: its captures,
@@ -1254,7 +1279,7 @@ fn make_lambda_twin(
             cx.program.globals[0].name.clone(),
         ));
     let global = Global {
-        name: format!("{name}.λ{}{}{MARK}", l.0, const_names(cx, consts)).into(),
+        name: format!("{name}.λ{}{}{MARK}", l.0, const_names(cx, consts, conv)).into(),
         def,
         kind: GlobalKind::Function {
             params: state + 1,

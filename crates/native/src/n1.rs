@@ -1192,7 +1192,7 @@ pub(crate) fn emit(
         {
             let id = module
                 .declare_function(
-                    &format!("{}/value", global.name),
+                    &format!("{}/value#{g}", global.name),
                     Linkage::Local,
                     &value_signature(pointer, params),
                 )
