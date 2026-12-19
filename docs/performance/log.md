@@ -181,6 +181,47 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7331: the match compiler resolves each arm's constructor once per split; a 200-arm match 121,003 lookups to 1,603, deriving on 400 constructors 9.24 s to 8.11 s CPU, same terms and steps
+
+- **Problem.** Stage 3a of the SW-7323 profile
+  ([../reviews/SW-7323-derived-ord-profile.md](../reviews/SW-7323-derived-ord-profile.md)):
+  to split a column, `compile_rows` looped over the type's constructors
+  and, inside, over every row, asking `pattern_ctor` which constructor the
+  row's pattern is, to keep the rows of that branch. A match of n arms on
+  n constructors asked n² times (each a name resolution and an
+  abstract-type check): 1.25 s of the 400 × 3 probe by samples, scaling
+  4.1× from 200 to 400, and paid by any big match, written or derived.
+- **Change.** The first constructor's pass resolves each row as it reaches
+  it and sorts the rows by branch: a row that wrote another constructor
+  waits with its resolved pattern for that branch, and a row that matches
+  anything joins every later branch. Later branches read only their own
+  rows, in row order. Nothing is resolved before the first branch reaches
+  it, so a type with no constructors still resolves nothing and errors
+  come in the same order (a later row's lookup error never comes before an
+  earlier row's argument error). It relies on a pattern resolving the same
+  way in every branch, which it did: `pattern_ctor` reads only the pattern,
+  the column's type and the scope.
+- **Prediction.** −1.2 s on the 400 × 3 probe (`List Node`).
+- **Measured** (`check --no-cache --timings=all`, `STITCHWORT_JOBS=2`,
+  SW-7299's 400 × 3 `List Node` probe, three interleaved pairs against a
+  build of the same commit without the change, load 4 to 14; ranges over
+  the three): user CPU 9.20 to 9.28 s before, 8.05 to 8.21 s after (means
+  9.24 and 8.11: **−1.13 s**, prediction met); `N400.Node` elaboration
+  5.2 s to 3.9 s, kernel time the same within noise (3.5 to 3.7 s). Steps
+  (73,895,422), nodes (1,869,302) and output identical.
+- **Counts** (`stitchwort_elab::CTOR_PATTERNS_RESOLVED`, a counter kept for
+  the test): `def which (x: Node): Nat := match x with | K0 _ => 0 | K1 =>
+  1 …` with an arm for each constructor: 30,503 lookups at 100 arms and
+  121,003 at 200 before (3n² + 5n + 3: the match is compiled three times),
+  803 and 1,603 after (8n + 3).
+- **Guard.** `derive_cost::a_match_resolves_each_arm_once`: 200 arms take
+  at most 2.2 times 100's lookups, and at most 2,000. It failed with the
+  per-branch lookups put back (4.0 times).
+- **Not done.** The `List Nat` probe wasn't rerun (predicted −1.3 s). Each
+  branch still clones the rows it keeps, and a row that matches anything
+  is copied into every branch: that is the size of the tree made, not a
+  lookup cost.
+
 ### SW-7321: zonking a derived `==`'s decision `let` no longer reads its unfolding; deriving on 400 constructors 10.20 s to 9.32 s CPU, steps 86.0 M to 73.9 M, same terms
 
 - **Problem.** Stage 1 of the SW-7300 profile
