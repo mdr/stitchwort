@@ -65588,7 +65588,7 @@
     {
       "id": 7269,
       "title": "[Sonnet] Measuring method fix (SW-7250 spike finding 1): a project's native code cache belongs to one build, so interleaving two binaries in one folder recompiles everything on each long run (lane 2's 296 G was 256 G running + 40 G compiling). Document 'give each binary its own --cache-dir' in docs/reviews/SW-7241-mechanical-twins.md's method, docs/performance/ and the brief template (docs/workflow.md 'Writing a brief' perf lines); check bench/compare's runner does the same",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65596,10 +65596,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:22, Sonnet paper (docs only), est. 15 min.",
+      "body": "Started 19 Dec 00:22, Sonnet paper (docs only), est. 15 min.\n\nMerged 19 Dec: measuring guide section in docs/performance/log.md (per-binary --cache-dir, warm, native-code mtime check, macOS native profiling recipe, --machine --profile for fallbacks, programs.toml), SW-7241 method corrected, workflow.md brief line. bench/compare uses one binary and the project's default cache: fine alone; optional --cache-dir under target/bench not filed. Model result: Sonnet, worked, ~2 min (est. 15).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "75e5d13231"
+      ]
     },
     {
       "id": 7270,
