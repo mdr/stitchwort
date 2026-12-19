@@ -143,6 +143,49 @@ in [../proposals/README.md](../proposals/README.md).
 - **Probes** (generated into scratch at run time; `N` is 2000, 4000 or 8000):
   `mkdir -p lN && printf 'sources: [.]\n' > lN/stitchwort.yaml && { printf 'namespace LN\n\ndef f (a: Text): Text :=\n  let x0 := a\n'; for ((i=1;i<=N;i++)); do printf '  let x%d := x%d ++ "a"\n' $i $((i-1)); done; printf '  x%d\n' N; } > lN/LN.sw`
   (zsh), then `cd lN && STITCHWORT_JOBS=2 stitchwort check --no-cache --timings=all`.
+### SW-7297: the variables that may hold a dictionary are kept per context; 8,000 `let`s with `+` from 0.49 s to 0.18 s to elaborate, steps unchanged
+
+- **Problem.** For every interface method use (each `+`, to decide
+  whether a local `Add` dictionary is in scope), `interfaces::locals` forced
+  the type of every variable in scope: n²/2 for a block of n `let`s.
+  `sample` of k8000 after SW-7278: `interfaces::locals` under
+  `local_dictionary` 234 samples, the top item.
+- **Change.** `Ctx` keeps a `DictionaryScan`: how many variables it has
+  classified, and which of those may hold a dictionary. A variable is
+  left out only if its type, as the value stored, is a data type that
+  isn't an interface, a function type, a sort, an equation or a neutral
+  stuck on a variable: `force` returns each of those as it is, whatever
+  metavariables are solved later, and the interface table can't change
+  while a `Ctx` borrows the elaborator. Everything else (a metavariable,
+  a glued call, an interface) stays in and is looked at as before. Pushes
+  are classified on the next lookup; `reset` cuts the scan to its level;
+  every other change of `types` (a case split's narrowing, `set_type`,
+  `restore_values`) drops it. So `locals` visits the same candidates in
+  the same order, and skips only `force` calls that returned their
+  argument. A debug assertion checks the left-out types still qualify; a
+  driver test (`interfaces::a_local_dictionary_is_found_after_its_type_changes`)
+  pins a variable typed by a metavariable solved later, one refined by a
+  `match`, and a level reused by a sibling lambda.
+- **Prediction:** the 234 samples of about 500 gone: k8000 about 45%
+  faster, l8000 (no interface method) unchanged. **Outcome:** better
+  than predicted, 63% (the walk also touched every slot's cold `Rc`).
+
+Probes as SW-7133's, generated into scratch (`k`: `def f (m: Nat): Nat`,
+`let xi := x(i-1) + 1`). Release `check --no-cache --timings=all`,
+`STITCHWORT_JOBS=2`, `f`'s elaboration ms (measured, best of two warm runs
+each, interleaved, load 7-12); steps, nodes, kernel time and the whole
+output identical:
+
+| probe | before | after | steps |
+|---|---|---|---|
+| k2000 | 40.0 | 20.3 | 60,807 |
+| k4000 | 135.2 | 58.1 | 120,807 |
+| k8000 | 489.1 | 183.1 | 240,807 |
+| l8000 | 183.1 | 180.5 | 260,129 |
+
+k growth from 2000 to 8000: n^1.82 before, n^1.65 after, now level with
+`l`, whose remaining items are SW-7278's (`Slots::shared` in the kernel,
+the shadow lint, fixed by SW-7296 on its branch).
 
 ### SW-7278: the checker evaluates a small term in only the innermost slots it reads; 8,000 `let`s from 0.48 s to 0.19 s to elaborate, steps unchanged
 

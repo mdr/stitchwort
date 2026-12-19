@@ -112,6 +112,23 @@ struct ScopeIndex {
     last: stitchwort_core::collections::HashMap<u64, usize>,
 }
 
+/// Which of a context's first `len` variables may hold a dictionary, for
+/// [`Ctx::dictionary_levels`]: the rest have types that are, as values,
+/// already a non-interface type former, a function type, a sort, an
+/// equation or stuck on a variable. Forcing such a value returns it as it
+/// is, whatever metavariables are solved later, and whether a data type is
+/// an interface can't change while the elaborator is borrowed by a `Ctx`,
+/// so they stay excluded until their slot's type is replaced. Kept as
+/// variables are added; cut by [`Ctx::reset`] and dropped by every other
+/// change of `types`. Without it, every interface method use (each `+`)
+/// looked at the type of every variable in scope: quadratic in a long
+/// `let` block (SW-7297).
+#[derive(Default)]
+struct DictionaryScan {
+    len: usize,
+    open: Vec<usize>,
+}
+
 /// How long a scope has to be for [`Ctx::scope_position`] to index it.
 const INDEXED_SCOPE: usize = 64;
 
@@ -172,6 +189,8 @@ pub struct Ctx<'e> {
     pub(crate) scope: Frozen<(String, usize)>,
     /// Where each name is last in a long `scope`, for [`Ctx::scope_position`].
     scope_index: std::cell::RefCell<Option<ScopeIndex>>,
+    /// The variables that may hold a dictionary, for [`Ctx::dictionary_levels`].
+    dictionary_scan: std::cell::RefCell<DictionaryScan>,
     /// How each variable was bound: an implicit or `auto` parameter keeps
     /// its kind when a local definition captures it
     /// (docs/proposals/syntax-conveniences.md §2.1).
@@ -417,6 +436,7 @@ impl Saved {
             written: Frozen(c.written.clone()),
             scope: Frozen(c.scope.clone()),
             scope_index: std::cell::RefCell::new(None),
+            dictionary_scan: Default::default(),
             kinds: Frozen(c.kinds.clone()),
             locals: c.locals.clone(),
             lets: Frozen(c.lets.clone()),

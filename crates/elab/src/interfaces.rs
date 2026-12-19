@@ -2218,7 +2218,7 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
 fn locals(cx: &Ctx) -> Result<Vec<Candidate>> {
     let g = cx.g();
     let mut out = Vec::new();
-    for level in (0..cx.level()).rev() {
+    for level in cx.dictionary_levels().into_iter().rev() {
         // The head is looked at glued first: forcing a glued call with
         // gluing off (as `decide` searches) evaluates it all the way down,
         // which for a hypothesis like `h: P20 n` with `P20 x := P19 x ∧ P19
