@@ -65768,7 +65768,7 @@
     {
       "id": 7278,
       "title": "[Opus] Long let blocks, what's left after SW-7133 (l8000 4.2x faster, still superlinear): Ctx::define's eval copies the whole Env for each let (243/380 elaborating samples at l8000; value::eval, kernel's Env representation: persistent env, cf. SW-7118); interfaces::locals under local_dictionary walks every local for each + (144/880 at k8000); queue::used_owning_lets (19). Profile, fix the top item; kernel Env change needs docs/core.md if semantics are touched (they shouldn't be)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65776,7 +65776,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:28, Opus, est. 50 min.",
+      "body": "Started 19 Dec 04:28, Opus, est. 50 min.\n\nDone (Opus): Ctx::eval/define pass eval only the innermost slots a small, binder-free term reads (elab only, kernel untouched). l8000 elab 481 -> 188 ms, l2000 38 -> 22, k8000 789 -> 500; steps/output identical; growth n^1.83 -> n^1.55. Left: kernel Slots::shared (SW-7118), lint_shadow::bind_exempt, interfaces::locals (k8000), used_owning_lets. Commit b77aad760c.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
