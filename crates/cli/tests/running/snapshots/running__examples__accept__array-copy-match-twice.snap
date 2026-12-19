@@ -3,17 +3,17 @@ source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
 [W-ARRAY-COPY] Warning: this `match` copies its array, which its `push` changes: it is used again afterwards
-    ╭─[ accept/array-copy-match-twice.sw:13:5 ]
+    ╭─[ accept/array-copy-match-twice.sw:17:5 ]
     │
- 13 │ ╭─▶     match o with
+ 17 │ ╭─▶     match o with
     ┆ ┆   
- 15 │ ├─▶       | None => 0
+ 19 │ ├─▶       | None => 0
     │ │                       
     │ ╰─────────────────────── copies the whole array, O(size)
     │
-    ├─[ accept/array-copy-match-twice.sw:13:5 ]
+    ├─[ accept/array-copy-match-twice.sw:17:5 ]
     │
- 13 │     match o with
+ 17 │     match o with
     │           ┬  
     │           ╰── used again here
     │ 

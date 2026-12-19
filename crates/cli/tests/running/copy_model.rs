@@ -16,11 +16,12 @@ const PROBE: &str = include_str!("copy_model/copy_model.sw");
 /// copies the machine makes now, and why. The test requires exactly that
 /// mismatch, so the fix that closes it fails the test until its row goes.
 const KNOWN_GAPS: &[(&str, usize, &str)] = &[
-    // Sound but loose: charged an upper bound, 2 copies.
+    // Sound but loose: charged an upper bound, 3 copies.
     (
-        "bothPushed",
-        1,
-        "the second push of the same option's array is charged a copy, the machine makes one",
+        "threeHeld",
+        2,
+        "one array held by three arguments of a call, all changed: each is charged a copy, the \
+         machine makes two",
     ),
 ];
 

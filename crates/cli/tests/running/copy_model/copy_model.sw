@@ -146,9 +146,38 @@ def bothPushed (o: Option (Array Nat)): Nat := match o with
       | None => 0
   | None => 0
 
-test "bothPushed charged 2" := bothPushed.time (Some (mk size)) / size == 2
+test "bothPushed charged 1" := bothPushed.time (Some (mk size)) / size == 1
 
 def runBothPushed (n: Nat): Bool := bothPushed (Some (mk n)) == 2 * n + 2
+
+-- Three arguments of one call hold the array and the callee changes it
+-- through each: the machine makes two copies, where two holders
+-- (`bothPushed`) make one. Charged three: the pair rule (consume.rs
+-- `second_of_pair`) needs exactly two, so that this is never charged less.
+def pushThree (a: Array Nat) (o p: Option (Array Nat)): Nat := match o with
+  | Some b =>
+    match p with
+      | Some c => (a.push 1).size + (b.push 2).size + (c.push 3).size
+      | None => 0
+  | None => 0
+
+def threeHeld (a: Array Nat): Nat := pushThree a (Some a) (Some a)
+
+test "threeHeld charged 3" := threeHeld.time (mk size) / size == 3
+
+def runThreeHeld (n: Nat): Bool := threeHeld (mk n) == 3 * n + 3
+
+-- The array is passed twice and the callee changes it through one only:
+-- the other reference stays held, one copy.
+def pushOne (a: Array Nat) (o: Option (Array Nat)): Nat := match o with
+  | Some b => (a.push 1).size + b.size
+  | None => 0
+
+def oneChanged (a: Array Nat): Nat := pushOne a (Some a)
+
+test "oneChanged charged 1" := oneChanged.time (mk size) / size == 1
+
+def runOneChanged (n: Nat): Bool := oneChanged (mk n) == 2 * n + 1
 
 -- array-copy-tuple-accumulator.sw: the accumulator's array is read again
 -- by each step, three steps.
