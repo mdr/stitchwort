@@ -66201,7 +66201,7 @@
     {
       "id": 7302,
       "title": "[Sonnet] readings::auto_reads_at_most_64_test_facts fails on main (no E-AUTO-STUCK with 62 later facts: auto now finds x ∈ xs past its 64-read limit). Already failing at 9a003465da (before SW-7299 and SW-7008), so older than tonight's merges; the rolling check didn't report it. Find the commit (git log on auto.rs MAX_READS and fact reading; bisect only if the log can't explain it), then fix the limit or the test with understanding (the limit is a speed bound, §9).",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66209,10 +66209,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 07:39, Sonnet, est. 25 min.",
+      "body": "Started 19 Dec 07:39, Sonnet, est. 25 min.\n\nMerged 19 Dec: SW-3076 (5ec12173cc, 18 Dec) stopped counting leaf facts against MAX_READS on purpose; the test's later facts were leaves. Test now uses (c && c) = True facts: 62 later → proves, 63 → E-AUTO-STUCK (h takes 2 reads). auto.rs unchanged. Check: readings:: on main. Model result: Sonnet, worked, ~5 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "dd77eda25b"
+      ]
     }
   ]
 }
