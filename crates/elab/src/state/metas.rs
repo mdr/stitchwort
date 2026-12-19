@@ -84,12 +84,15 @@ pub struct MetaSubject {
 pub enum FieldUndo {
     Type(usize, usize, Option<(Value, usize)>),
     Instance(usize, usize, Option<Value>),
+    Fallback(usize, usize, Option<Value>),
 }
 
 impl FieldUndo {
     fn made(&self) -> usize {
         match self {
-            FieldUndo::Type(_, made, _) | FieldUndo::Instance(_, made, _) => *made,
+            FieldUndo::Type(_, made, _)
+            | FieldUndo::Instance(_, made, _)
+            | FieldUndo::Fallback(_, made, _) => *made,
         }
     }
 }
@@ -121,7 +124,7 @@ pub struct MetaStore {
     /// they may name a metavariable that no longer exists. Cleared with
     /// `metas`.
     pub subject_log: RefCell<Vec<(usize, usize)>>,
-    /// What [`Meta::ty`] and [`Meta::instance`] held before a write to a
+    /// What [`Meta::ty`], [`Meta::instance`] and [`Meta::fallback`] held before a write to a
     /// metavariable that wasn't the newest, with how many metavariables
     /// there were then: such a value can only mention those, so
     /// [`MetaStore::restore`] to fewer puts back what was there. (A write
@@ -238,6 +241,18 @@ impl MetaStore {
             self.field_log
                 .borrow_mut()
                 .push(FieldUndo::Instance(m, made, old));
+        }
+    }
+
+    /// Records `solution` as `m`'s [`Meta::fallback`].
+    pub fn set_meta_fallback(&self, m: usize, solution: Value) {
+        let mut metas = self.metas.borrow_mut();
+        let made = metas.len();
+        let old = metas[m].fallback.replace(solution);
+        if m + 1 < made {
+            self.field_log
+                .borrow_mut()
+                .push(FieldUndo::Fallback(m, made, old));
         }
     }
 
@@ -431,6 +446,11 @@ impl MetaStore {
                 FieldUndo::Instance(m, _, old) => {
                     if let Some(meta) = metas.get_mut(m) {
                         meta.instance = old;
+                    }
+                }
+                FieldUndo::Fallback(m, _, old) => {
+                    if let Some(meta) = metas.get_mut(m) {
+                        meta.fallback = old;
                     }
                 }
             }

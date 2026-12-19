@@ -440,9 +440,8 @@ pub(super) fn fill_arguments(
         }
     }
     undo_since(g, trail);
-    let mut metas = g.store.metas.borrow_mut();
     for (m, solution) in found {
-        metas[m].fallback = Some(solution);
+        g.store.set_meta_fallback(m, solution);
     }
     Ok(true)
 }

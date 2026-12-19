@@ -493,6 +493,29 @@ mod tests {
         ));
     }
 
+    /// A fallback given to an older unknown in an attempt that is undone
+    /// goes back with it: the surviving attempt never chose it (SW-7281).
+    #[test]
+    fn a_fallback_written_to_an_older_unknown_is_undone() {
+        let e = crate::Elaborator::test_elaborator();
+        let mut cx = Ctx::new(&e, span());
+        let (old, _) = meta(&cx, &[]);
+        let (kept, _) = meta(&cx, &[]);
+        cx.metas().set_meta_fallback(kept, ty(0));
+        let before = Snapshot::take(&cx);
+        let _ = meta(&cx, &[]);
+        cx.metas().set_meta_fallback(old, ty(1));
+        cx.metas().set_meta_fallback(kept, ty(2));
+        // Something made after, so the writes above aren't to the newest.
+        let _ = meta(&cx, &[]);
+        before.restore(&mut cx);
+        assert!(cx.metas().metas.borrow()[old].fallback.is_none());
+        assert!(matches!(
+            cx.metas().metas.borrow()[kept].fallback,
+            Some(Value::Sort(_))
+        ));
+    }
+
     #[test]
     fn metavariables_made_by_pruning_are_dropped() {
         let e = crate::Elaborator::test_elaborator();
