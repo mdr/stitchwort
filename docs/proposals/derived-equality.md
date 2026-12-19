@@ -242,6 +242,10 @@ h`, whose other branches refute `h`; `T.%etaAt s t h : T.%view s t h = s`
 is a `J` over `T.%eta`, n cases of `rfl`. The tags' cases are core lemmas
 (`Ordering.tagsEqual`, `tagsFlip`, `tagsTrans`, `DecEq.tagsSame`). 94
 constructors went from 12.3 s to 0.17 s [measured; docs/performance/log.md].
+The proofs were linear, but the projections under them were not: each
+`T.%C%k%at` refuted every other constructor, n² nodes in all. They are casts
+of one shared getter now, `T.%get`, typed by a tag-indexed field family
+`T.%F` (stage 1 of [derived-linear.md](derived-linear.md), SW-7299).
 
 **As built (stage 3, SW-3371).** The plan (`derive.rs`, `Plan`) is made
 once for a group: its *roots* are the group's types, in declaration order,

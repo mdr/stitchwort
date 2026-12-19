@@ -306,6 +306,29 @@ measures the new figure.
 today), about 54 M kernel steps (139.9 M), about 6.5 s wall (18.5 s),
 range 5.5 to 8 s [estimated].
 
+**As built (stage 1, SW-7299).** `T.%F`, `T.%get`, the data fields' `at`s
+as casts and `%pack` through a one-arm `%C%packSel`, as above, for each
+member, declared on first use (`derive.rs`, `field_family`). Three
+differences from the plan:
+
+- `%C%k` stays a full `case` (the fallback in §4.3, "Run time"): as a cast
+  through `%C%k%sel` it made a run of derived `==` and `<` 1.84x slower
+  and their steps when checking by computing 1.52x [measured].
+- Proof fields keep their refuting `at`s (no `%PF`/`%getP`): `%PF`'s arms
+  mention every constructor's data `at`s, so it can only be built once all
+  of them are, which the rebuild's constructor-by-constructor order doesn't
+  give. Fields in a universe above `Type` keep theirs too (no second family).
+  Both stay quadratic only in the number of such fields.
+- Each `at`'s type is computed with the earlier fields as variables, then
+  those replaced by the `at` calls: evaluating a call of an `at` that is a
+  cast unfolds it, and the statement would have read `J …` where it read
+  `T.%C%0%at s h`.
+
+Measured at 400 × 3 [measured, docs/performance/log.md]: 1.87 M nodes,
+85 M steps, 14.9 s against 18.7 s on the same machine. The time missed the
+prediction: kernel time per step didn't fall with the node count, and
+elaboration didn't shrink.
+
 ## 6. Decisions
 
 None for Matt: no derived statement changes, no kernel change, nothing
