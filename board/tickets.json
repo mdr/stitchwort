@@ -66012,7 +66012,7 @@
     {
       "id": 7292,
       "title": "[Sonnet] Measuring guide gaps (SW-7286 friction): don't compare build --native executables from two compiler binaries (they link the worktree's libstitchwort_standalone); STITCHWORT_NATIVE_DUMP per-body sizes as the conclusive 'native code unchanged' check; the cache-file mtime check is unreliable, say what to use; how to get a 'before' for in-process benches (--update --baseline FILE on a no-fix build)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66020,7 +66020,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:36, Sonnet, est. 25 min (docs only).",
+      "body": "Started 19 Dec 05:36, Sonnet, est. 25 min (docs only).\n\nDocs added to docs/performance/log.md and docs/testing.md; left out the E-NO-TIME-for-lambdas and test-vs-eval .time claims (unverified).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
