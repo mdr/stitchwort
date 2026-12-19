@@ -65718,7 +65718,7 @@
     {
       "id": 7276,
       "title": "[Sonnet] Native profile helper (SW-7273 finding): turn a macOS sample address into a body and bytecode instruction; pc_map exists but only tests reach it (expose via CLI or env), and STITCHWORT_NATIVE_DUMP's @@ addresses didn't match sampled ones; add the recipe to the measuring guide in docs/performance/log.md",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
