@@ -1,5 +1,5 @@
 {
-  "next": 7321,
+  "next": 7325,
   "tickets": [
     {
       "id": 47,
@@ -66527,6 +66527,70 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7321,
+      "title": "[Sonnet] Deriving stage 1 (SW-7300 profile): stop zonk_let's failed fold-back attempts on derived == and < (reads back to its 10,000-node limit and gives up; ~0.85 s in == alone on 400×3). Count attempts first, then skip them where they can't succeed; predicted 400×3 10.5 → ~9.4 s; results and hashes unchanged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7322,
+      "title": "[Opus] Deriving stage 2 (SW-7300 profile): derived induct in step form: helpers take one step function instead of the n cases, so checking induct isn't cubic in constructors (556 M of 565 M values copied on 400×3 before SW-7117); T.induct's statement unchanged; predicted with stage 1 ~8.5 s",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 19:18, Fable build (Matt: Fable lanes until 21:00), est. 40 min; hard stop 20:50.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7323,
+      "title": "[Sonnet] Deriving stage 3 (SW-7300 profile): profile derived <'s apply_args_postponing (1.9 s) and the update lemmas' signature (0.7 s) on the 400×3 and List Nat probes; plan only",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7324,
+      "title": "[DeepSeek] Recalibrate search_match::a_long_chain_of_arrows_is_searched_promptly (crates/driver/tests/library/search_match.rs) after SW-7117 made env copying linear: one_opening = ARROWS*33/2; alone < 150*one_opening; with_candidates - alone < one_opening; with_candidates < 5*half/2; update its doc (no longer quadratic / 46 M). Figures in docs/reviews/SW-7117-review.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
