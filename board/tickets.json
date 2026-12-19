@@ -1,5 +1,5 @@
 {
-  "next": 7334,
+  "next": 7335,
   "tickets": [
     {
       "id": 47,
@@ -66543,7 +66543,7 @@
     {
       "id": 7321,
       "title": "[Sonnet] Deriving stage 1 (SW-7300 profile): stop zonk_let's failed fold-back attempts on derived == and < (reads back to its 10,000-node limit and gives up; ~0.85 s in == alone on 400×3). Count attempts first, then skip them where they can't succeed; predicted 400×3 10.5 → ~9.4 s; results and hashes unchanged",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66551,10 +66551,12 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 19:41, Fable build (Matt: Fable lanes until 21:00), est. 25 min; hard stop 20:50.",
+      "body": "Started 19 Dec 19:41, Fable build (Matt: Fable lanes until 21:00), est. 25 min; hard stop 20:50.\n\nMerged 19 Dec (orchestrator reviewed the diff: name-based skip of the unfolded read for derived =='s %d let, whose unfolded form was never kept). Count first found 400 limit hits, all %d in %sameIff (0.71 s), not field lets. 400×3 10.20 → 9.32 s user (pred ~9.4), List Nat 9.0 → 8.1 s; node counts and hashes identical. Check: 7 sweeps + 40 tests. End-state follow-up SW-7334. Model result: Fable, worked, 23 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "ff479fcea0"
+      ]
     },
     {
       "id": 7322,
@@ -66739,6 +66741,22 @@
     {
       "id": 7333,
       "title": "[Opus] refold (zonk_solved → refold → fold_back) walks each solved unknown's solution once per let in scope: count first, then one walk testing all lets; terms must come out identical. Predicted −0.3 s on 400×3, uncertain (SW-7323 stage 3c)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7334,
+      "title": "[Opus] zonk_let reads each let's normal forms eagerly (~0.55 s on the 400×3 probe after SW-7321) even when no solution could contain them; read the unfolded form lazily in refold, capped at the folded term's size, exact by construction, and drop SW-7321's name-based %d skip. Larger change to Around; overlaps SW-7333 (refold), do together",
       "status": "backlog",
       "agent": "",
       "where": "",
