@@ -66097,7 +66097,7 @@
     {
       "id": 7297,
       "title": "[Opus] interfaces::locals under local_dictionary forces every local's type for each + (SW-7278 profile: 234 samples at k8000, now the top item): keep a per-context record of locals whose type is an interface, careful with case-split narrowing that changes types; results unchanged; measure k8000",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66105,10 +66105,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:11, Opus, est. 40 min.",
+      "body": "Started 19 Dec 05:11, Opus, est. 40 min.\n\nMerged 19 Dec: Ctx keeps a DictionaryScan (levels that may hold a dictionary; excluded types are ones force returns unchanged); dropped on any type change. k2000 40 → 20 ms, k4000 135 → 58, k8000 489 → 183 (predicted 45%); output identical; test interfaces::a_local_dictionary_is_found_after_its_type_changes. Model result: Opus, worked, ~20 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "ef808d2000"
+      ]
     },
     {
       "id": 7298,
