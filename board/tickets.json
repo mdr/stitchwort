@@ -66364,7 +66364,7 @@
     {
       "id": 7311,
       "title": "[Fable, paper] Design: keep state-handler updates in place under an outer ability (SW-7308 F1): fuse the state loop under an open row, or let a closure unique at its last call hand over its captures (multishot-safe only with a run-time count test at the call); confirm the cause with a bytecode dump first; note in docs/proposals with D questions",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66372,7 +66372,7 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 18:27, Fable paper (Matt: Fable lanes until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
