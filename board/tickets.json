@@ -66753,7 +66753,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66761,7 +66761,7 @@
     {
       "id": 7334,
       "title": "[Opus] zonk_let reads each let's normal forms eagerly (~0.55 s on the 400×3 probe after SW-7321) even when no solution could contain them; read the unfolded form lazily in refold, capped at the folded term's size, exact by construction, and drop SW-7321's name-based %d skip. Larger change to Around; overlaps SW-7333 (refold), do together",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -66769,10 +66769,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:19, Fable paper (design with SW-7333; Matt: keep going until 21:00).",
+      "body": "Started 19 Dec 20:19, Fable paper (design with SW-7333; Matt: keep going until 21:00).\n\n19 Dec, Fable note docs/proposals/lazy-refold.md: measured eager reads 0.15 s on 400×3 (not 0.55); design: forms in a cell filled on first use, shape skip replacing the %d name test (size cap rejected: not exact). Build after SW-7333 step 1 (Opus 35 min, −0.05-0.1 s). Model result: Fable, worked, ~9 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "adade7e6e5"
+      ]
     },
     {
       "id": 7335,
@@ -66861,7 +66863,7 @@
     {
       "id": 7340,
       "title": "[Sonnet] An n-arm match in a plain def goes through the match compiler three times (SW-7331 counted 3n²+5n+3 lookups before, 8n+3 after): find why and whether two passes can be avoided; helps every large match",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66869,7 +66871,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 20:30, Fable paper (Matt: keep going until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66893,7 +66895,7 @@
     {
       "id": 7342,
       "title": "[Fable, paper] The elaborator's syntactic readers of closure bodies (cases.rs apply_guarded, literal_facts.rs, walk/mod.rs done_rest, matching/untouched.rs; also check/apply.rs, cost.rs, lint.rs) behave differently for the same hypothesis inside and outside a case branch (a re-read body is normalised): survey and propose making them semantic; changes what automation finds, so Matt's (SW-7338 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66901,7 +66903,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 19 Dec 20:30, Fable paper (Matt: keep going until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
