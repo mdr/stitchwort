@@ -1,5 +1,5 @@
 {
-  "next": 7286,
+  "next": 7288,
   "tickets": [
     {
       "id": 47,
@@ -65868,7 +65868,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nOpus review 19 Dec (c44c806485, docs/reviews/SW-7284-review.md): don't merge yet: condNested/condAlias (push in an if's condition, other field read in a branch) charged in place but the machine copies, because take_apart gives up at an if; the same gap is on main for flat records (condFlat). Waits for SW-7286 (runtime fix); then add the review's F2 examples and F3 comment fix. Audit gap → SW-7287.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -65882,6 +65882,38 @@
       "labels": [
         "kind:perf",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7286,
+      "title": "[Opus] Cost model undercounts an array push in an if's condition (SW-7284 review F1, on main today): def condFlat (d: Duo): Nat := if (d.left.push 1).size > 3 then d.right.size else 0 is charged in place (consume.rs verdict, f.time) but the machine copies the array, because Simp::take_apart's taken_apart_first (crates/rt/src/opt.rs ~1571) gives up at an if (~1584), so the record is alive during the push. Fix the runtime to match the model: take a record apart before an if / NumSwitch / match whose condition reads one of its fields while a branch reads it again. Add condFlat (and nested/alias shapes from docs/reviews/SW-7284-review.md on lane/SW-7284) as examples with time theorems, and check the machine's copy count with opaque inputs (recursive hide wrapper, see the review's friction). Then SW-7284 can merge",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 03:18, Opus, est. 45 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7287,
+      "title": "[Sonnet] Audit: compare the cost model's in-place verdicts with the machine's copy counts (SW-7284 review finding 2): run each examples/accept/array-copy-* and time-* program with opaque inputs (built by a function the optimiser can't see through; no Unit-argument makers) under run --machine --profile, and check copies match the charges consume.rs made (reference.rs:276-282 says this belongs to the machine's copy count, but nothing runs it). A test or task, run by the verifier for consume.rs/opt.rs changes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "performance",
       "body": "",
