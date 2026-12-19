@@ -1,5 +1,5 @@
 {
-  "next": 7337,
+  "next": 7340,
   "tickets": [
     {
       "id": 47,
@@ -66775,7 +66775,7 @@
     {
       "id": 7335,
       "title": "[Fable, paper] After SW-7322, the 400×3 List Node derive probe still has ~1 s more kernel time and ~10 M more values copied than the List Nat variant: attribute it (T.%cases%induct's n-armed case under n function-typed hypotheses / Unchanged::look; inductMem's n adapters; other) with SW-7322's binary, and plan",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66783,10 +66783,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:11, Fable paper (Matt: keep going until 21:00).",
+      "body": "Started 19 Dec 20:11, Fable paper (Matt: keep going until 21:00).\n\n19 Dec, Fable profile docs/reviews/SW-7335-induct-kernel-remainder.md: the 1.17 s gap is %cases%induct's branch entry re-reading all n case types (Unchanged refuses Pi/Lam) plus a cubic whole-context copy in Rebuild::read_back's eval. Plan: SW-7337 (identical results), SW-7338 design (kernel rule), SW-7339 audit. Model result: Fable, worked, ~8 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "4f34c2676a"
+      ]
     },
     {
       "id": 7336,
@@ -66799,6 +66801,54 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7337,
+      "title": "[Opus] Kernel Rebuild::read_back evaluates with a fresh copy of the whole context per closure (eval → env.into(), check.rs:2947, value.rs:1289): build the environment once and use eval_shared as Ctx does (check.rs:218). Results identical, no rule change. Predicted 400×3 List Node kernel 2.78 → ~2.4 s; stop if under 0.15 s. Guard test, perf-log entry, small Fable review (SW-7335 stage 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7338,
+      "title": "[Fable, paper] Kernel Unchanged (and substitution_reach) accepting a closure whose captured environment can't mention the matched variable, so refine_branch stops re-reading every function-typed hypothesis in each branch (SW-7335 stage 2a design note; 160,000 re-reads on derived %cases%induct at 400; predicted −0.6 s kernel). Kernel: docs/core.md, soundness, display differences (may be a D question)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 20:21, Fable paper (Matt: keep going until 21:00).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7339,
+      "title": "[Sonnet] Audit value::eval's whole-slice env copy per call on long contexts (refine_branch's eval(&g,&cx.env,goal) per branch, others); refine_branch's three substitute_in calls don't share seen; 'values copied' counter misses closure_env::build (missed 65 M copies in SW-7335)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
