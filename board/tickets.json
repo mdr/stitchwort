@@ -57275,7 +57275,7 @@
     {
       "id": 6802,
       "title": "[Opus] kernel: charge or memoise the alike walk for neutral pairs (Fable F1 on SW-6794: a non-alike neutral pair is re-walked at every stride meeting, uncharged; charge via identical_charged or ask alike after the tree memo lookup); the other half of SW-6787's N2. See docs/reviews/SW-6794-kernel-alike-neutrals.md",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -57283,9 +57283,9 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 19 Dec 18:30, Fable build (Matt: Fable lanes until 21:00), est. 40 min; Fable review before merge.",
       "created": "2026-12-13",
-      "updated": "2026-12-13",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
