@@ -63215,7 +63215,7 @@
     {
       "id": 7136,
       "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 7813, from accept/not-equal-bool-in-statement.sw): E-INTERNAL panic at crates/core/src/value.rs:6208 'variable at level 2 read back with 2 in scope: the caller is quoting outside the context the value was made in'. Mutation: line 9 (xs: List Nat) → (xs: True Nat); line 13 drops the ': List Nat' on a lambda binder. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=7813. Reproduce, minimise, fix in the elaborator (an error, not a panic), example",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63223,7 +63223,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Started 19 Dec 00:37, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 00:37, Sonnet, est. 35 min.\n\nReproduced on main; cause annotation_metas_may_ignore quoting a meta type made under the annotation's own binder; fixed by arity check; examples reject/ascribed-not-equal-unannotated-binder, accept/not-equal-bool-unannotated-binder; fuzz ONLY=7813 passes.",
       "created": "2026-12-17",
       "updated": "2026-12-19",
       "commits": []
