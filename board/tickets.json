@@ -66063,7 +66063,7 @@
     {
       "id": 7295,
       "title": "[Sonnet] Check global names are unique in Program::validate (debug builds), so a name clash fails at lowering instead of only in native code (SW-7294 finding: twin names clashed silently); also check lambda twins {owner}.λ{l} can't clash with opt.rs's lifted lambdas of the same name (opt.rs ~2441)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66071,7 +66071,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 05:38, Sonnet, est. 25 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
