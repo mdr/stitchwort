@@ -1,5 +1,5 @@
 {
-  "next": 7280,
+  "next": 7281,
   "tickets": [
     {
       "id": 47,
@@ -63159,10 +63159,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 01:44, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 01:44, Sonnet, est. 35 min.\n\nMerged 19 Dec. Cause: the pre-pass judged a let's value without the block's earlier let names, so let step := next; step start looked pure. Fix in effects.rs: walks record let aliases (bare names) and judge a call head by what it stands for, innermost binding wins; no cost without aliases. Example let-bound-failing-function (accept, with a shadowing case) failed with E-ABILITY before. Non-bare aliases → SW-7280. Model result: Sonnet, worked, ~14 min (est. 35).",
       "created": "2026-12-16",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "b161ecfe6c"
+      ]
     },
     {
       "id": 7133,
@@ -65767,6 +65769,22 @@
       "where": "",
       "labels": [
         "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7280,
+      "title": "[Sonnet] Effects pre-pass: let-bound effectful values that aren't a bare name (SW-7132 left): let step := (x => next x) and let step := next 1 in a {Fail} fn still give E-ABILITY at step start; keep the let's value expression (or the walk's bindings in a scope the walk sees) so the call head is judged by what it stands for; reject→accept example; no types needed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
         "impact:low"
       ],
       "epic": "elaborator-kernel",
