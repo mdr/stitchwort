@@ -65951,7 +65951,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.\n\nOpus review 19 Dec (3dd7755767, docs/reviews/SW-7288-review.md): don't merge yet: p1 = armSplit a (Some a) c charged 0, machine copies 1 (second_of_pair + dropped_by_call excuse both). Sent back for F1 (excuse the later only when the earlier is judged a copy) + F2 comments + regression probes.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
