@@ -65398,7 +65398,7 @@
     {
       "id": 7258,
       "title": "[Sonnet] Specialiser sees inside closures (SW-7256 lane A): calls/fixed/only_applied/redirect/Own::builds (opt.rs:1989, 2513) stop at a lambda's boundary, so a recursive call passing the closure on inside a bind continuation keeps each/NonEmptyList.find generic; follow closures into lambda bodies; ~4.7% on a probe loop (measured), less on parsers. Also reconcile calls vs Cx::recursive on recursion inside lambdas.",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65406,9 +65406,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.",
+      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.\n\nDone 19 Dec: specialiser follows closures into lambdas (calls via Cx::recursive; fixed/only_applied/Own::builds read through closures; Redirect makes lambda copies). Probe -23.1%, expressions -0.03%, scan -0.85%, bridge +0.04% (instructions, medians of 3). Tests: new lower test, lower:: set, effect_runtime/tick_counts/alloc_trace all pass. Log entry added.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
