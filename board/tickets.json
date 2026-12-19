@@ -65588,7 +65588,7 @@
     {
       "id": 7269,
       "title": "[Sonnet] Measuring method fix (SW-7250 spike finding 1): a project's native code cache belongs to one build, so interleaving two binaries in one folder recompiles everything on each long run (lane 2's 296 G was 256 G running + 40 G compiling). Document 'give each binary its own --cache-dir' in docs/reviews/SW-7241-mechanical-twins.md's method, docs/performance/ and the brief template (docs/workflow.md 'Writing a brief' perf lines); check bench/compare's runner does the same",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65596,7 +65596,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:22, Sonnet paper (docs only), est. 15 min.",
+      "body": "Started 19 Dec 00:22, Sonnet paper (docs only), est. 15 min.\n\nDone 19 Dec 00:24: method in docs/performance/log.md ('Measuring native code: one cache folder per binary'), correction in SW-7241 note, brief line in workflow.md. bench/compare builds and runs a single stitchwort binary per invocation (compare.py, instructions.py take one --sw), so it does not interleave two builds; its 'run --native' runner uses the project's default cache folder, so another binary run in the same folder would still evict it. No code change.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": []
