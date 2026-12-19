@@ -65518,7 +65518,7 @@
     {
       "id": 7265,
       "title": "[Opus] Partial twins: keep sums/trmc for twins without dropping calls (SW-7245 finding): twins skip both passes, so non-tail partial recursion holds one frame per level and misses tail-call/TRMC; a variant that keeps calls in place would lift it. Also Collatz at 10.0 G vs fuel ceiling 6.76 G (1.5x), expressions-partial 1.2x: mostly the tick and the [run] wrapper's frame; profile first",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65526,7 +65526,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:05, Opus, est. 45 min.",
+      "body": "Started 19 Dec 00:05, Opus, est. 45 min.\n\nProfile: 13-15% of Collatz samples in sw_prim + its Value drop, all %tick(); [run] wrapper entered once per loop (nothing); rest = non-tail frames (no sums on twins). Fix: inline tick in n1 (cdd0e142db). Collatz 10.31 -> 7.94 G (-23%), expressions-partial 9.13 -> 8.90 G, Day18x180 / Day3x200 flat; both probes now 1.14x their fuel twins. sums/trmc on twins NOT done: would turn a runaway non-tail partial recursion from a depth-limit stop (D4112) into an endless loop -> decision for Matt.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": []
