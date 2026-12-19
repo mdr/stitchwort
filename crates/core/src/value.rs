@@ -909,7 +909,7 @@ pub struct Closure {
     pub body: Rc<Term>,
 }
 
-/// A shared sequence of values: constructor fields and closure environments.
+/// A shared sequence of values: constructor fields.
 ///
 /// Freeing one is bounded like freeing a [`Shared`]: the default recursive
 /// drop down to [`NESTING_LIMIT`] levels, then, however deeply the values
@@ -960,127 +960,16 @@ impl<const N: usize> From<[Value; N]> for Values {
     }
 }
 
-/// A closure's environment: the values its body's variables stand for, the
-/// innermost last. Separate from [`Values`] (constructor fields, which are
-/// built once and read by position) so that the representation can change
-/// without touching the readers: everything reaches the values through the
-/// methods here, by de Bruijn index ([`Env::var`]) or by level
-/// ([`Env::level`]).
-#[derive(Clone, Debug)]
-pub struct Env(Values);
-
-impl Env {
-    /// No variables.
-    pub fn empty() -> Env {
-        Env(Values::from([]))
-    }
-
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    /// The variable with de Bruijn index `ix` (0 is the innermost).
-    pub fn var(&self, ix: usize) -> &Value {
-        &self.0[self.0.len() - 1 - ix]
-    }
-
-    /// The variable bound at `level` (0 is the outermost).
-    pub fn level(&self, level: usize) -> &Value {
-        &self.0[level]
-    }
-
-    /// The first `level` variables, as an environment of their own.
-    pub fn prefix(&self, level: usize) -> Env {
-        Env(Values::from(&self.0[..level]))
-    }
-
-    /// The variables, outermost first.
-    pub fn iter(&self) -> std::slice::Iter<'_, Value> {
-        self.0.iter()
-    }
-
-    /// The variables, outermost first, as a slice, for code that works on
-    /// plain value slices.
-    pub fn as_slice(&self) -> &[Value] {
-        &self.0
-    }
-
-    pub fn to_vec(&self) -> Vec<Value> {
-        self.0.to_vec()
-    }
-
-    /// This environment with `value` added as the innermost variable, built
-    /// in one allocation; `self` is unchanged.
-    pub fn extend(&self, value: Value) -> Env {
-        Env(self
-            .0
-            .iter()
-            .cloned()
-            .chain(std::iter::once(value))
-            .collect())
-    }
-
-    /// Whether another environment (or closure) holds these same variables.
-    pub fn is_shared(&self) -> bool {
-        self.0.is_shared()
-    }
-
-    /// Whether both are the same allocation, so certainly equal.
-    pub fn ptr_eq(&self, other: &Env) -> bool {
-        Rc::ptr_eq(&(self.0).0, &(other.0).0)
-    }
-
-    /// An address identifying the allocation, for keying by identity: two
-    /// live environments with equal addresses are [`Env::ptr_eq`]. Valid only
-    /// while the caller keeps the environment alive (a freed allocation's
-    /// address can be reused); to compare two environments, use `ptr_eq`.
-    pub fn address(&self) -> usize {
-        Rc::as_ptr(&(self.0).0).cast::<Value>() as usize
-    }
-
-    /// Leaves `empty` in place of the values, for taking them apart
-    /// without recursing (see [`detach`]).
-    fn take_values(&mut self, empty: &Rc<[Value]>) -> Rc<[Value]> {
-        std::mem::replace(&mut (self.0).0, empty.clone())
-    }
-}
-
-impl From<Vec<Value>> for Env {
-    fn from(values: Vec<Value>) -> Env {
-        Env(values.into())
-    }
-}
-
-impl From<&[Value]> for Env {
-    fn from(values: &[Value]) -> Env {
-        Env(values.into())
-    }
-}
-
-impl<const N: usize> From<[Value; N]> for Env {
-    fn from(values: [Value; N]) -> Env {
-        Env(values.into())
-    }
-}
-
-impl FromIterator<Value> for Env {
-    fn from_iter<I: IntoIterator<Item = Value>>(values: I) -> Env {
-        Env(values.into_iter().collect())
-    }
-}
+mod closure_env;
+pub use closure_env::Env;
 
 /// A [`Value`] must stay at 56 bytes: a closure's environment (in `Pi` and
 /// `Lam`) is the one field whose size a change of representation could
-/// grow, and at 64 bytes every value in the machine costs more. (On 64-bit
-/// targets: the browser build's 4-byte pointers make both smaller.)
+/// grow (it must stay 16, asserted beside it), and at 64 bytes every value
+/// in the machine costs more. (On 64-bit targets: the browser build's
+/// 4-byte pointers make both smaller.)
 #[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Value>() == 56);
-#[cfg(target_pointer_width = "64")]
-const _: () = assert!(std::mem::size_of::<Env>() == 16);
 
 thread_local! {
     /// What a taken-apart sequence is left holding, so taking it apart
@@ -1123,7 +1012,7 @@ impl Drop for Spine {
 /// the shared work list (everything it frees has been taken apart), but if
 /// it ever did, a local one would do.
 fn free_iteratively(seed: impl FnOnce(&mut Vec<Value>)) {
-    let Ok(empty) = EMPTY.try_with(Rc::clone) else {
+    let (Ok(empty), Some(empty_env)) = (EMPTY.try_with(Rc::clone), Env::placeholder()) else {
         return; // the thread is ending
     };
     let mut seed = Some(seed);
@@ -1132,7 +1021,7 @@ fn free_iteratively(seed: impl FnOnce(&mut Vec<Value>)) {
             seed(pending);
         }
         while let Some(value) = pending.pop() {
-            detach(value, &empty, pending);
+            detach(value, &empty, &empty_env, pending);
         }
     };
     let shared = PENDING.try_with(|p| match p.try_borrow_mut() {
@@ -1183,7 +1072,7 @@ fn take_apart(mut values: Rc<[Value]>, pending: &mut Vec<Value>) {
 
 /// Moves whatever `value` holds onto `pending` (when it's the only owner),
 /// so that dropping `value` itself doesn't recurse.
-fn detach(value: Value, empty: &Rc<[Value]>, pending: &mut Vec<Value>) {
+fn detach(value: Value, empty: &Rc<[Value]>, empty_env: &Env, pending: &mut Vec<Value>) {
     let mut unwrap = |v: Shared| {
         if let Some(v) = v.into_unique() {
             pending.push(v);
@@ -1194,11 +1083,11 @@ fn detach(value: Value, empty: &Rc<[Value]>, pending: &mut Vec<Value>) {
             take_apart(std::mem::replace(&mut fields.0, empty.clone()), pending);
         }
         Value::Lam(_, _, mut closure, _) => {
-            take_apart(closure.env.take_values(empty), pending);
+            closure.env.take_apart(empty_env, pending);
         }
         Value::Pi(_, _, dom, mut closure, _) => {
             unwrap(dom);
-            take_apart(closure.env.take_values(empty), pending);
+            closure.env.take_apart(empty_env, pending);
         }
         Value::Data(_, mut args) => {
             take_apart(std::mem::replace(&mut (args.0).0, empty.clone()), pending);
@@ -2414,7 +2303,7 @@ fn enter(closure: &Closure, arg: Value) -> Control {
 /// `env` with `value` added as the innermost variable.
 fn extend(env: &Env, value: Value) -> Env {
     if crate::env_metrics::on() {
-        crate::env_metrics::record(env.len(), !env.is_shared());
+        crate::env_metrics::record(env.len(), !env.is_shared(), env.copied_by_extend());
     }
     env.extend(value)
 }
@@ -2550,9 +2439,12 @@ fn eval_ends(g: &Ev, env: &Env, ty: &Term, x: &Term, y: &Term) -> Result<Ends> {
     let was = g.machine.glue.replace(true);
     let ends = (|| {
         Ok(Ends {
-            ty: eval(g, env.as_slice(), ty)?,
-            x: eval(g, env.as_slice(), x)?,
-            y: eval(g, env.as_slice(), y)?,
+            // Each in an environment of its own, so that a closure in one
+            // end never shares its environment with the cast's caller or
+            // with another end.
+            ty: eval_shared(g, env.unshared_copy(), ty)?,
+            x: eval_shared(g, env.unshared_copy(), x)?,
+            y: eval_shared(g, env.unshared_copy(), y)?,
         })
     })();
     g.machine.glue.set(was);
@@ -9525,7 +9417,7 @@ fn same_closure_layer<'v>(a: &'v Closure, b: &'v Closure, work: &mut Vec<Same<'v
     if !same_body {
         work.push(Same::Terms(&a.body, &b.body));
     }
-    // Variable `ix` of the body is `env[len - ix]`: index 0 is the closure's
+    // Variable `ix` of the body is `env.var(ix - 1)`: index 0 is the closure's
     // own parameter, the same fresh variable on both sides. The body's term
     // pair was pushed first, and the work list is last-in first-out, so these
     // value pairs are compared before the bodies: if the bodies differ, the
@@ -10383,7 +10275,7 @@ mod tests {
             panic!("evaluates the first argument")
         };
         // Here and in the argument's evaluation, not in a frame.
-        assert_eq!(Rc::strong_count(&env.0.0), 2);
+        assert_eq!(env.holders(), 2);
         let value = run_on(&g, Control::Eval(arg, arg_env), stack).unwrap();
         // `(Type → Type) → Type`.
         let quoted = quote(&g, 0, &value).unwrap();

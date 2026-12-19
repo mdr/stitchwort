@@ -18,8 +18,9 @@ const BUCKETS: usize = EXACT + 5;
 
 static EXTENDED: [AtomicU64; BUCKETS] = [const { AtomicU64::new(0) }; BUCKETS];
 static UNSHARED: [AtomicU64; BUCKETS] = [const { AtomicU64::new(0) }; BUCKETS];
-/// The values copied into new environments: the sum of the lengths
-/// extended.
+/// The values copied into new environments by extensions: each copies the
+/// extended environment's tail, at most 32 values
+/// ([`Env::copied_by_extend`](crate::value::Env::copied_by_extend)).
 static COPIED: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
@@ -48,9 +49,9 @@ pub fn turn_on() {
 
 /// The values this thread has copied into new environments so far, while the
 /// counters were on: a measure of the evaluator's copying that, unlike time, is the same
-/// on every run. Extending an environment of `n` values copies `n`, so
-/// opening a chain of `n` binders one closure at a time copies about
-/// `n²/2`.
+/// on every run. Extending an environment copies its last 1 to 32 values
+/// (the rest is shared), so opening a chain of `n` binders one closure at
+/// a time copies about `16.5 n`.
 pub fn values_copied() -> u64 {
     COPIED_HERE.with(Cell::get)
 }
@@ -84,14 +85,14 @@ fn label(bucket: usize) -> String {
     }
 }
 
-/// Counts an extension of an environment of `len` values; `unshared` if
-/// nothing else held it.
+/// Counts an extension of an environment of `len` values, which copied
+/// `copied` of them; `unshared` if nothing else held it.
 #[inline(never)]
-pub fn record(len: usize, unshared: bool) {
+pub fn record(len: usize, unshared: bool, copied: usize) {
     let b = bucket(len);
     EXTENDED[b].fetch_add(1, Relaxed);
-    COPIED.fetch_add(len as u64, Relaxed);
-    COPIED_HERE.with(|c| c.set(c.get() + len as u64));
+    COPIED.fetch_add(copied as u64, Relaxed);
+    COPIED_HERE.with(|c| c.set(c.get() + copied as u64));
     if unshared {
         UNSHARED[b].fetch_add(1, Relaxed);
     }
@@ -157,8 +158,10 @@ mod tests {
     fn values_copied_counts_this_thread_only() {
         turn_on();
         let before = values_copied();
-        record(5, false);
-        std::thread::spawn(|| record(100, false)).join().unwrap();
+        record(5, false, 5);
+        std::thread::spawn(|| record(100, false, 100))
+            .join()
+            .unwrap();
         assert_eq!(values_copied() - before, 5);
         assert!(COPIED.load(Relaxed) >= 105);
     }
