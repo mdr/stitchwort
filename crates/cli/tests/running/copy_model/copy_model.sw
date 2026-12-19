@@ -146,9 +146,65 @@ def bothPushed (o: Option (Array Nat)): Nat := match o with
       | None => 0
   | None => 0
 
-test "bothPushed charged 2" := bothPushed.time (Some (mk size)) / size == 2
+test "bothPushed charged 1" := bothPushed.time (Some (mk size)) / size == 1
 
 def runBothPushed (n: Nat): Bool := bothPushed (Some (mk n)) == 2 * n + 2
+
+-- Three arguments of one call hold the array and the callee changes it
+-- through each: the machine makes two copies, where two holders
+-- (`bothPushed`) make one. Charged three: the pair rule (consume.rs
+-- `second_of_pair`) needs exactly two, so that this is never charged less.
+def pushThree (a: Array Nat) (o p: Option (Array Nat)): Nat := match o with
+  | Some b =>
+    match p with
+      | Some c => (a.push 1).size + (b.push 2).size + (c.push 3).size
+      | None => 0
+  | None => 0
+
+def threeHeld (a: Array Nat): Nat := pushThree a (Some a) (Some a)
+
+test "threeHeld charged 3" := threeHeld.time (mk size) / size == 3
+
+def runThreeHeld (n: Nat): Bool := threeHeld (mk n) == 3 * n + 3
+
+-- The array is passed twice and the callee changes it through one only:
+-- the other reference stays held, one copy.
+def pushOne (a: Array Nat) (o: Option (Array Nat)): Nat := match o with
+  | Some b => (a.push 1).size + b.size
+  | None => 0
+
+def oneChanged (a: Array Nat): Nat := pushOne a (Some a)
+
+test "oneChanged charged 1" := oneChanged.time (mk size) / size == 1
+
+def runOneChanged (n: Nat): Bool := oneChanged (mk n) == 2 * n + 1
+
+-- The array is passed twice and the callee changes it through one in each
+-- arm: `a` in the `else` arm, where the other argument is dropped, `o`'s in
+-- the `then` arm, where `a` is read after. The `then` path (taken here)
+-- copies once; the pair rule must not excuse it (review of SW-7288).
+def armSplit (a: Array Nat) (o: Option (Array Nat)) (c: Bool): Nat :=
+  if c then
+    match o with
+      | Some b => (b.push 2).size + a.size
+      | None => 0
+  else (a.push 1).size
+
+def armPair (a: Array Nat): Nat := armSplit a (Some a) (a.size > 0)
+
+test "armPair charged 1" := armPair.time (mk size) / size == 1
+
+def runArmPair (n: Nat): Bool := armPair (mk n) == n + 1 + n
+
+type Tagged = { arr: Array Nat, tag: Nat }
+
+def armSplitRec (a: Array Nat) (x: Tagged) (c: Bool): Nat := if c then (x.arr.push 2).size + a.size else (a.push 1).size
+
+def armPairRec (a: Array Nat): Nat := armSplitRec a { arr = a, tag = 1 } (a.size > 0)
+
+test "armPairRec charged 1" := armPairRec.time (mk size) / size == 1
+
+def runArmPairRec (n: Nat): Bool := armPairRec (mk n) == n + 1 + n
 
 -- array-copy-tuple-accumulator.sw: the accumulator's array is read again
 -- by each step, three steps.

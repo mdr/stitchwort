@@ -1161,8 +1161,11 @@ struct Occ {
     /// arguments, itself or as a field of a record literal written as the
     /// argument: the call's node, the callee and the argument's position.
     call: Option<(usize, DefId, usize)>,
-    /// Whether that is as a field of a record literal.
+    /// Whether that is as a field of a literal (a record's, or another
+    /// data type's: `Some a`).
     in_literal: bool,
+    /// With `in_literal`, the step to the use from the literal's value.
+    step: Option<Step>,
     /// The record fields projected from the variable at this use,
     /// outermost first (`b.inner.left` is `[inner, left]`).
     fields: Vec<usize>,
@@ -1201,6 +1204,8 @@ struct Leaf {
     literal_call: Option<(usize, DefId, usize)>,
     /// Set with `arg_call` for a field of that literal: [`Occ::in_literal`].
     in_literal: bool,
+    /// Set with `in_literal`: [`Occ::step`].
+    lit_step: Option<Step>,
     /// Variables passed bare to a call (its node) as a parameter the
     /// callee never reads. A record passed so isn't passed at run time,
     /// but the caller holds it, and the arrays in it, through the call.
@@ -1656,6 +1661,7 @@ impl An<'_> {
                         holder: lf.field_holder.take(),
                         call: lf.arg_call.take(),
                         in_literal: std::mem::take(&mut lf.in_literal),
+                        step: lf.lit_step.take(),
                         fields: lf.proj.iter().rev().copied().collect(),
                         alias: lf.let_alias.take(),
                     });
@@ -1663,6 +1669,7 @@ impl An<'_> {
                 lf.field_holder = None;
                 lf.arg_call = None;
                 lf.in_literal = false;
+                lf.lit_step = None;
                 lf.last += 1;
             }
             Term::App(..) if self.if_parts(t).is_some() => {
@@ -1747,11 +1754,7 @@ impl An<'_> {
                                     match peel(a) {
                                         Term::Var(_) => lf.arg_call = Some((ptr(t), *id, k)),
                                         Term::Ctor(d, ..)
-                                            if record(g, *d)
-                                                && !g
-                                                    .env
-                                                    .registry()
-                                                    .is_data(Builtin::Array, *d) =>
+                                            if !g.env.registry().is_data(Builtin::Array, *d) =>
                                         {
                                             lf.literal_call = Some((ptr(t), *id, k));
                                         }
@@ -1824,6 +1827,11 @@ impl An<'_> {
                             lf.field_holder = holder;
                             lf.arg_call = call;
                             lf.in_literal = call.is_some();
+                            lf.lit_step = Some(if record(g, *d) {
+                                Step::Field(k)
+                            } else {
+                                Step::Ctor(*c, k)
+                            });
                         }
                         self.order(a, lam, Kind::Plain, span, keys, lf);
                         lf.field_holder = None;
@@ -1871,6 +1879,7 @@ impl An<'_> {
                         holder: None,
                         call: None,
                         in_literal: false,
+                        step: None,
                         fields: Vec::new(),
                         alias: None,
                     });
@@ -1901,6 +1910,7 @@ impl An<'_> {
                         holder: None,
                         call: None,
                         in_literal: false,
+                        step: None,
                         fields: Vec::new(),
                         alias: None,
                     });
@@ -3206,8 +3216,8 @@ impl An<'_> {
     /// judged ([`An::results`]), for a parameter the callee's result holds
     /// nothing of ([`Res::From`]): the runtime lets go of that argument
     /// when the call returns, before the result is taken. Bare or as a
-    /// field of a record literal written as the argument, which the callee
-    /// is given the only reference to.
+    /// field of a literal (a record's or another constructor's) written as
+    /// the argument, which the callee is given the only reference to.
     fn gone_with_call(&self, o: &Occ) -> bool {
         let Some((node, _, k)) = o.call else {
             return false;
@@ -3346,6 +3356,7 @@ impl An<'_> {
             // rule (`Simp::let_with`) and `Simp::take_apart`, which also
             // covers an `if` condition (see `alias_holds_nothing`).
             if disjoint(&o.fields, path)
+                || change.is_some_and(|c| path.is_empty() && self.second_of_pair(c, o, lf))
                 || o.alias.is_some_and(|r| alias_holds_nothing(r, o, path, lf))
                 || (o.fields.is_empty()
                     && matches!((o.kind, path.first()), (Kind::Field(j), Some(Step::Field(f))) if *f != j))
@@ -3361,8 +3372,8 @@ impl An<'_> {
             }
             match o.kind {
                 Kind::Borrow | Kind::Change | Kind::Read(_) => {}
-                // A field of a record literal passed to the call being
-                // judged, as a parameter the callee drops before the change:
+                // A field of a literal (a record's or another constructor's)
+                // passed to the call being judged, as a parameter the callee drops before the change:
                 // the literal holds its own reference. The variable passed
                 // bare a second time doesn't count: the first isn't its last
                 // use, so the callee is given it shared.
@@ -3376,7 +3387,7 @@ impl An<'_> {
         Ok(())
     }
 
-    /// Whether the record bound to `holder`, built with a field the change
+    /// Whether the record (or other literal) bound to `holder`, built with a field the change
     /// at arms `here` is of, is dropped before the change: the runtime drops
     /// a variable a branch doesn't use as the branch starts, so a record
     /// used only in other arms of the `case`s the change is in holds
@@ -3393,6 +3404,53 @@ impl An<'_> {
                 u.lam == lam
                     && (other_arm(&change.arms, &u.arms) || self.dropped_by_call(change, u))
             })
+    }
+
+    /// Whether the change `change` of an array variable is the later of two
+    /// arguments of one call that hold the same array: `u`, at an earlier
+    /// parameter, is the other, and the callee changes the array through
+    /// both (`both a (Some a)`, which is what a `match` written again on a
+    /// variable already matched lifts to, `examples/accept/array-copy-match-twice.sw`).
+    /// The callee is given the array with two references and changes it
+    /// through each, relying on its parameter at the change, so the change
+    /// that runs first copies and the other finds one reference: one copy in
+    /// all, whichever runs first. The earlier parameter is charged it, and
+    /// this change is not. Exactly two arguments hold the variable: with three
+    /// the second change still copies. The runtime hands each change the
+    /// parameter's own reference because a change that relies on its
+    /// parameter is the parameter's last use (`Summary::consumes`). This is
+    /// reference counting, not an `opt.rs` rule: inlined, the helper's `match
+    /// Some a with Some b` takes its arm by the known-constructor rule
+    /// (`Simp::match_`) and `b` is `a`, so the first change copies and the
+    /// second is the last use; not inlined (a body over `INLINE_SIZE`), the
+    /// machine counts the same one copy (`copy_model.rs`, `bothPushed`).
+    fn second_of_pair(&self, change: &Occ, u: &Occ, lf: &Leaf) -> bool {
+        let (Some((n, callee, k)), Some((un, callee2, j))) = (change.call, u.call) else {
+            return false;
+        };
+        let at = |o: &Occ| o.step.into_iter().collect::<Vec<_>>();
+        let summary = self.e.consume_summary(callee);
+        let consumed =
+            |p: usize, o: &Occ| summary.consumes.iter().any(|(q, s)| *q == p && *s == at(o));
+        n == un
+            && callee == callee2
+            && j < k
+            && change.key == u.key
+            && change.lam == u.lam
+            && consumed(k, change)
+            && consumed(j, u)
+            // The earlier change is charged only if the drop rule doesn't
+            // excuse it against this one (`last_use`, `dropped_by_call`):
+            // where the callee drops this parameter before the earlier
+            // change (changes in different arms), the earlier is in place on
+            // its path and the later one, on its own, copies.
+            && !summary.drops(j, k)
+            && lf
+                .occs
+                .iter()
+                .filter(|x| x.key == u.key && x.call.is_some_and(|(m, ..)| m == n))
+                .count()
+                == 2
     }
 
     /// [`Self::callee_drops`], for the call whose argument `change` is being
