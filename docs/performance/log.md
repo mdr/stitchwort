@@ -112,6 +112,48 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7079: profile of `deriving` on a type with 100, 200 and 400 constructors: no single hotspot, time and terms grow about n^1.7 (no fix; stopped by the stop rule)
+
+- **Probe.** Generated at run time: `type Node` of N constructors, each
+  `Kn (a: Nat) (b: Text)` ("two fields") or `Kn (a: Nat) (b: Text) (c: List
+  Node)` ("three fields", the shape of `derive_cost.rs`'s second case). Every
+  deriver that applies by default runs (`==`, `<`, `${…}`, finiteness, …).
+  Release `check --no-cache --timings=all`, `STITCHWORT_JOBS=2`, one run
+  each, machine otherwise quiet (steps and nodes are exact):
+
+  | constructors | fields | wall s | elab ms | kernel ms | steps | nodes | kernel ms per M steps |
+  |---|---|---|---|---|---|---|---|
+  | 100 | 2 | 2.2 | 621 | 273 | 9.2 M | 0.44 M | 30 |
+  | 200 | 2 | 3.2 | 1,457 | 935 | 23.3 M | 1.46 M | 40 |
+  | 400 | 2 | 7.4 | 3,526 | 3,046 | 66.6 M | 5.24 M | 46 |
+  | 100 | 3 | 2.4 | 1,123 | 608 | 18.4 M | 0.69 M | 33 |
+  | 200 | 3 | 5.9 | 2,651 | 2,456 | 47.8 M | 2.29 M | 51 |
+  | 400 | 3 | 18.5 | 5,997 | 11,657 | 139.9 M | 8.26 M | 83 |
+
+  The ticket's 3 s / 12 s / over 58 s (from SW-1929, on the type's own
+  budget before each deriver got its own) is not reproduced: the same sizes
+  now take 2.4 / 5.9 / 18.5 s. The two-field type already meets the
+  prediction (400 constructors under 10 s); the three-field one does not.
+- **Growth.** Steps grow about n^1.4 (2.6x, then 2.9x per doubling), nodes
+  about n^1.7 (3.3x, 3.6x), and the kernel's time per step rises with the
+  node count (30 to 83 ms per M steps), so kernel time grows about n^2.2
+  (4.0x, 4.7x). Nodes per constructor go from 6.9 K to 20.7 K: some
+  derived term is bigger than linear in the constructors.
+- **Profile.** `sample` of the 400 three-field run (12 s, the busy thread:
+  6.5 K samples): flat. Self time is the evaluator (`run_on` 8%, `Rc<[Value]>`
+  construction in `enter` 7%, `mi_free`/`mi_malloc` 10%, `Term` drop 3%,
+  `quote_as_until`/`visit` 6%, `for_each_child` from `uses_parameter` and
+  `mentions` 4%): no function over 8%. By phase, under `data_group`: `==`'s
+  derivation 29% (`derive_data_eq`, `derive_rebuild` 27%), the kernel's
+  `define_group` 25%, `lifted_body` of the other derivers 19%, `zonk_changed`
+  10%.
+- **Not done, why.** Stop rule: no top item that a contained change fixes;
+  the time is spread over evaluation and term construction of several
+  derivers whose output is larger than linear. Finding for a follow-up:
+  measure the nodes of each derived declaration at 100 and 200 constructors
+  (a per-deriver run with the others off) to find which term grows n^1.7,
+  then change how that deriver builds it.
+
 ### SW-7282: profile of a numeral `let` every ten lines: the time is the `let` zonk's in-context evaluation, which runs to its 100,000-step cap at each `let` (no fix yet; stopped by the stop rule)
 
 - **Probe.** SW-7134's: a chain `let xI := x(I-1) ++ "a"` with `let nI := 3`
