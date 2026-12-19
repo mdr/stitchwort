@@ -6344,7 +6344,7 @@
     {
       "id": 1950,
       "title": "[Sonnet] Language server: reread stitchwort.yaml when it changes (a new source folder is checked file by file until restart); drop a project's session when its last file closes, keeping the last one for a minute",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -6353,10 +6353,12 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane C). D2733 [rec: yes]. 60-90 min.\n\nFrom docs/proposals/lsp-failure-policy.md: stages 4 (reread stitchwort.yaml; unreadable projects shown in the editor, D2744) and 5 (unload closed projects, D2733), after SW-1948, one after the other.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/lsp/src/lib.rs:3430 comments that rereading a changed stitchwort.yaml (SW-1950) 'should be' done, but no code does it.\n\nTriage (D3799, 2026-11-29): LSP rereads stitchwort.yaml on change; drop sessions of closed projects. Size M. Evidence: crates/lsp/src/lib.rs:3884 comment says rereading stitchwort.yaml 'should be' done; no code does\n\n17 Dec precheck: depends on D2733/D2744 (rec yes, 7 Nov digest); no answer from Matt found, so not started.\n\nStarted 19 Dec 05:53, Sonnet, est. 40 min (precheck: still open, lib.rs homes doc names SW-1950).",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane C). D2733 [rec: yes]. 60-90 min.\n\nFrom docs/proposals/lsp-failure-policy.md: stages 4 (reread stitchwort.yaml; unreadable projects shown in the editor, D2744) and 5 (unload closed projects, D2733), after SW-1948, one after the other.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/lsp/src/lib.rs:3430 comments that rereading a changed stitchwort.yaml (SW-1950) 'should be' done, but no code does it.\n\nTriage (D3799, 2026-11-29): LSP rereads stitchwort.yaml on change; drop sessions of closed projects. Size M. Evidence: crates/lsp/src/lib.rs:3884 comment says rereading stitchwort.yaml 'should be' done; no code does\n\n17 Dec precheck: depends on D2733/D2744 (rec yes, 7 Nov digest); no answer from Matt found, so not started.\n\nStarted 19 Dec 05:53, Sonnet, est. 40 min (precheck: still open, lib.rs homes doc names SW-1950).\n\nMerged 19 Dec: didChangeWatchedFiles on stitchwort.yaml → Checker::config_changed (drop session + diagnostics, rehome open docs, reopen); last close unloads a project unless checkProject/focus; most recent dropped project kept (no timer). 4 tests in lsp it memory.rs. Model result: Sonnet, worked, ~7 min (est. 40).",
       "created": "2026-11-07",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "0371ad4bf0"
+      ]
     },
     {
       "id": 1951,
