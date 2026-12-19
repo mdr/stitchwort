@@ -65674,9 +65674,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7298 (19 Dec) found handler-removal twins triple the code image (2021-11: 99 twins, +12.0k IR nodes; 85 from direct-entry tables); image peak counts in run-machine-aoc-* rows. After SW-7298's waste cuts, 2021-11 still holds 879 kB code vs 308 kB handlers off. Options (unmeasured): compile bodies on first run; ask tables for twins only of lambdas that reach a lookup under the handler; smaller size budget for table-only twins; smaller bytecode instruction (24 bytes now). Also: a separate image-size count in the bench.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
