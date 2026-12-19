@@ -181,6 +181,74 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7117: closure environments are shared blocks of 32 values plus a tail; depth-400 `if` chain 25.1 s to 17.2 s CPU, deriving on 400 constructors 15.1 s to 10.4 s, same steps
+
+- **Problem.** A closure's environment was one flat `Rc<[Value]>`, copied
+  whole to add a variable, so opening k binders one at a time copied k²/2
+  values (docs/proposals/persistent-environment.md; the SW-7101 entry's
+  finding). With `STITCHWORT_ENV_METRICS=1` (measured): 740 M values copied
+  on the depth-400 `if` chain, 565 M on the SW-7299 deriving probe.
+- **Change.** `Env` (`crates/core/src/value/closure_env.rs`) is full blocks
+  of 32 values, shared between every environment built on them and never
+  copied again, listed in a flat spine, plus a tail of 1 to 32 values that
+  an extension copies. The node is `Node<T: ?Sized> { spine, tail: T }`,
+  built sized with `Rc::new` and coerced to `Rc<Node<[Value]>>` (a 33-arm
+  `match` picks the tail's length): one allocation per extension as before,
+  `Env` still 16 bytes and `Value` 56, and no unsafe code (the module is
+  `#![forbid(unsafe_code)]`; the SW-7117 review found the design note's
+  `Rc::from_raw` sketch to be undefined behaviour). `var(ix)` tests the tail
+  first, and the innermost variable is always there. `eval_ends` evaluates
+  each end in a fresh node on the same spine (at most 32 copies, where it
+  copied the whole environment three times), so no closure is `ptr_eq` to
+  one it wasn't before.
+- **Prediction** (the review, §3): depth 400 29.7 s to about 21 s (19 to
+  23.5), deriving 14.9 s to 11 to 12.5 s; 95% fewer values copied; steps
+  identical.
+- **Result** (measured; release, `check --no-cache --timings=all`,
+  `STITCHWORT_JOBS=2`, `nice -n 15`, before and after interleaved, two runs
+  each, load about 8; "before" is the lane's base commit built in scratch,
+  since main's release binary predated SW-7008's merge and did 9% more
+  extensions on the `if` probe):
+
+| probe | user CPU before | after | kernel ms before | after | instructions before | after | peak memory before | after | values copied before | after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `if` chain depth 400 | 25.08, 25.04 s | 17.23, 17.23 s | 22,200, 22,183 | 14,585, 14,548 | 246.8, 247.1 G | 194.8, 194.8 G | 1,395, 1,264 MB | 1,382, 1,400 MB | 740,263,250 | 39,541,362 |
+| 400 constructors × 3 fields | 15.17, 15.11 s | 10.27, 10.50 s | 8,229, 8,272 | 3,713, 3,905 | 150.2, 150.1 G | 114.2, 114.2 G | 483, 473 MB | 477, 470 MB | 564,844,995 | 45,140,163 |
+
+  Depth 400 is 31% less CPU (the prediction's 29%, from a baseline that
+  SW-7121 and SW-7008 had since moved from 29.7 s to 25.1 s) and 0.243 µs
+  to 0.167 µs a step; deriving is 31% less (predicted 16 to 26%), its
+  kernel time more than halved. Values copied fell 94.7% and 92.0%. Peak
+  memory did not fall as the note guessed: unchanged within the runs'
+  spread.
+- **Identical.** Steps, nodes, read-backs and frames of every declaration
+  (2,050 rows of `--timings=all`, the library's included) are the same
+  before and after on both probes and at depth 100 (the tables diffed with
+  the times stripped): `Probe.f (equations)` 103,123,266 steps, `N400.Node`
+  85,064,452. So are the counters' extensions: the same number at every
+  length, and the same share of them unshared (6,964,670 and 28.6% at depth
+  400; 4,229,528 and 57.6% for deriving). The `hash_stability` and
+  `pinned_hashes` tests pass with no snapshot changed.
+- **Ordinary code** (instructions retired, `check --no-cache --exact`, two
+  runs each, measured): `Aoc.Year2026.Day07` 101.5, 101.4 G to 100.0,
+  100.1 G (−1.4%); `Fmt.BlankProofs` in tools/fmt 166.8, 166.8 G to 163.5,
+  163.3 G (−2.0%). Not slower: the review's risk (73% of extensions are of
+  0 to 3 values, which now carry a spine pointer and a compare) didn't
+  show.
+- **Checked by** a model test against a plain list at every length to 100
+  and each side of every block boundary to 1,056, random histories of
+  extend, prefix, copy, rebuild and drop, reference-count tests (blocks
+  shared; every value released once, through the bounded free too), and
+  one run of the soundness examples and the depth-100 probe with the
+  `env-shadow` feature, under which every environment carries a flat copy
+  and every variable read is compared with it.
+- **Left.** Stage 3 (the checker's `Slots` on `Env`, about 6% more at
+  depth 400). `enter_run` and a case tree's environment still copy the
+  whole environment into a `Vec` (`to_vec`). The search test
+  `a_long_chain_of_arrows_is_searched_promptly` bounds values copied by
+  multiples of n²/2, which the linear copying now passes by a wide margin,
+  so it no longer guards much (filed as a finding).
+
 ### SW-7299: derived field readers `T.%C%k%at` and `T.%C%pack` are casts of one shared getter; 400 constructors × 3 fields: nodes 8.26 M to 1.87 M, steps 140 M to 85 M, 18.7 s to 14.9 s (prediction 6.5 s missed)
 ### SW-7083: a run of `let`s is counted and substituted in one pass in the JS backend; `build --js` of 4,000 single-use `let`s from 5.55 s to 26 ms of generation, output byte-identical
 

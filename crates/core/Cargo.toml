@@ -29,6 +29,12 @@ stack-check = ["stitchwort-syntax/stack-check"]
 # (`stitchwort-dev-features`) enables it. The flake's `stitchwort-bin` builds
 # `-p` the crates it ships, so it has none of these (`dev/features-check`).
 test-bypass = []
+# Every closure environment also keeps its values as a flat list, and every
+# variable read is checked against it (`value/closure_env.rs`). Never in a
+# normal build or the dev feature set: for a one-off run over real checks
+# after a change to the environment's index arithmetic, with
+# `cargo build --release -p stitchwort-cli --features stitchwort-core/env-shadow`.
+env-shadow = []
 
 [dev-dependencies]
 # mimalloc in the unit-test and integration-test binaries (docs/testing.md, "Allocator").

@@ -358,6 +358,13 @@ extended to report values copied. Tests:
 
 Fable review before merge (see §6).
 
+As built (SW-7117, 19 Dec 2026): tests 1 and 3 are the unit tests of
+`crates/core/src/value/closure_env.rs` (the bound is 32 values, the tail's
+1 to 32; there is no `replace`, which stage 3 adds); test 2 is the
+`env-shadow` feature of `stitchwort-core`, whose flat copy lives in the
+node, so `Env` keeps its size; the measurements are in the SW-7117 entry of
+[../performance/log.md](../performance/log.md).
+
 **Stage 3 (Sonnet, about 45 min): the checker's context on `Env`.**
 `Slots` becomes an `Env` plus nothing: `push` is `extend`, `truncate` is
 `prefix`, `set` is `replace`, `shared()` is a clone. Removes the rebuild
