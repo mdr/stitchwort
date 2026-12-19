@@ -65764,7 +65764,7 @@
     {
       "id": 7279,
       "title": "[DeepSeek] Remove the dead Meta::fallback field (SW-7277 finding): crates/elab/src/state/metas.rs, never set to anything but None, read once in lib.rs; delete it and the read, no behaviour change",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65772,7 +65772,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 02:04, DeepSeek, est. 15 min.",
+      "body": "Started 19 Dec 02:04, DeepSeek, est. 15 min.\n\nNot dead: DeepSeek found Meta::fallback is set to Some(solution) in unify/calls.rs fill_arguments (SW-5454 'Filling arguments') and read in lib.rs zonk_reporting; SW-7277's audit was wrong. Closed with no change. Model result: DeepSeek, worked (correctly refused), ~6 min (est. 15).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
