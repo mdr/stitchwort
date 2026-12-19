@@ -1,5 +1,5 @@
 {
-  "next": 7300,
+  "next": 7301,
   "tickets": [
     {
       "id": 47,
@@ -66147,7 +66147,7 @@
     {
       "id": 7299,
       "title": "[Opus] Derived declarations linear in constructors, stage 1 (docs/proposals/derived-linear.md option 4.3): T.%F type family by tag (nested NumCase), shared T.%get/T.%getP, %C%k%at as a J cast (no refutation arms), %C%k/%pack via cast + one-arm NumCase; statements unchanged, kernel untouched; guard test derive_cost derived_nodes_grow_linearly_with_constructors (100 ≤ 2.2× 50's nodes, < 3.5 K nodes/constructor); measure run-time steps of derived == (keep %C%k a full Case if > 1.5×); check unify/fold.rs readback of stuck casts, JS extraction, universe levels; re-record hashes. Predicted 400×3: 18.5 s → ~6.5 s (est.). Est. 60 min",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66155,7 +66155,25 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 06:08, Opus, est. 60 min.",
+      "body": "Started 19 Dec 06:08, Opus, est. 60 min.\n\nMerged 19 Dec after Opus review (merge; 358 declarations over 14 types, statements identical). 400×3: nodes 8.26 M → 1.87 M, kernel 11.6 → 8.1 s, wall 18.7 → 14.9 s (predicted 6.5 s: kernel ms/step didn't fall); %C%k kept as a match (cast version 1.84× slower at run time). 150 hash snapshots re-recorded; check: 65 tests incl. all hash_stability, pinned_hashes, derive_cost + examples. Follow-ups → SW-7300. Model result: Opus, worked (partial vs prediction), ~37 min (est. 60).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "f8924f489f"
+      ]
+    },
+    {
+      "id": 7300,
+      "title": "[Opus] Deriving on 400 constructors still 14.9 s after SW-7299 (target ~8 s): kernel ms per step didn't fall with nodes (~95 ms/M steps); top of a CPU sample is value::enter's environment copy (Rc<[Value]>::from_iter, 17%). Profile first and cut; also SW-7299 leftovers: %PF/%getP for proof fields (reorder derive_rebuild so data ats come first), stage 2 (< adds ~1.5 n² nodes), comment that read_by_tag's above-Type/dependent checks are unreachable today, optional constructor-count threshold (small types +3-10% nodes)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
