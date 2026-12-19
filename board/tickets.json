@@ -1,5 +1,5 @@
 {
-  "next": 7353,
+  "next": 7363,
   "tickets": [
     {
       "id": 47,
@@ -66984,7 +66984,7 @@
     {
       "id": 7347,
       "title": "[Fable, paper] Weekly lane-friction review (D3673): read docs/agent-feedback/2026-12.md since the last review, group recurring friction, and propose instruction changes (CLAUDE.md, docs/workflow.md brief template, docs/testing.md, Taskfile tasks such as profile:sample/profile:tree, base-binary builds) for Matt to approve",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66992,10 +66992,12 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 19 Dec 20:43, Fable paper.",
+      "body": "Started 19 Dec 20:43, Fable paper.\n\n19 Dec, Fable review docs/reviews/SW-7347-agent-feedback-review.md: 785 entries; ranked proposals; tickets SW-7353 SW-7354 SW-7355 SW-7356 SW-7357 SW-7358 SW-7359 SW-7360 SW-7361 SW-7362; instruction changes D4131 (batch), D4132 (I1 edit rule scope), D4133 (I5 load gate). Model result: Fable, worked, ~6 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "0f54e280b3"
+      ]
     },
     {
       "id": 7348,
@@ -67072,6 +67074,166 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7353,
+      "title": "[Sonnet] task test:count -- -E '…' and test:example NAME= DRY=1: print what a filter matches and its last time, building nothing (SW-7347 T1; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7354,
+      "title": "[Sonnet] task profile:check -- COMMAND (sample started first, c++filt -n) and task profile:tree -- REPORT (inclusive/self per subtree, truncated stacks) (SW-7347 T3; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7355,
+      "title": "[Sonnet] One table of every STITCHWORT_* debug switch in docs/testing.md, guarded by a test that each switch in crates/ is listed; stitchwort dev env (SW-7347 T2; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7356,
+      "title": "[Sonnet] task build:base -- [COMMIT] building a baseline binary into scratch (compiled locally, not kache-restored: SW-7337 found restored binaries time differently); commit hash in stitchwort --version (SW-7347 T5; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7357,
+      "title": "[Sonnet] worktree:new builds the release CLI; find why test:one recompiles after task build (SW-7347 T6; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7358,
+      "title": "[Sonnet] --std accepts a path; fix the misleading std-file line in the agent definitions (SW-7347 T8; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7359,
+      "title": "[Sonnet] docs/syntax.md crib additions: Succ n, arm indentation under :=, imports (Std (auto)), reserved words (with, byFacts), text patterns, instance … : Decidable, opaque def, -- expect-error: (SW-7347 T9; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7360,
+      "title": "[Sonnet] task guide:one CHAPTER= (SW-7347 T10; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7361,
+      "title": "[Sonnet] Check the lane clock: three lanes reported date moving implausibly slowly (18-19 Dec); verify, since the 1.5× stop rule depends on it (SW-7347 T11; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7362,
+      "title": "[DeepSeek] docs/testing.md front as a short table, wrap long lines; dated entries and a 'reviewed to here' marker in docs/agent-feedback (SW-7347 T4; details in docs/reviews/SW-7347-agent-feedback-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
