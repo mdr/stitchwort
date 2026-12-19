@@ -14,6 +14,14 @@ use crate::ir::{Body, Expr, GlobalId, GlobalKind, MatchKind, PrimOp, Program, Re
 impl Program {
     /// Whether the program is well formed, and if not, what's wrong first.
     pub fn validate(&self) -> Result<(), String> {
+        // Native code declares a symbol by each global's name, so two of one
+        // name would only fail there.
+        let mut names = stitchwort_core::collections::HashSet::default();
+        for global in &self.globals {
+            if !names.insert(&*global.name) {
+                return Err(format!("two globals are named {}", global.name));
+            }
+        }
         for (g, global) in self.globals.iter().enumerate() {
             let check = |body: &Body, params: u32, token: bool| {
                 let mut checker = Checker::new(self, body, params, None);

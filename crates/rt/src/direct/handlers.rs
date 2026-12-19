@@ -1279,7 +1279,14 @@ fn make_lambda_twin(
             cx.program.globals[0].name.clone(),
         ));
     let global = Global {
-        name: format!("{name}.λ{}{}{MARK}", l.0, const_names(cx, consts, conv)).into(),
+        // `[closure]` keeps it apart from the twin of the optimiser's lifted
+        // copy of the same lambda, `{owner}.λ{l}[handled]`.
+        name: format!(
+            "{name}.λ{}[closure]{}{MARK}",
+            l.0,
+            const_names(cx, consts, conv)
+        )
+        .into(),
         def,
         kind: GlobalKind::Function {
             params: state + 1,

@@ -744,6 +744,32 @@ def check(): {IO} () := IO.print "${runCounter bumpAll}"
     agrees(&source, "20\n10 0\n13\n", true);
 }
 
+/// A lambda used both inlined (the optimiser lifts it to a global,
+/// `{owner}.λ{l}`) and as a closure lowers with unique global names, which
+/// `validate` checks (SW-7295). This doesn't reproduce a clash with the old
+/// twin name; it guards the naming.
+#[test]
+fn a_lifted_lambda_and_a_lambdas_twin_have_their_own_names() {
+    let source = with_check(
+        r#"
+def bumpTwice (y: Nat): {Counter} Nat :=
+  let step := (x: Nat) => Counter.bump (x + y)
+  let a := step 1
+  each [1, 2] (x =>
+    let _ := step x
+    ())
+  a + y
+
+def check(): {IO} () := IO.print "${runCounter (() => bumpTwice 10)}"
+"#,
+    );
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, _) = lowered(&mut session, true, false);
+        program.validate().expect("lowered program is well formed");
+    });
+}
+
 /// A closure with a capture from outside reaches its entry as a partial
 /// application of the twin and the capture.
 #[test]
