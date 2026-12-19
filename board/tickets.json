@@ -65600,9 +65600,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).\n\nOvermind cycle 066beb990 (19 Dec): run-machine-aoc-2021-11 peak heap +16.5% (403 → 469 kB), no step/allocation change: consistent with power-of-two register-stack capacity; accepted into the SW-7231 baseline (small absolute size).",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": [
         "3752254279"
       ]
@@ -65974,7 +65974,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Covered by Overmind's SW-7231 baseline re-record (19 Dec ~04:15) on then-current origin/main; close when it merges.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
