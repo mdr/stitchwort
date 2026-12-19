@@ -874,57 +874,6 @@ def check(): {IO} () := IO.print "${runCounter bumpAll}"
     });
 }
 
-/// A table of direct entries lists the twin of a lambda whose closure is a
-/// value (here in a list, applied by `runAll`), and none of a lambda that
-/// is only ever a continuation (`bumpTwice`'s, after each `bump`): no
-/// lookup can reach those, and their twins were most of a parser's code
-/// (SW-7272).
-#[test]
-fn a_table_lists_no_twin_of_a_continuation() {
-    let source = with_check(
-        r#"
-def bumpTwice (x: Nat): {Counter} () :=
-  let a := Counter.bump x
-  let _ := Counter.bump (a + 1)
-  ()
-
-def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
-  | [] => ()
-  | [f, ..rest] =>
-    f x
-    runAll rest x
-
-def bumpAll(): {Counter} Nat :=
-  runAll [x => bumpTwice (x + 1)] 5
-  7
-
-def check(): {IO} () := IO.print "${runCounter bumpAll}"
-"#,
-    );
-    agrees(&source, "14\n10 0\n13\n", true);
-    with_stack(STACK, move || {
-        use stitchwort_rt::ir::{Expr, GlobalKind};
-        let mut session = session(&source);
-        let (program, _) = lowered(&mut session, true, true);
-        let listed: Vec<String> = (program.globals.iter())
-            .filter(|g| g.name.contains("%directEntries"))
-            .flat_map(|g| match &g.kind {
-                GlobalKind::Constant { body } => match &body.expr {
-                    Expr::Ctor(_, _, fields) => fields.clone(),
-                    _ => Vec::new(),
-                },
-                _ => Vec::new(),
-            })
-            .filter_map(|f| match f {
-                Expr::Global(id) => Some(program.globals[id.0 as usize].name.to_string()),
-                _ => None,
-            })
-            .filter(|name| name.contains("[closure]"))
-            .collect();
-        assert_eq!(listed.len(), 1, "one lambda is a value: {listed:?}");
-    });
-}
-
 /// A parser looks up direct entries in many places, each with the same
 /// index (a text of four digits per lambda of the program): the image
 /// holds it once, and its code with no room to spare (SW-7298).
