@@ -63167,7 +63167,7 @@
     {
       "id": 7133,
       "title": "[Sonnet] Long let blocks after SW-7126: still quadratic in check::whole_test (171/400 samples at l8000) and Ctx::scope_position's name index rebuilt at every new identity (79); profile l8000 with task perf:sample-top and fix",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -63175,7 +63175,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 01:26, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 01:26, Sonnet, est. 40 min.\n\nDone 19 Dec: l8000 elab 1937 ms -> 460 ms (4.2x), k8000 2126 -> 780; steps unchanged. whole_test now asks Prop before results; scope index kept incrementally. Left: Env copy in Ctx::define eval, interfaces::locals (findings). See perf log SW-7133.",
       "created": "2026-12-16",
       "updated": "2026-12-19",
       "commits": []
