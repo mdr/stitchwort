@@ -4278,8 +4278,8 @@ struct Checker {
     /// and looked up under another is never contained. It changes only when
     /// the project it names can't be loaded or doesn't list the document,
     /// which then stays on its own (`open_workspace`), and it goes when the
-    /// document is closed. Rereading a changed `stitchwort.yaml` (SW-1950)
-    /// should be the one other place that changes it.
+    /// document is closed. The one other place that changes it is
+    /// rereading a changed `stitchwort.yaml` (`config_changed`, SW-1950).
     homes: BTreeMap<PathBuf, PathBuf>,
     /// The workspaces not checked, with the panic that led to it, until one
     /// of their files is edited.
@@ -4309,6 +4309,11 @@ struct Checker {
     /// waiting when they were ready ([`Checker::step`]): published once it
     /// is applied, unless a step of the edited text publishes them first.
     deferred: BTreeSet<PathBuf>,
+    /// The project dropped when its last file closed, the most recent one
+    /// only: opening a file of it again takes it back instead of loading it
+    /// (SW-1950). There is no timer, so it stays until another project is
+    /// dropped; the disk changes that arrive meanwhile are applied to it.
+    lingering: Option<(PathBuf, ProjectWork)>,
 }
 
 /// A panic in the checker: the workspace it was working on, if known.
@@ -4532,6 +4537,7 @@ impl Checker {
             caches: ProjectCaches::default(),
             waiting: None,
             deferred: BTreeSet::new(),
+            lingering: None,
         }
     }
 
@@ -4774,6 +4780,16 @@ impl Checker {
     /// Applies an edit, catching a panic.
     fn apply_caught(&mut self, edit: Edit) -> Result<(), Panic> {
         let path = edit.path().map(Path::to_path_buf);
+        if let Edit::Disk { path } = &edit
+            && let Some(dir) = config_dir(path)
+        {
+            // The project's own folder is the one to blame, not the
+            // configuration file's path, which is no workspace's key.
+            return self.caught(None, |c| c.apply(edit)).map_err(|mut panic| {
+                panic.workspace = Some(dir);
+                panic
+            });
+        }
         self.caught(path.as_deref(), |c| c.apply(edit))
     }
 
@@ -5471,7 +5487,8 @@ impl Checker {
             }
             Edit::Close { path } => {
                 self.versions.remove(&path);
-                if self.workspace_of(&path) == path {
+                let home = self.workspace_of(&path);
+                if home == path {
                     // A file on its own: forgotten.
                     self.work.remove(&path);
                     self.forget(&path);
@@ -5485,6 +5502,7 @@ impl Checker {
                     }
                 }
                 self.homes.remove(&path);
+                self.unload_if_unused(&home);
             }
             Edit::Saved { path, text } => {
                 let text = text.or_else(|| self.source.read(&path));
@@ -5505,8 +5523,18 @@ impl Checker {
             }
             Edit::Rename(_) | Edit::Library(_) => unreachable!("handled first"),
             Edit::Disk { path } => {
+                if let Some(dir) = config_dir(&path) {
+                    self.config_changed(&dir);
+                    return;
+                }
                 let open = self.versions.contains_key(&path);
                 let disk = self.source.read(&path);
+                if let Some((key, p)) = &mut self.lingering
+                    && let Some(relative) = relative(key, &path)
+                    && p.holds(&relative)
+                {
+                    p.live.set_text(&relative, disk.clone());
+                }
                 if let Some((key, relative)) = self.project_of(&path)
                     && let Some(Work::Project(p)) = self.work.get_mut(&key)
                 {
@@ -5518,6 +5546,61 @@ impl Checker {
                 }
             }
         }
+    }
+
+    /// Drops the project at `home` once none of its files is open, keeping
+    /// it as the one [`Checker::lingering`] (and dropping the one kept
+    /// before). Not while the client asked for whole projects or for files
+    /// of it, which are checked without being open.
+    fn unload_if_unused(&mut self, home: &Path) {
+        if self.whole
+            || !matches!(self.work.get(home), Some(Work::Project(_)))
+            || self.homes.values().any(|h| h == home)
+            || self.also.iter().any(|p| p.starts_with(home))
+        {
+            return;
+        }
+        if let Some(Work::Project(p)) = self.work.remove(home) {
+            self.forget(home);
+            self.lingering = Some((home.to_path_buf(), *p));
+        }
+    }
+
+    /// The project's `stitchwort.yaml` in `dir` changed on disk: the project
+    /// is loaded again, and each open document under it, or kept in it, is
+    /// placed again by the new configuration: one now listed joins the
+    /// project, one no longer listed is checked on its own. A quarantined
+    /// project is left: its next edit loads it afresh anyway.
+    fn config_changed(&mut self, dir: &Path) {
+        if self.lingering.as_ref().is_some_and(|(key, _)| key == dir) {
+            self.lingering = None;
+        }
+        if self.quarantined.contains_key(dir) {
+            return;
+        }
+        let affected: Vec<PathBuf> = (self.open.keys())
+            .filter(|p| p.starts_with(dir) || self.homes.get(*p).is_some_and(|h| h == dir))
+            .cloned()
+            .collect();
+        if affected.is_empty() && !self.work.contains_key(dir) {
+            return;
+        }
+        if self.work.remove(dir).is_some() {
+            self.forget(dir);
+        }
+        for path in &affected {
+            self.homes.remove(path);
+            if self.work.remove(path).is_some() {
+                self.forget(path);
+            }
+        }
+        for path in affected {
+            if let Some((version, text)) = self.open.get(&path).cloned() {
+                self.settle_home(&path);
+                self.open_text(&path, text, version);
+            }
+        }
+        self.give_also();
     }
 
     /// Tells each project its files among those the client asked for.
@@ -5616,7 +5699,15 @@ impl Checker {
         let home = self.workspace_of(path);
         if home != path && !self.work.contains_key(&home) {
             let began = Instant::now();
-            let work = self.load_project(&home);
+            let kept = match self.lingering.take() {
+                Some((key, p))
+                    if key == home && self.source.sources(&home) == Some(p.sources.clone()) =>
+                {
+                    Some(p)
+                }
+                _ => None,
+            };
+            let work = kept.or_else(|| self.load_project(&home));
             stitchwort_driver::live::phases::add("load project", began.elapsed());
             if let Some(work) = work {
                 self.work
@@ -5854,6 +5945,20 @@ impl Inline {
         self.checker.forget_project(root);
     }
 
+    /// For tests: the folders of the projects held, and of the one dropped
+    /// when its last file closed and kept for reopening.
+    #[doc(hidden)]
+    pub fn held_projects(&self) -> (Vec<PathBuf>, Option<PathBuf>) {
+        let held = (self.checker.work.iter())
+            .filter(|(_, w)| matches!(w, Work::Project(_)))
+            .map(|(k, _)| k.clone())
+            .collect();
+        (
+            held,
+            self.checker.lingering.as_ref().map(|(k, _)| k.clone()),
+        )
+    }
+
     /// For tests: whether the library files' answers of the project at
     /// `root` are stored (they are left out of its first answers, and
     /// stored when a request first reads them).
@@ -6056,6 +6161,11 @@ fn trace(line: impl FnOnce() -> String) {
     if *ON.get_or_init(|| stitchwort_core::env_flag::env_flag("STITCHWORT_LSP_TRACE")) {
         eprintln!("stitchwort lsp: {}", line());
     }
+}
+
+/// The folder of the project whose `stitchwort.yaml` is `path`, if it is one.
+fn config_dir(path: &Path) -> Option<PathBuf> {
+    (path.file_name()? == "stitchwort.yaml").then(|| path.parent().map(Path::to_path_buf))?
 }
 
 /// `path` within the folder `dir`, components joined by `/`.
