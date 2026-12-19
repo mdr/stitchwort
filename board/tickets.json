@@ -62911,7 +62911,7 @@
     {
       "id": 7117,
       "title": "[Opus] Persistent environment stage 2: chunked representation (32-value shared blocks + tail) behind Env, built WITHOUT unsafe code (safe node: Node<T: ?Sized>{spine, tail: T}, Rc<Node<[Value; N]>> coerced to Rc<Node<[Value]>>, one allocation, 16-byte pointer, Value stays 56 B; SW-7117 Fable review §4). Fix persistent-environment.md §2(b)/§6 (its Rc::from_raw sketch is UB). Model test at every boundary length, shadow run over the soundness set, Fable review before merge. Est. depth 400 29.7 → ~21 s (stage 2 alone; ~19 s with stage 3), deriving 400×3 14.9 → ~11-12.5 s",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62919,11 +62919,14 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].\n\nD4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.\n\n19 Dec, Fable review (docs/reviews/SW-7117-env-unsafe-review.md): don't allow unsafe: the note's Rc::from_raw construction is UB as written (a valid unsafe one is ~100 lines and could make the kernel read the wrong variable silently); a safe node gives the same layout (probe compiled under forbid(unsafe_code), Env 16 B). No trust question remains, so stage 2 is an optimisation with unchanged results: orchestrator's call (D3447), not Matt's; schedule when work resumes, with the review's §4 brief additions. Model result: Fable, worked, ~7 min (est. 45).\n\nMatt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.",
+      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].\n\nD4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.\n\n19 Dec, Fable review (docs/reviews/SW-7117-env-unsafe-review.md): don't allow unsafe: the note's Rc::from_raw construction is UB as written (a valid unsafe one is ~100 lines and could make the kernel read the wrong variable silently); a safe node gives the same layout (probe compiled under forbid(unsafe_code), Env 16 B). No trust question remains, so stage 2 is an optimisation with unchanged results: orchestrator's call (D3447), not Matt's; schedule when work resumes, with the review's §4 brief additions. Model result: Fable, worked, ~7 min (est. 45).\n\nMatt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.\n\nMerged 19 Dec after Fable review (docs/reviews/SW-7117-review.md: merge; ptr_eq true/false in the same places; refcount heuristics can't change results or steps; 23,519 decl rows identical on 11 examples). Measured: depth-400 if chain 25.1 → 17.2 s user (−31%), deriving 400×3 15.1 → 10.3 s (−31%); steps and hashes identical; no unsafe. Check: 647 passed incl. all core, soundness, hashes, _cost. Follow-up SW-7324 (arrows test). Model result: Fable, worked, 57 min (est. 60).",
       "created": "2026-12-16",
       "updated": "2026-12-19",
       "commits": [
-        "92957f19af"
+        "92957f19af",
+        "fbff67df77",
+        "92e4ea696c",
+        "de2791f756"
       ]
     },
     {
@@ -66184,7 +66187,7 @@
     {
       "id": 7300,
       "title": "[Opus] Deriving on 400 constructors still 14.9 s after SW-7299 (target ~8 s): kernel ms per step didn't fall with nodes (~95 ms/M steps); top of a CPU sample is value::enter's environment copy (Rc<[Value]>::from_iter, 17%). Profile first and cut; also SW-7299 leftovers: %PF/%getP for proof fields (reorder derive_rebuild so data ats come first), stage 2 (< adds ~1.5 n² nodes), comment that read_by_tag's above-Type/dependent checks are unreachable today, optional constructor-count threshold (small types +3-10% nodes)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66192,10 +66195,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "19 Dec, from the SW-7117 review: (1) 4.25 M env extensions copy 565 M values on the 400×3 probe; chunking (SW-7117) would give ~11-12.5 s alone (est.). (2) Exactly 3,663 extensions at each length 26-31 and flat above: a few thousand envs grown one value at a time to 400+; whatever applies those could build the env once (cheaper local fix?). (3) eval_ends (value.rs:2549) copies the whole env three times per J, and SW-7299 made each derived at reader a J cast; uncounted in the metrics and the 17%.\n\n19 Dec 18:58: Fable paper lane: profile and plan (no build), from main's binary.",
+      "body": "19 Dec, from the SW-7117 review: (1) 4.25 M env extensions copy 565 M values on the 400×3 probe; chunking (SW-7117) would give ~11-12.5 s alone (est.). (2) Exactly 3,663 extensions at each length 26-31 and flat above: a few thousand envs grown one value at a time to 400+; whatever applies those could build the env once (cheaper local fix?). (3) eval_ends (value.rs:2549) copies the whole env three times per J, and SW-7299 made each derived at reader a J cast; uncounted in the metrics and the 17%.\n\n19 Dec 18:58: Fable paper lane: profile and plan (no build), from main's binary.\n\n19 Dec, Fable profile docs/reviews/SW-7300-deriving-profile.md: before SW-7117 43% was the kernel checking derived induct (cubic in constructors with List T fields); SW-7117 took 15.3 → 10.5 s. Plan: SW-7321 (zonk_let, ~9.4 s), SW-7322 (induct step form, ~8.5 s), SW-7323 (profile <). Model result: Fable, worked, ~16 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "5b80140143"
+      ]
     },
     {
       "id": 7301,
