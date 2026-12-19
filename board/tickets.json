@@ -63151,7 +63151,7 @@
     {
       "id": 7132,
       "title": "[Sonnet] Effects pre-pass judges a block value pure when its effect comes through a let-bound function: in a {Fail} fn, let total := (let step := next; let start := m + 1; step start) is rejected E-ABILITY (before and after SW-7126). Same root as SW-2021's shadowing note; fix and add the program as a reject→accept example",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63159,9 +63159,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 01:44, Sonnet, est. 35 min.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
