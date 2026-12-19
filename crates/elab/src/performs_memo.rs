@@ -40,7 +40,11 @@
 //! become a function or a computation type
 //! ([`crate::effects::inert_binding_type`]). Then `x` as a head is a
 //! variable whose type reaches no computation type and has no parameters,
-//! which decides every question as the nothing found did. So a walk logs
+//! which decides every question as the nothing found did. A binding whose
+//! type is still an unsolved metavariable (`let n := 3`, until the numeral
+//! defaults) is let through the same way on a condition, kept in `pending`:
+//! each reuse checks that every such type is still unsolved or has been
+//! solved to an inert one, else it walks again. So a walk logs
 //! the reads of names that could matter (found, or not a head's) by
 //! position, and each context bound by a single named binding
 //! ([`Ctx::extends`]) keeps, from the one before it, the context whose
@@ -55,6 +59,7 @@
 //! With `STITCHWORT_SHADOW_MEMO=1`, every answer found here is worked out
 //! again without the memo, and a difference panics.
 
+use stitchwort_core::Value;
 use stitchwort_core::collections::{HashMap, HashSet};
 
 use stitchwort_syntax::ast::Expr;
@@ -114,6 +119,11 @@ pub(crate) struct Memo {
     /// Set while the shadow mode works an answer out again: nothing is
     /// looked up or recorded.
     bypass: bool,
+    /// The types of the bindings a chain was continued across while they
+    /// were still an unsolved metavariable (`let n := 3`): reusing an answer
+    /// across such a binding needs each of them still unsolved or inert
+    /// ([`crate::effects::pending_binding_holds`]).
+    pending: Vec<Value>,
 }
 
 #[derive(Clone, Copy)]
@@ -193,6 +203,7 @@ impl Memo {
         if store.meta_epoch.get() != self.epoch {
             self.epoch = store.meta_epoch.get();
             self.entries.clear();
+            self.pending.clear();
             self.minima.clear();
             self.seen = trail.len();
         }
@@ -260,11 +271,21 @@ impl Memo {
     }
 
     /// The chains of the context `identity`, which extends `prev` by a
-    /// binding of the name with hash `name`, inert by its type if `inert`,
+    /// binding of the name with hash `name`, inert by its type if `inert`
+    /// (or, if `pending` is its type, a metavariable not yet solved: the
+    /// chain continues, and a reuse checks it still holds),
     /// worked out from `prev`'s and kept.
-    fn chain(&mut self, identity: u64, prev: u64, name: u64, inert: bool) -> Chains {
+    fn chain(
+        &mut self,
+        identity: u64,
+        prev: u64,
+        name: u64,
+        inert: bool,
+        pending: Option<Value>,
+    ) -> Chains {
+        let usable = inert || pending.is_some();
         let chains = self.chains_from(prev).map(|from| {
-            let from = from.filter(|_| inert)?;
+            let from = from.filter(|_| usable)?;
             let reads = self.finished(from.walk)?;
             Some(Chain {
                 after: from
@@ -273,6 +294,12 @@ impl Memo {
                 ..from
             })
         });
+        if let Some(ty) = pending
+            && !inert
+            && chains.iter().any(Option::is_some)
+        {
+            self.pending.push(ty);
+        }
         self.chains.insert(identity, chains);
         chains
     }
@@ -400,21 +427,26 @@ impl Walk {
                 None if memo.chains_from(prev).iter().all(Option::is_none) => Chains::default(),
                 None => {
                     drop(memo);
-                    let (name, inert) = match (cx.scope.last(), cx.types.last()) {
-                        (Some((name, _)), Some(ty)) => (
-                            crate::check::name_hash(name),
-                            crate::effects::inert_binding_type(cx, ty),
-                        ),
+                    let (name, inert, pending) = match (cx.scope.last(), cx.types.last()) {
+                        (Some((name, _)), Some(ty)) => {
+                            let inert = crate::effects::inert_binding_type(cx, ty);
+                            (
+                                crate::check::name_hash(name),
+                                inert,
+                                (!inert && crate::effects::unsolved_binding_type(cx, ty))
+                                    .then(|| ty.clone()),
+                            )
+                        }
                         _ => {
                             debug_assert!(
                                 false,
                                 "extends() is Some only while a scope and a type are present"
                             );
-                            (0, false)
+                            (0, false, None)
                         }
                     };
                     memo = cx.e.decl.performs_memo.borrow_mut();
-                    memo.chain(key.1, prev, name, inert)
+                    memo.chain(key.1, prev, name, inert, pending)
                 }
             },
         };
@@ -424,6 +456,15 @@ impl Walk {
                 && entry.at > chain.after
                 && memo.holds(&entry)
             {
+                let pending = memo.pending.clone();
+                drop(memo);
+                let holds = pending
+                    .iter()
+                    .all(|ty| crate::effects::pending_binding_holds(cx, ty));
+                memo = cx.e.decl.performs_memo.borrow_mut();
+                if !holds {
+                    continue;
+                }
                 memo.hit();
                 return Some(entry.performs);
             }

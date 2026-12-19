@@ -99,6 +99,46 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7134: the effects memo's reuse continues across a `let` whose type is still an unsolved metavariable (`let n := 3`); pre-pass steps from quadratic to linear, elaboration time unchanged (the time is elsewhere)
+
+- **Problem.** SW-7126's reuse stopped at any binding that isn't inert by
+  type, and `let n := 3` has the type of a waiting numeral (a metavariable
+  until the end of the declaration), so the rest of the block was walked
+  again after each one.
+- **Change.** The type is now let through while it is an unsolved
+  metavariable: forced, a metavariable head is no function and no
+  computation type, so a walk now answers as for a name that finds nothing.
+  That holds only until the metavariable is solved (a numeral at a type with
+  a user's `CommutativeRing` instance can be any type), so the memo keeps the
+  type in `pending` and each reuse checks every pending type is still
+  unsolved or inert (`effects::pending_binding_holds`), else the walk is
+  done again, as before. Solving an older metavariable during a walk was
+  already covered by the stamp; this covers one made after the walk began.
+  The list is cleared when the memo is (a solution taken back).
+- **Identical answers.** Shadow mode (`STITCHWORT_SHADOW_MEMO=1`, every
+  reused answer worked out again, a difference panics) on the probes below
+  and on `Aoc.Year2026.Day03.Proofs`, `Aoc.Year2024.Day13.Proofs` and
+  `Aoc.Year2018.Day06.Proofs` (12 namespaces, `--no-cache`): no
+  difference.
+- **Measured.** Pre-pass steps (`work_counts::walked`, the test
+  `nesting::a_numeral_let_does_not_stop_the_walk_being_reused`: a `let n :=
+  3` every ten lines of a chain of `Text` lets): 1,000 lines 219,509 before,
+  11,409 after; 2,000 lines 859,009 before, 22,809 after (steps per line
+  as in SW-7126). Elaboration time did not move, release `check --no-cache
+  --timings=all`, `STITCHWORT_JOBS=2`, `Probe.f` elab ms, two runs each,
+  before and after: a literal at the top, 3,000 lines 86.5 and 87.9, then
+  81.8 and 80.9 (as no literal at all, 79); a literal every ten lines,
+  1,000 lines 6,435 and 6,422, then 6,334 and 6,329; 3,000 lines 27,972 and
+  29,369, then 28,305 and 27,895. Prediction (pre-pass steps linear again:
+  met; time down where the literal sits early: not met, because a single
+  literal costs the walk once, a rewalk of the rest, which is already small
+  at 3,000 lines).
+- **Left.** The literal-every-ten probe takes 86.8 M evaluation steps at
+  1,000 lines and 287 M at 3,000 (a plain chain: 0.1 M), unchanged by this
+  (the pre-pass was 0.2 M of it at 1,000 lines): its cost is in something else the waiting
+  numerals make linear per line (the queue's 100 or 300 waiting numerals, or
+  a `let`'s zonk of them). Filed as a finding for a profile.
+
 ### SW-7133: a long `let` block's scope-name index is kept as names are added, and `whole_test` asks for a proposition before it walks the results; 8,000 `let`s from 1.94 s to 0.46 s to elaborate, steps unchanged
 
 Probes as SW-7126's `l` (`let xi := x(i-1) ++ "a"`, result `x(n)`) and a Nat

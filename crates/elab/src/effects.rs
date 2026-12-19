@@ -3319,7 +3319,8 @@ fn head_type(cx: &Ctx, name: &AstName) -> HeadType {
 /// deferred metavariable, so a transparent `let` can't hide behind
 /// `Neutral(Var)`). Don't add another stuck type (a definition or
 /// metavariable head) without that argument: it can become a function
-/// without narrowing.
+/// without narrowing. (An unsolved metavariable is let through by the memo
+/// only with a check at each reuse: [`pending_binding_holds`].)
 pub(crate) fn inert_binding_type(cx: &Ctx, ty: &Value) -> bool {
     if !matches!(comp_parts_at(cx, cx.level(), ty), Ok(None))
         || !matches!(is_comp_type(cx, ty), Ok(false))
@@ -3330,6 +3331,28 @@ pub(crate) fn inert_binding_type(cx: &Ctx, ty: &Value) -> bool {
         force(&cx.g(), ty.clone()),
         Ok(Value::Data(..) | Value::Sort(_) | Value::Eq(..) | Value::Neutral(Head::Var(..), _))
     )
+}
+
+/// Whether `ty`, a binding's type, is a metavariable not yet solved (the
+/// type of `let n := 3` until it defaults). The effects memo continues a
+/// chain across such a binding, as across an inert one, on the condition
+/// that [`pending_binding_holds`] is still true at each reuse: a walk now
+/// would treat the unsolved type as [`inert_binding_type`] does a data
+/// type (no parameters, no computation type), so it answers as a name that
+/// finds nothing, until the metavariable is solved to something else.
+pub(crate) fn unsolved_binding_type(cx: &Ctx, ty: &Value) -> bool {
+    matches!(
+        force(&cx.g(), ty.clone()),
+        Ok(Value::Neutral(Head::Meta(_), _))
+    )
+}
+
+/// Whether a binding whose type was [`unsolved_binding_type`] when the memo
+/// continued a chain across it still lets that chain's answers be reused:
+/// the type is still unsolved, or has been solved to an
+/// [`inert_binding_type`] (`Nat`, say, once a literal defaults).
+pub(crate) fn pending_binding_holds(cx: &Ctx, ty: &Value) -> bool {
+    unsolved_binding_type(cx, ty) || inert_binding_type(cx, ty)
 }
 
 /// What [`def_performs_after`]'s answer is remembered by: the definition, the
