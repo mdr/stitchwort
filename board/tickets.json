@@ -1,5 +1,5 @@
 {
-  "next": 7368,
+  "next": 7369,
   "tickets": [
     {
       "id": 47,
@@ -66497,7 +66497,7 @@
     {
       "id": 7318,
       "title": "[Fable tonight / Sonnet] Check cache passes what --no-cache rejects (SW-7315 finding, high): auto's arithmetic switch omega_for_auto (module.rs:592, read at auto.rs:1027) is in no key or read list; deleting a namespace's own arithmetic theorem leaves a cached auto use passing (warm exit 0, --no-cache E-AUTO-STUCK). Fix: a new Ask noted in auto::from_facts, answered with the flag at write and lookup; bump SHADOW_FORMAT; tests from docs/reviews/SW-7315-probes p8 (def_records.rs) and p21 (proof_records.rs); plus a destructuring guard over Unit classifying each field keyed/asked/unread (fix 4). Opus or Fable review of the diff",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66505,10 +66505,13 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 19:06, Fable build (Matt: Fable lanes until 21:00), est. 30 min; Fable review of the diff before merge.",
+      "body": "Started 19 Dec 19:06, Fable build (Matt: Fable lanes until 21:00), est. 30 min; Fable review of the diff before merge.\n\nMerged 19 Dec after orchestrator review (no kernel terms): Ask::ArithmeticForAuto (tag 34) recorded on lists, SHADOW_FORMAT 14, Unit::asked destructures every Unit field so a new one must be classified. Tests p8/p21 as driver tests (fail before, pass after). Check on main: 111 passed (cache records, hash_stability, pins, elab shadow/scan/undo). Model result: Fable, worked, ~35 min working (wall clock 3.5 h incl. a session stall 19:12-22:21).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "9b05457636",
+        "5c06a25da3"
+      ]
     },
     {
       "id": 7319,
@@ -67323,6 +67326,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7368,
+      "title": "[DeepSeek] docs/testing.md: note that the first check_cache tests in a projects run pay a one-off std seed (60-110 s), so single new tests look slow (SW-7318 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
