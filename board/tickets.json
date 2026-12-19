@@ -1,5 +1,5 @@
 {
-  "next": 7290,
+  "next": 7293,
   "tickets": [
     {
       "id": 47,
@@ -65956,6 +65956,54 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7290,
+      "title": "[Sonnet] bench/baseline.toml is stale for the run-* rows (SW-7286 finding: run-prints steps -57%, several allocation rows -26% to -36% against it), so lanes comparing to it are misled: re-record the baseline on main (task bench update or --update) and note in the measuring guide when to refresh it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:chore",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7291,
+      "title": "[Sonnet] Native copy counter not checked for the copy_model shapes (SW-7286 finding): extend crates/cli/tests/running/copy_model (SW-7287) or crates/native/tests/it/arrays.rs so native copies are compared with the machine's for condFlat/condNested/condAlias/matchFlat etc.; and note in code.rs's reuse docs that taking a record apart before branches can lose cell reuse (joinTouching)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7292,
+      "title": "[Sonnet] Measuring guide gaps (SW-7286 friction): don't compare build --native executables from two compiler binaries (they link the worktree's libstitchwort_standalone); STITCHWORT_NATIVE_DUMP per-body sizes as the conclusive 'native code unchanged' check; the cache-file mtime check is unreliable, say what to use; how to get a 'before' for in-process benches (--update --baseline FILE on a no-fix build)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
