@@ -3612,23 +3612,27 @@ impl Elaborator {
     /// through a value (`a.f`) or written in full (`T.f`), so it is noise
     /// where a bare name was meant; likewise a definition living in the
     /// namespace of a type that isn't at the library's root, such as
-    /// `Parse.OperatorTree.highest`. Constructors and types are always
-    /// worth naming.
+    /// `Parse.OperatorTree.highest`; and a name generated from another
+    /// declaration (an equation `f.eq.x`, `T.iso`). Constructors and types
+    /// are always worth naming.
     fn suggests_bare(&self, key: &str) -> bool {
-        match self.scope.get(key) {
+        if matches!(
+            self.scope.get(key),
             Some((
                 Global::Ctor(..)
-                | Global::Data(..)
-                | Global::Pending(_, crate::library::PendingKind::Ctor)
-                | Global::Pending(_, crate::library::PendingKind::Data),
+                    | Global::Data(..)
+                    | Global::Pending(_, crate::library::PendingKind::Ctor)
+                    | Global::Pending(_, crate::library::PendingKind::Data),
                 _,
-            )) => return true,
-            Some((Global::Def(_), _)) if self.scope.is_member(key) => return false,
-            _ => {}
+            ))
+        ) {
+            return true;
         }
+        // From the index, not the scope: whether a file is loaded mustn't
+        // change which names a note lists (SW-7289).
         if self
             .library_index()
-            .is_some_and(|index| index.is_accessor(key))
+            .is_some_and(|index| index.is_accessor(key) || index.is_candidate(key))
         {
             return false;
         }

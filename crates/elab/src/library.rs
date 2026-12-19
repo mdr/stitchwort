@@ -605,6 +605,16 @@ impl LibraryIndex {
             .is_some_and(|n| n.accessor)
     }
 
+    /// Whether `key` is a candidate name (see [`IndexedName::candidate`]):
+    /// one generated from another declaration, such as an equation `f.eq.x`
+    /// or `T.iso`, which a bare unknown name shouldn't suggest. Answered by
+    /// the index, so it doesn't depend on whether the file is loaded.
+    pub fn is_candidate(&self, key: &str) -> bool {
+        self.owner(key)
+            .and_then(|f| self.files[f].names.iter().find(|n| n.key == key))
+            .is_some_and(|n| n.candidate)
+    }
+
     /// The candidate names (shared-field accessors, equations, `f.induct`,
     /// `T.iso`): names loading may not declare.
     pub fn candidates(&self) -> impl Iterator<Item = &str> {
