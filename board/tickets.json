@@ -1,5 +1,5 @@
 {
-  "next": 7336,
+  "next": 7337,
   "tickets": [
     {
       "id": 47,
@@ -66479,7 +66479,7 @@
     {
       "id": 7317,
       "title": "[Opus] Charge the unifier's alike walks (SW-6802 review): alike_calls (unify/calls.rs:637) and asking points calls.rs:530, structure.rs:517/542/565/602 call uncharged same_value; export a charged same_value from core and use it. Lands on tight attempt limits (10k/100k/1M), so compare verdicts and step counts across corpora (verifier or Overmind), not a sample. Also core.md Rule C: 'no walk is remembered' holds for neutral pairs; glued pairs are in CallMemo (review N2)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -66487,10 +66487,12 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "19 Dec 20:11: Fable paper first: measure the unifier's alike walks and predict the step-limit risk of charging them, before a build.",
+      "body": "19 Dec 20:11: Fable paper first: measure the unifier's alike walks and predict the step-limit risk of charging them, before a build.\n\n19 Dec, Fable study docs/reviews/SW-7317-unifier-walk-charge.md: recommend charging per layer, limits unchanged; rewrite steps measured far from caps (max 6.9% of 1M on Day22); tightest limits unmeasured. Plan: Opus build with STITCHWORT_LIMIT_METRICS + 2 tests; Overmind old-vs-new corpus comparison (verdicts, diagnostics, hashes, steps); merge only if identical. D4127 (Matt). Also SW-7336. Model result: Fable, worked, ~6 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "7a1bf4c7fa"
+      ]
     },
     {
       "id": 7318,
@@ -66782,6 +66784,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 20:11, Fable paper (Matt: keep going until 21:00).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7336,
+      "title": "[Sonnet] Other uncharged same_value walks in the elaborator (SW-7317 study): check/checking.rs:348 looks up a list of entries with uncharged same_value (the shape the kernel's memo lookups are charged for); single walks at structure.rs:1183, checking.rs:341, 2550. Charge alongside SW-7317's build",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
