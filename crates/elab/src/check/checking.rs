@@ -3946,7 +3946,7 @@ pub(super) fn check_if_in(
                         // An `auto` in a branch is searched for once the
                         // declaration is elaborated: asked now whether it
                         // would find nothing.
-                        Ok(_) => cx.e.unprovable_since(queued)?.is_some(),
+                        Ok(_) => cx.e.unprovable_since(queued, true)?.is_some(),
                         Err(e) => !crate::undo::fatal(e) && wants_test_fact(e),
                     };
                     if !wanted {
@@ -4037,7 +4037,11 @@ pub(super) fn bool_if_as_match(
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(_) => return Ok(None),
         };
-        Ok(cx.e.unprovable_since(queued)?.is_none().then_some(term))
+        Ok(cx
+            .e
+            .unprovable_since(queued, true)?
+            .is_none()
+            .then_some(term))
     })
 }
 

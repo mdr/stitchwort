@@ -10,6 +10,7 @@ thread_local! {
     static MEMO_PEAK: Cell<usize> = const { Cell::new(0) };
     static WALKED: Cell<usize> = const { Cell::new(0) };
     static LET_VALUES: Cell<usize> = const { Cell::new(0) };
+    static SEARCHED: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What was counted since the last [`reset`].
@@ -28,6 +29,9 @@ pub struct Counts {
     /// read its own value back as it is where the body was elaborated
     /// (`zonk_let`).
     pub let_values: usize,
+    /// The `auto` searches started on a goal (`auto::prove` at depth 0),
+    /// those tried and undone included.
+    pub searched: usize,
 }
 
 /// Starts counting from zero.
@@ -36,6 +40,7 @@ pub fn reset() {
     MEMO_PEAK.set(0);
     WALKED.set(0);
     LET_VALUES.set(0);
+    SEARCHED.set(0);
 }
 
 /// The counts since the last [`reset`].
@@ -45,7 +50,12 @@ pub fn counts() -> Counts {
         memo_peak: MEMO_PEAK.get(),
         walked: WALKED.get(),
         let_values: LET_VALUES.get(),
+        searched: SEARCHED.get(),
     }
+}
+
+pub(crate) fn searched() {
+    SEARCHED.set(SEARCHED.get().saturating_add(1));
 }
 
 pub(crate) fn let_value() {

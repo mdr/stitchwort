@@ -339,12 +339,15 @@ impl Elaborator {
 
     /// The first error of searching now, as the queue will later, for an
     /// obligation queued since `since` whose goal and context are settled
-    /// (no unknown in them) and not an interface's. Nothing is kept: the
-    /// proofs found are dropped, so the queue still proves them as it would
-    /// have. `None` where each can be proved, or may yet be (a goal or
-    /// context with an unknown, or an error that isn't the search's): a
-    /// later step may fill a hypothesis in and make the goal provable.
-    pub(crate) fn unprovable_since(&self, since: usize) -> Result<Option<Diagnostic>> {
+    /// (no unknown in them) and not an interface's. With `keep`, each proof
+    /// found is kept (the queue then finds its obligation solved, and
+    /// doesn't search again); the caller undoes them with the rest of what
+    /// it did if it doesn't keep that. Without, the proofs are dropped, so
+    /// the queue proves them as it would have. `None` where each can be
+    /// proved, or may yet be (a goal or context with an unknown, or an
+    /// error that isn't the search's): a later step may fill a hypothesis
+    /// in and make the goal provable.
+    pub(crate) fn unprovable_since(&self, since: usize, keep: bool) -> Result<Option<Diagnostic>> {
         let new: Vec<Obligation> = self
             .attempt
             .obligations
@@ -384,6 +387,13 @@ impl Elaborator {
                 match prove(cx, &ob.goal, 0) {
                     Err(e) if !crate::undo::fatal(&e) => failure = Some(e),
                     Err(e) => return Err(e),
+                    Ok(proof) if keep => {
+                        let proof_value = cx.eval(&proof)?;
+                        let placeholder = cx.eval(&ob.meta)?;
+                        if cx.unify(&placeholder, &proof_value)? {
+                            return Ok(Some(()));
+                        }
+                    }
                     Ok(_) => {}
                 }
                 Ok(None::<()>)
@@ -400,13 +410,17 @@ impl Elaborator {
     /// one tried before the split that settles them, mustn't close the case
     /// (SW-7005). A goal or context with an unknown is skipped.
     pub(crate) fn failing_obligation(&self, from: usize) -> Result<Option<Diagnostic>> {
-        self.unprovable_since(from)
+        self.unprovable_since(from, false)
     }
 }
 
 /// A proof of `goal`. (For an instance, an obligation to find it, solved
 /// with the declaration's others.)
 pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
+    #[cfg(feature = "test-bypass")]
+    if depth == 0 {
+        crate::work_counts::searched();
+    }
     let written = goal.clone();
     let goal = force(&cx.g(), goal.clone())?;
     if interfaces::interface_goal(cx.e, &goal)?.is_some() {

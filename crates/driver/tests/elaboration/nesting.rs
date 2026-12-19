@@ -627,6 +627,35 @@ fn a_long_block_does_no_scans_of_its_names() {
     });
 }
 
+/// The `[auto]` arguments in a plain `Bool` `if`'s branches that its early
+/// check already proves are not searched a second time by the queue: one
+/// search each, as under a decided `if` (SW-7008). Before, the early check
+/// dropped the proofs it found, so each was searched twice.
+#[test]
+fn obligations_under_a_bool_if_are_searched_once() {
+    isolated("obligations_under_a_bool_if_are_searched_once", || {
+        let searched = |uses: usize| {
+            let calls: Vec<String> = (0..uses).map(|_| "needs n".to_string()).collect();
+            let then = if uses == 0 {
+                "0".to_string()
+            } else {
+                calls.join(" + ")
+            };
+            let program = format!(
+                "def needs (n: Nat) [auto p: 0 < n]: Nat := n\n\
+                 def f (n: Nat) (h: 0 < n) (b: Bool): Nat := if b then {then} else 0\n"
+            );
+            let mut session = Session::new();
+            stitchwort_elab::work_counts::reset();
+            assert_eq!(first_error(&mut session, "x.sw", &program), None);
+            stitchwort_elab::work_counts::counts().searched
+        };
+        let (none, six) = (searched(0), searched(6));
+        println!("{none} searches with no obligation, {six} with six");
+        assert_eq!(six - none, 6, "{none} then {six}");
+    });
+}
+
 /// The effects pre-pass, asked about the rest of a block at each `let`,
 /// reuses what it found for the rest a binding earlier, so its work is
 /// linear in the block's length (SW-7126): blocks of `let`s each reading
