@@ -216,3 +216,21 @@ def tallied (a: Array Nat): Nat := (tallyShared [(0, 1), (1, 2), (2, 3)] (a, 0))
 test "tallied charged 3" := tallied.time (mk size) / size == 3
 
 def runTallied (n: Nat): Bool := tallied (mk n) == 3 * n
+
+-- SW-7061: the `pop` is in a `match` lifted out of the step, and the `None`
+-- arm returns the old array, so it is still held at the `pop`: one copy a
+-- step, three steps.
+def drainKeep (start: Array Nat): Array Nat :=
+  let drained := (List.range 0 3).foldLeft (start, 0) (state i =>
+    match state with
+      | (array, total) =>
+        match array.pop with
+          | Some (rest, x) => (rest, total + x)
+          | None => (array, total))
+  drained.fst
+
+def drainKept (a: Array Nat): Nat := (drainKeep a).size
+
+test "drainKept charged 3" := drainKept.time (mk size) / size == 3
+
+def runDrainKept (n: Nat): Bool := drainKept (mk n) == n - 3
