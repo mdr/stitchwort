@@ -55964,17 +55964,19 @@
     {
       "id": 6725,
       "title": "[Sonnet] Inline global reads in native code (speed-stage2 change 3): Gen::global in crates/native/src/n1.rs calls sw_global + clone each read (8% of octopus)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:46, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 03:46, Sonnet, est. 40 min.\n\nMerged 19 Dec: native global reads load the run's globals cache slot inline and clone inline; empty slot → cold sw_global path (init order/errors unchanged); probe_layout checks None's tag 255. Native instructions: octopus 10.18 → 9.21 G (-9.5%), bridge -1.5%, expressions -2.7%, scan -3.0%. Check: whole native it binary (143). Model result: Sonnet, worked, ~20 min (est. 40).",
       "created": "2026-12-12",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "4aa9e7d309"
+      ]
     },
     {
       "id": 6726,
