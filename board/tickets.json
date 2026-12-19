@@ -65628,7 +65628,7 @@
     {
       "id": 7270,
       "title": "[Sonnet] Native backend's large-body cliff is silent (SW-7250 spike finding 2): past 128 registers or 512 bytecode instructions (crates/native/src/n1.rs 'Large bodies') a body's registers live in a heap array allocated, cleared, walked and freed per call, several times slower, and nothing reports it. Have --profile flag a hot body on the heap array (STITCHWORT_NATIVE_SIZES=1 exists on lane/SW-7250), and release only registers that can hold something",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65636,9 +65636,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 04:07, Sonnet, est. 40 min.",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -65874,7 +65874,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nOpus review 19 Dec (c44c806485, docs/reviews/SW-7284-review.md): don't merge yet: condNested/condAlias (push in an if's condition, other field read in a branch) charged in place but the machine copies, because take_apart gives up at an if; the same gap is on main for flat records (condFlat). Waits for SW-7286 (runtime fix); then add the review's F2 examples and F3 comment fix. Audit gap → SW-7287.",
+      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nOpus review 19 Dec (c44c806485, docs/reviews/SW-7284-review.md): don't merge yet: condNested/condAlias (push in an if's condition, other field read in a branch) charged in place but the machine copies, because take_apart gives up at an if; the same gap is on main for flat records (condFlat). Waits for SW-7286 (runtime fix); then add the review's F2 examples and F3 comment fix. Audit gap → SW-7287.\n\nResumed 19 Dec 04:07, Sonnet, est. 30 min: merge main (SW-7286 in), add review F2 examples, F3 comment fix, update copy_model KNOWN_GAPS.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
