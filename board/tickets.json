@@ -1,5 +1,5 @@
 {
-  "next": 7308,
+  "next": 7309,
   "tickets": [
     {
       "id": 47,
@@ -56132,22 +56132,22 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "19 Dec: orphaned: 'after D', and stages C/D were shelved by D4076 (13 Dec). Shelved with them; revive only with operations in place.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
       "id": 6736,
       "title": "[Fable, paper] Soundness review of operations in place stages C and D (effect runtime, unwind, drop order) before the flag is removed",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Matt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.",
+      "body": "Matt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.\n\nClosed 19 Dec: moot. Stage C (SW-6733) never merged and stage D (SW-6734) never built, shelved by D4076 (13 Dec); STITCHWORT_IN_PLACE isn't on main. Refile if operations in place is revived from lane/SW-6733 (proposal §3, §12). Model result: Fable, worked (state check), ~1 min.",
       "created": "2026-12-12",
       "updated": "2026-12-19",
       "commits": []
@@ -66305,6 +66305,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7308,
+      "title": "[Fable, paper] Soundness review: live in-place array/record/text updates (SW-1637, SW-5935, SW-7071, W-ARRAY-COPY reuse) against the effect runtime: a continuation resumed twice (multishot), unwinding by error/Fail through frames holding a value about to be updated, drop order on unwind, handler-captured state; machine vs native vs --reference. First check docs/reviews/SW-2393-reuse-across-calls-review.md, SW-2565-borrow-b1-review.md, SW-1163-in-place-reuse-fresh-eyes.md for coverage",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 18:10, Fable paper (Matt: Fable lanes until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
