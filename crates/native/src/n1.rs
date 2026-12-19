@@ -1336,7 +1336,7 @@ pub(crate) fn emit(
         // register file's error exits would drop: its registers are
         // variables whatever its size (`borrow::MAX_REGS` keeps it small).
         let lends = body.borrowed.iter().any(|b| *b);
-        let in_file = !lends && (body.regs > variable_registers || body.instrs.len() > part_instrs);
+        let in_file = keeps_register_file(body, variable_registers, part_instrs);
         if sizes {
             eprintln!(
                 "size: {} regs={} instrs={} file={in_file} lends={lends}",
@@ -2841,6 +2841,53 @@ impl Helpers {
 }
 
 // ------------------------------------------------- registers maybe holding
+
+/// Whether a body's registers live in a register file on the heap (see
+/// "Large bodies" above) instead of in Cranelift variables. A body with
+/// borrowed parameters holds lent values, which a register file's error
+/// exits would drop: its registers are variables whatever its size
+/// (`borrow::MAX_REGS` keeps it small).
+fn keeps_register_file(body: &Code, variable_registers: u32, part_instrs: usize) -> bool {
+    let lends = body.borrowed.iter().any(|b| *b);
+    !lends && (body.regs > variable_registers || body.instrs.len() > part_instrs)
+}
+
+/// A body that keeps its registers in a heap register file, and so runs
+/// several times slower than one that doesn't (`n1`'s "Large bodies").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LargeBody {
+    /// The body's symbol in the executable (`Name#N`), which the profiler
+    /// reads.
+    pub symbol: String,
+    pub regs: u32,
+    pub instrs: usize,
+}
+
+/// The bodies `program`'s entry reaches that keep a heap register file,
+/// largest first. Empty if the program doesn't compile to native code.
+pub fn large_bodies(program: &Program, image: &Image) -> Vec<LargeBody> {
+    let Ok(plan) = plan(program, image, &[]) else {
+        return Vec::new();
+    };
+    let symbols = body_symbols(program, image);
+    let mut out: Vec<LargeBody> = plan
+        .bodies
+        .iter()
+        .filter_map(|&code| {
+            let body = &image.codes[code as usize];
+            if !keeps_register_file(body, VARIABLE_REGISTERS, PART_INSTRS) {
+                return None;
+            }
+            Some(LargeBody {
+                symbol: symbols.get(&code)?.clone(),
+                regs: body.regs,
+                instrs: body.instrs.len(),
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| b.instrs.cmp(&a.instrs).then(a.symbol.cmp(&b.symbol)));
+    out
+}
 
 /// The most registers a body keeps in Cranelift variables. An error exit
 /// hands every register that may hold a value to the runtime, so a body
