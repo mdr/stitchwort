@@ -65964,7 +65964,7 @@
     {
       "id": 7289,
       "title": "[Sonnet] 'the library has …: write it in full' note depends on what's loaded (Overmind red 19 Dec, import-not-shared): scope.rs suggests_bare drops a Global::Def that is_member (loaded) but keeps a Pending one, so Std.Text.map vanished from the list while it happened to be loaded and List.map/Array.map (pending) stayed; tonight's std change stopped Text.map loading early and the snapshot changed. Make the judgement independent of load state (use the library index's member info for pending names too, or don't exclude loaded members), decide which is right for the note (members are written with a dot: maybe excluded both ways), and re-record affected snapshots",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65972,10 +65972,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 05:00, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 05:00, Sonnet, est. 30 min.\n\nMerged 19 Dec: real cause differed from the brief (orchestrator's hypothesis): pending generated equation names (Std.Map.map.eq.empty …) were listed cold and vanished once loaded; suggests_bare now judges from LibraryIndex::is_accessor || is_candidate only. Test namespaces::the_library_note_doesnt_depend_on_what_is_loaded fails before. Model result: Sonnet, worked, ~35 min (est. 30; 25 min lost to the brief's wrong diagnosis).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "a00ff3bdbf"
+      ]
     },
     {
       "id": 7290,
@@ -66012,7 +66014,7 @@
     {
       "id": 7292,
       "title": "[Sonnet] Measuring guide gaps (SW-7286 friction): don't compare build --native executables from two compiler binaries (they link the worktree's libstitchwort_standalone); STITCHWORT_NATIVE_DUMP per-body sizes as the conclusive 'native code unchanged' check; the cache-file mtime check is unreliable, say what to use; how to get a 'before' for in-process benches (--update --baseline FILE on a no-fix build)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66023,7 +66025,9 @@
       "body": "Started 19 Dec 05:36, Sonnet, est. 25 min (docs only).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "c00dbfe268"
+      ]
     },
     {
       "id": 7293,
