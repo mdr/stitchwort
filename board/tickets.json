@@ -65945,7 +65945,7 @@
     {
       "id": 7288,
       "title": "[Sonnet] Cost model over-charges a repeated match on the same option (SW-7287 finding, sound but loose): match o with Some a => match o with Some b => (a.push 1).size + (b.push 2).size is charged 2 copies, the machine makes 1 (bothPushed in crates/cli/tests/running/copy_model KNOWN_GAPS). Tighten consume.rs so the charge matches; remove the KNOWN_GAPS row",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65953,10 +65953,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.\n\nOpus review 19 Dec (3dd7755767, docs/reviews/SW-7288-review.md): don't merge yet: p1 = armSplit a (Some a) c charged 0, machine copies 1 (second_of_pair + dropped_by_call excuse both). Sent back for F1 (excuse the later only when the earlier is judged a copy) + F2 comments + regression probes.",
+      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.\n\nOpus review 19 Dec (3dd7755767, docs/reviews/SW-7288-review.md): don't merge yet: p1 = armSplit a (Some a) c charged 0, machine copies 1 (second_of_pair + dropped_by_call excuse both). Sent back for F1 (excuse the later only when the earlier is judged a copy) + F2 comments + regression probes.\n\nMerged 19 Dec after Opus review + F1: second_of_pair excuses the later of two holders only when the drop rule doesn't excuse the earlier; constructor literals tagged like records. bothPushed.time 208 → 107 (machine 1 copy); armPair/armPairRec regression probes in copy_model; threeHeld stays a known over-charge. Model result: Sonnet, needed fixes (under-charge found by review), ~25 + 15 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "a3eb9dfd1b",
+        "811e6a5e84"
+      ]
     },
     {
       "id": 7289,
