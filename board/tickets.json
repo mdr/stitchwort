@@ -1,5 +1,5 @@
 {
-  "next": 7295,
+  "next": 7296,
   "tickets": [
     {
       "id": 47,
@@ -66049,6 +66049,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 04:38, Opus, est. 35 min; fallback: revert or switch handlers off by default if not fixed by ~05:30.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7295,
+      "title": "[Sonnet] Check global names are unique in Program::validate (debug builds), so a name clash fails at lowering instead of only in native code (SW-7294 finding: twin names clashed silently); also check lambda twins {owner}.λ{l} can't clash with opt.rs's lifted lambdas of the same name (opt.rs ~2441)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
