@@ -66663,7 +66663,7 @@
     {
       "id": 7328,
       "title": "[Opus] Early admission stage 1 (SW-7327): sealed computations (draft_unfolding) are never early-admission candidates in an owner's body, so a let holding one keeps every later local definition out (6 shapes reproduced: each line accepted alone, together E-LOCAL-DEFINITION). Admit them early when finished, reuse by span on the next attempt (as admitted_match/admitted_decision). Bug fix; tests each shape plain and retry-forced; docs/reviews/SW-7327-preadmit-drafts.md",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66671,7 +66671,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.",
+      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.\n\nLane, 19 Dec 21:01: fixed in 20b857a476. preadmit takes a body's sealed computation as a candidate (only beside something else), keeps it by span in Preadmitted::sealed; draft_unfolding calls the admitted helper whose type is the goal. One left out is now ranked in keys with the matches. Example examples/accept/sealed-computation-early-admission.sw (8 shapes, plain and retry; the 8 retry forms refused on main). No other hash snapshot moved.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
