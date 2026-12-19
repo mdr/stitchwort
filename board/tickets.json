@@ -66113,7 +66113,7 @@
     {
       "id": 7298,
       "title": "[Opus] Handler removal raises machine peak heap (SW-7250 regression, measured 19 Dec on main 866411d59d with stitchwort-bench): run-machine-aoc-2021-11 peak 469 kB (STITCHWORT_DIRECT_HANDLERS=0) → 1.5 MB (on), allocations 1.78 M → 1.87 M (+6%); run-machine-aoc-2020-19 peak 3.1 → 4.5 MB though allocations -26%. Suspect a twin holding an extra reference to the handler's state (e.g. a Map) across an update, so it copies instead of changing in place and old and new coexist. Find it (alloc_trace / --profile copies, both modes), fix so peak is back near handlers-off, keep the speedups; test pinning no extra copy",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66121,7 +66121,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:32, Opus, est. 45 min.",
+      "body": "Started 19 Dec 05:32, Opus, est. 45 min.\n\nLane done 06:10 (a53e6910aa): cause is the bytecode image built inside the measured run (code::compile), not the run: twins tripled the code (2021-11 7.3k to 25.4k instrs; 85 of 99 twins from direct-entry tables); hypotheses a/b ruled out (run allocs -7k on, no copies). Fixed three wastes: shrink each code's vectors, pool texts by content (index of direct entries once, not per lookup), Unreachable bodies for twins nothing reaches. Peak on: 2021-11 1.5 MB -> 1.0 MB, 2020-19 4.5 -> 3.8 MB (off 379 kB / 3.0 MB). Guard native expressions x180 -0.4%, scan x200 -0.1% (noise). Remaining gap is twin code: options in performance log.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
