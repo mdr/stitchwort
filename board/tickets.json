@@ -66575,7 +66575,7 @@
     {
       "id": 7323,
       "title": "[Sonnet] Deriving stage 3 (SW-7300 profile): profile derived <'s apply_args_postponing (1.9 s) and the update lemmas' signature (0.7 s) on the 400×3 and List Nat probes; plan only",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66583,7 +66583,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 19:43, Fable paper (Matt: Fable lanes until 21:00), est. 30 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
