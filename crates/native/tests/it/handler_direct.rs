@@ -364,6 +364,166 @@ def check(): {IO} () := IO.print "${runCounter bumpAll}"
     });
 }
 
+/// A function value that has no direct entry, beside one that has: a
+/// partial application of a two-parameter function is a `Pap`, which the
+/// run-time lookup misses, so it runs by the residual fold while entries
+/// are on.
+#[test]
+fn a_function_value_with_no_entry_runs_by_the_fold() {
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def bumpBy (x: Nat): {Counter} () :=
+  let _ := Counter.bump x
+  ()
+
+def addThen (y: Nat) (x: Nat): {Counter} () :=
+  let _ := Counter.bump (x + y)
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [addThen 3, bumpBy] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#
+    )
+    .replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    );
+    agrees(&source, "20\n10 0\n13\n", true);
+}
+
+/// Two handle sites in sibling arms of one body, where the lowerer may give
+/// a slot bound inside the first site's computation the number of a
+/// variable the second reads from outside its own. Built by hand from
+/// `runBoth`'s IR (recursive and reached through a list, so the optimiser
+/// neither inlines nor specialises it), since the optimiser removes such
+/// `let`s from source probes: the `else` arm's site (translated first)
+/// binds `v4` to a closure inside its computation; the `then` arm binds
+/// `v4` to the parameter `f` outside its site and runs it. What the first
+/// site learned about `v4` must not be read through at the second, which
+/// runs `f`.
+#[test]
+fn a_slot_bound_at_one_handle_site_is_not_read_at_the_next() {
+    use stitchwort_rt::direct::{Facts, handlers::with_switch};
+    use stitchwort_rt::effect::EffectOp;
+    use stitchwort_rt::ir::{Body, Expr, GlobalKind, Lambda, LambdaId, PrimOp};
+    const K: u32 = 4;
+
+    /// The computation of the handle site `let v2 = fold(…, c); apply v2(0)`.
+    fn site_comp(e: &mut Expr) -> &mut Expr {
+        let Expr::Let(_, v, _) = e else {
+            panic!("a handle site: {e:?}")
+        };
+        let Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) = &mut **v else {
+            panic!("RunPure")
+        };
+        let Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), a) = &mut a[0] else {
+            panic!("FoldStateComp")
+        };
+        &mut a[2]
+    }
+
+    let source = format!(
+        "{COUNTER}\n{}",
+        r#"
+def runBoth (n: Nat) (b: Bool) (f: () → {Counter} Nat): Nat := match n with
+  | Succ m => runBoth m b f
+  | Zero => if b then runCounter (() => sumUp [1, 2] 0) else runCounter f
+
+def runEach (fs: List (() → {Counter} Nat)) (b: Bool): List Nat := match fs with
+  | [] => []
+  | [f, ..rest] => [runBoth 1 b f, ..runEach rest b]
+
+def check(): {IO} () :=
+  IO.print "${runEach [() => sumUp [5] 0] True} ${runEach [() => sumUp [5] 0] False}"
+"#
+    )
+    .replace("import Std (Empty,", "import Std (Bool, Empty,")
+    .replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    );
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (mut program, limits) = lowered(&mut session, false, false);
+        let at = (program.globals.iter())
+            .position(|g| g.name.ends_with(".runBoth"))
+            .expect("runBoth");
+        let lambda = LambdaId(program.lambdas.len() as u32);
+        let GlobalKind::Function { body, .. } = &mut program.globals[at].kind else {
+            panic!("a function")
+        };
+        let Expr::Match(_, _, arms) = &mut body.expr else {
+            panic!("a match on n: {:?}", body.expr)
+        };
+        let zero = (arms.iter_mut())
+            .find_map(|a| match &mut a.body {
+                e @ Expr::If(..) => Some(e),
+                _ => None,
+            })
+            .expect("the `Zero` arm");
+        let Expr::If(_, then, other) = zero else {
+            unreachable!()
+        };
+        // `apply v2(UnitValue)`: the `else` site's computation.
+        let Expr::Apply(f, args) = site_comp(other).clone() else {
+            panic!("an apply")
+        };
+        assert!(matches!(*f, Expr::Local(2)), "f is v2");
+        // The `then` site's computation, `sumUp [1, 2] 0`, becomes a lambda
+        // the `else` site binds to v4 and runs.
+        let sum = std::mem::replace(
+            site_comp(then),
+            Expr::Apply(Box::new(Expr::Local(K)), args.clone()),
+        );
+        **then = Expr::Let(K, Box::new(Expr::Local(2)), then.clone());
+        *site_comp(other) = Expr::Let(
+            K,
+            Box::new(Expr::Closure(lambda, vec![])),
+            Box::new(Expr::Apply(Box::new(Expr::Local(K)), args)),
+        );
+        body.frame = body.frame.max(K + 1);
+        program.lambdas.push(Lambda {
+            params: 1,
+            captures: 0,
+            body: Body {
+                frame: 1,
+                expr: sum,
+            },
+            dispatch: false,
+        });
+        program.validate().expect("well formed by hand");
+        let expected = machine(&program, limits);
+        assert_eq!(expected, "[5] [4]\n10 0\n13\n", "the program as built");
+        let type_named = |name: &str| {
+            (program.types.iter())
+                .position(|t| &*t.name == name)
+                .map(|i| stitchwort_rt::ir::TypeId(i as u32))
+        };
+        let facts = Facts {
+            pure_partial: vec![false; program.globals.len()],
+            comp: Some(type_named("Effect.Comp").expect("Comp")),
+            plus: Some(type_named("Effect.Plus").expect("Plus")),
+            rec: None,
+            from_no: None,
+        };
+        with_switch(true, || stitchwort_rt::direct::apply(&mut program, &facts));
+        program.validate().expect("well formed after the pass");
+        assert!(twins(&program) > 0, "the pass translated the sites");
+        assert_eq!(machine(&program, limits), expected, "machine");
+        assert_eq!(native(&program, limits), expected, "native");
+    });
+}
+
 /// A handled function wide rather than deep (forty arms of six operations
 /// each): its twin calls its continuations' twins once it would pass the
 /// pass's size budget, so no body is on native code's slow path for large

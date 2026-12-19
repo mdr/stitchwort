@@ -311,7 +311,7 @@ pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
             _ => return None,
         };
         let part = match &**f {
-            Fun::Closure { .. } => &index[..functions],
+            Fun::Closure { .. } => index.get(..functions)?,
             _ => index,
         };
         let place = hex(part.get(at..at + 4)?)?;
@@ -1385,6 +1385,12 @@ impl T<'_, '_> {
     /// return clause or the raised operation's clause. `None` leaves the
     /// site as it is.
     fn site(&mut self, c: &Expr, s0: &Expr) -> Option<Expr> {
+        // What an earlier site in the same body learned is about its own
+        // slots: the lowerer reuses slot numbers across sibling scopes, so
+        // a slot that site bound may be a variable this one reads from
+        // outside `c`, which `T` never sees bound.
+        self.known.clear();
+        self.consts.clear();
         let conv = self.conv();
         let (ret, dispatch) = (conv.ret, conv.dispatch);
         let program = self.cx.program;
