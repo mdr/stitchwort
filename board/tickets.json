@@ -55964,16 +55964,16 @@
     {
       "id": 6725,
       "title": "[Sonnet] Inline global reads in native code (speed-stage2 change 3): Gen::global in crates/native/src/n1.rs calls sw_global + clone each read (8% of octopus)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 03:46, Sonnet, est. 40 min.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
