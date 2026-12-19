@@ -11,6 +11,7 @@
 //! proof still do, and so does a lambda in a program, `Spec` definition or
 //! test; a local `def`'s body is a program body too.
 
+use stitchwort_core::collections::HashMap;
 use stitchwort_syntax::ast::{Clause, Decl, Expr, MatchKind, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -20,10 +21,17 @@ use crate::{Elaborator, Global};
 
 /// One name in scope, and the scope it extends.
 struct Binding {
+    /// Only for `find_walk`, the lookup the name index replaced.
+    #[cfg(test)]
     name: String,
     kind: &'static str,
     span: Span,
     outer: Option<usize>,
+    /// Number of bindings in the chain up to and including this one.
+    depth: usize,
+    /// A skip pointer to an ancestor (skew-binary jump pointers), so the
+    /// ancestor at a given depth is found in O(log n) steps.
+    jump: Option<usize>,
 }
 
 /// The bindings made so far, as a tree: a scope is the index of its newest
@@ -31,12 +39,48 @@ struct Binding {
 #[derive(Default)]
 struct Scopes {
     all: Vec<Binding>,
+    /// For each name, the indices of the bindings of it, oldest first. The
+    /// bindings of a name that are in scope form a chain, so the newest
+    /// such index is the nearest.
+    by_name: HashMap<String, Vec<usize>>,
 }
 
 type Scope = Option<usize>;
 
 impl Scopes {
-    fn find(&self, mut scope: Scope, name: &str) -> Option<&Binding> {
+    fn depth(&self, scope: Scope) -> usize {
+        scope.map_or(0, |i| self.all[i].depth)
+    }
+
+    /// The ancestor-or-self of `i` that has depth `depth` (at most `i`'s).
+    fn ancestor_at(&self, mut i: usize, depth: usize) -> usize {
+        loop {
+            let b = &self.all[i];
+            if b.depth == depth {
+                return i;
+            }
+            i = match b.jump {
+                Some(j) if self.all[j].depth >= depth => j,
+                _ => b.outer.expect("depth is at least 1"),
+            };
+        }
+    }
+
+    /// The nearest binding of `name` in `scope` or its enclosing scopes.
+    fn find(&self, scope: Scope, name: &str) -> Option<&Binding> {
+        let s = scope?;
+        let candidates = self.by_name.get(name)?;
+        let sd = self.all[s].depth;
+        let &c = candidates.iter().rev().find(|&&c| {
+            let d = self.all[c].depth;
+            d <= sd && self.ancestor_at(s, d) == c
+        })?;
+        Some(&self.all[c])
+    }
+
+    /// `find` by walking the enclosing scopes one at a time.
+    #[cfg(test)]
+    fn find_walk(&self, mut scope: Scope, name: &str) -> Option<&Binding> {
         while let Some(i) = scope {
             let b = &self.all[i];
             if b.name == name {
@@ -48,13 +92,34 @@ impl Scopes {
     }
 
     fn push(&mut self, scope: Scope, name: &Name, kind: &'static str) -> Scope {
+        let index = self.all.len();
+        let depth = self.depth(scope) + 1;
+        // `None` stands for the empty scope, at depth 0.
+        let jump = scope.and_then(|p| {
+            let pb = &self.all[p];
+            let Some(j) = pb.jump else { return Some(p) };
+            let jd = self.all[j].depth;
+            let jj = self.depth(self.all[j].jump);
+            if pb.depth - jd == jd - jj {
+                self.all[j].jump
+            } else {
+                Some(p)
+            }
+        });
         self.all.push(Binding {
+            #[cfg(test)]
             name: name.text.clone(),
             kind,
             span: name.span,
             outer: scope,
+            depth,
+            jump,
         });
-        Some(self.all.len() - 1)
+        self.by_name
+            .entry(name.text.clone())
+            .or_default()
+            .push(index);
+        Some(index)
     }
 }
 
@@ -403,4 +468,47 @@ fn shadow_diagnostic(name: &Name, kind: &'static str, outer: &Binding) -> Diagno
         "two things with one name in one scope read as one; renaming the inner (or the outer) \
          one is the author's choice, so there is no quick fix (docs/syntax.md, \"Lints\")",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stitchwort_syntax::FileId;
+
+    /// The name index finds the same binding as walking the enclosing
+    /// scopes, in a random tree of scopes with few names (so that names
+    /// repeat along chains and across branches).
+    #[test]
+    fn index_agrees_with_walk() {
+        let mut state: u64 = 0x2545_F491_4F6C_DD1D;
+        let mut next = move |n: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state % n as u64) as usize
+        };
+        let mut scopes = Scopes::default();
+        let mut made: Vec<Scope> = vec![None];
+        for k in 0..600u32 {
+            let parent = made[next(made.len())];
+            // Mostly extend recent scopes, to get deep chains.
+            let parent = if next(3) == 0 {
+                *made.last().unwrap()
+            } else {
+                parent
+            };
+            let name = Name {
+                text: format!("n{}", next(12)),
+                span: Span::new(FileId::SCRATCH, k, k + 1),
+            };
+            made.push(scopes.push(parent, &name, "let"));
+        }
+        for _ in 0..5000 {
+            let scope = made[next(made.len())];
+            let name = format!("n{}", next(14));
+            let fast = scopes.find(scope, &name).map(|b| b.span.start);
+            let slow = scopes.find_walk(scope, &name).map(|b| b.span.start);
+            assert_eq!(fast, slow, "scope {scope:?}, name {name}");
+        }
+    }
 }
