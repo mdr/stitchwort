@@ -65560,7 +65560,7 @@
     {
       "id": 7267,
       "title": "[Sonnet] Dedicated reproducer for the stale lint-element crash (SW-7252 finding): settle_lint_map_elements indexed out of bounds when a declaration step noted a map element (L-SUM-BY facts) then failed and the store was reset; fixed by clear_metas dropping them, but only the std check of Map.sw shows it. Add a small elaboration test that fails without the fix. Also consider moving prelude_with (std-internal test helper) out of natives.rs into a shared test helper.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65568,10 +65568,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 00:53, DeepSeek, est. 25 min.",
+      "body": "Started 19 Dec 00:53, DeepSeek, est. 25 min.\n\nMerged 19 Dec: lints::a_failed_map_note_does_not_outlive_its_metavariables (mutual group; map inside a lambda so pure_first doesn't undo it); panics at metas.rs:172 with drop_lint_map_elements removed. prelude_with move not done (left). Model result: DeepSeek, worked, ~12 min (est. 25).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "373520c270"
+      ]
     },
     {
       "id": 7268,
