@@ -66487,7 +66487,7 @@
     {
       "id": 7318,
       "title": "[Fable tonight / Sonnet] Check cache passes what --no-cache rejects (SW-7315 finding, high): auto's arithmetic switch omega_for_auto (module.rs:592, read at auto.rs:1027) is in no key or read list; deleting a namespace's own arithmetic theorem leaves a cached auto use passing (warm exit 0, --no-cache E-AUTO-STUCK). Fix: a new Ask noted in auto::from_facts, answered with the flag at write and lookup; bump SHADOW_FORMAT; tests from docs/reviews/SW-7315-probes p8 (def_records.rs) and p21 (proof_records.rs); plus a destructuring guard over Unit classifying each field keyed/asked/unread (fix 4). Opus or Fable review of the diff",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66495,7 +66495,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 19:06, Fable build (Matt: Fable lanes until 21:00), est. 30 min; Fable review of the diff before merge.",
+      "body": "Started 19 Dec 19:06, Fable build (Matt: Fable lanes until 21:00), est. 30 min; Fable review of the diff before merge.\n\nFixed on lane/SW-7318: Ask::ArithmeticForAuto noted in Elaborator::arithmetic_for_auto (auto::from_facts' only read of the flag), SHADOW_FORMAT 14, Unit::asked classifies every Unit field. Tests p8/p21 in def_records/proof_records fail without the note, pass with it; 82 def_records|proof_records|shadow|cache_key tests pass. Not run: hash_stability/pinned_hashes (orchestrator asked to finish), CLI probe with the fixed binary.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
