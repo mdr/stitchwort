@@ -65796,7 +65796,7 @@
     {
       "id": 7281,
       "title": "[Sonnet] Meta::fallback outlives an undo (SW-7277 audit missed it; SW-7279 found it live): unify/calls.rs:445 fill_arguments sets metas[m].fallback = Some(solution) (SW-5454 Filling arguments), possibly on a meta older than the undo mark, and lib.rs:2339 zonk_reporting solves an unsolved meta with it; a rolled-back attempt can leave a fallback naming dropped metas or one the surviving attempt never chose. Add it to MetaStore::field_log (SW-7277) or the trail; test like undo::tests::a_type_or_instance_written_to_an_older_unknown_is_undone; then try for a user-level reproducer (eta-implicit-from-arguments shapes inside a failing attempt)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65804,7 +65804,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 19 Dec 02:06, Sonnet, est. 30 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
