@@ -65630,7 +65630,7 @@
     {
       "id": 7270,
       "title": "[Sonnet] Native backend's large-body cliff is silent (SW-7250 spike finding 2): past 128 registers or 512 bytecode instructions (crates/native/src/n1.rs 'Large bodies') a body's registers live in a heap array allocated, cleared, walked and freed per call, several times slower, and nothing reports it. Have --profile flag a hot body on the heap array (STITCHWORT_NATIVE_SIZES=1 exists on lane/SW-7250), and release only registers that can hold something",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65638,10 +65638,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:07, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 04:07, Sonnet, est. 40 min.\n\nMerged 19 Dec: native --profile notes sampled bodies on the heap register array (registers, instructions, self %, top 10); test profile_notes_a_hot_body_on_the_heap_register_array. Part 2 (release only fillable registers) reverted unmeasured: every register of a hot large body is filled, no static fact to skip. Ideas: zeroed alloc if Erased is all-zero; build big list literals in chunks. Model result: Sonnet, worked, ~9 min (est. 40).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "62cf8802bc"
+      ]
     },
     {
       "id": 7271,
