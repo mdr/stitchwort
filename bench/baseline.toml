@@ -10,69 +10,69 @@
 jobs = 8
 
 [examples]
-inputs = "2629 files, 09c0f2794b42dec4"
-steps = 4164141601
-visits = 541635320
-allocations = 7300171299
-peak_bytes = 778832229
-time_ms = 113945.2
+inputs = "2808 files, 0b82e4ccbae5ebc9"
+steps = 4016770782
+visits = 615420017
+allocations = 8236088978
+peak_bytes = 779347738
+time_ms = 394403.8
 
 [extract-js]
-inputs = "61 files, 6d38ac4a37abd75f"
-steps = 654311
-visits = 432740
-allocations = 1673696
-peak_bytes = 1314309
-time_ms = 786.2
+inputs = "61 files, 209201538d921605"
+steps = 566689
+visits = 434586
+allocations = 1653298
+peak_bytes = 1255986
+time_ms = 1446.3
 
 [eval-lengths]
-steps = 44422054
+steps = 19211648
 visits = 18
-allocations = 16806927
+allocations = 16806933
 peak_bytes = 1841694
-time_ms = 1687.6
+time_ms = 1612.1
 
 [text-append]
-steps = 4760113
+steps = 2340107
 visits = 31
-allocations = 1860261
+allocations = 1860269
 peak_bytes = 50790969
-time_ms = 174.4
+time_ms = 224.4
 
 [text-split-join]
-steps = 1392370
+steps = 832312
 visits = 56
-allocations = 586605
+allocations = 586593
 peak_bytes = 5403608
-time_ms = 54.4
+time_ms = 83.7
 
 [text-nat-to-text]
-steps = 14979306
+steps = 6706392
 visits = 18
-allocations = 5775381
+allocations = 5775387
 peak_bytes = 8455
-time_ms = 497.9
+time_ms = 702.9
 
 [run-prints]
-steps = 12171649
+steps = 5180423
 visits = 15
-allocations = 4953713
-peak_bytes = 13074
-time_ms = 450.8
+allocations = 4913704
+peak_bytes = 12914
+time_ms = 632.8
 
 [check-number-pattern]
 steps = 374
 visits = 180
-allocations = 1499
-peak_bytes = 29883
-time_ms = 1.7
+allocations = 1527
+peak_bytes = 30516
+time_ms = 3.8
 
 [check-number-table]
 steps = 23622
 visits = 13103
-allocations = 136303
-peak_bytes = 1686855
-time_ms = 9.8
+allocations = 136077
+peak_bytes = 1687352
+time_ms = 22.1
 
 [check-list-rfl]
 steps = 720066
@@ -84,121 +84,121 @@ time_ms = 120.9
 [check-list-sym-rfl]
 steps = 1600314
 visits = 560063
-allocations = 3161556
-peak_bytes = 137162404
-time_ms = 233.6
+allocations = 3161519
+peak_bytes = 138007193
+time_ms = 525.3
 
 [check-long-sum]
 steps = 180049
 visits = 188996
-allocations = 396538
-peak_bytes = 10831419
-time_ms = 442.0
+allocations = 423563
+peak_bytes = 10962984
+time_ms = 626.4
 
 [check-nested-parens]
 steps = 8
 visits = 12
-allocations = 258
+allocations = 272
 peak_bytes = 5048605
-time_ms = 7.9
+time_ms = 16.3
 
 [check-nested-apps]
 steps = 26087
 visits = 26042
-allocations = 90785
-peak_bytes = 2868187
-time_ms = 30.7
+allocations = 92820
+peak_bytes = 2998212
+time_ms = 72.5
 
 [check-number-huge]
 steps = 374
 visits = 180
-allocations = 1532
-peak_bytes = 30007
-time_ms = 1.6
+allocations = 1560
+peak_bytes = 30640
+time_ms = 3.5
 
 [check-number-wide]
 steps = 92070
 visits = 51047
-allocations = 904414
-peak_bytes = 5513675
-time_ms = 73.5
+allocations = 903445
+peak_bytes = 5514172
+time_ms = 156.8
 
 [check-number-dependent]
-steps = 85644
+steps = 81789
 visits = 9838
-allocations = 151498
-peak_bytes = 738300
-time_ms = 9.9
+allocations = 145921
+peak_bytes = 739399
+time_ms = 21.3
 
 [check-number-columns]
-steps = 734576
+steps = 693930
 visits = 101730
-allocations = 1179649
-peak_bytes = 2762082
-time_ms = 65.2
+allocations = 1095881
+peak_bytes = 2763163
+time_ms = 128.5
 
 [check-text-literal]
 steps = 19
 visits = 17
-allocations = 238
-peak_bytes = 507475
-time_ms = 1.9
+allocations = 253
+peak_bytes = 508330
+time_ms = 3.3
 
 [text-literal-walk]
-steps = 1400141
+steps = 700124
 visits = 30
-allocations = 633612
-peak_bytes = 4726
-time_ms = 49.1
+allocations = 633594
+peak_bytes = 4638
+time_ms = 74.0
 
 [run-proof-fields]
-steps = 112533
+steps = 62961
 visits = 15
-allocations = 52834
-peak_bytes = 395956
-time_ms = 23.9
+allocations = 52385
+peak_bytes = 386900
+time_ms = 26.8
 
 [check-closed-print]
-steps = 1719924
-visits = 310497
-allocations = 2312467
-peak_bytes = 5817123
-time_ms = 182.0
+steps = 1489043
+visits = 322419
+allocations = 2411047
+peak_bytes = 6056892
+time_ms = 453.0
 
 [check-closed-dot]
-steps = 1719016
-visits = 310323
-allocations = 2311174
-peak_bytes = 5815829
-time_ms = 181.2
+steps = 1488238
+visits = 322244
+allocations = 2409795
+peak_bytes = 6055598
+time_ms = 451.9
 
 [check-closed-eqeq]
-steps = 1719132
-visits = 310369
-allocations = 2311349
-peak_bytes = 5815647
-time_ms = 180.9
+steps = 1488354
+visits = 322290
+allocations = 2409960
+peak_bytes = 6055416
+time_ms = 453.2
 
 [check-closed-list-eqeq]
-steps = 1719505
-visits = 310408
-allocations = 2311761
-peak_bytes = 5815956
-time_ms = 182.9
+steps = 1488702
+visits = 322329
+allocations = 2410306
+peak_bytes = 6055725
+time_ms = 450.1
 
 [check-closed-if-less]
-steps = 1719885
-visits = 310744
-allocations = 2312587
-peak_bytes = 5815989
-time_ms = 180.2
+steps = 1489065
+visits = 322665
+allocations = 2411330
+peak_bytes = 6055758
+time_ms = 453.4
 
 [check-closed-indexed]
-steps = 1758621
-visits = 315202
-allocations = 2368062
-peak_bytes = 5823460
-time_ms = 185.0
+steps = 1521480
+visits = 327126
+allocations = 2462691
+peak_bytes = 6063229
+time_ms = 460.2
 
 [check-closed-rfl]
 steps = 1250224
@@ -210,88 +210,88 @@ time_ms = 98.7
 [run-machine-calls]
 steps = 0
 visits = 0
-allocations = 389
-peak_bytes = 10176
+allocations = 388
+peak_bytes = 8640
 machine_instructions = 30200013
-time_ms = 221.1
+time_ms = 532.2
 
 [run-machine-loop]
 steps = 0
 visits = 0
 allocations = 332
-peak_bytes = 5211
+peak_bytes = 5219
 machine_instructions = 20000013
-time_ms = 171.7
+time_ms = 341.1
 
 [run-machine-closures]
 steps = 0
 visits = 0
-allocations = 202769
-peak_bytes = 12825743
+allocations = 202767
+peak_bytes = 12825359
 machine_instructions = 11933415
-time_ms = 126.4
+time_ms = 271.8
 
 [run-machine-set]
 steps = 0
 visits = 0
 allocations = 213739
-peak_bytes = 13719939
+peak_bytes = 13719947
 machine_instructions = 70734943
-time_ms = 611.2
+time_ms = 1271.9
 
 [run-machine-aoc-2020-19]
 inputs = "1 files, e22769a308077306"
 steps = 0
 visits = 0
-allocations = 2315950
-peak_bytes = 3046041
-machine_instructions = 104626519
-time_ms = 1094.4
+allocations = 1711674
+peak_bytes = 4527373
+machine_instructions = 104400908
+time_ms = 2120.4
 
 [run-machine-aoc-2021-11]
 inputs = "1 files, f807e66043e9dc65"
 steps = 0
 visits = 0
-allocations = 1761318
-peak_bytes = 402531
-machine_instructions = 134855518
-time_ms = 1198.2
+allocations = 1867210
+peak_bytes = 1481654
+machine_instructions = 134852855
+time_ms = 2696.5
 
 [run-machine-aoc-2024-09]
 inputs = "1 files, 4f431c207ca7ae79"
 steps = 0
 visits = 0
-allocations = 1955792
-peak_bytes = 18317045
-machine_instructions = 24203585
-time_ms = 306.9
+allocations = 1217533
+peak_bytes = 18949029
+machine_instructions = 23963618
+time_ms = 600.8
 
 [run-machine-aoc-2021-15-part1]
 inputs = "1 files, c414923c87542324"
 steps = 0
 visits = 0
-allocations = 1072443
-peak_bytes = 8259195
-machine_instructions = 17442070
-time_ms = 200.1
+allocations = 784707
+peak_bytes = 8028620
+machine_instructions = 17327737
+time_ms = 434.1
 
 [check-list-byComputing]
 steps = 760074
 visits = 360038
-allocations = 2120975
-peak_bytes = 121884935
-time_ms = 160.4
+allocations = 2120968
+peak_bytes = 122729948
+time_ms = 364.9
 
 [check-closed-byComputing]
-steps = 1719057
-visits = 310337
-allocations = 2311258
-peak_bytes = 5816292
-time_ms = 181.5
+steps = 1488279
+visits = 322258
+allocations = 2409877
+peak_bytes = 6056061
+time_ms = 451.2
 
 [std]
-steps = 435907806
-visits = 38534252
-allocations = 441153035
-peak_bytes = 390467609
-time_ms = 35289.5
+steps = 310775717
+visits = 40592792
+allocations = 438330382
+peak_bytes = 411137806
+time_ms = 65336.9
