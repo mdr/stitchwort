@@ -2738,24 +2738,11 @@ fn walk(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool) -> Result<b
 
 thread_local! {
     /// The `let` names the pre-pass has gone past in the walk in progress,
-    /// innermost last, each with what its value stands for ([`LetValue`]).
-    /// Only kept while some name is an alias, so a walk without one pays
-    /// nothing.
-    static ALIASES: std::cell::RefCell<Vec<(String, LetValue)>> =
+    /// innermost last, each with the name its value is when the value is a
+    /// bare variable (`let step := next`), else `None`. Only kept while
+    /// some name is an alias, so a walk without one pays nothing.
+    static ALIASES: std::cell::RefCell<Vec<(String, Option<String>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// What a `let`'s value stands for, judged by its syntax alone.
-#[derive(Clone)]
-enum LetValue {
-    /// A bare variable: `let step := next`.
-    Name(String),
-    /// A lambda, or a call of a named function (a partial application when
-    /// it is short of arguments): applying the name runs the lambda's body
-    /// or gives the rest of the arguments to the call.
-    Value(Expr),
-    /// Anything else, which only hides an earlier binding of the name.
-    Other,
 }
 
 /// Truncates [`ALIASES`] to its length at creation when dropped, so the
@@ -2785,36 +2772,22 @@ fn note_let(name: &str, value: &Expr) {
     while let Expr::Bracketed(inner, _) = value {
         value = inner;
     }
-    let bound = match value {
-        Expr::Var(v) => LetValue::Name(v.text.clone()),
-        Expr::Lam(..) | Expr::TypedLam(..) => LetValue::Value(value.clone()),
-        Expr::App(..) => {
-            let mut head = value;
-            while let Expr::App(f, _) = head {
-                head = f;
-            }
-            if matches!(head, Expr::Var(_)) {
-                LetValue::Value(value.clone())
-            } else {
-                LetValue::Other
-            }
-        }
-        _ => LetValue::Other,
+    let target = match value {
+        Expr::Var(v) => Some(v.text.clone()),
+        _ => None,
     };
     ALIASES.with(|a| {
         let mut a = a.borrow_mut();
-        if !matches!(bound, LetValue::Other) || !a.is_empty() {
-            a.push((name.to_string(), bound));
+        if target.is_some() || !a.is_empty() {
+            a.push((name.to_string(), target));
         }
     });
 }
 
-/// What a call's head `name` stands for through the `let`s the walk is
-/// inside, if one of them binds it (to another name, a lambda or a call);
-/// the innermost binding of a name decides. A lambda or call is only a
-/// guess at the later scope's meaning of its free names: a name rebound
-/// between the `let` and the call is read as the later one.
-fn alias_of(name: &str) -> Option<(LetValue, usize)> {
+/// The name a call's head `name` stands for through the `let`s the walk is
+/// inside, if it is bound to another name by one of them; the innermost
+/// binding of a name decides.
+fn alias_of(name: &str) -> Option<String> {
     ALIASES.with(|a| {
         let a = a.borrow();
         if a.is_empty() {
@@ -2822,29 +2795,19 @@ fn alias_of(name: &str) -> Option<(LetValue, usize)> {
         }
         let mut current = name.to_string();
         let mut below = a.len();
-        let mut found = None;
+        let mut changed = false;
         while let Some(i) = a[..below].iter().rposition(|(n, _)| *n == current) {
             match &a[i].1 {
-                LetValue::Name(target) => {
+                Some(target) => {
                     current = target.clone();
-                    found = Some(LetValue::Name(current.clone()));
+                    changed = true;
                     below = i;
                 }
-                LetValue::Value(e) => return Some((LetValue::Value(e.clone()), i)),
-                LetValue::Other => break,
+                None => break,
             }
         }
-        found.map(|b| (b, below))
+        changed.then_some(current)
     })
-}
-
-/// Runs `f` with only the first `len` names of [`ALIASES`] in scope, the
-/// ones a value bound at that point could see, and restores the rest after.
-fn with_aliases_below<T>(len: usize, f: impl FnOnce() -> T) -> T {
-    let tail = ALIASES.with(|a| a.borrow_mut().split_off(len));
-    let out = f();
-    ALIASES.with(|a| a.borrow_mut().extend(tail));
-    out
 }
 
 fn walk_from(
@@ -3109,37 +3072,16 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
     // too (docs/proposals/signature-defaults.md §6.1).
     // A name the walk went past a `let` for, bound to another name, is
     // judged as that name ([`note_let`]).
-    // One bound to a lambda or a call is judged by that value applied to
-    // these arguments.
-    let mut aliased = None;
-    if let Expr::Var(name) = head
-        && let Some((bound, at)) = alias_of(&name.text)
-    {
-        crate::performs_memo::read(cx, &name.text, true);
-        match bound {
-            LetValue::Name(text) => {
-                aliased = Some(AstName {
-                    text,
-                    span: name.span,
-                })
+    let aliased = match head {
+        Expr::Var(name) => alias_of(&name.text).map(|text| {
+            crate::performs_memo::read(cx, &name.text, true);
+            AstName {
+                text,
+                span: name.span,
             }
-            LetValue::Value(value) => {
-                let performs = with_aliases_below(at, || -> Result<bool> {
-                    Ok(match lambda_body_reached(&value, explicit) {
-                        Some(body) => body_performs(cx, body, live)?,
-                        None if matches!(value, Expr::App(..)) => {
-                            call_performs(cx, &value, explicit, live)?
-                        }
-                        None => false,
-                    })
-                })?;
-                if performs {
-                    return Ok(true);
-                }
-            }
-            LetValue::Other => {}
-        }
-    }
+        }),
+        _ => None,
+    };
     let defaults = match head {
         Expr::Var(name) => crate::defaults::of_name(cx, &aliased.as_ref().unwrap_or(name).text),
         _ => None,
