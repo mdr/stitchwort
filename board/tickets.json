@@ -66450,7 +66450,7 @@
     {
       "id": 7316,
       "title": "[Opus] SW-6966 stage 1 (bug fix): after an early-admission retry, decide the owner's own early-admitted match (Preadmitted::matches only) arm by arm, so an unrelated later line (e.g. xs.minBy choices) can't make a decidable match predicate stop working as a test; reproducers RetryC/NoRetryC in docs/proposals/decide-prop-definitions.md; every accept example twice, plain and with a retry forced after the use. Nothing accepted today refused",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66458,7 +66458,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 18:48, Fable build (Matt: Fable lanes until 21:00), est. 25 min.",
+      "body": "Started 19 Dec 18:48, Fable build (Matt: Fable lanes until 21:00), est. 25 min.\n\nLane done 19 Dec 19:17, Fable, ~29 min (est. 25), commit baeb9adf2d. Reproduced (RetryC refused, NoRetryC accepted on base). Two parts were needed: (1) the decision D' the failed attempt drafted is admitted early with its match (Preadmitted::decisions) and called by the next attempt; left as a draft it sat in a let's value and kept the local definition after it from being admitted, so RetryC still failed with the tree route alone; (2) when the failure comes before the use, the call of the owner's early-admitted match (Preadmitted::matches only) is decided from the helper's kernel case tree in the use's context. New examples/accept/let-match-decided-after-retry.sw (15 definitions refused before), hash snapshot recorded; no other snapshot changed.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
