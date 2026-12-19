@@ -241,6 +241,12 @@ pub(crate) struct Preadmitted {
     /// meets the proposition as a call of the `match`'s helper, calls them
     /// (`decide_match.rs`).
     pub decisions: Vec<PreadmittedMatch>,
+    /// The closed computations through sealed definitions admitted early
+    /// ([`Draft::unfolding`]), by where the `byComputing` is: the next
+    /// attempt, which elaborates it again, calls the helper whose type is
+    /// its goal ([`admitted_sealed`]). One place may have several, for the
+    /// goals it was elaborated at.
+    pub sealed: Vec<PreadmittedMatch>,
     /// Where the local definitions admitted are, whole.
     pub local_spans: Vec<Span>,
     /// Whether the current attempt called a `match` admitted early before
@@ -282,6 +288,7 @@ impl Preadmitted {
         self.matches.clear();
         self.proofs.clear();
         self.decisions.clear();
+        self.sealed.clear();
         self.local_spans.clear();
         self.deferred.set(false);
         self.declining = false;
@@ -311,18 +318,21 @@ impl Preadmitted {
         };
         let mut out = entries(&self.matches, false);
         out.extend(entries(&self.decisions, false));
+        out.extend(entries(&self.sealed, false));
         out.extend(entries(&self.proofs, true));
         out
     }
 
     /// Whether the draft `d` of an attempt is one admitted early already: a
     /// `match` or lifted proof at its span, or for a decision
-    /// ([`Draft::decision`]), a decision there.
+    /// ([`Draft::decision`]) or a computation through sealed definitions
+    /// ([`Draft::unfolding`]), one of those there.
     pub(crate) fn holds(&self, d: &Draft) -> bool {
         let at = |list: &[PreadmittedMatch]| list.iter().any(|m| m.span == d.span);
-        match d.decision {
-            true => at(&self.decisions),
-            false => at(&self.matches) || at(&self.proofs),
+        match (d.decision, d.unfolding.is_some()) {
+            (true, _) => at(&self.decisions),
+            (false, true) => at(&self.sealed),
+            (false, false) => at(&self.matches) || at(&self.proofs),
         }
     }
 }
@@ -395,6 +405,9 @@ pub(crate) fn draft_with(
 /// unfolding `unfolding` (§6a rule 3, `abstract_types.rs`): its call, a
 /// frozen metavariable until the owner's body is done, as for [`draft`].
 pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) -> Result<Term> {
+    if let Some(call) = admitted_sealed(cx, goal)? {
+        return Ok(call);
+    }
     let goal = cx.quote_folded(goal)?;
     let meta = cx.metas().new_meta(cx.span);
     cx.metas().freeze_meta(meta);
@@ -629,32 +642,9 @@ fn admitted_match(
     let Some(m) = preadmitted.find(owner, span) else {
         return Ok(None);
     };
-    if cx.level() != base + extra.len() {
+    let Some((term, ty)) = admitted_call(cx, &m.resolved, base, extra)? else {
         return Ok(None);
-    }
-    let g = cx.g();
-    let mut term = Term::Def(m.resolved.id);
-    let mut ty = kernel::def_ty(&g, m.resolved.id)?;
-    for (level, icit, x) in &m.resolved.captures {
-        let level = *level;
-        if level >= cx.level() || cx.names[level] != *x {
-            return Ok(None);
-        }
-        let arg = if level < base {
-            // A variable a case split has replaced isn't one any more.
-            if !is_var(&cx.env[level], level) && cx.lets.get(level).is_none_or(Option::is_none) {
-                return Ok(None);
-            }
-            Term::Var(base - 1 - level)
-        } else {
-            extra[level - base].clone()
-        };
-        term = Term::app_icit(term, arg, *icit);
-        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
-            return Ok(None);
-        };
-        ty = cod.apply(&g, cx.env[level].clone())?;
-    }
+    };
     if !cx.conv_now(&ty, goal)? {
         // A row unknown in the goal may still be set to make them agree:
         // the ability row of a lambda passed to an ability-polymorphic
@@ -680,6 +670,66 @@ fn admitted_match(
             });
     }
     Ok(Some(term))
+}
+
+/// The call of the helper `helper`, admitted early, in the context's first
+/// `base` variables, with its type, where `extra` is what a call passes for
+/// the variables after those: `None` unless each variable the helper
+/// captures is still that variable here, under its name.
+fn admitted_call(
+    cx: &Ctx,
+    helper: &Resolved,
+    base: usize,
+    extra: &[Term],
+) -> Result<Option<(Term, Value)>> {
+    if cx.level() != base + extra.len() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let mut term = Term::Def(helper.id);
+    let mut ty = kernel::def_ty(&g, helper.id)?;
+    for (level, icit, x) in &helper.captures {
+        let level = *level;
+        if level >= cx.level() || cx.names[level] != *x {
+            return Ok(None);
+        }
+        let arg = if level < base {
+            // A variable a case split has replaced isn't one any more.
+            if !is_var(&cx.env[level], level) && cx.lets.get(level).is_none_or(Option::is_none) {
+                return Ok(None);
+            }
+            Term::Var(base - 1 - level)
+        } else {
+            extra[level - base].clone()
+        };
+        term = Term::app_icit(term, arg, *icit);
+        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+            return Ok(None);
+        };
+        ty = cod.apply(&g, cx.env[level].clone())?;
+    }
+    Ok(Some((term, ty)))
+}
+
+/// The call of the computation through sealed definitions written here in
+/// the owner's own body, if an earlier attempt at the body admitted its
+/// helper (`Elaborator::preadmit`): the one whose type is `goal`. Otherwise
+/// `None`, and it is drafted as on the first attempt.
+fn admitted_sealed(cx: &Ctx, goal: &Value) -> Result<Option<Term>> {
+    let owner = cx.e.decl.owner.borrow();
+    let [owner] = owner.as_slice() else {
+        return Ok(None);
+    };
+    let preadmitted = cx.e.decl.preadmitted.borrow();
+    let here = (preadmitted.sealed.iter()).filter(|m| m.span == cx.span && m.owner == *owner);
+    for m in here {
+        if let Some((call, ty)) = admitted_call(cx, &m.resolved, cx.level(), &[])?
+            && cx.conv_now(&ty, goal)?
+        {
+            return Ok(Some(call));
+        }
+    }
+    Ok(None)
 }
 
 /// The variables a helper's frozen metavariable, created in `env`, is
