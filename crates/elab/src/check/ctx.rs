@@ -496,7 +496,7 @@ impl<'e> Ctx<'e> {
     ) -> Result<()> {
         let before = self.identity;
         let g = self.g();
-        let v = match crate::unify::cheaply(&g, || eval(&g, &self.env, &value)) {
+        let v = match crate::unify::cheaply(&g, || eval(&g, self.env_for(&value), &value)) {
             Some(v) => v,
             None => self.deferred(&value)?,
         };
@@ -857,7 +857,26 @@ impl<'e> Ctx<'e> {
     }
 
     pub fn eval(&self, term: &Term) -> Result<Value> {
-        Ok(eval(&self.g(), &self.env, term)?)
+        Ok(eval(&self.g(), self.env_for(term), term)?)
+    }
+
+    /// The part of the context's values that evaluating `term` needs: all
+    /// of them, or, for a small term that reads its environment only by
+    /// index (see [`reach`]), just the innermost slots it reads. `eval`
+    /// copies the environment it's given, so in a long `let` block (one
+    /// slot per line) evaluating each line's value in the whole context
+    /// would be quadratic. The result is the same value either way:
+    /// such a term never captures, measures or walks its environment.
+    fn env_for(&self, term: &Term) -> &[Value] {
+        const SMALL: usize = 32;
+        let env = &self.env[..];
+        if env.len() <= SMALL {
+            return env;
+        }
+        match reach(term) {
+            Some(used) if used < env.len() => &env[env.len() - used..],
+            _ => env,
+        }
     }
 
     /// Unfolded read-back, which runs out (E-RESOURCE size) where a user's
@@ -1474,5 +1493,81 @@ impl<'e> Ctx<'e> {
              definition); to prove something about both, name the update as a `def` and use \
              it in both places",
         )
+    }
+}
+
+/// How many of the innermost slots evaluating `term` reads (one more than
+/// its largest variable index; 0 if it has none), when it's small and made
+/// only of forms whose evaluation reads its environment by index and keeps
+/// none of it: variables, globals, metavariables, literals, applications,
+/// constructors and types applied, equations, projections, annotations and
+/// locations. `None` for anything else: a binder (a closure keeps its
+/// environment, and walks over values such as `unknowns_met` look inside
+/// it), a case (whose tree works with levels), `J` or a
+/// quotient form (a stuck one keeps its environment), or a term past the
+/// size limit, which isn't worth walking.
+fn reach(term: &Term) -> Option<usize> {
+    const LIMIT: usize = 256;
+    let mut used = 0;
+    let mut todo = vec![term];
+    let mut walked = 0;
+    while let Some(t) = todo.pop() {
+        walked += 1;
+        if walked > LIMIT {
+            return None;
+        }
+        match t {
+            Term::Var(ix) => used = used.max(ix + 1),
+            Term::Def(_)
+            | Term::Meta(_)
+            | Term::Nat(_)
+            | Term::Chars(_)
+            | Term::Sort(_)
+            | Term::Refl => {}
+            Term::Data(_, args) | Term::Ctor(_, _, args) => todo.extend(args.iter().map(|a| &**a)),
+            Term::App(f, a, _) => todo.extend([&**f, &**a]),
+            Term::Ann(e, _) | Term::Loc(_, e) | Term::Proj(_, _, e) => todo.push(e),
+            Term::Eq(ty, x, y) => {
+                todo.extend(ty.as_deref());
+                todo.extend([&**x, &**y]);
+            }
+            Term::Pi(..)
+            | Term::Lam(..)
+            | Term::Let(..)
+            | Term::Case(..)
+            | Term::NumCase(..)
+            | Term::J(..)
+            | Term::Quot(..) => return None,
+        }
+    }
+    Some(used)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app(f: Term, a: Term) -> Term {
+        Term::App(Rc::new(f), Rc::new(a), Icit::Explicit)
+    }
+
+    #[test]
+    fn reach_counts_the_innermost_slots_read() {
+        assert_eq!(reach(&Term::Refl), Some(0));
+        assert_eq!(reach(&Term::Var(0)), Some(1));
+        assert_eq!(reach(&app(Term::Var(1), Term::Var(4))), Some(5));
+    }
+
+    #[test]
+    fn reach_gives_up_on_binders_and_large_terms() {
+        let lam = Term::Lam(
+            "x".into(),
+            Icit::Explicit,
+            Rc::new(Term::Var(0)),
+            ProofMark::Unknown,
+        );
+        assert_eq!(reach(&app(Term::Var(0), lam)), None);
+        let long = (0..300).fold(Term::Var(0), |t, _| app(t, Term::Refl));
+        assert_eq!(reach(&long), None);
     }
 }

@@ -112,6 +112,51 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7278: the checker evaluates a small term in only the innermost slots it reads; 8,000 `let`s from 0.48 s to 0.19 s to elaborate, steps unchanged
+
+- **Problem.** `eval` copies the environment slice it's given into a new
+  shared one, and the checker passed it the whole context: a `let` block
+  of n lines copied (and later freed) n²/2 values in `Ctx::define`.
+  `sample` of l8000 on the base binary (about 740 working samples, the
+  rest the main thread waiting): `eval` under `Ctx::define` 236 in all,
+  plus about 110 freeing the copies.
+- **Change** (elaborator only; the kernel and its `Env` are untouched).
+  `Ctx::eval` and `Ctx::define` pass `eval` just the innermost slots a
+  term reads, when the context has more than 32 slots and the term is
+  small (at most 256 nodes) and made only of forms whose evaluation reads
+  the environment by index and keeps none of it (variables, globals,
+  metavariables, literals, applications, constructors, types, equations,
+  projections, annotations, locations). Binders (a closure keeps its
+  environment, and walks such as `unknowns_met` look inside it), cases
+  (their trees compute levels from the environment's length), `J` and
+  quotient forms (a stuck one keeps its environment) get the whole
+  context as before. So the values computed are the same values.
+- **Prediction:** the define item gone from the profile, l8000 elaboration
+  from about 480 ms to 200-250 ms, growth still above linear (the
+  kernel's `Slots::shared` copy, SW-7118, and the shadow lint stay).
+  **Outcome:** met: `eval` is gone from the profile; l8000 481 → 188 ms.
+
+Probes as SW-7133's (`l`: `let xi := x(i-1) ++ "a"` on `Text`; `k`: `let xi
+:= x(i-1) + 1` on `Nat`), generated into scratch at run time. Release
+`check --no-cache --timings=all`, `STITCHWORT_JOBS=2`, `Probe.f`'s
+elaboration ms (measured, one run each, machine shared with other lanes);
+steps, nodes, kernel time and the whole output identical before and after:
+
+| probe | before | after | steps |
+|---|---|---|---|
+| l2000 | 38.1 | 21.8 | 68,129 |
+| l4000 | 128.7 | 60.8 | 132,129 |
+| l8000 | 480.9 | 187.6 | 260,129 |
+| k8000 | 788.6 | 499.5 | 240,807 |
+
+Growth from l2000 to l8000: n^1.83 before, n^1.55 after. Kernel time on the
+same probes is 15 → 56 → 210 ms (n^1.9), unchanged: `check_let_value`'s
+`Slots::shared` rebuilds a shared copy per `let` (SW-7118). `sample` after:
+l8000 `Slots::shared` 121 (kernel), `lint_shadow::bind_exempt` 83 (the
+shadow lint's scope lookup walks every enclosing name per `let`),
+`used_owning_lets` 24; k8000 adds `interfaces::locals` 234 (every local's
+type forced for each `+`). Left as findings.
+
 ### SW-6725: native code reads a global from the run's cache with no call (octopus −9.5%, the others −1.5 to −3%)
 
 - **Profile first** (`STITCHWORT_NATIVE_PC_MAP` + `task perf:native-annotate`,
