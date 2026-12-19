@@ -1,5 +1,5 @@
 {
-  "next": 7327,
+  "next": 7328,
   "tickets": [
     {
       "id": 47,
@@ -66632,6 +66632,22 @@
       ],
       "epic": "proof-automation",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7327,
+      "title": "[Fable, paper] preadmit's rule that any draft in a let's value that can't be admitted early keeps every later local definition out (found in SW-7316): which other non-in_body helpers hit it (draft_unfolding, record-update matches, others)? Probe each plain vs retry-forced; does acceptance depend on retries there; recommend the end-state rule",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Started 19 Dec 19:34, Fable paper (Matt: Fable lanes until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
