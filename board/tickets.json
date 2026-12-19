@@ -65998,7 +65998,7 @@
     {
       "id": 7291,
       "title": "[Sonnet] Native copy counter not checked for the copy_model shapes (SW-7286 finding): extend crates/cli/tests/running/copy_model (SW-7287) or crates/native/tests/it/arrays.rs so native copies are compared with the machine's for condFlat/condNested/condAlias/matchFlat etc.; and note in code.rs's reuse docs that taking a record apart before branches can lose cell reuse (joinTouching)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66006,7 +66006,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:46, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 05:46, Sonnet, est. 30 min.\n\nNative copies are counted by the in-process rt counter (array_copies); run --profile can't report them natively. New test crates/native/tests/it/copy_model.rs runs all 18 probe cases both ways: native == machine for every case (incl. threeHeld = 2), 6 s. Doc note added to code.rs.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
