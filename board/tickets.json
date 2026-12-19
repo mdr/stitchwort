@@ -1,5 +1,5 @@
 {
-  "next": 7341,
+  "next": 7343,
   "tickets": [
     {
       "id": 47,
@@ -66827,7 +66827,7 @@
     {
       "id": 7338,
       "title": "[Fable, paper] Kernel Unchanged (and substitution_reach) accepting a closure whose captured environment can't mention the matched variable, so refine_branch stops re-reading every function-typed hypothesis in each branch (SW-7335 stage 2a design note; 160,000 re-reads on derived %cases%induct at 400; predicted −0.6 s kernel). Kernel: docs/core.md, soundness, display differences (may be a D question)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66835,10 +66835,12 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:21, Fable paper (Matt: keep going until 21:00).",
+      "body": "Started 19 Dec 20:21, Fable paper (Matt: keep going until 21:00).\n\n19 Dec, Fable note docs/proposals/kernel-unchanged-closures.md: kernel only (the elaborator has syntactic body readers, so not there); condition: closure env values pass the existing Unchanged test; sound (bodies reach x only via env); departures from D3447's letter: a corner kernel message could print differently, steps may rise for a costly closure applied many times → D4128. Build SW-7341 after D4128; elaborator readers → SW-7342. Model result: Fable, worked, ~7 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "983bb7bd10"
+      ]
     },
     {
       "id": 7339,
@@ -66867,6 +66869,38 @@
         "impact:internal"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7341,
+      "title": "[Opus] Kernel: Unchanged keeps clean closures (SW-7338 stage 2b, after D4128): closure arm under Machine::kernel only, env accessor, unclean memo, docs/core.md (note §11), tests (note §10 incl. reference cross-check; a moved hash is stop-and-report), perf-log; stop if under 0.3 s kernel gain on 400×3. Then Fable review (stage 2c) incl. all examples::soundness",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7342,
+      "title": "[Fable, paper] The elaborator's syntactic readers of closure bodies (cases.rs apply_guarded, literal_facts.rs, walk/mod.rs done_rest, matching/untouched.rs; also check/apply.rs, cost.rs, lint.rs) behave differently for the same hypothesis inside and outside a case branch (a re-read body is normalised): survey and propose making them semantic; changes what automation finds, so Matt's (SW-7338 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
