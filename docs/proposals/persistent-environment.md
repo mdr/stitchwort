@@ -200,18 +200,31 @@ Clojure's, but with a flat spine instead of a trie: at the depths that occur
 - **Memory**: no value is held that the environment can't see. Blocks are
   shared between every environment built on them, so peak memory should fall
   where today each sibling holds its own n-value copy **[estimated]**.
-- **Layout under the 16-byte limit.** Recommended: `Env(Rc<EnvNode>)` with
-  `EnvNode { spine: Option<Rc<[Values]>>, tail: [Value] }`, a custom
-  dynamically sized node, so the `Rc` is a 16-byte fat pointer (the tail's
-  length in it), one allocation per extension as today, and a tail lookup is
-  one load as today. Building an `Rc` of a custom unsized struct needs about
-  20 lines of unsafe allocation code (layout, writing the header and the
-  values, `Rc::from_raw`), or a small vetted crate for slice-tailed
-  allocations; that code, not the index arithmetic, is the unsafe part, and
-  it is exactly what Fable should read. The safe fallback is
-  `Env(Rc<EnvNode>)` with `tail: Values` (8 bytes, two allocations per
-  extension, one more load per lookup); measure it if the unsafe
-  construction is refused.
+- **Layout under the 16-byte limit: a safe node** (corrected 19 Dec 2026,
+  SW-7117; as built in `crates/core/src/value/closure_env.rs`). The node is
+  generic in its last field, `Node<T: ?Sized> { spine: Option<Rc<[Block]>>,
+  tail: T }`, with `Block = Rc<[Value; 32]>`. It is built sized, as
+  `Rc::new(Node { spine, tail: [Value; N] })`, and coerced to
+  `Rc<Node<[Value]>>`, which is what `Env` holds: a 16-byte fat pointer (the
+  tail's length in it), one allocation per extension as before, a tail
+  lookup one load as before. The tail's length is a run-time number, so a
+  33-arm `match` (written by a macro) picks the `N`. The module is
+  `#![forbid(unsafe_code)]`.
+
+  This note first proposed about 20 lines of unsafe code here: allocate the
+  node by hand and wrap it with `Rc::from_raw`. That is undefined behaviour
+  (`Rc::from_raw` takes only a pointer that `Rc::into_raw` returned), and
+  the valid unsafe version is a hand-written counted pointer of about 100
+  lines; see [the review](../reviews/SW-7117-env-unsafe-review.md). The
+  safe node costs one move of the tail (at most 1.8 kB) from the stack into
+  the allocation.
+- **As built, the tail holds 1 to 32 values** (none only in the empty
+  environment), not 0 to 31: a full tail becomes a block at the *next*
+  extension, so the innermost variable is always in the tail and `var(ix)`
+  tests `ix < tail.len()` first. An environment of n > 0 values stands on
+  `(n - 1) / 32` blocks. An extension copies the tail (1 to 32 values);
+  one that finds the tail full also copies it into a new block (32 values)
+  and copies the spine's m pointers.
 - Changes: a new type and module (`env.rs` is taken by the global
   environment; `closure_env.rs`, say), `Closure.env: Env`, `Control::Eval`
   and the frames' environments, and every reader that slices it (`&env[..l]`
@@ -356,17 +369,24 @@ own measurement first.
 
 ## 6. What Fable should review (stage 2)
 
-- The unsafe construction of the slice-tailed node, if used: layout and
-  alignment, header written before the values, no value dropped twice or
-  leaked on a panic mid-build, `Rc` reconstructed from the right pointer.
+- That the module has no unsafe code (`#![forbid(unsafe_code)]` at its
+  top): the node is the safe one of §2(b), so there is no layout,
+  allocation or reference-count code to review, only the 33-arm `match`
+  that picks the tail's length.
 - The lookup arithmetic: that `var(ix)` and `level(l)` agree with the flat
   `env[len-1-ix]`/`env[l]` for every length, in particular at block
-  boundaries; that `prefix(l)` with `l` a multiple of 32 has an empty tail
-  and `l / 32` blocks in its spine; that out-of-range indices panic rather
-  than read a neighbouring block (the flat code's bounds check, kept).
+  boundaries; that `prefix(l)` with `l` a positive multiple of 32 has a
+  full tail of 32 and `l / 32 - 1` blocks in its spine (the tail holds 1 to
+  32 values as built); that out-of-range indices panic rather than read a
+  neighbouring block (`var` lets an index past the outermost variable wrap
+  to a level beyond every block, which the spine's bounds check refuses).
 - `ptr_eq`'s meaning in `same_closure_layer`: equal nodes imply equal
-  contents (nothing reachable from a node is ever mutated; no `get_mut` or
-  `make_mut` on a block, spine or node anywhere).
+  contents. Nothing reachable from a node is mutated while a second holder
+  could see it: the only `get_mut`s are in `take_node`, on a node, spine or
+  block whose last holder is freeing it.
+- That `eval_ends` evaluates each end in `unshared_copy()` of the
+  environment (a fresh node on the same spine), so no end's closures are
+  `ptr_eq` to the caller's, as when it copied the whole environment.
 - That nothing hashed into a kernel term or a check-cache key reads the
   environment's representation (only its values).
 - The drop: bounded for deep nesting through spines and tails.
