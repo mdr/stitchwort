@@ -65794,7 +65794,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 02:17, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 02:17, Sonnet, est. 35 min.\n\nReverted 19 Dec 03:05 (b12034a68c, merge d8d2e379ce): verifier's hash_stability::examples timed out at 600 s; examples/accept/let-chain-match.sw (40 lets, each 'let tK := f tJ tJ') hangs check: judging a call through a LetValue::Value alias re-judges the alias's value, which reads the previous alias twice → 2^40. Branch lane/SW-7280 kept (8a70638479). Fix: memoise each alias's verdict (performs or not) per walk, or judge an alias's value once when recorded; add let-chain-match to the lane's tests. Model result: Sonnet, needed fixes (exponential on let chains; lane tests didn't include the let-chain example), 16 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
