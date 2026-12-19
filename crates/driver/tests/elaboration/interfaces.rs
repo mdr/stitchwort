@@ -484,3 +484,62 @@ def one: Nat := needsFine
 ";
     assert_eq!(load(None, source), (vec![], 0));
 }
+
+const LOCAL_PRETTY: &str = "\
+interface Pretty (a: Type) =
+  { pretty: a -> Text }
+
+instance Pretty.instNat: Pretty Nat :=
+  { pretty = n => \"global\" }
+
+def localPretty: Pretty Nat := { pretty = n => \"local\" }
+
+def pinned (p: Pretty Nat): Nat := 0
+
+def viaUnknown: Text :=
+  (d =>
+    let before := Pretty.pretty (3: Nat)
+    let z := pinned d
+    Pretty.pretty (z: Nat)) localPretty
+
+def PrettyOr: Bool -> Type
+  | True => Pretty Nat
+  | False => Nat
+
+def narrowed (b: Bool) (d: PrettyOr b): Text :=
+  let before := Pretty.pretty (3: Nat)
+  match b with
+    | True => Pretty.pretty (4: Nat)
+    | False => before
+
+def siblings: (Text, Text) :=
+  (((n: Nat) => Pretty.pretty n) 1, ((d: Pretty Nat) => Pretty.pretty (2: Nat)) localPretty)
+";
+
+/// The variables that may hold a dictionary are kept per context as they
+/// are bound (SW-7297), and each case here is one that keeping them could
+/// get wrong: `d` whose type is an unknown when a dictionary is first
+/// looked for and `Pretty Nat` once `pinned d` solves it; `d` whose type
+/// is stuck on `b` until the `match` refines it to `Pretty Nat`; and a slot
+/// that holds a `Nat` in one function and a dictionary in its sibling.
+/// Each must find the local dictionary, not the global instance.
+#[test]
+fn a_local_dictionary_is_found_after_its_type_changes() {
+    let right = format!(
+        "{LOCAL_PRETTY}
+theorem viaUnknownLocal: viaUnknown = \"local\" := byComputing
+theorem narrowedLocal: narrowed True localPretty = \"local\" := byComputing
+theorem narrowedGlobal: narrowed False 0 = \"global\" := byComputing
+theorem siblingsBoth: siblings = (\"global\", \"local\") := byComputing
+"
+    );
+    assert_eq!(load(None, &right).0, Vec::<&str>::new());
+    for wrong in [
+        "viaUnknown = \"global\"",
+        "narrowed True localPretty = \"global\"",
+        "siblings = (\"global\", \"global\")",
+    ] {
+        let source = format!("{LOCAL_PRETTY}\ntheorem wrong: {wrong} := byComputing\n");
+        assert_eq!(load(None, &source).0, vec!["E-REFL"], "{wrong}");
+    }
+}

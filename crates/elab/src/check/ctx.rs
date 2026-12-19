@@ -14,6 +14,7 @@ impl<'e> Ctx<'e> {
             written: Frozen(Vec::new()),
             scope: Frozen(Vec::new()),
             scope_index: std::cell::RefCell::new(None),
+            dictionary_scan: Default::default(),
             kinds: Frozen(Vec::new()),
             locals: Vec::new(),
             lets: Frozen(Vec::new()),
@@ -64,6 +65,7 @@ impl<'e> Ctx<'e> {
             written: Frozen(written),
             scope: Frozen(Vec::new()),
             scope_index: std::cell::RefCell::new(None),
+            dictionary_scan: Default::default(),
             kinds: Frozen(kinds),
             locals: Vec::new(),
             lets: Frozen(lets),
@@ -198,6 +200,11 @@ impl<'e> Ctx<'e> {
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
         self.guard_written.retain(|(l, _)| *l < mark.level);
+        let scan = self.dictionary_scan.get_mut();
+        if mark.level < scan.len {
+            scan.len = mark.level;
+            scan.open.retain(|&l| l < mark.level);
+        }
         if mark.scope < self.scope.len() {
             self.forget_scope_index();
         }
@@ -241,6 +248,7 @@ impl<'e> Ctx<'e> {
         self.reach = saved.reach;
         self.identity = saved.identity;
         self.epoch = saved.epoch;
+        *self.dictionary_scan.get_mut() = DictionaryScan::default();
     }
 
     /// Replaces the variables' values and types (a case split's refinement
@@ -400,6 +408,36 @@ impl<'e> Ctx<'e> {
     pub(super) fn change_wholesale(&mut self) {
         self.identity = fresh_identity();
         self.epoch = self.identity;
+        *self.dictionary_scan.get_mut() = DictionaryScan::default();
+    }
+
+    /// The levels, lowest first, of the variables whose types may be
+    /// interfaces: every other variable's type is a value that forcing
+    /// leaves as it is and that isn't an interface ([`DictionaryScan`]).
+    /// The variables added since the last call are classified now.
+    pub(crate) fn dictionary_levels(&self) -> Vec<usize> {
+        let settled = |ty: &Value| match ty {
+            Value::Data(i, _) => !self.e.is_interface(*i),
+            Value::Sort(_) | Value::Pi(..) | Value::Eq(..) | Value::Neutral(Head::Var(..), _) => {
+                true
+            }
+            _ => false,
+        };
+        let mut scan = self.dictionary_scan.borrow_mut();
+        if scan.len > self.types.len() {
+            *scan = DictionaryScan::default();
+        }
+        debug_assert!(
+            (0..scan.len).all(|l| scan.open.binary_search(&l).is_ok() || settled(&self.types[l])),
+            "a variable's type changed without dropping the dictionary scan"
+        );
+        for level in scan.len..self.types.len() {
+            if !settled(&self.types[level]) {
+                scan.open.push(level);
+            }
+        }
+        scan.len = self.types.len();
+        scan.open.clone()
     }
 
     /// Whether a variable of type `ty`, here, is a proof
