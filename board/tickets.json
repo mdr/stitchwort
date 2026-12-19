@@ -61895,7 +61895,7 @@
     {
       "id": 7061,
       "title": "[Opus] W-ARRAY-COPY misses a real copy inside a lifted match: pushPop with None => (array, total) copies 300 times at run time (run --machine --profile) but nothing warns; the UsedLater verdict is in the %match1 helper, and array_copy_warnings runs only for declared and local definitions (crates/elab/src/lib.rs ~3856, ~5042). Report helper verdicts under their owner; measure the new warnings across std/aoc/rogue before merging (SW-7059 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -61903,9 +61903,9 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "More repros from SW-7062: dev/repros/sw-7062/p10.sw (lifted: 1 copy at run time, no warning; same code written directly warns), p9b.sw (keepOld: 3 copies, no warning).",
+      "body": "More repros from SW-7062: dev/repros/sw-7062/p10.sw (lifted: 1 copy at run time, no warning; same code written directly warns), p9b.sw (keepOld: 3 copies, no warning).\n\nStarted 19 Dec 06:01, Opus, est. 40 min (reproduce on main first).",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
