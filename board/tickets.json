@@ -66847,7 +66847,7 @@
     {
       "id": 7339,
       "title": "[Sonnet] Audit value::eval's whole-slice env copy per call on long contexts (refine_branch's eval(&g,&cx.env,goal) per branch, others); refine_branch's three substitute_in calls don't share seen; 'values copied' counter misses closure_env::build (missed 65 M copies in SW-7335)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66855,7 +66855,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 20:38, Fable paper (audit and plan).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
