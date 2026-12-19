@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: no function `xs` in `List`
+    ╭─[ reject/rewrite-unknown-name-in-waiting-equation.sw:11:105 ]
+    │
+ 11 │   let f := g => (rewrite List.sumByAppend xs ys g: List.sumBy (xs ++ ys) g = Add.add (List.sumBy xs g) (List.xs ys g))
+    │                                                                                                         ───┬───  
+    │                                                                                                            ╰───── `List` has no `xs`
+────╯
