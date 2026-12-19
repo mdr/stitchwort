@@ -1,5 +1,5 @@
 {
-  "next": 7328,
+  "next": 7331,
   "tickets": [
     {
       "id": 47,
@@ -66639,7 +66639,7 @@
     {
       "id": 7327,
       "title": "[Fable, paper] preadmit's rule that any draft in a let's value that can't be admitted early keeps every later local definition out (found in SW-7316): which other non-in_body helpers hit it (draft_unfolding, record-update matches, others)? Probe each plain vs retry-forced; does acceptance depend on retries there; recommend the end-state rule",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66647,7 +66647,57 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 19:34, Fable paper (Matt: Fable lanes until 21:00).",
+      "body": "Started 19 Dec 19:34, Fable paper (Matt: Fable lanes until 21:00).\n\n19 Dec, Fable review docs/reviews/SW-7327-preadmit-drafts.md: 45 probe defs; sealed computations and lifted proofs in a let's value still make acceptance retry-dependent (each line accepted alone, together refused). Plan: SW-7328 → SW-7329 → SW-7330 (one after another, same lines), all bug fixes (orchestrator's call: every newly accepted program is made of lines accepted today). Model result: Fable, worked, ~8 min (est. 35).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "bca74a7d5c"
+      ]
+    },
+    {
+      "id": 7328,
+      "title": "[Opus] Early admission stage 1 (SW-7327): sealed computations (draft_unfolding) are never early-admission candidates in an owner's body, so a let holding one keeps every later local definition out (6 shapes reproduced: each line accepted alone, together E-LOCAL-DEFINITION). Admit them early when finished, reuse by span on the next attempt (as admitted_match/admitted_decision). Bug fix; tests each shape plain and retry-forced; docs/reviews/SW-7327-preadmit-drafts.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7329,
+      "title": "[Opus] Early admission stage 2 (SW-7327, after stage 1): treat a used let as a dependency like a call (uses computed as lifting does: lets_used/passable_lets); a lifted proof in a used let currently fails the whole early batch (5 shapes, ordinary code like let of xs.getLt used by a local def a later match mentions); admitted_proof reuse in lift_proof; print resolve_batch's error first; re-record hashes. Bug fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7330,
+      "title": "[Sonnet] Early admission stage 3 (SW-7327): note on E-LOCAL-DEFINITION naming the let that kept a local definition out; fix the wrong E-MATCH-MOTIVE ('no definition to lift it into') for a frozen metavariable in a definition's body (let k := keep 3 byComputing before SW-7316's example)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
