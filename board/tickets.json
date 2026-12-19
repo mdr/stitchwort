@@ -66127,7 +66127,7 @@
     {
       "id": 7298,
       "title": "[Opus] Handler removal raises machine peak heap (SW-7250 regression, measured 19 Dec on main 866411d59d with stitchwort-bench): run-machine-aoc-2021-11 peak 469 kB (STITCHWORT_DIRECT_HANDLERS=0) → 1.5 MB (on), allocations 1.78 M → 1.87 M (+6%); run-machine-aoc-2020-19 peak 3.1 → 4.5 MB though allocations -26%. Suspect a twin holding an extra reference to the handler's state (e.g. a Map) across an update, so it copies instead of changing in place and old and new coexist. Find it (alloc_trace / --profile copies, both modes), fix so peak is back near handlers-off, keep the speedups; test pinning no extra copy",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66135,10 +66135,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 05:32, Opus, est. 45 min.",
+      "body": "Started 19 Dec 05:32, Opus, est. 45 min.\n\nMerged 19 Dec: cause was the code image (twins ~3x code), not run-time state; cut waste (shrink instr vectors, pooled texts, empty unused twins). 2021-11 peak 1.5 → 1.0 MB (off 379 kB), 2020-19 4.5 → 3.8 MB (off 3.0 MB); speed guard −0.4%/−0.1%. Remaining code size → SW-7272 (orchestrator's call: accept meanwhile). Model result: Opus, worked (partial), ~34 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "a53e6910aa"
+      ]
     },
     {
       "id": 7299,
