@@ -65708,7 +65708,7 @@
     {
       "id": 7275,
       "title": "[Sonnet] Handler removal follow-ups (SW-7250 review, docs/reviews/SW-7250-review.md): separate switch for handler removal apart from SW-7245's partial twins (STITCHWORT_DIRECT=0 turns off both, so 'pass off' tests compare both vs neither); the review's missing tests (two handle sites in one body, run-time lookup finding no entry with entries on, and the rest of its list); quadratic let-chain scans (live_uses, mentions, size per binding) and the size budget counting the whole enclosing body at a handle site; measure compile time on the largest AoC day",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65716,10 +65716,14 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:30, Sonnet, est. 45 min.",
+      "body": "Started 19 Dec 03:30, Sonnet, est. 45 min.\n\nMerged 19 Dec: STITCHWORT_DIRECT_HANDLERS=0 switch (tests compare against handlers off, partial twins on); 6 source-level tests in 4 modes + 4 unit tests, no wrong result; budget counts from the site (expressions -0.06%, scan +0.01%). Not done: >100-slot non-twin compaction test; finding 5. Check: 93 tests. Model result: Sonnet, worked, ~15 min (est. 45).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "b4b325cd53",
+        "1b6c9e0211",
+        "cc08eb517d"
+      ]
     },
     {
       "id": 7276,
