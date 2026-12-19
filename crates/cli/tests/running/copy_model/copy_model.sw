@@ -112,7 +112,7 @@ def runCondFlat (n: Nat): Bool := condFlat (duo n) == n
 -- The same, one record deeper and through a `let` alias.
 def condNested (b: Boxed): Nat := if (b.inner.left.push 1).size > 3 then b.inner.right.size else 0
 
-test "condNested charged 1" := condNested.time (boxed size) / size == 1
+test "condNested charged 0" := condNested.time (boxed size) / size == 0
 
 def runCondNested (n: Nat): Bool := condNested (boxed n) == n
 
@@ -120,7 +120,7 @@ def condAlias (b: Boxed): Nat :=
   let r := b.inner
   if (b.inner.left.push 1).size > 3 then r.right.size else 0
 
-test "condAlias charged 1" := condAlias.time (boxed size) / size == 1
+test "condAlias charged 0" := condAlias.time (boxed size) / size == 0
 
 def runCondAlias (n: Nat): Bool := condAlias (boxed n) == n
 

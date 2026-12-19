@@ -16,19 +16,6 @@ const PROBE: &str = include_str!("copy_model/copy_model.sw");
 /// copies the machine makes now, and why. The test requires exactly that
 /// mismatch, so the fix that closes it fails the test until its row goes.
 const KNOWN_GAPS: &[(&str, usize, &str)] = &[
-    // Sound but loose: charged a copy the machine no longer makes since
-    // SW-7286 took records apart before conditions; SW-7284 tightens the
-    // model to match.
-    (
-        "condNested",
-        0,
-        "SW-7284: nested field paths are compared as their first field",
-    ),
-    (
-        "condAlias",
-        0,
-        "SW-7284: a let bound to a field path is not seen as that path",
-    ),
     // Sound but loose: charged an upper bound, 2 copies.
     (
         "bothPushed",

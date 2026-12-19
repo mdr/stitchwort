@@ -1106,6 +1106,13 @@ fn disjoint(a: &[usize], path: &[Step]) -> bool {
 /// only `r.right`, so `r` is `b.inner.right` and the change in `b.inner.left`
 /// copies nothing. Every use of `r` must be a field apart from the part
 /// changed.
+///
+/// This holds at run time because of two passes in `crates/rt/src/opt.rs`,
+/// not because of anything in the kernel: `Simp::let_with`'s one-arm-match
+/// let rule moves the body of `let a := match s { C(f..) => e }` into the
+/// arm, so `a` becomes the field's own slot; then `Simp::take_apart` takes
+/// the record apart before the change (before an `if` condition too,
+/// SW-7286). A change to either pass can change what is charged here.
 fn alias_holds_nothing(r: Key, o: &Occ, path: &[Step], lf: &Leaf) -> bool {
     let below = path.get(o.fields.len()..).unwrap_or(&[]);
     !below.is_empty()
@@ -3334,7 +3341,10 @@ impl An<'_> {
             // i m, mark = s.mark }` makes no copy. Aliased fields are
             // caught where the record is built, by the caller's summary.
             // The whole path counts: `b.inner.left` and `b.inner.right` are
-            // other fields, `b.inner` and `b.inner.left` are not.
+            // other fields, `b.inner` and `b.inner.left` are not. Nested
+            // and `let`-aliased fields rely on `opt.rs`'s one-arm-match let
+            // rule (`Simp::let_with`) and `Simp::take_apart`, which also
+            // covers an `if` condition (see `alias_holds_nothing`).
             if disjoint(&o.fields, path)
                 || o.alias.is_some_and(|r| alias_holds_nothing(r, o, path, lf))
                 || (o.fields.is_empty()

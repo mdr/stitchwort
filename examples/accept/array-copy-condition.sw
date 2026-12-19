@@ -7,20 +7,37 @@ import Std (Array, Nat)
 
 type Duo = { left: Array Nat, right: Array Nat }
 
+type Boxed = { inner: Duo, tag: Nat }
+
 def condFlat (duo: Duo): Nat := if (duo.left.push 1).size > 3 then duo.right.size else 0
 
 -- The other field read in both branches, and in the condition after the
 -- change.
 def condBoth (duo: Duo): Nat := if (duo.left.push 1).size > duo.right.size then duo.right.size + 1 else duo.right.size
 
+-- The same one record deeper, and through a `let` alias of the inner record.
+def condNested (b: Boxed): Nat := if (b.inner.left.push 1).size > 3 then b.inner.right.size else 0
+
+def condAlias (b: Boxed): Nat :=
+  let r := b.inner
+  if (b.inner.left.push 1).size > 3 then r.right.size else 0
+
 def hundred: Array Nat := Array.replicate (count := 100) 0
+
+def boxedHundred: Boxed := { inner = { left = hundred, right = hundred }, tag = 3 }
 
 def main(): {IO} () :=
   let flat: Duo := { left = Array.replicate 4 0, right = Array.replicate 2 1 }
   let both: Duo := { left = Array.replicate 4 0, right = Array.replicate 2 1 }
-  IO.print (if condFlat flat + condBoth both = 5 then "ok" else "wrong")
+  let nested: Boxed := { inner = { left = Array.replicate 4 0, right = Array.replicate 2 1 }, tag = 3 }
+  let aliased: Boxed := { inner = { left = Array.replicate 4 0, right = Array.replicate 2 1 }, tag = 3 }
+  IO.print (if condFlat flat + condBoth both + condNested nested + condAlias aliased = 9 then "ok" else "wrong")
 
 -- A copy would add `size + 1`, 101.
 theorem condFlatInPlace: condFlat.time { left = hundred, right = hundred } = 7 := byComputing
 
 theorem condBothInPlace: condBoth.time { left = hundred, right = hundred } = 10 := byComputing
+
+theorem condNestedInPlace: condNested.time boxedHundred = 9 := byComputing
+
+theorem condAliasInPlace: condAlias.time boxedHundred = 9 := byComputing
