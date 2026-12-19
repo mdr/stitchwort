@@ -1,5 +1,5 @@
 {
-  "next": 7346,
+  "next": 7347,
   "tickets": [
     {
       "id": 47,
@@ -66923,10 +66923,12 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).",
+      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "f7cb635e33"
+      ]
     },
     {
       "id": 7344,
@@ -66955,6 +66957,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7346,
+      "title": "[Sonnet] Docs and message for SW-7343: (1) kernel refusal of a lifted helper is reported at the inner term ('(match …) n') with two unrelated notes: name the helper and say a catch-all fact didn't reach it; (2) docs/proposals/catch-all-facts.md and the guide: catch-all facts stop at a lifted match, workaround match c, ne with … until the fix; (3) correct semantic-body-readers.md §5 F1 (both arms fail; not 'didn't see the mark')",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
