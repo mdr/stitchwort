@@ -192,6 +192,60 @@ in [../proposals/README.md](../proposals/README.md).
   (a per-deriver run with the others off) to find which term grows n^1.7,
   then change how that deriver builds it.
 
+### SW-7285: which derived declaration grows n^1.7 with constructors: the `%K%k%at` accessors, n² nodes by construction (no fix; needs a design change)
+
+- **Probe.** SW-7079's three-field `type Node` (`K (a: Nat) (b: Text) (c:
+  List Node)`), 100 and 200 constructors, release `check --no-cache
+  --timings=3`, `STITCHWORT_JOBS=2`. One deriver at a time came from a
+  temporary switch in `Elaborator::derived` (a substring of the deriver's
+  label; not kept), and each declaration's body size from a temporary
+  print in the kernel's `define_group` (not kept). Nodes are the namespace
+  row's "nodes" column (every declaration made), exact:
+
+  | derivers on | nodes at 100 | nodes at 200 | growth | decls at 100 / 200 |
+  |---|---|---|---|---|
+  | none (the type alone) | 716 | 1,416 | 2.0x | 4 / 4 |
+  | `${…}` only | 5,687 | 11,287 | 2.0x | 10 / 10 |
+  | finiteness only, index only | 716 | 1,416 | 2.0x (they derive nothing for this type) | 4 / 4 |
+  | `==` only | 528,200 | 1,934,700 | 3.66x | 833 / 1,633 |
+  | `<` only | 558,796 | 1,975,696 | 3.54x | 630 / 1,230 |
+  | all | 687,211 | 2,290,611 | 3.33x | 972 / 1,872 |
+
+  `==` and `<` share the rebuild helpers (`derive_rebuild`), so together
+  they cost far less than the sum.
+- **Culprit.** By declaration, `==` only (body nodes, summed per family):
+
+  | family | count at 100 / 200 | nodes at 100 | nodes at 200 | growth |
+  |---|---|---|---|---|
+  | `T.%C%k%at` (`derive_at_in`) | 300 / 600 | 397,200 | 1,594,400 | 4.0x |
+  | `T.%C%k` (field accessors) | 300 / 600 | 30,900 | 121,800 | 3.9x |
+  | `T.%C%pack` | 100 / 200 | 10,700 | 41,400 | 3.9x |
+  | `T.%sameIff` | 1 | 68,303 | 136,603 | 2.0x |
+  | `T.%same` | 1 | 9,103 | 18,203 | 2.0x |
+  | `T.%view`, `%unpack`, rest | | about 3,000 | about 6,000 | 2.0x |
+
+  The `at` accessors are 58% of all nodes at 100 and 82% of `==`'s at 200
+  (the checker's cost follows the nodes: kernel ms 324 → 1,165 for `==`).
+  Each `%C%k%at s h` is a `Case` on `s` with one arm for every
+  constructor, and each of the n-1 arms that isn't `C` is a refutation
+  `absurd {A} (Nat.equalFalse other c refl h)`: about 14 nodes. There are
+  one `at` per field of every constructor, so 3n declarations of n arms
+  each: n² by construction, 13.9 nodes per (constructor, constructor,
+  field) at both sizes. The accessors `%C%k` and `%C%pack` are the same
+  shape with 3-node arms. Steps stay about n^1.4 because only the arm
+  matching the value is run; the nodes are the kernel's checking and
+  hashing cost, and elaboration's zonk and `define_group` over them.
+- **Not done, why.** Every contained change leaves it n² in nodes: a
+  smaller arm (a shared helper for the refutation) saves about a third of
+  the nodes; one tuple-valued `at` per constructor (through `%pack`'s
+  `Pair` type, where no field depends on an earlier one) saves up to the
+  number of fields, with the refutation arms then carrying the tuple type.
+  Neither reaches the prediction (18.5 s to under 8 s). A linear form needs
+  one shared case tree per type that every `at` reads, with the refutation
+  once, which changes what the derived declarations are (the statement of
+  `etaAt`, `view` and the proofs that use them), so it is a design change:
+  filed as a follow-up.
+
 ### SW-7282: profile of a numeral `let` every ten lines: the time is the `let` zonk's in-context evaluation, which runs to its 100,000-step cap at each `let` (no fix yet; stopped by the stop rule)
 
 - **Probe.** SW-7134's: a chain `let xI := x(I-1) ++ "a"` with `let nI := 3`
