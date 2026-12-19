@@ -1,5 +1,5 @@
 {
-  "next": 7284,
+  "next": 7285,
   "tickets": [
     {
       "id": 47,
@@ -62588,7 +62588,7 @@
     {
       "id": 7100,
       "title": "[Sonnet] W-ARRAY-COPY overcharge: a lambda changing one field of a handed argument (b.inner.left) is charged a copy when the shared array sits in another field (.right): the handed argument is judged whole; judge each source only at the position the callback changes (SW-7093 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -62596,10 +62596,12 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Started 19 Dec 02:34, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 02:34, Sonnet, est. 35 min.\n\nNot reproduced: SW-7093 (1cb1691f4d, 047005dae8) fixed it (hands keep each source's position). Example array-copy-callback-other-field pins it (three in-place time theorems). Related nested-path false warning → SW-7284. Model result: Sonnet, worked (precheck), ~8 min (est. 35).",
       "created": "2026-12-16",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "dbe89c283c"
+      ]
     },
     {
       "id": 7101,
@@ -65845,6 +65847,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7284,
+      "title": "[Sonnet] W-ARRAY-COPY false warning on nested fields (SW-7100 finding): def g (b: Boxed): Nat := (b.inner.left.push 1).size + b.inner.right.size warns 'field of a record that is used again afterwards' though run --machine --profile shows no copies; also { b.inner | left = b.inner.left.push 1 } warns 'used here too, and still held' (the same on a Duo directly doesn't). Cause: last_use in crates/elab/src/consume.rs compares only a path's first step; compare whole paths, disjoint if they diverge at any step. No-warning tests failing before; keep true warnings",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
