@@ -1,5 +1,5 @@
 {
-  "next": 7302,
+  "next": 7303,
   "tickets": [
     {
       "id": 47,
@@ -60961,7 +60961,7 @@
     {
       "id": 7008,
       "title": "[Sonnet] Bool if retry (SW-6988): the early auto check (unprovable_since) drops the proofs it finds, so obligations in a plain Bool if are searched twice; keep them and measure. Also auto_equation_failed keeps spans from undone attempts (SW-6988 review findings)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -60969,10 +60969,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 07:09, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 07:09, Sonnet, est. 30 min.\n\nMerged 19 Dec: (1) unprovable_since keeps the proofs it finds for plain Bool if callers (undone with the retry's snapshot); 6 obligations: 12 → 6 searches; test nesting::obligations_under_a_bool_if_are_searched_once fails before. (2) not reproduced: auto_equation_failed entries are meant to outlive the named retry's undo (the plain recheck's E-AUTO-STUCK reads them). Check: 111/112 + 7 examples; the one failure is pre-existing → SW-7302. Model result: Sonnet, worked, ~17 min (est. 30).",
       "created": "2026-12-15",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "b13eb7f6d9"
+      ]
     },
     {
       "id": 7009,
@@ -66192,6 +66194,22 @@
       ],
       "epic": "performance",
       "body": "Started 19 Dec 07:28, Opus (the SW-7272 lane, continued in its worktree), est. 45 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7302,
+      "title": "[Sonnet] readings::auto_reads_at_most_64_test_facts fails on main (no E-AUTO-STUCK with 62 later facts: auto now finds x ∈ xs past its 64-read limit). Already failing at 9a003465da (before SW-7299 and SW-7008), so older than tonight's merges; the rolling check didn't report it. Find the commit (git log on auto.rs MAX_READS and fact reading; bisect only if the log can't explain it), then fix the limit or the test with understanding (the limit is a speed bound, §9).",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
