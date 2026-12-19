@@ -65780,7 +65780,7 @@
     {
       "id": 7280,
       "title": "[Sonnet] Effects pre-pass: let-bound effectful values that aren't a bare name (SW-7132 left): let step := (x => next x) and let step := next 1 in a {Fail} fn still give E-ABILITY at step start; keep the let's value expression (or the walk's bindings in a scope the walk sees) so the call head is judged by what it stands for; reject→accept example; no types needed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65788,7 +65788,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 02:17, Sonnet, est. 35 min.",
+      "body": "Started 19 Dec 02:17, Sonnet, est. 35 min.\n\nDone 19 Dec: alias table now holds lambda / call-headed-by-name values; call head judged by lambda body or call with the call's arguments added (evaluated with only the earlier lets in scope). Both cases failed E-ABILITY on main, accepted now; tests listed in the lane report.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
