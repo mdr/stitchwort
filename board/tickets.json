@@ -1,5 +1,5 @@
 {
-  "next": 7367,
+  "next": 7368,
   "tickets": [
     {
       "id": 47,
@@ -66563,7 +66563,7 @@
     {
       "id": 7322,
       "title": "[Opus] Deriving stage 2 (SW-7300 profile): derived induct in step form: helpers take one step function instead of the n cases, so checking induct isn't cubic in constructors (556 M of 565 M values copied on 400×3 before SW-7117); T.induct's statement unchanged; predicted with stage 1 ~8.5 s",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66571,10 +66571,12 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 19:18, Fable build (Matt: Fable lanes until 21:00), est. 40 min; hard stop 20:50.",
+      "body": "Started 19 Dec 19:18, Fable build (Matt: Fable lanes until 21:00), est. 40 min; hard stop 20:50.\n\nMerged 19 Dec after Fable review (docs/reviews/SW-7322-review.md: merge; T.induct statements byte-identical on 78 names; theorem refs hash by statement so dependents unmoved; hidden names unwritable, tool output identical). Merge conflict in derive_cost.rs resolved keeping both tests. Check: 39 passed (example kinds, hashes, pins, _cost). Review follow-ups: nested-data-types.md:938 wording; pretty.rs def_display has no form for %hyp/%step/%cases%induct. Model result: Fable, worked.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "c39c408530 0f6382b090 e7ffc3ac3a"
+      ]
     },
     {
       "id": 7323,
@@ -67305,6 +67307,22 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7367,
+      "title": "[DeepSeek] SW-7322 follow-ups: docs/proposals/nested-data-types.md:938-939 says helpers are defined in one group with T.induct (now T.%step%induct); pretty.rs def_display (≈:332) gets display forms for %hyp%induct, %step%induct, %cases%induct like %m1%induct's '(helper 1 of T.induct)'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
