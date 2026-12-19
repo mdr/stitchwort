@@ -65768,7 +65768,7 @@
     {
       "id": 7278,
       "title": "[Opus] Long let blocks, what's left after SW-7133 (l8000 4.2x faster, still superlinear): Ctx::define's eval copies the whole Env for each let (243/380 elaborating samples at l8000; value::eval, kernel's Env representation: persistent env, cf. SW-7118); interfaces::locals under local_dictionary walks every local for each + (144/880 at k8000); queue::used_owning_lets (19). Profile, fix the top item; kernel Env change needs docs/core.md if semantics are touched (they shouldn't be)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65776,7 +65776,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:28, Opus, est. 50 min.\n\nStopped 19 Dec 04:38 after ~5 min for the SW-7294 regression fix; requeue.",
+      "body": "Started 19 Dec 04:28, Opus, est. 50 min.\n\nStopped 19 Dec 04:38 after ~5 min for the SW-7294 regression fix; requeue.\n\nResumed 19 Dec 04:45.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
