@@ -7,6 +7,7 @@ mod pty;
 mod aoc_answers;
 mod build;
 mod copied_binary;
+mod copy_model;
 mod effect_runtime;
 mod examples;
 mod facts_expand;
