@@ -99,6 +99,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7260: building the bind continuation only in the branches that use it (dropped: no change in instructions)
+
+- **Status:** dropped; no code merged. The patch (about 10 lines in
+  `Simp::bind` and one `lower::` test) is not kept.
+- **Problem.** SW-7257's rule that takes a bind into the leaves of a
+  branching computation binds the continuation to a variable first, so its
+  closure is built before the `if` or `match` even in a leaf that inlines
+  it (the leaf then never reads it).
+- **Change tried.** Where the continuation is a closure whose captures are
+  all variables, copy it into each leaf instead of let-binding it: a leaf
+  that inlines `Done` beta-reduces it, a leaf that doesn't builds it there.
+  Result-preserving. The test (`picks`, a branch of `Counter.bump` or
+  `m + 7`) showed `let v2 = λ4[..]` before the `if` without the change and
+  none with it, so the mechanism worked.
+- **How often it fires** (the rule firing on a closure of variables with
+  more than one leaf; counted at lowering, once per site, not per run):
+  bridge 10 sites, expressions 6, scan 13, each with at least one leaf
+  inlining and at least one not.
+- **Measured** (native instructions, medians of 3 after a discarded first
+  run, interleaved, each binary with its own `--cache-dir`; output equal to
+  `expected.txt` every run):
+
+  | program | before | after | change |
+  |---|---:|---:|---:|
+  | bridge (Day 7 ×150) | 46.714 G | 46.719 G | +0.01% |
+  | expressions (Day 18 ×180) | 145.168 G | 145.160 G | −0.005% |
+  | scan (Day 3 ×200) | 159.797 G | 159.801 G | +0.002% |
+
+  The prediction was bridge −1 to −3%; all three are inside the run-to-run
+  spread (about 0.03%) and under the 0.5% stop rule. The allocation counts
+  were not measured, since the instruction counts show nothing to chase.
+- **Why so little** was not investigated: the sites are static counts, so
+  they may sit off the hot paths (the hot loops are under handlers, SW-7250's
+  cost), or the native code may not pay for the dead closure.
+
 ### SW-7265: native code takes a `{Partial}` tick inline (Collatz −23%, at 1.14× its fuel twin)
 
 - **Status:** in review (`crates/native/src/n1.rs`, `Gen::tick`;
