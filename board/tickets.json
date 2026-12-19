@@ -66039,7 +66039,7 @@
     {
       "id": 7294,
       "title": "Handler removal: native build of tools/fmt fails with adapter DuplicateDefinition(\"Syntax.headerGroupEnd[GroupParam][True][None][None][handled]/value\") (Overmind cycle 67265088b, test build::fmt_answers_for_a_folder_of_files_under_run_and_built; last pass 066beb990, before SW-7250 merged): two handled twins get the same name",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66048,7 +66048,7 @@
         "sev:major"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:38, Opus, est. 35 min; fallback: revert or switch handlers off by default if not fixed by ~05:30.",
+      "body": "Started 19 Dec 04:38, Opus, est. 35 min; fallback: revert or switch handlers off by default if not fixed by ~05:30.\n\nFixed 04:50 (d82759b2a0): twin names left out which parameters got the constants and the convention, so pick True x / pick x True both named pick[True][handled]; now [_] for open slots, [Type.Ctor] where a ctor name is shared, [#n] for conventions after the first; native adapter symbols also get #g. New test handler_direct::twins_for_one_constructor_in_different_places_have_their_own_names fails before (two pick[True][handled]). Passing: handler_direct+partial_direct 28, rt direct::handlers::tests, profile_native symbols, fmt_answers_for_a_folder_of_files_under_run_and_built (67 s).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
