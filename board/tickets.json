@@ -63167,7 +63167,7 @@
     {
       "id": 7133,
       "title": "[Sonnet] Long let blocks after SW-7126: still quadratic in check::whole_test (171/400 samples at l8000) and Ctx::scope_position's name index rebuilt at every new identity (79); profile l8000 with task perf:sample-top and fix",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
