@@ -44,6 +44,65 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 19 Dec 2026
+
+### SW-7258: the specialiser follows closures into their lambdas, so an effectful loop's copy for a known function is kept (−23% on the probe, parsers unchanged)
+
+- **Status:** in review (`crates/rt/src/opt.rs`: `Simp::specialise`,
+  `copy_for`, `Reads`, `Redirect`, `Own::builds`).
+- **Problem** (SW-7256, answer 3). December's specialiser copies a
+  recursive function for a known closure argument, but its analyses
+  (`calls`, `fixed`, `only_applied`, `redirect`, `Own::builds`) stop at a
+  lambda's boundary. In effectful code the recursive call that passes the
+  closure on is in a bind's continuation, which captures the closure, so
+  `calls` said `each` wasn't recursive, `redirect` left the self-call
+  generic, and the copy rebuilt the closure every round, was judged worse
+  and was dropped. `Std.Parse.pick` → `NonEmptyList.find` failed the same
+  way.
+- **Change.** `Simp::specialise` and `copy_for` use `Cx::recursive`,
+  which already follows lambdas (SW-253), in place of `calls`.
+  `fixed`, `only_applied` and `Own::builds` follow a closure built in the
+  body into its lambda, where the parameter is `Captured(j)` for the
+  captures that are it (to `LAMBDA_DEPTH` 4). `redirect` is a `Redirect`
+  that does the same and, for a lambda that captures all the known
+  parameters and calls the function, makes a copy of the lambda without
+  those captures: the shapes are put in, its open values are captured
+  instead, and its self-calls call the copy. So `λ4[c0, c1 = f](v0) =>
+  each(c0, c1)` becomes `λ8[c0](v0) => each[0](c0)`.
+- **Why results can't change.** Every one of these checks only decides
+  whether a copy is made, and whether a call calls the copy; the copy is
+  the original with a known argument substituted, and each lambda copy is
+  the original with that same substitution. Nothing about evaluation
+  order or values differs. Outputs of every run below matched (md5).
+- **Measured** (`stitchwort run --native`, release binaries of `main` at
+  `20d0788f52` and of this change copied to scratch, each with its own
+  `--cache-dir`, four interleaved rounds, the first dropped, medians of
+  the other three; instructions retired from `/usr/bin/time -l`; inputs
+  as in `bench/compare/programs.toml`; start-up not taken off, the probe
+  has 0.76 G of it).
+
+  | program | before | after | change |
+  |---|---:|---:|---:|
+  | probe (`spec.sw` `generic`, 2 M rounds) | 9.019 G | 6.935 G | −23.1% |
+  | expressions (Day 18 ×180) | 147.63 G | 147.59 G | −0.03% |
+  | scan (Day 3 ×200) | 162.87 G | 161.49 G | −0.85% |
+  | bridge (Day 7 ×150) | 49.02 G | 49.04 G | +0.04% |
+
+  The prediction was −4 to 5% on the probe (met, far exceeded) and less
+  on the parsers (met). The prework measured 8.77 → 8.36 G for a copy
+  with `f` known, because that copy still had two binds a round; here
+  SW-7257's bind laws then join them (`bind (bind c k1) k2` with a
+  `Done` at the end), so the loop becomes the one-bind form (`loopBump`,
+  6.67 G). The parsers move little: their hot `pick` and `many` are
+  under handlers whose cost is the handler machinery, which is handler
+  removal's (SW-7250). Scan's 0.85% is outside the 0.2% spread of a
+  session.
+- **Not done.** `%applyDirect` (handler removal's stage 5) isn't counted
+  by `only_applied` and `exploited`, as the prework says it must be
+  later.
+
+---
+
 ## 18 Dec 2026
 
 ### SW-7250: handler removal, stage 1: state handlers compiled as plain code, with the residual fold as fallback (−63.5% on expressions, −68.7% on scan)
@@ -233,6 +292,104 @@ in [../proposals/README.md](../proposals/README.md).
     so just short, and under the 103 G stop. Scan is 3.20 times main,
     which is stage 2's prediction (3.26 times) already. The hand twin is
     41.1 G on expressions; the gap (1.36 times) is unchanged by this lane.
+### SW-7268: the machine's register stack grows by powers of two; SW-7257's peak-heap rise was its doubling, not liveness
+
+- **Status:** in review (`crates/rt/src/machine.rs`, `grow_regs`).
+- **Problem** (SW-7266). After SW-7257's bind reassociation the machine's
+  peak heap rose on `run-machine-aoc-2021-15-part1` (8.3 → 9.5 MB) and
+  `run-machine-aoc-2024-09` (18.3 → 20.7 MB), only when `main`'s own
+  `bind (bind (IO.readAll ()) λ) k` was reassociated.
+- **Cause, measured.** Nothing stays alive longer. The registers left in
+  `main`'s continuation frame while the parser's `translate` runs (it is
+  no longer in tail position) are only the input text (10 kB). What moved
+  is the register stack, a `Vec<Value>` (24 bytes a register) that only
+  grows: a frame's window is added with `resize`, so its capacity was the
+  first window's size times a power of two, and the reassociation took
+  `main`'s window from 22 to 14 registers. Both days reach their deepest
+  point in a non-tail recursion over the input (2021-15:
+  `Std.Numbering.entries`, about 10,000 frames of 12 registers): 2021-15's
+  final capacity was 180,224 registers (22 * 2^13) before SW-7257 and
+  229,376 (14 * 2^14) after, 2024-09 needs 131,075 and got 180,224 then
+  229,376. 2021-15's rise is exactly that: (229,376 − 180,224) × 24 bytes
+  = 1.18 MB; the "120 bytes per input character" was a coincidence of
+  depth. 2024-09's 2.4 MB isn't accounted for register by register (the
+  peak there comes before its deepest point), but the fix, which changes
+  only the register stack, removes it. Found with
+  temporary counters (the frame's live registers when `translate` starts,
+  the register capacity at the end, a histogram of frames by body every
+  2,048 frames deep), not kept.
+- **Change.** The register stack's capacity is a power of two (the next
+  one up whenever a frame's window doesn't fit), so its size depends only
+  on the most registers the run needs at once, not on `main`'s frame.
+  `Vec`'s own doubling on a push keeps it a power of two. The IR, results,
+  allocations and instruction counts are unchanged (D3447); native code
+  has no register stack, so it is unchanged too.
+- **Measured** (`stitchwort-bench --no-time`, `STITCHWORT_JOBS=1`,
+  deterministic counts):
+
+  | row | green (19485ac10d) | head (SW-7257) | this |
+  |---|---:|---:|---:|
+  | 2021-15 peak | 8,259,195 B | 9.5 MB | 7,125,976 B (−13.7%) |
+  | 2021-15 allocations | 1,072,443 | 1,039,573 | 1,039,572 |
+  | 2024-09 peak | 18,317,045 B | 20.7 MB | 18,382,589 B (+0.36%) |
+  | 2024-09 allocations | 1,955,792 | 1,839,847 | 1,839,847 |
+  | 2024-09 machine instructions | 24,203,585 | 24,083,561 | 24,083,561 |
+
+  2024-09 ends 64 kB over green: at its peak the powers of two round up a
+  little more than 22 * 2^k did; its deepest point (131,075 registers, 3
+  over 2^17) now takes 262,144 registers, but after the heap's peak. The
+  five SW-7236 rows (text-split-join, text-literal-walk, text-nat-to-text,
+  run-prints, run-proof-fields; the reference evaluator) are unchanged.
+- **Not done.** Other machine rows' peaks may move either way by up to
+  the rounding (a power of two against the old window-times-power-of-two):
+  the verifier's baseline run shows them. A register stack that grew more
+  finely (1.5x, or in chunks) would round less, but `Vec`'s doubling on a
+  push would undo a non-power-of-two series.
+
+### SW-7266: SW-7257's bind reassociation raises two machine peak heaps by 13-15% (found, not fixed)
+
+- **Status:** investigated 18 Dec 2026; no source change.
+- **Found by** `stitchwort-bench --no-time run-machine-aoc-2024-09
+  run-machine-aoc-2021-15-part1` on release builds of 19485ac10d (green),
+  b923d09fe5 (SW-7257's merge) and the head (counts are deterministic):
+
+  | build | 2024-09 peak | 2024-09 allocs | 2021-15 peak | 2021-15 allocs |
+  |---|---:|---:|---:|---:|
+  | 19485ac10d | 18.3 MB | 1,955,792 | 8.3 MB | 1,072,458 |
+  | b923d09fe5 (SW-7257) | 20.7 MB | 1,839,847 | 9.5 MB | 1,039,573 |
+  | head (after SW-7254, SW-7245) | 20.7 MB | 1,839,847 | 9.5 MB | 1,039,573 |
+
+  So SW-7257 alone; SW-7254 and SW-7245 change nothing here. Machine
+  instructions went down (-0.5%, -0.1%), allocations down (-5.9%, -3.1%).
+- **Which rule** (switches in `Simp::bind`, scratch builds): with
+  reassociation off the counts equal 19485ac10d's exactly (peak 18.3 and
+  8.3 MB); with only the bind-into-branches rule off the peak stays up.
+  Within reassociation it is the case where the outer continuation is a
+  closure literal (`outer = Some`); the `None` case (outer captured as a
+  value) changes nothing. Size limits on either lambda (<= 10 nodes) or on
+  the outer frame (<= 2 slots) don't remove it for 2021-15.
+- **Which reassociation.** Allowing only the first N reassociations in
+  program order (a counter, N scanned): on 2021-15 N = 7 gives a peak of
+  7.1 MB (-14% against the green 8.3), N = 8 jumps to 9.5 MB; on 2024-09
+  the jump is at N = 9 (8.3 → 9.5 and 18.3 → 20.7 are +/-1.2 and 2.4 MB,
+  which is 120 bytes per input character: 10,000 and 20,000 characters).
+  In 2021-15 the reassociation is `main`'s own: `bind (bind (IO.readAll ())
+  λ) k` becomes `bind (IO.readAll ()) (x => bind (λ's body) k')`. The
+  earlier ones (parser helpers: `Parse.end`, `many1`) lower the peak.
+- **Not code size.** The lowered IR of `parseCave` grows ten-fold (555 →
+  5,449 lines) with all reassociations on (digit's continuation inlined at
+  each `Done` leaf), but with reassociation limited to small lambdas the
+  IR is back to the green size (9.1k against 8.6k lines) and the peak is
+  still 9.5 MB.
+- **Mechanism:** not established. The change at the jump is one bind
+  nested one level deeper in `main`'s body; what is held 120 bytes per
+  character longer needs a heap census (per-type live counts at the
+  peak), which this lane didn't build.
+- **Not done.** No fix: the lane's small fixes (build `k` only in the
+  leaves that use it, SW-7260; size limits) don't move the two rows. The
+  trade is -0.5% instructions, -6% allocations and bridge -6% (SW-7257)
+  against +13-15% peak on two parsers' rows; a new baseline with that
+  reason, or a census-led fix, is the choice.
 
 ### SW-7254: a call waiting for an argument followed only by quick or erased ones holds no environment
 

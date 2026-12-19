@@ -276,6 +276,12 @@ impl<'p> Machine<'p> {
         })
     }
 
+    /// How many registers the register stack has room for: the most the
+    /// run has needed at once, rounded up to a power of two.
+    pub fn register_capacity(&self) -> usize {
+        self.st.regs.capacity()
+    }
+
     /// The compiled code it runs.
     pub fn image(&self) -> &Image {
         &self.image
@@ -556,9 +562,9 @@ impl State {
             self.regs.truncate(base);
             return Err(e);
         }
-        self.regs.resize(
+        grow_regs(
+            &mut self.regs,
             base + image.codes[code as usize].regs as usize,
-            Value::Erased,
         );
         self.frames.push(Frame {
             code,
@@ -585,9 +591,9 @@ impl State {
         frame.env = env;
         release(&mut self.regs, base);
         self.regs.append(&mut self.scratch);
-        self.regs.resize(
+        grow_regs(
+            &mut self.regs,
             base + image.codes[code as usize].regs as usize,
-            Value::Erased,
         );
         self.profile_entered(image, true);
         Ok(())
@@ -1297,9 +1303,9 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                         };
                         st.regs.push(v);
                     }
-                    st.regs.resize(
+                    grow_regs(
+                        &mut st.regs,
                         new_base + image.codes[callee as usize].regs as usize,
-                        Value::Erased,
                     );
                     st.frames.push(Frame {
                         code: callee,
@@ -1473,9 +1479,9 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                             let v = get!(*r);
                             st.regs.push(v);
                         }
-                        st.regs.resize(
+                        grow_regs(
+                            &mut st.regs,
                             new_base + image.codes[callee as usize].regs as usize,
-                            Value::Erased,
                         );
                         st.frames.push(Frame {
                             code: callee,
@@ -1802,6 +1808,22 @@ fn still_owned(v: &Value) {
         references > 1,
         "internal error: a borrowed value outlived its owner"
     );
+}
+
+/// Extends the registers to `len` for a new frame's window. Their capacity
+/// is always a power of two, so the register stack's size at the peak
+/// depends only on the most registers the run needs at once. Left to
+/// `Vec`'s doubling, the capacities would be the first frame's size times
+/// powers of two, so a change to `main`'s register count alone could move a
+/// deep recursion over a doubling: with a 14-register `main`, AoC 2021 day
+/// 15's deepest point (about 120,000 registers) took 229,376 (14 * 2^14) of
+/// 24 bytes each, 2.4 MB more than the 131,072 it needs (SW-7268).
+#[inline]
+fn grow_regs(regs: &mut Vec<Value>, len: usize) {
+    if len > regs.capacity() {
+        regs.reserve_exact(len.next_power_of_two() - regs.len());
+    }
+    regs.resize(len, Value::Erased);
 }
 
 /// Drops the registers from `base` on (a frame's, when it ends). Most hold

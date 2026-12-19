@@ -4,12 +4,14 @@
 //! every limit, the same output, and the ordinary depth limit for a
 //! recursion that never ends (D4112).
 
+use stitchwort_core::native::Native;
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::run::{
     Event, Outcome as RefOutcome, Policy as RefPolicy, RunError as RefError,
 };
 use stitchwort_native::n1::{Options, compile, stack_for};
 use stitchwort_rt::host::RunError;
+use stitchwort_rt::ir::{Body, Expr, Global, GlobalId, GlobalKind, Lit, PrimOp, Reuse, TypeId};
 use stitchwort_rt::{
     Limits, Outcome, Policy, Program, lower_main, run_main_native_with, run_main_with,
 };
@@ -294,6 +296,91 @@ def main(): {IO, Partial} () :=
             (natively.expect("runs"), printed),
             (Ended::Finished, ref_output)
         );
+    });
+}
+
+/// A function `name` of one parameter with the shape `sums` and `trmc`
+/// rewrite, a `let` of a call of itself that one branch doesn't read:
+/// `let r := name n; switch n | 3 => <base> | _ => <step with r>`.
+fn unread_call_function(
+    program: &mut Program,
+    name: &str,
+    base: Expr,
+    step: impl FnOnce(Expr) -> Expr,
+) -> usize {
+    let at = program.globals.len();
+    let me = GlobalId(u32::try_from(at).expect("globals fit"));
+    let body = Expr::Let(
+        1,
+        Box::new(Expr::Call(me, vec![Expr::Local(0)])),
+        Box::new(Expr::NumSwitch(
+            Box::new(Expr::Local(0)),
+            vec![(3u32.into(), base)],
+            Box::new(step(Expr::Local(1))),
+        )),
+    );
+    let def = program.globals[0].def;
+    program.globals.push(Global {
+        name: name.into(),
+        def,
+        kind: GlobalKind::Function {
+            params: 1,
+            body: Body {
+                frame: 2,
+                expr: body,
+            },
+        },
+        reuse: Reuse::None,
+    });
+    at
+}
+
+/// Whether global `at` is still as it was built, its `let` of a call
+/// first, not turned into a wrapper of a twin (a bare call for `sums`, a
+/// `let` of a new cell for `trmc`).
+fn is_untouched(program: &Program, at: usize) -> bool {
+    matches!(
+        &program.globals[at].kind,
+        GlobalKind::Function { body, .. }
+            if matches!(&body.expr, Expr::Let(_, value, _) if matches!(**value, Expr::Call(..)))
+    )
+}
+
+/// `sums` and `trmc` drop a `let` of a call that one branch doesn't read,
+/// which would skip a call that never ends. The twins `direct` makes bind
+/// every recursive call inside a block with its tick, a shape neither pass
+/// matches, so the shape is built by hand here: the same function is
+/// rewritten when it isn't a twin, and left as it is when it is.
+#[test]
+fn sums_and_trmc_leave_a_twins_unread_call_alone() {
+    with_stack(STACK, || {
+        let mut session = session(
+            "import Std (IO, Nat)\n\n\
+             def spin (n: Nat): {Partial} Nat := spin (n + 1)\n\n\
+             def main(): {IO, Partial} () := IO.print (Nat.toText (spin 0))\n",
+        );
+        let (mut program, _) = lowered(&mut session);
+        assert!(has_twins(&program), "no direct twins");
+        let one = || Expr::Lit(Lit::Nat(1u32.into()));
+        let sum = |r: Expr| Expr::Prim(PrimOp::Nat(Native::Add), vec![one(), r]);
+        let list = |r: Expr| Expr::Ctor(TypeId(0), 1, vec![Expr::Local(0), r]);
+        let zero = || Expr::Lit(Lit::Nat(0u32.into()));
+        let nil = || Expr::Ctor(TypeId(0), 0, Vec::new());
+
+        let plain_sum = unread_call_function(&mut program, "plain.sum", zero(), sum);
+        let twin_sum = unread_call_function(&mut program, "twin[direct].sum", zero(), sum);
+        stitchwort_rt::sums::apply(&mut program);
+        assert!(!is_untouched(&program, plain_sum), "sums didn't rewrite it");
+        assert!(is_untouched(&program, twin_sum), "sums dropped the call");
+
+        let plain_list = unread_call_function(&mut program, "plain.list", nil(), list);
+        let twin_list = unread_call_function(&mut program, "twin[direct].list", nil(), list);
+        stitchwort_rt::trmc::apply(&mut program);
+        assert!(
+            !is_untouched(&program, plain_list),
+            "trmc didn't rewrite it"
+        );
+        assert!(is_untouched(&program, twin_list), "trmc dropped the call");
     });
 }
 

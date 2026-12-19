@@ -1905,6 +1905,14 @@ impl Elaborator {
         }
     }
 
+    /// Forgets the element types noted by a declaration part that failed
+    /// before [`Elaborator::finish`] read them: they hold unknowns of a
+    /// metavariable store about to be reset, which the next part's `finish`
+    /// would look up in its own.
+    pub(crate) fn drop_lint_map_elements(&self) {
+        self.goals.borrow_mut().lint_facts.map_elements.clear();
+    }
+
     /// Reads the element types of the lists the `map`s made, while their
     /// metavariables are still solved (the end of a declaration part): those
     /// that are `Nat` are kept, the rest forgotten.

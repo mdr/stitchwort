@@ -1,5 +1,5 @@
 {
-  "next": 7266,
+  "next": 7273,
   "tickets": [
     {
       "id": 47,
@@ -65168,7 +65168,7 @@
     {
       "id": 7245,
       "title": "[Opus] D4109 stage 1 (docs/proposals/partial-as-recursion.md): direct.rs pass giving pure-Partial definitions a direct twin with %tick() per partial call, tick primitive on machine and native, runtime-only Delay node, tests (native leg in tick_counts.rs, runaway depth/tick limit, unread partial call, deep finishing recursion). Predict Collatz native 270 G → ≤13.5 G, expressions probe 28.2 G → ≤9.5 G; stop if Collatz > 141 G or expressions > 18.9 G. Waits for D4112.",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65255,7 +65255,7 @@
     {
       "id": 7250,
       "title": "[Opus] Handler removal stage 1 (docs/proposals/handler-removal.md §6): direct.rs pass in the shared middle, per-handler direct twins for one closed state handler on expressions, transparent forwarding handlers, row-polymorphic twins, then the closures' second entry (%applyDirect); STITCHWORT_DIRECT=0 switch and on/off differential tests. Predict expressions 78.2 G → ≤26 G; stop above 52 G (first lane alone may show nothing). Two lanes ~3 h. Waits for D4114/D4116.",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65263,10 +65263,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.\n\nOrchestrator's calls 18 Dec: D4116 scope = closed handlers resuming last or never; D4115 = --profile line only from stage 2. D4114 merged into D4112 (depth limit for effectful recursion); stage 1 waits only on D4112.\n\nWasm/playground (Matt asked, 18 Dec): program recursion runs on the machine's heap frame Vec (2M frames), unaffected by the wasm call stack. The new direct.rs pass is compiler code that runs in wasm: it must bound its recursion (like clauses.rs/fusion.rs MAX_DEPTH 200) or walk iteratively, with a test on deeply nested IR.\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nOrder: after SW-7245 (Partial stage 1 builds direct.rs first, same module) and SW-7257 (re-measure the 78.2 G baseline after it).\n\nSW-7257 merged: re-measure the expressions/scan baselines (lane measured 149.7 G expressions, 165.2 G scan with --native incl. check; method: interleaved rounds in one session, discard first cold run).\n\nLane 1 of 2 started 18 Dec 21:15, Opus, est. 75 min (note: ~3 h estimated; Opus runs ~0.3).\n\nLane 1 (Opus, 18 Dec 21:17-): direct/handlers.rs built: conventions (closed FoldStateComp, Tail/Abort clauses), handle-site rewrite, per-handler twins f[handled], Tail clauses inlined, Abort as early Raised, residual fold fallback, transparent inner handlers via the Forwards table, single-use let look-through, STITCHWORT_DIRECT=0 / with_switch. Tests: native it handler_direct:: (7). Re-measured baseline: expressions 155.2 G net (x180), scan 172.6 G; lane 1 150.0 G (-3.3%), 167.5 G (-3.0%). New stage-1 numbers at x180: predict <=52 G, stop >103 G. Parsers reach the handler as closures, so almost everything is still residual until %applyDirect (lane 2).\n\nLane 1 end (22:15): also built closures' direct entries (%directEntry prim + per-arity lambda-twin tables), behind STITCHWORT_DIRECT_ENTRY=1, default off: on, Day 18 is 646 G vs 152 G (lambda twins full of residual folds = a new handler per call). Lane 2 first: list only wholly-direct lambda twins (fixed point), then row constants first, dead_params exemption check, second optimise.\n\nLane 2 (Opus, 22:10-22:56): step 1 wholly-direct tables (fixed point) + outlined continuations + own depth for rename/jumps; step 2 dead_params checked moot (it never changes arity); step 3 row constants first (find[Ops][Total]) + apply read-through. Entries on: Day 18 lookups all hit, machine ~20% faster, but native expressions 296 G net vs main 155 G (twins ~1,500 slots, frames 7.7 KB, level self 60%); scan 170.3 vs 172.6. Above the 103 G stop: stopped per D4111, entries stay off by default (STITCHWORT_DIRECT_ENTRY=1). Default path: expressions 149.8 G (-3.5%), scan 167.6 G (-2.9%). Next: second optimiser run over twins (slot reuse), inspect level twin's native code.\n\nSpike (Fable, D4117, 18 Dec 23:02-23:50): cause found and fixed on the branch (99089d1277). Twins were on native code's large-body path (over 128 registers or 512 instructions: registers in a heap array made and released per call, 60% of samples; level's twin 1,575 regs, 4,064 instrs). Fix: OUTLINE 100 -> 8 (continuations called, not inlined) + slots.rs (large bodies renumbered by scope). Expressions x180 entries on 55.7 G (main 153.1, hand twin 41.1; under the 103 G stop), scan x200 131.9 G (main 170.2). Entries still off by default. Earlier 296 G was 256 G running + 40 G recompiling: binaries interleaved in one cache folder discard each other's native code; measure with --cache-dir per binary. Write-up docs/reviews/SW-7250-native-spike.md. Next: entries on by default after differential tests, a size rule in place of the depth, scan's findAllFuel (757 instrs) and residual folds. Tests: handler_direct/partial_direct 14 passed, slots::tests 2 passed.\n\nLane 3 (Opus, 18 Dec 23:50-19 Dec 00:25): size budget per twin (300 IR nodes, counted as it grows) replaces OUTLINE; no body of Day 18 or Day 3 2024 on a register file. Scan's fallback was findAll's parser, a function value (Fun::Global) with no entry: tables now list functions used as values too, and lifted constant computations are read in place; no residual fold left on scan's hot path. Entries on by default (STITCHWORT_DIRECT_ENTRY=0 off). Measured (cache folder per variant): expressions x180 55.8 G vs main 153.1 (-63.5%, pred <=52), scan x200 53.2 G vs 170.1 (-68.7%); start-up 3.4/4.4 G vs 2.6; bytecode 3.9x (Day 18) / 5.6x (Day 3) entries on vs off. Tried and dropped: pushing a step's continuation into the arms of the match that builds it (no gain). Tests: handler_direct/partial_direct 16 passed (2 new), rt slots/tick_counts/effect_runtime 20, rt lower:: 37, run_reference on 8 handler examples passed; 8 parser AoC days same answers as main. Overmind: examples_agree, every_example_lowers, aoc_agrees, every_aoc_main_lowers with entries now on.",
+      "body": "Prework SW-7256 (docs/reviews/SW-7256-stage1-prework.md) adds four design changes for stage 1: direct-entry classifier + %applyDirect arity check + row constants first; look through single-use lets (§2.4) so List.find's pick isn't on the fallback; optimize entry keeping caches for re-optimising twins; dead_params counts reads from both entries. If SW-7257 lands first, re-measure the 78.2 G baseline and stop number.\n\nOrchestrator's calls 18 Dec: D4116 scope = closed handlers resuming last or never; D4115 = --profile line only from stage 2. D4114 merged into D4112 (depth limit for effectful recursion); stage 1 waits only on D4112.\n\nWasm/playground (Matt asked, 18 Dec): program recursion runs on the machine's heap frame Vec (2M frames), unaffected by the wasm call stack. The new direct.rs pass is compiler code that runs in wasm: it must bound its recursion (like clauses.rs/fusion.rs MAX_DEPTH 200) or walk iteratively, with a test on deeply nested IR.\n\nD4112 yes (Matt, 18 Dec 20:27): effectful recursion gets the ordinary depth limit. Unblocked.\n\nOrder: after SW-7245 (Partial stage 1 builds direct.rs first, same module) and SW-7257 (re-measure the 78.2 G baseline after it).\n\nSW-7257 merged: re-measure the expressions/scan baselines (lane measured 149.7 G expressions, 165.2 G scan with --native incl. check; method: interleaved rounds in one session, discard first cold run).\n\nLane 1 of 2 started 18 Dec 21:15, Opus, est. 75 min (note: ~3 h estimated; Opus runs ~0.3).\n\nLane 1 done 22:09 (cad9a8ae70): direct/handlers.rs (closed state handlers resuming last/never → plain code, transparent inner handlers as match, single-use lets read through, residual fold fallback, depth cap); expressions ×180 155.2 → 150.0 G (−3.3%), scan ×200 172.6 → 167.5 G (−3.0%); direct entries (%directEntry tables) behind STITCHWORT_DIRECT_ENTRY=1 made expressions 4x slower (copies still full of residual folds). Lane 2 started 22:09, same agent, est. 75 min: table only wholly direct copies (fixed point), entries on, dead_params guard, row-generic copies; targets at ×180 ≤52 G, stop >103 G. Lesson for §2.6: a direct entry must never be partial.\n\nLane 2 done 22:56 (b17ae62ebf): only wholly direct copies tabled (fixed point), row constants first, outlined continuations past half depth. Native net expressions ×180: main 155.3 G, entries off 149.8 G (−3.5%), entries ON 296 G (+91%); scan 172.6 / 167.6 / 170.3 G. Machine: entries on ~20% faster. Native profile: 60% in level's copy (~1,500 slots, 7.7 KB frames). Stop rule (103 G) hit: D4117 to Matt (spike vs stop). Not merged. Review flags: the apply read-through moves an apply to where it's read (relies on 'IR is pure'; could skip a diverging call): needs review before any merge. Findings: per-level rename budget (may affect direct.rs Partial pass), copy names show as Std.Nat.add.λN.\n\nD4117 (Matt, 18 Dec ~23:00): A, the spike, on Fable 'to properly understand it'. Spike started 23:01 on lane/SW-7250, est. 60 min; continue only if expressions ×180 with entries on < 103 G.\n\nFable spike 23:02-23:49 (99089d1277, docs/reviews/SW-7250-native-spike.md): cause = copies far over n1.rs's large-body limits (128 regs / 512 instrs) → per-call heap register arrays (60% of samples). Fix: OUTLINE 100 → 8, slots.rs renumbers bodies >100 slots by scope. Expressions ×180 entries ON 55.7 G vs main 153.1 G (2.75x; stop line 103 G met → D4117 condition met, continue); scan ×200 entries on 131.9 G vs 170.2 G (−22.5%); hand twin 41.1 G. Measuring method recompiled (use --cache-dir per binary): lane 2's 296 G was 256 + 40 compile. Findings filed: SW-7269 (method), SW-7270 (silent cliff), SW-7271 (backend parts). Next lane: size budget instead of depth, scan coverage, entries on by default after differential tests.\n\nLane 3 started 23:50, Opus, est. 60 min: size budget per copy, scan coverage, entries on by default after differential tests. Before merge: Overmind heavy agreement run on the branch (examples_agree, aoc_agrees, every_*_lowers, ~1 h+) and a review of the whole branch (apply read-through).",
       "created": "2026-12-18",
-      "updated": "2026-12-19",
-      "commits": []
+      "updated": "2026-12-18",
+      "commits": [
+        "99089d1277"
+      ]
     },
     {
       "id": 7251,
@@ -65287,7 +65289,7 @@
     {
       "id": 7252,
       "title": "[Opus] Elaborator: inside the Ops op res arm of a row match, effectful calls in a tuple component or as an argument aren't sequenced (f x is taken as a plain Comp value); SW-7239 worked round it with Map.mapEntries/filterEntries/filterMapEntries/partitionEntries helpers, which duplicate mapWithKey/filter/filterMap/partition: fix the elaborator, then inline and remove the helpers",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65295,10 +65297,12 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.",
+      "body": "Also (Overmind lint 18 Dec, cycle ca6e01e69): L-OPTION-MAP hint at std Map/Map.sw:440 in Map.filterMapEntries (match f … with Some/None → .map). Fix it with this ticket (removing the helper or applying the hint once the elaborator sequences the effectful receiver); hashes move.\n\nStarted 18 Dec 22:36, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: in an Ops op res arm, {e} T computes to Comp op res T with op a variable that effects::decode doesn't read; fix refined_row in comp_parts/decode_row_value for implicit {e} rows narrowed to Ops (explicit-row std core excluded). Map helpers removed and inlined; L-OPTION-MAP gone. Also fixed a crash in settle_lint_map_elements (clear_metas). Scope: affects only std-internal row matches (programs can't, E-STD-INTERNAL) and accepts more: orchestrator's call, in scope. Follow-up SW-7267. Model result: Opus, worked, ~31 min (est. 45).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3a0a74d1dd"
+      ]
     },
     {
       "id": 7253,
@@ -65394,7 +65398,7 @@
     {
       "id": 7258,
       "title": "[Sonnet] Specialiser sees inside closures (SW-7256 lane A): calls/fixed/only_applied/redirect/Own::builds (opt.rs:1989, 2513) stop at a lambda's boundary, so a recursive call passing the closure on inside a bind continuation keeps each/NonEmptyList.find generic; follow closures into lambda bodies; ~4.7% on a probe loop (measured), less on parsers. Also reconcile calls vs Cx::recursive on recursion inside lambdas.",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65402,15 +65406,17 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 23:52, Sonnet, est. 45 min.\n\nMerged 19 Dec. Probe 9.02 → 6.94 G native (−23%, pred −4-5%: SW-7257's bind laws join the binds once the copy sticks); expressions −0.03%, scan −0.85%, bridge +0.04%. Specialiser uses Cx::recursive, follows closures into lambdas (LAMBDA_DEPTH 4), Redirect copies a lambda without known captures. New test lower::a_closure_passed_on_inside_a_continuation_is_copied_for (not shown failing on old code; old IR shows the generic call it rejects). Heavy agreement pair asked of Overmind on the merge. Code growth across std/aoc not measured → SW-7272 covers code size. Model result: Sonnet, worked, ~12 min (est. 45).",
       "created": "2026-12-18",
-      "updated": "2026-12-18",
-      "commits": []
+      "updated": "2026-12-19",
+      "commits": [
+        "4e166dd68d"
+      ]
     },
     {
       "id": 7259,
       "title": "[Sonnet] Shared DataArgs tests (SW-7233 review F1): two different types over one shared argument sequence stay unequal (type before address); conv_everywhere agreement with the reference conversion on shared chains; DataArgs::take on shared arguments leaves the other holder intact; freeing a deep chain that has a second holder",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -65418,10 +65424,12 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.\n\nModel result: Sonnet, worked, ~13 min (est. 30). Merged; check b178 pass.",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "b34302be20"
+      ]
     },
     {
       "id": 7260,
@@ -65458,6 +65466,92 @@
     {
       "id": 7262,
       "title": "[Sonnet] def_call tests from SW-7254's review N2: unit test is_quick(t) == quick(t).is_some() over every term form, plain and while running; a trailing quick lambda that uses the environment; trailing quick argument under Loc and Loc/Ann around inner applications; eight arguments, first non-quick and seven distinct quick after; a neutral call through DefCallLast with mixed icity read back with quote. Can join SW-7259 (shared DataArgs tests) in one lane.",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Started 18 Dec 22:09, Sonnet (SW-7259 with SW-7262), est. 30 min.\n\nModel result: Sonnet, worked, ~13 min (est. 30). Merged; check b178 pass.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "b34302be20"
+      ]
+    },
+    {
+      "id": 7263,
+      "title": "Coverage gap: no routine check runs stitchwort-rt::it machine::examples_agree or lower::every_example_lowers (the whole-example agreement tests for optimiser/lowering changes): not in lanes (heavy), not in my verifier (budget), not in Overmind's rolling quick tier. Decide where they belong (e.g. Overmind's rolling cycle when crates/rt changed) and measure their cost there",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "18 Dec: no recorded duration for examples_agree / every_example_lowers anywhere (never run by the rolling cycle or an all-heavy run in Overmind's logs). Both timed out at 600 s on b9a71eca04 (default profile). Overmind runs them after cycle b9a71eca0 (~23:00) on 88cf753157 (before SW-7257) then b9a71eca04, all-heavy profile, 40 min cap each: expected by ~00:30.\n\nOvermind interim 23:21: lower::every_example_lowers PASSED on 88cf753157 (pre-SW-7257) in 1084 s (all-heavy, beside examples_agree): a 600 s kill is normal, not a hang. examples_agree still running; then b9a71eca04.\n\nBaseline durations (Overmind, all-heavy, 88cf753157, pre-SW-7257): lower::every_example_lowers PASS 1084 s, machine::examples_agree PASS 1100 s, run serially (test group) = 2184 s + 2m16s build. Too long for the rolling cycle as is (~37 min). b9a71eca04 run started 23:35, result ~00:15.\n\nb9a71eca04 (with SW-7257, SW-7245): both PASS, all-heavy: every_example_lowers 1101.6 s, examples_agree 1114.0 s (+1.6%, +1.3% vs 88cf753157). No hang; tonight's opt changes agree across the corpus. 969cc68e23 (SW-7258) running 00:15-00:55.",
+      "created": "2026-12-18",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7264,
+      "title": "[Sonnet] Test that sums/trmc never drop an unread partial call (SW-7245 finding): the guard (direct::is_twin skip in sums.rs and trmc.rs) has no failing test; SW-7245's unread-call programs didn't trigger the drop with the guard off. Find a shape that does (a let of a non-terminating partial call unread in one branch, after sums' rewrite), show it failing with the guard removed",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Started 18 Dec 22:23, Sonnet, est. 30 min.\n\nModel result: Sonnet, worked, ~12 min (est. 30). Test sums_and_trmc_leave_a_twins_unread_call_alone (hand-built IR; fails with either guard removed). No source program reaches the shape: twins' recursive calls are let-blocks with the tick first, which sums/trmc don't match; guards are defensive.",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "9f6f3af3a1"
+      ]
+    },
+    {
+      "id": 7265,
+      "title": "[Opus] Partial twins: keep sums/trmc for twins without dropping calls (SW-7245 finding): twins skip both passes, so non-tail partial recursion holds one frame per level and misses tail-call/TRMC; a variant that keeps calls in place would lift it. Also Collatz at 10.0 G vs fuel ceiling 6.76 G (1.5x), expressions-partial 1.2x: mostly the tick and the [run] wrapper's frame; profile first",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Started 19 Dec 00:05, Opus, est. 45 min.",
+      "created": "2026-12-18",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7266,
+      "title": "Bench red (Overmind cycle b9a71eca0): peak heap run-machine-aoc-2021-15-part1 +14.8% (8.3 → 9.5 MB), run-machine-aoc-2024-09 +13.2% (18.3 → 20.7 MB); last green 19485ac10. Range holds SW-7254, SW-7257, SW-7245. Find the commit by measurement, then fix (if SW-7257's bind-into-branches closure, see SW-7260) or explain",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Started 18 Dec 22:56, Sonnet, est. 35 min.\n\nModel result: Sonnet, worked (diagnosis), ~30 min (est. 35). SW-7257 alone; reassociation of main's top-level bind (closure-literal continuation); not bind-into-branches (SW-7260 wouldn't help); +120 B/input char. No small fix: → SW-7268 (Opus, census + fix) rather than re-recording the baseline (input-sized, would hide a real cost).",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": [
+        "81efbb246a"
+      ]
+    },
+    {
+      "id": 7267,
+      "title": "[Sonnet] Dedicated reproducer for the stale lint-element crash (SW-7252 finding): settle_lint_map_elements indexed out of bounds when a declaration step noted a map element (L-SUM-BY facts) then failed and the store was reset; fixed by clear_metas dropping them, but only the std check of Map.sw shows it. Add a small elaboration test that fails without the fix. Also consider moving prelude_with (std-internal test helper) out of natives.rs into a shared test helper.",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -65472,29 +65566,31 @@
       "commits": []
     },
     {
-      "id": 7263,
-      "title": "Coverage gap: no routine check runs stitchwort-rt::it machine::examples_agree or lower::every_example_lowers (the whole-example agreement tests for optimiser/lowering changes): not in lanes (heavy), not in my verifier (budget), not in Overmind's rolling quick tier. Decide where they belong (e.g. Overmind's rolling cycle when crates/rt changed) and measure their cost there",
-      "status": "backlog",
+      "id": 7268,
+      "title": "[Opus] Fix SW-7257's input-sized peak-heap rise (SW-7266 found the rewrite): reassociating main's bind (bind (bind (IO.readAll ()) λ) k → bind (IO.readAll ()) (x => bind λbody k')) keeps ~120 B per input character alive longer (aoc-2021-15 peak 8.3 → 9.5 MB, 2024-09 18.3 → 20.7 MB on the machine); only when the outer continuation is a closure literal. Find what stays alive (a live census at the peak), then fix result-preservingly (e.g. don't capture what the old shape freed; drop x from k''s captures), keeping SW-7257's gains (probe −22%, bridge −6%). Also: parseCave's IR grows 555 → 5,449 lines with all reassociations (code size).",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "kind:test",
+        "kind:perf",
         "impact:medium"
       ],
-      "epic": "test-infra",
-      "body": "",
+      "epic": "performance",
+      "body": "Started 18 Dec 23:28, Opus, est. 45 min.\n\nMerged 18 Dec. Cause: machine register array grows by doubling from main's first frame size; SW-7257 shrank main's frame 22 → 14 regs, shifting the doubling thresholds (2021-15 at ~10,000 frames deep). Fix grow_regs rounds to next power of two of the need. 2021-15 peak 8.26 → 7.13 MB (−13.7% vs green), 2024-09 18.32 → 18.38 MB (+0.36%, accepted: rounding); allocations, instructions unchanged. New test machine::the_register_stack_grows_by_powers_of_two fails before. Follow-up SW-7272. Model result: Opus, worked, ~22 min (est. 45).",
       "created": "2026-12-18",
       "updated": "2026-12-18",
-      "commits": []
+      "commits": [
+        "3752254279"
+      ]
     },
     {
-      "id": 7264,
-      "title": "[Sonnet] Test that sums/trmc never drop an unread partial call (SW-7245 finding): the guard (direct::is_twin skip in sums.rs and trmc.rs) has no failing test; SW-7245's unread-call programs didn't trigger the drop with the guard off. Find a shape that does (a let of a non-terminating partial call unread in one branch, after sums' rewrite), show it failing with the guard removed",
+      "id": 7269,
+      "title": "[Sonnet] Measuring method fix (SW-7250 spike finding 1): a project's native code cache belongs to one build, so interleaving two binaries in one folder recompiles everything on each long run (lane 2's 296 G was 256 G running + 40 G compiling). Document 'give each binary its own --cache-dir' in docs/reviews/SW-7241-mechanical-twins.md's method, docs/performance/ and the brief template (docs/workflow.md 'Writing a brief' perf lines); check bench/compare's runner does the same",
       "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
-        "kind:test",
+        "kind:docs",
         "impact:medium"
       ],
       "epic": "performance",
@@ -65504,8 +65600,40 @@
       "commits": []
     },
     {
-      "id": 7265,
-      "title": "[Opus] Partial twins: keep sums/trmc for twins without dropping calls (SW-7245 finding): twins skip both passes, so non-tail partial recursion holds one frame per level and misses tail-call/TRMC; a variant that keeps calls in place would lift it. Also Collatz at 10.0 G vs fuel ceiling 6.76 G (1.5x), expressions-partial 1.2x: mostly the tick and the [run] wrapper's frame; profile first",
+      "id": 7270,
+      "title": "[Sonnet] Native backend's large-body cliff is silent (SW-7250 spike finding 2): past 128 registers or 512 bytecode instructions (crates/native/src/n1.rs 'Large bodies') a body's registers live in a heap array allocated, cleared, walked and freed per call, several times slower, and nothing reports it. Have --profile flag a hot body on the heap array (STITCHWORT_NATIVE_SIZES=1 exists on lane/SW-7250), and release only registers that can hold something",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7271,
+      "title": "[paper] Backend project idea (SW-7250 spike finding 3): compile large bodies in parts while keeping registers in machine registers, instead of the heap-array fallback; the spike's 'limit lifted' row (49.0 G vs 55.7 G) shows the potential, at 16 G start-up / 850 MB first compile. Measure demand after handler removal lands",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-18",
+      "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7272,
+      "title": "[Opus] parseCave's lowered code grows 10x with SW-7257's reassociation (555 → 5,449 IR lines, SW-7266/7268 finding); also reassociation moves a handler's translate out of tail position, keeping main's frame alive during the parse. Measure code size across aoc/ mains before/after and cap reassociation by copied size if it matters (start-up, compile time, native large-body cliff SW-7270)",
       "status": "backlog",
       "agent": "",
       "where": "",

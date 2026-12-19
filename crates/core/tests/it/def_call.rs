@@ -548,3 +548,236 @@ fn a_running_program_erases_a_non_quick_argument_to_an_erased_parameter() {
     let ran = quote(&p.g.ev(), 0, &ran).unwrap();
     assert_eq!(nat_value(&ran), Some(1));
 }
+
+/// A list of the terms.
+fn list_of(t: &Tags, items: Vec<Term>) -> Term {
+    let nil = Term::ctor(t.p.list, 0, vec![]);
+    items
+        .into_iter()
+        .rev()
+        .fold(nil, |tail, item| Term::ctor(t.p.list, 1, vec![item, tail]))
+}
+
+/// A trailing argument that is a function using the caller's environment is
+/// a closure made before the earlier non-quick arguments are evaluated
+/// (SW-7262; SW-7254 review, N2). `with3 a b k = b :: k a`, called as
+/// `with3 a b (y => [y, x])` under `x => ...`: the result `[b, a, x]` holds
+/// only if the closure made early captured the right environment. Catches a
+/// closure made over the environment of another frame, or one that no longer
+/// has the caller's variable when the definition calls it.
+#[test]
+fn a_trailing_function_using_the_environment_sees_it_when_called() {
+    let mut t = Tags::new();
+    let ty = t.ty();
+    let with3_ty = arrow(
+        ty.clone(),
+        arrow(
+            ty.clone(),
+            arrow(arrow(ty.clone(), t.list_ty()), t.list_ty()),
+        ),
+    );
+    let cons = Term::ctor(t.p.list, 1, vec![v(1), app(v(0), [v(2)])]);
+    let with3 = define(
+        &mut t.p.g,
+        "with3",
+        with3_ty,
+        lam("a", lam("b", lam("k", cons))),
+    )
+    .expect("with3");
+    let k = |t: &Tags| lam("y", list_of(t, vec![v(0), v(1)]));
+    for (name, first_slow, second_slow, locate) in [
+        ("first non-quick", true, false, false),
+        ("second non-quick", false, true, false),
+        ("both non-quick", true, true, false),
+        (
+            "first non-quick, function under a location",
+            true,
+            false,
+            true,
+        ),
+    ] {
+        let a = if first_slow { t.slow(1) } else { t.quick(1) };
+        let b = if second_slow { t.slow(3) } else { t.quick(3) };
+        let k = if locate {
+            Term::Loc(span(), Rc::new(k(&t)))
+        } else {
+            k(&t)
+        };
+        let term = app(lam("x", app(Term::Def(with3), [a, b, k])), [t.quick(2)]);
+        assert_eq!(t.tags_of(&term), [3, 1, 2], "{name}");
+    }
+}
+
+/// How `wrapped_args` wraps each argument.
+#[derive(Clone, Copy, Debug)]
+enum ArgWrap {
+    Loc,
+    Ann,
+}
+
+/// Arguments under a location are as quick as without one, and under an
+/// annotation they are evaluated, wherever they sit, with the applications
+/// around them wrapped too (SW-7262; SW-7254 review, N2). Catches a
+/// location or annotation around a trailing argument sending it to the wrong
+/// position, or a quick argument under a location not being taken as quick
+/// (so the placeholder lands in the wrong place).
+#[test]
+fn arguments_under_locations_and_annotations_land_in_their_positions() {
+    let mut t = Tags::new();
+    for arity in [2, 3, 8] {
+        let f = t.define_tuple(&format!("tuple{arity}"), arity);
+        let expected: Vec<usize> = (0..arity).collect();
+        for call_wrap in [Wrap::Loc, Wrap::Ann] {
+            for arg_wrap in [ArgWrap::Loc, ArgWrap::Ann] {
+                for (name, slow) in patterns(arity) {
+                    let args = t
+                        .args(&slow)
+                        .into_iter()
+                        .map(|arg| match arg_wrap {
+                            ArgWrap::Loc => Term::Loc(span(), Rc::new(arg)),
+                            ArgWrap::Ann => Term::Ann(Rc::new(arg), Rc::new(t.ty())),
+                        })
+                        .collect();
+                    let term = wrapped_call(&t, f, args, call_wrap);
+                    assert_eq!(
+                        t.tags_of(&term),
+                        expected,
+                        "arity {arity}, call {call_wrap:?}, arguments {arg_wrap:?}, non-quick: {name}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Eight arguments, the first not quick and the seven after it distinct
+/// quick ones that are not the constructors in order (SW-7262; SW-7254
+/// review, N2): all seven are taken before the first is evaluated and each
+/// must end in its own position. Catches a later argument's value written
+/// into a neighbouring slot, or the eighth lost at the call's limit.
+#[test]
+fn eight_arguments_with_the_first_non_quick_keep_seven_distinct_quick_ones() {
+    let mut t = Tags::new();
+    let f = t.define_tuple("tuple8", 8);
+    let which = |j: usize| (2 * j + 1) % 9;
+    let mut args = vec![t.slow(which(0))];
+    args.extend((1..8).map(|j| t.quick(which(j))));
+    let expected: Vec<usize> = (0..8).map(which).collect();
+    let mut distinct = expected.clone();
+    distinct.sort_unstable();
+    distinct.dedup();
+    assert_eq!(distinct.len(), 8, "the test's own arguments are distinct");
+    assert_eq!(t.tags_of(&app(Term::Def(f), args)), expected);
+}
+
+/// A call stuck on its first argument, whose later arguments, an implicit
+/// one among them, were taken early (`DefCallLast`), reads back with every
+/// argument in place and each icity kept (SW-7262; SW-7254 review, N2).
+/// Catches the placeholder taking the wrong icity, or a later argument's
+/// icity being read from the wrong application, in the neutral that the
+/// frame leaves behind.
+#[test]
+fn a_stuck_call_through_a_waiting_frame_reads_back_with_mixed_icity() {
+    let mut t = Tags::new();
+    let (nat, tag) = (t.p.nat_ty(), t.ty());
+    let id_nat = define(
+        &mut t.p.g,
+        "idNat",
+        arrow(nat.clone(), nat.clone()),
+        lam("x", v(0)),
+    )
+    .expect("idNat");
+    let on_first_ty = pi(
+        "a",
+        nat.clone(),
+        ipi(
+            "b",
+            tag.clone(),
+            pi("c", tag.clone(), pi("n", tag.clone(), tag.clone())),
+        ),
+    );
+    let on_last_ty = pi(
+        "a",
+        tag.clone(),
+        ipi(
+            "b",
+            tag.clone(),
+            pi("c", tag.clone(), pi("n", nat.clone(), tag.clone())),
+        ),
+    );
+    let nat_data = t.p.nat;
+    let zero = t.quick(0);
+    let body = |scrutinee: usize| {
+        lam(
+            "a",
+            ilam(
+                "b",
+                lam(
+                    "c",
+                    lam(
+                        "n",
+                        case(
+                            scrutinee,
+                            nat_data,
+                            vec![(vec![], zero.clone()), (vec!["m"], zero.clone())],
+                        ),
+                    ),
+                ),
+            ),
+        )
+    };
+    let (first_body, last_body) = (body(3), body(0));
+    let stuck_first = define(&mut t.p.g, "stuckFirst", on_first_ty, first_body).expect("first");
+    let stuck_last = define(&mut t.p.g, "stuckLast", on_last_ty, last_body).expect("last");
+
+    // `x => stuckFirst (idNat x) {T1} T2 T3`: the first is the one argument to
+    // evaluate, the other three, the implicit one among them, wait behind it.
+    let first = lam(
+        "x",
+        Term::app(
+            Term::app(
+                Term::app_icit(
+                    Term::app(Term::Def(stuck_first), app(Term::Def(id_nat), [v(0)])),
+                    t.quick(1),
+                    Icit::Implicit,
+                ),
+                t.quick(2),
+            ),
+            t.quick(3),
+        ),
+    );
+    // `x => stuckLast (idTag T0) {T1} T2 x`: the first is evaluated, then the
+    // rest, the variable last, are taken.
+    let last = lam(
+        "x",
+        Term::app(
+            Term::app(
+                Term::app_icit(
+                    Term::app(Term::Def(stuck_last), t.slow(0)),
+                    t.quick(1),
+                    Icit::Implicit,
+                ),
+                t.quick(2),
+            ),
+            v(0),
+        ),
+    );
+    assert_eq!(
+        read_back_args(&run(&t.p.g, &first)),
+        [
+            (None, Icit::Explicit),
+            (Some(1), Icit::Implicit),
+            (Some(2), Icit::Explicit),
+            (Some(3), Icit::Explicit),
+        ]
+    );
+    assert_eq!(
+        read_back_args(&run(&t.p.g, &last)),
+        [
+            (Some(0), Icit::Explicit),
+            (Some(1), Icit::Implicit),
+            (Some(2), Icit::Explicit),
+            (None, Icit::Explicit),
+        ]
+    );
+}

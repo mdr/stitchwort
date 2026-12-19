@@ -125,6 +125,16 @@ impl Row {
         }
     }
 
+    /// The bare row `{tail}`.
+    fn bare(tail: Value) -> Row {
+        Row {
+            labels: Vec::new(),
+            tail: Some(tail),
+            partial: false,
+            div: None,
+        }
+    }
+
     fn suffix(&self, from: usize) -> Row {
         Row {
             labels: self.labels[from..].to_vec(),
@@ -374,7 +384,10 @@ fn decode_row_value(cx: &Ctx, rv: &Value) -> Result<Option<Row>> {
     };
     Ok(match force(&g, rv.clone())? {
         Value::Ctor(d, c, _) if (d, c) == empty => Some(Row::empty()),
-        Value::Ctor(d, c, fields) if (d, c) == ops_ctor => decode(cx, &fields[0])?,
+        Value::Ctor(d, c, fields) if (d, c) == ops_ctor => match decode(cx, &fields[0])? {
+            Some(row) => Some(row),
+            None => refined_row(cx, &fields[0], &fields[1])?.map(Row::bare),
+        },
         Value::Ctor(..) => None,
         other => Some(Row {
             labels: Vec::new(),
@@ -383,6 +396,46 @@ fn decode_row_value(cx: &Ctx, rv: &Value) -> Result<Option<Row>> {
             div: None,
         }),
     })
+}
+
+/// Inside the `Ops op res` arm of a `match` on a row variable `e`, the
+/// variable is that constructor, so `{e} t` has computed to `Comp op res t`
+/// and `op` decodes to no row of abilities. If `op` and `res` are the
+/// variables of such an arm, this is the row `e` now is, `Ops op res`, to
+/// be taken as a bare row: code checked against it, and calls of functions
+/// over it, are then sequenced as in the `{e}` body around the `match`.
+/// `None` for any other `Comp op res t`, which stays a plain data type
+/// (handlers and the effect laws build such trees by hand), and for a row
+/// passed explicitly.
+fn refined_row(cx: &Ctx, op: &Value, res: &Value) -> Result<Option<Value>> {
+    let g = cx.g();
+    let Some(ops_ctor) = g.env.registry().ctor(Builtin::RowOps) else {
+        return Ok(None);
+    };
+    let var = |v: &Value| -> Result<Option<usize>> {
+        Ok(match force(&g, v.clone())? {
+            Value::Neutral(Head::Var(l, ..), spine) if spine.is_empty() => Some(l),
+            _ => None,
+        })
+    };
+    let (Some(op), Some(res)) = (var(op)?, var(res)?) else {
+        return Ok(None);
+    };
+    for (level, value) in cx.env.iter().enumerate() {
+        // An implicit parameter: a row the signature wrote as `{e}`. A row
+        // passed explicitly, `(row: Effects)`, is matched by code that
+        // builds the `Comp` trees itself (`std/core/Effect.sw`'s `doneIn`).
+        if cx.kinds.get(level) == Some(&Icit::Implicit)
+            && let Value::Ctor(d, c, fields) = force(&g, value.clone())?
+            && (d, c) == ops_ctor
+            && fields.len() == 2
+            && var(&fields[0])? == Some(op)
+            && var(&fields[1])? == Some(res)
+        {
+            return Ok(Some(Value::Ctor(d, c, fields)));
+        }
+    }
+    Ok(None)
 }
 
 /// A row as a value of type `Effects`, in canonical form: `Empty` for the empty
@@ -574,7 +627,10 @@ pub fn comp_parts_at(cx: &Ctx, level: usize, ty: &Value) -> Result<Option<(Row, 
         }
         Value::Data(d, args) if d == comp => match decode(cx, &args[0])? {
             Some(row) if fits_row(cx, level, &row, &args[1])? => Some((row, args[2].clone())),
-            _ => None,
+            Some(_) => None,
+            None => {
+                refined_row(cx, &args[0], &args[1])?.map(|tail| (Row::bare(tail), args[2].clone()))
+            }
         },
         Value::Neutral(Head::Def(d), spine) if Some(d) == delay && spine.len() == 3 => {
             let arg = |i: usize| match &spine[i] {

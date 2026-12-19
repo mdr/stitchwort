@@ -102,6 +102,10 @@ const COPIES_PER_FUNCTION: u32 = 64;
 /// may also grow by its own size ([`Cx::budget`]). Every copy spends its
 /// size, so copies of copies come to an end.
 const COPY_BUDGET: usize = 32_768;
+/// How many lambdas deep the specialiser's analyses follow closures a
+/// function builds ([`Reads`], [`Redirect`]): a continuation inside a
+/// continuation.
+const LAMBDA_DEPTH: u32 = 4;
 /// How many copies may be simplified as they're made, one inside another.
 const EARLY_DEPTH: u32 = 8;
 /// How deeply shapes of known arguments nest ([`Simp::shape`]): a closure
@@ -498,17 +502,15 @@ impl Cx {
     /// recursive, and inlining it would unroll that recursion once per
     /// constant it's called with, as far as the constant goes.
     fn recursive(&self, e: &Expr, g: usize) -> bool {
-        let mut seen = vec![false; self.lambdas.len()];
+        let mut seen = HashSet::default();
         let mut todo = vec![e];
         while let Some(e) = todo.pop() {
             if calls(e, g) {
                 return true;
             }
             closures(e, &mut |l| {
-                let l = l.0 as usize;
-                if !seen[l] {
-                    seen[l] = true;
-                    todo.push(&self.lambdas[l].body.expr);
+                if seen.insert(l.0) {
+                    todo.push(&self.lambdas[l.0 as usize].body.expr);
                 }
             });
         }
@@ -2018,7 +2020,7 @@ impl Simp<'_> {
         // or for known functions and dictionaries: one that only applies a
         // closure once would save an apply per call for a copy per call
         // site.
-        let recursive = calls(&body.expr, i);
+        let recursive = self.cx.recursive(&body.expr, i);
         if size(&body.expr) > COPY_SIZE || (!recursive && self.cx.inline[i].is_some()) {
             return None;
         }
@@ -2052,15 +2054,20 @@ impl Simp<'_> {
                 }
                 continue;
             }
+            let reads = Reads {
+                lambdas: &self.cx.lambdas,
+                g,
+                k,
+            };
             if !(plain && recursive)
-                && !(fixed(&body.expr, g, k)
+                && !(fixed(&reads, &body.expr, &[Expr::Local(slot)], 0)
                     && only_applied(
+                        &reads,
                         &body.expr,
-                        slot,
-                        g,
-                        k,
+                        &[Expr::Local(slot)],
                         arity,
                         matches!(shape, Expr::Ctor(..)),
+                        0,
                     )
                     && (recursive || passed_on(&body.expr, slot)))
             {
@@ -2097,7 +2104,7 @@ impl Simp<'_> {
         let GlobalKind::Function { params, body } = &self.cx.globals[i].kind else {
             return None;
         };
-        let recursive = calls(&body.expr, i);
+        let recursive = self.cx.recursive(&body.expr, i);
         let open: usize = known.iter().map(|(_, _, h)| h.len()).sum();
         if known.is_empty() || (known.len() == args.len() && open == 0) {
             return None;
@@ -2132,7 +2139,7 @@ impl Simp<'_> {
                     self.shape_cost(shape, &mut limit);
                     own.add(shape);
                 }
-                let own_before = own.builds(&body.expr);
+                let own_before = own.builds(&self.cx.lambdas, &body.expr);
                 let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
                 let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
                 let cost = size(&body.expr);
@@ -2148,7 +2155,23 @@ impl Simp<'_> {
                 let extra: Vec<Expr> = (0..open).map(|j| Expr::Local(body.frame + j)).collect();
                 let id = GlobalId(u32::try_from(self.cx.globals.len()).expect("fits"));
                 let positions: Vec<usize> = known.iter().map(|(k, _, _)| *k).collect();
-                let redirected = redirect(&body.expr, g, &positions, id, &extra);
+                let names: Vec<Expr> = positions
+                    .iter()
+                    .map(|p| Expr::Local(u32::try_from(*p).expect("fits")))
+                    .collect();
+                let redirected = Redirect {
+                    lambdas: &mut self.cx.lambdas,
+                    g,
+                    positions: &positions,
+                    copy: id,
+                    shapes: known
+                        .iter()
+                        .map(|(_, f, h)| (f, u32::try_from(h.len()).expect("fits")))
+                        .collect(),
+                    open,
+                    made: HashMap::default(),
+                }
+                .expr(&body.expr, Some(&names), &extra);
                 let mut map = HashMap::default();
                 let mut next_kept = 0;
                 let mut next_open = kept;
@@ -2236,7 +2259,7 @@ impl Simp<'_> {
                         && let GlobalKind::Function { body, .. } =
                             &self.cx.globals[id.0 as usize].kind
                         && (!cost_of(&body.expr).within(limit)
-                            || own.builds(&body.expr) > own_before)
+                            || own.builds(&self.cx.lambdas, &body.expr) > own_before)
                     {
                         self.cx.worse.insert(id.0 as usize);
                         return None;
@@ -2706,56 +2729,217 @@ impl Simp<'_> {
 /// `e` with each call of `g` that passes its own parameters `positions` on
 /// unchanged made a call of `copy` without them, and with `extra` after
 /// the rest.
-fn redirect(e: &Expr, g: GlobalId, positions: &[usize], copy: GlobalId, extra: &[Expr]) -> Expr {
-    let go = |x: &Expr| redirect(x, g, positions, copy, extra);
-    let all = |a: &[Expr]| -> Vec<Expr> { a.iter().map(go).collect() };
-    match e {
-        Expr::Call(h, a)
-            if *h == g
-                && positions
+///
+/// A closure that captures the parameters and whose lambda makes such a
+/// call (the continuation of a bind: `each xs f = f x >>= λ => each rest
+/// f`) gets a copy of its lambda that does not capture them, with the
+/// shapes put in for them and the copy's open values captured instead:
+/// otherwise the copy would build the known closure again on every round.
+struct Redirect<'a> {
+    lambdas: &'a mut Vec<Lambda>,
+    g: GlobalId,
+    positions: &'a [usize],
+    copy: GlobalId,
+    /// The shape put in for each of `positions`, and how many open values
+    /// it has: the open values of all shapes are numbered in turn.
+    shapes: Vec<(&'a Expr, u32)>,
+    /// How many open values there are in all.
+    open: u32,
+    /// The lambda copies made so far, by lambda and the captures dropped.
+    /// `None` where the lambda has no such call.
+    made: HashMap<(u32, Vec<usize>), Option<LambdaId>>,
+}
+
+impl Redirect<'_> {
+    /// `e` redirected, where the parameters `positions` are written as
+    /// `names` (`None` where `e` can't mention them), and the open values
+    /// as `extra`.
+    fn expr(&mut self, e: &Expr, names: Option<&[Expr]>, extra: &[Expr]) -> Expr {
+        let all = |s: &mut Self, a: &[Expr]| -> Vec<Expr> {
+            a.iter().map(|x| s.expr(x, names, extra)).collect()
+        };
+        let Some(scope) = names else {
+            return e.clone();
+        };
+        match e {
+            Expr::Call(h, a)
+                if *h == self.g
+                    && self
+                        .positions
+                        .iter()
+                        .zip(scope)
+                        .all(|(p, n)| same_variable(&a[*p], n)) =>
+            {
+                let positions = self.positions;
+                let rest: Vec<Expr> = a
                     .iter()
-                    .all(|p| matches!(a[*p], Expr::Local(s) if s as usize == *p)) =>
-        {
-            let rest: Vec<Expr> = a
-                .iter()
-                .enumerate()
-                .filter(|(k, _)| !positions.contains(k))
-                .map(|(_, x)| go(x))
-                .chain(extra.iter().cloned())
-                .collect();
-            Expr::Call(copy, rest)
+                    .enumerate()
+                    .filter(|(k, _)| !positions.contains(k))
+                    .map(|(_, x)| self.expr(x, names, extra))
+                    .chain(extra.iter().cloned())
+                    .collect();
+                Expr::Call(self.copy, rest)
+            }
+            Expr::Local(_)
+            | Expr::Captured(_)
+            | Expr::Global(_)
+            | Expr::Erased
+            | Expr::Lit(_)
+            | Expr::DoneK
+            | Expr::Unreachable => e.clone(),
+            Expr::Call(h, a) => Expr::Call(*h, all(self, a)),
+            Expr::Prim(op, a) => Expr::Prim(*op, all(self, a)),
+            Expr::PartialApp(h, a) => Expr::PartialApp(*h, all(self, a)),
+            Expr::Closure(l, a) => self.closure(*l, a, scope, extra),
+            Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, all(self, a)),
+            Expr::Apply(f, a) => Expr::Apply(Box::new(self.expr(f, names, extra)), all(self, a)),
+            Expr::Let(s, v, b) => Expr::Let(
+                *s,
+                Box::new(self.expr(v, names, extra)),
+                Box::new(self.expr(b, names, extra)),
+            ),
+            Expr::Match(x, k, arms) => Expr::Match(
+                Box::new(self.expr(x, names, extra)),
+                *k,
+                arms.iter()
+                    .map(|arm| Arm {
+                        ctor: arm.ctor,
+                        fields: arm.fields.clone(),
+                        body: self.expr(&arm.body, names, extra),
+                    })
+                    .collect(),
+            ),
+            Expr::NumSwitch(x, arms, d) => Expr::NumSwitch(
+                Box::new(self.expr(x, names, extra)),
+                arms.iter()
+                    .map(|(n, b)| (n.clone(), self.expr(b, names, extra)))
+                    .collect(),
+                Box::new(self.expr(d, names, extra)),
+            ),
+            Expr::If(c, t, f) => Expr::If(
+                Box::new(self.expr(c, names, extra)),
+                Box::new(self.expr(t, names, extra)),
+                Box::new(self.expr(f, names, extra)),
+            ),
         }
-        Expr::Local(_)
-        | Expr::Captured(_)
-        | Expr::Global(_)
-        | Expr::Erased
-        | Expr::Lit(_)
-        | Expr::DoneK
-        | Expr::Unreachable => e.clone(),
-        Expr::Call(h, a) => Expr::Call(*h, all(a)),
-        Expr::Prim(op, a) => Expr::Prim(*op, all(a)),
-        Expr::PartialApp(h, a) => Expr::PartialApp(*h, all(a)),
-        Expr::Closure(l, a) => Expr::Closure(*l, all(a)),
-        Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, all(a)),
-        Expr::Apply(f, a) => Expr::Apply(Box::new(go(f)), all(a)),
-        Expr::Let(s, v, b) => Expr::Let(*s, Box::new(go(v)), Box::new(go(b))),
-        Expr::Match(x, k, arms) => Expr::Match(
-            Box::new(go(x)),
-            *k,
-            arms.iter()
-                .map(|arm| Arm {
-                    ctor: arm.ctor,
-                    fields: arm.fields.clone(),
-                    body: go(&arm.body),
-                })
-                .collect(),
-        ),
-        Expr::NumSwitch(x, arms, d) => Expr::NumSwitch(
-            Box::new(go(x)),
-            arms.iter().map(|(n, b)| (n.clone(), go(b))).collect(),
-            Box::new(go(d)),
-        ),
-        Expr::If(c, t, f) => Expr::If(Box::new(go(c)), Box::new(go(t)), Box::new(go(f))),
+    }
+
+    /// A closure of `l` with captures `caps`, in a scope where the
+    /// parameters are `scope` and the open values `extra`: of a copy of
+    /// `l` if it captures every parameter and makes a call to redirect.
+    fn closure(&mut self, l: LambdaId, caps: &[Expr], scope: &[Expr], extra: &[Expr]) -> Expr {
+        let found: Vec<Option<usize>> = scope
+            .iter()
+            .map(|n| caps.iter().position(|c| same_variable(c, n)))
+            .collect();
+        let mut copy = None;
+        if let Some(dropped) = found.iter().copied().collect::<Option<Vec<usize>>>()
+            && !scope.is_empty()
+        {
+            copy = self.lambda_copy(l, caps.len(), &dropped);
+        }
+        let Some((id, dropped)) = copy else {
+            let caps = caps
+                .iter()
+                .map(|c| self.expr(c, Some(scope), extra))
+                .collect();
+            return Expr::Closure(l, caps);
+        };
+        let caps = caps
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| !dropped.contains(j))
+            .map(|(_, c)| self.expr(c, Some(scope), extra))
+            .chain(extra.iter().cloned())
+            .collect();
+        Expr::Closure(id, caps)
+    }
+
+    /// The copy of lambda `l` of `n` captures without those `dropped`
+    /// (one for each parameter, in order), and the open values captured
+    /// after the rest, if it makes a call to redirect. Its body is read
+    /// with the dropped captures as the parameters, and the open values
+    /// as captures past the original's, which the renaming that puts the
+    /// shapes in then numbers.
+    fn lambda_copy(
+        &mut self,
+        l: LambdaId,
+        n: usize,
+        dropped: &[usize],
+    ) -> Option<(LambdaId, Vec<usize>)> {
+        let key = (l.0, dropped.to_vec());
+        if let Some(made) = self.made.get(&key) {
+            return (*made).map(|id| (id, dropped.to_vec()));
+        }
+        let (params, dispatch, body) = {
+            let lambda = &self.lambdas[l.0 as usize];
+            (lambda.params, lambda.dispatch, lambda.body.expr.clone())
+        };
+        let n32 = u32::try_from(n).expect("fits");
+        let kept = n32 - u32::try_from(dropped.len()).expect("fits");
+        let names: Vec<Expr> = dropped
+            .iter()
+            .map(|j| Expr::Captured(u32::try_from(*j).expect("fits")))
+            .collect();
+        let extra: Vec<Expr> = (0..self.open).map(|h| Expr::Captured(n32 + h)).collect();
+        if !self.makes_call(&body, 0) {
+            self.made.insert(key, None);
+            return None;
+        }
+        let redirected = self.expr(&body, Some(&names), &extra);
+        // Each capture of the original read as the copy's: the kept ones
+        // renumbered, the dropped ones as their shapes, and the open values
+        // the copy takes in place of them.
+        let mut substitute = Vec::new();
+        let mut next_kept = 0;
+        for j in 0..n {
+            match dropped.iter().position(|d| *d == j) {
+                Some(i) => {
+                    let before: u32 = self.shapes[..i].iter().map(|(_, h)| *h).sum();
+                    substitute.push(open_by(self.shapes[i].0, &|t| {
+                        Expr::Captured(kept + before + t)
+                    }));
+                }
+                None => {
+                    substitute.push(Expr::Captured(next_kept));
+                    next_kept += 1;
+                }
+            }
+        }
+        substitute.extend((0..self.open).map(|h| Expr::Captured(kept + h)));
+        let mut next = params;
+        let expr = Renamer::new(&mut next, Some(&substitute)).expr(&redirected);
+        let id = LambdaId(u32::try_from(self.lambdas.len()).expect("fits"));
+        self.lambdas.push(Lambda {
+            params,
+            captures: kept + self.open,
+            body: Body { frame: next, expr },
+            dispatch,
+        });
+        self.made.insert(key, Some(id));
+        Some((id, dropped.to_vec()))
+    }
+}
+
+/// Whether `a` is the variable `b` (a parameter, or what a lambda captured
+/// of one).
+fn same_variable(a: &Expr, b: &Expr) -> bool {
+    matches!((a, b), (Expr::Local(x), Expr::Local(y)) | (Expr::Captured(x), Expr::Captured(y)) if x == y)
+}
+
+impl Redirect<'_> {
+    /// Whether `e` calls `g`, or makes a closure whose lambda does, within
+    /// a few levels of lambdas.
+    fn makes_call(&self, e: &Expr, depth: u32) -> bool {
+        match e {
+            Expr::Call(h, _) if *h == self.g => true,
+            Expr::Closure(l, caps) => {
+                caps.iter().any(|c| self.makes_call(c, depth))
+                    || (depth < LAMBDA_DEPTH
+                        && self.makes_call(&self.lambdas[l.0 as usize].body.expr, depth + 1))
+            }
+            _ => children(e).any(|x| self.makes_call(x, depth)),
+        }
     }
 }
 
@@ -2791,13 +2975,17 @@ fn fixed_value(x: &Expr) -> bool {
 /// `shape` ([`Simp::shape`]) with its open values, `Local(i)`, read from
 /// slot `base + i`.
 fn open_at(shape: &Expr, base: Slot) -> Expr {
+    open_by(shape, &|i| Expr::Local(base + i))
+}
+
+/// `shape` with its open value `Local(i)` written as `value(i)`.
+fn open_by(shape: &Expr, value: &dyn Fn(u32) -> Expr) -> Expr {
+    let all = |a: &[Expr]| a.iter().map(|x| open_by(x, value)).collect();
     match shape {
-        Expr::Local(i) => Expr::Local(base + i),
-        Expr::Closure(l, a) => Expr::Closure(*l, a.iter().map(|x| open_at(x, base)).collect()),
-        Expr::PartialApp(h, a) => {
-            Expr::PartialApp(*h, a.iter().map(|x| open_at(x, base)).collect())
-        }
-        Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, a.iter().map(|x| open_at(x, base)).collect()),
+        Expr::Local(i) => value(*i),
+        Expr::Closure(l, a) => Expr::Closure(*l, all(a)),
+        Expr::PartialApp(h, a) => Expr::PartialApp(*h, all(a)),
+        Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, all(a)),
         _ => shape.clone(),
     }
 }
@@ -2852,12 +3040,42 @@ fn fill(shape: &Expr, values: &[Expr]) -> Expr {
     }
 }
 
-/// Whether every call of `g` in `e` passes its own parameter `k` on
-/// unchanged, as argument `k`.
-fn fixed(e: &Expr, g: GlobalId, k: usize) -> bool {
+/// What [`fixed`] and [`only_applied`] read about a function `g`'s
+/// parameter `k`, following the closures its body builds into their
+/// lambdas, which read what they captured of it as `Captured(j)`.
+struct Reads<'a> {
+    lambdas: &'a [Lambda],
+    g: GlobalId,
+    k: usize,
+}
+
+impl Reads<'_> {
+    /// How the lambda of a closure with captures `caps` reads the
+    /// parameter, which `names` are in the scope of the closure.
+    fn inside(&self, names: &[Expr], caps: &[Expr]) -> Vec<Expr> {
+        (0..caps.len())
+            .filter(|j| names.iter().any(|n| same_variable(&caps[*j], n)))
+            .map(|j| Expr::Captured(u32::try_from(j).expect("fits")))
+            .collect()
+    }
+}
+
+/// Whether every call of `g` in `e`, and in the lambdas of the closures it
+/// builds, passes the parameter `names` write on unchanged, as argument
+/// `k`.
+fn fixed(r: &Reads, e: &Expr, names: &[Expr], depth: u32) -> bool {
     match e {
-        Expr::Call(h, a) if *h == g && !matches!(a[k], Expr::Local(s) if s as usize == k) => false,
-        _ => children(e).all(|x| fixed(x, g, k)),
+        Expr::Call(h, a) if *h == r.g && !names.iter().any(|n| same_variable(&a[r.k], n)) => false,
+        Expr::Closure(l, caps) => {
+            let body = &r.lambdas[l.0 as usize].body.expr;
+            caps.iter().all(|c| fixed(r, c, names, depth))
+                && if depth < LAMBDA_DEPTH {
+                    fixed(r, body, &r.inside(names, caps), depth + 1)
+                } else {
+                    !calls(body, r.g.0 as usize)
+                }
+        }
+        _ => children(e).all(|x| fixed(r, x, names, depth)),
     }
 }
 
@@ -2868,19 +3086,44 @@ fn fixed(e: &Expr, g: GlobalId, k: usize) -> bool {
 /// turn. Then a copy with a shape put in
 /// for `p` builds no closure of the shape's that `g` didn't (except where
 /// that other function isn't copied).
-fn only_applied(e: &Expr, p: Slot, g: GlobalId, k: usize, arity: usize, record: bool) -> bool {
-    let is_p = |x: &Expr| matches!(x, Expr::Local(s) if *s == p);
-    let go = |x: &Expr| only_applied(x, p, g, k, arity, record);
+///
+/// `names` are how `e` writes `p`. A closure built elsewhere than as an
+/// argument of a call (a bind's continuation) is read through: its
+/// lambda reads what it captured of `p` by the same rules.
+fn only_applied(
+    r: &Reads,
+    e: &Expr,
+    names: &[Expr],
+    arity: usize,
+    record: bool,
+    depth: u32,
+) -> bool {
+    let is_p = |x: &Expr| names.iter().any(|n| same_variable(x, n));
+    let go = |x: &Expr| only_applied(r, x, names, arity, record, depth);
     match e {
-        Expr::Local(s) => *s != p,
+        Expr::Local(_) | Expr::Captured(_) => !is_p(e),
         Expr::Apply(f, a) if is_p(f) => a.len() >= arity && a.iter().all(go),
         Expr::Match(x, _, arms) if is_p(x) => record && arms.iter().all(|a| go(&a.body)),
         Expr::Call(h, a) => a.iter().enumerate().all(|(j, x)| match x {
-            _ if is_p(x) => *h != g || j == k,
+            _ if is_p(x) => *h != r.g || j == r.k,
             // A closure passed to a call, which a copy for it is made of.
             Expr::Closure(_, caps) => caps.iter().all(|c| is_p(c) || go(c)),
             _ => go(x),
         }),
+        Expr::Closure(l, caps) => {
+            let inside = r.inside(names, caps);
+            caps.iter().all(|c| is_p(c) || go(c))
+                && (inside.is_empty()
+                    || depth < LAMBDA_DEPTH
+                        && only_applied(
+                            r,
+                            &r.lambdas[l.0 as usize].body.expr,
+                            &inside,
+                            arity,
+                            record,
+                            depth + 1,
+                        ))
+        }
         _ => children(e).all(go),
     }
 }
@@ -2935,13 +3178,22 @@ impl Own {
         }
     }
 
-    /// How many of them `e` builds, counted where written.
-    fn builds(&self, e: &Expr) -> usize {
+    /// How many of them `e` builds, counted where written, and in the
+    /// lambdas of the closures it builds (each lambda once).
+    fn builds(&self, lambdas: &[Lambda], e: &Expr) -> usize {
         let mut count = 0;
         let mut todo = vec![e];
+        let mut seen = HashSet::default();
         while let Some(e) = todo.pop() {
             match e {
-                Expr::Closure(l, _) if self.lambdas.contains(&l.0) => count += 1,
+                Expr::Closure(l, _) => {
+                    if self.lambdas.contains(&l.0) {
+                        count += 1;
+                    }
+                    if seen.insert(l.0) {
+                        todo.push(&lambdas[l.0 as usize].body.expr);
+                    }
+                }
                 Expr::PartialApp(h, _) if self.heads.contains(&h.0) => count += 1,
                 Expr::Ctor(t, c, fields)
                     if !fields.is_empty() && self.records.contains(&(t.0, *c)) =>

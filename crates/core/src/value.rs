@@ -10196,6 +10196,156 @@ mod tests {
         assert!(!same_value(&x, &different));
     }
 
+    /// A data type with one parameter and no constructors.
+    fn wrap_type(kernel: &mut crate::globals::Kernel, name: &str) -> DataId {
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let id = crate::check::declare_data(
+            kernel,
+            name.into(),
+            name.into(),
+            vec![("a".into(), Term::Sort(Sort::Type(0)))],
+            Sort::Type(0),
+            span,
+        )
+        .unwrap();
+        crate::check::define_ctors(kernel, id, vec![]).unwrap();
+        id
+    }
+
+    /// `wrap` applied `depth` times around `leaf`, as a type value.
+    fn wrap_chain(wrap: DataId, depth: usize, leaf: Value) -> Value {
+        (0..depth).fold(leaf, |value, _| Value::Data(wrap, vec![value].into()))
+    }
+
+    /// Two different data types over the one shared argument sequence are
+    /// unequal: the shortcut for equal arguments is taken only after the
+    /// types are found the same (SW-7259; SW-7233 review, F1). Catches the
+    /// address test moved before the type test, which would call `Wrap x`
+    /// and `Other x` equal.
+    #[test]
+    fn two_types_over_one_shared_argument_sequence_are_unequal() {
+        let mut kernel = crate::globals::Kernel::default();
+        let wrap = wrap_type(&mut kernel, "Wrap");
+        let other = wrap_type(&mut kernel, "Other");
+        let g = kernel.ev();
+        let args: DataArgs = vec![Value::var(0)].into();
+        let one = Value::Data(wrap, args.clone());
+        let two = Value::Data(other, args.clone());
+        let same = Value::Data(wrap, args);
+        let (Value::Data(_, a), Value::Data(_, b)) = (&one, &two) else {
+            unreachable!("built as type values")
+        };
+        assert!(a.ptr_eq(b), "the arguments are one allocation");
+        conv_everywhere(&g, &one, &two, false);
+        conv_everywhere(&g, &one, &same, true);
+        assert!(!same_value(&one, &two));
+        assert!(same_value(&one, &same));
+        assert!(!alike_values(&one, &two));
+        // The empty sequence is shared by every type with no arguments.
+        let first = Value::Data(wrap, DataArgs::default());
+        let second = Value::Data(other, DataArgs::default());
+        conv_everywhere(&g, &first, &second, false);
+    }
+
+    /// The reference conversion, which has no shortcut, agrees on shared
+    /// chains: a copy and one built apart are equal, one differing at the
+    /// leaf is not, in both orders (SW-7259; SW-7233 review, F1). Catches
+    /// the machine's shortcut answering differently from the independent
+    /// evaluator.
+    #[test]
+    fn the_reference_conversion_agrees_on_shared_type_chains() {
+        let mut kernel = crate::globals::Kernel::default();
+        let wrap = wrap_type(&mut kernel, "Wrap");
+        let g = kernel.ev();
+        const DEPTH: usize = 200;
+        let x = wrap_chain(wrap, DEPTH, Value::var(0));
+        let copy = x.clone();
+        let apart = wrap_chain(wrap, DEPTH, Value::var(0));
+        let different = wrap_chain(wrap, DEPTH, Value::var(1));
+        conv_everywhere(&g, &x, &copy, true);
+        conv_everywhere(&g, &x, &apart, true);
+        conv_everywhere(&g, &x, &different, false);
+        // A copy of a copy of one level down, against the whole chain.
+        let Value::Data(_, args) = &x else {
+            unreachable!("a type value")
+        };
+        let inner = Value::Data(wrap, args.clone());
+        conv_everywhere(&g, &x, &inner, true);
+        let shorter = wrap_chain(wrap, DEPTH - 1, Value::var(0));
+        conv_everywhere(&g, &x, &shorter, false);
+    }
+
+    /// Taking the arguments of a shared sequence leaves the other holder
+    /// with all of them, and the taker with none (SW-7259; SW-7233 review,
+    /// F1). Catches a `take` that moves the values out of the allocation
+    /// both hold.
+    #[test]
+    fn taking_shared_data_arguments_leaves_the_other_holder_intact() {
+        let mut first: DataArgs = vec![Value::var(0), Value::var(1), Value::var(2)].into();
+        let second = first.clone();
+        assert!(first.ptr_eq(&second));
+        let taken = first.take();
+        assert_eq!(taken.len(), 3);
+        assert_eq!(first.len(), 0, "the taker is left with none");
+        assert_eq!(second.len(), 3);
+        for (k, value) in second.iter().enumerate() {
+            assert!(
+                same_value(value, &Value::var(k)),
+                "argument {k} of the holder"
+            );
+            assert!(same_value(&taken[k], &Value::var(k)), "argument {k} taken");
+        }
+        // Unshared: moved out, and the sequence is then empty.
+        let mut alone: DataArgs = vec![Value::var(7)].into();
+        let moved = alone.take();
+        assert_eq!(moved.len(), 1);
+        assert!(same_value(&moved[0], &Value::var(7)));
+        assert_eq!(alone.len(), 0);
+        // The last holder of what was shared is now unshared.
+        assert_eq!(second.into_vec().len(), 3);
+    }
+
+    /// A chain a million deep with a second holder (of the whole, or of its
+    /// middle) frees on a small stack, whichever holder goes first
+    /// (SW-7259; SW-7233 review, F1). Catches a free that recurses through
+    /// a shared level, or one that takes a shared sequence apart as if
+    /// unshared.
+    #[test]
+    fn freeing_a_deep_chain_with_a_second_holder_does_not_overflow_the_stack() {
+        for order in 0..4 {
+            std::thread::Builder::new()
+                .stack_size(256 * 1024)
+                .spawn(move || {
+                    let mut value = Value::Data(DataId(0), DataArgs::default());
+                    let mut middle = None;
+                    for k in 0..DEEP {
+                        value = Value::Data(DataId(0), vec![value].into());
+                        if k == DEEP / 2 {
+                            middle = Some(value.clone());
+                        }
+                    }
+                    let (top, middle) = (value.clone(), middle.unwrap());
+                    match order {
+                        0 => drop((value, top, middle)),
+                        1 => drop((top, value, middle)),
+                        2 => {
+                            drop(middle);
+                            drop(value);
+                            drop(top);
+                        }
+                        _ => {
+                            drop(value);
+                            drop(middle);
+                            drop(top);
+                        }
+                    }
+                })
+                .unwrap()
+                .join()
+                .unwrap();
+        }
+    }
+
     /// A call waiting for its last argument that needs evaluating, the ones
     /// after it quick, holds no environment: its one frame has the spine,
     /// the later argument's value already in it, and finishing the argument
@@ -10233,6 +10383,122 @@ mod tests {
         assert!(matches!(&**dom, Term::Pi(_, _, a, b, _)
             if matches!(**a, Term::Sort(_)) && matches!(**b, Term::Sort(_))));
         assert!(matches!(**cod, Term::Sort(_)));
+    }
+
+    /// `is_quick` says yes exactly where `quick` gives a value, for a term of
+    /// each form, bare and under locations, while checking and while a
+    /// program runs (SW-7262; SW-7254 review, N2). Catches `is_quick` saying
+    /// yes where `quick` declines: the call's fill loop would then put the
+    /// erased placeholder into an argument position that isn't erased,
+    /// silently. The expected answers are listed too, so the test can't
+    /// pass by both being wrong the same way. (A compact `Chars` needs the
+    /// registered text type, so it isn't covered here.)
+    #[test]
+    fn is_quick_agrees_with_quick_on_every_term_form() {
+        let (mut kernel, pair) = kernel_with_pair();
+        let ty0 = Term::Sort(Sort::Type(0));
+        let ty1 = Term::Sort(Sort::Type(1));
+        let span = stitchwort_syntax::Span::NOWHERE;
+        let identity = define(
+            &mut kernel,
+            "identity",
+            &Term::Pi(
+                "_".into(),
+                Icit::Explicit,
+                rc(ty0.clone()),
+                rc(ty0.clone()),
+                ProofMark::Unknown,
+            ),
+            &Term::Lam(
+                "x".into(),
+                Icit::Explicit,
+                rc(Term::Var(0)),
+                ProofMark::Unknown,
+            ),
+        );
+        // No parameters and a body that doesn't fold: it computes, so isn't quick.
+        let constant = define(&mut kernel, "constant", &ty1, &ty0);
+        let name: Name = "declared".into();
+        let declared =
+            crate::check::declare_def(&mut kernel, &name, &name, &ty0, false, false, span).unwrap();
+        let g = kernel.ev();
+        let lam = || {
+            Term::Lam(
+                "x".into(),
+                Icit::Explicit,
+                rc(Term::Var(0)),
+                ProofMark::Unknown,
+            )
+        };
+        let app = |f: Term, a: Term| Term::App(rc(f), rc(a), Icit::Explicit);
+        let forms: Vec<(&str, Term, bool)> = vec![
+            ("Var", Term::Var(0), true),
+            ("Nat", Term::Nat(Rc::new(BigUint::from(3u32))), true),
+            ("Sort", ty0.clone(), true),
+            ("Refl", Term::Refl, true),
+            ("Lam", lam(), true),
+            ("Def, a function", Term::Def(identity), true),
+            ("Def, two parameters", Term::Def(pair), true),
+            ("Def, no body", Term::Def(declared), true),
+            ("Def, no parameters", Term::Def(constant), false),
+            ("Ctor, no fields", Term::Ctor(DataId(0), 0, vec![]), true),
+            (
+                "Ctor, a field",
+                Term::Ctor(DataId(0), 0, vec![rc(Term::Refl)]),
+                false,
+            ),
+            ("App", app(Term::Def(identity), ty0.clone()), false),
+            ("Ann", Term::Ann(rc(ty0.clone()), rc(ty1.clone())), false),
+            (
+                "Pi",
+                Term::Pi(
+                    "_".into(),
+                    Icit::Explicit,
+                    rc(ty0.clone()),
+                    rc(ty0.clone()),
+                    ProofMark::Unknown,
+                ),
+                false,
+            ),
+            (
+                "Let",
+                Term::Let(
+                    "y".into(),
+                    rc(ty1.clone()),
+                    rc(ty0.clone()),
+                    rc(Term::Var(0)),
+                    false,
+                    ProofMark::Unknown,
+                ),
+                false,
+            ),
+            (
+                "Eq",
+                Term::Eq(None, rc(ty0.clone()), rc(ty0.clone())),
+                false,
+            ),
+            ("Data", Term::Data(DataId(0), vec![]), false),
+        ];
+        let env: Env = vec![Value::Sort(Sort::Type(0))].into();
+        for running in [false, true] {
+            let _running = running.then(|| g.machine.erasure.running());
+            for (name, term, expected) in &forms {
+                let wrapped = [
+                    rc(term.clone()),
+                    rc(Term::Loc(span, rc(term.clone()))),
+                    rc(Term::Loc(span, rc(Term::Loc(span, rc(term.clone()))))),
+                ];
+                for term in wrapped {
+                    let given = quick(&g, &term, &env).is_some();
+                    assert_eq!(given, *expected, "quick of {name}, running: {running}");
+                    assert_eq!(
+                        is_quick(&g, &term),
+                        given,
+                        "is_quick of {name}, running: {running}"
+                    );
+                }
+            }
+        }
     }
 
     /// A kernel with `pair : Type → Type → Type := x y => x → y`, whose
