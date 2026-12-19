@@ -1051,19 +1051,34 @@ pub fn rewrite<'f>(code: &mut Code, callee: &dyn Fn(u32) -> &'f [bool], plain: &
         return false;
     }
     let n = code.instrs.len();
-    // The states before each reachable instruction; without lent
-    // parameters, every register is taken to be owned.
-    let states: Option<Vec<Option<Vec<St>>>> = lends.then(|| {
-        let mut states = vec![None; n];
+    // Before each reachable instruction, the registers that are lent
+    // (`false`) or plain (`true`), all the rewrite asks of a state; without
+    // lent parameters, every register is taken to be owned. Only those few
+    // are kept: a whole state per instruction is instructions × registers,
+    // which for one large body was most of a program's peak heap while it
+    // was compiled (SW-7272).
+    type Spans = Vec<Option<(u32, u32)>>;
+    let states: Option<(Spans, Vec<(Reg, bool)>)> = lends.then(|| {
+        let mut spans = vec![None; n];
+        let mut kept = Vec::new();
         let ok = forward(
             code,
             entry_state(code, &code.borrowed),
             plain,
-            |pc, s| states[pc] = Some(s.to_vec()),
+            |pc, s| {
+                let from = u32::try_from(kept.len()).expect("registers fit");
+                kept.extend((s.iter().enumerate()).filter_map(|(r, st)| match st {
+                    St::Lent { .. } => Some((r as Reg, false)),
+                    St::Plain => Some((r as Reg, true)),
+                    _ => None,
+                }));
+                let to = u32::try_from(kept.len()).expect("registers fit");
+                spans[pc] = Some((from, to));
+            },
             |pc, r, _| panic!("internal error: register {r} lent and owned at {pc}"),
         );
         assert!(ok, "internal error: a borrowing body jumps back");
-        states
+        (spans, kept)
     });
     let mut out: Vec<Instr> = Vec::with_capacity(n + n / 4);
     let mut start = vec![0u32; n + 1];
@@ -1088,28 +1103,22 @@ pub fn rewrite<'f>(code: &mut Code, callee: &dyn Fn(u32) -> &'f [bool], plain: &
     for pc in 0..n {
         start[pc] = u32::try_from(out.len()).expect("instructions fit");
         let instr = code.instrs[pc];
-        let s: Option<&[St]> = match &states {
-            Some(states) => match &states[pc] {
-                Some(s) => Some(s),
+        let s: &[(Reg, bool)] = match &states {
+            Some((spans, kept)) => match spans[pc] {
+                Some((from, to)) => &kept[from as usize..to as usize],
                 None => {
                     // Unreachable: left as it is.
                     out.push(instr);
                     continue;
                 }
             },
-            None => None,
+            None => &[],
         };
-        // Registers added by the rewrite are past the end of `s`: owned.
-        let at = |r: Reg| s.and_then(|s| s.get((r & !MOVE) as usize)).copied();
-        let lent = |r: Reg| matches!(at(r), Some(St::Lent { .. }));
-        let plainish = |r: Reg| at(r) == Some(St::Plain);
-        let all_lent = || -> Vec<Reg> {
-            s.map_or(Vec::new(), |s| {
-                (0..s.len() as Reg)
-                    .filter(|r| matches!(s[*r as usize], St::Lent { .. }))
-                    .collect()
-            })
-        };
+        // Registers added by the rewrite are in no state: owned.
+        let at = |r: Reg| s.iter().find(|(x, _)| *x == r & !MOVE).map(|(_, p)| *p);
+        let lent = |r: Reg| at(r) == Some(false);
+        let plainish = |r: Reg| at(r) == Some(true);
+        let all_lent = || -> Vec<Reg> { s.iter().filter(|(_, p)| !p).map(|(r, _)| *r).collect() };
         // Before an instruction that writes `dst` and doesn't read it:
         // its lent value ends.
         let forget_dst = |out: &mut Vec<Instr>, dst: Reg| {

@@ -69,6 +69,8 @@
 //! ([`enabled`]: this and the `{Partial}` twins of SW-7245);
 //! `STITCHWORT_DIRECT_HANDLERS=0` turns off handler removal alone
 //! ([`handlers_enabled`]); `STITCHWORT_DIRECT_ENTRY=0` turns off entries.
+//! `STITCHWORT_DIRECT_SIZES` set writes each twin's size to standard error
+//! ([`report_sizes`]).
 //!
 //! **Direct entries** (§2.6), on unless `STITCHWORT_DIRECT_ENTRY=0`
 //! ([`entries_enabled`]): a function value applied under the handler is
@@ -229,6 +231,9 @@ struct Cx<'a> {
     /// The functions the program uses as values (`findAll(instruction)`),
     /// in order.
     fun_values: Vec<GlobalId>,
+    /// By lambda, whether a closure of it may be applied as a value
+    /// ([`applied_as_values`]): only those get a direct entry.
+    as_values: Vec<bool>,
 }
 
 /// What a direct entry is for: a closure of a lambda, or a function used
@@ -389,6 +394,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     }
     let closures = closures(program);
     let fun_values = fun_values(program);
+    let as_values = applied_as_values(program, comp);
     let (step, table) = add_types(program, comp);
     let mut conventions = Vec::new();
     for (ret, dispatch) in pairs {
@@ -411,6 +417,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         conventions: &conventions,
         closures,
         fun_values,
+        as_values,
     };
     let mut places = vec![Place::Entry];
     places.extend((0..program.globals.len()).map(Place::Global));
@@ -505,6 +512,71 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
             .map(|t| t.expect("every twin asked for is made")),
     );
     empty_unused_twins(program, n);
+    if std::env::var_os("STITCHWORT_DIRECT_SIZES").is_some() {
+        report_sizes(program, n);
+    }
+}
+
+/// Writes each twin's size in IR nodes to standard error, with whether
+/// anything but a table of direct entries reaches it
+/// (`STITCHWORT_DIRECT_SIZES`, for measuring the code twins add).
+fn report_sizes(program: &Program, n: usize) {
+    let is_table = |g: &Global| g.name.contains("%directEntries");
+    let mut seen = vec![false; program.globals.len()];
+    let mut stack: Vec<usize> = (0..n).collect();
+    let refs = |e: &Expr, out: &mut Vec<usize>| {
+        super::walk_expr(e, |e| {
+            if let Expr::Call(g, _) | Expr::PartialApp(g, _) | Expr::Global(g) = e {
+                out.push(g.0 as usize);
+            }
+        });
+    };
+    for lambda in &program.lambdas {
+        refs(&lambda.body.expr, &mut stack);
+    }
+    refs(&program.entry.expr, &mut stack);
+    while let Some(i) = stack.pop() {
+        if std::mem::replace(&mut seen[i], true) || is_table(&program.globals[i]) {
+            continue;
+        }
+        if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } =
+            &program.globals[i].kind
+        {
+            refs(&body.expr, &mut stack);
+        }
+    }
+    let body_size = |g: &Global| match &g.kind {
+        GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => size(&body.expr),
+        GlobalKind::Native(_) => 0,
+    };
+    let own: usize = program.globals[..n].iter().map(body_size).sum::<usize>()
+        + program
+            .lambdas
+            .iter()
+            .map(|l| size(&l.body.expr))
+            .sum::<usize>()
+        + size(&program.entry.expr);
+    let (mut called, mut table_only, mut empty) = ((0, 0), (0, 0), 0);
+    for (i, g) in program.globals.iter().enumerate().skip(n) {
+        let k = body_size(g);
+        let how = if k == 1 {
+            empty += 1;
+            "empty"
+        } else if is_table(g) {
+            "table"
+        } else if seen[i] {
+            called = (called.0 + 1, called.1 + k);
+            "called"
+        } else {
+            table_only = (table_only.0 + 1, table_only.1 + k);
+            "table-only"
+        };
+        eprintln!("direct-size: {k} {how} {i} {}", g.name);
+    }
+    eprintln!(
+        "direct-size total: own {own}, called {} twins {} nodes, table-only {} twins {} nodes, empty {empty}",
+        called.0, called.1, table_only.0, table_only.1
+    );
 }
 
 /// Gives every twin that nothing can reach an unreachable body. A twin
@@ -899,6 +971,39 @@ fn closures(program: &Program) -> Vec<(LambdaId, DefId, Rc<str>)> {
         found.into_iter().map(|(l, (d, n))| (l, d, n)).collect();
     out.sort_by_key(|(l, _, _)| l.0);
     out
+}
+
+/// By lambda, whether a closure of it may reach an `apply` of a function
+/// value, the only place a direct entry is looked up ([`T::apply_direct`]).
+/// A closure built where the code says at once how it is used doesn't: as
+/// a bind's continuation or an operation's (inlined or called as its twin
+/// by `T`, resumed by the effect runtime otherwise), as what an `apply`
+/// applies (inlined or called as its twin), or as a handler's clause given
+/// to a fold (run by the effect runtime). A lambda all of whose closures
+/// are built in those places gets no direct entry, which would be code
+/// compiled and kept for nothing: most lambdas are continuations (SW-7272:
+/// on Day 11 of 2021, of the 62 twins only a table asked for, 61 were
+/// never entered).
+/// Anywhere else (bound to a variable, passed, captured, stored, returned)
+/// it may be applied as a value.
+fn applied_as_values(program: &Program, comp: TypeId) -> Vec<bool> {
+    let call = program.shapes.call;
+    let mut uses = vec![0u32; program.lambdas.len()];
+    let mut placed = vec![0u32; program.lambdas.len()];
+    let mut place = |e: &Expr| {
+        if let Expr::Closure(l, _) = e {
+            placed[l.0 as usize] += 1;
+        }
+    };
+    super::walk_all(program, |e| match e {
+        Expr::Closure(l, _) => uses[l.0 as usize] += 1,
+        Expr::Prim(PrimOp::Effect(EffectOp::Bind), a) if a.len() == 2 => place(&a[1]),
+        Expr::Prim(PrimOp::Effect(op), a) if *op != EffectOp::Bind => a.iter().for_each(&mut place),
+        Expr::Ctor(t, tag, f) if *t == comp && *tag == call && f.len() == 2 => place(&f[1]),
+        Expr::Apply(f, _) => place(f),
+        _ => {}
+    });
+    uses.iter().zip(&placed).map(|(u, p)| u > p).collect()
 }
 
 /// Whether `e` only builds values (constructors, literals, closures,
@@ -2112,6 +2217,7 @@ impl T<'_, '_> {
             .filter(|l| {
                 let lambda = &program.lambdas[l.0 as usize];
                 !lambda.dispatch
+                    && self.cx.as_values[l.0 as usize]
                     && lambda.params == arity
                     && !gives_a_value(&lambda.body.expr, self.cx.comp)
             })
