@@ -14,11 +14,15 @@
 //!   ```
 //!
 //!   A nesting composes: `List (Option T)` gives `List.All (Option.All
-//!   motive) xs`, a pair `Pair.All motive (x => Unit)`. It's proved by a
-//!   helper theorem for each container the type is in (`Packet.%m1%induct`,
-//!   `(items: List Packet) → List.All motive items`), all defined together
-//!   by recursion on the value, which termination accepts as it accepts
-//!   `size`/`sizeList` (§6.4). Nothing is trusted: the kernel checks them.
+//!   motive) xs`, a pair `Pair.All motive (x => Unit)`. It's proved from
+//!   `Packet.%step%induct`, the same with the cases as one function
+//!   (`step: (p: Packet) → Packet.%hyp%induct motive p → motive p`, where
+//!   `%hyp%induct` is by cases on `p` that constructor's hypotheses; the
+//!   cases become a step by `Packet.%cases%induct`), and a helper theorem for each container the type is in
+//!   (`Packet.%m1%induct`, `(items: List Packet) → List.All motive items`,
+//!   also from the step), all defined together by recursion on the value,
+//!   which termination accepts as it accepts `size`/`sizeList` (§6.4).
+//!   Nothing is trusted: the kernel checks them.
 //! - `Packet.inductMem`, when a field is a `List T` or an `Option T`
 //!   itself: the same, with "every member" hypotheses, `(q: Packet) →
 //!   List.Mem q items → motive q` (`o = Some q` for an option), from
@@ -1897,10 +1901,125 @@ impl Elaborator {
 
     // ---------------------------------------------------------- induct
 
-    /// `T.induct` and each member's `T.%m{m}%induct`, defined together.
+    /// `T.%hyp%induct : [params] (motive) [indices] (x) → Prop`: what a
+    /// case of `T.induct` assumes about `x`'s fields, by cases on `x`: the
+    /// conjunction of that constructor's hypotheses.
+    fn define_induct_hyp(&mut self, st: &mut Gen) -> R<DefId> {
+        let d = st.d;
+        let np = st.np;
+        let data = self.kernel.data(d);
+        let ni = data.indices().len();
+        let nc = data.ctors().len();
+        let span = data.span();
+        let motive = np;
+        let first_index = np + 1;
+        let x = first_index + ni;
+        let mut ty = pi(
+            "x",
+            Icit::Explicit,
+            self.self_type(st, first_index, ni, x)?,
+            Term::Sort(Sort::Prop),
+        );
+        ty = self.wrap_indices_pi(st, d, first_index, ty)?;
+        ty = pi("motive", Icit::Explicit, self.motive_type(st, np)?, ty);
+        let ty = self.wrap_params_pi(d, ty);
+        let member = format!("%hyp%{INDUCT}");
+        let name: Name = format!("{}.{member}", self.kernel.data(d).name()).into();
+        let id = kernel::declare_def(
+            &mut self.kernel,
+            &self.tables,
+            &self.unit,
+            &name,
+            &ty,
+            false,
+            false,
+            span,
+        )?;
+        let depth0 = x + 1;
+        let mut branches = Vec::new();
+        for c in 0..nc {
+            let names = self.ctor_names(d, c);
+            let depth = depth0 + names.len();
+            let mut parts = Vec::new();
+            for i in 0..names.len() {
+                let Some(shape) = st.shapes[c][i].clone() else {
+                    continue;
+                };
+                let env: Vec<Value> = vars(0..np)
+                    .into_iter()
+                    .chain((0..i).map(|k| Value::var(depth0 + k)))
+                    .collect();
+                let pred = self.inst(st, &shape, &env, &[], &Me::Motive)?;
+                parts.push(self.apply_pred(
+                    st,
+                    &pred,
+                    var(depth, depth0 + i),
+                    depth,
+                    Some(motive),
+                )?);
+            }
+            branches.push(Branch {
+                names,
+                body: Some(Rc::new(self.conjunction(st, parts))),
+            });
+        }
+        let body = Term::Case(0, d, branches.into());
+        let body = self.wrap_lams(d, ni, Some(&["motive".into()]), body);
+        kernel::define_group(&mut self.kernel, &self.tables, &[(id, body)])?;
+        self.bind_generated(d, &member, id);
+        Ok(id)
+    }
+
+    /// The step's type, for a binder at level `depth`: `(indices…) → (x: T
+    /// params indices) → T.%hyp%induct motive x → motive indices x`.
+    fn step_type(&self, st: &Gen, hyp: DefId, motive: usize, depth: usize) -> R<Term> {
+        let d = st.d;
+        let np = st.np;
+        let ni = self.kernel.data(d).indices().len();
+        let x = depth + ni;
+        let ih = x + 1;
+        let end = ih + 1;
+        let mut margs: Vec<Term> = (0..ni).map(|k| var(end, depth + k)).collect();
+        margs.push(var(end, x));
+        let result = apps(var(end, motive), explicit(margs));
+        let mut hargs = implicit((0..np).map(|j| var(ih, j)).collect());
+        hargs.push((var(ih, motive), Icit::Explicit));
+        hargs.extend(implicit((0..ni).map(|k| var(ih, depth + k)).collect()));
+        hargs.push((var(ih, x), Icit::Explicit));
+        let mut ty = pi("ih", Icit::Explicit, apps(Term::Def(hyp), hargs), result);
+        ty = pi("x", Icit::Explicit, self.self_type(st, depth, ni, x)?, ty);
+        let g = &self.ev();
+        let data = g.data(d);
+        for k in (0..ni).rev() {
+            let env: Vec<Value> = vars(0..np)
+                .into_iter()
+                .chain((0..k).map(|j| Value::var(depth + j)))
+                .collect();
+            let value = eval(g, &env, &data.indices()[k].1)?;
+            ty = pi(
+                &data.indices()[k].0,
+                Icit::Explicit,
+                quote_folded(g, depth + k, &value)?,
+                ty,
+            );
+        }
+        Ok(ty)
+    }
+
+    /// `T.induct`, from `T.%step%induct` and each member's
+    /// `T.%m{m}%induct`, which are defined together.
+    ///
+    /// The recursive ones take one `step` (the cases as a single function
+    /// of the value and its hypotheses, `T.%hyp%induct`) in place of the
+    /// cases, so that each of their calls to one another passes a fixed
+    /// number of arguments: passing every case in every call made the
+    /// kernel's check of them quadratic in the constructors, and worse in
+    /// environment copies. `T.induct` makes the step from its cases once,
+    /// with `T.%cases%induct`.
     fn define_inducts(&mut self, st: &mut Gen) -> R<()> {
         let d = st.d;
         let np = st.np;
+        let hyp = self.define_induct_hyp(st)?;
         let data = self.kernel.data(d);
         let ni = data.indices().len();
         let nc = data.ctors().len();
@@ -1936,9 +2055,46 @@ impl Elaborator {
             false,
             span,
         )?;
+        // T.%step%induct : [params] (motive) (step) [indices] (x) → motive is x
+        let step_ty = {
+            let motive = np;
+            let first_index = np + 2;
+            let x = first_index + ni;
+            let depth = x + 1;
+            let mut args: Vec<Term> = (0..ni).map(|k| var(depth, first_index + k)).collect();
+            args.push(var(depth, x));
+            let mut ty = apps(var(depth, motive), explicit(args));
+            ty = pi(
+                "x",
+                Icit::Explicit,
+                self.self_type(st, first_index, ni, x)?,
+                ty,
+            );
+            ty = self.wrap_indices_pi(st, d, first_index, ty)?;
+            ty = pi(
+                "step",
+                Icit::Explicit,
+                self.step_type(st, hyp, motive, np + 1)?,
+                ty,
+            );
+            ty = pi("motive", Icit::Explicit, self.motive_type(st, np)?, ty);
+            self.wrap_params_pi(d, ty)
+        };
+        let step_member = format!("%step%{INDUCT}");
+        let name: Name = format!("{}.{step_member}", self.kernel.data(d).name()).into();
+        let by_step = kernel::declare_def(
+            &mut self.kernel,
+            &self.tables,
+            &self.unit,
+            &name,
+            &step_ty,
+            true,
+            false,
+            span,
+        )?;
         let mut ids = Vec::new();
         for m in 0..st.members.len() {
-            let ty = self.member_induct_type(st, m)?;
+            let ty = self.member_induct_type(st, hyp, m)?;
             let name: Name = format!("{}.%m{}%{INDUCT}", self.kernel.data(d).name(), m + 1).into();
             ids.push(kernel::declare_def(
                 &mut self.kernel,
@@ -1952,27 +2108,27 @@ impl Elaborator {
             )?);
         }
         let inducts = Inducts {
-            induct,
+            by_step,
             members: ids,
         };
         let mut bodies = Vec::new();
-        // T.induct's body: cases on x, each case applied to its fields and
-        // their hypotheses' proofs.
+        // T.%step%induct's body: cases on x, the step applied to the value
+        // and its hypotheses' proofs.
         {
             let motive = np;
-            let cases: Vec<usize> = (np + 1..np + 1 + nc).collect();
-            let depth0 = np + 1 + nc + ni + 1;
+            let step = np + 1;
+            let depth0 = np + 2 + ni + 1;
             let mut branches = Vec::new();
             for c in 0..nc {
                 let names = self.ctor_names(d, c);
-                let depth = depth0 + names.len();
+                let nf = names.len();
+                let depth = depth0 + nf;
                 let here = Field {
                     ctor: c,
-                    field_levels: (0..names.len()).map(|k| depth0 + k).collect(),
+                    field_levels: (0..nf).map(|k| depth0 + k).collect(),
                 };
-                let mut args: Vec<Term> =
-                    (0..names.len()).map(|k| var(depth, depth0 + k)).collect();
-                for i in 0..names.len() {
+                let mut proofs = Vec::new();
+                for i in 0..nf {
                     let Some(shape) = st.shapes[c][i].clone() else {
                         continue;
                     };
@@ -1984,27 +2140,147 @@ impl Elaborator {
                     let at = Here {
                         depth,
                         motive,
-                        cases: &cases,
+                        step,
                         field: Some(&here),
                         scope_levels: &[],
                     };
-                    args.push(self.proof_of(st, &inducts, &pred, depth0 + i, &at)?);
+                    proofs.push(self.proof_of(st, &inducts, &pred, depth0 + i, &at)?);
                 }
+                let g = &self.ev();
+                let env: Vec<Value> = vars(0..np)
+                    .into_iter()
+                    .chain((0..nf).map(|k| Value::var(depth0 + k)))
+                    .collect();
+                let mut args = Vec::new();
+                for t in &g.data(d).ctors()[c].result {
+                    args.push(quote_folded(g, depth, &eval(g, &env, t)?)?);
+                }
+                args.push(Term::ctor(
+                    d,
+                    c,
+                    (0..nf).map(|k| var(depth, depth0 + k)).collect(),
+                ));
+                args.push(self.both(st, proofs));
                 branches.push(Branch {
                     names,
-                    body: Some(Rc::new(apps(var(depth, cases[c]), explicit(args)))),
+                    body: Some(Rc::new(apps(var(depth, step), explicit(args)))),
                 });
             }
             let body = Term::Case(0, d, branches.into());
-            let mut extra: Vec<Name> = vec!["motive".into()];
-            extra.extend(self.case_names(d));
-            bodies.push((induct, self.wrap_lams(d, ni, Some(&extra), body)));
+            let extra: Vec<Name> = vec!["motive".into(), "step".into()];
+            bodies.push((by_step, self.wrap_lams(d, ni, Some(&extra), body)));
         }
         for m in 0..st.members.len() {
             let body = self.member_induct_body(st, &inducts, m)?;
             bodies.push((inducts.members[m], body));
         }
         kernel::define_group(&mut self.kernel, &self.tables, &bodies)?;
+        // T.%cases%induct : [params] (motive) (cases…) → the step's type:
+        // by cases on its value, it takes the hypotheses apart and applies
+        // that case. A definition of its own because a `case` may only
+        // stand at the top of a body.
+        let cases_member = format!("%cases%{INDUCT}");
+        let from_cases = {
+            let first_index = np + 1 + nc;
+            let mut ty = self.step_type(st, hyp, np, first_index)?;
+            ty = self.cases_pi(st, np, np + 1, ty)?;
+            ty = pi("motive", Icit::Explicit, self.motive_type(st, np)?, ty);
+            let ty = self.wrap_params_pi(d, ty);
+            let name: Name = format!("{}.{cases_member}", self.kernel.data(d).name()).into();
+            kernel::declare_def(
+                &mut self.kernel,
+                &self.tables,
+                &self.unit,
+                &name,
+                &ty,
+                true,
+                false,
+                span,
+            )?
+        };
+        {
+            let first_index = np + 1 + nc;
+            let x = first_index + ni;
+            let ih = x + 1;
+            let fields0 = ih + 1;
+            let and_names = self.ctor_names(st.lib.and, 0);
+            let mut branches = Vec::new();
+            for c in 0..nc {
+                let names = self.ctor_names(d, c);
+                let nf = names.len();
+                let hyps = st.shapes[c].iter().flatten().count();
+                // The conjunction is at `ih`, under the fields; each split
+                // binds a hypothesis and the rest, which the next splits.
+                let mut hyp_levels = Vec::new();
+                let mut inner = fields0 + nf;
+                for _ in 1..hyps {
+                    hyp_levels.push(inner);
+                    inner += 2;
+                }
+                match hyps {
+                    0 => {}
+                    1 => hyp_levels.push(ih),
+                    _ => hyp_levels.push(inner - 1),
+                }
+                let mut args: Vec<Term> = (0..nf).map(|k| var(inner, fields0 + k)).collect();
+                args.extend(hyp_levels.iter().map(|l| var(inner, *l)));
+                let mut body = apps(var(inner, np + 1 + c), explicit(args));
+                for split in (1..hyps).rev() {
+                    body = Term::Case(
+                        if split == 1 { nf } else { 0 },
+                        st.lib.and,
+                        vec![Branch {
+                            names: and_names.clone(),
+                            body: Some(Rc::new(body)),
+                        }]
+                        .into(),
+                    );
+                }
+                branches.push(Branch {
+                    names,
+                    body: Some(Rc::new(body)),
+                });
+            }
+            // x, under ih.
+            let mut body = Term::Case(1, d, branches.into());
+            body = lam("x", Icit::Explicit, lam("ih", Icit::Explicit, body));
+            for k in (0..ni).rev() {
+                body = lam(&self.kernel.data(d).indices()[k].0, Icit::Explicit, body);
+            }
+            for x in self.case_names(d).iter().rev() {
+                body = lam(x, Icit::Explicit, body);
+            }
+            body = lam("motive", Icit::Explicit, body);
+            for (x, _) in self.kernel.data(d).params().iter().rev() {
+                body = lam(x, Icit::Implicit, body);
+            }
+            kernel::define_group(&mut self.kernel, &self.tables, &[(from_cases, body)])?;
+        }
+        // T.induct's body: T.%step%induct, with the cases as its step.
+        {
+            let motive = np;
+            let first_index = np + 1 + nc;
+            let x = first_index + ni;
+            let depth = x + 1;
+            let mut step = implicit((0..np).map(|j| var(depth, j)).collect());
+            step.push((var(depth, motive), Icit::Explicit));
+            step.extend(explicit((0..nc).map(|c| var(depth, np + 1 + c)).collect()));
+            let step = apps(Term::Def(from_cases), step);
+            let mut args = implicit((0..np).map(|j| var(depth, j)).collect());
+            args.push((var(depth, motive), Icit::Explicit));
+            args.push((step, Icit::Explicit));
+            args.extend(implicit(
+                (0..ni).map(|k| var(depth, first_index + k)).collect(),
+            ));
+            args.push((var(depth, x), Icit::Explicit));
+            let body = apps(Term::Def(by_step), args);
+            let mut extra: Vec<Name> = vec!["motive".into()];
+            extra.extend(self.case_names(d));
+            let body = self.wrap_lams(d, ni, Some(&extra), body);
+            kernel::define_group(&mut self.kernel, &self.tables, &[(induct, body)])?;
+        }
+        self.bind_generated(d, &step_member, by_step);
+        self.bind_generated(d, &cases_member, from_cases);
         self.bind_generated(d, INDUCT, induct);
         for m in 0..st.members.len() {
             let member = format!("%m{}%{INDUCT}", m + 1);
@@ -2250,9 +2526,7 @@ impl Elaborator {
             let mut args = implicit((0..np).map(|j| var(depth, j)).collect());
             args.extend(explicit(scope));
             args.push((var(depth, here.motive), Icit::Explicit));
-            args.extend(explicit(
-                here.cases.iter().map(|l| var(depth, *l)).collect(),
-            ));
+            args.push((var(depth, here.step), Icit::Explicit));
             for v in indices {
                 args.push((quote_folded(g, depth, v)?, Icit::Implicit));
             }
@@ -2261,7 +2535,7 @@ impl Elaborator {
         };
         Ok(match pred {
             Pred::Unit => Term::ctor(st.lib.unit, 0, Vec::new()),
-            Pred::Motive(is) => common(inducts.induct, Vec::new(), is)?,
+            Pred::Motive(is) => common(inducts.by_step, Vec::new(), is)?,
             Pred::All { indices, .. } => {
                 let m = self.find_member(st, pred, here.field)?;
                 let scope = self.scope_args(st, m, depth, here.field, here.scope_levels);
@@ -2271,29 +2545,18 @@ impl Elaborator {
         })
     }
 
-    /// `T.%m{m}%induct : [params] (scope…) (motive) (cases…) [indices] (x:
+    /// `T.%m{m}%induct : [params] (scope…) (motive) (step) [indices] (x:
     /// D args indices) → D.All args preds indices x`.
-    fn member_induct_type(&mut self, st: &mut Gen, m: usize) -> R<Term> {
+    fn member_induct_type(&mut self, st: &mut Gen, hyp: DefId, m: usize) -> R<Term> {
         let np = st.np;
         let ns = st.members[m].scope_len();
-        let nc = self.kernel.data(st.d).ctors().len();
         let motive = np + ns;
-        // The extra binders' types, built ahead (they need `&mut self`).
         let motive_ty = self.motive_type(st, motive)?;
-        let mut case_tys = Vec::new();
-        for c in 0..nc {
-            case_tys.push(self.case_type(st, c, motive, motive + 1 + c, false)?);
-        }
-        let names = self.case_names(st.d);
-        let mut extra: Vec<OwnedExtra> = Vec::new();
-        {
-            let t = motive_ty.clone();
-            extra.push(("motive".into(), Box::new(move |_| Ok(t.clone()))));
-        }
-        for c in 0..nc {
-            let t = case_tys[c].clone();
-            extra.push((names[c].clone(), Box::new(move |_| Ok(t.clone()))));
-        }
+        let step_ty = self.step_type(st, hyp, motive, motive + 1)?;
+        let extra: Vec<OwnedExtra> = vec![
+            ("motive".into(), Box::new(move |_| Ok(motive_ty.clone()))),
+            ("step".into(), Box::new(move |_| Ok(step_ty.clone()))),
+        ];
         let extra_refs: Vec<Extra<'_>> =
             extra.iter().map(|(x, f)| (x.clone(), f.as_ref())).collect();
         let member = &st.members[m];
@@ -2305,7 +2568,7 @@ impl Elaborator {
             indices: Vec::new(),
         };
         let ne_i = self.kernel.data(member.data).indices().len();
-        let first_index = np + ns + 1 + nc;
+        let first_index = np + ns + 2;
         let result = |depth: usize, x: usize| -> R<Term> {
             let Pred::All {
                 all,
@@ -2334,12 +2597,11 @@ impl Elaborator {
     fn member_induct_body(&mut self, st: &mut Gen, inducts: &Inducts, m: usize) -> R<Term> {
         let np = st.np;
         let ns = st.members[m].scope_len();
-        let nc = self.kernel.data(st.d).ctors().len();
         let data = st.members[m].data;
         let ne_i = self.kernel.data(data).indices().len();
         let motive = np + ns;
-        let cases: Vec<usize> = (motive + 1..motive + 1 + nc).collect();
-        let depth0 = motive + 1 + nc + ne_i + 1;
+        let step = motive + 1;
+        let depth0 = motive + 2 + ne_i + 1;
         let scope_levels: Vec<usize> = (np..np + ns).collect();
         let mut branches = Vec::new();
         for c in 0..self.kernel.data(data).ctors().len() {
@@ -2352,7 +2614,7 @@ impl Elaborator {
                     let here = Here {
                         depth,
                         motive,
-                        cases: &cases,
+                        step,
                         field: None,
                         scope_levels: &scope_levels,
                     };
@@ -2365,8 +2627,7 @@ impl Elaborator {
             });
         }
         let body = Term::Case(0, data, branches.into());
-        let mut extra: Vec<Name> = vec!["motive".into()];
-        extra.extend(self.case_names(st.d));
+        let extra: Vec<Name> = vec!["motive".into(), "step".into()];
         Ok(self.member_lams(st, m, &extra, body))
     }
 
@@ -2525,13 +2786,13 @@ impl Elaborator {
     }
 }
 
-/// Where a proof is built: the context's size, the motive's and cases'
+/// Where a proof is built: the context's size, the motive's and step's
 /// levels, and the fields a member's scope takes (`T`'s constructor's, or
 /// the current helper's own scope).
 struct Here<'a> {
     depth: usize,
     motive: usize,
-    cases: &'a [usize],
+    step: usize,
     field: Option<&'a Field>,
     scope_levels: &'a [usize],
 }
@@ -2549,9 +2810,10 @@ struct Sizes {
     members: Vec<Option<DefId>>,
 }
 
-/// The induction theorems.
+/// The induction theorems defined together: `T.%step%induct` and the
+/// members'.
 struct Inducts {
-    induct: DefId,
+    by_step: DefId,
     members: Vec<DefId>,
 }
 

@@ -323,6 +323,63 @@ in [../proposals/README.md](../proposals/README.md).
   the stuck forms ruled out, and no other `let` showed a cost. `<`'s
   `zonk_reporting` share (0.65 s in the profile) is not this path: `<` has
   no `%d`, and none of its `let`s failed a read.
+### SW-7322: a nested type's derived `induct` passes one step function, not every case, between its helpers; deriving on 400 constructors 10.9 s to 9.5 s, values copied 45.2 M to 17.6 M, nodes 1.87 M to 1.56 M
+
+- **Problem.** For a type that holds itself in a container (`List Node`),
+  `Node.induct` and the container's helper `Node.%m1%induct` were defined
+  together, each recursive call passing all n cases: n + 2 calls of n
+  arguments, so n² argument nodes, and for the kernel n² comparisons of a
+  case's type with its parameter's, each entering four binders under an
+  environment about n long
+  (the SW-7300 profile, `docs/reviews/SW-7300-deriving-profile.md`, section
+  3). After SW-7117 that check was still about 2.0 s of the 400 × 3 probe's
+  10.5 s.
+- **Change** (`derive_induct.rs`, `define_inducts`). Four definitions in
+  place of two, `T.induct`'s statement unchanged:
+  - `T.%hyp%induct motive x : Prop`, by cases on `x`: the conjunction of
+    that constructor's induction hypotheses;
+  - `T.%step%induct motive step x : motive x` and `T.%m1%induct motive step
+    xs : List.All motive xs`, defined together as before, but taking one
+    `step: (x: T) → T.%hyp%induct motive x → motive x` where they took the
+    n cases, so each call between them passes a fixed number of arguments;
+  - `T.%cases%induct motive case₀ … : (x: T) → T.%hyp%induct motive x →
+    motive x`, by cases on `x`: it takes the conjunction apart and applies
+    that constructor's case (a definition of its own, since the kernel
+    allows a `case` only at the top of a body);
+  - `T.induct motive cases… x := T.%step%induct motive (T.%cases%induct
+    motive cases…) x`: the n cases are passed once.
+- **Prediction** (the profile's stage 2): about −1.0 s on the probe (the
+  argument comparisons 0.67 s, result types 0.18 s, some frees), about
+  −160 K nodes; the n-armed `case` under n hypotheses stays (its branch
+  entries read back every case's type: 0.66 s).
+- **Result** (release, `STITCHWORT_JOBS=2 check --no-cache --timings`,
+  `STITCHWORT_ENV_METRICS=1` for the counts; "before" is main's binary with
+  SW-7117; machine busy, load 12 to 29, so the times are the quietest of
+  five interleaved pairs and the counters are the firm figures):
+
+  | probe | | steps | nodes | values copied | kernel s | wall s | user CPU s |
+  |---|---|---|---|---|---|---|---|
+  | 400 × 3, `List Node` | before | 86.02 M | 1,869 K | 45.16 M | 3.88 | 10.91 | 10.75 |
+  | | after | 74.16 M | 1,555 K | 17.59 M | 2.76 to 2.78 | 9.45 to 9.49 | 9.31 |
+  | 100 × 3, `List Node` | before | | 355.6 K | 4.03 M | 0.43 | 2.37 | 2.28 |
+  | | after | | 337.2 K | 2.77 M | 0.34 | 2.19 | 2.13 |
+  | 400 × 3, `List Nat` (no `induct`) | before | | 1,575 K | 7.58 M | 1.71 | 9.51 | 9.35 |
+  | | after | | 1,575 K | 7.57 M | 1.76 | 9.53 | 9.19 |
+
+  So −1.4 s wall and user CPU and −1.1 s of kernel time on the 400 probe,
+  against −1.0 s predicted, and −314 K nodes against −160 K: the probe with
+  `induct` now takes as long as the one without. The induction principle's
+  own nodes (every definition with `induct` in its name) are 13.6 K at 100
+  constructors and 6.9 K at 50, from 32 K and 11 K; guarded by
+  `derive_cost::derived_induct_grows_linearly_with_constructors`. With
+  SW-7321 (stage 1) not yet merged, the two together are not measured here;
+  the profile predicted about 8.5 s.
+- **What's left in it.** The 10 M values copied over the `List Nat`
+  probe's, and about 1 s of kernel time over its 1.7 s (not attributed
+  here; the profile's candidates are `T.%cases%induct`'s `case` under the n
+  cases and `T.inductMem`'s n adapters).
+- **Probe.** The SW-7299 entry's generator, with `N` = 100 and 400, and the
+  same with `(c: List Nat)`.
 
 ### SW-7117: closure environments are shared blocks of 32 values plus a tail; depth-400 `if` chain 25.1 s to 17.2 s CPU, deriving on 400 constructors 15.1 s to 10.4 s, same steps
 
