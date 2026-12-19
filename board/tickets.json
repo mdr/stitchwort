@@ -1,5 +1,5 @@
 {
-  "next": 7364,
+  "next": 7367,
   "tickets": [
     {
       "id": 47,
@@ -67050,7 +67050,7 @@
     {
       "id": 7351,
       "title": "[Fable, paper] A let chain of matches runs out of budget: 500 lines of let x{i} := match x{i-1} with | 0 => a | _ => x{i-1} + 1 fail after 4.3 s with 'no answer within the limits' (SW-7339 finding; generator in scratch SW-7339/gen.zsh match): diagnose",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67058,10 +67058,12 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:47, Fable paper.",
+      "body": "Started 19 Dec 20:47, Fable paper.\n\n19 Dec, Fable diagnosis: fails from 22 let-matches in a body (not 500), exponential read-back in refine_in because Unchanged/substitution_reach refuse unknown-headed values. Fix SW-7364 (Opus), then SW-7365; design SW-7366. Model result: Fable, worked, ~9 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "dc2c5965b7"
+      ]
     },
     {
       "id": 7352,
@@ -67252,6 +67254,54 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7364,
+      "title": "[Opus] 22 let x := match … in one body fail (exponential: read-back doubles per let; 'value too large to write out'): Unchanged::look and substitution_reach (frozen unknowns only; cached) look through an unsolved unknown's spine instead of refusing, so refine_in stops re-reading every earlier let-match. Identical values. Tests: 40-line chain + 40 independent let-matches as accept example, a refine_in unit test; Fable or Opus read of the Unchanged argument (SW-7351 step 1; docs/reviews/SW-7351-let-chain-budget.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7365,
+      "title": "[Sonnet] After the let-match fix, the capped read-backs (as_written::first search, Elaborator::around via unify::cheaply, keyed per draft: ~n²/2 attempts) still burn their caps on every match past ~20: count shared size first and return over-budget at once (same outcomes); profile first (SW-7351 step 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:user"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7366,
+      "title": "[Fable, paper] Design: keep a let's variable folded in values, unfolding on demand as glued calls do, removing the exponential read-back class (SW-7351, let-chain-match.sw). Proposal first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:user"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
