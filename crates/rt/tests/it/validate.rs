@@ -34,6 +34,23 @@ fn lowered() -> (Program, Limits) {
     (program, limits)
 }
 
+/// Two globals of one name are rejected, naming it: native code declares a
+/// symbol by name (SW-7294).
+#[test]
+fn two_globals_of_one_name_are_rejected() {
+    with_stack(STACK, || {
+        let (mut program, _) = lowered();
+        assert_eq!(program.validate(), Ok(()));
+        let name = program.globals[1].name.to_string();
+        program.globals[0].name = program.globals[1].name.clone();
+        let err = program.validate().expect_err("accepted a repeated name");
+        assert!(
+            err.contains(&format!("two globals are named {name}")),
+            "{err}"
+        );
+    });
+}
+
 /// An arm that binds one field twice is rejected: `Unpack` moves the field
 /// into the first slot and the second would read `Erased`.
 #[test]
