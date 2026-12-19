@@ -62212,7 +62212,7 @@
     {
       "id": 7079,
       "title": "[Sonnet] Profile deriving for a data type with many constructors: check time grows faster than n² (100: 3 s, 200: 12 s, 400: over 58 s CPU; mostly time, not steps). Profile first (docs/testing.md), change only a measured hotspot, and log it (SW-1929 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -62220,7 +62220,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:12, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 03:12, Sonnet, est. 40 min.\n\n19 Dec: profiled; flat (no function over 8%), time and nodes grow ~n^1.7, 400 three-field ctors 18.5 s (2-field 7.4 s). SW-1929's numbers not reproduced. Stopped by the stop rule; follow-up: per-deriver node counts. Log entry in docs/performance/log.md.",
       "created": "2026-12-16",
       "updated": "2026-12-19",
       "commits": []
