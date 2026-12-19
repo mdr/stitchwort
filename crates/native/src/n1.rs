@@ -164,8 +164,8 @@ use stitchwort_rt::linked::Outline;
 use stitchwort_rt::native_abi::{
     self as abi, ARRAY_ITEMS_AT, ARRAY_LEN_AT, ApplyPlan, Context, CrossingCode, FUN_CAPTURES_AT,
     FUN_CLOSURE, FUN_KEY_MASK, NativeIslands, Numbering, OUT_OF_FRAMES, OUT_OF_STEPS, OWNING_TAGS,
-    RC_VALUE_AT, STRONG_AT, TAG_ARRAY, TAG_DATA, TAG_FLOAT, TAG_FUN, TAG_INT, TAG_NAT, TAG_TAG,
-    Tables, UNREACHABLE, VALUE_SIZE, WEAK_AT,
+    RC_VALUE_AT, STRONG_AT, TAG_ARRAY, TAG_DATA, TAG_FLOAT, TAG_FUN, TAG_INT, TAG_NAT, TAG_NONE,
+    TAG_TAG, Tables, UNREACHABLE, VALUE_SIZE, WEAK_AT,
 };
 use stitchwort_rt::natives::{ArrayNative, IntNative, TextNative};
 use stitchwort_rt::shared::Ticks;
@@ -4571,7 +4571,31 @@ impl Gen<'_, '_> {
         self.b.switch_to_block(after);
     }
 
+    /// `Global g`: a copy of the run's cached value, read from its slot
+    /// with no call (the count taken inline); the first use, when the slot
+    /// is empty, is [`sw_global`]'s and, for a constant, is computed here.
     fn global(&mut self, pc: usize, dst: Reg, g: u32) {
+        let slots = self.ctx_load(Context::GLOBALS_AT);
+        let slot = self
+            .b
+            .ins()
+            .iadd_imm_s(slots, i64::from(g) * VALUE_SIZE as i64);
+        let tag = self.b.ins().load(types::I8, flags(), slot, 0);
+        let cached = self
+            .b
+            .ins()
+            .icmp_imm_u(IntCC::NotEqual, tag, i64::from(TAG_NONE));
+        let hit = self.b.create_block();
+        let first = self.b.create_block();
+        let after = self.b.create_block();
+        self.b.ins().brif(cached, hit, &[], first, &[]);
+        self.b.switch_to_block(hit);
+        let v = self.clone_from(Loc::Mem(slot, 0));
+        self.assign(pc, dst, v);
+        self.b.ins().jump(after, &[]);
+
+        self.b.switch_to_block(first);
+        self.b.set_cold_block(first);
         let out = self.temp_address(0);
         let gc = self.i32const(g);
         let known = self.call_helper(self.helpers.global, &[self.ctx, gc, out])[0];
@@ -4582,11 +4606,12 @@ impl Gen<'_, '_> {
         if !is_constant {
             let v = self.load(Loc::Mem(out, 0));
             self.assign(pc, dst, v);
+            self.b.ins().jump(after, &[]);
+            self.b.switch_to_block(after);
             return;
         }
         let have = self.b.create_block();
         let compute = self.b.create_block();
-        let after = self.b.create_block();
         self.b.ins().brif(known, have, &[], compute, &[]);
         self.b.switch_to_block(have);
         let v = self.load(Loc::Mem(out, 0));

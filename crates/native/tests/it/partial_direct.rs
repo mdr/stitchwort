@@ -244,6 +244,62 @@ fn a_twins_tick_calls_the_runtime_only_to_refuse_it() {
     });
 }
 
+const WEIGHTS: &str = r#"
+import Std (IO, List, Nat)
+
+def weights: List Nat := List.range 0 50
+
+def score (n: Nat): Nat := weights.length + n
+
+def total (ns: List Nat): Nat := (ns.map score).sum
+
+def main(): {IO} () := IO.print (Nat.toText (total [3, 7, 27]))
+"#;
+
+/// A global read takes the value from the run's cache of globals with no
+/// call (SW-6725): `sw_global`, the signature `(ctx, g, out)`, is only on
+/// cold paths, the first use of a global.
+#[test]
+fn a_global_read_calls_the_runtime_only_for_the_first_use() {
+    with_stack(STACK, || {
+        let mut session = session(WEIGHTS);
+        let (program, _) = lowered(&mut session);
+        let image = stitchwort_rt::code::compile(&program);
+        let listing = stitchwort_native::n1::listing(&program, &image, Options::default())
+            .unwrap_or_else(|e| panic!("{e:#?}"));
+        let mut reads = 0;
+        let mut hot_calls = Vec::new();
+        for function in listing.split(";; ") {
+            let sigs: Vec<&str> = function
+                .lines()
+                .filter_map(|l| l.trim().split_once(" = (i64, i32, i64) -> i64"))
+                .map(|(sig, _)| sig)
+                .collect();
+            let global_fns: Vec<String> = function
+                .lines()
+                .filter_map(|l| l.trim().split_once(" = "))
+                .filter(|(f, rest)| {
+                    f.starts_with("fn") && sigs.iter().any(|s| rest.ends_with(&format!(" {s}")))
+                })
+                .map(|(f, _)| format!("call {f}("))
+                .collect();
+            let mut cold = false;
+            for line in function.lines() {
+                if line.starts_with("block") {
+                    cold = line.contains(" cold");
+                } else if global_fns.iter().any(|f| line.contains(f.as_str())) {
+                    reads += 1;
+                    if !cold {
+                        hot_calls.push(line.trim().to_string());
+                    }
+                }
+            }
+        }
+        assert!(reads > 0, "no global read in\n{listing}");
+        assert!(hot_calls.is_empty(), "{hot_calls:?} in\n{listing}");
+    });
+}
+
 /// A loop that never ends, written as a tail call, and a call whose result
 /// nothing reads: both run until the tick limit stops them.
 #[test]

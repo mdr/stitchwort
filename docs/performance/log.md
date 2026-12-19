@@ -112,6 +112,44 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-6725: native code reads a global from the run's cache with no call (octopus −9.5%, the others −1.5 to −3%)
+
+- **Profile first** (`STITCHWORT_NATIVE_PC_MAP` + `task perf:native-annotate`,
+  `sample` of a window after the compile; one run each, so a few hundred
+  samples in the bodies). Octopus: `sw_global` 3.2% and `function_value`
+  2.1% of all self samples, plus the `Global` instruction's own code
+  (clone, store) about 4% in `Std.Nat.sumFrom[..][sum]`, which reads a global
+  at every step: about 9% together, matching the 8% measured months ago.
+  Bridge and expressions: no `sw_global` among the top outside functions,
+  under 0.5% (expressions' `Global` instructions 0.1% each). The read matters
+  where an inner loop reads a global, not generally.
+- **Change.** `Gen::global` loads the global's slot from the run's cache
+  directly (`Context::globals`, the cache's address, set when the context is
+  made) and, when the slot isn't empty, takes the count inline as a clone from
+  memory does (`clone_from`); the call to `sw_global`, and a constant's
+  first computation, are on a cold block for an empty slot, as before, so the
+  order of initialisation and any error are unchanged. An empty slot is
+  recognised by `Option<Value>`'s niche tag (255), which Rust doesn't promise:
+  the layout probe (`probe_layout`) checks it and refuses native code if it
+  differs.
+- **Results** (`task bench:instructions -- --runs 3`, native instructions
+  retired, median, same commit before and after; outputs checked against
+  `expected.txt`):
+
+  | program | before | after | change |
+  |---|---|---|---|
+  | octopus | 10.18 G | 9.21 G | −9.5% |
+  | bridge | 25.89 G | 25.51 G | −1.5% |
+  | expressions | 58.25 G | 56.68 G | −2.7% |
+  | scan | 54.40 G | 52.76 G | −3.0% |
+
+  Prediction was octopus −3 to −8% and the rest smaller: octopus came out
+  better, the others as predicted. Measured. The other core programs weren't
+  run.
+- **Test.** `partial_direct::a_global_read_calls_the_runtime_only_for_the_first_use`:
+  no hot-path call with `sw_global`'s signature in a program whose function
+  reads a constant (fails before: the call is on the hot path).
+
 ### SW-7079: profile of `deriving` on a type with 100, 200 and 400 constructors: no single hotspot, time and terms grow about n^1.7 (no fix; stopped by the stop rule)
 
 - **Probe.** Generated at run time: `type Node` of N constructors, each
