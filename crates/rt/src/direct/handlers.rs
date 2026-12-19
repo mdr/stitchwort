@@ -2125,3 +2125,106 @@ impl T<'_, '_> {
         with_lets(lets, choose)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::text::Text;
+
+    /// Twins `Nat(10)`, `Nat(11)`; an index with lambdas 0 (twin 1) and 1
+    /// (none), then functions 0 (twin 0) and 1 (none).
+    const INDEX: &str = "000000100001----0000----";
+
+    fn closure(lambda: u32, captures: Vec<Value>) -> Value {
+        Value::Fun(new_fun(Fun::Closure {
+            lambda,
+            captures: captures.into(),
+        }))
+    }
+
+    fn lookup(g: Value, index: &str) -> Value {
+        let table = Value::data(0, [Value::Nat(10), Value::Nat(11)]);
+        entry(&g, &Value::text(Text::from(index.to_string())), &table)
+    }
+
+    fn entered(v: &Value) -> Option<&Value> {
+        match v {
+            Value::Data(ENTRY, fields) => Some(&fields[0]),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn a_closure_or_function_the_index_lists_enters_its_twin() {
+        let hit = lookup(closure(0, vec![]), INDEX);
+        assert!(matches!(entered(&hit), Some(Value::Nat(11))), "{hit:?}");
+        let hit = lookup(Value::Fun(new_fun(Fun::Global(0))), INDEX);
+        assert!(matches!(entered(&hit), Some(Value::Nat(10))), "{hit:?}");
+    }
+
+    #[test]
+    fn captures_are_applied_to_the_twin() {
+        let hit = lookup(closure(0, vec![Value::Nat(5)]), INDEX);
+        let Some(Value::Fun(f)) = entered(&hit) else {
+            panic!("{hit:?}");
+        };
+        assert!(
+            matches!(&**f, Fun::Pap { head: Value::Nat(11), args } if matches!(&args[..], [Value::Nat(5)])),
+            "{f:?}"
+        );
+    }
+
+    #[test]
+    fn every_miss_is_no_entry() {
+        let misses = [
+            // Listed as `----`.
+            (closure(1, vec![]), INDEX),
+            (Value::Fun(new_fun(Fun::Global(1))), INDEX),
+            // Past the index's end.
+            (closure(5, vec![]), INDEX),
+            (Value::Fun(new_fun(Fun::Global(9))), INDEX),
+            // A twin's place past the table.
+            (closure(0, vec![]), "0000000C0009"),
+            // A malformed or truncated index.
+            (closure(0, vec![]), "zz"),
+            (closure(0, vec![]), "0000"),
+            (closure(0, vec![]), "00000099000100"),
+            (closure(0, vec![]), "0000000C000x"),
+            // Not a closure or a function.
+            (
+                Value::Fun(new_fun(Fun::Pap {
+                    head: closure(0, vec![]),
+                    args: vec![Value::Nat(1)].into(),
+                })),
+                INDEX,
+            ),
+            (Value::Nat(3), INDEX),
+        ];
+        for (g, index) in misses {
+            let miss = lookup(g.clone(), index);
+            assert!(
+                matches!(miss, Value::Tag(NO_ENTRY)),
+                "{g:?} in {index}: {miss:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn forwards_same_reads_one_record_per_clause() {
+        // Width 6: a field letter, the tag in four hex digits, one wrap.
+        let table = "06------n00011";
+        assert!(forwards_same(table, 1, 1));
+        assert!(!forwards_same(table, 1, 0), "another ability's wrap");
+        assert!(!forwards_same(table, 0, 0), "a clause that isn't skipped");
+        assert!(!forwards_same(table, 2, 1), "past the table");
+        // The record's tag must be the clause's own.
+        assert!(!forwards_same("06n00021", 0, 1));
+        // Padding dots don't count as wraps; two wraps do.
+        assert!(forwards_same("08n00001..", 0, 1));
+        assert!(!forwards_same("08n000012.", 0, 1));
+        // Too narrow to hold a wrap, a rule section, a malformed width.
+        assert!(!forwards_same("05n0001", 0, 1));
+        assert!(!forwards_same("06n00011|0:1;.", 1, 1), "the rules section");
+        assert!(!forwards_same("zzn00011", 0, 1));
+    }
+}

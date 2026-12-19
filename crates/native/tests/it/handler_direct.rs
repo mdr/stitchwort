@@ -641,3 +641,177 @@ def main(): {IO} () := IO.print "${counted 3}"
     // twin is made isn't the point here.
     agrees(&source, "403\n", None);
 }
+
+/// `COUNTER` with `main` preceded by `check()`, which `body` defines.
+fn with_check(body: &str) -> String {
+    format!("{COUNTER}\n{body}").replace(
+        "def main(): {IO} () :=\n",
+        "def main(): {IO} () :=\n  check()\n",
+    )
+}
+
+/// Two handle sites in one body, one after the other, each with lets of
+/// its own in its computation, the second reading the first's result: the
+/// source-level counterpart of the IR test above, which pins what the
+/// first site learns about a slot staying out of the second.
+#[test]
+fn two_handle_sites_in_sequence_agree() {
+    let source = with_check(
+        r#"
+def both (a: Nat) (b: Nat): Nat :=
+  let first := runCounter (() =>
+    let x := Counter.bump a
+    let y := Counter.bump (x + 1)
+    x + y)
+  let second := runCounter (() =>
+    let y := Counter.bump b
+    let z := Counter.bump (y + first)
+    y * 10 + z)
+  first * 100 + second
+
+def check(): {IO} () := IO.print "${both 2 3} ${both 0 0}"
+"#,
+    );
+    agrees(&source, "511 101\n10 0\n13\n", true);
+}
+
+/// A closure of a lambda whose twin isn't wholly direct (it applies a
+/// partial application, which has no entry, so its twin holds a fallback
+/// fold), beside a function that is: the closure is not listed, and runs
+/// by the residual fold with entries on.
+#[test]
+fn a_closure_whose_twin_is_not_wholly_direct_agrees() {
+    let source = with_check(
+        r#"
+def bumpBy (x: Nat): {Counter} () :=
+  let _ := Counter.bump x
+  ()
+
+def addThen (y: Nat) (x: Nat): {Counter} () :=
+  let _ := Counter.bump (x + y)
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [bumpBy, x => runAll [addThen 3] x] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#,
+    );
+    agrees(&source, "20\n10 0\n13\n", true);
+}
+
+/// A closure with a capture from outside reaches its entry as a partial
+/// application of the twin and the capture.
+#[test]
+fn a_closure_with_captures_reaches_its_entry() {
+    let source = with_check(
+        r#"
+def shifted (y: Nat): {Counter} Nat :=
+  each [1, 2, 3] (x =>
+    let _ := Counter.bump (x + y)
+    ())
+  y
+
+def check(): {IO} () := IO.print "${runCounter (() => shifted 10)}"
+"#,
+    );
+    agrees(&source, "46\n10 0\n13\n", true);
+}
+
+/// A state handler for `Counter` over a program whose row also has `Stop`
+/// (the row's second ability), which an outer handler catches with an
+/// Abort clause: `Stop`'s operation is forwarded past the state handler.
+#[test]
+fn a_handler_for_two_abilities_with_an_abort_in_the_second_agrees() {
+    let source = r#"
+import Std (Empty, IO, List, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+
+ability Stop where
+  stop: () → {Stop} Empty
+
+def walk (xs: List Nat): {Counter, Stop} Nat := match xs with
+  | [] => 0
+  | [x, ..rest] =>
+    let seen := Counter.bump x
+    if seen > 10 then Empty.absurd Stop.stop() else walk rest
+
+def counting (program: () → {Counter, Stop} Nat): {Stop} Nat :=
+  let go: Nat → {Stop} Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k state (state + by)
+  go 0
+
+def stopping (program: () → {Stop} Nat): Nat :=
+  handle program() with
+    | return value => value
+    | Stop.stop u, k => 999
+
+def runBoth (xs: List Nat): Nat := stopping (() => counting (() => walk xs))
+
+def main(): {IO} () :=
+  IO.print "${runBoth [1, 2, 3]} ${runBoth [5, 6, 7]}"
+"#;
+    agrees(source, "6 999\n", None);
+}
+
+const ASK: &str = r#"
+import Std (IO, Nat)
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+def asks (n: Nat): {Ask} Nat := Ask.ask n + Ask.ask (n + 1)
+"#;
+
+/// A clause that resumes twice isn't in scope: the handler keeps today's
+/// path whole, and the continuation runs twice as before.
+#[test]
+fn a_clause_that_resumes_twice_keeps_todays_path() {
+    let source = format!(
+        "{ASK}\n{}",
+        r#"
+def runAsk (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => k n (state + 1) + k n (state + 2)
+  go 0
+
+def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
+"#
+    );
+    agrees(&source, "24\n", false);
+}
+
+/// A clause that resumes inside a lambda isn't in scope either: a closure
+/// capturing `k` is neither a jump nor a `let` or `match`.
+#[test]
+fn a_clause_that_resumes_inside_a_lambda_keeps_todays_path() {
+    let source = format!(
+        "{ASK}\n{}",
+        r#"
+def runAsk (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state =>
+        let later := () => k n (state + 1)
+        later()
+  go 0
+
+def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
+"#
+    );
+    agrees(&source, "5\n", false);
+}
