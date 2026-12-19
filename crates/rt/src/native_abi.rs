@@ -275,6 +275,18 @@ fn probe() -> Result<(), String> {
             &format!("whether {v:?} owns"),
         )?;
     }
+    let none: Option<Value> = None;
+    // SAFETY: reads the first byte of an `Option<Value>`, which is its tag
+    // or niche whether or not it holds a value.
+    #[allow(unsafe_code)]
+    let none_tag = unsafe { *(&raw const none).cast::<u8>() };
+    check(
+        none_tag == TAG_NONE && size_of::<Option<Value>>() == 24,
+        &format!(
+            "an empty global slot's tag ({none_tag}, in {} bytes)",
+            size_of::<Option<Value>>()
+        ),
+    )?;
     check(
         words(&Value::Nat(0x1234_5678_9abc))[1] == 0x1234_5678_9abc,
         "a `Nat`'s number",
@@ -539,9 +551,22 @@ pub struct Context {
     /// The run's ticks: compiled code takes one the limit allows itself,
     /// and calls [`sw_prim`] to refuse one.
     pub ticks: *mut Ticks,
+    /// The run's cache of global values ([`NativeRun::globals`]), one
+    /// `Option<Value>` slot (24 bytes) per global: compiled code reads a
+    /// slot that holds a value itself, and calls [`sw_global`] for one that
+    /// doesn't ([`TAG_NONE`]). The slots are only ever filled during a call,
+    /// never moved.
+    pub globals: *const Option<Value>,
 }
 
+/// The first byte of an empty `Option<Value>` slot: the niche the compiler
+/// gives `None` in `Value`'s tag byte. Not promised by Rust, so the layout
+/// probe ([`probe_layout`]) checks it, and native code is refused if it
+/// differs.
+pub const TAG_NONE: u8 = 255;
+
 impl Context {
+    pub const GLOBALS_AT: i32 = std::mem::offset_of!(Context, globals) as i32;
     pub const STEPS_AT: i32 = std::mem::offset_of!(Context, steps) as i32;
     pub const STEP_LIMIT_AT: i32 = std::mem::offset_of!(Context, step_limit) as i32;
     pub const FRAMES_AT: i32 = std::mem::offset_of!(Context, frames) as i32;
@@ -1089,6 +1114,7 @@ impl Crossing {
             cells: run.cells.lend(),
             reached: 0,
             ticks: &raw mut *run.ticks,
+            globals: run.globals.as_ptr(),
         }
     }
 
