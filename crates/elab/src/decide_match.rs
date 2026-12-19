@@ -25,12 +25,19 @@
 //! `Decidable` of that branch's leaf, which is the type of the decision
 //! found for it. Nothing here is trusted: a leaf decision the kernel doesn't
 //! accept at the branch's goal fails the owner's check.
+//!
+//! An attempt at the body that fails admits the body's `match`es early
+//! (`Elaborator::preadmit`), `D'` with `D`, and the next attempt meets the
+//! proposition as the call `owner.%matchM p` of a definition. Whether a
+//! test is decided mustn't depend on that (SW-6966), so the call is decided
+//! too ([`decide_admitted`]): by `D'`, if the failed attempt got as far as
+//! drafting it, and otherwise arm by arm from the helper's own case tree.
 
 use std::rc::Rc;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
-use stitchwort_core::value::{eval, force};
+use stitchwort_core::value::{Head, eval, force};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::Diagnostic;
 
@@ -45,10 +52,11 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 /// in [`Detail::undecided_arm`](stitchwort_syntax::diagnostic::Detail).
 pub(crate) fn decide_match(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Option<Term>> {
     let forced = force(&cx.g(), prop.clone())?;
-    let Value::Neutral(stitchwort_core::value::Head::Meta(m), _) = &forced else {
-        return Ok(None);
+    let m = match &forced {
+        Value::Neutral(Head::Meta(m), _) => *m,
+        Value::Neutral(Head::Def(id), _) => return decide_admitted(cx, *id, &forced, depth),
+        _ => return Ok(None),
     };
-    let m = *m;
     if cx.g().meta_solution(m).is_some() {
         return Ok(None);
     }
@@ -98,13 +106,14 @@ pub(crate) fn decide_match(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<O
         lets: draft.lets,
         order: draft.order,
         local: None,
-        in_body: false,
+        in_body: draft.in_body,
         update: None,
         motive_later: false,
         columns: None,
         unfolding: None,
         proof: false,
         in_scope: Vec::new(),
+        decision: true,
     });
     // `D'` has `D`'s context and spine, so its call passes what `D`'s does.
     let mut call = Term::Meta(meta);
@@ -112,6 +121,209 @@ pub(crate) fn decide_match(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<O
         call = Term::app_icit(call, arg, icit);
     }
     Ok(Some(call))
+}
+
+/// [`decide_match`] for `prop`, a call of definition `id`, when that is a
+/// `match` of the declaration's own body admitted early (`Preadmitted::matches`,
+/// after an attempt at the body failed): the same `match` an attempt
+/// without the failure meets as a draft, so that whether it is decided
+/// doesn't depend on a failure elsewhere in the body (SW-6966). `None` for
+/// any other definition.
+///
+/// The decision is drafted where the proposition is met: its case tree is
+/// the helper's own, read from its kernel body, with each parameter the
+/// variable the call passes for it, so a leaf is decided with everything in
+/// scope at the use (which includes all that was in scope at the `match`).
+/// An argument that isn't a variable of its own (a term, a variable a case
+/// split has replaced, one passed twice) is a variable the draft adds, which
+/// its call passes the argument for ([`Draft::extra`]).
+fn decide_admitted(
+    cx: &mut Ctx,
+    id: stitchwort_core::DefId,
+    prop: &Value,
+    depth: usize,
+) -> Result<Option<Term>> {
+    let captures: Vec<(stitchwort_core::Icit, stitchwort_core::Name)> = {
+        let preadmitted = cx.e.decl.preadmitted.borrow();
+        let Some(m) = preadmitted.matches.iter().find(|m| m.resolved.id == id) else {
+            return Ok(None);
+        };
+        m.resolved
+            .captures
+            .iter()
+            .map(|(_, icit, name)| (*icit, name.clone()))
+            .collect()
+    };
+    if let Some(call) = admitted_decision(cx, prop)? {
+        return Ok(Some(call));
+    }
+    let g = cx.g();
+    let Some(body) = stitchwort_core::value::body_seen(&g, id) else {
+        return Ok(None);
+    };
+    let params = captures.len();
+    let written = cx.quote_folded(prop)?;
+    let (Term::Def(_), args) = written.spine_icit() else {
+        return Ok(None);
+    };
+    if args.len() != params || body.count_lams() < params {
+        return Ok(None);
+    }
+    let tree = body.peel_lams(params);
+    if !matches!(tree, Term::Case(..) | Term::NumCase(..)) {
+        return Ok(None);
+    }
+    let args: Vec<Term> = args.into_iter().map(|(a, _)| a.clone()).collect();
+    let base = cx.level();
+    let mark = cx.mark();
+    // Each parameter's level in the draft's context, and what the call
+    // passes for the variables the draft adds.
+    let mut levels: Vec<usize> = Vec::with_capacity(params);
+    let mut extra: Vec<Term> = Vec::new();
+    let mut ty = crate::kernel::def_ty(&g, id)?;
+    let bound = (|| -> Result<bool> {
+        for (arg, (_, name)) in args.iter().zip(&captures) {
+            let Value::Pi(_, _, domain, codomain, _) = force(&g, ty.clone())? else {
+                return Ok(false);
+            };
+            let own = match arg.strip_loc() {
+                Term::Var(ix) => Some(base - 1 - ix).filter(|&level| {
+                    crate::lift::is_var(&cx.env[level], level) && !levels.contains(&level)
+                }),
+                _ => None,
+            };
+            let level = match own {
+                Some(level) => level,
+                None => {
+                    extra.push(arg.clone());
+                    cx.bind_hidden(name.clone(), (**domain.rc()).clone());
+                    cx.level() - 1
+                }
+            };
+            levels.push(level);
+            ty = codomain.apply(&g, cx.env[level].clone())?;
+        }
+        Ok(matches!(
+            force(&g, ty.clone())?,
+            Value::Sort(stitchwort_core::Sort::Prop)
+        ))
+    })();
+    let decided = bound.and_then(|is_prop| {
+        if !is_prop {
+            return Ok(None);
+        }
+        // The helper's body is closed over its parameters: variable `ix`
+        // under `depth` binders of the tree is parameter `params - 1 - ix`.
+        let level = cx.level();
+        let index = |ix: usize, depth: usize| match ix.checked_sub(depth) {
+            Some(outer) if outer < params => level - 1 - levels[params - 1 - outer] + depth,
+            _ => ix,
+        };
+        let tree =
+            tree.map_vars_with(&g, 0, &|ix, depth| Ok(Term::Var(index(ix, depth))), &index)?;
+        let Some(body) = decide_tree(cx, &tree, depth)? else {
+            return Ok(None);
+        };
+        let mut own_call = Term::Def(id);
+        for (&l, (icit, _)) in levels.iter().zip(&captures) {
+            own_call = Term::app_icit(own_call, Term::Var(level - 1 - l), *icit);
+        }
+        let decidable = builtin_data(cx, Builtin::Decidable)?;
+        let goal = Term::Data(decidable, vec![Rc::new(own_call)]);
+        let span = cx.span;
+        let meta = cx.metas().new_meta(span);
+        cx.metas().freeze_meta(meta);
+        cx.e.attempt.drafts.borrow_mut().push(Draft {
+            meta,
+            span,
+            env: cx.env.clone(),
+            types: cx.types.clone(),
+            names: cx.names.clone(),
+            base,
+            extra: std::mem::take(&mut extra),
+            body,
+            goal,
+            kinds: cx.kinds.clone(),
+            lets: cx.lets.clone(),
+            order: cx.order.clone(),
+            local: None,
+            in_body: cx.e.decl.owner.borrow().len() == 1,
+            update: None,
+            motive_later: false,
+            columns: None,
+            unfolding: None,
+            proof: false,
+            in_scope: Vec::new(),
+            decision: true,
+        });
+        let mut call = Term::Meta(meta);
+        for l in crate::lift::spine(&cx.env[..base], &cx.lets) {
+            call = Term::app(call, Term::Var(base - 1 - l));
+        }
+        Ok(Some(call))
+    });
+    cx.reset(mark);
+    decided
+}
+
+/// The decision of `prop` an earlier attempt at the body drafted and that
+/// was admitted early with the `match` it decides
+/// (`Preadmitted::decisions`), called: the first of them whose type is
+/// `Decidable prop` for some arguments. Those `prop` doesn't settle (what
+/// an arm's decision used beyond what the `match` does, a `DecEq a` of the
+/// surroundings) are the variables it captured, where they are still in
+/// scope under their names with their types.
+fn admitted_decision(cx: &mut Ctx, prop: &Value) -> Result<Option<Term>> {
+    type Capture = (usize, stitchwort_core::Icit, stitchwort_core::Name);
+    let decisions: Vec<(stitchwort_core::DefId, Vec<Capture>)> = {
+        let preadmitted = cx.e.decl.preadmitted.borrow();
+        preadmitted
+            .decisions
+            .iter()
+            .map(|m| (m.resolved.id, m.resolved.captures.clone()))
+            .collect()
+    };
+    let decidable = builtin_data(cx, Builtin::Decidable)?;
+    let wanted = Value::Data(decidable, vec![prop.clone()].into());
+    for (id, captures) in decisions {
+        let found = crate::undo::transaction(cx, |cx| {
+            let g = cx.g();
+            let mut ty = crate::kernel::def_ty(&g, id)?;
+            let mut call = Term::Def(id);
+            let mut passed = Vec::with_capacity(captures.len());
+            for (_, icit, _) in &captures {
+                let Value::Pi(_, _, domain, codomain, _) = force(&g, ty)? else {
+                    return Ok(None);
+                };
+                let meta = cx.fresh_meta_of(&domain);
+                let value = cx.eval(&meta)?;
+                call = Term::app_icit(call, meta, *icit);
+                ty = codomain.apply(&g, value.clone())?;
+                passed.push((value, (**domain.rc()).clone()));
+            }
+            if !cx.unify(&ty, &wanted)? {
+                return Ok(None);
+            }
+            for ((value, domain), (level, _, name)) in passed.into_iter().zip(&captures) {
+                if !matches!(force(&g, value.clone())?, Value::Neutral(Head::Meta(_), _)) {
+                    continue;
+                }
+                let level = *level;
+                let same = level < cx.level()
+                    && cx.names[level] == *name
+                    && crate::lift::is_var(&cx.env[level], level)
+                    && cx.conv_now(&cx.types[level], &domain)?;
+                if !same || !cx.unify(&value, &cx.env[level].clone())? {
+                    return Ok(None);
+                }
+            }
+            Ok(Some(call))
+        })?;
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
 }
 
 /// The parts of the draft of the `match` whose frozen metavariable is `m`,
@@ -153,13 +365,14 @@ fn plain_match_draft(cx: &Ctx, m: usize, arity: usize) -> Option<(Draft, Vec<usi
         lets: d.lets.clone(),
         order: d.order.clone(),
         local: None,
-        in_body: false,
+        in_body: d.in_body,
         update: None,
         motive_later: false,
         columns: None,
         unfolding: None,
         proof: false,
         in_scope: Vec::new(),
+        decision: false,
     };
     Some((draft, spine))
 }

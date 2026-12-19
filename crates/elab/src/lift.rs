@@ -115,6 +115,11 @@ pub(crate) struct Draft {
     /// For a lifted proof: the variables in scope it captures whether it
     /// uses them or not ([`proof_captures`]), by level.
     pub in_scope: Vec<usize>,
+    /// The decision of a `match` whose arms are propositions, drafted where
+    /// the `match` is used as a test (`decide_match.rs`). Admitted early
+    /// like a `match` of the body, it is kept apart
+    /// ([`Preadmitted::decisions`]): nothing written stands where it is.
+    pub decision: bool,
 }
 
 /// A lifted `match`'s helper's parameters that it matches, one for each
@@ -231,6 +236,11 @@ pub(crate) struct Preadmitted {
     /// ([`Draft::proof`]): kept for their numbers, as the next attempt
     /// doesn't elaborate them again.
     pub proofs: Vec<PreadmittedMatch>,
+    /// The decisions of `match`es used as tests admitted early
+    /// ([`Draft::decision`]), by where the test is: the next attempt, which
+    /// meets the proposition as a call of the `match`'s helper, calls them
+    /// (`decide_match.rs`).
+    pub decisions: Vec<PreadmittedMatch>,
     /// Where the local definitions admitted are, whole.
     pub local_spans: Vec<Span>,
     /// Whether the current attempt called a `match` admitted early before
@@ -260,7 +270,7 @@ pub(crate) struct PreadmittedMatch {
 
 impl Preadmitted {
     pub(crate) fn len(&self) -> usize {
-        self.locals.len() + self.matches.len()
+        self.locals.len() + self.matches.len() + self.decisions.len()
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -271,6 +281,7 @@ impl Preadmitted {
         self.locals.clear();
         self.matches.clear();
         self.proofs.clear();
+        self.decisions.clear();
         self.local_spans.clear();
         self.deferred.set(false);
         self.declining = false;
@@ -299,8 +310,20 @@ impl Preadmitted {
                 .collect()
         };
         let mut out = entries(&self.matches, false);
+        out.extend(entries(&self.decisions, false));
         out.extend(entries(&self.proofs, true));
         out
+    }
+
+    /// Whether the draft `d` of an attempt is one admitted early already: a
+    /// `match` or lifted proof at its span, or for a decision
+    /// ([`Draft::decision`]), a decision there.
+    pub(crate) fn holds(&self, d: &Draft) -> bool {
+        let at = |list: &[PreadmittedMatch]| list.iter().any(|m| m.span == d.span);
+        match d.decision {
+            true => at(&self.decisions),
+            false => at(&self.matches) || at(&self.proofs),
+        }
     }
 }
 
@@ -363,6 +386,7 @@ pub(crate) fn draft_with(
         unfolding: None,
         proof: false,
         in_scope: Vec::new(),
+        decision: false,
     });
     Ok(call)
 }
@@ -400,6 +424,7 @@ pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) ->
         unfolding: Some(unfolding),
         proof: false,
         in_scope: Vec::new(),
+        decision: false,
     });
     Ok(call)
 }
@@ -468,6 +493,7 @@ pub(crate) fn lift_proof(cx: &Ctx, proof: Term, goal: &Value) -> Result<Term> {
         unfolding: None,
         proof: true,
         in_scope,
+        decision: false,
     });
     Ok(call)
 }
@@ -669,7 +695,7 @@ pub(crate) fn spine(env: &[Value], lets: &[Option<Rc<LetDef>>]) -> Vec<usize> {
         .collect()
 }
 
-fn is_var(value: &Value, level: usize) -> bool {
+pub(crate) fn is_var(value: &Value, level: usize) -> bool {
     matches!(value, Value::Neutral(Head::Var(l, _, _), s) if *l == level && s.is_empty())
 }
 
