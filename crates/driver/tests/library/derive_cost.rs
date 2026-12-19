@@ -7,6 +7,8 @@
 //!
 //! Each type is checked on its own, with the prelude's steps taken away.
 
+use std::sync::atomic::Ordering;
+
 use stitchwort_core::Term;
 use stitchwort_driver::driver::{Session, par_map};
 
@@ -143,6 +145,54 @@ fn derived_nodes_grow_linearly_with_constructors() {
         ));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// How many times the match compiler asks which constructor a pattern
+/// matches, for a `match` with an arm for each of `count` constructors (the
+/// type's own derived matches left out).
+fn arm_lookups(count: &usize) -> usize {
+    let one = |i: usize| {
+        if i == 0 {
+            " (m: Nat)".to_string()
+        } else {
+            String::new()
+        }
+    };
+    let arms: Vec<String> = (0..*count)
+        .map(|i| format!("  | K{i}{} => {i}\n", if i == 0 { " _" } else { "" }))
+        .collect();
+    let mut session = Session::for_stack(STACK);
+    load(&mut session, &program(*count, &one));
+    let resolved = || stitchwort_elab::CTOR_PATTERNS_RESOLVED.load(Ordering::Relaxed);
+    let before = resolved();
+    load(
+        &mut session,
+        &format!(
+            "def which (x: Node): Nat := match x with\n{}",
+            arms.concat()
+        ),
+    );
+    resolved() - before
+}
+
+/// Guards the match compiler's split of a column: each arm's pattern is
+/// resolved to its constructor once for the split, and the arms sorted by
+/// branch. Resolving every arm again in every constructor's branch made a
+/// match of n arms n² lookups: 121,003 for 200 arms, against 1,603
+/// (SW-7331). One size at a time: the count is the process's.
+#[test]
+fn a_match_resolves_each_arm_once() {
+    let [half, full] = [100, 200].map(|n| par_map(STACK, &[n], arm_lookups)[0]);
+    println!("100 arms {half} lookups, 200 arms {full}");
+    assert!(
+        full * 10 <= half * 22,
+        "200 arms took {full} lookups, {:.1} times 100's {half}",
+        full as f64 / half as f64
+    );
+    assert!(
+        full <= 2_000,
+        "200 arms took {full} lookups, over 10 an arm"
+    );
 }
 
 /// `(DecEq.decide a0 b0).holds && ((DecEq.decide a1 b1).holds && …)` over

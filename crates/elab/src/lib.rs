@@ -668,6 +668,12 @@ impl stitchwort_core::Shown for Elaborator {
     }
 }
 
+/// How many times the match compiler has asked which constructor a pattern
+/// matches (`Elaborator::pattern_ctor`), in this process: for the test that
+/// a match of n arms asks about n times, not n².
+pub static CTOR_PATTERNS_RESOLVED: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
 /// A pattern that matches a constructor.
 struct CtorPattern<'a> {
     data: DataId,
@@ -6097,6 +6103,16 @@ impl Elaborator {
             self.int_coverage(rows, j, types[j].as_ref(), span)?;
         }
         let mut branches = Vec::new();
+        // Each row's pattern in column `j` is resolved once, as the first
+        // branch reaches the row (so a type with no constructors resolves
+        // none, and the errors come in the order of the rows). That sorts
+        // the rows by branch, so a match of n arms on n constructors looks
+        // at each arm once, not n times (SW-7331). `waiting[i]` is row
+        // `i`'s constructor pattern until its branch takes it; `members[c]`
+        // is the rows of branch `c` in order: the ones that wrote its
+        // constructor and the ones that match any.
+        let mut waiting: Vec<Option<CtorPattern<'a>>> = rows.iter().map(|_| None).collect();
+        let mut members: Vec<Vec<usize>> = vec![Vec::new(); data.ctors().len()];
         for (c, ctor) in data.ctors().iter().enumerate() {
             let k = ctor.fields.len();
             // In this branch, column `j` is replaced by the constructor's
@@ -6115,19 +6131,24 @@ impl Elaborator {
                 .collect();
             let mut names: Vec<Option<Name>> = vec![None; k];
             let mut branch_rows = Vec::new();
-            for row in rows {
+            let turn: Vec<usize> = if c == 0 {
+                (0..rows.len()).collect()
+            } else {
+                std::mem::take(&mut members[c])
+            };
+            for i in turn {
+                let row = &rows[i];
                 let pattern = &row.pats[j];
-                let mut aliases = row.aliases.clone();
-                let mut binders = row.binders.clone();
-                let mut texts = row.texts.clone();
-                let mut unsplit = row.unsplit.clone();
-                let fields: Vec<Pat> = match self.pattern_ctor(pattern, types[j].as_ref())? {
-                    Some(CtorPattern {
+                let found = if c == 0 {
+                    let found = self.pattern_ctor(pattern, types[j].as_ref())?;
+                    if let Some(CtorPattern {
                         data: d2,
                         ctor: c2,
-                        args,
                         span: pattern_span,
-                    }) => {
+                        ..
+                    }) = &found
+                    {
+                        let (d2, c2, pattern_span) = (*d2, *c2, *pattern_span);
                         // A tuple pattern is a `Pair` for the compiler, and
                         // `Both` or `Witness` where the column's other rows
                         // wrote those.
@@ -6161,9 +6182,30 @@ impl Elaborator {
                                 None => mismatch,
                             });
                         }
-                        if c2 != c {
+                        if c2 != 0 {
+                            members[c2].push(i);
+                            waiting[i] = found;
                             continue;
                         }
+                    } else {
+                        for later in &mut members[1..] {
+                            later.push(i);
+                        }
+                    }
+                    found
+                } else {
+                    waiting[i].take()
+                };
+                let mut aliases = row.aliases.clone();
+                let mut binders = row.binders.clone();
+                let mut texts = row.texts.clone();
+                let mut unsplit = row.unsplit.clone();
+                let fields: Vec<Pat> = match found {
+                    Some(CtorPattern {
+                        args,
+                        span: pattern_span,
+                        ..
+                    }) => {
                         let args = self.ctor_pattern_args(d, c, args, pattern_span)?;
                         for (f, arg) in args.iter().enumerate() {
                             if let Some(x) = pattern_var(arg) {
@@ -6681,6 +6723,7 @@ impl Elaborator {
         pattern: &Pat<'a>,
         ty: Option<&Value>,
     ) -> Result<Option<CtorPattern<'a>>> {
+        CTOR_PATTERNS_RESOLVED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let found = self.pattern_ctor_any(pattern, ty)?;
         if let Some(found) = &found {
             self.check_abstract(found.data, found.span, abstract_types::Use::Match)?;
