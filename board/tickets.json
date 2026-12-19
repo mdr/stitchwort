@@ -63185,7 +63185,7 @@
     {
       "id": 7134,
       "title": "[Sonnet] let n := 3 (literal with a metavariable type until defaulted) stops SW-7126's effects-memo reuse for the rest of a block; decide inertness after defaulting or treat numeric-literal metas as inert data, keeping answers identical (shadow memo)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63193,9 +63193,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 01:52, Sonnet, est. 30 min.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
