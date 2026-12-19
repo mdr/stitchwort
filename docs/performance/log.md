@@ -181,6 +181,57 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7321: zonking a derived `==`'s decision `let` no longer reads its unfolding; deriving on 400 constructors 10.20 s to 9.32 s CPU, steps 86.0 M to 73.9 M, same terms
+
+- **Problem.** Stage 1 of the SW-7300 profile
+  ([../reviews/SW-7300-deriving-profile.md](../reviews/SW-7300-deriving-profile.md)):
+  `zonk_let` reads each `let`'s value back in three forms (as written,
+  folded, unfolded) so that solutions in the body fold back to the
+  variable, the last two within `cheap_limits` (10,000 nodes). The profile
+  saw 0.85 s of read-back under `derive_data_eq` and a read-back peak of
+  10,001, but had not counted the attempts.
+- **Counts** (a temporary counter, removed; SW-7299's 400 × 3 probe, one
+  run): 10,881 `let`s zonked, 1.25 s in their read-backs in all. No attempt
+  failed as a whole. 400 unfolded reads ran out of size (`Size(10000)`),
+  all for `%d`, the `let` in `%sameIff` that holds one constructor's
+  decision of `C %a… = C %b…` (`derive.rs`, `both_ways`): 0.71 s, 1.8 ms
+  each, against about 50 µs for every other `let`. The `List Nat` variant
+  is the same: 400 failures, all `%d`. The profile's guess of the field
+  `let`s (`%b0 := T.%C%0%at %s %e`) was wrong: those read back in 50 µs.
+  In ordinary code the read succeeds and is thrown away: in
+  `examples/accept/derive-many-constructors.sw`, `derive-ord-data.sw`,
+  `derive-ord-params.sw`, `derived-std-instances.sw` and `let-arrow-list.sw`
+  (each with the std it loads: 237 `%d`s in all), every `%d` had two forms
+  read and one kept by `worth_folding`, and with the unfolded read skipped,
+  one read and one kept: the form as written. The unfolding (a `match` on
+  the fields' decisions) was never a form to fold; 2 of the 237 already
+  failed at the size limit.
+- **Change.** `zonk_let` reads a `let` named `derive::DECISION` (`%d`,
+  now a constant the generator and the zonk share) as written and folded
+  only (`value_forms_reading` with `unfolded: false`). Nothing else
+  changes: other `let`s, generated or written, are read as before.
+- **Measured** (`check --no-cache --timings=all`, `STITCHWORT_JOBS=2`,
+  user CPU, four interleaved pairs against `main`'s binary, load 3.5 to 6;
+  ranges over the four):
+
+  | probe | before | after | steps | read-back peak |
+  |---|---|---|---|---|
+  | 400 × 3, `List Node` | 10.20 to 10.23 s | 9.31 to 9.37 s | 86.02 M to 73.90 M | 10,001 to 526 |
+  | 400 × 3, `List Nat` | 8.99 to 9.03 s | 8.04 to 8.10 s | 74.15 M to 60.81 M | 10,001 to 191 |
+
+  Elaboration of `N400` 6.10 s to 5.23 s; kernel time unchanged. Predicted
+  about 9.4 s: met. The saving (0.87 s) is more than the 0.71 s the counter
+  timed, which left out freeing the 10,000-node partial terms.
+- **Same terms.** Node counts of all 1,020 declarations are identical on
+  both probes; `hash_stability::{prelude,examples,projects}` and
+  `pinned_hashes::` pass with no snapshot moved.
+- **Not done.** The skip is by the `let`'s name, not by a test of the
+  value: a general rule (say, no unfolded read where the value's type is a
+  data type whose constructors `type_fixed` never accepts) would also need
+  the stuck forms ruled out, and no other `let` showed a cost. `<`'s
+  `zonk_reporting` share (0.65 s in the profile) is not this path: `<` has
+  no `%d`, and none of its `let`s failed a read.
+
 ### SW-7117: closure environments are shared blocks of 32 values plus a tail; depth-400 `if` chain 25.1 s to 17.2 s CPU, deriving on 400 constructors 15.1 s to 10.4 s, same steps
 
 - **Problem.** A closure's environment was one flat `Rc<[Value]>`, copied
