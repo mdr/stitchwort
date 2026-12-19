@@ -66759,7 +66759,7 @@
     {
       "id": 7334,
       "title": "[Opus] zonk_let reads each let's normal forms eagerly (~0.55 s on the 400×3 probe after SW-7321) even when no solution could contain them; read the unfolded form lazily in refold, capped at the folded term's size, exact by construction, and drop SW-7321's name-based %d skip. Larger change to Around; overlaps SW-7333 (refold), do together",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66767,7 +66767,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 20:19, Fable paper (design with SW-7333; Matt: keep going until 21:00).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
