@@ -1,5 +1,5 @@
 {
-  "next": 7325,
+  "next": 7327,
   "tickets": [
     {
       "id": 47,
@@ -60222,7 +60222,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 18:37, Fable paper (reproduce + design note with SW-6964; Matt: Fable lanes until 21:00).\n\n19 Dec, Fable note docs/proposals/decide-prop-definitions.md: reproduced (RetryC refused, NoRetryC accepted; deterministic but non-local). One rule for both tickets: derive the decision at the use from the definition's case tree. Stage 1 (bug) → SW-7316 (orchestrator's call); scope D4123 (named Prop definitions as tests), D4124 (opaque only under unfolding), D4125 (recursive later) on the page. Model result: Fable, worked, ~7 min (est. 45).",
+      "body": "Started 19 Dec 18:37, Fable paper (reproduce + design note with SW-6964; Matt: Fable lanes until 21:00).\n\n19 Dec, Fable note docs/proposals/decide-prop-definitions.md: reproduced (RetryC refused, NoRetryC accepted; deterministic but non-local). One rule for both tickets: derive the decision at the use from the definition's case tree. Stage 1 (bug) → SW-7316 (orchestrator's call); scope D4123 (named Prop definitions as tests), D4124 (opaque only under unfolding), D4125 (recursive later) on the page. Model result: Fable, worked, ~7 min (est. 45).\n\n19 Dec: stage 1 done as SW-7316; residue SW-7325 for stage 3.",
       "created": "2026-12-14",
       "updated": "2026-12-19",
       "commits": [
@@ -66460,7 +66460,7 @@
     {
       "id": 7316,
       "title": "[Opus] SW-6966 stage 1 (bug fix): after an early-admission retry, decide the owner's own early-admitted match (Preadmitted::matches only) arm by arm, so an unrelated later line (e.g. xs.minBy choices) can't make a decidable match predicate stop working as a test; reproducers RetryC/NoRetryC in docs/proposals/decide-prop-definitions.md; every accept example twice, plain and with a retry forced after the use. Nothing accepted today refused",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66468,10 +66468,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 18:48, Fable build (Matt: Fable lanes until 21:00), est. 25 min.",
+      "body": "Started 19 Dec 18:48, Fable build (Matt: Fable lanes until 21:00), est. 25 min.\n\nMerged 19 Dec after Fable review (docs/reviews/SW-7316-review.md: merge; no narrowing over 50 probe defs, 18 more accepted; retry-independent on every probe). Fix wider than stage 1: also reuses the failed attempt's decision (preadmit admits decisions with their match). Check: 7 example sweeps + 40 tests incl. soundness, hashes. Follow-ups SW-7325 (literal-leaf hash differs by route), SW-7326 (hash CLI). Model result: Fable, worked, 29 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "baeb9adf2d",
+        "a7a8ede9eb"
+      ]
     },
     {
       "id": 7317,
@@ -66596,6 +66599,38 @@
         "impact:internal"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7325,
+      "title": "[Opus] Decision helpers from SW-7316's case-tree route (retry before the use) hash differently when a leaf has a number literal (n > 5: 90ae5ce7 plain vs 8aef6934; also bigOptionsBetween, sizeBetween in let-match-decided-after-retry snapshot): same proposition, different helper, so a program's hashes depend on whether a retry happened; likely the leaf read from the kernel body isn't in written form. Fold into decide-prop-definitions stage 3 (one route; SW-7316 review); also %match numbering gap (twoRetry: %match1,2,4) and the stale comment in examples/reject/let-match-bool-test-after-retry.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7326,
+      "title": "[Sonnet] CLI way to see a definition's hash and kernel term for a single file (stitchwort hash FILE, or document HASH_DUMP for single files): reviews of SW-7316 couldn't compare main's helper hashes without touching the main checkout (SW-7316 review friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "proof-automation",
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
