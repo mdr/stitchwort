@@ -198,6 +198,9 @@ impl<'e> Ctx<'e> {
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
         self.guard_written.retain(|(l, _)| *l < mark.level);
+        if mark.scope < self.scope.len() {
+            self.forget_scope_index();
+        }
         self.scope.0.truncate(mark.scope);
         self.locals.truncate(mark.locals);
         self.identity = if self.epoch == mark.epoch {
@@ -384,7 +387,14 @@ impl<'e> Ctx<'e> {
     ) {
         self.written.0 = written;
         self.scope.0 = scope;
+        self.forget_scope_index();
         self.change_wholesale();
+    }
+
+    /// Drops [`ScopeIndex`], after names are taken out of the scope or put
+    /// in anywhere but at its end.
+    fn forget_scope_index(&mut self) {
+        *self.scope_index.get_mut() = None;
     }
 
     pub(super) fn change_wholesale(&mut self) {
@@ -743,11 +753,13 @@ impl<'e> Ctx<'e> {
     /// of scope, for [`Ctx::restore_names`] to put back.
     pub(crate) fn suspend_names(&mut self, from: usize, to: usize) -> Vec<(String, usize)> {
         self.identity = fresh_identity();
+        self.forget_scope_index();
         self.scope.0.drain(from..to).collect()
     }
 
     /// Puts back names [`Ctx::suspend_names`] took out, at `at`.
     pub(crate) fn restore_names(&mut self, at: usize, names: Vec<(String, usize)>) {
+        self.forget_scope_index();
         self.scope.0.splice(at..at, names);
         self.identity = fresh_identity();
     }
@@ -785,9 +797,9 @@ impl<'e> Ctx<'e> {
                 .any(|l| l.name == name && l.scope > position)
     }
 
-    /// The last position of `name` in `scope`. A long scope is indexed once
-    /// per identity ([`ScopeIndex`]), so a name is found in constant time
-    /// however many `let`s came before it.
+    /// The last position of `name` in `scope`. A long scope is indexed
+    /// ([`ScopeIndex`]), kept as names are added, so a name is found in
+    /// constant time however many `let`s came before it.
     pub(super) fn scope_position(&self, name: &str) -> Option<usize> {
         let found = self.scope_position_unnoted(name);
         crate::performs_memo::read(self, name, found.is_some());
@@ -805,21 +817,19 @@ impl<'e> Ctx<'e> {
             return scan();
         }
         let mut index = self.scope_index.borrow_mut();
-        let index = match &mut *index {
-            Some(i) if i.identity == self.identity && i.len == self.scope.len() => i,
-            stale => {
-                let mut last = stitchwort_core::collections::HashMap::default();
-                last.reserve(self.scope.len());
-                for (position, (n, _)) in self.scope.iter().enumerate() {
-                    last.insert(name_hash(n), position);
-                }
-                stale.insert(ScopeIndex {
-                    identity: self.identity,
-                    len: self.scope.len(),
-                    last,
-                })
-            }
-        };
+        let index = index.get_or_insert_with(|| ScopeIndex {
+            len: 0,
+            last: stitchwort_core::collections::HashMap::default(),
+        });
+        // Names only get added to the end between two rewrites of the
+        // scope ([`Ctx::forget_scope_index`]), so the names added since the
+        // index was last used are all that it lacks.
+        let from = index.len;
+        index.last.reserve(self.scope.len() - from);
+        for (position, (n, _)) in self.scope.iter().enumerate().skip(from) {
+            index.last.insert(name_hash(n), position);
+        }
+        index.len = self.scope.len();
         let found = match index.last.get(&name_hash(name)) {
             None => None,
             Some(&position) if self.scope[position].0 == name => Some(position),
