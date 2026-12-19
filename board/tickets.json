@@ -1,5 +1,5 @@
 {
-  "next": 7318,
+  "next": 7321,
   "tickets": [
     {
       "id": 47,
@@ -61846,9 +61846,9 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Stale cache saved at /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/SW-7057-stale-cache/cache (from main's target/tmp/lsp/aoc, 16 Dec 04:16).",
+      "body": "Stale cache saved at /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/SW-7057-stale-cache/cache (from main's target/tmp/lsp/aoc, 16 Dec 04:16).\n\n19 Dec SW-7315: carry-over by design, no key hole; test fix SW-7319.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -66437,7 +66437,7 @@
     {
       "id": 7315,
       "title": "[Fable, paper] Check-cache soundness audit since SW-6412's review: changes to the cache's keys, records and reuse (smart cache stages, carried entries, miss cache SW-7127, cached equations, interface digests) and how today's features meet it (handler twins, derived J readers SW-7299, decisions by arm SW-6921, early admission retries): can a stale entry let a changed program pass without rechecking a proof? Reproducer or invariant per path; SW-7057's stale-hover case as a lead",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66445,10 +66445,12 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 18:46, Fable paper (Matt: Fable lanes until 21:00).",
+      "body": "Started 19 Dec 18:46, Fable paper (Matt: Fable lanes until 21:00).\n\n19 Dec, Fable audit docs/reviews/SW-7315-check-cache-audit.md: no false theorem (all reuse tied by content hash, 23 probes); one warm-pass/fresh-fail counterexample → SW-7318. SW-7057 is carry-over as designed → SW-7319; env switches → SW-7320. Carried-entry expiry in the editor: D4126. SW-6412's ten findings all fixed. Model result: Fable, worked, ~16 min (est. 50).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "8c9fb80d3f"
+      ]
     },
     {
       "id": 7316,
@@ -66475,6 +66477,54 @@
       "labels": [
         "kind:improvement",
         "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7318,
+      "title": "[Fable tonight / Sonnet] Check cache passes what --no-cache rejects (SW-7315 finding, high): auto's arithmetic switch omega_for_auto (module.rs:592, read at auto.rs:1027) is in no key or read list; deleting a namespace's own arithmetic theorem leaves a cached auto use passing (warm exit 0, --no-cache E-AUTO-STUCK). Fix: a new Ask noted in auto::from_facts, answered with the flag at write and lookup; bump SHADOW_FORMAT; tests from docs/reviews/SW-7315-probes p8 (def_records.rs) and p21 (proof_records.rs); plus a destructuring guard over Unit classifying each field keyed/asked/unread (fix 4). Opus or Fable review of the diff",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7319,
+      "title": "[Sonnet] lsp::aoc_navigation_matches_check_index (crates/cli/tests/server/lsp.rs): run with carry-over off or a cache folder per build, so SW-7057's stale hover (carry-over by design, SW-7315 audit) stops flaking; then close SW-7057",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7320,
+      "title": "[DeepSeek] STITCHWORT_NO_EQUATIONS and STITCHWORT_DECIDE_BOTH are read directly, not through Options, so they're in no cache key: route them through Options and add them to modes() (SW-7315 fix 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
       ],
       "epic": "elaborator-kernel",
       "body": "",
