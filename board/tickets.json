@@ -1,5 +1,5 @@
 {
-  "next": 7307,
+  "next": 7308,
   "tickets": [
     {
       "id": 47,
@@ -61360,7 +61360,7 @@
     {
       "id": 7030,
       "title": "[Opus] Proposal: let rewrite reach inside a lifted Bool if's arms (SW-7025, AoC day 6). Option A: compile a Bool if whose arms need the equation with arms as lambdas, as a Prop-decided if already is (cleanest; moves hashes). Option B: a rewrite step splitting a stuck helper call by a generic std lemma (moves terms of rewrites that succeed today). Write docs/proposals/ note, then a D question for Matt. Lane leaned A. Not before Matt has bandwidth for decisions.",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [
@@ -61368,9 +61368,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.",
       "created": "2026-12-15",
-      "updated": "2026-12-15",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -66287,6 +66287,22 @@
       ],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7307,
+      "title": "[Fable] Kernel evaluator speed-ups, interaction audit (10-19 Dec): SW-6505 one-call evaluation, SW-7230 row eliminators at the pure row, SW-7236 env freed before the last argument, SW-7254 calls holding no environment, SW-7101/7115 kept free-variable records, SW-7116 Env newtype, SW-7233 DataArgs compared by address, SW-7229 def_call cap; each had its own review, this checks them together on today's main for conversion/evaluation disagreements a single review couldn't see",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D4119 / Matt 19 Dec 'keep going with Fable work': Fable paper lane started 17:53, est. 50 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
