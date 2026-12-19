@@ -65946,7 +65946,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.\n\n04:45 Machine makes 1 copy because the lifted match helper gets the array twice (a, Some a): first change copies, second finds one reference (refcount; same with a body too big to inline). consume.rs second_of_pair charges the earlier param only, when exactly two args hold the variable. bothPushed row removed; threeHeld (charged 3, machine 2) is a new known gap. copy_model, examples, hash_stability::examples, lints:: pass. Commit a3eb9dfd1b.",
+      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.\n\n04:45 Machine makes 1 copy because the lifted match helper gets the array twice (a, Some a): first change copies, second finds one reference (refcount; same with a body too big to inline). consume.rs second_of_pair charges the earlier param only, when exactly two args hold the variable. bothPushed row removed; threeHeld (charged 3, machine 2) is a new known gap. copy_model, examples, hash_stability::examples, lints:: pass. Commit a3eb9dfd1b.\n\n05:00 Review F1/F2 done: second_of_pair requires !summary.drops(j, k); armPair/armPairRec probes added; doc comments widened. Tests pass.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
