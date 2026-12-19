@@ -2831,6 +2831,63 @@ fn check_app_forces_a_glued_expected_type_and_domain() {
     assert_eq!(infer_code(&p.g, &bad_ann), "E-TYPE-MISMATCH");
 }
 
+/// The exact-likeness walk conversion tries on two stuck calls of one
+/// definition costs a budget step per layer, alike or not (SW-6802).
+/// `ignoresFirst 1 big` against `ignoresFirst 2 big'`, with `big` and
+/// `big'` alike but built apart, are equal by their case trees and not
+/// alike: the walk takes the last argument first, so it goes through all
+/// of `big` before it meets `1` against `2`. The pair is met `MEETINGS`
+/// times inside one tree comparison, `WRAPS` levels of stuck calls down,
+/// a depth the walk is tried at: after the first meeting the tree memo
+/// answers it in a few steps, but it is walked every time. Uncharged,
+/// that was 600,000 layers walked for 12,520 steps, work the budget
+/// didn't bound.
+#[test]
+fn a_neutral_pair_that_is_not_alike_is_walked_at_a_step_a_layer() {
+    const LAYERS: usize = 2_000;
+    const MEETINGS: usize = 300;
+    const WRAPS: usize = 32;
+    let mut p = Prelude::new();
+    let (nat, nat_ty, zero) = (p.nat, p.nat_ty(), p.num(0));
+    // ignoresFirst a n = case n of Zero -> Zero; Succ m -> m
+    let ignores_first = define(
+        &mut p.g,
+        "ignoresFirst",
+        arrow(nat_ty.clone(), arrow(nat_ty.clone(), nat_ty)),
+        lam(
+            "a",
+            lam("n", case(0, nat, vec![(vec![], zero), (vec!["m"], v(0))])),
+        ),
+    )
+    .expect("ignoresFirst");
+    // Three variables: `h` (level 0), `x` (level 1) and `c` (level 2).
+    let env: Vec<Value> = (0..3).map(Value::var).collect();
+    // `h (h (… x))`: stuck, so a call matching on it is stuck too.
+    let big = (0..LAYERS).fold(v(1), |inner, _| app(v(2), [inner]));
+    // `c call call … call`, every `call` the one value `ignoresFirst first
+    // big`, inside `ignoresFirst 0 (ignoresFirst 0 (…))`: each of those is
+    // stuck on the next, and compared by its arguments a level further in.
+    let side = |first: usize| {
+        let call = app(Term::Def(ignores_first), [p.num(first), big.clone()]);
+        let met = app(v(1), vec![v(0); MEETINGS]);
+        let wrapped = (0..WRAPS).fold(met, |inner, _| {
+            app(Term::Def(ignores_first), [p.num(0), inner])
+        });
+        eval(&p.g.ev(), &env, &app(lam("call", wrapped), [call])).unwrap()
+    };
+    let (one, two) = (side(1), side(2));
+    let before = p.g.machine.budget.total_work();
+    assert!(
+        conv(&p.g.ev(), 3, &one, &two).unwrap(),
+        "equal by the trees"
+    );
+    let steps = p.g.machine.budget.total_work() - before;
+    assert!(
+        steps >= (MEETINGS * LAYERS) as u64,
+        "{steps} steps for {MEETINGS} walks of {LAYERS} layers"
+    );
+}
+
 /// Reading back a variable from outside the context, `level - 1 - l` with
 /// `l ≥ level`, would wrap to an index no context has: a caller quoting in
 /// the wrong context. It is an internal error in every build, not only
