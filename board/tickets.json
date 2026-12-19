@@ -65908,7 +65908,7 @@
     {
       "id": 7287,
       "title": "[Sonnet] Audit: compare the cost model's in-place verdicts with the machine's copy counts (SW-7284 review finding 2): run each examples/accept/array-copy-* and time-* program with opaque inputs (built by a function the optimiser can't see through; no Unit-argument makers) under run --machine --profile, and check copies match the charges consume.rs made (reference.rs:276-282 says this belongs to the machine's copy count, but nothing runs it). A test or task, run by the verifier for consume.rs/opt.rs changes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65916,7 +65916,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:19, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 03:19, Sonnet, est. 40 min.\n\nAdded copy_model::copy_model_charges_match_machine_copies (cli running, ~9 s): 14 probes, charged copies (time/size) vs run --machine --profile copies; KNOWN_GAPS condFlat (SW-7286, under-charge) and bothPushed (over-charge).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
