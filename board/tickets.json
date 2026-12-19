@@ -65938,7 +65938,7 @@
     {
       "id": 7288,
       "title": "[Sonnet] Cost model over-charges a repeated match on the same option (SW-7287 finding, sound but loose): match o with Some a => match o with Some b => (a.push 1).size + (b.push 2).size is charged 2 copies, the machine makes 1 (bothPushed in crates/cli/tests/running/copy_model KNOWN_GAPS). Tighten consume.rs so the charge matches; remove the KNOWN_GAPS row",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65946,7 +65946,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 04:20, Sonnet, est. 35 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
