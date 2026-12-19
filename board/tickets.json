@@ -1,5 +1,5 @@
 {
-  "next": 7273,
+  "next": 7275,
   "tickets": [
     {
       "id": 47,
@@ -65526,10 +65526,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 00:05, Opus, est. 45 min.",
+      "body": "Started 19 Dec 00:05, Opus, est. 45 min.\n\nMerged 19 Dec. Inline allowed tick in native code (n1.rs Gen::tick, Context::ticks, Ticks::max plain u64): Collatz 10.31 → 7.94 G (−23%; pred toward 7 G), expressions-partial 9.13 → 8.90 G; both at 1.14x their fuel versions (were 1.48x/1.17x); parsers 0. Tick counts and out-of-ticks point unchanged (partial_direct::, tick_counts::). New test fails with inline path off. sums/trmc on twins not done (changes runaway behaviour) → SW-7274, orchestrator's call not now; twin clean-up → SW-7273. Model result: Opus, worked, ~14 min (est. 45).",
       "created": "2026-12-18",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "cdd0e142db"
+      ]
     },
     {
       "id": 7266,
@@ -65645,6 +65647,38 @@
       "body": "",
       "created": "2026-12-18",
       "updated": "2026-12-18",
+      "commits": []
+    },
+    {
+      "id": 7273,
+      "title": "[Sonnet] Simplify {Partial} twins after translation (SW-7265 finding): twins keep let v2 = v1 and lets nested in a let's value, so native code carries big frames (Collatz twin 528-byte frame, many owning-tag drop checks per level); run the optimiser's clean-up (or a small copy-propagation/flatten pass) on twins after direct.rs builds them; measure Collatz (7.94 G now, fuel version 6.98 G) and expressions-partial; also find the hot refcount decrement (~20% of Collatz samples) with pc_map",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7274,
+      "title": "[Opus] sums/trmc on {Partial} twins (SW-7265, orchestrator: not now): would make Collatz's twin a loop (~7.94 → ~7 G est.) but changes how a runaway non-tail partial recursion ends (depth-limit error naming the function, D4112 → runs forever) and lets deep finishing recursions succeed; a result change outside D3447. Revisit with D4112 if partial programs need it; would be a D question",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
       "commits": []
     }
   ]
