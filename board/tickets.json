@@ -1,5 +1,5 @@
 {
-  "next": 7343,
+  "next": 7345,
   "tickets": [
     {
       "id": 47,
@@ -66895,7 +66895,7 @@
     {
       "id": 7342,
       "title": "[Fable, paper] The elaborator's syntactic readers of closure bodies (cases.rs apply_guarded, literal_facts.rs, walk/mod.rs done_rest, matching/untouched.rs; also check/apply.rs, cost.rs, lint.rs) behave differently for the same hypothesis inside and outside a case branch (a re-read body is normalised): survey and propose making them semantic; changes what automation finds, so Matt's (SW-7338 finding)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -66903,7 +66903,41 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:30, Fable paper (Matt: keep going until 21:00).",
+      "body": "Started 19 Dec 20:30, Fable paper (Matt: keep going until 21:00).\n\n19 Dec, Fable proposal docs/proposals/semantic-body-readers.md: inconsistency probed (cases refuses h before a match, passes under an unrelated match); 8 readers; one helper judging by meaning, finds same or more everywhere (no narrowing). Stages 1-3 wait on D4129; D4130 (wider cases) rec not now. Findings SW-7343, SW-7344. Model result: Fable, worked, ~4 min (est. 25).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "8dbab9e680"
+      ]
+    },
+    {
+      "id": 7343,
+      "title": "[Opus] auto for n ≠ 3 fails in the False arm of a nested match c inside a catch-all arm (True arm passes; arm order doesn't matter): E-TYPE-MISMATCH 'Trivial builds a Unit, but the expected type is (match …) n'. Reproducer in docs/proposals/semantic-body-readers.md §5 (SW-7342 F1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7344,
+      "title": "[Sonnet] matching/untouched.rs collects only Term::Var from a closure body, but Term::mentions also counts Case/NumCase scrutinee indices: a body matching on a captured variable and mentioning it nowhere else is judged not to reach it (errs the unsafe way: a match may fail to generalise; not soundness). Fix + test (SW-7342 F2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
