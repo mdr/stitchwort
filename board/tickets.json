@@ -65666,7 +65666,7 @@
     {
       "id": 7272,
       "title": "[Opus] parseCave's lowered code grows 10x with SW-7257's reassociation (555 → 5,449 IR lines, SW-7266/7268 finding); also reassociation moves a handler's translate out of tail position, keeping main's frame alive during the parse. Measure code size across aoc/ mains before/after and cap reassociation by copied size if it matters (start-up, compile time, native large-body cliff SW-7270)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -65674,7 +65674,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "SW-7298 (19 Dec) found handler-removal twins triple the code image (2021-11: 99 twins, +12.0k IR nodes; 85 from direct-entry tables); image peak counts in run-machine-aoc-* rows. After SW-7298's waste cuts, 2021-11 still holds 879 kB code vs 308 kB handlers off. Options (unmeasured): compile bodies on first run; ask tables for twins only of lambdas that reach a lookup under the handler; smaller size budget for table-only twins; smaller bytecode instruction (24 bytes now). Also: a separate image-size count in the bench.\n\nStarted 19 Dec 06:08, Opus, est. 60 min.",
+      "body": "SW-7298 (19 Dec) found handler-removal twins triple the code image (2021-11: 99 twins, +12.0k IR nodes; 85 from direct-entry tables); image peak counts in run-machine-aoc-* rows. After SW-7298's waste cuts, 2021-11 still holds 879 kB code vs 308 kB handlers off. Options (unmeasured): compile bodies on first run; ask tables for twins only of lambdas that reach a lookup under the handler; smaller size budget for table-only twins; smaller bytecode instruction (24 bytes now). Also: a separate image-size count in the bench.\n\nStarted 19 Dec 06:08, Opus, est. 60 min.\n\n19 Dec, lane (Opus): profile on 2021-11: table-only twins 62 of 9.5k nodes (87% of twins' code), 61 never entered (run-time probe); 2020-19 146 of 155. Peak was compile transient in borrow::rewrite (state per instruction). Change: tables list only lambdas whose closures are values (not continuations / apply heads / fold clauses); borrow::rewrite keeps sparse states; codes vec sized up front. 2021-11 twins 10.9k -> 2.2k nodes, peak 1.0 MB -> 637 kB (off 378 kB); 2020-19 3.8 -> 3.3 MB. Native expressions -1.5%, scan -3.8%. Test handler_direct::a_table_lists_no_twin_of_a_continuation (fails before: 12 listed). Not done: SW-7257 reassociation growth; 2020-19's 18 never-entered parser-value twins need flow analysis. Commit 074f63f40f.",
       "created": "2026-12-18",
       "updated": "2026-12-19",
       "commits": []
