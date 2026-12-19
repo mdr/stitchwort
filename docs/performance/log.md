@@ -68,19 +68,32 @@ don't hit this; hand-run comparisons of two binaries do.
 benchmark programs and what each is given (an `input` file, or a scaled
 copy of a source file); `bench/compare/README.md` has the runners.
 
-**Profiling native code on macOS** (SW-7265's recipe):
+**Profiling native code on macOS** (SW-7276; replaces SW-7265's manual
+matching of `STITCHWORT_NATIVE_DUMP`'s `@@` addresses, which are not the
+ones `sample` shows):
 
-1. Build the executable (`stitchwort build --native FILE -o OUT`, with
-   `--pc-map` to also get `OUT.pcmap.json`, which maps each body's machine
-   code to bytecode instructions and the part of the work) with
-   `STITCHWORT_NATIVE_DUMP=1` set and stderr sent to a file: compiling
-   prints each global function's address and its machine code.
-2. Run it on a large input and `sample PID 10 -file OUT.txt` from a second
-   shell (`pgrep -f` on your own run's executable only; never signal by
-   name). Match the sampled addresses to the dump's function addresses and
-   to the pc map's offsets.
-3. Entries from `sw_prim` and `Value` drops show calls the compiled code
-   still makes into the runtime: candidates for inlining.
+1. Start the run with `STITCHWORT_NATIVE_PC_MAP=MAP` set, on an input big
+   enough to run for 10 s or more: `STITCHWORT_NATIVE_PC_MAP=/tmp/me/map.txt
+   stitchwort run --native FILE`. As the code loads it writes, for each
+   body, its address in that process and size, its bytecode instructions,
+   and which instruction and part (`work`, `check`, `inc`, `dec`, `call`,
+   `return`, ...) each stretch of its machine code is
+   (`crates/native/src/pc_map_file.rs`). It skips the code cache, so the
+   run compiles (a few seconds on a big program); unset, nothing changes.
+   The addresses belong to that one run.
+2. From a second shell, `sample PID 10 -file REPORT` on the process (take
+   the PID of your own run when you start it from a script; never signal
+   or look up by name).
+3. `task perf:native-annotate -- REPORT MAP` prints self samples by body,
+   then by instruction and part for the top five bodies, and by function
+   outside the bodies (runtime calls such as `sw_prim` and `Value`
+   drops: candidates for inlining). Threads blocked in waits are left
+   out of the shares.
+
+For a built executable (`build --native`) the code sits at another address
+every run; `--pc-map` writes `OUT.pcmap.json` with offsets from each body's
+symbol, for tools that read the symbol and offset (`dev/perf_parts.py`,
+Linux `perf`).
 
 **Finding leftover effect-runtime fallbacks**: `stitchwort run --machine
 --profile NAMESPACE.main` lists call counts per function; a function that
