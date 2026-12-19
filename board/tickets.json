@@ -56140,16 +56140,16 @@
     {
       "id": 6736,
       "title": "[Fable, paper] Soundness review of operations in place stages C and D (effect runtime, unwind, drop order) before the flag is removed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Matt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.",
       "created": "2026-12-12",
-      "updated": "2026-12-12",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
@@ -62906,7 +62906,7 @@
     {
       "id": 7117,
       "title": "[Opus] Persistent environment stage 2: chunked representation (32-value shared blocks + tail) behind Env, built WITHOUT unsafe code (safe node: Node<T: ?Sized>{spine, tail: T}, Rc<Node<[Value; N]>> coerced to Rc<Node<[Value]>>, one allocation, 16-byte pointer, Value stays 56 B; SW-7117 Fable review §4). Fix persistent-environment.md §2(b)/§6 (its Rc::from_raw sketch is UB). Model test at every boundary length, shadow run over the soundness set, Fable review before merge. Est. depth 400 29.7 → ~21 s (stage 2 alone; ~19 s with stage 3), deriving 400×3 14.9 → ~11-12.5 s",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -62914,7 +62914,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].\n\nD4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.\n\n19 Dec, Fable review (docs/reviews/SW-7117-env-unsafe-review.md): don't allow unsafe: the note's Rc::from_raw construction is UB as written (a valid unsafe one is ~100 lines and could make the kernel read the wrong variable silently); a safe node gives the same layout (probe compiled under forbid(unsafe_code), Env 16 B). No trust question remains, so stage 2 is an optimisation with unchanged results: orchestrator's call (D3447), not Matt's; schedule when work resumes, with the review's §4 brief additions. Model result: Fable, worked, ~7 min (est. 45).",
+      "body": "From SW-7116's review: stage 2 must decide eval_ends (value.rs ~2448: as_slice, copies the env three times per J; eval_shared would share and could change step counts: say which); Env::iter should return impl DoubleEndedIterator + ExactSizeIterator; level/prefix/is_empty untested until now; comment at value.rs ~9192 says env[len - ix].\n\nD4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.\n\n19 Dec, Fable review (docs/reviews/SW-7117-env-unsafe-review.md): don't allow unsafe: the note's Rc::from_raw construction is UB as written (a valid unsafe one is ~100 lines and could make the kernel read the wrong variable silently); a safe node gives the same layout (probe compiled under forbid(unsafe_code), Env 16 B). No trust question remains, so stage 2 is an optimisation with unchanged results: orchestrator's call (D3447), not Matt's; schedule when work resumes, with the review's §4 brief additions. Model result: Fable, worked, ~7 min (est. 45).\n\nMatt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.",
       "created": "2026-12-16",
       "updated": "2026-12-19",
       "commits": [
@@ -63119,7 +63119,7 @@
     {
       "id": 7129,
       "title": "[Opus] Kernel hardening: infer_closed (bare check/eval/run terms) accepts a case anywhere; quoting one with an unknown scrutinee panics at value.rs ~4526 ('a case outside a definition's case tree got stuck'), reachable only via an elaborator bug. Refuse case in bare terms; move SW-7122's bare-term Case tests onto infer with a context; prove no elaborated expression relies on it (example suites in the verifier). See docs/reviews/SW-7128-case-under-let.md",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63127,9 +63127,9 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Matt 19 Dec 18:0x: 'start new Fable lanes until 9pm': Fable lane started 18:07.",
       "created": "2026-12-16",
-      "updated": "2026-12-16",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
