@@ -160,6 +160,9 @@ fn the_kernel_never_panics_on_random_terms() {
         let outcome = catch_unwind(AssertUnwindSafe(|| {
             let mut p = Prelude::new();
             let _ = infer_closed(&p.g.ev(), &body, span());
+            // `infer_closed` refuses any case before inferring (SW-7129), so
+            // bodies holding one also go through `infer` with a context.
+            let _ = check::infer(&mut check::Ctx::new(&p.g.ev(), span()), &body);
             let id = check::declare_def(
                 &mut p.g,
                 &"f".into(),
