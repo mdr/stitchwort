@@ -145,6 +145,49 @@ fn derived_nodes_grow_linearly_with_constructors() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// The term nodes of the induction principle `program`'s type gets and of
+/// its helpers (every definition with `induct` in its name), types and
+/// bodies.
+fn induct_nodes(program: &str) -> usize {
+    let mut session = Session::for_stack(STACK);
+    load(&mut session, "");
+    let defs = session.elab.kernel.env.defs().len();
+    load(&mut session, program);
+    let size = |t: &Term| {
+        t.subterms()
+            .filter(|(t, _)| !matches!(t, Term::Loc(..)))
+            .count()
+    };
+    session.elab.kernel.env.defs()[defs..]
+        .iter()
+        .filter(|def| def.name().to_string().contains("induct"))
+        .map(|def| size(def.ty()) + def.body().map_or(0, |b| size(b)))
+        .sum()
+}
+
+/// Guards the size of a nested type's induction principle. `T.induct` and
+/// the helper for each container called one another with every case as an
+/// argument, about n² nodes for n constructors (32 K nodes in all at 100
+/// and 11 K at 50, each with a `List Node` field, 2.9 times), and far more
+/// work for the kernel, which compared each argument's type with its
+/// parameter's. The recursive helpers take the cases as one `step`
+/// function now (SW-7322): 13.6 K and 6.9 K.
+#[test]
+fn derived_induct_grows_linearly_with_constructors() {
+    let three = |_: usize| " (a: Nat) (b: Text) (c: List Node)".to_string();
+    let counts = par_map(STACK, &[50, 100], |n| induct_nodes(&program(*n, &three)));
+    let [half, full] = counts[..] else {
+        unreachable!()
+    };
+    println!("50 constructors {half} induct nodes, 100 constructors {full}");
+    assert!(half > 0, "no induction principle was made");
+    assert!(
+        full * 10 <= half * 21,
+        "100 constructors made {full} nodes of induction principle, {:.2} times 50's {half}",
+        full as f64 / half as f64
+    );
+}
+
 /// `(DecEq.decide a0 b0).holds && ((DecEq.decide a1 b1).holds && …)` over
 /// `terms` pairs of `Nat`s: the shape of a derived `==`'s test.
 fn decide_chain(terms: usize) -> String {
