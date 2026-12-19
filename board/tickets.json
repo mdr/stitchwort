@@ -1,5 +1,5 @@
 {
-  "next": 7293,
+  "next": 7294,
   "tickets": [
     {
       "id": 47,
@@ -65894,7 +65894,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 04:17, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 04:17, Sonnet, est. 40 min.\n\nFound 19 Dec: %C%k%at accessors are n² (see SW-7293); no contained fix reaches the prediction; log entry only. Model result: Sonnet, worked (diagnosis), ~10 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66007,6 +66007,22 @@
       "where": "",
       "labels": [
         "kind:docs",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7293,
+      "title": "[Opus paper] Derived field accessors are n² in constructors (SW-7285): each T.%C%k%at is a Case with one arm per constructor, non-matching arms refuted (absurd … Nat.equalFalse …, ~14 nodes), 3n such declarations → n² nodes (397 K of 528 K at 100 constructors, 1.59 M of 1.93 M at 200); 400 constructors check in 18.5 s. Design a linear form: one shared case tree per type that every at/view/etaAt reads, refutation once (docs/proposals/derived-equality.md §5.6 and derive_rebuild's doc call it linear); plus a node-count guard in derive_cost. Constant-factor options (shared refutation helper; tuple-valued at per constructor) ~1.3x, estimated",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
         "impact:low"
       ],
       "epic": "performance",
