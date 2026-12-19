@@ -166,6 +166,36 @@ fn substitution_keeps_glued_calls_that_dont_change() {
     g.machine.glue.set(false);
 }
 
+/// Function types are read back and evaluated again whole. The closures
+/// that makes hold one environment between them, not a copy of the context
+/// each: a `case` of n branches under n function-typed hypotheses re-reads
+/// n² of them.
+#[test]
+fn reread_function_types_share_one_environment() {
+    let p = Prelude::new();
+    let g = &p.g;
+    let identity: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    // `X` under the one binder.
+    let x = v(LEVEL - X);
+    let terms = [
+        pi("n", p.nat_ty(), eq(Some(p.nat_ty()), v(0), x.clone())),
+        pi("m", p.nat_ty(), eq(Some(p.nat_ty()), p.succ(v(0)), x)),
+    ];
+    let values: Vec<Value> = terms
+        .iter()
+        .map(|t| eval(&g.ev(), &identity, t).unwrap())
+        .collect();
+    let value = eval(&g.ev(), &identity, &p.succ(at(3))).unwrap();
+    let substituted = substitute(&g.ev(), LEVEL, X, &value, &values).unwrap();
+    let reread = reread(&g.ev(), LEVEL, &values).unwrap();
+    for (what, got) in [("substituted", substituted), ("reread", reread)] {
+        let [Value::Pi(_, _, _, first, _), Value::Pi(_, _, _, second, _)] = &got[..] else {
+            panic!("{what}: two function types, not {got:?}");
+        };
+        assert!(first.env.ptr_eq(&second.env), "{what}");
+    }
+}
+
 #[test]
 fn shared_spines_are_substituted_into_once() {
     let p = Prelude::new();

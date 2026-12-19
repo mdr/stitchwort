@@ -2626,6 +2626,10 @@ struct Rebuilt<T> {
 pub(crate) struct Rebuild<'g, 'r, K> {
     g: &'g Ev<'g>,
     rho: &'r [Value],
+    /// `rho` as the environment the read-backs are evaluated in, built at
+    /// the first one: every closure they make shares it, where a copy for
+    /// each is a context's worth of values per closure.
+    shared: Option<Env>,
     readback: Readback,
     /// For substitution: which values may be kept as they are.
     unchanged: Option<Unchanged<'g, K>>,
@@ -2650,6 +2654,7 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
         Rebuild {
             g,
             rho,
+            shared: None,
             readback,
             unchanged,
             fields: Default::default(),
@@ -2943,8 +2948,12 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
             Readback::Folded => quote_folded(self.g, level, v)?,
             Readback::Unfolded => quote(self.g, level, v)?,
         };
+        let env = self
+            .shared
+            .get_or_insert_with(|| Env::from(self.rho))
+            .clone();
         Ok(Rebuilt {
-            new: eval(self.g, self.rho, &term)?,
+            new: eval_shared(self.g, env, &term)?,
             changed: true,
             clean,
         })
