@@ -112,6 +112,38 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
+### SW-7296: the shadow lint finds the enclosing binding of a name through a name index; 8,000 `let`s from 196 ms to 87 ms to elaborate, steps unchanged
+
+- **Problem.** `lint_shadow`'s `Scopes::find` walked every enclosing binding
+  for each new binding (83 of about 400 elaborating samples at l8000 after
+  SW-7278): n²/2 name comparisons for a block of n lets.
+- **Change.** `Scopes` keeps, per name, the indices of its bindings. Scopes
+  here form a tree (a scope is a node, not a stack top), so a candidate must
+  be an ancestor of the scope asked about: each binding has a depth and a
+  skew-binary jump pointer, which finds the ancestor at a given depth in
+  O(log n). `find` takes the newest candidate that is an ancestor, which is
+  the nearest. A name with no earlier binding (the common case) costs one
+  hash lookup. Hints are unchanged; a unit test
+  (`lint_shadow::tests::index_agrees_with_walk`) compares it with the old walk
+  on random trees.
+- **Prediction.** The walk was about 20% of elaboration at l8000; removing
+  most of it: 15 to 20% faster (the stop rule was under 10%).
+- **Result** (release, `check --no-cache --timings=all`, `STITCHWORT_JOBS=2`,
+  `L<n>.f`'s elaboration ms, one run each, machine busy, so about 10% noise;
+  steps, nodes and kernel time unchanged):
+
+| probe | before | after | steps |
+|---|---|---|---|
+| l2000 | 23.9 | 15.3 | 68,129 |
+| l4000 | 62.0 | 34.7 | 132,129 |
+| l8000 | 195.5 | 87.2 | 260,129 |
+
+  Faster than predicted (55% at l8000): the walk touched a cold 8,000-entry
+  chain per binding, costing more than its share of samples suggested.
+- **Probes** (generated into scratch at run time; `N` is 2000, 4000 or 8000):
+  `mkdir -p lN && printf 'sources: [.]\n' > lN/stitchwort.yaml && { printf 'namespace LN\n\ndef f (a: Text): Text :=\n  let x0 := a\n'; for ((i=1;i<=N;i++)); do printf '  let x%d := x%d ++ "a"\n' $i $((i-1)); done; printf '  x%d\n' N; } > lN/LN.sw`
+  (zsh), then `cd lN && STITCHWORT_JOBS=2 stitchwort check --no-cache --timings=all`.
+
 ### SW-7278: the checker evaluates a small term in only the innermost slots it reads; 8,000 `let`s from 0.48 s to 0.19 s to elaborate, steps unchanged
 
 - **Problem.** `eval` copies the environment slice it's given into a new
