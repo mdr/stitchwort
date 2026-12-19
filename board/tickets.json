@@ -1,5 +1,5 @@
 {
-  "next": 7282,
+  "next": 7283,
   "tickets": [
     {
       "id": 47,
@@ -63195,10 +63195,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 01:52, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 01:52, Sonnet, est. 30 min.\n\nMerged 19 Dec: memo reuse continues across a let typed by an unsolved meta; such types kept pending and rechecked at each reuse (effects::pending_binding_holds). Pre-pass steps 1,000 lines 219,509 → 11,409, 2,000 859,009 → 22,809; wall time unchanged (cost elsewhere → SW-7282). Shadow memo clean on probes + 3 AoC proof namespaces. Model result: Sonnet, worked, ~25 min (est. 30).",
       "created": "2026-12-16",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "5162533dd5"
+      ]
     },
     {
       "id": 7135,
@@ -65805,6 +65807,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Started 19 Dec 02:06, Sonnet, est. 30 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7282,
+      "title": "[Sonnet] Numeral lets make a block quadratic (SW-7134 finding): a let nI := 3 every ten lines costs 86.8 M eval steps at 1,000 lines (6.4 s) and 287 M at 3,000 (28 s), vs 0.1 M for a plain chain; not the effects pre-pass (linear since SW-7134). Suspects: the queue of waiting numerals (defaulting) or the let zonk. Profile with sample first (generator kept at scratchpad/gen-every.sh: gen.sh DIR every N), fix the top item, results identical",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
