@@ -63231,7 +63231,7 @@
     {
       "id": 7137,
       "title": "[Sonnet] Fuzz find (Overmind, seed 0x26121902 case 9944, from accept/rewrite-waits-for-dictionary.sw): panic index out of bounds at crates/elab/src/state/metas.rs:166 (len 18, index 18). Mutation: line 13, List.sumBy ys g → List.xs ys g (unknown name) inside a rewrite's stated equation. Repro: task fuzz:elab SEED=0x26121902 CASES=12000 ONLY=9944. Reproduce, minimise, fix (likely metas rolled back while a deferred rewrite still holds an index), example",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -63239,9 +63239,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 19 Dec 00:47, Sonnet, est. 35 min.",
       "created": "2026-12-17",
-      "updated": "2026-12-17",
+      "updated": "2026-12-19",
       "commits": []
     },
     {
