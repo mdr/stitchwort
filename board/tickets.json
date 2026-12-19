@@ -66450,7 +66450,7 @@
     {
       "id": 7316,
       "title": "[Opus] SW-6966 stage 1 (bug fix): after an early-admission retry, decide the owner's own early-admitted match (Preadmitted::matches only) arm by arm, so an unrelated later line (e.g. xs.minBy choices) can't make a decidable match predicate stop working as a test; reproducers RetryC/NoRetryC in docs/proposals/decide-prop-definitions.md; every accept example twice, plain and with a retry forced after the use. Nothing accepted today refused",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66458,7 +66458,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 19 Dec 18:48, Fable build (Matt: Fable lanes until 21:00), est. 25 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
