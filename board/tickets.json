@@ -59126,7 +59126,7 @@
     {
       "id": 6905,
       "title": "[Fable review + Matt] SW-6874's held commit 588104323 (branch lane/SW-6874): walk_tree in crates/core/src/value.rs reduces a NumCase on k + x (NatAdd) to its default arm when k is above every arm's number. walk_tree is used by unfolding (value.rs ~7292), not only the lint trial, so this is a new reduction rule in the kernel's evaluator: needs docs/core.md, a Fable soundness review and Matt's go (overnight plan excludes kernel changes). Sound on its face (k + x ≥ k).",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -59134,10 +59134,12 @@
         "impact:internal"
       ],
       "epic": "elaborator-kernel",
-      "body": "D4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.",
+      "body": "D4118 (Matt, 19 Dec 17:2x: yes): Fable paper lane started 17:19, est. 45 min.\n\n19 Dec, Fable review (docs/reviews/SW-6905-numcase-add-rule.md): sound, and NOT a kernel change: the arm is under walk_tree's numbers flag, true only on the lint trial's path; the kernel's branch_asked already has this rule (core.md 136, 372). Needs C1 (two stale comments), C2 (four lint_fix tests incl. boundary n+3), C3 (rebase test hunk by hand). Orchestrator's call (not Matt's, since not kernel): merge after C1-C3 as a Sonnet lane when work resumes. Model result: Fable, worked, ~3 min (est. 45).",
       "created": "2026-12-14",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "b8aae0719a"
+      ]
     },
     {
       "id": 6906,
