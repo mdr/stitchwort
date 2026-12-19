@@ -65874,10 +65874,12 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nOpus review 19 Dec (c44c806485, docs/reviews/SW-7284-review.md): don't merge yet: condNested/condAlias (push in an if's condition, other field read in a branch) charged in place but the machine copies, because take_apart gives up at an if; the same gap is on main for flat records (condFlat). Waits for SW-7286 (runtime fix); then add the review's F2 examples and F3 comment fix. Audit gap → SW-7287.\n\nResumed 19 Dec 04:07, Sonnet, est. 30 min: merge main (SW-7286 in), add review F2 examples, F3 comment fix, update copy_model KNOWN_GAPS.",
+      "body": "Started 19 Dec 02:43, Sonnet, est. 30 min.\n\nOpus review 19 Dec (c44c806485, docs/reviews/SW-7284-review.md): don't merge yet: condNested/condAlias (push in an if's condition, other field read in a branch) charged in place but the machine copies, because take_apart gives up at an if; the same gap is on main for flat records (condFlat). Waits for SW-7286 (runtime fix); then add the review's F2 examples and F3 comment fix. Audit gap → SW-7287.\n\nResumed 19 Dec 04:07, Sonnet, est. 30 min: merge main (SW-7286 in), add review F2 examples, F3 comment fix, update copy_model KNOWN_GAPS.\n\nResumed lane: merged main (SW-7286 in); F2 condNested/condAlias in array-copy-condition.sw with time theorems (9, in place); F3 comments corrected; copy_model KNOWN_GAPS rows for condNested/condAlias removed, probe now says charged 0, audit passes.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
-      "commits": []
+      "commits": [
+        "578aa164ba"
+      ]
     },
     {
       "id": 7285,
