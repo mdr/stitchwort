@@ -50,6 +50,7 @@ pub mod profile;
 pub mod reuse;
 pub mod run;
 pub mod shared;
+pub mod slots;
 pub mod specialise;
 pub mod sums;
 pub mod text;

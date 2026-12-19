@@ -9,6 +9,7 @@ mod common;
 mod differential;
 mod determined_fields;
 mod frames;
+mod handler_direct;
 mod large;
 mod machine_native;
 mod n1;
