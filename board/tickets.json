@@ -1,5 +1,5 @@
 {
-  "next": 7288,
+  "next": 7289,
   "tickets": [
     {
       "id": 47,
@@ -65708,7 +65708,7 @@
     {
       "id": 7275,
       "title": "[Sonnet] Handler removal follow-ups (SW-7250 review, docs/reviews/SW-7250-review.md): separate switch for handler removal apart from SW-7245's partial twins (STITCHWORT_DIRECT=0 turns off both, so 'pass off' tests compare both vs neither); the review's missing tests (two handle sites in one body, run-time lookup finding no entry with entries on, and the rest of its list); quadratic let-chain scans (live_uses, mentions, size per binding) and the size budget counting the whole enclosing body at a handle site; measure compile time on the largest AoC day",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65716,7 +65716,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 03:30, Sonnet, est. 45 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -65902,7 +65902,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:18, Opus, est. 45 min.",
+      "body": "Started 19 Dec 03:18, Opus, est. 45 min.\n\nSW-7287's copy_model test lists condFlat in KNOWN_GAPS: remove that row when the fix lands (the test fails if a listed gap stops mismatching).",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -65918,7 +65918,25 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 03:19, Sonnet, est. 40 min.",
+      "body": "Started 19 Dec 03:19, Sonnet, est. 40 min.\n\nMerged 19 Dec: running test copy_model::copy_model_charges_match_machine_copies (14 cases, ~9 s): model's charged copies (f.time / 1000) vs run --machine --profile copies with opaque inputs; KNOWN_GAPS condFlat (under, SW-7286) and bothPushed (over, SW-7288). docs/testing.md: run it for consume.rs/opt.rs/time.rs changes. Model result: Sonnet, worked, ~9 min (est. 40).",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": [
+        "d4ef2025f5"
+      ]
+    },
+    {
+      "id": 7288,
+      "title": "[Sonnet] Cost model over-charges a repeated match on the same option (SW-7287 finding, sound but loose): match o with Some a => match o with Some b => (a.push 1).size + (b.push 2).size is charged 2 copies, the machine makes 1 (bothPushed in crates/cli/tests/running/copy_model KNOWN_GAPS). Tighten consume.rs so the charge matches; remove the KNOWN_GAPS row",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
