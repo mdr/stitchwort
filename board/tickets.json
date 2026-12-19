@@ -60969,7 +60969,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 19 Dec 07:09, Sonnet, est. 30 min.",
+      "body": "Started 19 Dec 07:09, Sonnet, est. 30 min.\n\n(1) reproduced: 6 [auto] obligations under a plain Bool if took 12 searches, now 6 (test obligations_under_a_bool_if_are_searched_once); hashes unchanged. (2) auto_equation_failed leak: not reproduced (probes of unnamed matches with a failing auto under a Bool if print the same messages as outside one); entries are meant to outlive the named retry's undo, so no change. Pre-existing: readings::auto_reads_at_most_64_test_facts fails on main too.",
       "created": "2026-12-15",
       "updated": "2026-12-19",
       "commits": []
