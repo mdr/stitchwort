@@ -179,6 +179,33 @@ test "oneChanged charged 1" := oneChanged.time (mk size) / size == 1
 
 def runOneChanged (n: Nat): Bool := oneChanged (mk n) == 2 * n + 1
 
+-- The array is passed twice and the callee changes it through one in each
+-- arm: `a` in the `else` arm, where the other argument is dropped, `o`'s in
+-- the `then` arm, where `a` is read after. The `then` path (taken here)
+-- copies once; the pair rule must not excuse it (review of SW-7288).
+def armSplit (a: Array Nat) (o: Option (Array Nat)) (c: Bool): Nat :=
+  if c then
+    match o with
+      | Some b => (b.push 2).size + a.size
+      | None => 0
+  else (a.push 1).size
+
+def armPair (a: Array Nat): Nat := armSplit a (Some a) (a.size > 0)
+
+test "armPair charged 1" := armPair.time (mk size) / size == 1
+
+def runArmPair (n: Nat): Bool := armPair (mk n) == n + 1 + n
+
+type Tagged = { arr: Array Nat, tag: Nat }
+
+def armSplitRec (a: Array Nat) (x: Tagged) (c: Bool): Nat := if c then (x.arr.push 2).size + a.size else (a.push 1).size
+
+def armPairRec (a: Array Nat): Nat := armSplitRec a { arr = a, tag = 1 } (a.size > 0)
+
+test "armPairRec charged 1" := armPairRec.time (mk size) / size == 1
+
+def runArmPairRec (n: Nat): Bool := armPairRec (mk n) == n + 1 + n
+
 -- array-copy-tuple-accumulator.sw: the accumulator's array is read again
 -- by each step, three steps.
 def tallyShared (xs: List (Nat, Nat)) (start: (Array Nat, Nat)): (Array Nat, Nat) :=

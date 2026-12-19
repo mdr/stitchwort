@@ -3216,8 +3216,8 @@ impl An<'_> {
     /// judged ([`An::results`]), for a parameter the callee's result holds
     /// nothing of ([`Res::From`]): the runtime lets go of that argument
     /// when the call returns, before the result is taken. Bare or as a
-    /// field of a record literal written as the argument, which the callee
-    /// is given the only reference to.
+    /// field of a literal (a record's or another constructor's) written as
+    /// the argument, which the callee is given the only reference to.
     fn gone_with_call(&self, o: &Occ) -> bool {
         let Some((node, _, k)) = o.call else {
             return false;
@@ -3372,8 +3372,8 @@ impl An<'_> {
             }
             match o.kind {
                 Kind::Borrow | Kind::Change | Kind::Read(_) => {}
-                // A field of a record literal passed to the call being
-                // judged, as a parameter the callee drops before the change:
+                // A field of a literal (a record's or another constructor's)
+                // passed to the call being judged, as a parameter the callee drops before the change:
                 // the literal holds its own reference. The variable passed
                 // bare a second time doesn't count: the first isn't its last
                 // use, so the callee is given it shared.
@@ -3387,7 +3387,7 @@ impl An<'_> {
         Ok(())
     }
 
-    /// Whether the record bound to `holder`, built with a field the change
+    /// Whether the record (or other literal) bound to `holder`, built with a field the change
     /// at arms `here` is of, is dropped before the change: the runtime drops
     /// a variable a branch doesn't use as the branch starts, so a record
     /// used only in other arms of the `case`s the change is in holds
@@ -3439,6 +3439,12 @@ impl An<'_> {
             && change.lam == u.lam
             && consumed(k, change)
             && consumed(j, u)
+            // The earlier change is charged only if the drop rule doesn't
+            // excuse it against this one (`last_use`, `dropped_by_call`):
+            // where the callee drops this parameter before the earlier
+            // change (changes in different arms), the earlier is in place on
+            // its path and the later one, on its own, copies.
+            && !summary.drops(j, k)
             && lf
                 .occs
                 .iter()
