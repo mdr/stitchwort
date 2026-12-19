@@ -65652,7 +65652,7 @@
     {
       "id": 7273,
       "title": "[Sonnet] Simplify {Partial} twins after translation (SW-7265 finding): twins keep let v2 = v1 and lets nested in a let's value, so native code carries big frames (Collatz twin 528-byte frame, many owning-tag drop checks per level); run the optimiser's clean-up (or a small copy-propagation/flatten pass) on twins after direct.rs builds them; measure Collatz (7.94 G now, fuel version 6.98 G) and expressions-partial; also find the hot refcount decrement (~20% of Collatz samples) with pc_map",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65660,7 +65660,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 00:21, Sonnet, est. 40 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
