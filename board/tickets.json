@@ -60961,7 +60961,7 @@
     {
       "id": 7008,
       "title": "[Sonnet] Bool if retry (SW-6988): the early auto check (unprovable_since) drops the proofs it finds, so obligations in a plain Bool if are searched twice; keep them and measure. Also auto_equation_failed keeps spans from undone attempts (SW-6988 review findings)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
