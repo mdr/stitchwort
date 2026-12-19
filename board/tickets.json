@@ -66707,7 +66707,7 @@
     {
       "id": 7331,
       "title": "[Sonnet] Match compiler: compile_rows (crates/elab/src/lib.rs:5923) calls pattern_ctor for every row inside its loop over every constructor, so an n-armed match does n² constructor lookups (scales 4.1× 200→400); resolve each row's pattern once per split, lazily (no new error for a type with no constructors); guard test that lookups are linear. Predicted 400×3 −1.2 s (List Node), −1.3 s (List Nat); results, messages, hashes unchanged (SW-7323 stage 3a)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66715,7 +66715,7 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 19 Dec 20:05, Fable build (Matt: Fable lanes until 21:00), est. 20 min; hard stop 20:50.",
+      "body": "Started 19 Dec 20:05, Fable build (Matt: Fable lanes until 21:00), est. 20 min; hard stop 20:50.\n\nDone 19 Dec 20:22: rows resolved once per split, sorted by branch in the first constructor's pass. 400x3 probe user CPU 9.24 -> 8.11 s (-1.13 s, predicted -1.2), 3 interleaved pairs vs a same-commit build; steps, nodes, output identical. Lookups on a 200-arm match 121,003 -> 1,603. Guard derive_cost::a_match_resolves_each_arm_once (failed with per-branch lookups put back). Hash snapshots, pins, match/cases/pattern/derive examples, scan/undo tests pass.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
