@@ -28,6 +28,11 @@
 //!   known to be a constructor (from an enclosing match) that the branch
 //!   drops ([`Instr::DropReuse`]).
 //!
+//! Taking a record apart before a branch can lose cell reuse: if its cell is
+//! unpacked ahead of an `if` while still shared, a branch that would have
+//! found it unshared by then can no longer reuse it (SW-7286's
+//! `joinTouching`).
+//!
 //! **Reuse across calls** ([`crate::reuse`]). A call of a function with a
 //! copy that takes a token of a size held here passes the token, as one
 //! more operand, to the copy, whose code starts with it in hand. The rules:

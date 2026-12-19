@@ -4,6 +4,7 @@ mod arrays;
 mod backend;
 mod borrow;
 mod common;
+mod copy_model;
 #[macro_use]
 #[path = "../../../rt/tests/it/differential.rs"]
 mod differential;
