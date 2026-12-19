@@ -65884,7 +65884,7 @@
     {
       "id": 7285,
       "title": "[Sonnet] Find the derived term that grows ~n^1.7 with constructors (SW-7079 finding): nodes per constructor 6.9 K → 20.7 K from 100 to 400 constructors (3 fields); count nodes of each derived declaration at 100 and 200 with one deriver on at a time (derive_data_eq is 29% of the busy thread), then change how that deriver builds it; results/hashes unchanged",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -65892,7 +65892,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 04:17, Sonnet, est. 40 min.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
