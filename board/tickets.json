@@ -1,5 +1,5 @@
 {
-  "next": 7340,
+  "next": 7341,
   "tickets": [
     {
       "id": 47,
@@ -66809,7 +66809,7 @@
     {
       "id": 7337,
       "title": "[Opus] Kernel Rebuild::read_back evaluates with a fresh copy of the whole context per closure (eval → env.into(), check.rs:2947, value.rs:1289): build the environment once and use eval_shared as Ctx does (check.rs:218). Results identical, no rule change. Predicted 400×3 List Node kernel 2.78 → ~2.4 s; stop if under 0.15 s. Guard test, perf-log entry, small Fable review (SW-7335 stage 1)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66817,7 +66817,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 19 Dec 20:23, Fable build (Matt: keep going until 21:00); hard stop 20:55; Fable review after.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66841,6 +66841,22 @@
     {
       "id": 7339,
       "title": "[Sonnet] Audit value::eval's whole-slice env copy per call on long contexts (refine_branch's eval(&g,&cx.env,goal) per branch, others); refine_branch's three substitute_in calls don't share seen; 'values copied' counter misses closure_env::build (missed 65 M copies in SW-7335)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:internal"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7340,
+      "title": "[Sonnet] An n-arm match in a plain def goes through the match compiler three times (SW-7331 counted 3n²+5n+3 lookups before, 8n+3 after): find why and whether two passes can be avoided; helps every large match",
       "status": "backlog",
       "agent": "",
       "where": "",
