@@ -1,5 +1,5 @@
 {
-  "next": 7317,
+  "next": 7318,
   "tickets": [
     {
       "id": 47,
@@ -66181,7 +66181,7 @@
     {
       "id": 7300,
       "title": "[Opus] Deriving on 400 constructors still 14.9 s after SW-7299 (target ~8 s): kernel ms per step didn't fall with nodes (~95 ms/M steps); top of a CPU sample is value::enter's environment copy (Rc<[Value]>::from_iter, 17%). Profile first and cut; also SW-7299 leftovers: %PF/%getP for proof fields (reorder derive_rebuild so data ats come first), stage 2 (< adds ~1.5 n² nodes), comment that read_by_tag's above-Type/dependent checks are unreachable today, optional constructor-count threshold (small types +3-10% nodes)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66189,7 +66189,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "19 Dec, from the SW-7117 review: (1) 4.25 M env extensions copy 565 M values on the 400×3 probe; chunking (SW-7117) would give ~11-12.5 s alone (est.). (2) Exactly 3,663 extensions at each length 26-31 and flat above: a few thousand envs grown one value at a time to 400+; whatever applies those could build the env once (cheaper local fix?). (3) eval_ends (value.rs:2549) copies the whole env three times per J, and SW-7299 made each derived at reader a J cast; uncounted in the metrics and the 17%.",
+      "body": "19 Dec, from the SW-7117 review: (1) 4.25 M env extensions copy 565 M values on the 400×3 probe; chunking (SW-7117) would give ~11-12.5 s alone (est.). (2) Exactly 3,663 extensions at each length 26-31 and flat above: a few thousand envs grown one value at a time to 400+; whatever applies those could build the env once (cheaper local fix?). (3) eval_ends (value.rs:2549) copies the whole env three times per J, and SW-7299 made each derived at reader a J cast; uncounted in the metrics and the 17%.\n\n19 Dec 18:58: Fable paper lane: profile and plan (no build), from main's binary.",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
@@ -66459,6 +66459,22 @@
       ],
       "epic": "proof-automation",
       "body": "Started 19 Dec 18:48, Fable build (Matt: Fable lanes until 21:00), est. 25 min.",
+      "created": "2026-12-19",
+      "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7317,
+      "title": "[Opus] Charge the unifier's alike walks (SW-6802 review): alike_calls (unify/calls.rs:637) and asking points calls.rs:530, structure.rs:517/542/565/602 call uncharged same_value; export a charged same_value from core and use it. Lands on tight attempt limits (10k/100k/1M), so compare verdicts and step counts across corpora (verifier or Overmind), not a sample. Also core.md Rule C: 'no walk is remembered' holds for neutral pairs; glued pairs are in CallMemo (review N2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:internal"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
       "commits": []
