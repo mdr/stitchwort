@@ -1,5 +1,5 @@
 {
-  "next": 7374,
+  "next": 7377,
   "tickets": [
     {
       "id": 47,
@@ -67399,7 +67399,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).",
+      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).\n\n20 Dec: twin measured: compiled today is 1.50x (expressions) and 1.46x (scan) the specialised twin; build recommended in two Opus steps SW-7374, SW-7375; finding SW-7376. Merge (bench twins + docs) waits for the running verifier.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67431,6 +67431,54 @@
         "impact:low"
       ],
       "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7374,
+      "title": "[Opus] Handler removal stage 5 step 1 (SW-7371): run the optimiser over handler-removal twins (made after optimize in lower.rs, never optimised): settle first in handler-removal.md §7 how {Partial} twins keep every let (restrict the second run to let-keeping rewrites, or optimise only twins of pure originals); twin allowance counts the new copies. Prediction from the mechanical twin: expressions ≤45.9 G (stop above 51.4 G), scan ≤44.7 G (stop above 48.9 G); today 56.84 / 53.19 G",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7375,
+      "title": "[Opus] Handler removal stage 5 step 2 (SW-7371, after step 1): specialiser rule unrolling literal lists of alternatives (oneOf, pick), also for plain code; removes the generic oneOfFrom/List.find per-try calls. Whole stage 5 prediction: expressions ≤41.7 G (stop above 49.3 G), scan ≤39.7 G (stop above 46.4 G)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7376,
+      "title": "[Sonnet] Profiles name parser lambdas after the wrong definition: Day 18's appear as Std.Nat.add.λ48[handled] (8,122 calls = Operator.node), Day 3's as Std.Nat.add.λ169/λ170 (SW-7371 finding 1); misleads every performance lane",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
