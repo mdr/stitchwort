@@ -162,8 +162,10 @@ pub fn optimize(p: &mut Program, types: Types) {
 /// ([`Simp::direct_entry`]), so a twin copied for a known closure calls
 /// that closure's twin.
 pub fn optimize_twins(p: &mut Program, types: Types, first: usize, allowance: usize) {
+    // The last of the name: a program may declare its own `Direct.Step`,
+    // lowered before the pass adds its type.
     let step = (p.types.iter())
-        .position(|t| &*t.name == "Direct.Step")
+        .rposition(|t| &*t.name == "Direct.Step")
         .map(|i| TypeId(u32::try_from(i).expect("types fit")));
     let mut cx = Cx::new(p, types, Some((step, allowance)));
     for i in 0..cx.globals.len() {
