@@ -1314,6 +1314,74 @@ def main(): {IO} () :=
     });
 }
 
+/// A character list literal is a known constructor, and a recursive
+/// function over a short one is unrolled (`STITCHWORT_UNROLL_CHARS=0`
+/// turns it off): `lengthOnto` of `"mul("` is 4 and `stripPrefixBy` with
+/// it compares in straight-line code. The program prints the same with the
+/// rule on and off, on the machine and natively: an empty literal, a
+/// non-ASCII one, one of seven characters (the most the rule takes), one
+/// of eight (left a loop), a literal reversed and turned back into text,
+/// and a parser matching literal words.
+#[test]
+fn character_literals_unroll_and_agree() {
+    use stitchwort_rt::opt::with_unroll_chars;
+    let source = r#"
+import Std (Char, IO, List, Nat, Option, Parse, Result, Text)
+
+def strip (input: List Char) (prefix: List Char): Text := match input.stripPrefixBy prefix Text.sameChar with
+  | Some rest => "${rest.length}"
+  | None => "no"
+
+@[allow "fold"]
+def count (c: Char) (xs: List Char): Nat := match xs with
+  | [] => 0
+  | [x, ..rest] => (if Text.sameChar x c then 1 else 0) + count c rest
+
+def word(): {Parse Char} Nat := Parse.pick [("mul(", 1), ("do()", 2), ("don't()", 3)]
+
+def show (r: Result Nat Parse.Failure): Text := match r with
+  | Ok n => "${n}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  let line := match IO.readLine() with
+    | Some l => l
+    | None => "mul(2,3)é→ß!"
+  let input := line.toList
+  IO.print "${"".toList.length} ${"é→ß".toList.length} ${"don't()".toList.length} ${"abcdefgh".toList.length}"
+  IO.print "${strip input "mul(".toList} ${strip input "".toList} ${strip input "mux(".toList} ${strip input "mul(2,3)".toList}"
+  IO.print "${strip "é→ß!".toList "é→ß".toList} ${strip "é→".toList "é→ß".toList} ${strip "don't()x".toList "don't()".toList}"
+  IO.print "${count 'a' "banana".toList} ${count 'ß' "é→ß".toList} ${count 'a' "".toList}"
+  IO.print (Text.fromList "é→ß".toList.reverse)
+  IO.print "${["do()", "don't()", "mul(", "mux(", ""].map (w => show (Parse.whole w.toList word))}"
+"#
+    .to_string();
+    let expected = "0 3 7 8\n8 12 no 4\n1 no 1\n3 1 0\nß→é\n\
+        [\"2\", \"3\", \"1\", \"failed\", \"failed\"]\n";
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        assert_eq!(reference(&mut session), expected, "reference");
+        let mut calls = Vec::new();
+        for on in [false, true] {
+            for (direct, handlers) in [(true, true), (false, false)] {
+                let (program, limits) =
+                    with_unroll_chars(on, || lowered_with(&mut session, direct, handlers, true));
+                let what = format!("characters unrolled: {on}, handler removal: {handlers}");
+                assert_eq!(machine(&program, limits), expected, "machine, {what}");
+                assert_eq!(native(&program, limits), expected, "native, {what}");
+                if handlers {
+                    let text = format!("{}", program.display_named("*"));
+                    calls.push(text.matches("Std.List.lengthOnto(chars").count());
+                }
+            }
+        }
+        assert!(
+            calls[0] > 0 && calls[1] == 0,
+            "calls of lengthOnto on a literal, off and on: {calls:?}"
+        );
+    });
+}
+
 /// Twins past the allowance are not made: the calls that would have gone to
 /// them are residual folds, which run as today, and `--profile` reports the
 /// refusals (SW-7369). An allowance of nothing makes no twin at all; a small

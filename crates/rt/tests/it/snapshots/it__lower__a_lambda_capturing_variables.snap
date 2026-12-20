@@ -40,9 +40,9 @@ fn Std.List.foldLeft[empty][5](v0, v1) {4 slots} =
     Nil => v1
     Cons(head: v2, tail: v3) => Std.List.foldLeft[empty][5](v3, %Nat.add(%Nat.add(v1, v2), 3))
   }
-fn Std.List.foldLeft[empty][5][6](v0) {2 slots} =
-  let v1 = Cons(7, Nil)
-  Std.List.foldLeft[empty][5](v1, %Nat.add(%Nat.add(v0, 4), 3))
+fn Std.List.foldLeft[empty][5][6](v0) {1 slots} = Std.List.foldLeft[empty][5][7](%Nat.add(%Nat.add(v0, 4), 3))
+fn Std.List.foldLeft[empty][5][7](v0) {1 slots} = Std.List.foldLeft[empty][5][8](%Nat.add(%Nat.add(v0, 7), 3))
+fn Std.List.foldLeft[empty][5][8](v0) {1 slots} = v0
 fn Std.List.map[empty][cells](v0, v1, v2, v3) {8 slots} =
   match v0: List {
     Nil => %HoleFill(v2, v3, Nil)
@@ -59,12 +59,8 @@ fn Std.List.map[empty][0][cells](v0, v1, v2, v3, v4) {9 slots} =
       let v8 = %HoleFill(v3, v4, v7)
       Std.List.map[empty][0][cells](v6, v1, v2, v7, 1)
   }
-entry {2 slots} =
+entry {1 slots} =
   %Effect.lift({
-    let v0 = %NatToText({
-      let v0 = Cons(7, Nil)
-      let v1 = Cons(4, v0)
-      Std.List.foldLeft[empty][5](v1, 0)
-    })
+    let v0 = %NatToText(Std.List.foldLeft[empty][5][6](0))
     Call(L(%print(v0)), done-k)
   })

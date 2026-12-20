@@ -214,6 +214,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
     let types = Types {
         bool_: g.env.registry().data(Builtin::Bool).map(|d| cx.type_id(d)),
         comp: (g.env.registry().data(Builtin::Comp)).and_then(|d| cx.type_of.get(&d).copied()),
+        char_: (g.env.registry().data(Builtin::Char)).and_then(|d| cx.type_of.get(&d).copied()),
     };
     let mut program = Program {
         globals,
