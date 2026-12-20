@@ -2140,11 +2140,17 @@ impl<'g> Printer<'g> {
                 if let (Term::Meta(m), args) = term.spine()
                     && let Some(name) = self.g.shown.unknown(*m, names) =>
             {
-                let skip = args
-                    .iter()
-                    .take(self.g.shown.unknown_context(*m).unwrap_or(usize::MAX))
-                    .take_while(|a| matches!(a.strip_loc(), Term::Var(_)))
-                    .count();
+                // After a case split a context argument is the pattern that
+                // replaced its variable (`Succ k`, `0`), so the first
+                // `context` arguments go whatever they are; with the
+                // context unknown, only the leading variables do.
+                let skip = match self.g.shown.unknown_context(*m) {
+                    Some(context) => context.min(args.len()),
+                    None => args
+                        .iter()
+                        .take_while(|a| matches!(a.strip_loc(), Term::Var(_)))
+                        .count(),
+                };
                 self.applied(names, name, args.into_iter().skip(skip))
             }
             Term::App(..) if let Some(shown) = self.update(names, term) => (shown, Prec::Atom),
@@ -3764,10 +3770,14 @@ impl<'g> Printer<'g> {
         let (context, text) = self.g.shown.placeholder(*m)?;
         let (_, args) = term.spine();
         let depth = names.len();
+        // A written expression names variables of its context, so it shows
+        // only where they are still the arguments; a number doesn't care,
+        // and after a case split they are patterns (`0`, `Succ k`).
         let same = context.len() <= args.len()
-            && context.iter().zip(&args).all(|(name, arg)| {
-                matches!(arg.strip_loc(), Term::Var(ix) if *ix < depth && names[depth - 1 - ix] == *name)
-            });
+            && (matches!(text, PlaceholderText::Number(_))
+                || context.iter().zip(&args).all(|(name, arg)| {
+                    matches!(arg.strip_loc(), Term::Var(ix) if *ix < depth && names[depth - 1 - ix] == *name)
+                }));
         if !same {
             return None;
         }
