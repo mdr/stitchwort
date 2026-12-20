@@ -1119,13 +1119,45 @@ fn closures(program: &Program) -> Vec<(LambdaId, DefId, Rc<str>)> {
             });
         }
     }
+    // A closure only another lambda's body makes belongs to the
+    // definition that lambda does, up through the makers, as in
+    // `profile::rows`: not to the first global, which would name a parser's
+    // lambdas `Std.Nat.add.λ48`.
+    let mut made_by: HashMap<LambdaId, LambdaId> = HashMap::default();
+    for (m, lambda) in program.lambdas.iter().enumerate() {
+        let m = LambdaId(u32::try_from(m).expect("lambdas fit"));
+        super::walk_expr(&lambda.body.expr, |e| {
+            if let Expr::Closure(l, _) = e {
+                made_by.entry(*l).or_insert(m);
+            }
+        });
+    }
+    let mut roots: Vec<LambdaId> = Vec::new();
     super::walk_all(program, |e| {
         if let Expr::Closure(l, _) = e {
-            found
-                .entry(*l)
-                .or_insert_with(|| (first.def, first.name.clone()));
+            roots.push(*l);
         }
     });
+    for l in roots {
+        if found.contains_key(&l) {
+            continue;
+        }
+        let mut at = l;
+        let mut hops = 0;
+        let owner = loop {
+            match made_by.get(&at) {
+                Some(&up) if hops < program.lambdas.len() => {
+                    if let Some(owner) = found.get(&up) {
+                        break owner.clone();
+                    }
+                    at = up;
+                    hops += 1;
+                }
+                _ => break (first.def, first.name.clone()),
+            }
+        };
+        found.insert(l, owner);
+    }
     let mut out: Vec<(LambdaId, DefId, Rc<str>)> =
         found.into_iter().map(|(l, (d, n))| (l, d, n)).collect();
     out.sort_by_key(|(l, _, _)| l.0);
