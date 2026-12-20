@@ -68237,14 +68237,14 @@
     {
       "id": 7415,
       "title": "[Opus] Measure first: Parse's failure notes rebuild Literals (values.toList.map word) on every failed try (pickByFound/noteWords); building and dropping it is ~12.5% of scan's samples (State.note's drop). Keep the expected list lazy or constant; std Parse; statements unchanged (SW-7407 finding 2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 20:40, Opus, measure first, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
