@@ -1,5 +1,5 @@
 {
-  "next": 7397,
+  "next": 7398,
   "tickets": [
     {
       "id": 47,
@@ -67552,7 +67552,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "SW-7374 review finding 2 confirms: report_sizes misses …[handled][N] too.",
+      "body": "SW-7374 review finding 2 confirms: report_sizes misses …[handled][N] too.\n\n20 Dec (SW-7394): the machine profile also drops [handled] on some twin copy rows (Std.Parse.oneOfFrom for the [_][Nil][handled][7] copy) while keeping it on others (pick.λ68[handled]): make twin-copy naming consistent.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67851,6 +67851,22 @@
       ],
       "epic": "test-infra",
       "body": "Started 20 Dec 15:17, DeepSeek, est. 20 min.",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7397,
+      "title": "[Opus] Unroll oneOf with 3+ literal alternatives through its forwarding continuation twin (Std.Parse.oneOfFrom.λ30[closure][handled] is a loop breaker that only passes next/rest on; Simp::specialise copies only where the chain is taken apart here): copy a non-recursive forwarder for a chain it passes unchanged to a function that takes it apart; keep the trmc guard; bound size. Only if a hot parser has 3+ alternatives (neither benchmark does; SW-7394 measured <0.1%)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
