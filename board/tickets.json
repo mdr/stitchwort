@@ -67399,7 +67399,7 @@
     {
       "id": 7371,
       "title": "[Opus] Handler removal stage 5, twin first (docs/proposals/handler-removal.md §7): hand-write the mechanical twins of expressions and scan with their combinators specialised as December's specialiser would on twins (copies for known closures such as many's step, literal alternative lists unrolled, results built and matched at once); measure native instructions against stage 1's (expressions 56.9 G, scan 53.2 G) and the hand-written versions; build only if the twin shows a clear gain, with prediction and stop taken from it. SW-7369 found stage 2 moot (no hot fallbacks left)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67407,10 +67407,13 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).\n\n20 Dec: twin measured: compiled today is 1.50x (expressions) and 1.46x (scan) the specialised twin; build recommended in two Opus steps SW-7374, SW-7375; finding SW-7376. Merge (bench twins + docs) waits for the running verifier.",
+      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).\n\n20 Dec: twin measured: compiled today is 1.50x (expressions) and 1.46x (scan) the specialised twin; build recommended in two Opus steps SW-7374, SW-7375; finding SW-7376. Merge (bench twins + docs) waits for the running verifier.\n\nMerged 20 Dec (bench twins + docs/reviews/SW-7371-stage5-twin.md); twins check, clause_kinds passes. Model result: Opus, worked, ~9 min (est. 50).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "f2945527f4",
+        "6adf5ac578"
+      ]
     },
     {
       "id": 7372,
