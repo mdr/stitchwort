@@ -1341,6 +1341,10 @@ impl<'g> Lowerer<'g> {
             captures: u32::try_from(captures.len()).expect("captures fit"),
             body: code,
             dispatch,
+            origin: self
+                .tree
+                .as_ref()
+                .map(|tree| (tree.def, self.g.def(tree.def).path().clone())),
         });
         Ok(Expr::Closure(id, sources))
     }

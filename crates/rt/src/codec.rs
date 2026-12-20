@@ -256,6 +256,14 @@ pub fn encode(program: &Program, limits: &Limits) -> Vec<u8> {
         w.uint(u64::from(lambda.params));
         w.uint(u64::from(lambda.captures));
         w.u8(u8::from(lambda.dispatch));
+        match &lambda.origin {
+            None => w.u8(0),
+            Some((def, name)) => {
+                w.u8(1);
+                w.usize(def.0);
+                w.str(name);
+            }
+        }
         w.body(&lambda.body);
     }
     w.body(&program.entry);
@@ -534,11 +542,20 @@ pub fn decode(bytes: &[u8]) -> Result<(Program, Limits), CodecError> {
             1 => true,
             t => return bad(format!("a lambda's dispatch flag is {t}")),
         };
+        let origin = match r.u8()? {
+            0 => None,
+            1 => {
+                let def = DefId(r.usize()?);
+                Some((def, r.str()?))
+            }
+            t => return bad(format!("a lambda's origin flag is {t}")),
+        };
         lambdas.push(Lambda {
             params,
             captures,
             body: r.body()?,
             dispatch,
+            origin,
         });
     }
     let entry = r.body()?;

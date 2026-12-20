@@ -768,7 +768,7 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
         }
     }
     let mut code_name = owner.clone();
-    for &code in &image.lambda_code {
+    for (lambda, &code) in image.lambda_code.iter().enumerate() {
         // Up through the makers (lambdas in lambdas) to a definition.
         let mut at = code;
         let mut hops = 0;
@@ -783,6 +783,23 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
                 }
                 _ => break None,
             }
+        };
+        // A lambda is charged to the definition it was written in, which a
+        // copy of its maker (an unrolled one, say) may not be; the twin's
+        // mark stays.
+        let made_in = match (&program.lambdas[lambda].origin, made_in) {
+            (Some((_, origin)), made_in) => {
+                let mark = crate::direct::handlers::MARK;
+                let twin = made_in.as_ref().is_some_and(|m| m.ends_with(mark));
+                let base = source_name(origin);
+                let base = base.strip_suffix(mark).unwrap_or(&base);
+                Some(Rc::<str>::from(if twin {
+                    format!("{base}{mark}")
+                } else {
+                    base.to_string()
+                }))
+            }
+            (None, made_in) => made_in,
         };
         let name = match made_in {
             Some(owner) => format!("{owner}.λ"),

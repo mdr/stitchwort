@@ -527,6 +527,7 @@ def check(): {IO} () :=
                 expr: sum,
             },
             dispatch: false,
+            origin: None,
         });
         program.validate().expect("well formed by hand");
         let expected = machine(&program, limits);
@@ -904,12 +905,9 @@ def bumpAll(): {Counter} Nat :=
 def check(): {IO} () := IO.print "${runCounter bumpAll}"
 "#,
     );
-    // Unrolling `runAll` over the literal list would move the inner lambda
-    // into a copy named after `runAll` (SW-7387).
-    use stitchwort_rt::opt::with_unroll;
     with_stack(STACK, move || {
         let mut session = session(&source);
-        let (program, _) = with_unroll(false, || lowered(&mut session, true, true));
+        let (program, _) = lowered(&mut session, true, true);
         let closures: Vec<String> = (program.globals.iter())
             .map(|g| g.name.to_string())
             .filter(|name| name.contains("[closure]"))
