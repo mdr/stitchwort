@@ -68043,17 +68043,20 @@
     {
       "id": 7404,
       "title": "[Opus] Measure first: digit reading is about a quarter of AoC 2020 day 18's machine time (Parse.nat twin spans digits into a list, reverses, counts, maps, folds); try a fused span-and-fold in std with a lemma, or a native; stop under 2% on a benchmark (SW-7393 note §7)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:13, Opus, est. 45 min.",
+      "body": "Started 20 Dec 18:13, Opus, est. 45 min.\n\nMerged 20 Dec; check: hashes/pins/lower/crib 33/33, accept+reject examples 2/2, 2020 days 02,07,09,12-16,18,20 check. Statements of readsNat/runsNat/declinesNat/runFromNatThere unchanged; new lemmas checked by orchestrator. Follow-ups SW-7408, SW-7409. Model result: Opus, worked, ~32 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "eb4aeeb579",
+        "614c8f262e"
+      ]
     },
     {
       "id": 7405,
