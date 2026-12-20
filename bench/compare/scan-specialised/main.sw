@@ -14,8 +14,8 @@
 -- The library's data is kept as the library has it: `Parse.State` and its
 -- marks, every failure noted with `Parse.State.note` (its message texts built
 -- as the library builds them), `literal`'s `Parse.Literal` built from the
--- text, `natDigits` reading all the digits and taking its bounds as
--- arguments, `findAll`'s list of matches, and fuel.
+-- text, `natDigits` reading all the digits in one pass and taking its bounds
+-- as arguments, `findAll`'s list of matches, and fuel.
 --
 --   $ stitchwort run --native main.sw < INPUT
 
@@ -70,17 +70,26 @@ def text (wanted: Text) (state: Parse.State Char): Step () :=
 
 def fail (message: Text) (state: Parse.State Char): Step a := Stopped (state.note (Parse.Problem.Message message))
 
+-- Parse.digitRun: the digits at the start of `chars`, in one pass with no
+-- list built, from what earlier digits already gave.
+@[tailrec]
+def digitRun (value count: Nat) (chars: List Char): Parse.DigitRun := match chars with
+  | [char, ..after] =>
+    if Parse.isDigit char then digitRun (value * 10 + (char.toNat - 48)) (count + 1) after
+    else { value, count, rest = chars }
+  | [] => { value, count, rest = [] }
+
 def natDigitsFailure (atLeast atMost count: Nat) (state: Parse.State Char): Step a :=
   let fewest := if atLeast == 0 then 1 else atLeast
   let wanted := if fewest == atMost then "a ${atMost}-digit number" else "a number of ${fewest} to ${atMost} digits"
   if atMost < count then fail "expected ${wanted}, got a ${count}-digit number" state else expected wanted state
 
 def natDigits (atLeast atMost: Nat) (state: Parse.State Char): Step Nat :=
-  let start := state.at
-  let (digits, afterDigits) := spanOp Parse.isDigit state
-  let count := digits.length
-  if 0 < count ∧ atLeast ≤ count ≤ atMost then Done (digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits) afterDigits
-  else natDigitsFailure atLeast atMost count { afterDigits | at = start }
+  let at := state.at
+  let run := digitRun (value := 0) (count := 0) at.rest
+  if 0 < run.count ∧ atLeast ≤ run.count ≤ atMost then
+    Done run.value { state | at = { rest = run.rest, offset = at.offset + run.count, left = at.left - run.count } }
+  else natDigitsFailure atLeast atMost run.count state
 
 def newline (state: Parse.State Char): Step () := match literalOp { items = ['\n'], same = Text.sameChar } state with
   | (True, after) => Done () after

@@ -77,9 +77,20 @@ def text (wanted: Text) (state: Parse.State Char): Step () :=
     | (True, after) => Done () after
     | (False, after) => Stopped (after.note (Parse.Problem.Literal wanted))
 
-def nat (state: Parse.State Char): Step Nat := match spanOp Parse.isDigit state with
-  | ([], after) => expected "a number" after
-  | (digits, after) => Done (digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits) after
+-- Parse.digitRun: the digits at the start of `chars`, in one pass with no
+-- list built, from what earlier digits already gave.
+@[tailrec]
+def digitRun (value count: Nat) (chars: List Char): Parse.DigitRun := match chars with
+  | [char, ..after] =>
+    if Parse.isDigit char then digitRun (value * 10 + (char.toNat - 48)) (count + 1) after
+    else { value, count, rest = chars }
+  | [] => { value, count, rest = [] }
+
+def nat (state: Parse.State Char): Step Nat :=
+  let at := state.at
+  let run := digitRun (value := 0) (count := 0) at.rest
+  if run.count == 0 then expected "a number" state
+  else Done run.value { state | at = { rest = run.rest, offset = at.offset + run.count, left = at.left - run.count } }
 
 def findLiteral (choices: List (Text, a)) (state: Parse.State Char): (Option (Text, a), Parse.State Char) :=
   match choices with
