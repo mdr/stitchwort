@@ -67432,7 +67432,7 @@
     {
       "id": 7372,
       "title": "[DeepSeek] SW-7364 review finding 1: more tests in crates/core/tests/it/rebuild.rs for unsolved-unknown refinement: an implicit application of an unknown, reread and reread_in on an unknown-headed value, an unsolved unknown applied to a solved one (docs/reviews/SW-7364-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67440,7 +67440,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 20 Dec 15:06, DeepSeek, est. 25 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
