@@ -67710,7 +67710,7 @@
     {
       "id": 7389,
       "title": "[Sonnet] A release CLI built without --features stitchwort-cli/dev measures 4-6% fewer native instructions than the dev build of the same source (expressions 46.41 vs 48.51 G, scan 40.48 vs 43.22 G, octopus 9.13 vs 9.22 G): find whether dev features slow native code or build --native links a different standalone library; fix measurement docs (bench/compare/README.md) and say which build users get (SW-7377 finding 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67718,7 +67718,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:23, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 14:23, Sonnet, est. 30 min.\n\n14:36 Cause: dev feature set turns on stitchwort-rt/alloc-trace, compiled into libstitchwort_standalone.a (43 alloc_trace symbols vs 0). Users get the non-dev build (flake -p cli -p standalone). bench:/profile: tasks now build without dev. Measured release vs dev: expressions 46.40/48.47, scan 40.11/42.76, bridge 23.05/23.76, disk 31.75/32.55, octopus 9.12/9.20 G.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
