@@ -209,17 +209,9 @@ theorem runsOperatorFrom ∀ (target: Operator) (rest: List Char) (all: NonEmpty
       match same: first == target with
         | True =>
           let equal: first = target := same.read
-          rewrite Parse.pickByIsPick all Operator.spaced then
-            Parse.runsPickOf
-              (all.map (other => (other.spaced, other)))
-              (before.map (other => (other.spaced, other)))
-              target.spaced
-              target
-              (more.map (other => (other.spaced, other)))
-              rest
-              (wordsAbsentBefore target rest before notBefore)
-              (rewrite NonEmptyList.mapToList all (other => (other.spaced, other)), split, <- equal then
-                List.mapAppend before [first, ..more] (other => (other.spaced, other)))
+          Parse.runsPickedByOf all Operator.spaced before target more rest
+            (wordsAbsentBefore target rest before notBefore)
+            (rewrite <- equal then split)
         | False =>
           let later: target ∈ more := match member with
             | Inl itIsFirst => cases
@@ -479,12 +471,9 @@ theorem runsSteps ∀ (strengthOf: Operator → Nat) (strength: Nat) (operators:
           (() => operator operators)
           Operator.node
           rest
-          (rewrite Parse.pickByIsPick operators Operator.spaced then
-            Parse.declinesPick
-              (operators.map (other => (other.spaced, other)))
-              rest
-              (wordsAbsentAll rest operators (other member =>
-                stopAbsent strengthOf strength rest stop other ((exactHere other).forward member)))))
+          (Parse.declinesPickedByOf operators Operator.spaced rest
+            (wordsAbsentAll rest operators (other member =>
+              stopAbsent strengthOf strength rest stop other ((exactHere other).forward member)))))
     | [(read, (combine, right)), ..steps], Both
         (Witness op
           (Witness rightRead (Both split (Both same (Both made (Both written (Both follows (Both binds small))))))))
