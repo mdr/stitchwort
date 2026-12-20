@@ -1282,10 +1282,12 @@ proved by comparing them operation by operation.
 
 **The recipe.**
 
-1. **Unfold to see the shape.** Both sides are a call to an operation
-   (`Parse.literal`) with a continuation. `byComputing` on the whole
-   statement will not do it when the sides search a list: the two searches
-   differ by a `List.map`.
+1. **See why `byComputing` alone fails.** Both sides are a call to an
+   operation (`Parse.literal`) with a continuation, but the continuations
+   differ: one searches the values, the other their pairs, so the sides
+   first differ at `values.head` against `(word values.head, values.head)`.
+   `byComputing` on the statement is `E-REFL` ("`byComputing` can't prove
+   this"), and its Note 2 shows where they differ.
 2. **Peel the call.** `Eq.cong (Effect.Comp.Call _)` makes the goal that the
    two continuations are equal, and `Quot.funext _ _ _ _` turns that into a
    goal for each answer the operation can give (`match | True => … | False
@@ -1297,8 +1299,9 @@ proved by comparing them operation by operation.
    `Eq.cong`/`Quot.funext` step, then the lemma itself on the tail).
 4. **Name each continuation.** What follows the search (`found => match found
    with …`) must be a `def` of its own, one per side (`Parse.pickFound`,
-   `Parse.pickByFound`), so the proof can write it. A `…Paired` wrapper
-   (`Parse.pickFoundPaired`) is the one side expressed in the other's terms.
+   `Parse.pickByFound`), so the proof can write it as the function
+   argument of `Quot.funext`. A `…Paired` wrapper (`Parse.pickFoundPaired`)
+   is the one side expressed in the other's terms.
 5. **Finish with the bind.** `Eq.cong [x := …] [y := …] (Effect.bind _)` then
    `Quot.funext _ _ x y (match | None => … | Some found => byComputing)`
    compares the two continuations case by case.
@@ -1324,24 +1327,35 @@ theorem Parse.pickByIsPick ∀ (values: NonEmptyList a) (word: a → Text):
               | Some found => byComputing)))).flipped))
 ```
 
-**Pitfalls.**
+**Pitfalls.** Each was reproduced on a scratch file with the release
+binary (20 Dec 2026, SW-7411), by breaking the proof above.
 
-- **A continuation that is a lambda that matches can't be named.**
-  `[x := …]`/`[y := …]` and `Quot.funext`'s function arguments need a term;
-  written inline as `found => match found with …`, the match is hidden and
-  the unifier gets stuck (the error points at the `Quot.funext`, saying it
-  can't solve for the function). Make it a `def` (step 4) and the call site
-  reads `Parse.pickByFound values word`.
-- **`rewrite` and `byComputing` fail silently on hidden match functions.**
-  A `rewrite` whose pattern sits under a lambda that matches finds nothing
-  to rewrite, and `byComputing` leaves a goal it cannot close, with no
-  message about the match. If a step does nothing, suspect a match inside
-  a lambda; name it as a `def`, then do the step on the `def`'s application.
-- **Nothing effectful in a theorem body.** Writing `Parse.literal …` or
-  `Parse.mark()` in a statement or proof is an ability error: a theorem has
-  no `{Parse Char}` row. Talk about the computation through a `def` that
-  runs it (`Parse.thenPairs`, `Parse.pickFound`) and prove things about
-  those.
+- **Writing a continuation inline.** `[x := (found => match found with |
+  Some v => v | None => Empty.absurd Parse.stop())]`, or
+  `Quot.funext _ _ (found => Parse.pickFoundPaired values word found) …`,
+  is `E-ABILITY`: "this may perform `Parse`, which isn't allowed here", at
+  the `Parse.…` call inside the lambda. A continuation is effectful, so it
+  can't be written in a theorem; name it as a `def` (step 4) and apply the
+  `def`.
+- **Leaving the function arguments of `Quot.funext` as `_`.** The `None`
+  arm then fails with `E-REFL` (`byComputing` can't prove this) between the
+  real goal and `_y None`: the unknown function was never solved. Pass the
+  two named `def`s. (Here `[x := …]`/`[y := …]` on `Effect.bind` could be left
+  out and the proof still checked, so write them only if the checker asks.)
+- **`byComputing` or `rewrite` in an arm that needs the other side's
+  shape.** These fail loudly, not silently: `byComputing` in the `None` arm
+  is `E-REFL` showing the two `Literals` lists after computing
+  (`[…, ..(values.tail.map …).map Pair.fst]` against `[…, ..values.tail.map word]`),
+  and `rewrite List.mapMap …` in the `Some` arm, where the goal already
+  holds, is `E-REWRITE-NOTHING` ("found no … in the goal", with the note
+  that `byComputing` proves it). Read the printed goal, then use the one that
+  fits the arm. When the sides contain a `match` written inside a std
+  function (`Parse.pick`), the error adds a note that the compiler turned it
+  into a function source can't name, and what to do: give it a `def`.
+- **Anything effectful in a theorem body**, e.g. a bare `Parse.mark()` as the
+  proof: `E-ABILITY`, as above, with the note to add `Parse` to a function's
+  type. A theorem has no ability row; talk about the computation through a
+  `def` that runs it (`Parse.thenPairs`, `Parse.pickFound`).
 
 ## 4. Common errors and what they usually mean
 
