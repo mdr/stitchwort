@@ -55,7 +55,9 @@ def State.run (init: s) (prog: () → {State s | e} a): {e} Pair s a :=
       | return x => st => (st, x)
       | State.get u, k => st => k st st
       | State.put st2, k => st => k () st2
-      | State.modify f, k => st => k () (f st)
+      | State.modify f, k => st =>
+        let next := f st
+        k () next
   go init
 
 --| Only the result: runs `prog` from `init` and forgets the final state.
