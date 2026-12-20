@@ -1,5 +1,5 @@
 {
-  "next": 7381,
+  "next": 7382,
   "tickets": [
     {
       "id": 47,
@@ -67308,7 +67308,7 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:35, Sonnet, est. 35 min; on main with SW-7364 merged.",
+      "body": "Started 20 Dec 11:35, Sonnet, est. 35 min; on main with SW-7364 merged.\n\n20 Dec: exact-only version (df8ceb738c, orchestrator's call: the size/cap branch estimated steps). Chain 100 30.5 → 22.0 s, 40 4.4 → 2.2 s, independent 500 over 3 min → 160 s; steps identical. Site 2 follow-up SW-7381.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
@@ -67470,7 +67470,7 @@
     {
       "id": 7375,
       "title": "[Opus] Handler removal stage 5 step 2 (SW-7371, after step 1): specialiser rule unrolling literal lists of alternatives (oneOf, pick), also for plain code; removes the generic oneOfFrom/List.find per-try calls. Whole stage 5 prediction: expressions ≤41.7 G (stop above 49.3 G), scan ≤39.7 G (stop above 46.4 G)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67478,7 +67478,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67555,6 +67555,22 @@
       "where": "",
       "labels": [
         "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7381,
+      "title": "[Opus] Exact size-limit look-ahead for cheaply's as-written read-back (SW-7365 site 2): explain the 225-step gap (9,776 steps for 10,001 nodes in the unit test), then charge exactly (limit − size + 1) steps when the count is exact and each node costs one step; assert equal steps/notes against the real run. Est. 30-40 min. Only if long let bodies still matter after SW-7333 and the SW-7366 design",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
         "impact:low"
       ],
       "epic": "performance",
