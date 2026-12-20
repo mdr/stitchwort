@@ -68200,17 +68200,19 @@
     {
       "id": 7413,
       "title": "[DeepSeek] Bring the benchmark twins' hand-copied parsers in line with std: bench/compare/scan-mechanical and scan-specialised copy the old span-and-count natDigits (std's is one-pass since SW-7409), and the expressions-* twins may copy the old nat (one-pass since SW-7404); their ratios to scan/expressions now compare different algorithms",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 19:55, DeepSeek, est. 25 min.",
+      "body": "Started 20 Dec 19:55, DeepSeek, est. 25 min.\n\nMerged 20 Dec; outputs byte-identical before/after on each twin's benchmark input (lane), check+fmt clean. Model result: DeepSeek, worked, ~15 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "7996f8a27d"
+      ]
     },
     {
       "id": 7414,
