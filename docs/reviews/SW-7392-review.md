@@ -162,3 +162,51 @@ is why they all pass.
   `%Nat.equal(98`; it still fails if the literal is built at run time.
 - The performance log gives scan −1.4%, exactly the stop line, and
   expressions −1.3%: the gain is real but small against the stack risk.
+
+## Recheck (57225e39b3, 20 Dec 2026)
+
+**Verdict: merge.** The stack regression is fixed, and SW-7375's own
+case with it; no probe is worse than main.
+
+The fix (`Simp::restarts`, `builds_around`, `Cx::reaches_itself` in
+`opt.rs`): in a function that builds its result around a call of
+itself, a copy is unrolled only over the rest of its own chain (a
+shorter chain at the same parameter), so a call that starts a chain
+again stays the function's own and `trmc` loops it. Inlining a copy
+where it's made skips one that reaches itself, directly or round a
+ring (at most 64 followed; unknown counts as yes). Both err towards
+not unrolling. Functions that don't build around themselves keep
+their rings of copies: their calls there are tail calls or ordinary
+recursion, costing the frames the function's own recursion would.
+
+Rerun with a rebuilt release binary, `run --machine`, 20 characters of
+input (4,000,003 elements unless said):
+
+| probe | lane | main |
+|---|---|---|
+| the five variants in the first table, and three more mixes of them | 4000003, all | 4000003, except `['a','b'] k` with `['x','y','z']`: out of frames |
+| self-calls under a `match`, each in a constructor (`[k + c, ..build …]` or `[k, k + c, ..build …]` by arm) | 6000005 | 6000005 |
+| a mutual pair, `evens` restarting `odds` on `"ab"` and back on `"cd"` | out of frames at 10 characters (3,000,000 frames' worth: 2,000,003 passes) | out of frames at 10 characters (2,000,003 fails) |
+| the restart through a helper, `restart m k := build m "ab".toList (k + 1)` | out of frames | out of frames |
+
+The last two fail on main too: `trmc` loops neither a mutual pair of
+builders nor one that comes back through a helper. The lane is no
+worse (better on the mutual pair, since `odds` is unrolled). If `trmc`
+ever loops such groups, `builds_around` must look for calls of the
+group, not only of the function itself.
+
+The loop over `n` that inlining unrolled four times is gone: two
+`match … : Nat` in the IR (the copy for `"xyz"` ends in one) against
+one with the rule off; the program is `build`, `build[1]` and
+`build[cells]`. The value probes (lengths 0, 1, 7, 8, non-ASCII,
+division by zero, shared tails) print the same on the lane and main,
+machine and native.
+
+Tests, one at a time with the brief's settings: rt `it` `lower::a_lambda_capturing_variables`,
+`a_short_literal_list_is_unrolled`, `a_literal_and_its_comparison_are_known`,
+`recursion_inside_a_closure_is_not_unrolled`,
+`machine::list_builders_dont_grow_the_stack` and the new
+`list_builders_restarting_on_a_literal_dont_grow_the_stack`: 6 passed.
+Native `it` `handler_direct::builders_restarting_on_a_literal_agree_in_few_frames`,
+`character_literals_unroll_and_agree` and
+`literal_lists_of_alternatives_unroll_and_agree`: 3 passed.
