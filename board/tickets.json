@@ -1,5 +1,5 @@
 {
-  "next": 7401,
+  "next": 7402,
   "tickets": [
     {
       "id": 47,
@@ -67225,7 +67225,7 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 16:37, Sonnet, est. 25 min.",
+      "body": "Started 20 Dec 16:37, Sonnet, est. 25 min.\n\n20 Dec: done (5a20b3a377), every example probed; merges with SW-7392's batch. Follow-up SW-7401.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
@@ -67947,6 +67947,22 @@
         "impact:medium"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7401,
+      "title": "[Sonnet] Doc test for docs/syntax.md's crib: each code example in it is checked (or marked as an expected error with its code), like the guide's checked examples, so the crib can't drift (SW-7359 checked ~20 examples by hand)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:chore",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
