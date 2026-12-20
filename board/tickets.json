@@ -67442,7 +67442,7 @@
     {
       "id": 7373,
       "title": "[Sonnet] A hole's context in a body left with an error prints unsolved unknowns raw (big: List (_a (Succ k) 0) := [_ (Succ k) 0, …]); on main before SW-7364; reproducer in docs/reviews/SW-7364-review.md finding 2",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67450,10 +67450,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 20 Dec 15:00, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 15:00, Sonnet, est. 35 min.\n\nCause: after a case split an unknown's context arguments are patterns (0, Succ k), not variables, so the printer's skip of leading variable arguments (type unknowns) and a number placeholder's variable check (literals) failed and the raw spine printed. Not unsolved-vs-zonk. Fixed in crates/core/src/pretty.rs; example examples/goals/unknown-after-split-printed-bare.sw.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "7eb0dbcca0"
+      ]
     },
     {
       "id": 7374,
