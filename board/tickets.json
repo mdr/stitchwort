@@ -67979,7 +67979,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 16:58, Opus, est. 50 min.",
+      "body": "Started 20 Dec 16:58, Opus, est. 50 min.\n\n20 Dec: built (9b12856ac4): trmc fills a hole under let/match/if in a constructor field; groups ≤4 twinned; builds_around refuses unrolling at calls that call back (loop-step positions). IR identical on benchmarks; +0.4% scan/expressions unexplained (recount in verifier). Opus review started.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
