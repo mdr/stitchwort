@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Print what a nextest filter matches, without running anything (SW-7353).
+
+Usage: dev/test-count [--all] [--] [the nextest arguments after `--`]
+
+    dev/test-count -- -E 'package(stitchwort-core) & test(/hash/)'
+
+Lists the matching tests (the first 30, all with --all) with each one's last
+known time, then the count per binary, the summed known time and how many have
+no recorded time. Exits 1 when nothing matches, 2 when the arguments are
+refused. The command it wraps is `cargo nextest list`, which must have the
+test binaries: it builds the ones the filter's packages need if they are
+stale (as `task test:one` would), and does nothing if they are built. The
+packages and the single binary are chosen as `task test:one` chooses them
+(dev/test-scope, dev/test-one-bin), so a filter names a package, as there.
+
+Times come from target/test-timings.json (written by `task test:inventory`;
+the fastest of the last five runs), in this checkout or, failing that, the
+main checkout's.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def out(cmd):
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr[-3000:])
+        sys.exit(2)
+    return r.stdout
+
+
+def timings():
+    """{test id: seconds} from the first timings store found, or {}."""
+    common = subprocess.run(
+        ["git", "rev-parse", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True
+    ).stdout.strip()
+    roots = [ROOT]
+    if common:
+        roots.append(os.path.dirname(os.path.abspath(os.path.join(ROOT, common))))
+    for root in roots:
+        path = os.path.join(root, "target", "test-timings.json")
+        if os.path.exists(path):
+            try:
+                store = json.load(open(path))
+            except ValueError:
+                continue
+            return {
+                k: min(v.values(), key=lambda e: e["time"])["time"]
+                for k, v in store.get("tests", store).items()
+                if isinstance(v, dict) and v and all(isinstance(e, dict) and "time" in e for e in v.values())
+            }
+    return {}
+
+
+def main():
+    args = sys.argv[1:]
+    show_all = False
+    if args and args[0] == "--all":
+        show_all, args = True, args[1:]
+    if args and args[0] == "--":
+        args = args[1:]
+    if not any(a in ("-E", "--filterset") or a.startswith("--filterset=") for a in args):
+        sys.exit("task test:count: give a filter: -- -E 'package(stitchwort-core) & test(name)'")
+    if not any("package(" in a or a in ("-p", "--package") for a in args):
+        sys.stderr.write(
+            "task test:count: the filter names no package(...), so listing would build every test target\n"
+        )
+        sys.exit(2)
+    scope = out([os.path.join(ROOT, "dev", "test-scope"), "--"] + args).split()
+    binary = out([os.path.join(ROOT, "dev", "test-one-bin"), "--"] + args).strip()
+    extra = ["--test", binary] if binary else []
+    text = out(
+        ["cargo", "nextest", "list", "--release"] + scope + extra + ["--message-format", "json"] + args
+    )
+    times = timings()
+    rows = []
+    for bid, suite in json.loads(text)["rust-suites"].items():
+        for name, case in suite["testcases"].items():
+            if case["filter-match"]["status"] == "matches":
+                rows.append((bid, name, times.get("%s %s" % (bid, name))))
+    rows.sort()
+    for bid, name, t in rows if show_all else rows[:30]:
+        print("%7s  %s %s" % ("?" if t is None else "%.2fs" % t, bid, name))
+    if not show_all and len(rows) > 30:
+        print("         ... %d more (--all lists them)" % (len(rows) - 30))
+    per = {}
+    for bid, _, t in rows:
+        n, s = per.get(bid, (0, 0.0))
+        per[bid] = (n + 1, s + (t or 0.0))
+    print("matches: %d tests" % len(rows))
+    for bid, (n, s) in sorted(per.items()):
+        print("  %-48s %5d tests  %8.1f s known" % (bid, n, s))
+    unknown = sum(1 for r in rows if r[2] is None)
+    print("known time %.1f s; %d without a recorded time%s" % (
+        sum(r[2] or 0.0 for r in rows), unknown, "" if times else " (no target/test-timings.json found)"))
+    sys.exit(0 if rows else 1)
+
+
+main()

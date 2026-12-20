@@ -142,6 +142,24 @@ tasks:
     cmds:
       - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
 
+  build:base:
+    desc: "Build a baseline release binary from a commit into a scratch folder, compiled locally (task build:base -- [--dev] [--out DIR] [COMMIT])"
+    summary: |
+      Checks COMMIT out (default: the merge base with main) as a detached
+      git worktree at DIR/base-<hash>, DIR being `--out DIR` or
+      $BUILD_BASE_DIR (your scratch folder), and builds `stitchwort` and its
+      runtime library there with its own target folder and no kache: a fresh
+      compile, because a binary kache restored timed differently (SW-7337).
+      It is the build users get, without the dev features
+      (bench/compare/README.md); `--dev` also builds the `task build` one in
+      DIR/base-<hash>/target-dev. Prints the binary's path (`release: PATH`
+      and `dev: PATH` with --dev). `stitchwort --version` of the result names
+      the commit. A first build takes minutes: run it in the background under
+      `nice -n 15`. Remove the checkout with
+      `git worktree remove --force DIR/base-<hash>`.
+    cmds:
+      - '{{.ROOT_DIR}}/dev/build-base {{.CLI_ARGS}}'
+
   build:tests:
     desc: Build every release test binary, so the test tiers start at once
     cmds:
@@ -261,13 +279,55 @@ tasks:
       leaves no `.snap.new` (INSTA_UPDATE=no). With UPDATE=1 it records the
       new snapshots instead (INSTA_UPDATE=always), so review the diff
       afterwards and commit it.
+
+      DRY=1 prints the examples and projects NAME matches (the test's own
+      rule: a part of the file name with its `.sw`, or of the project
+      folder name), as `kind/name` lines and a count, and runs and builds
+      nothing. It exits 1 when nothing matches and no part is empty.
     requires:
       vars: [NAME]
     env:
       EXAMPLES: '{{.NAME}}'
       INSTA_UPDATE: '{{if eq .UPDATE "1"}}always{{else}}no{{end}}'
     cmds:
-      - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli -E ''binary(running) & test(/examples::(accepted|goal|rejected|soundness)/)'''
+      - |
+        if [ -n '{{.DRY}}' ]; then
+          cd '{{.ROOT_DIR}}/examples'
+          count=0
+          for item in accept/*.sw reject/*.sw soundness/*.sw goals/*.sw projects/*/*/; do
+            [ -e "$item" ] || continue
+            base=$(basename "$item")
+            old_ifs=$IFS; IFS=,
+            for part in $EXAMPLES; do
+              part=$(printf '%s' "$part" | tr -d ' ')
+              case "$base" in
+                *"$part"*) [ -n "$part" ] && { echo "${item%/}"; count=$((count+1)); break; } ;;
+              esac
+            done
+            IFS=$old_ifs
+          done
+          echo "matches: $count examples or projects for NAME={{.NAME}}"
+          [ "$count" -gt 0 ]
+          exit $?
+        fi
+        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli -E 'binary(running) & test(/examples::(accepted|goal|rejected|soundness)/)'
+
+  test:count:
+    desc: "Print what a nextest filter matches and its last times, running nothing (task test:count -- -E 'package(stitchwort-core) & test(name)'; --all lists every test)"
+    summary: |
+      Lists the tests a filter matches (the first 30; `-- --all -E ...` lists
+      all) with each one's last known time from target/test-timings.json
+      (this checkout's or the main one's; `task test:inventory` writes it),
+      the count per binary, the summed known time and how many tests have no
+      time. Exit 1 when nothing matches. The filter names a package, as for
+      `task test:one`, and is read as that task reads it.
+
+      It runs `cargo nextest list`, which needs the test binaries: it builds
+      the ones the filter's packages (or its one binary) need if they are
+      stale or missing, and builds nothing if they are up to date. Run it in
+      the background after a change if the build would take long.
+    cmds:
+      - '{{.ROOT_DIR}}/dev/test-count -- {{.CLI_ARGS}}'
 
   test:affected:
     desc: "Run the tests a diff can affect (task test:affected; -- --dry-run prints only, --explain says why)"
