@@ -68304,14 +68304,14 @@
     {
       "id": 7419,
       "title": "[DeepSeek] Call-counts: WALK_GREW doc and report line still describe a 4-slot work list; it holds 8 before spilling since SW-7407 (reword or raise the threshold); and chars_of returns nil for an empty text before building the ASCII table (SW-7407 review findings 2-3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 20:50, DeepSeek (SW-7419 + SW-7422 together), est. 20 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68319,14 +68319,14 @@
     {
       "id": 7420,
       "title": "[Opus] Measure first: native closures cost two allocations (Rc<Fun::Closure> plus Box<[Value]> for captures) and free through drop_slow; a one-capture closure costs more than a two-cell list. Store captures inline with the Fun (one allocation). Blocks lazy std designs (SW-7415 finding 1)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68349,14 +68349,14 @@
     {
       "id": 7422,
       "title": "[DeepSeek] dev/profile_top.py: refuse a macOS sample text report with a clear message (it expects samply's gzip JSON and crashes); point at profile_tree.py --under for sample reports (SW-7415 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 20:50, DeepSeek (SW-7419 + SW-7422 together), est. 20 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
