@@ -477,7 +477,10 @@ def check(): {IO} () :=
     );
     with_stack(STACK, move || {
         let mut session = session(&source);
-        let (mut program, limits) = lowered(&mut session, false, false);
+        // Unrolled over its literal lists, `runEach` would call copies of
+        // `runBoth` rather than the one edited below.
+        let (mut program, limits) =
+            stitchwort_rt::opt::with_unroll(false, || lowered(&mut session, false, false));
         let at = (program.globals.iter())
             .position(|g| g.name.ends_with(".runBoth"))
             .expect("runBoth");
@@ -1146,6 +1149,110 @@ def main(): {IO} () :=
         assert!(
             sizes[1] < sizes[0],
             "the twins' code, off and on: {sizes:?}"
+        );
+    });
+}
+
+/// Literal lists of alternatives unrolled (stage 5, step 2;
+/// `STITCHWORT_UNROLL=0` turns it off): a recursive function over a
+/// literal list is copied for the list, each copy taking one element, in
+/// plain code (`firstSome`) and in handler twins (`oneOf`, `pick`). The
+/// program prints the same with the rule on and off, on the machine and
+/// natively: alternatives that fail, an empty list, a list built at run
+/// time (not unrolled), alternatives that abort, and a list longer than
+/// the rule takes.
+#[test]
+fn literal_lists_of_alternatives_unroll_and_agree() {
+    use stitchwort_rt::opt::with_unroll;
+    let source = r#"
+import Std (Char, Empty, IO, List, Nat, NonEmptyList, Option, Parse, Result, Text)
+
+ability Stop where
+  stop: () → {Stop} Empty
+
+def firstSome (tries: List (Nat → Option Nat)) (n: Nat): Option Nat := match tries with
+  | [] => None
+  | [t, ..rest] => match t n with
+    | Some v => Some v
+    | None => firstSome rest n
+
+def attempt (tries: List (Nat → {Stop} Nat)) (n: Nat): {Stop} Nat := match tries with
+  | [] => Empty.absurd Stop.stop()
+  | [t, ..rest] => if n > 100 then t n else attempt rest (n + t n)
+
+def guarded (program: () → {Stop} Nat): Option Nat :=
+  handle program() with
+    | return v => Some v
+    | Stop.stop u, k => None
+
+def word(): {Parse Char} Nat := Parse.pick [("mul(", 1), ("do()", 2), ("don't()", 3)]
+
+def atom(): {Parse Char} Nat :=
+  Parse.oneOf [() => Parse.fail "never", word, Parse.nat, () => Parse.between "(" ")" Parse.nat]
+
+def built (n: Nat): List (() → {Parse Char} Nat) := List.replicate n (() => Parse.nat())
+
+def letters(): {Parse Char} Nat :=
+  Parse.oneOf [() => Parse.char 'a' |> (c => 1), () => Parse.char 'b' |> (c => 2), () => Parse.char 'c' |> (c => 3),
+    () => Parse.char 'd' |> (c => 4), () => Parse.char 'e' |> (c => 5), () => Parse.char 'f' |> (c => 6),
+    () => Parse.char 'g' |> (c => 7), () => Parse.char 'h' |> (c => 8), () => Parse.char 'i' |> (c => 9),
+    () => Parse.char 'j' |> (c => 10)]
+
+def show (r: Result Nat Parse.Failure): Text := match r with
+  | Ok n => "${n}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  let k := 3
+  IO.print "${firstSome [m => if m > 5 then Some (m + k) else None, m => Some (m * 2)] 4}"
+  IO.print "${firstSome [m => None, m => None] 4}"
+  IO.print "${firstSome [] 4}"
+  IO.print "${guarded (() => attempt [m => m + 1, m => m * k, m => Empty.absurd Stop.stop()] 7)}"
+  IO.print "${guarded (() => attempt [m => m + 1, m => m * k, m => m + 50, m => m * 2] 7)}"
+  IO.print "${guarded (() => attempt [] 7)}"
+  IO.print "${["do()", "don't()", "42", "(7)", "x", "(8"].map (line => show (Parse.whole line.toList atom))}"
+  IO.print (show (Parse.whole "12".toList (() => Parse.oneOf (NonEmptyList.cons (() => Parse.fail "no") (built 3)))))
+  IO.print "${["a", "f", "j", "z"].map (line => show (Parse.whole line.toList letters))}"
+"#
+    .to_string();
+    let expected = "Some 8\nNone\nNone\nNone\nSome 340\nNone\n\
+        [\"2\", \"3\", \"42\", \"7\", \"failed\", \"failed\"]\n12\n\
+        [\"1\", \"6\", \"10\", \"failed\"]\n";
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        assert_eq!(reference(&mut session), expected, "reference");
+        let mut copies = Vec::new();
+        for on in [false, true] {
+            for (direct, handlers) in [(true, true), (false, false)] {
+                let (program, limits) =
+                    with_unroll(on, || lowered_with(&mut session, direct, handlers, true));
+                let what = format!("unrolled: {on}, handler removal: {handlers}");
+                assert_eq!(machine(&program, limits), expected, "machine, {what}");
+                assert_eq!(native(&program, limits), expected, "native, {what}");
+                if handlers {
+                    // Copies of `firstSome` (plain code) and of the
+                    // twins of `oneOfFrom` and `List.find`.
+                    let of = |name: &str| {
+                        (program.globals.iter())
+                            .filter(|g| {
+                                g.name.contains(name)
+                                    && g.name.contains('[')
+                                    && !g.name.ends_with("[reuse]")
+                            })
+                            .count()
+                    };
+                    copies.push([
+                        of("firstSome"),
+                        of("Std.Parse.oneOfFrom"),
+                        of("Std.List.find"),
+                    ]);
+                }
+            }
+        }
+        let [off, on] = [copies[0], copies[1]];
+        assert!(
+            (0..3).all(|i| on[i] > off[i]),
+            "copies of firstSome, oneOfFrom and List.find, off and on: {off:?}, {on:?}"
         );
     });
 }

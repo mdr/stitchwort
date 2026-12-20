@@ -776,6 +776,38 @@ lists, notes), which this stage doesn't touch.
   is step 2's ground, and the mechanical twin's lead over the compiled
   code on scan was mostly not this optimiser's to take. Each twin call's
   `Direct.Step` cell, built and matched again by its caller, is also left.
+- *Step 2 as built* (SW-7375; details in the performance log): a
+  specialiser rule on known constructor chains, not on `Parse`. A literal
+  list (a chain of a type's constructors, at most `UNROLL_CELLS` = 8, at
+  least one element) given to a recursive function that takes that
+  argument apart is a shape of its own (`Simp::spine`): the function is
+  copied for it, its match takes one arm, and the call on the rest gets a
+  copy of its own, down to the list's end, so each element is known where
+  it's used. The elements' functions are copied for even though they
+  change from round to round (Lean's rule asks that they don't); the
+  chain bounds the copies, with `COPIES_PER_FUNCTION`, the early-copy
+  depth and the budget as before, and the cost and `Own` checks still
+  leave unused a copy that would build the list again. It works in both
+  runs: in plain code where the recursion is a direct call
+  (`List.find` with a pure predicate, a user's `firstSome`), and in the
+  handler twins, where `oneOfFrom[handled]` and `List.find[handled]`
+  (`pick`) unroll and each alternative's twin is called directly. Plain
+  code over `{Parse}` keeps its recursion in a bind's continuation, which
+  no copy reaches; its twins carry it. Two supporting changes: a `let` of
+  a small literal is split into `let`s of its parts, as records of
+  functions already were, so a match on it takes its arm; and the second
+  run reads a twin's parameters through the names the unsimplified twin
+  binds them to (`unaliased`), without which no rule saw a twin's list or
+  closure parameter used. A list built at run time (Day 18's
+  `operators.map`) isn't unrolled. `STITCHWORT_UNROLL=0` switches it all
+  off. Measured (whole stage 5, against step 1): expressions 50.61 G to
+  **48.50 G** (prediction 41.7 G, stop 49.3 G), scan 50.65 G to
+  **43.19 G** (prediction 39.7 G, stop 46.4 G): both inside their stop
+  lines, both short of the prediction. Expressions' remaining gap to the
+  hand-specialised twin is mostly not literal lists **[estimated, not
+  profiled]**: `pick` over a list built per try, and the small
+  combinators' `Step` and `Option` results built and matched at once
+  (SW-7371's third kind), which neither step removes.
 
 **Stage 6 (candidate): results without a cell.** A twin returning its
 value, state and tag in registers. It can't be written in Stitchwort,
