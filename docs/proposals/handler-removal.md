@@ -755,10 +755,13 @@ lists, notes), which this stage doesn't touch.
 
   What the second run does differently from the first: it simplifies
   only the twins (and the copies it makes of them), reading every other
-  body as the first run left it; it makes no new lambda for a closure
-  (`closure`'s constant captures, `Redirect`'s copies), because a direct
-  entry finds a closure's twin by its lambda, and a closure of a new
-  lambda would find none and take the residual fold; and it knows
+  body as the first run left it; it makes no closure of a new lambda from
+  a known closure (`closure`'s constant captures, `Redirect`'s copies),
+  because a direct entry finds a closure's twin by its lambda, and a
+  closure of a new lambda would find none and take the residual fold
+  (other rules still make lambdas, bind reassociation among them; a
+  closure of one answers `NoEntry`, which is always correct, only
+  slower); and it knows
   `%directEntry` of a known closure or function, with the constant
   table, as the `Entry` of its twin or `NoEntry`, so a twin copied for a
   known closure calls that closure's twin directly (`many[handled]` for

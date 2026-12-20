@@ -162,18 +162,19 @@ pub fn optimize(p: &mut Program, types: Types) {
 /// aren't, exist. Copies spend `allowance`, what is left of the twins'
 /// own (§4).
 ///
-/// Two rules differ from the first run. No closure becomes a closure of a
-/// new lambda ([`Simp::closure`], [`Redirect`]): a direct entry finds a
-/// closure's twin by its lambda, and a new one would have none. And a
-/// direct entry of a known closure or function is looked up now
+/// Two rules differ from the first run. A known closure's captures are not
+/// substituted into a closure of a new lambda ([`Simp::closure`]), and
+/// [`Redirect`] makes no copy of a lambda: a direct entry finds a
+/// closure's twin by its lambda, and a new one would have none. Other
+/// rules still make lambdas (reassociating binds, [`Simp::reassociated`]);
+/// a closure of one has no entry, so a direct entry of it answers
+/// `NoEntry` and takes the residual fold, which is correct, only slower.
+/// And a direct entry of a known closure or function is looked up now
 /// ([`Simp::direct_entry`]), so a twin copied for a known closure calls
 /// that closure's twin.
-pub fn optimize_twins(p: &mut Program, types: Types, first: usize, allowance: usize) {
-    // The last of the name: a program may declare its own `Direct.Step`,
-    // lowered before the pass adds its type.
-    let step = (p.types.iter())
-        .rposition(|t| &*t.name == "Direct.Step")
-        .map(|i| TypeId(u32::try_from(i).expect("types fit")));
+///
+/// `step` is the `Direct.Step` type the direct pass added.
+pub fn optimize_twins(p: &mut Program, types: Types, step: TypeId, first: usize, allowance: usize) {
     let mut cx = Cx::new(p, types, Some((step, allowance)));
     for i in 0..cx.globals.len() {
         cx.note(i);
@@ -188,7 +189,7 @@ impl Cx {
     /// The optimiser's state for `p`, whose globals and lambdas it takes;
     /// `twins` for the run over handler twins: `Direct.Step` and the
     /// allowance.
-    fn new(p: &mut Program, types: Types, twins: Option<(Option<TypeId>, usize)>) -> Cx {
+    fn new(p: &mut Program, types: Types, twins: Option<(TypeId, usize)>) -> Cx {
         let n = p.globals.len();
         let program_size: usize = p
             .globals
@@ -247,7 +248,7 @@ impl Cx {
             worse: HashSet::default(),
             nested: 0,
             twins: twins.is_some(),
-            step: twins.and_then(|(step, _)| step),
+            step: twins.map(|(step, _)| step),
             unroll: unroll_enabled(),
             unroll_chars: unroll_enabled() && unroll_chars_enabled(),
             unrolled: HashMap::default(),
