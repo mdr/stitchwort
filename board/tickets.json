@@ -1,5 +1,5 @@
 {
-  "next": 7380,
+  "next": 7381,
   "tickets": [
     {
       "id": 47,
@@ -67458,7 +67458,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).\n\n20 Dec: built (d013a88f4f): expressions 56.8 → 50.4 G (−11%, prediction 45.9, stop 51.4), scan 53.3 → 50.6 G (−5%, above stop 48.9: lists of alternatives, step 2's ground). Opus review started before merge.",
+      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).\n\n20 Dec: built (d013a88f4f): expressions 56.8 → 50.4 G (−11%, prediction 45.9, stop 51.4), scan 53.3 → 50.6 G (−5%, above stop 48.9: lists of alternatives, step 2's ground). Opus review started before merge.\n\n20 Dec: Opus review: merge, one fix ea82dfecbe (Direct.Step looked up by name took the user's type if declared; now the pass's own). Follow-ups SW-7380. Merged; verifier running.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67522,7 +67522,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7374 review finding 2 confirms: report_sizes misses …[handled][N] too.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67535,6 +67535,22 @@
       "where": "",
       "labels": [
         "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7380,
+      "title": "[Sonnet] SW-7374 review follow-ups (docs/reviews/SW-7374-review.md): handlers::apply returns the Direct.Step type id it made instead of optimize_twins looking it up by name (end state for the rposition fix); optimize_twins doc and handler-removal.md §7 say no new lambdas, but reassociation still makes them (reword or switch off); used_here ignores if/NumSwitch/prim uses (perf only); twin size per copy not visible (STITCHWORT_DIRECT_SIZES-style note)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
         "impact:low"
       ],
       "epic": "performance",
