@@ -66410,7 +66410,7 @@
     {
       "id": 7313,
       "title": "[Sonnet] State.run's modify clause computes eagerly (SW-7311 stage 0): write the clause as let next := f st; k () next (crates/elab/src/std/State/State.sw) so the bind continuation doesn't capture the old state; reproducer (3,000 pushes under Fail.toResult (() => State.run …): 3,000 copies → 0) in docs/proposals/state-in-place-open-row.md; copy-count test; State.run's hash changes (re-record)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66418,15 +66418,19 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:21, Sonnet, one lane for SW-7313+7314 (worktree SW-7313), est. 35 min.",
+      "body": "Started 20 Dec 11:21, Sonnet, one lane for SW-7313+7314 (worktree SW-7313), est. 35 min.\n\nMerged 20 Dec; check 461 passed incl. every hash_stability snapshot and pins; the two rt whole-example sweeps (heavy set, 760 s+) timed out at 600 s and are Overmind's. Model result: Sonnet, worked, ~15 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "969ac9b2d0",
+        "df61518a1b",
+        "bad9550990"
+      ]
     },
     {
       "id": 7314,
       "title": "[Sonnet] Runner: move the continuation out of a unique Call node and call it by value (SW-7311 stage 1): run.rs ~861/921 clone it, so at main's {IO} row a local array kept across an operation copies every turn (2,000 turns → 1,999 copies); copy-count test with the note's {IO} probe",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66434,10 +66438,14 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:21, Sonnet, one lane for SW-7313+7314 (worktree SW-7313), est. 35 min.",
+      "body": "Started 20 Dec 11:21, Sonnet, one lane for SW-7313+7314 (worktree SW-7313), est. 35 min.\n\nMerged 20 Dec; check 461 passed incl. every hash_stability snapshot and pins; the two rt whole-example sweeps (heavy set, 760 s+) timed out at 600 s and are Overmind's. Model result: Sonnet, worked, ~15 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "969ac9b2d0",
+        "df61518a1b",
+        "bad9550990"
+      ]
     },
     {
       "id": 7315,
