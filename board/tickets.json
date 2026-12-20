@@ -67400,7 +67400,7 @@
     {
       "id": 7370,
       "title": "[Sonnet] SW-7328 review follow-ups (docs/reviews/SW-7328-review.md): Preadmitted::is_empty ignores sealed (and proofs), so state/decl.rs's reset check misses leftovers; PreadmittedMatch doc says match only (now decisions, lifted proofs, sealed); add a withRetry/noRetry accept example pinning helper names the same with or without a retry; testing.md lines on hash_stability::dump/HASH_DUMP_PROJECT and filtering STITCHWORT_RETRY_METRICS=trace",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67408,7 +67408,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 20 Dec 16:03, Sonnet, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
