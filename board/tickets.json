@@ -67686,7 +67686,7 @@
     {
       "id": 7387,
       "title": "[Sonnet] Lambdas keep the name of the definition they were written in through specialiser copies: after SW-7375's unrolling, a lambda in bumpAll's literal list is named Main.runAll[0].λ10 (the copy's owner). Carry an origin owner on each lambda from lowering and use it for names; then drop with_unroll(false) from handler_direct::a_lambda_made_in_a_lambda_is_named_after_its_definition (SW-7376 × SW-7375)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67694,7 +67694,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:52, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 14:52, Sonnet, est. 30 min.\n\nBuilt (d17f3522ff): Lambda.origin (DefId, name) set in lowering, copied by the three lambda-copy paths; closures(), lifted() and profile rows use it. scan bench 40.13 G vs 40.12 G baseline (noise). Tests: native handler_direct:: (26), rt lower:: + profile:: (51), cli running profile (7) pass; the naming test runs with unrolling on. rt profile test renamed to ...written_in, row Main.shifted.λ.\n",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
