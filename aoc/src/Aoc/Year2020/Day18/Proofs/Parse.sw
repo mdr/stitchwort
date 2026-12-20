@@ -34,7 +34,7 @@ theorem spacedWritten ∀ (operator: Operator): (operator.spaced).toList = [' ',
 theorem readsOperator ∀ (operators: NonEmptyList Operator):
     Parse.Reads (() => operator operators) (read found =>
       found ∈ operators.toList ∧ read = [' ', Spec.symbol found, ' ']) :=
-  Parse.readsWeaken (Parse.readsPickBy operators Operator.spaced) (read found (Both member same) =>
+  Parse.readsWeaken (Parse.readsPickedBy operators Operator.spaced) (read found (Both member same) =>
     Both member (rewrite same then spacedWritten found))
 
 theorem readsOperand ∀ (strengthOf: Operator → Nat) (strength: Nat) (expression: () → {Parse Char} Expression)
