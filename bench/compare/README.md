@@ -22,6 +22,15 @@ Both tasks build `stitchwort` and its native runtime library, then run
 hyperfine and PyPy). Output goes to `target/compare/<YYYY-MM-DD>T<HHMMSS>-<host>.json` and
 `.md`.
 
+The build is the one users get: `cargo build --release -p stitchwort-cli -p
+stitchwort-standalone` without `--features stitchwort-cli/dev` (`native` is a
+default feature, so `build --native` works). The dev feature set turns on
+`stitchwort-rt/alloc-trace`, whose hooks are compiled into the runtime library
+the native executable links (`libstitchwort_standalone.a`, found beside the
+`stitchwort` that built it), and measured 1-7% more instructions (octopus +0.9%, disk +2.5%, bridge +3.1%, expressions +4.5%, scan +6.6%) on the
+bench programs (SW-7389). Don't compare a count with one from a
+`task build` binary.
+
 The stamps are chosen when the run starts, and the JSON is rewritten with
 `"partial": true` after each program finishes (a temp file renamed over it, so
 a stop never leaves half a file). If a run stops, crash or is killed, restart

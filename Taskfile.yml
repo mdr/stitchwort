@@ -84,6 +84,9 @@ vars:
   # (crates/cli/tests/running/build.rs), and what crates/dev-features turns on. Test
   # builds get it from the crates' dev-dependencies, whatever `-p` selects;
   # a build of the CLI has to ask. The default (distributed) binary has none.
+  # The bench: and profile: tasks leave it out: the native executables they
+  # measure link a runtime library built with it that has alloc-trace hooks
+  # (1-7% more instructions, SW-7389).
   DEV_FEATURES: '--features stitchwort-cli/dev'
   # Every task that runs tests runs them under dev/memguard, which kills the
   # whole process tree when its memory passes the tier's cap, in GB
@@ -903,7 +906,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli
       - bash bench/native/bench.sh {{.BENCH_SW}} {{.ROUNDS}}
 
   bench:compare:
@@ -918,7 +921,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - nix develop .#compare -c bash bench/compare/compare.sh --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
   bench:aoc:
@@ -936,7 +939,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - python3 -I bench/aoc/sweep.py --sw {{.BENCH_SW}} {{if .FILTER}}--filter '{{.FILTER}}'{{end}} {{.CLI_ARGS}}
 
   bench:solver:
@@ -956,7 +959,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - bash bench/solver/bench.sh {{.BENCH_SW}} {{.ROUNDS}}
 
   bench:compare:check:
@@ -965,7 +968,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - nix develop .#compare -c bash bench/compare/compare.sh --check --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
   bench:instructions:
@@ -988,7 +991,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - python3 -I bench/compare/instructions.py --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
   stack:peak:
@@ -1055,7 +1058,7 @@ tasks:
       CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
       CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
     cmds:
-      - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - python3 -I dev/profile-native --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
   perf:sample-top:
