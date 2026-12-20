@@ -1,5 +1,5 @@
 {
-  "next": 7372,
+  "next": 7374,
   "tickets": [
     {
       "id": 47,
@@ -67281,7 +67281,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 20 Dec 10:48, Opus, est. 25 min; then an Opus read of the Unchanged argument before merge.\n\n20 Dec 11:21: built (8861561729): Unchanged looks through unsolved metas, Rebuild keeps their applications shared; 22-line chain 86.7M steps fail → 7.9M ok; 100 lines 33 s (rest is SW-7365). Fable read of the identity argument (Unchanged + Rebuild) started.",
+      "body": "Started 20 Dec 10:48, Opus, est. 25 min; then an Opus read of the Unchanged argument before merge.\n\n20 Dec 11:21: built (8861561729): Unchanged looks through unsolved metas, Rebuild keeps their applications shared; 22-line chain 86.7M steps fail → 7.9M ok; 100 lines 33 s (rest is SW-7365). Fable read of the identity argument (Unchanged + Rebuild) started.\n\n20 Dec: Fable review: merge (docs/reviews/SW-7364-review.md, aa0d402d78): identity argument holds for Unchanged and Rebuild; kernel refuses Term::Meta so unaffected; 4 probes byte-identical with main. Findings SW-7372, SW-7373. Merge waits for SW-7369's verifier.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
@@ -67394,6 +67394,38 @@
       ],
       "epic": "performance",
       "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7372,
+      "title": "[DeepSeek] SW-7364 review finding 1: more tests in crates/core/tests/it/rebuild.rs for unsolved-unknown refinement: an implicit application of an unknown, reread and reread_in on an unknown-headed value, an unsolved unknown applied to a solved one (docs/reviews/SW-7364-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7373,
+      "title": "[Sonnet] A hole's context in a body left with an error prints unsolved unknowns raw (big: List (_a (Succ k) 0) := [_ (Succ k) 0, …]); on main before SW-7364; reproducer in docs/reviews/SW-7364-review.md finding 2",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
