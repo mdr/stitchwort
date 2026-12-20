@@ -1,5 +1,6 @@
 ---
 source: crates/rt/tests/it/lower.rs
+assertion_line: 478
 expression: "ir(r#\"\nimport Std (Nat, Text, Int)\ndef scale (a: Nat) (b: Nat) (xs: List Nat): List Nat := xs.map (x => a * x + b)\n\n-- The fold is in a pure function: an unannotated lambda inside `main`'s\n-- `{IO}` takes the ambient row, so `foldLeft` there would be called at `{IO}`.\ndef total (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x + k)\n\ndef main(): {IO} () :=\n  let k := 3\n  IO.print (Nat.toText (total k (scale k 1 [1, 2])))\n\"#)"
 ---
 native Std.Nat.add = %Nat.add/2
@@ -18,10 +19,7 @@ fn Std.List.foldLeft[empty](v0, v1, v2) {5 slots} =
 fn Main.scale(v0, v1, v2) {3 slots} = Std.List.map[empty][0](v2, v0, v1)
 fn Main.total(v0, v1) {2 slots} = Std.List.foldLeft[empty][1](v1, 0, v0)
 fn Main.main(v0) {2 slots} =
-  let v1 = %NatToText({
-    let v1 = Std.List.map[empty][0][2](3, 1)
-    Std.List.foldLeft[empty][5](v1, 0)
-  })
+  let v1 = %NatToText(Std.List.foldLeft[empty][5](0))
   Call(L(%print(v1)), done-k)
 fn Std.List.map[empty][0](v0, v1, v2) {5 slots} =
   let v3 = %HoleNew()
@@ -32,17 +30,16 @@ fn Std.List.foldLeft[empty][1](v0, v1, v2) {5 slots} =
     Nil => v1
     Cons(head: v3, tail: v4) => Std.List.foldLeft[empty][1](v4, %Nat.add(%Nat.add(v1, v3), v2), v2)
   }
-fn Std.List.map[empty][0][2](v0, v1) {2 slots} = Cons(%Nat.add(%Nat.mul(v0, 1), v1), Std.List.map[empty][0][3](v0, v1))
-fn Std.List.map[empty][0][3](v0, v1) {2 slots} = Cons(%Nat.add(%Nat.mul(v0, 2), v1), Std.List.map[empty][0][4](erased, erased))
-fn Std.List.map[empty][0][4](v0, v1) {2 slots} = Nil
-fn Std.List.foldLeft[empty][5](v0, v1) {4 slots} =
+const Std.List.map[empty].%11 {0 slots} = Cons(4, Std.List.map[empty].%12)
+const Std.List.map[empty].%12 {0 slots} = Cons(7, Nil)
+const Std.List.map[empty].%13 {0 slots} = Nil
+fn Std.List.foldLeft[empty][5](v0) {1 slots} = Std.List.foldLeft[empty][6](%Nat.add(%Nat.add(v0, 4), 3))
+fn Std.List.foldLeft[empty][6](v0) {1 slots} = Std.List.foldLeft[empty][7](Nil, %Nat.add(%Nat.add(v0, 7), 3))
+fn Std.List.foldLeft[empty][7](v0, v1) {4 slots} =
   match v0: List {
     Nil => v1
-    Cons(head: v2, tail: v3) => Std.List.foldLeft[empty][5](v3, %Nat.add(%Nat.add(v1, v2), 3))
+    Cons(head: v2, tail: v3) => Std.List.foldLeft[empty][7](v3, %Nat.add(%Nat.add(v1, v2), 3))
   }
-fn Std.List.foldLeft[empty][5][6](v0) {1 slots} = Std.List.foldLeft[empty][5][7](%Nat.add(%Nat.add(v0, 4), 3))
-fn Std.List.foldLeft[empty][5][7](v0) {1 slots} = Std.List.foldLeft[empty][5][8](%Nat.add(%Nat.add(v0, 7), 3))
-fn Std.List.foldLeft[empty][5][8](v0) {1 slots} = v0
 fn Std.List.map[empty][cells](v0, v1, v2, v3) {8 slots} =
   match v0: List {
     Nil => %HoleFill(v2, v3, Nil)
@@ -61,6 +58,6 @@ fn Std.List.map[empty][0][cells](v0, v1, v2, v3, v4) {9 slots} =
   }
 entry {1 slots} =
   %Effect.lift({
-    let v0 = %NatToText(Std.List.foldLeft[empty][5][6](0))
+    let v0 = %NatToText(Std.List.foldLeft[empty][7](Nil, 17))
     Call(L(%print(v0)), done-k)
   })

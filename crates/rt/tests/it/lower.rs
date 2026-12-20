@@ -770,6 +770,61 @@ def main(): {IO, Fail} () :=
     assert!(pick.contains("%Nat.equal(100"), "{pick}");
 }
 
+/// A call whose every argument is known data, as `map .fst` of a literal
+/// list of pairs is in `pick`'s failure note, is a constant made at
+/// compile time: the loop neither builds the pairs nor maps them
+/// (SW-7421).
+#[test]
+fn a_call_on_a_literal_list_is_a_constant() {
+    let ir = ir_pruned(&with_k(
+        "type Kind = | On | Off\n\
+         def firsts (xs: List (Text, Kind)): List Text := xs.map .fst\n\
+         def loop (k: Nat) (acc: Nat): Nat := match k with\n\
+         \x20 | 0 => acc\n\
+         \x20 | Succ j => loop j (acc + (firsts [(\"do()\", On), (\"don't()\", Off)]).length)",
+        "loop k 0",
+    ));
+    let body = function(&ir, "Main.loop");
+    assert!(!body.contains("Std.List.map"), "{ir}");
+    assert!(!body.contains("MkPair("), "{ir}");
+}
+
+/// A call whose value would be larger than `FOLD_SIZE` stays a call:
+/// `octupled` of seven numbers is a list of 56, kept for the whole run if
+/// it were a constant. `doubled`'s 14 is folded (SW-7421).
+#[test]
+fn a_large_value_is_not_folded() {
+    let program = |name: &str, copies: usize| {
+        let x = vec!["x"; copies].join(", ");
+        with_k(
+            &format!(
+                "def {name}: List Nat -> List Nat\n\
+                 \x20 | [] => []\n\
+                 \x20 | [x, ..rest] => [{x}, ..{name} rest]\n\
+                 def loop (k: Nat) (acc: Nat): Nat := match k with\n\
+                 \x20 | 0 => acc\n\
+                 \x20 | Succ j => loop j (acc + ({name} [1, 2, 3, 4, 5, 6, 7]).length)"
+            ),
+            "loop k 0",
+        )
+    };
+    // A folded call reads a constant named after the function
+    // (`Main.doubled.%57`), not a call of it or of a copy.
+    let calls = |body: &str, name: &str| {
+        body.contains(&format!("{name}(")) || body.contains(&format!("{name}["))
+    };
+    let small = ir_pruned(&program("doubled", 2));
+    assert!(
+        !calls(function(&small, "Main.loop"), "Main.doubled"),
+        "{small}"
+    );
+    let large = ir_pruned(&program("octupled", 8));
+    assert!(
+        calls(function(&large, "Main.loop"), "Main.octupled"),
+        "{large}"
+    );
+}
+
 /// A literal's characters are a constant list only up to
 /// `CHARS_LITERAL_CAP`: one character over, the conversion stays at run
 /// time (SW-7395). Both give the same output.

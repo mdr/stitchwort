@@ -8719,3 +8719,57 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   with a spill check per element, on every call (estimated, not
   profiled), and `sw_prim_owned`'s argument list was built
   twice.
+
+### SW-7421: a call whose every argument is known data is a constant made at compile time (20 Dec 2026)
+
+- **The problem.** SW-7415 found `pick`'s failure note
+  (`noteWords`: `Literals (words.toList.map .fst)`) mapped its literal
+  choices on every failed try: in scan's IR, `pick`'s lambda calls
+  `Std.List.map[empty][9](Cons(v2, v4))` with the pairs built from
+  literals, at nearly every position of the input (about 3.6 M on the
+  benchmark). Its profile had `List.map` at 4.9% of samples and
+  `State.note` dropping the old `expected` (whose cells include the
+  map's two conses) at 14%. The specialiser already makes a copy of a
+  recursive function for a literal list (SW-7399's chains, with records of
+  constants among the elements), but refused a call whose *every*
+  argument is known with nothing open: such a copy takes no parameters.
+- **Measured before building** (`STITCHWORT_DUMP_IR` with a trace of
+  the refused calls, on the five benchmarks' days): scan has one such
+  call (`map` of `pick`'s two pairs), expressions one site (`pickBy`'s
+  operator words, `" + "` and `" * "`, three folds), bridge, disk and
+  octopus none.
+- **The change** (`crates/rt/src/opt.rs`, `Simp::folded_call`). A copy
+  for a call with every argument known and nothing open is made as a
+  *constant*, simplified at once (as early copies are), with its
+  chains' bookkeeping so that its call on the rest of the chain is a
+  fold of its own. If its value comes to closed data (a literal, a
+  constant, or a constructor of these that `note_constant` knows) of at
+  most `FOLD_SIZE` (64) nodes, counting the constants it reads
+  (`Simp::data_size`), the call is that value, or a load of the
+  constant; otherwise the constant is emptied and left unused (pruned),
+  and the call is what it was. So nothing is computed at run time that
+  wasn't: a constant computed when first used would keep its value for
+  the run and could compute it where the call didn't. At most 32 tries
+  per function (`FOLDS_PER_FUNCTION`); the copies' existing bounds
+  (`EARLY_DEPTH`, `UNROLL_CELLS`, `SHAPE_DEPTH`) bound the rest. It is
+  general: any function called on literal data, not only Parse's.
+  `pick`'s note becomes `Literals(Std.List.map[empty][9].%300)`, a
+  load of the constant list `["do()", "don't()"]`.
+- **Prediction and stop line** (before measuring): scan −5 to −9%,
+  expressions −1 to −3%, the others flat; stop if no benchmark moves 1%.
+- **Instructions** (`instructions.py --runs 3`, medians, `build:base`
+  binaries of main 14f4138782 and the change a0fe194f11, **measured**):
+  scan 21.70 G → 19.28 G (**−11.1%**), expressions 35.18 → 34.22
+  (**−2.7%**), bridge 21.51 → 21.44 (−0.3%; the base's spread was
+  1.9%), disk 31.41 → 31.32 (−0.3%), octopus 9.16 → 9.14 (−0.2%);
+  geomean −3.0%. Every run's output matched `expected.txt`. More than
+  predicted on scan: besides the map, the lambda no longer builds the
+  three cells of the pairs' list on every try.
+- **Code size** (`stitchwort build --native` of each day, **measured**):
+  executables scan +112 bytes, expressions +160, the others +16 (the
+  version string); native instructions (`STITCHWORT_NATIVE_SIZES`,
+  summed) scan 6,073 → 6,061, expressions 7,221 → 7,211.
+- **Tests.** `lower::a_call_on_a_literal_list_is_a_constant` (`map .fst`
+  of a literal list of pairs in a loop: no call of `map`, no pair
+  built; on main both are there) and `lower::a_large_value_is_not_folded`
+  (a list of 14 folded, one of 56 left a call).

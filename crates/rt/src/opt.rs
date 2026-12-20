@@ -118,10 +118,10 @@ const SHAPE_DEPTH: u32 = 3;
 /// copy unrolled over it ([`Simp::spine`]): a literal list of seven
 /// alternatives and its end.
 const UNROLL_CELLS: usize = 8;
-/// The largest value (in [`size`]) a call with every argument known is
-/// folded to ([`Simp::folded_call`]): a literal list of eight words, each
-/// in a record of three fields.
-const FOLD_SIZE: usize = 64;
+/// The largest value a call with every argument known is folded to
+/// ([`Simp::folded_call`]), in nodes with the constants it reads
+/// ([`Simp::data_size`]): a literal list of twenty words.
+pub const FOLD_SIZE: usize = 64;
 /// How many calls of one function (with its copies) with every argument
 /// known are tried as constants ([`Simp::folded_call`]): each try
 /// simplifies a copy of its body.
@@ -2916,7 +2916,20 @@ impl Simp<'_> {
             return None;
         }
         if known.len() == args.len() && open == 0 {
-            return self.folded_call(g, known);
+            if let Some(value) = self.folded_call(g, known) {
+                return Some(value);
+            }
+            // Not a constant: still a copy for the functions and
+            // dictionaries among them (`map` of a folded list with
+            // `label`), without the data, as before data was known.
+            let functions: Vec<_> = (known.iter())
+                .filter(|(_, f, _)| !self.plain_data(f))
+                .cloned()
+                .collect();
+            if functions.len() == known.len() {
+                return None;
+            }
+            return self.copy_for(g, args, &functions);
         }
         let key = format!(
             "{i}:{}",
@@ -3215,16 +3228,25 @@ impl Simp<'_> {
         let value = &body.expr;
         let data = match value {
             Expr::Lit(_) | Expr::Erased => true,
-            Expr::Global(h) => self.cx.params[h.0 as usize] == 0,
+            // (A function being simplified is a placeholder constant
+            // meanwhile, so its parameters are counted too.)
+            Expr::Global(h) => {
+                self.cx.params[h.0 as usize] == 0
+                    && matches!(
+                        self.cx.globals[h.0 as usize].kind,
+                        GlobalKind::Constant { .. }
+                    )
+            }
             Expr::Ctor(..) => self.cx.consts[made].is_some(),
             _ => false,
         };
-        if !data || size(value) > FOLD_SIZE {
+        if !data || self.data_size(value, FOLD_SIZE + 1) > FOLD_SIZE {
             let GlobalKind::Constant { body } = &mut self.cx.globals[made].kind else {
                 return None;
             };
             body.expr = Expr::Erased;
             self.cx.consts[made] = None;
+            self.cx.aliases[made] = None;
             return None;
         }
         // A literal, a constructor without fields or another constant is
@@ -3235,6 +3257,56 @@ impl Simp<'_> {
         };
         self.cx.folded.insert(made, value.clone());
         Some(value)
+    }
+
+    /// Whether `e` is data with no function in it: literals, and
+    /// constructors and constants of them, at most [`FOLD_SIZE`] nodes
+    /// read.
+    fn plain_data(&self, e: &Expr) -> bool {
+        let mut seen = 0;
+        let mut todo = vec![e];
+        while let Some(e) = todo.pop() {
+            seen += 1;
+            if seen > FOLD_SIZE {
+                return false;
+            }
+            match e {
+                Expr::Lit(_) | Expr::Erased => {}
+                Expr::Ctor(_, _, fields) => todo.extend(fields),
+                Expr::Global(h) if self.cx.params[h.0 as usize] == 0 => {
+                    match &self.cx.consts[h.0 as usize] {
+                        Some(v) => todo.push(v.as_ref()),
+                        None => return false,
+                    }
+                }
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    /// How many nodes data `e` has (in [`size`]), the constants it reads
+    /// counted in, up to `most`: what a value folded at compile time
+    /// ([`Simp::folded_call`]) keeps for the whole run.
+    fn data_size(&self, e: &Expr, most: usize) -> usize {
+        let mut count = 0;
+        let mut todo = vec![e];
+        while let Some(e) = todo.pop() {
+            count += 1;
+            if count >= most {
+                break;
+            }
+            match e {
+                Expr::Ctor(_, _, fields) => todo.extend(fields),
+                Expr::Global(h) => {
+                    if let Some(v) = &self.cx.consts[h.0 as usize] {
+                        todo.push(v.as_ref());
+                    }
+                }
+                _ => {}
+            }
+        }
+        count
     }
 
     /// Adds to `cost` what the functions in `shape` cost when applied: its
