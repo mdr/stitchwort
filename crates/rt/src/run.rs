@@ -871,10 +871,18 @@ impl<'t, E: Executor> Runner<'t, E> {
                     // §9.1.6).
                     Value::Data(t, _) if t == s.bind_node => Focus::Comp(self.m.step_comp(c)?),
                     Value::Data(t, fields) if t == s.done => Focus::Ret(fields[0].clone()),
-                    Value::Data(t, fields) if t == s.call => {
+                    Value::Data(t, mut fields) if t == s.call => {
+                        // A `Call` node nothing else holds hands over its
+                        // rest, so the continuation is unique while it
+                        // runs and an array it captured changes in place.
+                        // A shared node (the rest may run again) is cloned
+                        // from.
                         let cont = match &fields[1] {
                             Value::Fun(f) if matches!(**f, Fun::DoneK) => Cont::Done,
-                            rest => Cont::Fn(rest.clone()),
+                            _ => match Rc::get_mut(&mut fields.0) {
+                                Some(own) => Cont::Fn(std::mem::take(&mut own[1])),
+                                None => Cont::Fn(fields[1].clone()),
+                            },
                         };
                         let op = fields[0].clone();
                         drop(fields);
@@ -924,17 +932,17 @@ impl<'t, E: Executor> Runner<'t, E> {
                         let base = self.frames.len();
                         self.frames.extend(upper);
                         self.marks.extend(marks.into_iter().map(|j| j + base));
-                        Focus::Comp(self.apply_cont(&cont, v)?)
+                        Focus::Comp(self.apply_cont(cont, v)?)
                     }
                 },
             };
         }
     }
 
-    fn apply_cont(&mut self, cont: &Cont, v: Value) -> Result<Value, ResourceError> {
+    fn apply_cont(&mut self, cont: Cont, v: Value) -> Result<Value, ResourceError> {
         match cont {
             Cont::Done => Ok(Value::data(self.m.shapes().done, [v])),
-            Cont::Fn(rest) => self.m.call(rest.clone(), vec![v]),
+            Cont::Fn(rest) => self.m.call(rest, vec![v]),
         }
     }
 
@@ -1056,7 +1064,7 @@ impl<'t, E: Executor> Runner<'t, E> {
         let reply = self.translate_back(&frames, &back, reply);
         self.frames = frames;
         Ok(Routed::Performed(Focus::Comp(
-            self.apply_cont(&cont, reply?)?,
+            self.apply_cont(cont, reply?)?,
         )))
     }
 
@@ -1156,7 +1164,7 @@ impl<'t, E: Executor> Runner<'t, E> {
         let base = self.frames.len();
         self.frames.extend(frames);
         self.marks.extend(marks.into_iter().map(|j| j + base));
-        Ok(Focus::Comp(self.apply_cont(&cont, reply)?))
+        Ok(Focus::Comp(self.apply_cont(cont, reply)?))
     }
 
     /// Performs operation `op`, of the program's [`MainRow`]: its reply.
