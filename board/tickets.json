@@ -67179,7 +67179,7 @@
     {
       "id": 7357,
       "title": "[Sonnet] worktree:new builds the release CLI; find why test:one recompiles after task build (SW-7347 T6; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67187,10 +67187,13 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 15:42, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 15:42, Sonnet, est. 30 min.\n\nMerged 20 Dec. Recompile after task build is test-only units except cargo outside nix develop (CARGO_PROFILE_RELEASE_INCREMENTAL differs → 14 crates rebuilt); worktree:new now builds (NOBUILD=1 skips). Model result: Sonnet, worked, ~10 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "429b81633f",
+        "c6c43fae92"
+      ]
     },
     {
       "id": 7358,
