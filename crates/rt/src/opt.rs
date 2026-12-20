@@ -2401,12 +2401,20 @@ impl Simp<'_> {
         // `first` is the next element each round), which Lean's rule
         // below asks of a shape with something open; the chain bounds
         // the copies instead.
+        //
+        // Not where another argument is a computation, such as the
+        // recursive call in `flatMap`'s `append (f x) (flatMap rest f)`:
+        // `trmc` fuses that call into the tail the callee builds, so
+        // the recursion runs in constant stack, and a copy (`append`
+        // unrolled over `[x, x]`) would hide the tail from it and leave
+        // the recursion over the unbounded list growing the stack.
+        let rest_trivial = (shapes.iter().zip(args)).all(|(s, a)| s.is_some() || trivial(a));
         let mut loose = unrolling;
         for (k, found) in shapes.iter().enumerate() {
             let Some((shape, holes)) = found else {
                 continue;
             };
-            if !self.has_spine(shape) {
+            if !rest_trivial || !self.has_spine(shape) {
                 continue;
             }
             let slot = u32::try_from(k).expect("fits");

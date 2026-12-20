@@ -8110,6 +8110,15 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   measured expressions 48.67 G and scan 49.31 G: so on expressions
   most of the gain is step 1's rules seeing twins' parameters, and on
   scan most is the unrolling (49.31 G to 43.19 G).
+- **Fix after merge.** As first built, `append` unrolled over `[x, x]`
+  in `flatMap single` hid from `trmc` the tail the recursive call is
+  fused into, so `flatMap` over 3,000,000 elements recursed past the
+  frame limit (rt `machine::list_builders_dont_grow_the_stack`). A list
+  is no longer unrolled where another argument of the call is a
+  computation rather than a variable or constant. Remeasured with it,
+  off / on: expressions 50.41 / 48.45 G, scan 50.60 / 43.15 G, bridge
+  24.56 / 23.98 G, disk 33.18 / 32.64 G, octopus 9.22 G both: the gains
+  stand.
 - **Where the rest is** (from the IR, not profiled). Day 18's `operand`
   is unrolled (its second alternative's twin called directly), but
   `operator`'s `pick` is over `operators.map …`, a list built per try,
