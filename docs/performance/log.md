@@ -8288,3 +8288,45 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   47 routed). `handler_direct::literal_lists_of_alternatives_unroll_and_agree`
   now asks unrolling for at least as many copies of `oneOfFrom`, not
   more: with the literals known it is copied with unrolling off too.
+
+### SW-7394: `oneOf` past its first alternative in a twin (20 Dec 2026)
+
+- **Status:** measured, not built (estimate under the 2% bar on both
+  parser benchmarks).
+- **The question.** The SW-7388 review found the test's four-alternative
+  `oneOf` unrolled only for its first alternative inside a handler twin,
+  the rest left to the generic `oneOfFrom[handled]`, which calls each
+  alternative through a closure.
+- **Measured first** (IR from `STITCHWORT_DUMP_IR='*'` and the machine's
+  `--profile` call counts, one copy of each real input, release build
+  without dev features). Both benchmarks' `oneOf`s have two
+  alternatives (Day 3's `instruction`, Day 18's `operand`), and both are
+  already unrolled all the way in their twins: the first alternative is
+  inlined, and the second is reached through `oneOfFrom[_][Nil][handled]`,
+  a one-line copy calling the alternative's twin directly
+  (`instruction.λ124[closure][handled]`, `operand.λ84[closure][handled]`,
+  or inlined into `level[handled]`). No twin calls the generic
+  `oneOfFrom[handled]`; it isn't in either program. The closure calls to
+  alternatives the ticket is about: 0 on scan and on expressions. What's
+  left is the one-line copy's call, 9,573 a copy of Day 3's input
+  (about 1.9 M on scan ×200, a few instructions each: under 0.1% of
+  30 G) **[estimated]**.
+- **Prediction and stop line.** Under 0.1% on both against the 2% bar,
+  so not built.
+- **Where the gap is** (a probe with three alternatives parsed by
+  `Parse.many` in a recursive function). The continuation of
+  `valueOr (optional first) (() => oneOfFrom next rest)` has a twin of
+  its own, `oneOfFrom.λ30[closure][handled](next, rest, found, state)`,
+  which isn't inlined (it is a loop breaker with `oneOfFrom[handled]`)
+  and only passes `next` and `rest` on. The specialiser copies a chain
+  only for a function that takes it apart itself (`used_here`), and in a
+  twin skips a known function that is only passed on, so the call
+  `λ30[…](alt2, [alt3], …)` gets no copy, and `oneOfFrom[handled]`
+  receives the rest as a run-time value. The two-alternative case
+  escapes this because `λ30` is inlined there. A fix would copy a
+  non-recursive forwarder for a chain it passes unchanged to a function
+  that takes it apart; worth doing only if a benchmark or AoC day with
+  three or more alternatives in a hot `oneOf` shows the closure calls.
+- **Baseline** (`instructions.py --runs 1`, release build, no dev
+  features): expressions 44.85 G, scan 30.08 G, bridge 23.10 G, disk
+  31.80 G, octopus 9.12 G.
