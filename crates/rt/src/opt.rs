@@ -253,6 +253,7 @@ impl Cx {
             unroll_chars: unroll_enabled() && unroll_chars_enabled(),
             unrolled: HashMap::default(),
             chains_of: HashMap::default(),
+            data_constants: HashMap::default(),
         }
     }
 }
@@ -345,6 +346,10 @@ struct Cx {
     /// length ([`chain_cells`]): within the function, a copy is unrolled
     /// only over the rest of its own chain ([`Simp::restarts`]).
     chains_of: HashMap<usize, Vec<(usize, usize)>>,
+    /// The constants made for closed records among a chain's elements
+    /// ([`Simp::element_constants`]), by the record's value, so that
+    /// every copy for the same element reads the same constant.
+    data_constants: HashMap<String, GlobalId>,
 }
 
 thread_local! {
@@ -2406,8 +2411,9 @@ impl Simp<'_> {
 
     /// The shape of a chain of constructors of `t`, a type of several,
     /// starting with `c` of `fields`: a literal list, `[p, q, r]`. The
-    /// fields of the same type are chained in, the others are shapes of
-    /// functions or open ([`Simp::open`]). A copy for it is unrolled: its
+    /// fields of the same type are chained in, the others are records of
+    /// constants, shapes of functions or open ([`Simp::open`]). A copy for
+    /// it is unrolled: its
     /// match on the chain takes one arm, and the recursive call on the
     /// rest gets a copy of its own ([`Simp::specialise`]), so each
     /// element is known where it's used (`oneOf`'s alternatives called
@@ -2453,11 +2459,78 @@ impl Simp<'_> {
         for f in fields {
             let x = match self.same_type(f, t) {
                 Some((c, fields)) => self.chain(t, c, &fields, holes, depth, cells)?,
-                None => self.open(f, holes, depth),
+                // A record of constants, as `pick`'s `("don't()", Dont)`:
+                // kept, so the copy can take it apart (and `%TextToList`
+                // of its text is a literal); [`Simp::element_constants`]
+                // makes it a constant, so nothing builds it.
+                None => match self.closed_data(f, 0) {
+                    Some(v) if matches!(&v, Expr::Ctor(u, _, a) if *u != t && !a.is_empty()) => v,
+                    _ => self.open(f, holes, depth),
+                },
             };
             out.push(x);
         }
         Some(Expr::Ctor(t, c, out))
+    }
+
+    /// `e` as a value that reads no variables, if it is known to be one:
+    /// literals, globals and constructors of them, through variables bound
+    /// to such constructors, [`SHAPE_DEPTH`] constructors deep at most.
+    fn closed_data(&self, e: &Expr, depth: u32) -> Option<Expr> {
+        match e {
+            Expr::Lit(_) | Expr::Global(_) | Expr::Erased => Some(e.clone()),
+            Expr::Ctor(_, _, a) if a.is_empty() => Some(e.clone()),
+            Expr::Ctor(t, c, a) if depth < SHAPE_DEPTH => Some(Expr::Ctor(
+                *t,
+                *c,
+                a.iter()
+                    .map(|x| self.closed_data(x, depth + 1))
+                    .collect::<Option<_>>()?,
+            )),
+            Expr::Local(s) => match self.env.get(s)? {
+                Known::Ctor(t, c, a) => self.closed_data(&Expr::Ctor(*t, *c, a.clone()), depth),
+                Known::Data(x) | Known::Alias(x) => self.closed_data(&x.clone(), depth),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// `shape` with each record of constants among a chain's elements
+    /// (kept by [`Simp::chain`]) read from a constant made for it, one per
+    /// value, named after global `i`: the copy takes it apart at compile
+    /// time, and where it uses it whole it loads it, as the original read
+    /// its parameter, rather than building it.
+    fn element_constants(&mut self, i: usize, shape: Expr) -> Expr {
+        let Expr::Ctor(t, c, fields) = shape else {
+            return shape;
+        };
+        let chain = self.cx.ctor_arity[t.0 as usize].len() > 1;
+        let fields = fields
+            .into_iter()
+            .map(|f| match f {
+                Expr::Ctor(u, _, ref a) if chain && u != t && !a.is_empty() && closed(&f) => {
+                    let key = format!("{f:?}");
+                    let id = match self.cx.data_constants.get(&key) {
+                        Some(id) => *id,
+                        None => {
+                            let body = Body {
+                                frame: 0,
+                                expr: f.clone(),
+                            };
+                            let id = self.cx.add_global(i, GlobalKind::Constant { body });
+                            self.cx.consts[id] = Some(Rc::new(f));
+                            let id = GlobalId(u32::try_from(id).expect("fits"));
+                            self.cx.data_constants.insert(key, id);
+                            id
+                        }
+                    };
+                    Expr::Global(id)
+                }
+                f => self.element_constants(i, f),
+            })
+            .collect();
+        Expr::Ctor(t, c, fields)
     }
 
     /// Adds the types of the chains in `shape` ([`Simp::has_spine`]) to
@@ -2613,14 +2686,6 @@ impl Simp<'_> {
         if size(&body.expr) > most || (!recursive && self.cx.inline[i].is_some()) {
             return None;
         }
-        // A twin is read before it's simplified, with its parameters bound
-        // to other names.
-        let unaliased_body = if self.cx.twins && self.cx.unroll {
-            unaliased(&body.expr)
-        } else {
-            None
-        };
-        let analysed = unaliased_body.as_ref().unwrap_or(&body.expr);
         // A call an unrolled copy makes of what it was copied from passes
         // the next of the chain, which may be its end.
         let origin = |h: usize| self.cx.origin.get(&h).copied().unwrap_or(h);
@@ -2645,6 +2710,21 @@ impl Simp<'_> {
             })
             .collect();
         self.spine_end = Vec::new();
+        let shapes: Vec<Option<(Expr, Vec<Expr>)>> = shapes
+            .into_iter()
+            .map(|s| s.map(|(shape, holes)| (self.element_constants(i, shape), holes)))
+            .collect();
+        let GlobalKind::Function { body, .. } = &self.cx.globals[i].kind else {
+            return None;
+        };
+        // A twin is read before it's simplified, with its parameters bound
+        // to other names.
+        let unaliased_body = if self.cx.twins && self.cx.unroll {
+            unaliased(&body.expr)
+        } else {
+            None
+        };
+        let analysed = unaliased_body.as_ref().unwrap_or(&body.expr);
         // Each known argument: its position, its shape, and the values the
         // shape leaves open.
         let mut known: Vec<(usize, Expr, Vec<Expr>)> = Vec::new();

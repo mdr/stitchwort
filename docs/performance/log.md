@@ -8426,6 +8426,54 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   `lower::a_literal_and_its_comparison_are_known` now looks for the
   compared character rather than the literal, which is gone.
 
+### SW-7399: a chain's records of constants are known to its copies (20 Dec 2026)
+
+- **The problem.** After SW-7392, `pick`'s first word in 2024 day 3
+  (`"do()"`) was matched in straight-line code, but the second
+  (`("don't()", Dont)`) was not: `List.find`'s twin was unrolled over the
+  rest of the list, `[("don't()", Dont)]`, but a chain's element that
+  isn't a function was left open, so the copy took the pair as a
+  parameter and called the generic `pick.λ92[handled]`, which made the
+  word's characters from its text on every try. Machine profile of scan
+  (input ×20): 190,982 `%TextToList`, `stripPrefixBy` 214,081 calls. In
+  native code that lambda was 28% of scan's samples (`sample`), most of
+  it making and freeing the seven-cell list.
+- **The change** (`crates/rt/src/opt.rs`). A chain's element that is a
+  record of constants (literals, globals and constructors of them,
+  through the variables bound to them; `SHAPE_DEPTH` deep) is kept in the
+  shape rather than left open (`Simp::chain`, `Simp::closed_data`), and
+  is then read from a constant made for it, one per value
+  (`Simp::element_constants`), so the copy takes it apart at compile time
+  and, where it uses it whole (`Some(choice)`), loads it rather than
+  building it. `pick`'s lambda is then copied for the known pair, and
+  `%TextToList("don't()")` is `chars"don't()"`, unrolled. The same rule
+  makes the `MkChar`s of `newline`'s `['\r', '\n']` constants.
+- **Prediction and stop line** (before building): scan −2% (1.9 M tries
+  at ~300 instructions of 29.6 G), others flat; stop under −1% on scan.
+- **Instructions** (`instructions.py --runs 1`, two `task build:base`
+  builds, main de4b6cc22b / the change, **measured**): scan 30.35 G /
+  23.12 G (**−23.8%**); expressions 45.25 / 44.96 (−0.6%); bridge
+  23.38 / 23.41 (+0.1%); disk 32.03 / 32.33, rerun with 3 runs each
+  31.96 / 32.02 (+0.2%; the base's own runs spread 0.45%: noise, and
+  disk's changed functions, its line-break parsers, run about once);
+  octopus 9.16 / 9.16. The prediction was 12× too low: it costed the
+  conversion at the machine's price, but native code makes and frees the
+  list through the runtime's generic `Value` paths (`chars_of`,
+  `drop_glue`, `mi_malloc`/`mi_free`), about 3,800 instructions a try.
+  Native scan ×200 (one run, wall): 2.78 s / 1.98 s. Machine profile ×20:
+  `%TextToList` 190,982 → 0, `stripPrefixBy` 214,081 → 19,500.
+- **Left.** `lengthOnto` is still 584,482 calls on scan ×20: they are
+  `natDigits`' and `span`'s lengths of run-time lists, not words (SW-7392
+  had them as `pick`'s). The copy for `"don't()"` still calls
+  `lengthOnto[28](0)` on success rather than knowing 7 (rare).
+- **Stack.** No new unrolling: the chains copied are the same, with
+  fewer values open. A builder restarting on a list of records
+  (`[(1, "ab"), (3, "cde")]`, 4,000,003 elements) runs to the end on the
+  machine and natively, before and after.
+- **Tests.** `lower::a_records_text_in_an_unrolled_chain_is_known`
+  (`pick` of two words in `findAll`: the lambda `find`'s copy calls has no
+  `%TextToList`; on main it is the generic one, which has).
+
 ### SW-7391: bind a scrutinised constructor's fields so the match takes its arm (20 Dec 2026)
 
 - **Status:** measured, not built (under the 2% bar on every benchmark).
