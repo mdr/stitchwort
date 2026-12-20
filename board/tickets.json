@@ -67805,7 +67805,7 @@
     {
       "id": 7391,
       "title": "[Sonnet] Measure: bind a constructor's non-trivial fields so a match on it takes its arm (let v9 = Some(call); match v9 in Std.List.filterMap[empty][34], Day 9): learn needs trivial fields today; prototype from SW-7377's patch (scratch SW-7377/case-through-prototype.patch); build only if it moves a benchmark ≥2%",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67813,7 +67813,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 17:35, Sonnet, measure first, est. 30 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
