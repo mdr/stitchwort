@@ -1,5 +1,5 @@
 {
-  "next": 7423,
+  "next": 7425,
   "tickets": [
     {
       "id": 47,
@@ -68368,6 +68368,36 @@
       "commits": [
         "aee10ea007"
       ]
+    },
+    {
+      "id": 7423,
+      "title": "[Opus] Measure: prims::eval_owned collects its arguments into a SmallVec and then gathers references into a second one for every non-consuming operation; a path through eval without the second gather (SW-7418 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7424,
+      "title": "[DeepSeek] docs/testing.md env table: say which build turns on STITCHWORT_CALL_COUNTS (rt's call-counts feature; name the task or cargo flags); stitchwort dev env too (SW-7418 friction: a release worktree binary printed nothing)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
     }
   ]
 }
