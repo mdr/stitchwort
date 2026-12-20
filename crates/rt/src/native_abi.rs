@@ -1993,13 +1993,11 @@ pub unsafe extern "C" fn sw_prim(
             *dst = Value::Tag(shapes.unit);
             return;
         }
-        // On the stack: a heap vector was an allocation and a free per call.
-        let refs: smallvec::SmallVec<[&Value; 4]> =
-            (0..n as usize).map(|i| &**args.add(i)).collect();
-        if !charge_prim(&mut *context.cast_mut(), shapes, op, &refs) {
+        let refs = arg_refs(args, n);
+        if !charge_prim(&mut *context.cast_mut(), shapes, op, refs) {
             return;
         }
-        let v = crate::prims::eval(shapes, op, &refs);
+        let v = crate::prims::eval(shapes, op, refs);
         *dst = v;
     }
 }
@@ -2083,15 +2081,27 @@ pub unsafe extern "C" fn sw_prim_owned(
         let number = op;
         let (shapes, op) = shapes_and_op(context, op);
         crate::call_counts::hit_op(number, op, true);
+        // Read lazily: `eval_owned` takes every argument in turn, so none
+        // is left in its slot to be dropped twice or leaked.
         let owned = (0..n as usize).map(|i| args.add(i).read());
-        let v = crate::prims::eval_owned(
-            shapes,
-            op,
-            owned.collect::<smallvec::SmallVec<[Value; 4]>>(),
-            site,
-        );
+        let v = crate::prims::eval_owned(shapes, op, owned, site);
         dst.write(v);
     }
+}
+
+/// The `n` values at `args` as a slice of references, read in place.
+///
+/// # Safety
+/// `args` points at `n` pointers to live values, which outlive `'a` and
+/// aren't changed meanwhile (as [`sw_prim`]'s contract gives them).
+#[allow(unsafe_code)]
+unsafe fn arg_refs<'a>(args: *const *const Value, n: u64) -> &'a [&'a Value] {
+    // SAFETY: `&Value` and `*const Value` have the same size, alignment and
+    // representation, and a reference is a non-null, aligned pointer to a
+    // live value, which each of the `n` pointers is. The array itself is
+    // aligned and non-null even when `n` is 0: native code passes its
+    // 8-aligned, at least one-word argument slot (`pointer_array`).
+    unsafe { std::slice::from_raw_parts(args.cast::<&Value>(), n as usize) }
 }
 
 /// The program's shapes and operation `op`, from the context's tables.
@@ -2125,10 +2135,7 @@ pub unsafe extern "C" fn sw_test(
     // SAFETY: the caller's contract.
     unsafe {
         let (s, op) = shapes_and_op(context, op);
-        // On the stack: a heap vector was an allocation and a free per call.
-        let refs: smallvec::SmallVec<[&Value; 4]> =
-            (0..n as usize).map(|i| &**args.add(i)).collect();
-        match crate::prims::eval(s, op, &refs).tag() {
+        match crate::prims::eval(s, op, arg_refs(args, n)).tag() {
             Some(t) if t == s.true_ => 1,
             Some(t) if t == s.false_ => 0,
             other => panic!("internal error: a test made {other:?}"),

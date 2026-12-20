@@ -8690,3 +8690,32 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   a cheaper native closure (one allocation, captures inline), or `pick`'s
   words as a constant when its choices are (specialising `pick` on a
   constant list, so the optimiser lifts `choices.toList.map .fst`).
+
+### SW-7418: native operations read their arguments in place (20 Dec 2026)
+
+- **Question** (SW-7407 review, follow-up 1): SW-7407 made `sw_prim`,
+  `sw_test` and `sw_prim_owned` gather their arguments in a
+  `SmallVec<[_; 4]>` instead of a `Vec`, and octopus went +0.7%. The
+  argument array native code passes (`pointer_array`: an 8-aligned stack
+  slot of at least one word, holding `n` pointers to spilled live values)
+  already is a `&[&Value]`. Does reading it in place pay?
+- **The change**: `sw_prim` and `sw_test` take
+  `slice::from_raw_parts(args.cast::<&Value>(), n)` (`arg_refs`), with no
+  copy. `sw_prim_owned` owns its arguments, so a borrowed slice doesn't
+  fit; it hands `eval_owned` the lazy reading iterator instead of
+  collecting into a `SmallVec` first, since `eval_owned` collects again
+  itself (or, for a consuming array native, reads them one by one).
+- **Prediction and stop line** (before building): octopus −0.5 to −1%,
+  the others −0.1 to −0.5%; stop if no benchmark moves 0.5% and octopus
+  doesn't recover.
+- **Instructions** (`instructions.py --runs 3`, medians, `build:base`
+  binaries of b03785f266 and b6d3409ef7, **measured**): octopus 9.22 G →
+  9.13 G (**−1.0%**, below SW-7407's start), scan 21.89 → 21.64
+  (**−1.1%**), expressions 35.32 → 34.43 (**−2.5%**; the base's spread
+  was 1.1%, its minimum 35.23, so at least −2.3%), bridge 21.63 → 21.41
+  (**−1.0%**), disk 31.26 → 31.25 (0.0%).
+- **Kept.** More than predicted on every program but disk: besides the
+  copy, the `SmallVec` was a stack value of about five words to set up,
+  with a spill check per element, on every call (estimated, not
+  profiled), and `sw_prim_owned`'s argument list was built
+  twice.
