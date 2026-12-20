@@ -1948,6 +1948,78 @@ fn library_relative_path(root: &Path, library: &[(&str, &str)], target: &str) ->
         .then_some(path)
 }
 
+/// What a `--std` target that exists on disk names: its library-relative
+/// name (`Nat/Arith.sw`, `Nat`) if it is inside the library root `root`,
+/// otherwise an error naming the library folder. A target that is already a
+/// library name (a file, or a folder of files) is left as it is, so the
+/// std-relative form never changes meaning; one that doesn't exist on disk
+/// is left for the library lookup to report (`Std.Nat.Arith` is such a name).
+fn std_target_name(
+    root: &Path,
+    library: &[(&str, &str)],
+    target: &str,
+) -> Result<Option<String>, String> {
+    let below = format!("{target}/");
+    if library
+        .iter()
+        .any(|(known, _)| *known == target || known.starts_with(&below))
+    {
+        return Ok(None);
+    }
+    let Ok(canonical) = std::fs::canonicalize(target) else {
+        return Ok(None);
+    };
+    let Ok(relative) = canonical.strip_prefix(root) else {
+        return Err(format!(
+            "`{target}` is not in the standard library folder {}; with --std name a library file as `Nat/Arith.sw` or a path inside that folder",
+            root.display()
+        ));
+    };
+    let mut name = String::new();
+    for part in relative.components() {
+        if !name.is_empty() {
+            name.push('/');
+        }
+        match part.as_os_str().to_str() {
+            Some(part) => name.push_str(part),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(name))
+}
+
+/// `--std` targets of `check`, `test` and `lint` may be paths on disk inside
+/// the library folder (absolute, or relative to the current directory) as
+/// well as library names: rewrites them to library names (SW-7358). A path
+/// outside the library folder is an error.
+fn resolve_std_path_targets(cli: &mut Cli) -> Result<(), String> {
+    let targets = match &mut cli.command {
+        Command::Check {
+            targets, std: true, ..
+        }
+        | Command::Test {
+            targets, std: true, ..
+        }
+        | Command::Lint {
+            targets, std: true, ..
+        } => targets,
+        _ => return Ok(()),
+    };
+    let Some(dir) = stitchwort_elab::std_text().dir.clone() else {
+        return Ok(());
+    };
+    let Ok(root) = std::fs::canonicalize(dir) else {
+        return Ok(());
+    };
+    let library = stitchwort_elab::std_text().library;
+    for target in targets.iter_mut() {
+        if let Some(name) = std_target_name(&root, library, target)? {
+            *target = name;
+        }
+    }
+    Ok(())
+}
+
 /// `check` and `test` of a file by its path inside the standard library:
 /// the file is the library's, not a program that happens to live there, so
 /// treat it as the `--std` target it is. A user-file check of a library
@@ -2040,6 +2112,10 @@ fn assume_std_for_library_paths(cli: &mut Cli) {
 /// inlined here are `#[inline(never)]`: inlined, every command's locals
 /// shared one frame of 21 KiB, under whichever command ran (SW-3180).
 fn run(mut cli: Cli) -> ExitCode {
+    if let Err(e) = resolve_std_path_targets(&mut cli) {
+        eprintln!("error: {e}");
+        return ExitCode::from(2);
+    }
     assume_std_for_library_paths(&mut cli);
     let std_dir_given = cli.std_dir.is_some();
     match &cli.command {
