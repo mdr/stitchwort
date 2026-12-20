@@ -290,6 +290,9 @@ stage 3 removes one of its two sites.
 
 ## 5. Questions for Matt
 
+On the decisions page: Q1 is sequencing, so the orchestrator's call (yes:
+stage 0 started 20 Dec); Q2 is D4137, Q3 is D4138, Q4 is D4139.
+
 - **Q1: go ahead with stage 0 (the paper audit) and, if it passes its
   stop line, stages 1 and 2?** The problem: values forget `let` names,
   so every reader can blow up, and patches arrive one reader at a time.

@@ -1,5 +1,5 @@
 {
-  "next": 7426,
+  "next": 7428,
   "tickets": [
     {
       "id": 47,
@@ -67348,7 +67348,7 @@
     {
       "id": 7366,
       "title": "[Fable, paper] Design: keep a let's variable folded in values, unfolding on demand as glued calls do, removing the exponential read-back class (SW-7351, let-chain-match.sw). Proposal first",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67356,10 +67356,12 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 20 Dec 12:29, Fable paper, est. 35 min.",
+      "body": "Started 20 Dec 12:29, Fable paper, est. 35 min.\n\nMerged draft 20 Dec (66d7e0d302); overran by a 9 h gap between tool calls, not a loop. Q1 (stage 0) orchestrator's call: SW-7427. Q2-Q4 → D4137-D4139. Findings: SW-7426; kernel 40-let chain comparison doesn't finish (D4137). Model result: Fable paper, worked (draft, audit left to stage 0).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "66d7e0d302"
+      ]
     },
     {
       "id": 7367,
@@ -68413,6 +68415,36 @@
         "kind:perf"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7426,
+      "title": "[Sonnet] A false equation by computing after 20 doubling lets (let t{k} := g t{k-1} t{k-1}; t20 = 0) fails with E-RESOURCE 'too large to write out' instead of a mismatch message; show the mismatch with the sides cut (SW-7366 probe; folded lets D4139 would fix it properly)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7427,
+      "title": "[Fable paper] Folded lets stage 0: site-by-site audit of read-back depths and slot readers (docs/proposals/folded-lets.md §2.4-2.6 argued from a partial reading), with lazy-refold/semantic-body-readers/kernel-unchanged-closures read in full, opaque sets, gluing off and pattern lets; pass/fail against stage 0's stop line (SW-7366)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
