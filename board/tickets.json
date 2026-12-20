@@ -66410,7 +66410,7 @@
     {
       "id": 7313,
       "title": "[Sonnet] State.run's modify clause computes eagerly (SW-7311 stage 0): write the clause as let next := f st; k () next (crates/elab/src/std/State/State.sw) so the bind continuation doesn't capture the old state; reproducer (3,000 pushes under Fail.toResult (() => State.run …): 3,000 copies → 0) in docs/proposals/state-in-place-open-row.md; copy-count test; State.run's hash changes (re-record)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66418,15 +66418,15 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 11:21, Sonnet, one lane for SW-7313+7314 (worktree SW-7313), est. 35 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
       "id": 7314,
       "title": "[Sonnet] Runner: move the continuation out of a unique Call node and call it by value (SW-7311 stage 1): run.rs ~861/921 clone it, so at main's {IO} row a local array kept across an operation copies every turn (2,000 turns → 1,999 copies); copy-count test with the note's {IO} probe",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66434,9 +66434,9 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 11:21, Sonnet, one lane for SW-7313+7314 (worktree SW-7313), est. 35 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67281,7 +67281,7 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 20 Dec 10:48, Opus, est. 25 min; then an Opus read of the Unchanged argument before merge.",
+      "body": "Started 20 Dec 10:48, Opus, est. 25 min; then an Opus read of the Unchanged argument before merge.\n\n20 Dec 11:21: built (8861561729): Unchanged looks through unsolved metas, Rebuild keeps their applications shared; 22-line chain 86.7M steps fail → 7.9M ok; 100 lines 33 s (rest is SW-7365). Fable read of the identity argument (Unchanged + Rebuild) started.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
