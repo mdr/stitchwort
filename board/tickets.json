@@ -67987,7 +67987,7 @@
     {
       "id": 7401,
       "title": "[Sonnet] Doc test for docs/syntax.md's crib: each code example in it is checked (or marked as an expected error with its code), like the guide's checked examples, so the crib can't drift (SW-7359 checked ~20 examples by hand)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67995,7 +67995,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 20 Dec 17:48, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 17:48, Sonnet, est. 35 min.\n\n20 Dec 18:04: done on lane/SW-7401 (208bdb68f4). 28 examples in docs/syntax-crib/ (14 under reject/), guide::the_syntax_crib_examples_check_and_are_linked (~11 s). Found drift: Function.id doesn't exist; Pt.eta statement malformed.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
