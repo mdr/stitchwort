@@ -4,8 +4,9 @@
 -- would (rethink §5.1). The library's algorithm is kept: `findAll` trying
 -- the parser through `attempt` at every position and stepping one
 -- character with `next` when it fails, `oneOf` trying `mul(` and then
--- `pick`'s words in order, `natDigits` reading all the digits and resetting
--- on failure, every failure noted in the state as `Parse.State.note` does
+-- `pick`'s words in order, `natDigits` reading all the digits in one pass
+-- from a mark and resetting past them if they fit, otherwise failing where
+-- it started, every failure noted in the state as `Parse.State.note` does
 -- (with its message text built as the library builds it), and `Parse.all`
 -- with `withFinalLineBreaks` and `end` around it. The pure parts of the
 -- handler's clauses (`Parse.State.note`, `advance`, `failure`) are std's
@@ -157,6 +158,15 @@ def char (wanted: Char) (state: Parse.State Char): Step () := match satisfy "'${
   | Stopped after => Stopped after
   | Fatal message after => Fatal message after
 
+-- Parse.digitRun: the digits at the start of `chars`, in one pass with no
+-- list built, from what earlier digits already gave.
+@[tailrec]
+def digitRun (value count: Nat) (chars: List Char): Parse.DigitRun := match chars with
+  | [char, ..after] =>
+    if Parse.isDigit char then digitRun (value * 10 + (char.toNat - 48)) (count + 1) after
+    else { value, count, rest = chars }
+  | [] => { value, count, rest = [] }
+
 -- Parse.natDigitsFailure
 def natDigitsFailure (atLeast atMost count: Nat) (state: Parse.State Char): Step a :=
   let fewest := if atLeast == 0 then 1 else atLeast
@@ -165,11 +175,11 @@ def natDigitsFailure (atLeast atMost count: Nat) (state: Parse.State Char): Step
 
 -- Parse.natDigits
 def natDigits (atLeast atMost: Nat) (state: Parse.State Char): Step Nat :=
-  let start := state.at
-  let (digits, afterDigits) := spanOp Parse.isDigit state
-  let count := digits.length
-  if 0 < count ∧ atLeast ≤ count ≤ atMost then Done (digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits) afterDigits
-  else natDigitsFailure atLeast atMost count { afterDigits | at = start }
+  let at := state.at
+  let run := digitRun (value := 0) (count := 0) at.rest
+  if 0 < run.count ∧ atLeast ≤ run.count ≤ atMost then
+    Done run.value { state | at = { rest = run.rest, offset = at.offset + run.count, left = at.left - run.count } }
+  else natDigitsFailure atLeast atMost run.count state
 
 -- Parse.attemptFrom: its handler forwards every operation and catches stop;
 -- its return clause reads the mark.
