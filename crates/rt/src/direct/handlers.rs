@@ -516,15 +516,25 @@ fn budget_marker(program: &Program, allowance: usize, refused: usize) -> Global 
     }
 }
 
-/// Translates the handle sites of every convention in `program`. Gives
-/// where the twins start (every global from there on is one, a table or
-/// the allowance's marker) and what is left of the allowance, if it made
-/// any.
+/// What [`apply`] made.
+pub(super) struct Made {
+    /// Where the twins start: every global from there on is one, a table
+    /// or the allowance's marker.
+    pub first: usize,
+    /// What is left of the twins' allowance.
+    pub left: usize,
+    /// The `Direct.Step` type the pass added (a program may declare a type
+    /// of the same name, so it is not found by name).
+    pub step: TypeId,
+}
+
+/// Translates the handle sites of every convention in `program`, if it
+/// made any twins.
 pub(super) fn apply(
     program: &mut Program,
     comp: Option<TypeId>,
     plus: Option<TypeId>,
-) -> Option<(usize, usize)> {
+) -> Option<Made> {
     let (Some(comp), Some(plus)) = (comp, plus) else {
         return None;
     };
@@ -670,16 +680,19 @@ pub(super) fn apply(
     program
         .globals
         .push(budget_marker(program, twins.allowance, twins.refused));
-    if std::env::var_os("STITCHWORT_DIRECT_SIZES").is_some() {
-        report_sizes(program, n);
-    }
-    Some((n, twins.allowance.saturating_sub(twins.spent)))
+    Some(Made {
+        first: n,
+        left: twins.allowance.saturating_sub(twins.spent),
+        step,
+    })
 }
 
 /// Writes each twin's size in IR nodes to standard error, with whether
 /// anything but a table of direct entries reaches it
-/// (`STITCHWORT_DIRECT_SIZES`, for measuring the code twins add).
-fn report_sizes(program: &Program, n: usize) {
+/// (`STITCHWORT_DIRECT_SIZES`, for measuring the code twins add). Run after
+/// the twins' optimiser, so the copies it made (`name[handled][N]`) are
+/// listed beside the twins they copy.
+pub(super) fn report_sizes(program: &Program, n: usize) {
     let is_table = |g: &Global| g.name.contains("%directEntries");
     let mut seen = vec![false; program.globals.len()];
     let mut stack: Vec<usize> = (0..n).collect();

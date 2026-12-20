@@ -123,14 +123,20 @@ pub fn apply(program: &mut Program, facts: &Facts) {
         return;
     }
     if handlers::handlers_enabled()
-        && let Some((first, left)) = handlers::apply(program, facts.comp, facts.plus)
-        && let Some(types) = facts.optimize
-        && handlers::optimise_enabled()
+        && let Some(made) = handlers::apply(program, facts.comp, facts.plus)
     {
-        // Before any `{Partial}` twin exists: handler twins are as total as
-        // the code the first run saw, and no `%tick()` is there to drop
-        // (docs/proposals/handler-removal.md §7, stage 5).
-        crate::opt::optimize_twins(program, types, first, left);
+        if let Some(types) = facts.optimize
+            && handlers::optimise_enabled()
+        {
+            // Before any `{Partial}` twin exists: handler twins are as
+            // total as the code the first run saw, and no `%tick()` is
+            // there to drop (docs/proposals/handler-removal.md §7, stage
+            // 5).
+            crate::opt::optimize_twins(program, types, made.step, made.first, made.left);
+        }
+        if std::env::var_os("STITCHWORT_DIRECT_SIZES").is_some() {
+            handlers::report_sizes(program, made.first);
+        }
     }
     let bodies = group_bodies(program);
     let n = program.globals.len();

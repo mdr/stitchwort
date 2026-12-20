@@ -402,7 +402,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_DIRECT_HANDLERS` | The `{Partial}` handler twins of the direct pass; `0` turns them off. | on unless `0` | `run` | |
 | `STITCHWORT_DIRECT_OPT` | The direct pass's optimiser; `0` turns it off. | on unless `0` | `run` | |
 | `STITCHWORT_DIRECT_RESIDUALS` | Writes each twin's residual folds to stderr, to find what the pass doesn't reach. | set | `run` | |
-| `STITCHWORT_DIRECT_SIZES` | Writes each twin's size to stderr. | set | `run` | |
+| `STITCHWORT_DIRECT_SIZES` | Writes each handler twin's size in IR nodes to stderr (`direct-size: SIZE called\|table-only\|table\|empty INDEX NAME`, then a total), after the twins' optimiser, so each copy (`NAME[handled][N]`) is a line of its own. `table-only` twins are reached only by a table of direct entries; `empty` ones are unreachable. | set | `run` | |
 | `STITCHWORT_DUMP_IR` | Prints these definitions' IR after the optimiser passes (`*` for all, `*` wildcards in names). | names | `run`, `build` | [Debugging](#debugging-environment-variables) |
 | `STITCHWORT_DUMP_IR_RAW` | The same definitions' IR before the passes. | names | `run`, `build` | [Debugging](#debugging-environment-variables) |
 | `STITCHWORT_DUMP_KERNEL` | Prints the type and value the kernel is given for the declaration with this full name. | name | `check` | [Debugging](#debugging-environment-variables) |
