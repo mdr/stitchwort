@@ -68387,14 +68387,14 @@
     {
       "id": 7424,
       "title": "[DeepSeek] docs/testing.md env table: say which build turns on STITCHWORT_CALL_COUNTS (rt's call-counts feature; name the task or cargo flags); stitchwort dev env too (SW-7418 friction: a release worktree binary printed nothing)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 21:23, DeepSeek, est. 15 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
