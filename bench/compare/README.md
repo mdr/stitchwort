@@ -183,7 +183,7 @@ twice.
 
 ## Twins (SW-7242)
 
-`expressions` and `scan` each have two Stitchwort-only twins that read the
+`expressions` and `scan` each have three Stitchwort-only twins that read the
 same scaled input and print the same answers (the same `expected.txt`), so a
 run can split their gap to Lean in two (docs/proposals/native-performance-rethink.md
 §4 step 2; sources from docs/reviews/SW-7238-probes and SW-7241-twins):
@@ -192,6 +192,7 @@ run can split their gap to Lean in two (docs/proposals/native-performance-rethin
 |---|---|
 | `expressions-plain`, `scan-plain` | plain functions over a list of characters, fuel for termination, no abilities: the algorithm of the Lean programs |
 | `expressions-mechanical`, `scan-mechanical` | the original's `Std.Parse` code with its handlers removed by hand, as a copying pass would (SW-7241, docs/reviews/SW-7241-mechanical-twins.md) |
+| `expressions-specialised`, `scan-specialised` | the mechanical twin with its combinators copied for their known closures and literal lists of alternatives unrolled, as handler removal's stage 5 would compile them (SW-7371, docs/reviews/SW-7371-stage5-twin.md) |
 
 They have no `main.py` or Lean file, so those runners show SKIP and the
 geometric means leave them out; they are in the `wide` set only because every

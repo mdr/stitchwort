@@ -7912,3 +7912,29 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   the machine and natively, with the refusals counted), the 22 other
   `handler_direct::` tests, `profile::tests` (the twin names, the profile
   line).
+
+### SW-7371: handler removal, stage 5 twin first: specialised twins of expressions and scan (20 Dec 2026)
+
+- **Problem.** Before building stage 5 of
+  [../proposals/handler-removal.md](../proposals/handler-removal.md) §7
+  (December's specialiser on twins), measure what it would buy.
+- **Change.** New twins `bench/compare/expressions-specialised` and
+  `scan-specialised`: the mechanical twins with their combinators copied for
+  known closures, literal lists of alternatives unrolled, and results matched
+  at once not built; the library's data unchanged. No compiler change.
+  Details: [../reviews/SW-7371-stage5-twin.md](../reviews/SW-7371-stage5-twin.md).
+- **Measured** (`instructions.py`, native, one run, `main` at `a4c33c4bf3`;
+  same answers as `expected.txt`):
+
+  | program | compiled | mechanical | specialised | plain |
+  |---|---:|---:|---:|---:|
+  | expressions (x180) | 56.84 G | 43.18 G | 37.95 G | 13.58 G |
+  | scan (x200) | 53.19 G | 42.60 G | 36.33 G | 19.48 G |
+
+  Compiled against specialised: 1.50 and 1.46 times. The mechanical twin
+  already goes through the optimiser (and December's specialiser), which
+  the compiled twins, made after it, never do: that accounts for 1.32 and
+  1.25 times; unrolling and matching at once for 1.14 and 1.17 more.
+- **Prediction for a build** (a fifth off, stop under half the saving):
+  expressions 41.7 G or less (stop above 49.3 G), scan 39.7 G or less (stop
+  above 46.4 G).
