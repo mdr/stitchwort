@@ -1,5 +1,5 @@
 {
-  "next": 7400,
+  "next": 7401,
   "tickets": [
     {
       "id": 47,
@@ -67813,7 +67813,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.\n\n20 Dec: built (c344fda64a): scan −1.4% (stop line), expressions −1.3%; also fixed latent copy-name clash between the two optimiser runs. Guard relaxed for Nat arithmetic args. Opus review started. Findings SW-7398, SW-7399.\n\n20 Dec: Opus review (d4baa192e2): hold: stack regression (unrolled literal copies escape trmc via a let between cells and rings of copies; main has a narrower case from SW-7375). Lane resumed to fix.",
+      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.\n\n20 Dec: built (c344fda64a): scan −1.4% (stop line), expressions −1.3%; also fixed latent copy-name clash between the two optimiser runs. Guard relaxed for Nat arithmetic args. Opus review started. Findings SW-7398, SW-7399.\n\n20 Dec: Opus review (d4baa192e2): hold: stack regression (unrolled literal copies escape trmc via a let between cells and rings of copies; main has a narrower case from SW-7375). Lane resumed to fix.\n\n20 Dec: fix 57225e39b3 (narrowed unrolling in builders, no inline of self-reaching copies); recheck 3b898eeb4a: merge. Scan −1.6%, expressions −1.3%. Follow-up SW-7400. Merges after SW-7370's verifier.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67929,6 +67929,22 @@
       "labels": [
         "kind:perf",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7400,
+      "title": "[Opus] trmc doesn't loop mutual list builders (evens/odds restarting each other) or a builder that comes back through a helper (restart m k := build m \"ab\".toList (k + 1)): both run out of machine frames at 2M elements on main. Loop such groups; when it does, SW-7392's builds_around must check calls of any function in the group, not only itself (SW-7392 recheck)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
       ],
       "epic": "performance",
       "body": "",
