@@ -68100,14 +68100,14 @@
     {
       "id": 7407,
       "title": "[Opus] Measure first: native code pays ~3,800 instructions to build a 7-char list at run time (SW-7399: one conversion was a quarter of scan); profile other hot %TextToList / chars_of / lengthOnto paths (584k lengthOnto on scan x20 are run-time lists from natDigits/span, not pick's words)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.",
+      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.\n\n20 Dec 20:27: built (77e74b2fa9), runtime library only. Native profile ranking: the generic drop path is 17-29% of four benchmarks, most of it value::free's heap work list, which every List Char took because its characters are shared cells; chars_of 9.3% of expressions (pickBy's run-time words) and 6.3% of bridge, a third of it a TLS lookup per character. Change: a cell's first shared field is given up with the cell (free_chain path, no work list); work lists and sw_prim arguments on the stack; one ASCII lookup per text. Instructions: scan -2.0%, expressions -8.5%, bridge -5.9%, disk -2.5%, octopus +0.8%. Tests: rt kind(lib) 90/90, rt it (no heavy sweeps) 179/179, native it (no examples_agree/aoc) 132/132. Perf log entry. ~40 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
