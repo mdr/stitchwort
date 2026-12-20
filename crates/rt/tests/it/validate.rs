@@ -144,6 +144,7 @@ fn a_split_constructor_names_the_fields_aliases() {
         let types = stitchwort_rt::opt::Types {
             bool_: None,
             comp: None,
+            char_: None,
         };
         stitchwort_rt::opt::optimize(&mut program, types);
         assert_eq!(program.validate(), Ok(()));
