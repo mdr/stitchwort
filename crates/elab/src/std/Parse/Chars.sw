@@ -72,14 +72,15 @@ def Parse.natDigitsFailure (atLeast atMost count: Nat): {Parse Char} a :=
 --| a 2-digit number", where the number starts; a number with too many digits
 --| says how many, "expected a number of 1 to 3 digits, got a 4-digit number".
 --| All the digits there are read first, so "1234" is too long, not 123 and a 4.
+-- Like `nat`, it walks the digits from a mark with `Parse.digitRun` and
+-- resets past them, so no list of digits is built.
 def Parse.natDigits (atLeast atMost: Nat): {Parse Char} Nat :=
-  let start := Parse.mark()
-  let digits := Parse.span Parse.isDigit
-  let count := digits.length
-  if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
-  else
-    Parse.reset start
-    Parse.natDigitsFailure atLeast atMost count
+  let at := Parse.mark()
+  let run := Parse.digitRun (value := 0) (count := 0) at.rest
+  if 0 < run.count ∧ atLeast ≤ run.count ≤ atMost then
+    Parse.reset { rest = run.rest, offset = at.offset + run.count, left = at.left - run.count }
+    run.value
+  else Parse.natDigitsFailure atLeast atMost run.count
 
 --| A whole number with an optional '+' or '-' in front, else "expected a
 --| number". A leading '+' is accepted like a '-', so a stray '+' before a
@@ -448,6 +449,32 @@ theorem Parse.runFromNatAbsent ∀ (state: Parse.State Char) (k: Nat → {Parse 
     (stops: List.takeWhile state.at.rest Parse.isDigit = []):
     Parse.runFrom state (() => k (Parse.nat())) = Parse.runFrom state (() => k (Parse.expected "a number")) :=
   rewrite Parse.digitRunAppend 0 0 [] state.at.rest byComputing stops
+
+--| `natDigits atLeast atMost` on a run of digits of a length it accepts,
+--| followed by something else or nothing: it reads them all.
+theorem Parse.runFromNatDigitsFits ∀ (state: Parse.State Char) (atLeast atMost: Nat)
+    (digits rest: List Char) (k: Nat → {Parse Char} a)
+    (starts: state.at.rest = List.append digits rest)
+    (all: List.all digits Parse.isDigit = True)
+    (stops: List.takeWhile rest Parse.isDigit = [])
+    (fits: (0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost) = True):
+    Parse.runFrom state (() => k (Parse.natDigits atLeast atMost))
+      = Parse.runFrom (state.advance rest digits.length) (() =>
+        k (digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits)) :=
+  rewrite starts, Parse.digitRunAppend 0 0 digits rest all stops, Nat.zeroAdd digits.length, fits
+
+--| `natDigits atLeast atMost` on a run of digits of a length it doesn't
+--| accept (none at all, too few or too many), followed by something else or
+--| nothing: it fails where it started, saying how many there were.
+theorem Parse.runFromNatDigitsMisfit ∀ (state: Parse.State Char) (atLeast atMost: Nat)
+    (digits rest: List Char) (k: Nat → {Parse Char} a)
+    (starts: state.at.rest = List.append digits rest)
+    (all: List.all digits Parse.isDigit = True)
+    (stops: List.takeWhile rest Parse.isDigit = [])
+    (misfit: (0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost) = False):
+    Parse.runFrom state (() => k (Parse.natDigits atLeast atMost))
+      = Parse.runFrom state (() => k (Parse.natDigitsFailure atLeast atMost digits.length)) :=
+  rewrite starts, Parse.digitRunAppend 0 0 digits rest all stops, Nat.zeroAdd digits.length, misfit
 
 --| `optional (text expected)` from a state where `expected` comes next reads it and goes on with `Some ()`.
 theorem Parse.runFromOptionalTextThere ∀ (state: Parse.State Char) (expected: Text)
