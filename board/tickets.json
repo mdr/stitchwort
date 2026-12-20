@@ -68130,14 +68130,14 @@
     {
       "id": 7409,
       "title": "[Opus] Measure first: Parse.natDigits still spans then counts its digits; give it SW-7404's one-pass treatment if a benchmark moves ≥2% (scan-like inputs)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 19:33, Opus, measure first, est. 40 min.",
+      "body": "Started 20 Dec 19:33, Opus, measure first, est. 40 min.\n\nMeasured: natDigits ~1-2% of scan's native profile (spanOnto 0.5%, reverseOnto 0.6%, fold 0.4%); predicted scan -0.5 to -1.5%, stop line 2%. Built: natDigits walks Parse.digitRun from a mark (commit a5976b871b). Instructions scan 23.05 G to 22.26 G (-3.43%), others within 0.11%. readsNatDigits/runsNatDigits statements unchanged; new lemmas runFromNatDigitsFits/Misfit, readsNatDigitsSplit. Tests: lower::nat_digits_reads_its_digits_without_a_list (fails on main's std), std Parse/Chars tests 157/157, accept+reject examples 2/2, pinned_hashes 5/5, hash snapshots re-recorded, 2024 days 3 and 17 check. ~22 min (est. 40).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
