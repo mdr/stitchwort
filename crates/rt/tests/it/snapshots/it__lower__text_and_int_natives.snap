@@ -145,30 +145,24 @@ fn Main.main(v0) {4 slots} =
     Call(L(%print(v3)), done-k)
   }, λ7(v0) {2 slots} =>
     let v1 = {
-      if {
-        let v1 = %TextLength("abc")
-        %Nat.equal(v1, 3)
-      } then
-        let v1 = %TextCompare("a", "b")
-        match v1: Ordering {
-          Less =>
-            if Std.Decidable.yes then
-              "yes"
-            else
-              "no"
-          Equal =>
-            if Std.Decidable.no then
-              "yes"
-            else
-              "no"
-          Greater =>
-            if Std.Decidable.no then
-              "yes"
-            else
-              "no"
-        }
-      else
-        "no"
+      let v1 = %TextCompare("a", "b")
+      match v1: Ordering {
+        Less =>
+          if Std.Decidable.yes then
+            "yes"
+          else
+            "no"
+        Equal =>
+          if Std.Decidable.no then
+            "yes"
+          else
+            "no"
+        Greater =>
+          if Std.Decidable.no then
+            "yes"
+          else
+            "no"
+      }
     }
     Call(L(%print(v1)), done-k))
 fn Std.List.map[empty][0](v0) {3 slots} =
@@ -206,30 +200,24 @@ entry {3 slots} =
       Call(L(%print(v2)), done-k)
     }, λ7(v0) {2 slots} =>
       let v1 = {
-        if {
-          let v1 = %TextLength("abc")
-          %Nat.equal(v1, 3)
-        } then
-          let v1 = %TextCompare("a", "b")
-          match v1: Ordering {
-            Less =>
-              if Std.Decidable.yes then
-                "yes"
-              else
-                "no"
-            Equal =>
-              if Std.Decidable.no then
-                "yes"
-              else
-                "no"
-            Greater =>
-              if Std.Decidable.no then
-                "yes"
-              else
-                "no"
-          }
-        else
-          "no"
+        let v1 = %TextCompare("a", "b")
+        match v1: Ordering {
+          Less =>
+            if Std.Decidable.yes then
+              "yes"
+            else
+              "no"
+          Equal =>
+            if Std.Decidable.no then
+              "yes"
+            else
+              "no"
+          Greater =>
+            if Std.Decidable.no then
+              "yes"
+            else
+              "no"
+        }
       }
       Call(L(%print(v1)), done-k))
   })

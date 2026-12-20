@@ -70,7 +70,7 @@ use crate::ir::{
     Arm, Body, Expr, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit, MatchKind, PrimOp,
     Program, Slot, TypeId,
 };
-use crate::natives::TextNative;
+use crate::natives::{IntNative, TextNative};
 
 /// The largest body (in [`size`]) that is inlined at a call.
 const INLINE_SIZE: usize = 24;
@@ -1502,14 +1502,9 @@ impl Simp<'_> {
         fields
     }
 
-    /// A `Nat` operation on literals, computed now.
+    /// A `Nat` operation on literals, or an `Int` operation, comparison or
+    /// `Text.length`, computed now.
     fn fold(&self, e: Expr) -> Expr {
-        let Expr::Prim(PrimOp::Nat(op), args) = &e else {
-            return e;
-        };
-        let [Expr::Lit(Lit::Nat(a)), Expr::Lit(Lit::Nat(b))] = &args[..] else {
-            return e;
-        };
         let truth = |b: bool| match self.cx.types.bool_ {
             Some(t) => Expr::Ctor(
                 t,
@@ -1518,13 +1513,53 @@ impl Simp<'_> {
             ),
             None => e.clone(),
         };
-        match op {
-            Native::Add => Expr::Lit(Lit::Nat(a + b)),
-            Native::Mul => Expr::Lit(Lit::Nat(a * b)),
-            // `Nat` subtraction stops at zero.
-            Native::Sub => Expr::Lit(Lit::Nat(if a >= b { a - b } else { BigUint::ZERO })),
-            Native::Leq => truth(a <= b),
-            Native::EqNat => truth(a == b),
+        match &e {
+            Expr::Prim(PrimOp::Nat(op), args) => {
+                let [Expr::Lit(Lit::Nat(a)), Expr::Lit(Lit::Nat(b))] = &args[..] else {
+                    return e;
+                };
+                match op {
+                    Native::Add => Expr::Lit(Lit::Nat(a + b)),
+                    Native::Mul => Expr::Lit(Lit::Nat(a * b)),
+                    // `Nat` subtraction stops at zero.
+                    Native::Sub => Expr::Lit(Lit::Nat(if a >= b { a - b } else { BigUint::ZERO })),
+                    Native::Leq => truth(a <= b),
+                    Native::EqNat => truth(a == b),
+                    _ => e.clone(),
+                }
+            }
+            Expr::Prim(PrimOp::Int(op), args) => {
+                use IntNative::*;
+                match (op, &args[..]) {
+                    (IntAdd, [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))]) => {
+                        Expr::Lit(Lit::Int(a + b))
+                    }
+                    (IntSub, [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))]) => {
+                        Expr::Lit(Lit::Int(a - b))
+                    }
+                    (IntMul, [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))]) => {
+                        Expr::Lit(Lit::Int(a * b))
+                    }
+                    (IntNeg, [Expr::Lit(Lit::Int(a))]) => Expr::Lit(Lit::Int(-a)),
+                    (IntLeq, [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))]) => truth(a <= b),
+                    (IntLess, [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))]) => truth(a < b),
+                    (DecEqInt, [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))]) => truth(a == b),
+                    _ => e.clone(),
+                }
+            }
+            Expr::Prim(PrimOp::IntEqual, args) => {
+                let [Expr::Lit(Lit::Int(a)), Expr::Lit(Lit::Int(b))] = &args[..] else {
+                    return e;
+                };
+                truth(a == b)
+            }
+            Expr::Prim(PrimOp::Text(TextNative::TextLength), args) => {
+                let [Expr::Lit(Lit::Text(t))] = &args[..] else {
+                    return e;
+                };
+                // A text's length counts Unicode scalar values, not bytes.
+                Expr::Lit(Lit::Nat(BigUint::from(t.chars().count() as u64)))
+            }
             _ => e.clone(),
         }
     }
