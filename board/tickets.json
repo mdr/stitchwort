@@ -1,5 +1,5 @@
 {
-  "next": 7369,
+  "next": 7370,
   "tickets": [
     {
       "id": 47,
@@ -66676,9 +66676,9 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.\n\n19 Dec 21:02: built (20b857a476): 8 shapes accepted with one retry, only the new snapshot; needs a review of the generated terms (D2364) before merge; held: no new lanes after 21:00 (pause). Lane notes: sealed computations admitted only beside other candidates; a left-out one now ranked in keys (could move hashes only for an accepted-with-retry program in a state no snapshot has). Model result: Fable, worked, 16 min (est. 25).",
+      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.\n\n19 Dec 21:02: built (20b857a476): 8 shapes accepted with one retry, only the new snapshot; needs a review of the generated terms (D2364) before merge; held: no new lanes after 21:00 (pause). Lane notes: sealed computations admitted only beside other candidates; a left-out one now ranked in keys (could move hashes only for an accepted-with-retry program in a state no snapshot has). Model result: Fable, worked, 16 min (est. 25).\n\n20 Dec 10:48: Opus review of generated terms started (D2364).",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67270,7 +67270,7 @@
     {
       "id": 7364,
       "title": "[Opus] 22 let x := match … in one body fail (exponential: read-back doubles per let; 'value too large to write out'): Unchanged::look and substitution_reach (frozen unknowns only; cached) look through an unsolved unknown's spine instead of refusing, so refine_in stops re-reading every earlier let-match. Identical values. Tests: 40-line chain + 40 independent let-matches as accept example, a refine_in unit test; Fable or Opus read of the Unchanged argument (SW-7351 step 1; docs/reviews/SW-7351-let-chain-budget.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67278,9 +67278,9 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 20 Dec 10:48, Opus, est. 25 min; then an Opus read of the Unchanged argument before merge.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67345,6 +67345,22 @@
       "body": "",
       "created": "2026-12-19",
       "updated": "2026-12-19",
+      "commits": []
+    },
+    {
+      "id": 7369,
+      "title": "[Sonnet] Handler removal stage 2 (docs/proposals/handler-removal.md §7): the rest of the parsers: whatever scan, bridge and disk reach that stage 1 didn't (sectionLineFrom, other Std.Parse functions); twin budget profile line; §4's size and start-up table; twin names in profiles; performance-log entries. Prediction scan ≤15.6 G at stage-0 scale (stop above 33.2 G); bridge/disk reported, not gated; then Overmind's bench:compare",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Started 20 Dec 10:48, Sonnet (per the note), est. 45 min agent time. Matt 20 Dec: 'crack on' with the perf work.",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
       "commits": []
     }
   ]
