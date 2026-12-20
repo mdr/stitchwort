@@ -67568,7 +67568,7 @@
     {
       "id": 7379,
       "title": "[Sonnet] The first optimiser run may lose a loop's [reuse] variant when it copies the loop for a closure (SW-7374 found scan's findAll copy cost 2.7% in twins; worked around there): check the first run and fix if so",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67576,7 +67576,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:53, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 15:53, Sonnet, est. 35 min.\n\n20 Dec 16:00: no loss by construction (reuse::apply runs last over all copies); only scan hits the MIN_GROWTH cap, worth 0.27% when raised. Log entry written, no code change. Model result: Sonnet, worked (answer: nothing to fix), ~15 min (est. 35).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
