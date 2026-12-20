@@ -68102,17 +68102,21 @@
     {
       "id": 7407,
       "title": "[Opus] Measure first: native code pays ~3,800 instructions to build a 7-char list at run time (SW-7399: one conversion was a quarter of scan); profile other hot %TextToList / chars_of / lengthOnto paths (584k lengthOnto on scan x20 are run-time lists from natDigits/span, not pick's words)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.\n\n20 Dec: built (77e74b2fa9): cells keep one shared field and give it up with the cell (chain free path); SmallVec work lists and prim args; one ASCII lookup per text. expressions -8.5%, bridge -5.9%, disk -2.5%, scan -2.0%, octopus +0.8%. Opus review started.",
+      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.\n\n20 Dec: built (77e74b2fa9): cells keep one shared field and give it up with the cell (chain free path); SmallVec work lists and prim args; one ASCII lookup per text. expressions -8.5%, bridge -5.9%, disk -2.5%, scan -2.0%, octopus +0.8%. Opus review started.\n\nMerged 20 Dec; check 463/463 (rt lib+it, native it incl. n4 leak tests, cli running, standalone). Opus review: merge (docs/reviews/SW-7407-review.md); octopus +0.7% accepted, SW-7418 may win it back. Model result: Opus, worked, ~40 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "77e74b2fa9",
+        "1844577b84",
+        "64837a5b18"
+      ]
     },
     {
       "id": 7408,
