@@ -67509,7 +67509,7 @@
     {
       "id": 7377,
       "title": "[Opus, paper first] Handler twins return through a per-call Direct.Step cell the caller takes apart (let v = match step {Done.. => Done(..)}; match v): case-of-case doesn't reach through the let; count how many such cells the parser benchmarks build before building a rule (SW-7374 finding 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67517,7 +67517,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:01, Opus, measure first (no compiler change unless the count clearly pays), est. 35 min.",
+      "body": "Started 20 Dec 14:01, Opus, measure first (no compiler change unless the count clearly pays), est. 35 min.\n\n20 Dec 14:21: measured by prototype (case of case through a let of constructor leaves with non-variable fields and re-reads, STITCHWORT_CASE_THROUGH switch; patch in the lane scratch folder, not merged): expressions 48.51 -> 48.17 G (-0.7%), scan 43.22 -> 42.19 G (-2.4%), bridge -1.0%, disk -2.0% (push limit 160), exe +3-5%. Under the 5% bar: not built. Twin results ~11 M / 6 M cells a run vs 4,500-7,000 instructions of other work each, so stage 6's cell is worth ~1-2% [estimated]. Write-up in the performance log and handler-removal.md section 7 (8919bac3e7).\n",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
