@@ -1448,9 +1448,19 @@ impl Simp<'_> {
         // it takes its arm and a method read from it is known
         // ([`Simp::learn`]).
         // So too for a small literal of such values (`[p, q, r]`), so that
-        // a copy unrolled over it takes its arms ([`Simp::spine`]).
-        if let Expr::Ctor(_, _, fields) = &value
-            && (makes_record(&value) || (self.cx.unroll && small_data(&value)))
+        // a copy unrolled over it takes its arms ([`Simp::spine`]), and for
+        // a record with a known function among other fields (`Parse.Literal`
+        // of characters read at run time and `Text.sameChar`), so that the
+        // function read from it is known. Not a request (`Call(L(op),
+        // done-k)`), whose operation's argument (`%literal(%mk(chars"do()",
+        // …))`) stays in place: with it split into `let`s, handler removal
+        // made no twin of scan's `instruction` and its operations went
+        // back to the effect runtime (SW-7388).
+        if let Expr::Ctor(t, _, fields) = &value
+            && Some(*t) != self.cx.types.comp
+            && (makes_record(&value)
+                || (self.cx.unroll && small_data(&value))
+                || fields.iter().any(|f| self.known_function(f).is_some()))
             && !fields.iter().all(trivial)
         {
             let Expr::Ctor(t, c, fields) = value else {
@@ -3921,6 +3931,15 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
         && let [Expr::Prim(PrimOp::Text(TextNative::TextToList), inner)] = &mut args[..]
     {
         return inner.pop().expect("one argument");
+    }
+    // A literal's characters are a constant, built once: a parser's
+    // `Parse.text "mul("` would otherwise build the list on every try, and
+    // as a literal the record holding it is known (`Simp::learn`), so the
+    // comparison it carries is called directly.
+    if op == PrimOp::Text(TextNative::TextToList)
+        && let [Expr::Lit(Lit::Text(t))] = &args[..]
+    {
+        return Expr::Lit(Lit::Chars(t.clone()));
     }
     Expr::Prim(op, args)
 }
