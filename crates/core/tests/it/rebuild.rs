@@ -3,11 +3,11 @@
 //! again (SW-2481). These pin that to what the readback and evaluation make.
 
 use crate::common::*;
-use stitchwort_core::check::{refine_in, reread, substitute};
+use stitchwort_core::check::{refine_in, reread, reread_in, substitute};
 use stitchwort_core::value::{
-    Head, Spine, Value, apply, eval, quote, quote_as_written, quote_folded,
+    Head, Spine, Value, apply, apply_icit, eval, quote, quote_as_written, quote_folded,
 };
-use stitchwort_core::{DefId, Ev, Kernel, Limits, Term};
+use stitchwort_core::{DefId, Ev, Icit, Kernel, Limits, Term};
 
 const LEVEL: usize = 4;
 /// The variable substituted for, at level 1: de Bruijn index 2 at `LEVEL`.
@@ -233,6 +233,22 @@ impl stitchwort_core::Metas for One {
     }
 }
 
+/// `?0` unsolved, and `?1` with the solution the test gives it.
+struct ZeroAndOne(std::cell::RefCell<Option<Value>>);
+
+impl stitchwort_core::Metas for ZeroAndOne {
+    fn solution(&self, m: usize) -> Option<Value> {
+        match m {
+            0 => None,
+            1 => self.0.borrow().clone(),
+            _ => None,
+        }
+    }
+    fn epoch(&self) -> u64 {
+        1
+    }
+}
+
 /// `?0` applied to the one before twice, `depth` times, from the variable
 /// at level 0: an unfinished `match`'s call, which takes every `let`
 /// before it, each the same kind of call (SW-7351).
@@ -299,6 +315,88 @@ fn refinement_keeps_unsolved_unknowns_calls() {
         !refined.unchanged[2],
         "a solved unknown is substituted into"
     );
+}
+
+/// An unsolved unknown's implicit application keeps its implicitness when
+/// refined, so a dropped `Icit::Implicit` would show.
+#[test]
+fn refinement_keeps_unknowns_implicit_application() {
+    let p = Prelude::new();
+    let metas = One(std::cell::RefCell::new(None));
+    let g = Ev {
+        metas: &metas,
+        ..p.g.ev()
+    };
+    let identity: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    let mut env = identity.clone();
+    env[2] = apply_icit(
+        &g,
+        Value::Neutral(Head::Meta(0), Spine::new()),
+        Value::var(0),
+        Icit::Implicit,
+    )
+    .unwrap();
+    let nat = eval(&g, &[], &p.nat_ty()).unwrap();
+    let types = vec![nat.clone(); LEVEL];
+    let refined = refine_in(&g, &env, &types, 0, &Value::var(2), &nat, |_| false).unwrap();
+    let got = quote_folded(&g, LEVEL, &refined.env[2]).unwrap();
+    let want = Term::app_icit(Term::Meta(0), at(2), Icit::Implicit);
+    assert_eq!(format!("{got:?}"), format!("{want:?}"));
+}
+
+/// `reread` and `reread_in` both rebuild an unsolved unknown's application
+/// head for head, the latter in its environment.
+#[test]
+fn rereading_keeps_unknowns_application() {
+    let p = Prelude::new();
+    let metas = One(std::cell::RefCell::new(None));
+    let g = Ev {
+        metas: &metas,
+        ..p.g.ev()
+    };
+    let value = apply(
+        &g,
+        Value::Neutral(Head::Meta(0), Spine::new()),
+        Value::var(0),
+    )
+    .unwrap();
+    let got = reread(&g, LEVEL, std::slice::from_ref(&value)).unwrap();
+    let term = quote(&g, LEVEL, &got[0]).unwrap();
+    let want = Term::app(Term::Meta(0), at(0));
+    assert_eq!(format!("{term:?}"), format!("{want:?}"), "reread");
+    let mut env: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    env[0] = Value::var(2);
+    let got = reread_in(&g, &env, std::slice::from_ref(&value)).unwrap();
+    let term = quote_folded(&g, LEVEL, &got[0]).unwrap();
+    let want = Term::app(Term::Meta(0), at(2));
+    assert_eq!(format!("{term:?}"), format!("{want:?}"), "reread_in");
+}
+
+/// An unsolved unknown applied to a solved one: refining puts the argument
+/// back as the solution.
+#[test]
+fn refinement_solves_an_unknown_argument_of_an_unsolved_unknown() {
+    let p = Prelude::new();
+    let metas = ZeroAndOne(std::cell::RefCell::new(Some(Value::var(1))));
+    let g = Ev {
+        metas: &metas,
+        ..p.g.ev()
+    };
+    let value = apply(
+        &g,
+        Value::Neutral(Head::Meta(0), Spine::new()),
+        Value::Neutral(Head::Meta(1), Spine::new()),
+    )
+    .unwrap();
+    let identity: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    let mut env = identity.clone();
+    env[2] = value;
+    let nat = eval(&g, &[], &p.nat_ty()).unwrap();
+    let types = vec![nat.clone(); LEVEL];
+    let refined = refine_in(&g, &env, &types, 0, &Value::var(2), &nat, |_| false).unwrap();
+    let got = quote_folded(&g, LEVEL, &refined.env[2]).unwrap();
+    let want = Term::app(Term::Meta(0), at(1));
+    assert_eq!(format!("{got:?}"), format!("{want:?}"));
 }
 
 /// A read-back of a value whose parts are shared (2^40 nodes as a tree,
