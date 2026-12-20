@@ -67987,7 +67987,7 @@
     {
       "id": 7401,
       "title": "[Sonnet] Doc test for docs/syntax.md's crib: each code example in it is checked (or marked as an expected error with its code), like the guide's checked examples, so the crib can't drift (SW-7359 checked ~20 examples by hand)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67995,10 +67995,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 20 Dec 17:48, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 17:48, Sonnet, est. 35 min.\n\nMerged 20 Dec; check 166/166 (crib test, fmt lib, repo formatting, env switches). Found two drifted crib examples (Function.id, theorem Pt.eta form). Model result: Sonnet, worked, ~15 min (est. 35).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "208bdb68f4",
+        "0b596e630f"
+      ]
     }
   ]
 }
