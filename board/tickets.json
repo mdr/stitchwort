@@ -67694,7 +67694,7 @@
     {
       "id": 7388,
       "title": "[Opus] Std.List.stripPrefixBy is 17% (expressions) and 22% (scan) self time of the compiled parser benchmarks after stage 5 (SW-7377 profile): find why (literalOp rebuilding character lists from text on every try, per SW-7371; the comparison function's call per character) and fix in std or the compiler; measure first, prediction and stop",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67702,7 +67702,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
