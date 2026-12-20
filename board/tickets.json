@@ -67605,7 +67605,7 @@
     {
       "id": 7383,
       "title": "[Sonnet] Remove functions nothing reaches after the optimiser, so rejected and superseded specialiser copies aren't compiled (SW-7375 review: 45 → 69 functions in one probe); measure Day 18 of 2020's executable size and compile time before/after",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67613,7 +67613,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 13:42, Sonnet, est. 35 min, on main with SW-7375 merged.",
+      "body": "Started 20 Dec 13:42, Sonnet, est. 35 min, on main with SW-7375 merged.\n\nBuilt 14:12: prune pass after direct::apply (crates/rt/src/prune.rs, STITCHWORT_PRUNE=0 off). Day 18 IR 362 to 148 functions; exe -0.5%; scan instructions -0.9%, expressions unchanged. Tests listed in docs/performance/log.md. Three rt tests fail with the pass off too: lower::a_lambda_capturing_variables, lower::determined_fields_are_rebuilt (stale snapshots), machine::list_builders_dont_grow_the_stack.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
