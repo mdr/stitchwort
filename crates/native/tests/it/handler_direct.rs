@@ -1161,7 +1161,8 @@ def main(): {IO} () :=
 /// program prints the same with the rule on and off, on the machine and
 /// natively: alternatives that fail, an empty list, a list built at run
 /// time (not unrolled), alternatives that abort, and a list longer than
-/// the rule takes.
+/// the rule takes. And a recursion over a long list through a literal
+/// (`flatMap pair`, `pair x = [x, x]`) still runs in constant stack.
 #[test]
 fn literal_lists_of_alternatives_unroll_and_agree() {
     use stitchwort_rt::opt::with_unroll;
@@ -1203,6 +1204,8 @@ def show (r: Result Nat Parse.Failure): Text := match r with
   | Ok n => "${n}"
   | Err _ => "failed"
 
+def pair (x: Nat): List Nat := [x, x]
+
 def main(): {IO} () :=
   let k := 3
   IO.print "${firstSome [m => if m > 5 then Some (m + k) else None, m => Some (m * 2)] 4}"
@@ -1214,11 +1217,12 @@ def main(): {IO} () :=
   IO.print "${["do()", "don't()", "42", "(7)", "x", "(8"].map (line => show (Parse.whole line.toList atom))}"
   IO.print (show (Parse.whole "12".toList (() => Parse.oneOf (NonEmptyList.cons (() => Parse.fail "no") (built 3)))))
   IO.print "${["a", "f", "j", "z"].map (line => show (Parse.whole line.toList letters))}"
+  IO.print "${(List.range 0 40000 |>.flatMap pair).length}"
 "#
     .to_string();
     let expected = "Some 8\nNone\nNone\nNone\nSome 340\nNone\n\
         [\"2\", \"3\", \"42\", \"7\", \"failed\", \"failed\"]\n12\n\
-        [\"1\", \"6\", \"10\", \"failed\"]\n";
+        [\"1\", \"6\", \"10\", \"failed\"]\n80000\n";
     with_stack(STACK, move || {
         let mut session = session(&source);
         assert_eq!(reference(&mut session), expected, "reference");
@@ -1227,6 +1231,14 @@ def main(): {IO} () :=
             for (direct, handlers) in [(true, true), (false, false)] {
                 let (program, limits) =
                     with_unroll(on, || lowered_with(&mut session, direct, handlers, true));
+                // Few frames: `flatMap` over 40,000 elements runs only
+                // in constant stack, as `trmc` makes it, which a copy of
+                // `append` unrolled over `pair`'s `[x, x]` would undo.
+                let limits = Limits {
+                    frames: 10_000,
+                    native_frames: 10_000,
+                    ..limits
+                };
                 let what = format!("unrolled: {on}, handler removal: {handlers}");
                 assert_eq!(machine(&program, limits), expected, "machine, {what}");
                 assert_eq!(native(&program, limits), expected, "native, {what}");
