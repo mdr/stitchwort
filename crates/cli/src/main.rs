@@ -370,6 +370,11 @@ enum DevCommand {
     /// with the internal error, if the JavaScript backend can't make a loop
     /// of one (the test that every std `@[tailrec]` definition loops)
     JsTailrec,
+    /// Print each `STITCHWORT_*` environment variable listed in
+    /// `docs/testing.md` ("Every STITCHWORT_ environment variable") that is
+    /// set in this environment, as `NAME=VALUE`, then the names of the ones
+    /// that aren't (SW-7355)
+    Env,
     /// Build the lossless syntax tree of every `.sw` file under the paths
     /// and check that each reads back as the file, byte for byte. Prints
     /// the files that don't, and totals: declarations, ones that didn't
@@ -2746,6 +2751,13 @@ fn run(mut cli: Cli) -> ExitCode {
         }),
         Command::Dev(DevCommand::FmtTree { paths, print }) => fmt_tree_command(&paths, print),
         Command::Dev(DevCommand::JsTailrec) => js_tailrec_command(),
+        Command::Dev(DevCommand::Env) => {
+            print!(
+                "{}",
+                stitchwort_cli::env_switches::report(|name| std::env::var(name).ok())
+            );
+            ExitCode::SUCCESS
+        }
         Command::Dev(DevCommand::Tokens { paths }) => tokens_command(&paths),
         Command::Dev(DevCommand::Passes { paths }) => passes_command(&paths),
         Command::Dev(DevCommand::Doc { paths }) => doc_command(&paths),
