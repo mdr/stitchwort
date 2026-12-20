@@ -67987,7 +67987,7 @@
     {
       "id": 7401,
       "title": "[Sonnet] Doc test for docs/syntax.md's crib: each code example in it is checked (or marked as an expected error with its code), like the guide's checked examples, so the crib can't drift (SW-7359 checked ~20 examples by hand)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67995,7 +67995,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 20 Dec 17:48, Sonnet, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
