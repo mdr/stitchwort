@@ -67676,7 +67676,7 @@
     {
       "id": 7386,
       "title": "[Sonnet] uses --unused (and --dead) list given-up local definitions from SW-7343's retry path (the kernel holds two Main.localDef.go; scope binds the real one): skip definitions a retry abandoned (SW-7343 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67684,10 +67684,12 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 20 Dec 15:17, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 15:17, Sonnet, est. 30 min.\n\nFixed in 15:25: Session::abandoned in crates/driver/src/uses.rs (scope binds the path to another def); test uses::an_abandoned_local_definition_is_not_listed_as_unused_or_dead failed before, passes after. Model result: Sonnet, worked, 25 min (est. 30).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "78dddc0d8e"
+      ]
     },
     {
       "id": 7387,
