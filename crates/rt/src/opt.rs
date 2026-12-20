@@ -1581,7 +1581,9 @@ impl Simp<'_> {
     }
 
     /// `let`s of `lets` in order, then `let slot = value; body`, each value
-    /// simplified already ([`Simp::let_with`]).
+    /// simplified already ([`Simp::let_with`]). `value` names the `lets`'
+    /// slots, so it's read again where they're bound: a `let` that became
+    /// an alias is gone, and its slot reads as what it's an alias of.
     fn let_all(
         &mut self,
         mut lets: Vec<(Slot, Expr)>,
@@ -1590,6 +1592,7 @@ impl Simp<'_> {
         simp_body: Box<dyn FnOnce(&mut Self) -> Expr + '_>,
     ) -> Expr {
         if lets.is_empty() {
+            let value = self.simp(value);
             return self.let_with(slot, value, simp_body);
         }
         let (n, v) = lets.remove(0);
