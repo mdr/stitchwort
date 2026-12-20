@@ -67108,7 +67108,7 @@
     {
       "id": 7353,
       "title": "[Sonnet] task test:count -- -E '…' and test:example NAME= DRY=1: print what a filter matches and its last time, building nothing (SW-7347 T1; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67116,9 +67116,9 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 14:47, Sonnet, one lane for SW-7356+7353 (worktree SW-7356), est. 35 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67156,7 +67156,7 @@
     {
       "id": 7356,
       "title": "[Sonnet] task build:base -- [COMMIT] building a baseline binary into scratch (compiled locally, not kache-restored: SW-7337 found restored binaries time differently); commit hash in stitchwort --version (SW-7347 T5; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67164,9 +67164,9 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 14:47, Sonnet, one lane for SW-7356+7353 (worktree SW-7356), est. 35 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67646,7 +67646,7 @@
     {
       "id": 7385,
       "title": "[Opus] Catch-all facts for helpers joined to their owner's group (SW-7343 H11: a nested match that calls the function it's written in, inside a catch-all arm, still refused): the owner's group is defined after the retry loop returns, so no attempt is retried; reproducer in the SW-7343 lane's scratch q/H11.sw (copy to docs/reviews/SW-7343-probes)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67654,7 +67654,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 20 Dec 14:47, Opus, est. 45 min, on main with SW-7343 merged.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
