@@ -699,8 +699,9 @@ const UNFOLD_NODES: u64 = 200_000;
 const LONG_MISMATCH: usize = 60;
 
 /// The longest each differing part may be to be named in a mismatch's
-/// headline.
-const HEADLINE_PART: usize = 40;
+/// headline. Wide enough for a parser step such as
+/// `Call (L (Parse.span Parse.isSpace)) (r => Done r)` (SW-7408).
+const HEADLINE_PART: usize = 60;
 
 /// The label on a text pattern that fixed a value's type to `Text`.
 const TEXT_FALLBACK_LABEL: &str = "the type of the matched value wasn't known yet, so this \

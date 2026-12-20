@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Parse.text "ab"` here, but `Parse.nat ()` is expected
+    ╭─[ reject/reads-then-wrong-first-text.sw:11:79 ]
+    │
+ 11 │ theorem wrongFirstText: Parse.Reads two (taken v => True) := Parse.readsThen (Parse.readsText "ab") (r x h =>
+    │                                                                               ──────────┬─────────  
+    │                                                                                         ╰─────────── this has the `found` type below
+    │ 
+    │ Note 1: expected: ∀ (start: Parse.Mark Char) => Parse.Fits Char Parse.Invariant.any start.rest → Parse.ReadsAt start (x => Parse.nat ()) _first
+    │            found: Parse.ReadsIn Parse.Invariant.any (arg => Parse.text "ab") (read u => read = ['a', 'b'])
+    │ 
+    │ Note 2: `_first` is `Parse.readsThen`'s implicit `first`, not worked out
+    │ 
+    │ Note 3: `Parse.ReadsIn Parse.Invariant.any (arg => Parse.text "ab") (read u => read = ['a', 'b'])` is `∀ (start: Parse.Mark Char) => Parse.Fits Char { holds = items => Unit, kept = read rest h => Trivial } start.rest → ∀ (total: Nat) (state: Parse.State Char) (value: ()) (after: Parse.Mark Char) => state.at = start → … ∧ … → … → …`
+    │ 
+    │ Note 4: `t` was taken as `Char` from the expected type
+────╯

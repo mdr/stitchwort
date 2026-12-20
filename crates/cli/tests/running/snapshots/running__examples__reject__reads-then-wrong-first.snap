@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: type mismatch
+[E-TYPE-MISMATCH] Error: `Call (L (Parse.span Parse.isSpace)) (r => Done r)` here, but `Parse.nat ()` is expected
     ╭─[ reject/reads-then-wrong-first.sw:14:75 ]
     │
  14 │ theorem wrongFirst: Parse.Reads two (taken v => True) := Parse.readsThen (Parse.readsSpan Parse.isSpace) (r x h =>
