@@ -68076,14 +68076,14 @@
     {
       "id": 7406,
       "title": "[DeepSeek] Fold %TextLength of a literal to a constant in the optimiser (seen in SW-7399's IR; small)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68136,14 +68136,14 @@
     {
       "id": 7410,
       "title": "[DeepSeek] Fold Int operations on literals in the optimiser as Nat ones are (%IntSub(int(4), int(5)) stays; SW-7399 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
