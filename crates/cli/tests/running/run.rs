@@ -1252,6 +1252,89 @@ fn machine_profile_counts_array_copies() {
     );
 }
 
+/// Runs `source` on the machine with `--profile` and returns stdout and
+/// stderr, which ends with the array copies line.
+fn profile_copies(name: &str, source: &str) -> String {
+    let path = source_file(name, source);
+    let output = common::cli_plain("run")
+        .args(["--cache-dir", CACHE, "--machine", "--profile"])
+        .arg(&path)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    assert!(output.status.success(), "{}", stderr(&output));
+    format!("{}{}", stdout(&output), stderr(&output))
+}
+
+const HIDE: &str = "def hide: Nat → Nat\n  | 0 => 0\n  | Succ n => Succ (hide n)\n\n";
+
+/// SW-7313: `State.run`'s `modify` clause makes the new state before
+/// resuming, so the state kept by the handler is changed in place even
+/// under a `Fail.toResult` outside it (3,000 copies before).
+#[test]
+fn state_modify_keeps_the_state_in_place_under_fail() {
+    let source = format!(
+        "namespace Pm\n\nimport Std (Array, Fail, Nat, State)\n\n{HIDE}\
+        def pushes (limit: Nat): Nat → {{State (Array Nat), Fail}} Nat\n  \
+        | 0 => 0\n  \
+        | Succ n =>\n    \
+        State.modify (s => s.push n)\n    \
+        if n > limit then Fail.fail \"limit\" else pushes limit n\n\n\
+        def main(): {{IO}} () :=\n  \
+        let n := hide 3000\n  \
+        let r := Fail.toResult (() => State.run (Array.replicate 1 0) (() => pushes n n))\n  \
+        IO.print \"size ${{r.map (p => p.fst.size)}}\"\n"
+    );
+    let out = profile_copies("modify-in-place.sw", &source);
+    assert!(out.contains("size Ok 3001"), "{out}");
+    assert!(out.ends_with("array copies: none\n"), "{out}");
+}
+
+/// SW-7314: at `main`'s `{IO}` row the runner moves the continuation out
+/// of a unique `Call` node, so a local array kept across an operation is
+/// pushed to in place (1,999 copies in 2,000 turns before).
+#[test]
+fn a_local_array_kept_across_an_io_operation_is_not_copied() {
+    let source = format!(
+        "namespace Pk\n\nimport Std (Array, Nat)\n\n{HIDE}\
+        def printLoop (acc: Array Nat): Nat → {{IO}} Nat\n  \
+        | 0 => acc.size\n  \
+        | Succ n =>\n    \
+        let acc2 := acc.push n\n    \
+        IO.print \"\"\n    \
+        printLoop acc2 n\n\n\
+        def main(): {{IO}} () :=\n  \
+        let r := printLoop (Array.replicate 1 0) (hide 2000)\n  \
+        IO.print \"size ${{r}}\"\n"
+    );
+    let out = profile_copies("io-local-array.sw", &source);
+    assert!(out.contains("size 2001"), "{out}");
+    assert!(out.ends_with("array copies: none\n"), "{out}");
+}
+
+/// A continuation resumed twice still copies what it captured: the second
+/// run sees the array as it was at the operation.
+#[test]
+fn a_resumption_run_twice_copies_its_captured_array() {
+    let source = format!(
+        "namespace Pm2\n\nimport Std (Array, Bool, Nat)\n\n{HIDE}\
+        ability Pick where\n  pick: () → {{Pick}} Bool\n\n\
+        def Pick.count (prog: () → {{Pick | e}} Nat): {{e}} Nat :=\n  \
+        handle prog() with\n    \
+        | return x => x\n    \
+        | Pick.pick (), k => k True + k False\n\n\
+        def body (acc: Array Nat): {{Pick}} Nat :=\n  \
+        let b := Pick.pick ()\n  \
+        let acc2 := acc.push (if b then 1 else 2)\n  \
+        acc2.size + acc2.getOr 1 0\n\n\
+        def main(): {{IO}} () :=\n  \
+        IO.print \"multi ${{Pick.count (() => body (Array.replicate (hide 3) 0))}}\"\n"
+    );
+    let out = profile_copies("multishot-copies.sw", &source);
+    assert!(out.contains("multi 8"), "{out}");
+    assert!(out.contains("array copies: 2 "), "{out}");
+}
+
 /// SW-2023: `run --profile` hints a function called many times on the same
 /// first argument: `Rules.lookup` rebuilds a `Map` from the same `Rules` on
 /// every call. `walk`'s first argument is also fixed, but its calls are
