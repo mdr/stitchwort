@@ -23,7 +23,8 @@
 //!
 //! `STITCHWORT_GUIDE_UPDATE=1 cargo test -p stitchwort-cli --test guide`
 //! rewrites the quoted blocks from the files and the compiler instead of
-//! comparing them; review the diff.
+//! comparing them; review the diff. `STITCHWORT_GUIDE_CHAPTER` limits the
+//! quoting test to chapters whose file name contains it (`task guide:one`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -38,6 +39,13 @@ fn examples() -> PathBuf {
 
 fn updating() -> bool {
     std::env::var("STITCHWORT_GUIDE_UPDATE").is_ok_and(|v| !v.is_empty())
+}
+
+/// The part of a chapter's file name to check, if one was named.
+fn chapter_filter() -> Option<String> {
+    std::env::var("STITCHWORT_GUIDE_CHAPTER")
+        .ok()
+        .filter(|v| !v.is_empty())
 }
 
 /// Subcommands that take `--no-cache`.
@@ -333,13 +341,31 @@ fn chapter(path: &Path, outputs: &mut Vec<String>) -> Vec<String> {
 
 #[test]
 fn the_guide_quotes_its_examples_and_the_compiler() {
-    let mut chapters: Vec<PathBuf> = std::fs::read_dir(guide())
+    let mut all: Vec<PathBuf> = std::fs::read_dir(guide())
         .expect("docs/guide")
         .map(|e| e.expect("an entry").path())
         .filter(|p| p.extension().is_some_and(|e| e == "md"))
         .collect();
-    chapters.sort();
-    assert!(chapters.len() >= 10, "{chapters:?}");
+    all.sort();
+    assert!(all.len() >= 10, "{all:?}");
+    let filter = chapter_filter();
+    let chapters: Vec<PathBuf> = all
+        .into_iter()
+        .filter(|p| {
+            filter.as_ref().is_none_or(|f| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .contains(f.as_str())
+            })
+        })
+        .collect();
+    if let Some(f) = &filter {
+        assert!(
+            !chapters.is_empty(),
+            "STITCHWORT_GUIDE_CHAPTER={f:?} matches no chapter in docs/guide"
+        );
+    }
 
     let mut outputs = Vec::new();
     let problems: Vec<String> = chapters
@@ -348,8 +374,9 @@ fn the_guide_quotes_its_examples_and_the_compiler() {
         .collect();
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 
-    // Every example that is there to fail is shown failing.
-    for file in example_files() {
+    // Every example that is there to fail is shown failing; a single chosen
+    // chapter doesn't quote them all.
+    for file in example_files().into_iter().filter(|_| filter.is_none()) {
         if file.starts_with("errors/") || file.starts_with("failing/") {
             assert!(
                 outputs
