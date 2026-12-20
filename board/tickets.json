@@ -68130,14 +68130,14 @@
     {
       "id": 7409,
       "title": "[Opus] Measure first: Parse.natDigits still spans then counts its digits; give it SW-7404's one-pass treatment if a benchmark moves ≥2% (scan-like inputs)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 19:33, Opus, measure first, est. 40 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
