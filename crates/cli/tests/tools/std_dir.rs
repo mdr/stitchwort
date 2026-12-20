@@ -1105,3 +1105,42 @@ fn a_recursive_delay_definition_before_pfix_is_an_error_at_the_definition() {
     }
     let _ = std::fs::remove_dir_all(&scratch);
 }
+
+/// `--std` names a library file by its name under the library folder, and
+/// also by a path that exists on disk inside that folder, absolute or
+/// relative to the current directory; a path outside the folder is an error
+/// naming the folder (SW-7358).
+#[test]
+fn std_targets_may_be_paths_inside_the_library_folder() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo = manifest.join("../..");
+    let src = manifest.join("../elab/src");
+    let absolute = std::fs::canonicalize(src.join("std/Nat/Iterate.sw"))
+        .unwrap()
+        .display()
+        .to_string();
+    let cases = [
+        (repo.as_path(), "crates/elab/src/std/Nat/Iterate.sw"),
+        (src.as_path(), "std/Nat/Iterate.sw"),
+        (repo.as_path(), absolute.as_str()),
+        (repo.as_path(), "Nat/Iterate.sw"),
+    ];
+    for (cwd, target) in cases {
+        let (ok, text) = stitchwort_in(cwd, &["test", "--std", target]);
+        assert!(ok, "{target} from {}:\n{text}", cwd.display());
+        assert!(text.contains("2 test(s): 2 passed"), "{target}:\n{text}");
+    }
+
+    let scratch = scratch_dir("std-outside");
+    let outside = scratch.join("Outside.sw");
+    std::fs::write(&outside, "def x: Nat := 1\n").unwrap();
+    let outside = outside.display().to_string();
+    for command in ["check", "test", "lint"] {
+        let (ok, text) = stitchwort_in(&repo, &[command, "--std", &outside]);
+        assert!(!ok, "{command}:\n{text}");
+        assert!(
+            text.contains("is not in the standard library folder") && text.contains("src/std"),
+            "{command}:\n{text}"
+        );
+    }
+}

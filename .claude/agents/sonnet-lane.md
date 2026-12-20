@@ -16,7 +16,12 @@ Before anything else, read `CLAUDE.md` at the repo root and follow it: the
   edits need no rebuild); the CLI is package `stitchwort-cli`, binary
   `./target/release/stitchwort` (not on the `nix develop` PATH); `check` (run it with `STITCHWORT_JOBS=2`, D3742)
   takes namespaces, run from the project's folder (`cd tools/fmt`), and a
-  std file is `check --std --std-dir crates/elab/src/std FILE`; which
+  std file is named relative to the std folder, or by a path inside it:
+  `./target/release/stitchwort check --std --std-dir crates/elab/src/std
+  Nat/Arith.sw` (add `--warnings` to see warnings; `lint --std` and `test
+  --std` take the same form; a repo path such as
+  `crates/elab/src/std/Nat/Arith.sw` works too), and a loose probe file is
+  plain `check FILE.sw`; which
   package and binary a test is in is `docs/testing.md`, "Features" (D3740);
   a crib for writing probe files is at the top of `docs/syntax.md`.
 - Tests: minimal and tactical (Matt, 11 Nov 2026). Run a select few tests
