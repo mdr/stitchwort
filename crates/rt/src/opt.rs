@@ -3932,6 +3932,13 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
     {
         return inner.pop().expect("one argument");
     }
+    // The text of a literal's characters, made so by the rule below
+    // before this call sees them.
+    if op == PrimOp::Text(TextNative::TextFromList)
+        && let [Expr::Lit(Lit::Chars(t))] = &args[..]
+    {
+        return Expr::Lit(Lit::Text(t.clone()));
+    }
     // A literal's characters are a constant, built once: a parser's
     // `Parse.text "mul("` would otherwise build the list on every try, and
     // as a literal the record holding it is known (`Simp::learn`), so the

@@ -589,6 +589,12 @@ fn a_literal_and_its_comparison_are_known() {
     assert!(!ir.contains("Std.List.stripPrefixBy("), "{ir}");
     let copy = function(&ir, callee(&ir, "Std.List.stripPrefixBy["));
     assert!(!copy.contains("apply"), "{copy}");
+    // And the text of those characters is the literal again.
+    let ir = ir_pruned(&with_k(
+        "def twice (k: Nat): Nat := \"${k}${Text.fromList \"hé\".toList}\".length",
+        "twice k",
+    ));
+    assert!(!ir.contains("%TextFromList"), "{ir}");
 }
 
 /// A partial application of a function to a variable is specialised the
