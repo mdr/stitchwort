@@ -1,5 +1,5 @@
 {
-  "next": 7386,
+  "next": 7387,
   "tickets": [
     {
       "id": 47,
@@ -66947,7 +66947,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.\n\n19 Dec 20:43: Fable paper: design section for the fix (always vs on refusal; early admission; capture paths), before the Opus build.\n\n19 Dec, Fable design docs/proposals/catch-all-facts-in-helpers.md: on refusal only (always would break rewrite etc. on calls with proof args); retry in the attempt loop, so programs that check today keep terms/hashes; ≠ params trailing, NumCase wrapper, J transport at call; Resolved.facts; marks are number sets only (confirmed); more failing shapes (local defs, nested helpers, char/text). Next: Opus build 60 min (stop 90) + Opus review. Also SW-7352. Model result: Fable, worked, ~6 min.\n\n19 Dec: fold SW-7352's fix into this build (docs/reviews/SW-7352-lifted-proof-marks.md §4-5): proof drafts not fact candidates; refused lifted proofs under a mark stay in place; +15-20 min, its tests.\n\nStarted 20 Dec 13:15, Opus, with SW-7352's proof rule folded in (docs/reviews/SW-7352-lifted-proof-marks.md §4-5), est. 75 min.\n\n20 Dec: built (75f1a6d109): 16 of 17 probes now check (H11 joined-group helper still refused → SW-7385); one M x parameter per marked capture instead of the design's per-number J; given-up helpers stay unreferenced in the environment on the retry path. Review (D2364) started.",
+      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.\n\n19 Dec 20:43: Fable paper: design section for the fix (always vs on refusal; early admission; capture paths), before the Opus build.\n\n19 Dec, Fable design docs/proposals/catch-all-facts-in-helpers.md: on refusal only (always would break rewrite etc. on calls with proof args); retry in the attempt loop, so programs that check today keep terms/hashes; ≠ params trailing, NumCase wrapper, J transport at call; Resolved.facts; marks are number sets only (confirmed); more failing shapes (local defs, nested helpers, char/text). Next: Opus build 60 min (stop 90) + Opus review. Also SW-7352. Model result: Fable, worked, ~6 min.\n\n19 Dec: fold SW-7352's fix into this build (docs/reviews/SW-7352-lifted-proof-marks.md §4-5): proof drafts not fact candidates; refused lifted proofs under a mark stay in place; +15-20 min, its tests.\n\nStarted 20 Dec 13:15, Opus, with SW-7352's proof rule folded in (docs/reviews/SW-7352-lifted-proof-marks.md §4-5), est. 75 min.\n\n20 Dec: built (75f1a6d109): 16 of 17 probes now check (H11 joined-group helper still refused → SW-7385); one M x parameter per marked capture instead of the design's per-number J; given-up helpers stay unreferenced in the environment on the retry path. Review (D2364) started.\n\n20 Dec: Opus review (68fa4a6b7c): sound, nothing new trusted (7 lie-probes refused), today's programs unchanged; one bug before merge: false E-DUPLICATE with a local def + second refused helper (K1 localGo); lane resumed to fix. Follow-up SW-7386.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": [
@@ -67643,6 +67643,22 @@
       "labels": [
         "kind:bug",
         "impact:user"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7386,
+      "title": "[Sonnet] uses --unused (and --dead) list given-up local definitions from SW-7343's retry path (the kernel holds two Main.localDef.go; scope binds the real one): skip definitions a retry abandoned (SW-7343 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
       ],
       "epic": "proof-automation",
       "body": "",
