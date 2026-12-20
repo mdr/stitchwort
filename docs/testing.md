@@ -487,6 +487,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_TRACE_ROWS` | Prints the effect-row decisions. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_TRACE_UNIFY` | Prints each comparison the unifier makes. | switch or name | `check` | [Debugging inference](#debugging-inference) |
 | `STITCHWORT_UNROLL` | The optimiser's loop unrolling; `0` turns it off. | on unless `0` | `run` | |
+| `STITCHWORT_UNROLL_CHARS` | Unrolling over short text literals' characters (SW-7392); `0` turns it off. | on unless `0` | `run`, `build --native` | |
 | `STITCHWORT_UNTIMED_COUNTEREXAMPLES` | `1` searches for counterexamples without a time limit (the workspace's tests set it in `.cargo/config.toml`). | `1` | `test` | |
 | `STITCHWORT_VALUE_CENSUS` | Writes the value census, in builds that count, to this file when the run ends. | path | `run` | |
 | `STITCHWORT_WALK_TRACE` | `1` prints what the `walk` tactic tried and dropped at each node. | switch | `check` | |

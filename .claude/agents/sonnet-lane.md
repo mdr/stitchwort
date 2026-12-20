@@ -23,6 +23,8 @@ Before anything else, read `CLAUDE.md` at the repo root and follow it: the
   `crates/elab/src/std/Nat/Arith.sw` works too), and a loose probe file is
   plain `check FILE.sw`; which
   package and binary a test is in is `docs/testing.md`, "Features" (D3740);
+  before adding an `eprintln!` and rebuilding, look for a switch in its table
+  "Every `STITCHWORT_` environment variable" (or run `stitchwort dev env`);
   a crib for writing probe files is at the top of `docs/syntax.md`.
 - Tests: minimal and tactical (Matt, 11 Nov 2026). Run a select few tests
   by name: the ones you added and the ones your change could break, one
