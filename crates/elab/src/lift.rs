@@ -357,6 +357,13 @@ pub(crate) struct MarkRetries {
 }
 
 impl MarkRetries {
+    pub(crate) fn is_clear(&self) -> bool {
+        self.facts_wanted.is_empty()
+            && self.proofs_in_place.is_empty()
+            && self.refused.is_empty()
+            && self.taken.is_empty()
+    }
+
     /// Moves what was refused and isn't done differently yet into the
     /// sets; whether there was any.
     pub(crate) fn want_refused(&mut self) -> bool {
@@ -381,7 +388,10 @@ impl MarkRetries {
 /// ([`keys`]).
 pub(crate) type Numbered = (String, Span, Option<usize>, bool);
 
-/// A `match` of a declaration's body admitted early.
+/// Something of a declaration's body admitted early, held by where it is
+/// in the body: a `match` (in [`Preadmitted::matches`]), or, in the other
+/// lists, a lifted proof, the decision of a `match` used as a test, or a
+/// closed computation through sealed definitions.
 pub(crate) struct PreadmittedMatch {
     /// The declaration's key, which the `match` is numbered under.
     pub owner: String,
@@ -397,8 +407,19 @@ impl Preadmitted {
         self.locals.len() + self.matches.len() + self.decisions.len()
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
-        self.len() == 0
+    /// Whether nothing is left in any field, as after [`Self::clear`]: the
+    /// check that a declaration's state was reset. Not `len() == 0`, which
+    /// leaves out what doesn't count as progress (`sealed`, `proofs`).
+    pub(crate) fn is_clear(&self) -> bool {
+        self.locals.is_empty()
+            && self.matches.is_empty()
+            && self.proofs.is_empty()
+            && self.decisions.is_empty()
+            && self.sealed.is_empty()
+            && self.local_spans.is_empty()
+            && !self.deferred.get()
+            && !self.declining
+            && self.marks.is_clear()
     }
 
     pub(crate) fn clear(&mut self) {
@@ -4148,6 +4169,44 @@ impl Elaborator {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry() -> PreadmittedMatch {
+        PreadmittedMatch {
+            owner: "f".into(),
+            span: Span::NOWHERE,
+            number: 1,
+            resolved: Resolved {
+                id: DefId(0),
+                captures: Vec::new(),
+                key: "f.%match1".into(),
+            },
+        }
+    }
+
+    /// The reset check sees every field, including those `len` leaves out
+    /// because they aren't progress (SW-7370).
+    #[test]
+    fn preadmitted_is_clear_sees_every_field() {
+        assert!(Preadmitted::default().is_clear());
+        let mut p = Preadmitted::default();
+        p.sealed.push(entry());
+        assert!(!p.is_clear() && p.len() == 0);
+        p.clear();
+        assert!(p.is_clear());
+        p.proofs.push(entry());
+        assert!(!p.is_clear() && p.len() == 0);
+        p.clear();
+        p.local_spans.push(Span::NOWHERE);
+        assert!(!p.is_clear());
+        p.clear();
+        p.declining = true;
+        assert!(!p.is_clear());
+        p.clear();
+        p.marks.taken.insert("f.go".into());
+        assert!(!p.is_clear());
+        p.clear();
+        assert!(p.is_clear());
+    }
 
     /// `x a1 … an` for the variable `x` at index `x`, each argument `Var(0)`
     /// under one binder (`a => …`) of its own.
