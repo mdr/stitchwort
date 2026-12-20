@@ -1,5 +1,5 @@
 {
-  "next": 7371,
+  "next": 7372,
   "tickets": [
     {
       "id": 47,
@@ -67378,6 +67378,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7371,
+      "title": "[Opus] Handler removal stage 5, twin first (docs/proposals/handler-removal.md §7): hand-write the mechanical twins of expressions and scan with their combinators specialised as December's specialiser would on twins (copies for known closures such as many's step, literal alternative lists unrolled, results built and matched at once); measure native instructions against stage 1's (expressions 56.9 G, scan 53.2 G) and the hand-written versions; build only if the twin shows a clear gain, with prediction and stop taken from it. SW-7369 found stage 2 moot (no hot fallbacks left)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
