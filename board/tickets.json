@@ -1,5 +1,5 @@
 {
-  "next": 7429,
+  "next": 7431,
   "tickets": [
     {
       "id": 47,
@@ -68457,13 +68457,43 @@
     {
       "id": 7428,
       "title": "[Sonnet] Env switch counting let/glued-value opens by read-back entry point (STITCHWORT_OPEN_COUNTS or similar), to say which readers SW-7351's let-chain probes spend their time in; wanted before folded-lets stage 2 regardless (SW-7427 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:tooling"
       ],
       "epic": "elaborator-kernel",
+      "body": "Started 20 Dec 21:53, Sonnet, est. 30 min.",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7429,
+      "title": "[DeepSeek] Machine closures: build Captures straight from an iterator instead of a temporary Vec (one allocation saved per machine-made closure; low priority, machine only) (SW-7420 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7430,
+      "title": "[DeepSeek] docs/testing.md: say how long machine_native::examples_agree takes at 2 threads (exceeds nextest's 600 s) and how to run it (ignored by default); note rt it's slow sweeps every_example_project_lowers and the_library_lowers_and_its_tests_agree beside the four heavy ones (SW-7420 review friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
