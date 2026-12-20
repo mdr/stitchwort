@@ -68252,14 +68252,14 @@
     {
       "id": 7416,
       "title": "[DeepSeek] task profile:check: a --stdin FILE option (sh -c 'exec EXE < in' fails: macOS sample can't attach to /bin/sh); document it in docs/testing.md (SW-7407, SW-7404, SW-7399 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 20:38, DeepSeek, est. 15 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
