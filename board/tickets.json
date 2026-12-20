@@ -68065,17 +68065,20 @@
     {
       "id": 7405,
       "title": "[Sonnet] std: Parse.pickBy values word, trying each value's word without building (word, value) pairs each call; restate readsPickBy/runsPickBy over it; tell the AoC session day 18 can use it (SW-7393 note §7: List.map 12.3% self on day 18)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:55, Sonnet, est. 40 min.",
+      "body": "Started 20 Dec 18:55, Sonnet, est. 40 min.\n\nMerged 20 Dec; check: hashes/pins/examples 28/28, Parse/Chars 157/157, day 18 checks. Statements checked by orchestrator (…PickedBy mirror …PickBy). Day 18 switch passed to the AoC session. Model result: Sonnet, worked, ~15 min (est. 40).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "39a2668b01",
+        "13b909efe5"
+      ]
     },
     {
       "id": 7406,
