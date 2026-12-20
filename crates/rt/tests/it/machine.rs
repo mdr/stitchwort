@@ -423,6 +423,79 @@ fn list_builders_restarting_on_a_literal_dont_grow_the_stack() {
     assert_eq!(out, "4000003 4000003 4000003 4000003 4000003\n");
 }
 
+/// The source of [`list_builders_restarting_each_other_dont_grow_the_stack`]
+/// and its native agreement: `evens` and `odds` start each other on a
+/// literal, small enough for the optimiser to make them one function whose
+/// call is inside a `match` in a field (`e`), or big enough to stay two
+/// that build around each other (`f`); `build` comes back to itself
+/// through a helper. Each list has `n * 2 + 3` elements.
+pub const MUTUAL_BUILDERS: &str = r#"
+import Std (Char, List, Nat, Text)
+
+def evens (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..evens n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => odds m "ab".toList (k + 1)
+
+def odds (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..odds n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => evens m "cd".toList k
+
+def fEvens (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k * 3 + c.code * 7 + (c.code % 5) * (k % 11) + k / 3, ..fEvens n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => [m % 7 + k * 2 + m / 3 + (m % 13) * (k % 17), ..fOdds m "abcde".toList (k + 1)]
+
+def fOdds (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k * 5 + c.code * 3 + (c.code % 7) * (k % 13) + k / 5, ..fOdds n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => [m % 11 + k * 3 + m / 5 + (m % 19) * (k % 23), ..fEvens m "cdefg".toList k]
+
+def build (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..build n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => restart m k
+
+def restart (m: Nat) (k: Nat): List Nat := build m "ab".toList (k + 1)
+
+def main(): {IO} () :=
+  let n := (List.range 0 2000000).length
+  let third := n / 3
+  IO.print (Text.join [
+    Nat.toText (evens n "xyz".toList 0).length,
+    Nat.toText (fEvens third "xyz".toList 0).length,
+    Nat.toText (build n "xyz".toList 0).length,
+    Nat.toText (evens 3 "xyz".toList 0).sum,
+    Nat.toText (fEvens 3 "xyz".toList 0).sum,
+    Nat.toText (build 3 "xyz".toList 0).sum
+  ] ' ')
+"#;
+
+/// List builders that start each other again (`evens` and `odds`), or
+/// themselves through a helper, run as loops, as
+/// [`list_builders_restarting_on_a_literal_dont_grow_the_stack`]'s do
+/// (SW-7400).
+#[test]
+fn list_builders_restarting_each_other_dont_grow_the_stack() {
+    let (out, result) = on_the_machine(
+        MUTUAL_BUILDERS,
+        Limits {
+            steps: u64::MAX,
+            frames: Limits::default().frames,
+            native_frames: Limits::default().frames,
+            number_words: false,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(out, "4000003 3999999 4000003 986 9795 996\n");
+}
+
 /// A `let` used in a `match` arm inside a lambda is computed once, as a
 /// closure's capture would be, not once per call of the lambda: the helper
 /// the `match` is lifted to takes its value. Counted in steps: twenty
