@@ -68463,14 +68463,14 @@
     {
       "id": 7428,
       "title": "[Sonnet] Env switch counting let/glued-value opens by read-back entry point (STITCHWORT_OPEN_COUNTS or similar), to say which readers SW-7351's let-chain probes spend their time in; wanted before folded-lets stage 2 regardless (SW-7427 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:tooling"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 20 Dec 21:53, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 21:53, Sonnet, est. 30 min.\n\nDone 22:26: STITCHWORT_OPEN_COUNTS (core/open_counts.rs, scopes in elab, --timings report); measured tables in folded-lets.md 4.1. value_forms' as-written read-back dominates the let-chain probes; the match goal's folded read-back is a flat 3.15M nodes. Tests: core open_counts unit, driver elaboration open_counts, cli env_switches (3), elab proof_counts/scan_tests/undo (18).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
