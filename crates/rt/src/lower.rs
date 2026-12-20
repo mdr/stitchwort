@@ -94,6 +94,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
     // or a native one is opaque. A call at the empty row uses the callee's
     // variant (docs/proposals/effect-polymorphism.md, design E).
     let failure = std::cell::RefCell::new(None);
+    let root_defs = roots.clone();
     let reach = specialise::reachable(&cx.spec, roots, &[entry], |id| match cx.shape(id) {
         Ok(shape) => {
             shape.result_erased || cx.native_op(id).is_some() || cx.fin_natives.contains_key(&id)
@@ -252,6 +253,9 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         optimize: Some(types),
     };
     crate::direct::apply(&mut program, &facts);
+    if crate::prune::enabled() {
+        crate::prune::apply(&mut program, &root_defs);
+    }
     crate::sums::apply(&mut program);
     crate::trmc::apply(&mut program);
     crate::dead_params::apply(&mut program);

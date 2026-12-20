@@ -9,7 +9,7 @@ use stitchwort_core::ProofMark;
 use stitchwort_core::Term;
 use stitchwort_core::term::Icit;
 use stitchwort_driver::driver::{Session, with_stack};
-use stitchwort_rt::{Limits, lower_main, run_main};
+use stitchwort_rt::{Limits, run_main};
 
 const STACK: usize = 256 * 1024 * 1024;
 
@@ -37,7 +37,7 @@ fn lower_and_run(source: &str) -> Lowered {
             .load("test.sw", &source)
             .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
         let main = session.main().expect("main");
-        let program = lower_main(
+        let program = crate::lower_unpruned(
             &session.elab.ev(),
             session.elab.options.limits,
             main.term(),

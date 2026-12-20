@@ -10,7 +10,7 @@ use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_rt::code::{self, Instr};
 use stitchwort_rt::ir::{Expr, GlobalId, GlobalKind, Program, Reuse};
 use stitchwort_rt::reuse::{MAX_COPIES, MAX_GROWTH, MIN_GROWTH};
-use stitchwort_rt::{Limits, decode, encode, lower_main, run_main};
+use stitchwort_rt::{Limits, decode, encode, run_main};
 
 const STACK: usize = 256 * 1024 * 1024;
 
@@ -40,7 +40,7 @@ fn lowered(source: &str) -> (Session, Program, Limits) {
         .load("test.sw", source)
         .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
     let main = session.main().expect("main");
-    let program = lower_main(
+    let program = crate::lower_unpruned(
         &session.elab.ev(),
         session.elab.options.limits,
         main.term(),

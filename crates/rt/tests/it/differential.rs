@@ -49,8 +49,12 @@ pub fn on_backend(program: &Program, limits: Limits, input: &[u8]) -> Run {
 
 pub fn lowered(session: &Session, main: &Main, what: &str) -> Program {
     let g = &session.elab.ev();
-    lower_main(g, session.elab.options.limits, main.term(), main.row)
-        .unwrap_or_else(|e| panic!("{what}: lowering main: {e:?}"))
+    // The functions nothing reaches stay, for the tests that look up the
+    // optimiser's copies by name.
+    stitchwort_rt::prune::with_switch(false, || {
+        lower_main(g, session.elab.options.limits, main.term(), main.row)
+    })
+    .unwrap_or_else(|e| panic!("{what}: lowering main: {e:?}"))
 }
 
 /// Runs `main` both ways with `input`: the same output, and the same end.
