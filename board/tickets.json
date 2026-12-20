@@ -67955,7 +67955,7 @@
     {
       "id": 7399,
       "title": "[Opus] pick's words (MkPair(\"do()\", Do)) still become lists at run time inside List.find's twin (190,982 TextToList on scan ×20): make the constant-list rule reach literals inside a list of records passed to a twin (SW-7392, with SW-7394/7397)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67963,7 +67963,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:13, Opus, est. 45 min.",
+      "body": "Started 20 Dec 18:13, Opus, est. 45 min.\n\n20 Dec: built (359de77a56): a chain's records of constants (pick's (\"don't()\", Dont)) are kept in the copy's shape and read from a constant; scan 30.35 → 23.12 G (−23.8%, predicted −2%: native list making/freeing was ~3,800 instr a try), expressions −0.6%, bridge/disk/octopus noise. TextToList 190,982 → 0 on scan ×20. Test lower::a_records_text_in_an_unrolled_chain_is_known. Remaining lengthOnto (584k) is natDigits/span, not words.\n",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
