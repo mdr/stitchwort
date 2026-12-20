@@ -67746,7 +67746,7 @@
     {
       "id": 7390,
       "title": "[Sonnet] Latent bug in opt.rs Simp::let_with's constructor split: the constructor is built from fresh Locals before their lets are simplified, so a field let that becomes an alias (projection of a known record) leaves the constructor naming a dead slot ('v34 is read where it isn't bound'); simplify the constructor inside the fields' scope; regression test (SW-7377 finding 2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67754,7 +67754,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 15:28, Sonnet, est. 30 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67778,7 +67778,7 @@
     {
       "id": 7392,
       "title": "[Opus] A literal's character list is unrollable: stripPrefixBy and lengthOnto over chars\"mul(\" become straight-line code (SW-7388: lengthOnto still called 692k times on scan ×20); measure first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67786,7 +67786,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
