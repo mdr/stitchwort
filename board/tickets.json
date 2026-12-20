@@ -68032,17 +68032,19 @@
     {
       "id": 7403,
       "title": "[DeepSeek] trmc: when a group can't be looped, each member retries the whole group (repeated work, same result); try each group once (SW-7400 review finding 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 20:07, DeepSeek, est. 25 min.",
+      "body": "Started 20 Dec 20:07, DeepSeek, est. 25 min.\n\nMerged 20 Dec; check 169/169; IR on scan byte-identical (lane). Model result: DeepSeek, worked, ~20 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "1465366126"
+      ]
     },
     {
       "id": 7404,
