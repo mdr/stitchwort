@@ -67493,7 +67493,7 @@
     {
       "id": 7376,
       "title": "[Sonnet] Profiles name parser lambdas after the wrong definition: Day 18's appear as Std.Nat.add.λ48[handled] (8,122 calls = Operator.node), Day 3's as Std.Nat.add.λ169/λ170 (SW-7371 finding 1); misleads every performance lane",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67501,7 +67501,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 13:27, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 13:27, Sonnet, est. 30 min.\n\nCause: handler removal's closure twins (crates/rt/src/direct/handlers.rs closures()) named a lambda whose closure only another lambda's body makes after the program's first global (Std.Nat.add). Fixed by going up through the makers. Test: native handler_direct::a_lambda_made_in_a_lambda_is_named_after_its_definition (fails before, passes after). Day 18 machine profile now shows Std.Parse.chainLeft.λ48 and Std.Parse.many.λ113. Names aren't hashed.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
