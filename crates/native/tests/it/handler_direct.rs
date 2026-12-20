@@ -427,8 +427,9 @@ def check(): {IO} () := IO.print "${runCounter bumpAll}"
 /// Two handle sites in sibling arms of one body, where the lowerer may give
 /// a slot bound inside the first site's computation the number of a
 /// variable the second reads from outside its own. Built by hand from
-/// `runBoth`'s IR (recursive and reached through a list, so the optimiser
-/// neither inlines nor specialises it), since the optimiser removes such
+/// `runBoth`'s IR (recursive and reached through a list built at run time,
+/// so the optimiser neither inlines, specialises nor unrolls it, and the
+/// edited body is the one that runs), since the optimiser removes such
 /// `let`s from source probes: the `else` arm's site (translated first)
 /// binds `v4` to a closure inside its computation; the `then` arm binds
 /// `v4` to the parameter `f` outside its site and runs it. What the first
@@ -466,8 +467,11 @@ def runEach (fs: List (() → {Counter} Nat)) (b: Bool): List Nat := match fs wi
   | [] => []
   | [f, ..rest] => [runBoth 1 b f, ..runEach rest b]
 
+def jobs (n: Nat): List (() → {Counter} Nat) := List.replicate n (() => sumUp [5] 0)
+
 def check(): {IO} () :=
-  IO.print "${runEach [() => sumUp [5] 0] True} ${runEach [() => sumUp [5] 0] False}"
+  let fs := jobs (IO.args().length + 1)
+  IO.print "${runEach fs True} ${runEach fs False}"
 "#
     )
     .replace("import Std (Empty,", "import Std (Bool, Empty,")
@@ -477,10 +481,7 @@ def check(): {IO} () :=
     );
     with_stack(STACK, move || {
         let mut session = session(&source);
-        // Unrolled over its literal lists, `runEach` would call copies of
-        // `runBoth` rather than the one edited below.
-        let (mut program, limits) =
-            stitchwort_rt::opt::with_unroll(false, || lowered(&mut session, false, false));
+        let (mut program, limits) = lowered(&mut session, false, false);
         let at = (program.globals.iter())
             .position(|g| g.name.ends_with(".runBoth"))
             .expect("runBoth");
