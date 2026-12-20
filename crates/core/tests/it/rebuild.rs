@@ -302,11 +302,12 @@ fn refinement_keeps_unsolved_unknowns_calls() {
 }
 
 /// A read-back of a value whose parts are shared (2^40 nodes as a tree,
-/// 40 spines as stored) that is bound to run into a limit ends at once,
-/// with the error and notes, and about the steps, that the read-back
-/// running into the limit gives (SW-7365).
+/// 40 spines as stored) that is bound to run out of steps ends at once,
+/// with the error, steps and notes that reading it to the end of its steps
+/// gives; where a limit on nodes might come first, it is read as before
+/// (SW-7365).
 #[test]
-fn foreseen_read_back_limits_end_as_reading_would() {
+fn foreseen_read_back_running_out_ends_as_reading_would() {
     let p = Prelude::new();
     let metas = One(std::cell::RefCell::new(None));
     let g = Ev {
@@ -328,35 +329,21 @@ fn foreseen_read_back_limits_end_as_reading_would() {
         stitchwort_core::value::set_foresight_off(false);
         (result, work, left, large, ended)
     };
-    // The size limit first, then the steps first.
-    for limits in [
-        Limits {
-            work: 100_000,
+    // Fewer steps than nodes allowed, then more.
+    for (work, foreseen) in [(6_000, 1), (100_000, 0)] {
+        let limits = Limits {
+            work,
             size: 10_000,
             ..Limits::default()
-        },
-        Limits {
-            work: 6_000,
-            size: 10_000,
-            ..Limits::default()
-        },
-    ] {
+        };
         let (with, without) = (read(limits, true), read(limits, false));
         assert!(with.0.is_err(), "runs into its limit");
-        assert_eq!(with.4, 1, "foreseen");
+        assert_eq!(with.4, foreseen, "foreseen or not");
         assert_eq!(without.4, 0, "not foreseen when turned off");
         assert_eq!(
-            (&with.0, with.3),
-            (&without.0, without.3),
-            "the same end and notes"
-        );
-        // The steps are the rate the nodes read before it took, over the
-        // nodes to the limit: close to what reading them takes.
-        assert!(
-            with.1.abs_diff(without.1) * 20 <= without.1,
-            "steps {} against {}",
-            with.1,
-            without.1
+            (&with.0, with.1, with.2, with.3),
+            (&without.0, without.1, without.2, without.3),
+            "the same end, steps and notes"
         );
     }
 }

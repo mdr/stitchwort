@@ -5959,7 +5959,6 @@ fn quote_as_until(
     // and terms still to assemble, and `done` holds finished terms, which
     // each assembly takes its parts from.
     let value_root = value;
-    let work_at_start = g.machine.budget.work_left();
     let mut tasks = vec![QuoteTask::Visit(level, value.clone(), 0)];
     let mut done: Vec<Term> = Vec::new();
     let mut size = 0u64;
@@ -5994,34 +5993,10 @@ fn quote_as_until(
                     && stop.is_none()
                     && keep.is_none()
                     && max_depth.is_none()
-                    && let Some(end) = foreseen_end(
-                        g,
-                        value_root,
-                        mode,
-                        size,
-                        work_at_start - g.machine.budget.work_left(),
-                        cap,
-                        limit,
-                    )
+                    && foresees_running_out(g, value_root, mode, size, cap, limit)
                 {
-                    match end {
-                        Foreseen::Work => {
-                            g.machine.budget.spend(g.machine.budget.work_left() + 1)?;
-                            unreachable!("spending more than is left fails");
-                        }
-                        Foreseen::Cap(steps) => {
-                            g.machine.budget.spend(steps)?;
-                            g.machine.budget.note_readback(cap.unwrap_or(0) + 1);
-                            return Ok(Quoted::Term(None));
-                        }
-                        Foreseen::Size(steps) => {
-                            g.machine.budget.spend(steps)?;
-                            g.machine.budget.note_readback(limit + 1);
-                            g.machine.budget.set_too_large(root_def);
-                            g.machine.budget.note_ran_out();
-                            return Err(ResourceError::Size(limit));
-                        }
-                    }
+                    g.machine.budget.spend(g.machine.budget.work_left() + 1)?;
+                    unreachable!("spending more than is left fails");
                 }
                 if let Some(stop) = stop {
                     let met = match &value {
@@ -6127,99 +6102,52 @@ const FLOOR_AFTER: u64 = 512;
 const FLOOR_PARTS: u32 = 50_000;
 const FLOOR_DEPTH: usize = 1500;
 
-/// How a read-back that is certain to fail ends, and the steps it takes
-/// from here.
-enum Foreseen {
-    /// Out of steps.
-    Work,
-    /// Past its `cap`.
-    Cap(u64),
-    /// Past the budget's size limit.
-    Size(u64),
-}
-
-/// If reading back `root` is certain to end by running out of steps, going
-/// past `cap` or past `limit` (`size` nodes are read so far), which of the
-/// three it is: a read-back of a value whose parts are shared is a tree, so
-/// its size is far more than its stored size (`x := match x' …`, each
-/// holding the one before twice), and reading it only to run into a limit
-/// costs the limit each time.
+/// Whether reading back `root` is certain to run out of steps, `size`
+/// nodes being read so far: a read-back of a value whose parts are shared
+/// is a tree, so its size is far more than its stored size (`x := match x'
+/// …`, each holding the one before twice), and reading it only to run out
+/// costs all the steps left each time.
 ///
-/// Only reads where the first limit reached is known are foreseen. Each
-/// visit takes a step and makes a node, so a count of the visits the value
-/// certainly makes ([`Floor`]) that goes past the steps left says the
-/// operation runs out; and where that count is exact (as written, nothing
-/// forced) the first of the three limits to be reached is the one that ends
-/// it. A count that may be short is trusted only against the steps left,
-/// where they are fewer than the nodes allowed, since reading also computes.
-fn foreseen_end_inner(
+/// Each visit takes a step, so a count of the visits the value certainly
+/// makes ([`Floor`]) that goes past the steps left says the operation runs
+/// out, provided that comes before the read reaches its `cap` or `limit`
+/// on nodes, which the steps left being fewer than either settles. Nothing
+/// is claimed where a node limit might come first: which limit is reached
+/// first depends on what each node costs beyond its step.
+fn foresees_running_out(
     g: &Ev,
     root: &Value,
     mode: Readback,
     size: u64,
-    used: u64,
     cap: Option<u64>,
     limit: u64,
-) -> Option<Foreseen> {
-    if !matches!(mode, Readback::Folded | Readback::AsWritten) {
-        return None;
+) -> bool {
+    if FORESIGHT.with(|f| f.get().0) || !matches!(mode, Readback::Folded | Readback::AsWritten) {
+        return false;
+    }
+    let work = g.machine.budget.work_left();
+    if work >= cap.map_or(u64::MAX, |cap| cap - size).min(limit - size) {
+        return false;
     }
     let mut floor = Floor {
         g,
         mode,
         memo: HashMap::default(),
         parts: 0,
-        exact: true,
     };
-    let visits = floor.visits(root, 0)?.checked_sub(size)?;
-    let work = g.machine.budget.work_left();
-    let cap_left = cap.map_or(u64::MAX, |cap| cap - size);
-    let size_left = limit - size;
-    // A visit takes a step and perhaps more (a stuck node is forced), so
-    // which limit comes first isn't known from the count. As written, with
-    // nothing but stuck nodes, each costs about what those read so far did
-    // (`rate`): a limit on nodes is reached first if the steps left are
-    // four times what the nodes to it take at that rate. The steps charged
-    // for reaching it are that estimate.
-    let first = cap_left.min(size_left);
-    let rate = used.div_ceil(size).max(1);
-    if floor.exact
-        && mode.keeps_every_call()
-        && visits > first
-        && work / 4 >= first.saturating_mul(rate)
-    {
-        let steps = (first + 1).saturating_mul(rate);
-        return Some(if cap_left == first {
-            Foreseen::Cap(steps)
-        } else {
-            Foreseen::Size(steps)
-        });
-    }
-    (visits > work && work < cap_left && work < size_left).then_some(Foreseen::Work)
-}
-
-fn foreseen_end(
-    g: &Ev,
-    root: &Value,
-    mode: Readback,
-    size: u64,
-    used: u64,
-    cap: Option<u64>,
-    limit: u64,
-) -> Option<Foreseen> {
-    if FORESIGHT.with(|f| f.get().0) {
-        return None;
-    }
-    let end = foreseen_end_inner(g, root, mode, size, used, cap, limit);
-    if end.is_some() {
+    let ends = floor
+        .visits(root, 0)
+        .and_then(|n| n.checked_sub(size))
+        .is_some_and(|visits| visits > work);
+    if ends {
         FORESIGHT.with(|f| f.set((f.get().0, f.get().1 + 1)));
     }
-    end
+    ends
 }
 
 thread_local! {
-    /// Whether [`foreseen_end`] is off, and how many read-backs it has
-    /// ended: for the test that compares a read-back with and without it.
+    /// Whether [`foresees_running_out`] is off, and how many read-backs it
+    /// has ended: for the test that compares a read-back with and without it.
     static FORESIGHT: std::cell::Cell<(bool, u64)> = const { std::cell::Cell::new((false, 0)) };
 }
 
@@ -6241,10 +6169,6 @@ struct Floor<'a, 'e> {
     /// A shared list of parts, by address, and the nodes of its parts.
     memo: HashMap<usize, u64>,
     parts: u32,
-    /// Whether every node visited is counted: nothing under a binder, a
-    /// call that steps at once, or a stuck definition (read back by
-    /// computing) was left out.
-    exact: bool,
 }
 
 impl Floor<'_, '_> {
@@ -6255,19 +6179,12 @@ impl Floor<'_, '_> {
         let g = self.g;
         let below = match value {
             Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => 0,
-            Value::Pi(_, _, domain, ..) => {
-                self.exact = false;
-                self.visits(domain, depth + 1)?
-            }
-            Value::Lam(..) | Value::Resumption(_) => {
-                self.exact = false;
-                0
-            }
+            Value::Pi(_, _, domain, ..) => self.visits(domain, depth + 1)?,
+            Value::Lam(..) | Value::Resumption(_) => 0,
             Value::Data(_, args) => self.all(args, depth)?,
             Value::Ctor(d, 1, args)
                 if Some(*d) == g.env.builtins().nat && has_call_base(g, args) =>
             {
-                self.exact = false;
                 0
             }
             Value::Ctor(_, _, args) => self.all(args, depth)?,
@@ -6280,15 +6197,11 @@ impl Floor<'_, '_> {
             Value::Neutral(Head::Meta(m), spine) if g.meta_solution(*m).is_none() => {
                 self.spine(spine, depth)?
             }
-            Value::Neutral(..) => {
-                self.exact = false;
-                0
-            }
+            Value::Neutral(..) => 0,
             Value::Call(id, spine, _) => {
                 if self.mode.keeps_every_call() || !matches_at_once(g, *id, spine).ok()? {
                     self.spine(spine, depth)?
                 } else {
-                    self.exact = false;
                     0
                 }
             }
@@ -6333,7 +6246,7 @@ impl Floor<'_, '_> {
         for elim in spine.iter() {
             match elim {
                 Elim::App(v, _) => n = n.saturating_add(self.visits(v, depth + 1)?),
-                Elim::J { .. } => self.exact = false,
+                Elim::J { .. } => {}
                 Elim::Proj(..) => {}
             }
         }
