@@ -691,6 +691,11 @@ impl Elaborator {
             if open.get(i).copied().unwrap_or(true) && (d.local.is_some() || inside) {
                 ok = false;
             }
+            // One lifted with facts is called with them, which the calls
+            // of what was admitted early don't pass: it is drafted afresh.
+            if self.wants_facts(d) {
+                ok = false;
+            }
             let mut waits = false;
             let mut calls = Vec::new();
             for t in [&d.body, &d.goal] {

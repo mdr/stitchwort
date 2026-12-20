@@ -285,3 +285,50 @@ and the guide's catch-all section that the facts hold inside nested
   probe and a ticket.
 - Follow-up: run bodies and twins for helpers with facts (3.3), if a
   profile ever shows one hot.
+
+## 9. As built (SW-7343, with SW-7352)
+
+Built 20 December 2026 (Opus build lane). Where it differs from the
+sections above:
+
+- **One fact per marked capture, not per number.** The parameter is
+  `(%apart: M x)`, with `M` the closed motive `y => NumCase(y, [k₁ … kₘ
+  => Void], Unit)` (`{key}.%apart1`, …, one per marked capture), and the
+  call passes `Trivial`, which checks exactly where `x` is marked apart
+  from every `kᵢ`. In the wrapper's arm for `kᵢ` the parameter's type
+  computes to `Void`, and the arm is an empty `case` on it (core.md, Case
+  trees, rule 5), so no `J` transport and no choice between
+  `Void.impossible` and `Void.absurd` is needed. Same kernel argument as
+  3.2, fewer terms.
+- **State.** `lift::MarkRetries` in `Preadmitted` (cleared with the
+  declaration): `facts_wanted`, `proofs_in_place`, and `refused`, filled
+  where the kernel refuses a component in `resolve_batch` (any member with
+  a marked capture) or a lifted proof's statement in `declare_helper`.
+  The step in `local_retries` runs after `preadmit` and `declining`, as 3.1
+  says. No closure over callers: an enclosing helper is refused on the next
+  attempt and wanted then.
+- **Early admission.** A wanted helper is never a `preadmit` candidate nor
+  reused (`reuse_helper`): it is drafted afresh on each attempt, so no path
+  that builds a call from `Resolved.captures` meets one, and `Resolved` is
+  unchanged.
+- **Names.** Before this, a kernel refusal at lifting always ended the
+  declaration, so no attempt after one had declared helpers. The kernel
+  keeps what the given-up attempt declared (refused or not), so the
+  retry numbers its `%match`es and `%proof`s past those names
+  (`MarkRetries::taken`, read by `keys`), and no `%` name is declared
+  twice (`hash_stability`'s `no_helper_twice`). The given-up helpers stay
+  in the environment, unreferenced. A local definition's own name can't
+  move (`f.go` is how source names it): the kernel has the refused `f.go`
+  and the new one, and the scope binds the new one, since a refused local
+  definition is dropped from `local_helpers`. Rewinding the kernel to the
+  attempt's start instead would leave rows in tables that can't forget
+  (`Tables::lifted`) naming reused ids.
+- **Lifted proofs (SW-7352)** are never given facts: one refused while a
+  capture is marked is kept in place (`inline_proof`), which covers the
+  statements that are well-formed only under the marks (its §1, `PA`,
+  `PF`). "Not covered" in 3.2 narrows to a `match` or local definition
+  whose own type needs the marks.
+- **Not covered: a helper joined to its owner's group** (one that calls
+  its owner, probe `recursive`). The owner's group is defined after the
+  attempt loop has returned, so its refusal has no attempt to retry; it
+  fails as before (follow-up ticket).

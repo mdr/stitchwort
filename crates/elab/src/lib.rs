@@ -4204,6 +4204,7 @@ impl Elaborator {
             self.decl.preadmitted.borrow().deferred.set(false);
             let fired = (previous.take())
                 .map(|first| retries::fire(retries::Site::LocalRetries, None, &first));
+            let defs_before = self.kernel.env.def_count();
             let result = attempt(self);
             if let Some(fired) = fired {
                 fired.outcome(&result);
@@ -4239,10 +4240,29 @@ impl Elaborator {
                 decline
             };
             let before = self.decl.preadmitted.borrow().len();
+            // A helper the kernel refused while a variable it captures was
+            // marked by a catch-all arm is lifted again with the marks kept
+            // (`lift::MarkRetries`), once nothing else can be admitted.
+            // The helpers the attempt declared stay declared, so the next
+            // numbers its own past them.
+            let marks = |e: &Self| {
+                let mut preadmitted = e.decl.preadmitted.borrow_mut();
+                if !preadmitted.marks.want_refused() {
+                    return false;
+                }
+                let defs = &e.kernel.env.defs()[defs_before..];
+                (preadmitted.marks.taken).extend(
+                    defs.iter()
+                        .map(|d| d.name().to_string())
+                        .filter(|n| n.contains(".%")),
+                );
+                true
+            };
             match self.preadmit(key) {
                 Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
+                Ok(_) | Err(_) if marks(self) => {}
                 Ok(p) => {
                     let d = local::unfinished(d, &p.waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
