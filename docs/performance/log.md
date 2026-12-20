@@ -8690,3 +8690,69 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   a cheaper native closure (one allocation, captures inline), or `pick`'s
   words as a constant when its choices are (specialising `pick` on a
   constant list, so the optimiser lifts `choices.toList.map .fst`).
+
+### SW-7420: a closure keeps up to two captures inline (20 Dec 2026)
+
+- **The question.** SW-7415 found a native closure costs two allocations,
+  an `Rc<Fun::Closure>` and a `Box<[Value]>` for its captures, so a
+  one-capture closure costs more than a two-cell list. Would one
+  allocation pay?
+- **Profile** (`profile:check --stdin` of the five native executables of
+  `main` at 354bc76f27, busiest thread, **measured**): closures are a
+  small share of the benchmarks. Scan has no `sw_closure` samples at all
+  and `Fun`'s drop is 7 of 1,606; expressions has `sw_closure` at 65 of
+  4,179 (1.6%, `mi_malloc` half of it) and `Rc<Fun>::drop_slow` 33 (0.8%);
+  bridge `sw_closure` 9 of about 1,790. A probe (2M one-capture closures,
+  `x => x + k`, made into a list, then each called and dropped; 20 rounds
+  of 100,000) is where it shows: `sw_closure` 27% of samples,
+  `Rc<Fun>::drop_slow` 33%, and within that `Fun`'s drop 16% setting up
+  and walking an empty work list for captures with nothing deep in them.
+- **The change** (`crates/rt`, `crates/native`): `Fun` is 64 bytes for
+  its larger variants (`Resume`, `Jumped`), and a closure used 24. Its
+  captures are now a `Captures`: a `repr(C)` union of two inline values or
+  a boxed slice, then the count (56 bytes, so `Fun` stays 64). A closure
+  of up to two captures is one allocation. Native code's `Captured` knows
+  the lambda's capture count (the same for every closure of it,
+  `Program::validate`), so for a small closure it reads at a fixed offset
+  in the closure, with no load of an address; a closure of three or more
+  is as before. `probe_layout` checks both layouts. Also: a closure whose
+  captures hold nothing deep returns from its drop at once (the call
+  counts are unchanged: an empty walk isn't counted). The thin-DST and
+  separate header options weren't tried: both take closures out of `Fun`,
+  which every apply path matches on, for no more saving than this at one
+  or two captures.
+- **Prediction and stop line** (before measuring): expressions −0.5 to
+  −1.5%, bridge −0.3%, the rest about 0; the probe −15 to −25%. Stop if
+  no benchmark moves 2% and the probe gains under 20%.
+- **Instructions** (`instructions.py --runs 1`, `task build:base` builds,
+  **measured**; probe by `/usr/bin/time -l`): main / A, inline captures
+  alone / D, the early drop alone (on main) / B, both (kept):
+
+  | | main | A | D | B |
+  |---|---:|---:|---:|---:|
+  | probe | 1.567 G | 1.413 (−9.8%) | 1.384 (−11.7%) | 1.222 (**−22.0%**) |
+  | scan | 21.87 G | +1.68% | −0.03% | +0.08% |
+  | expressions | 34.99 G | +0.62% | −0.49% | **−0.94%** |
+  | bridge | 21.55 G | +0.65% | −0.07% | 0.00% |
+  | disk | 31.27 G | +0.15% | +0.09% | −0.04% |
+  | octopus | 9.23 G | −0.09% | −0.10% | −0.07% |
+
+  A's scan regression went away with the early drop, so it was probably
+  in how `Fun`'s drop was compiled, not in the layout: scan makes almost
+  no closures (not chased further). A third
+  try, copying the inline captures with one `copy_nonoverlapping`, made
+  the probe 1.2% slower than B (a call to `memcpy` for a variable count)
+  and was dropped. Every run's output matched `expected.txt`.
+- **Kept**: the probe clears its line (−22%), the benchmarks move under
+  2%. What it buys is for code that makes closures: lazy values and
+  continuation-style std (SW-7415's lazy `Literals` lost to the two
+  allocations).
+- **Left.** A `Pap` is still two allocations (`args: Box<[Value]>`); a
+  pap of one argument would fit beside its head the same way. `sw_closure`
+  still pays the `Fun`'s `mi_malloc`; that is the cost of any cell.
+- **Tests.** `value::tests::few_captures_are_in_the_closure` (zero to two
+  captures sit inside the `Fun`'s allocation, three don't; fails on
+  `main`), `value::tests::closure_chains_are_freed_without_recursing`
+  (1M-deep chains of closures of one, two and three captures, holding the
+  next once or twice), `native_abi::tests::the_layout_probe_passes` (both
+  layouts), and the census's byte count for a two-capture closure.
