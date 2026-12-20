@@ -181,5 +181,23 @@ class Callers(unittest.TestCase):
         self.assertIn("  28.6%  2  Main.other#10 -> Main.mid#8 -> Main.g#5", out)
 
 
+class SampleReport(unittest.TestCase):
+    def test_sample_text_report_points_at_profile_tree(self):
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+            f.write("Analysis of sampling process 123 every 1 millisecond\n")
+            f.write("Call graph:\n")
+            f.write("    100 Thread_0\n")
+            path = f.name
+        try:
+            done = subprocess.run([sys.executable, "-I", SCRIPT, path],
+                                  capture_output=True, text=True)
+        finally:
+            os.unlink(path)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertIn("python3 -I dev/profile_tree.py", done.stderr)
+        self.assertIn("--under FRAME", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

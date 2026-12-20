@@ -393,7 +393,7 @@ mod enabled {
     pub(super) static FREE_WALKED: [AtomicU64; FREES] = [const { AtomicU64::new(0) }; FREES];
     /// Walks of a work list that held something, the values they took off
     /// it in all, and by how many each held (1, 2, 3-4, 5-8, more), and
-    /// walks whose list outgrew its first allocation (more than 4 at once).
+    /// walks whose list outgrew its inline capacity (more than 8 at once).
     pub(super) static WALKS: AtomicU64 = AtomicU64::new(0);
     pub(super) static WALK_ITEMS: AtomicU64 = AtomicU64::new(0);
     pub(super) static WALK_HIST: [AtomicU64; 5] = [const { AtomicU64::new(0) }; 5];
@@ -494,7 +494,7 @@ pub(crate) fn hit_walk(items: u64, peak: usize) {
             _ => 4,
         };
         enabled::WALK_HIST[bucket].fetch_add(1, Relaxed);
-        if peak > 4 {
+        if peak > crate::value::work_list_inline_capacity() {
             enabled::WALK_GREW.fetch_add(1, Relaxed);
         }
     }
@@ -669,8 +669,9 @@ pub fn report() -> Vec<String> {
         }
         let walks = enabled::WALKS.load(Relaxed);
         let items = enabled::WALK_ITEMS.load(Relaxed);
+        let inline = crate::value::work_list_inline_capacity();
         lines.push(format!(
-            "work-list walks that held something: {walks}, {items} values taken off in all ({:.2} per walk), {} outgrew 4 at once; by values taken off (1, 2, 3-4, 5-8, 9+): {:?}",
+            "work-list walks that held something: {walks}, {items} values taken off in all ({:.2} per walk), {} outgrew {inline} at once; by values taken off (1, 2, 3-4, 5-8, 9+): {:?}",
             items as f64 / walks.max(1) as f64,
             enabled::WALK_GREW.load(Relaxed),
             enabled::WALK_HIST.iter().map(|c| c.load(Relaxed)).collect::<Vec<_>>()

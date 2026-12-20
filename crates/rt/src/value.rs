@@ -333,6 +333,12 @@ impl Value {
 /// regrowth, per free that needed one (SW-7407).
 pub(crate) type WorkList = smallvec::SmallVec<[Value; 8]>;
 
+/// How many values a fresh [`WorkList`] holds before spilling to the heap.
+#[cfg_attr(not(feature = "call-counts"), allow(dead_code))]
+pub(crate) fn work_list_inline_capacity() -> usize {
+    WorkList::new().inline_size()
+}
+
 /// Moves the values `v` owns, if it's their only owner, into `out`, so
 /// that dropping `v` frees nothing more than itself.
 fn take_children(v: &mut Value, out: &mut WorkList) {

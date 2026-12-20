@@ -100,9 +100,13 @@ pub fn str_chars(s: &Shapes, text: &str) -> Value {
 /// a character: the lookup was about a third of the conversion's cost
 /// (SW-7407).
 fn chars_of(s: &Shapes, chars: impl DoubleEndedIterator<Item = char>) -> Value {
+    let mut chars = chars.rev().peekable();
+    if chars.peek().is_none() {
+        return Value::Tag(s.nil);
+    }
     with_ascii(s, |ascii| {
         let mut list = Value::Tag(s.nil);
-        for c in chars.rev() {
+        for c in chars {
             let code = u32::from(c);
             let item = match ascii.get(code as usize) {
                 Some(cell) => cell.clone(),
@@ -1508,6 +1512,54 @@ mod borrowed_operand_tests {
         assert_eq!(*q.as_biguint(), BigUint::ZERO);
         assert_eq!(nat_cmp(&a, &b), Ordering::Greater);
         assert_eq!(*a.as_biguint(), BigUint::from(1u8) << 200u32);
+    }
+}
+
+#[cfg(test)]
+mod text_chars_tests {
+    use super::*;
+    use crate::ir::FileShapes;
+
+    fn shapes() -> Shapes {
+        Shapes {
+            false_: 0,
+            true_: 0,
+            none: 0,
+            some: 0,
+            nil: 3,
+            cons: 4,
+            pair: 5,
+            char_: 6,
+            unit: 0,
+            done: 0,
+            call: 0,
+            bind_node: 0,
+            row_empty: 0,
+            left: 0,
+            right: 0,
+            recur: 0,
+            sig_map: 0,
+            print: 0,
+            read_line: 0,
+            read_all: 0,
+            console: 0,
+            keys_mode: 0,
+            read_bytes: 0,
+            write: 0,
+            random_seed: 0,
+            args: 0,
+            print_error: 0,
+            console_record: 0,
+            stop: 0,
+            files: FileShapes::NONE,
+        }
+    }
+
+    #[test]
+    fn empty_text_converts_to_the_empty_list() {
+        let s = shapes();
+        assert!(matches!(chars(&s, &Text::empty()), Value::Tag(t) if t == s.nil));
+        assert!(matches!(str_chars(&s, ""), Value::Tag(t) if t == s.nil));
     }
 }
 
