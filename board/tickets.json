@@ -66761,7 +66761,7 @@
     {
       "id": 7333,
       "title": "[Opus] refold (zonk_solved → refold → fold_back) walks each solved unknown's solution once per let in scope: count first, then one walk testing all lets; terms must come out identical. Predicted −0.3 s on 400×3, uncertain (SW-7323 stage 3c)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -66769,9 +66769,9 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.",
+      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.\n\nStarted 20 Dec 12:35, Opus, est. 40 min (lazy-refold.md step 0+1). Also measure the long let-match chain: SW-7365 found fold_back is now ~90% of its time.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67458,7 +67458,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).",
+      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).\n\n20 Dec: built (d013a88f4f): expressions 56.8 → 50.4 G (−11%, prediction 45.9, stop 51.4), scan 53.3 → 50.6 G (−5%, above stop 48.9: lists of alternatives, step 2's ground). Opus review started before merge.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
