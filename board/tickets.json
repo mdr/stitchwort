@@ -67955,7 +67955,7 @@
     {
       "id": 7399,
       "title": "[Opus] pick's words (MkPair(\"do()\", Do)) still become lists at run time inside List.find's twin (190,982 TextToList on scan ×20): make the constant-list rule reach literals inside a list of records passed to a twin (SW-7392, with SW-7394/7397)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67963,7 +67963,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 18:13, Opus, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68036,14 +68036,14 @@
     {
       "id": 7404,
       "title": "[Opus] Measure first: digit reading is about a quarter of AoC 2020 day 18's machine time (Parse.nat twin spans digits into a list, reverses, counts, maps, folds); try a fused span-and-fold in std with a lemma, or a native; stop under 2% on a benchmark (SW-7393 note §7)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 18:13, Opus, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
