@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Run a command under macOS `sample` from its first instruction (SW-7354).
 
-usage: python3 -I dev/profile_check.py [--seconds N] [--out PATH] COMMAND [ARG...]
+usage: python3 -I dev/profile_check.py [--seconds N] [--out PATH] [--stdin FILE] COMMAND [ARG...]
 
 Starts COMMAND (in the current directory, its output going to
 PATH.cmd.log), attaches `sample <pid> N` the moment it exists, and writes
 the report, demangled with `c++filt -n`, to PATH (default
-target/profile-check/<command>-<time>.txt under the repository). Then it
+target/profile-check/<command>-<time>.txt under the repository). With
+--stdin FILE the child's stdin is read from FILE. Then it
 picks the busiest thread (most samples outside waits), writes that thread
 alone to PATH.thread.txt and prints dev/sample-top.awk's table for it.
 Follow with `task profile:tree -- PATH` for the call tree.
@@ -50,24 +51,37 @@ def thread_report(text_path, out_path):
     return header
 
 
-def main(argv):
-    args = argv[1:]
-    seconds, out = 10, None
-    while args and args[0] in ("--seconds", "--out"):
+def parse(args):
+    seconds, out, stdin = 10, None, None
+    while args and args[0] in ("--seconds", "--out", "--stdin"):
         if args[0] == "--seconds":
             seconds = int(args[1])
-        else:
+        elif args[0] == "--out":
             out = args[1]
+        else:
+            stdin = args[1]
         args = args[2:]
     if not args:
         sys.exit(__doc__)
+    if stdin is not None and not os.path.exists(stdin):
+        sys.exit(f"--stdin: no such file: {stdin}")
+    return seconds, out, stdin, args
+
+
+def main(argv):
+    seconds, out, stdin, args = parse(argv[1:])
     if out is None:
         root = os.path.dirname(here)
         folder = os.path.join(root, "target", "profile-check")
         os.makedirs(folder, exist_ok=True)
         out = os.path.join(folder, f"{os.path.basename(args[0])}-{time.strftime('%H%M%S')}.txt")
     log = open(out + ".cmd.log", "w")
-    child = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT)
+    stdin_file = open(stdin) if stdin is not None else None
+    try:
+        child = subprocess.Popen(args, stdin=stdin_file, stdout=log, stderr=subprocess.STDOUT)
+    finally:
+        if stdin_file is not None:
+            stdin_file.close()
     raw = out + ".raw"
     try:
         sampled = subprocess.run(
