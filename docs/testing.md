@@ -371,8 +371,8 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | Name | What it does | Value | Affects | See |
 |---|---|---|---|---|
 | `STITCHWORT_ALLOC_N` | Size of the allocation test in `crates/rt/tests/effect_alloc.rs`. | count | tests | |
-| `STITCHWORT_APPLY_SITES` | Prints the apply-site report to stderr when the run ends, in builds that count apply sites. | switch | `run` | |
-| `STITCHWORT_APPLY_SITES_DEBUG` | Prints each parameter of the globals whose name contains the value, with what each call passes. | name | `run` | |
+| `STITCHWORT_APPLY_SITES` | Prints the apply-site report to stderr when the run ends, in builds that count apply sites. Needs a build with `stitchwort-rt/apply-sites` (the CLI's `apply-sites` feature: `cargo build --release -p stitchwort-cli --features apply-sites`). | switch | `run` | |
+| `STITCHWORT_APPLY_SITES_DEBUG` | Prints each parameter of the globals whose name contains the value, with what each call passes. Needs the same build as `STITCHWORT_APPLY_SITES` (`stitchwort-rt/apply-sites`; `cargo build --release -p stitchwort-cli --features apply-sites`). | name | `run` | |
 | `STITCHWORT_AT_BENCH_LIMIT` | Runs at most this many cases of the `search --at` benchmark over the AoC project. | count | tests | |
 | `STITCHWORT_AT_BENCH_ONLY` | Runs only the `search --at` benchmark cases whose name is this. | name | tests | |
 | `STITCHWORT_AT_BENCH_SKIP` | Skips this many cases at the start of the `search --at` benchmark. | count | tests | [Memory](#memory) |
@@ -383,12 +383,12 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_BORROW_DUMP` | Dumps the borrow inference of the globals whose name contains the value. | name | `run`, `build` | |
 | `STITCHWORT_BUILD` | Builds test facts while elaborating; `0` turns it off. | on unless `0` | `check` | |
 | `STITCHWORT_CACHE_DEBUG` | Prints `check cache: …` lines: what the check cache replayed, loaded, elaborated or wrote, and why. | switch | `check`, `test`, `run`, `lsp` | [Check-cache switches](#check-cache-switches) |
-| `STITCHWORT_CALL_COUNTS` | Prints the call-count report to stderr when the run ends, in builds that count calls. | switch | `run` | |
+| `STITCHWORT_CALL_COUNTS` | Prints the call-count report to stderr when the run ends, in builds that count calls. Needs a build with `stitchwort-rt/call-counts`: the runtime library with `cargo build --release -p stitchwort-standalone --features call-counts` (`task profile:native` does this), or the CLI with `--features stitchwort-rt/call-counts`. | switch | `run` | |
 | `STITCHWORT_CARRY_CHILD` | Marks the child processes of the `carry_across_a_library_change` test. | set | tests | |
 | `STITCHWORT_CARRY_OVER` | `1` makes `check` carry cache entries over from another build, as `--carry-over` does. | `1` | `check` | |
-| `STITCHWORT_CHECK_OPERATIONS` | Checks that every path reaching a guard has opened an operation (SW-4861). | switch | `check` | |
+| `STITCHWORT_CHECK_OPERATIONS` | Checks that every path reaching a guard has opened an operation (SW-4861). Only in test builds and `test-bypass` builds (`stitchwort-core/test-bypass`; `task build` passes `--features stitchwort-cli/dev`, and tests enable it). | switch | `check` | |
 | `STITCHWORT_CHECK_REBUILDS` | Makes lowering check rebuilt fields everywhere, not only inside `checking_rebuilds`. | switch | `run`, `build` | |
-| `STITCHWORT_CHECK_TEST_LEVELS` | Turns on the test-only check that the two values of `meet_in_evaluation` are below the test's first level. | switch | tests | |
+| `STITCHWORT_CHECK_TEST_LEVELS` | Turns on the test-only check that the two values of `meet_in_evaluation` are below the test's first level. Needs `stitchwort-core/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | switch | tests | |
 | `STITCHWORT_DEBUG_FORCE_UNGLUED` | Precedes every folded read-back with an unfolded one with gluing off; its result is thrown away. | switch | `check` | |
 | `STITCHWORT_DECIDE_BOTH` | `decide` also decides from the unfolded proposition, to compare. | switch | `check` | |
 | `STITCHWORT_DIFFERENTIAL_DEPTH` | Overrides the comparison depth the differential test's stack allows. | count | tests | |
@@ -451,7 +451,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_PROOF_COUNTS` | `1` counts where full proof irrelevance would change a result; the `--timings` report prints the tables. | `1` | `check` | |
 | `STITCHWORT_PRUNE` | The runtime's pruning pass; `0` turns it off. | on unless `0` | `run` | |
 | `STITCHWORT_REBUILD_CENSUS` | Notes each non-trivial rebuild lowering makes. | switch | `run`, `build` | |
-| `STITCHWORT_RECORD_BOUND_CHECKS` | Records pin checks made where a builtin is bound (`test-bypass` builds). | switch | tests | [Pin-check recording](#pin-check-recording) |
+| `STITCHWORT_RECORD_BOUND_CHECKS` | Records pin checks made where a builtin is bound. Needs `stitchwort-core/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | switch | tests | [Pin-check recording](#pin-check-recording) |
 | `STITCHWORT_REQUIRE_WASM` | Makes the float-path tests fail, not skip, without a WebAssembly runtime. | switch | tests | [Browser tests](#browser-tests) |
 | `STITCHWORT_RETRY_METRICS` | Counts how often each elaborator retry fires (`trace` also prints a line per fire). | switch or `trace` | `check` | |
 | `STITCHWORT_REWRITE_METRICS` | Prints the outcome of each `rewrite` attempt. | set | `check` | |
@@ -471,11 +471,11 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_STD_DIR` | Reads the standard library from this directory, not the embedded copy. | path | all | [Editing the standard library](#editing-the-standard-library) |
 | `STITCHWORT_STEP_PHASES` | `1` prints the steps spent in each phase. | `1` | `check` | |
 | `STITCHWORT_TEST_LAYOUT_PROBE_FAILS` | Makes the native layout probe fail, for its test. | set | tests | |
-| `STITCHWORT_TEST_PANIC_IN` | Makes checking the namespace with this name panic, for the crash-handling test. | name | tests | |
-| `STITCHWORT_TEST_PANIC_IN_DECL` | Makes elaborating the declaration with this name panic, for the same test. | name | tests | |
+| `STITCHWORT_TEST_PANIC_IN` | Makes checking the namespace with this name panic, for the crash-handling test. Needs `stitchwort-driver/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | name | tests | |
+| `STITCHWORT_TEST_PANIC_IN_DECL` | Makes elaborating the declaration with this name panic, for the same test. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | name | tests | |
 | `STITCHWORT_TEST_RUN` | Which runner the CLI run tests use: `native` or `machine`; anything else fails. | name | tests | [Which runner](#which-runner-the-cli-suites-use) |
 | `STITCHWORT_TEST_THREADS` | Worker threads for the tests' per-file loops (default the machine's, capped at 8). | count | tests | [Running tests in a lane](#running-tests-in-a-lane) |
-| `STITCHWORT_TEST_TRIAL_WORK` | Step budget of a lint's trial, in a test build. | count | tests | |
+| `STITCHWORT_TEST_TRIAL_WORK` | Step budget of a lint's trial, in a test build. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | count | tests | |
 | `STITCHWORT_THEME` | The terminal colour theme: `dark` or `light`, unless a flag says. | name | CLI output | |
 | `STITCHWORT_TIER` | The test tier a profile claims (`quick`, `broad`, `all`, `all-heavy`); an unknown name panics. | name | tests | [Tiers](#tiers) |
 | `STITCHWORT_TIER_LOG` | A file `dev/tier-step` appends each step's name, kind, start and duration to. | path | tiers | [Tier reports](#tier-reports) |
@@ -490,7 +490,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_UNROLL` | The optimiser's loop unrolling; `0` turns it off. | on unless `0` | `run` | |
 | `STITCHWORT_UNROLL_CHARS` | Unrolling over short text literals' characters (SW-7392); `0` turns it off. | on unless `0` | `run`, `build --native` | |
 | `STITCHWORT_UNTIMED_COUNTEREXAMPLES` | `1` searches for counterexamples without a time limit (the workspace's tests set it in `.cargo/config.toml`). | `1` | `test` | |
-| `STITCHWORT_VALUE_CENSUS` | Writes the value census, in builds that count, to this file when the run ends. | path | `run` | |
+| `STITCHWORT_VALUE_CENSUS` | Writes the value census, in builds that count, to this file when the run ends. Needs a build with `stitchwort-rt/value-census`: the CLI with `cargo build --release -p stitchwort-cli --features stitchwort-rt/value-census`, or native executables against a runtime library built with `cargo build --release -p stitchwort-standalone --features value-census`. | path | `run` | |
 | `STITCHWORT_WALK_TRACE` | `1` prints what the `walk` tactic tried and dropped at each node. | switch | `check` | |
 | `STITCHWORT_WORK_LIMIT` | Replaces the 10 billion step limit of a declaration, so an `E-RESOURCE` is reached quickly. | count | `check` | [Measuring a probe](#measuring-a-probe) |
 
