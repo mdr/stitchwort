@@ -3,9 +3,9 @@
 //! again (SW-2481). These pin that to what the readback and evaluation make.
 
 use crate::common::*;
-use stitchwort_core::check::{reread, substitute};
-use stitchwort_core::value::{Value, apply, eval, quote, quote_folded};
-use stitchwort_core::{DefId, Kernel, Limits, Term};
+use stitchwort_core::check::{refine_in, reread, substitute};
+use stitchwort_core::value::{Head, Spine, Value, apply, eval, quote, quote_folded};
+use stitchwort_core::{DefId, Ev, Kernel, Limits, Term};
 
 const LEVEL: usize = 4;
 /// The variable substituted for, at level 1: de Bruijn index 2 at `LEVEL`.
@@ -217,4 +217,84 @@ fn shared_spines_are_substituted_into_once() {
     g.machine.budget.restore(saved);
     assert!(got.is_ok(), "within 10,000 steps");
     assert!(reread_too.is_ok(), "within 10,000 steps");
+}
+
+/// One metavariable, `?0`, with the solution the test gives it.
+struct One(std::cell::RefCell<Option<Value>>);
+
+impl stitchwort_core::Metas for One {
+    fn solution(&self, _m: usize) -> Option<Value> {
+        self.0.borrow().clone()
+    }
+    fn epoch(&self) -> u64 {
+        1
+    }
+}
+
+/// `?0` applied to the one before twice, `depth` times, from the variable
+/// at level 0: an unfinished `match`'s call, which takes every `let`
+/// before it, each the same kind of call (SW-7351).
+fn shared_unknowns(g: &Ev, depth: usize) -> Value {
+    let mut t = Value::var(0);
+    for _ in 0..depth {
+        let unknown = Value::Neutral(Head::Meta(0), Spine::new());
+        let once = apply(g, unknown, t.clone()).unwrap();
+        t = apply(g, once, t).unwrap();
+    }
+    t
+}
+
+/// A case split keeps a variable whose value is an unsolved unknown's
+/// call on variables it doesn't touch, as it is, rather than writing it
+/// out as a tree (2^40 nodes here) and evaluating it again (SW-7364). A
+/// solved one is still substituted into: its readback is the solution.
+#[test]
+fn refinement_keeps_unsolved_unknowns_calls() {
+    let p = Prelude::new();
+    let metas = One(std::cell::RefCell::new(None));
+    let g = Ev {
+        metas: &metas,
+        ..p.g.ev()
+    };
+    let identity: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    let mut env = identity.clone();
+    env[2] = shared_unknowns(&g, 40);
+    let nat = eval(&g, &[], &p.nat_ty()).unwrap();
+    let types = vec![nat.clone(); LEVEL];
+    let zero = eval(&g, &identity, &p.num(0)).unwrap();
+    let saved = p.g.machine.budget.start(Limits {
+        work: 10_000,
+        ..Limits::default()
+    });
+    let refined = refine_in(&g, &env, &types, 3, &zero, &nat, |_| false);
+    p.g.machine.budget.restore(saved);
+    let refined = refined.expect("within 10,000 steps");
+    assert!(refined.unchanged[2], "kept as it was");
+
+    // Split on the variable the calls are applied to: rebuilt, sharing
+    // what it shared, as reading back and evaluating would make it.
+    let saved = p.g.machine.budget.start(Limits {
+        work: 10_000,
+        ..Limits::default()
+    });
+    let refined = refine_in(&g, &env, &types, 0, &zero, &nat, |_| false);
+    p.g.machine.budget.restore(saved);
+    let refined = refined.expect("within 10,000 steps");
+    assert!(!refined.unchanged[2], "it mentions the split variable");
+    let small = shared_unknowns(&g, 4);
+    env[2] = small.clone();
+    let refined = refine_in(&g, &env, &types, 0, &zero, &nat, |_| false).unwrap();
+    let mut rho = identity.clone();
+    rho[0] = zero.clone();
+    let want = eval(&g, &rho, &quote_folded(&g, LEVEL, &small).unwrap()).unwrap();
+    assert_eq!(format!("{:?}", refined.env[2]), format!("{want:?}"));
+
+    // Solved, `?0` reads back as its solution, so the value is rebuilt.
+    *metas.0.borrow_mut() = Some(Value::var(1));
+    env[2] = shared_unknowns(&g, 2);
+    let refined = refine_in(&g, &env, &types, 3, &zero, &nat, |_| false).unwrap();
+    assert!(
+        !refined.unchanged[2],
+        "a solved unknown is substituted into"
+    );
 }

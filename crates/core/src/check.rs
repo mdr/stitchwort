@@ -2430,7 +2430,9 @@ pub struct Reach {
 /// is (no closure, metavariable, definition or number sum, and a glued
 /// call only while gluing). It stays so while `env` keeps those
 /// variables' facts: substituting for a variable at `r` or above leaves
-/// them as they are.
+/// them as they are. [`Unchanged`] accepts an unsolved metavariable, but
+/// this doesn't: callers keep its answer, and a metavariable can be solved
+/// later, after which substitution would put its solution in.
 pub fn substitution_reach(g: &Ev, env: &[Value], v: &Value) -> Option<Reach> {
     if g.machine.erasure.active() {
         return None;
@@ -2584,6 +2586,11 @@ struct Rebuilt<T> {
 /// - a variable applied to arguments, where `ρ`'s entry for it is a
 ///   variable: evaluation applies that to the arguments, each evaluated
 ///   alone, which adds each to its spine (`value::apply_step`);
+/// - an unsolved metavariable applied to arguments (or to none): readback
+///   gives `Term::Meta`, which evaluates to the same metavariable while it
+///   has no solution, and evaluation applies that to the arguments as for
+///   a variable. An unfinished `match`'s call is one, applied to every
+///   `let` before it (SW-7364);
 /// - `Sort`, a number and `Refl` are read back and evaluated as themselves;
 /// - a type former `Data`, an equation type `Eq`, and a constructor:
 ///   readback and evaluation are structural there (`QuoteTask::Data`/
@@ -2598,8 +2605,8 @@ struct Rebuilt<T> {
 ///   the call's unfolding (`value::succ_unglued`).
 ///
 /// Every other node (a sum `k + x`, read back as a call of `add`; a spine
-/// other than a variable's applications; a closure, a call, a
-/// metavariable, a compact list) is read back and evaluated as before, as
+/// other than a variable's or unsolved metavariable's applications; a
+/// closure, a call, a solved metavariable, a compact list) is read back and evaluated as before, as
 /// a part on its own; for substitution, only if [`Unchanged::check`] turns
 /// it down, else it's kept as it is. That's the one way the result can
 /// differ from `eval(ρ, quote_folded(v))`, and it's the difference
@@ -2619,9 +2626,11 @@ struct Rebuilt<T> {
 /// the shared chains again for every value that changes (it forgets what
 /// it saw in a value it turns down).
 ///
-/// A variable's applications are remembered by their spine's address too,
-/// as [`Unchanged`] does: `let`s whose values apply a function to the one
-/// before twice share spines, and walked as a tree they'd be exponential.
+/// A variable's or metavariable's applications are remembered by their
+/// spine's address too, as [`Unchanged`] does: `let`s whose values apply a
+/// function to the one before twice share spines, as do `let`s bound to
+/// `match`es, each an unknown applied to every `let` before it, and
+/// walked as a tree they'd be exponential.
 /// Each node visited is a step of the budget, as reading it back was.
 pub(crate) struct Rebuild<'g, 'r, K> {
     g: &'g Ev<'g>,
@@ -2637,7 +2646,8 @@ pub(crate) struct Rebuild<'g, 'r, K> {
     /// address, as rebuilt. The values being rebuilt outlive the
     /// substitution, so an address isn't reused while it's a key.
     fields: crate::collections::HashMap<*const (), Rebuilt<Values>>,
-    /// The same for a variable's applications: their arguments rebuilt,
+    /// The same for a variable's or unsolved metavariable's applications:
+    /// their arguments rebuilt,
     /// by the address of the spine.
     spines: crate::collections::HashMap<*const (), Rebuilt<Spine>>,
     /// [`Rebuild::start`]'s parts done, empty between values.
@@ -2762,7 +2772,7 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
                     clean,
                 });
             }
-            Value::Neutral(Head::Var(l, _, _), spine) if self.var_applied(*l, spine) => {
+            Value::Neutral(head, spine) if self.head_applied(head, spine) => {
                 let memo = spine
                     .shared_key()
                     .and_then(|key| self.spines.get(&key).cloned());
@@ -2800,6 +2810,20 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
             && spine.iter().all(|e| matches!(e, Elim::App(..)))
             && matches!(&self.rho[l], Value::Neutral(Head::Var(l2, _, _), s)
                 if s.is_empty() && *l2 < self.rho.len())
+    }
+
+    /// Whether `head` applied to `spine` is built directly: a variable as
+    /// [`Rebuild::var_applied`] says, or an unsolved metavariable applied
+    /// to arguments only.
+    fn head_applied(&self, head: &Head, spine: &Spine) -> bool {
+        match *head {
+            Head::Var(l, _, _) => self.var_applied(l, spine),
+            Head::Meta(m) => {
+                self.g.meta_solution(m).is_none()
+                    && spine.iter().all(|e| matches!(e, Elim::App(..)))
+            }
+            Head::Def(_) | Head::Quot(..) => false,
+        }
     }
 
     /// Node `v` put together from its rebuilt `parts`, of which any
@@ -2874,10 +2898,24 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
     }
 
     /// Variable `v` applied to arguments, with its spine rebuilt as `spine`:
-    /// `ρ`'s variable for it applied to them.
+    /// `ρ`'s variable for it applied to them. Or an unsolved metavariable
+    /// applied to them, which evaluation makes of `Term::Meta` (as itself)
+    /// applied to them.
     fn applied(&self, v: &Value, spine: Rebuilt<Spine>) -> Rebuilt<Value> {
-        let Value::Neutral(Head::Var(l, known, _), _) = v else {
-            unreachable!("a variable applied")
+        let (l, known) = match v {
+            Value::Neutral(Head::Var(l, known, _), _) => (l, known),
+            Value::Neutral(Head::Meta(m), _) => {
+                return Rebuilt {
+                    new: if spine.changed {
+                        Value::Neutral(Head::Meta(*m), spine.new)
+                    } else {
+                        v.clone()
+                    },
+                    changed: spine.changed,
+                    clean: spine.clean,
+                };
+            }
+            _ => unreachable!("a variable or metavariable applied"),
         };
         let Value::Neutral(Head::Var(l2, k2, m2), _) = &self.rho[*l] else {
             unreachable!("checked by `var_applied`")
@@ -3009,8 +3047,11 @@ fn fields_key(fields: &Values) -> *const () {
 /// - every variable `Var(l, k)` in it is in scope and has `k == known(l)`,
 ///   which is what `ρ` would give back, so no [`Apart`] fact is gained or
 ///   lost;
-/// - its heads are variables only: no metavariable (whose solution, read
-///   back, would be substituted in), no folded definition (which,
+/// - its heads are variables or unsolved metavariables only: no solved
+///   metavariable (whose solution, read back, would be substituted in;
+///   an unsolved one reads back as `Term::Meta(m)`, which evaluates to
+///   the same head, and its spine is looked through as a variable's is),
+///   no folded definition (which,
 ///   evaluated again under a different transparency set or once its body
 ///   is admitted, could unfold) and no quotient form (whose evaluation
 ///   forces its quotient argument);
@@ -3136,6 +3177,9 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
                                 return false;
                             }
                         }
+                        // Read back as itself and evaluated to the same
+                        // neutral while it has no solution.
+                        Head::Meta(m) if self.g.meta_solution(m).is_none() => {}
                         Head::Def(_) | Head::Meta(_) | Head::Quot(_, _) => return false,
                     }
                     self.push_spine(spine, &mut todo);
