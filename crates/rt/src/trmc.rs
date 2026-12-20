@@ -18,7 +18,11 @@
 //!
 //! - **Which calls.** A constructor with exactly one field that is a call to
 //!   the function (or a variable bound to one), or a constructor with
-//!   exactly one such field, recursively. A `let` of a call whose variable
+//!   exactly one such field, recursively, or a `let`, `match` or `if` with
+//!   one in tail position (what inlining a restart leaves: `Cons x (let k'
+//!   := k + 1; match n | 0 => [] | Succ m => build m k')`); that last kind
+//!   is computed after the fields that follow it, so they must be plain
+//!   values. A `let` of a call whose variable
 //!   is only used that way in the branches of the body is the call there
 //!   (`List.filter`'s helper, inlined: `let rest := filter xs p; if p x then
 //!   Cons x rest else rest`).
@@ -28,6 +32,12 @@
 //!   the helper passes that parameter on unchanged in its own recursion
 //!   (`append`'s `rest`). The copy and the function call each other in tail
 //!   position and are twinned together.
+//! - **Groups.** Functions that call one another (a strongly connected
+//!   group of the call graph, at most [`MAX_GROUP`]: `evens` building
+//!   around `odds` and `odds` around `evens`, or a builder whose restart
+//!   goes through a helper) are twinned together, each twin's turns going
+//!   to the twin of the function called. If the group can't be, each is
+//!   tried alone.
 //! - **All or nothing.** A function is only twinned if every call in it to
 //!   the functions twinned with it is a turn of the loop, and every branch
 //!   ends in a value, a call of a function that can't come back to it, or a
@@ -56,38 +66,60 @@ use stitchwort_core::DefId;
 use crate::ir::{
     Arm, Body, Expr, Global, GlobalId, GlobalKind, HoleOp, Lit, PrimOp, Program, Reuse, Slot,
 };
-use crate::opt::{MAX_NESTING, nesting, reads, size};
+use crate::opt::{MAX_NESTING, nesting, reads, size, trivial};
 
 /// The largest helper (in nodes) that is copied.
 const MAX_HELPER: usize = 400;
-/// The most functions twinned together.
-const MAX_MEMBERS: usize = 4;
+/// The most copies of helpers twinned with a function or group.
+const MAX_HELPERS: usize = 3;
+/// The most functions calling one another that are twinned together.
+pub(crate) const MAX_GROUP: usize = 4;
 
 /// Turns the functions of `program` that build a constructor around a call
 /// to themselves into loops.
 pub fn apply(program: &mut Program) {
     let count = program.globals.len();
     let graph = Graph::new(program);
+    let groups = graph.groups();
     let mut twins: Vec<Global> = Vec::new();
     // Put in once every function has been looked at: helpers are copied from
     // the functions as they were.
     let mut wrappers = Vec::new();
+    let mut done = vec![false; count];
     for i in 0..count {
         // Partial code run as ordinary recursion (`crate::direct`) may not
         // finish, and this pass drops a `let` of a call that a branch
         // doesn't read: that would skip a call that never ends.
-        if crate::direct::is_twin(&program.globals[i].name) {
+        if done[i] || crate::direct::is_twin(&program.globals[i].name) {
             continue;
         }
         let first = count + twins.len();
-        let Some(members) = build(program, &graph, i, first) else {
+        // Functions that call one another (`evens` building around `odds`
+        // and back) are twinned together, so a turn may go to another's
+        // twin; failing that, `i` alone.
+        let group = &groups[i];
+        let members = (group.len() > 1
+            && group.len() <= MAX_GROUP
+            && group
+                .iter()
+                .all(|g| !done[*g] && !crate::direct::is_twin(&program.globals[*g].name)))
+        .then(|| build(program, &graph, group, first))
+        .flatten()
+        .or_else(|| build(program, &graph, &[i], first));
+        let Some(members) = members else {
             continue;
         };
-        let params = members[0].params;
+        let roots = members.iter().take_while(|m| m.root).count();
         for (n, member) in members.into_iter().enumerate() {
+            let twin = first + n;
+            if n < roots {
+                let g = member.id.0 as usize;
+                done[g] = true;
+                wrappers.push((g, member.params, wrapper(member.params, twin)));
+            }
             // A copy of a helper is numbered by its global, so names are
             // unique.
-            let name = if n == 0 {
+            let name = if n < roots {
                 format!("{}[cells]", member.name)
             } else {
                 format!("{}[cells#{}]", member.name, count + twins.len())
@@ -105,24 +137,6 @@ pub fn apply(program: &mut Program) {
                 reuse: Reuse::None,
             });
         }
-        // The function: its twin, called with a new cell.
-        let twin = GlobalId(u32::try_from(first).expect("globals fit"));
-        let mut args: Vec<Expr> = (0..params).map(Expr::Local).collect();
-        args.push(Expr::Local(params));
-        args.push(nat(0));
-        let wrapper = Expr::Let(
-            params,
-            Box::new(Expr::Prim(PrimOp::Hole(HoleOp::New), Vec::new())),
-            Box::new(Expr::Let(
-                params + 1,
-                Box::new(Expr::Call(twin, args)),
-                Box::new(Expr::Prim(
-                    PrimOp::Hole(HoleOp::Take),
-                    vec![Expr::Local(params)],
-                )),
-            )),
-        );
-        wrappers.push((i, params, wrapper));
     }
     for (i, params, wrapper) in wrappers {
         program.globals[i].kind = GlobalKind::Function {
@@ -136,6 +150,26 @@ pub fn apply(program: &mut Program) {
     program.globals.append(&mut twins);
 }
 
+/// A function of `params` parameters: global `twin`, called with a new cell.
+fn wrapper(params: u32, twin: usize) -> Expr {
+    let twin = GlobalId(u32::try_from(twin).expect("globals fit"));
+    let mut args: Vec<Expr> = (0..params).map(Expr::Local).collect();
+    args.push(Expr::Local(params));
+    args.push(nat(0));
+    Expr::Let(
+        params,
+        Box::new(Expr::Prim(PrimOp::Hole(HoleOp::New), Vec::new())),
+        Box::new(Expr::Let(
+            params + 1,
+            Box::new(Expr::Call(twin, args)),
+            Box::new(Expr::Prim(
+                PrimOp::Hole(HoleOp::Take),
+                vec![Expr::Local(params)],
+            )),
+        )),
+    )
+}
+
 fn nat(n: u32) -> Expr {
     Expr::Lit(Lit::Nat(BigUint::from(n)))
 }
@@ -145,6 +179,9 @@ struct Member {
     /// What calls to it are called: its global, or for a copy of a helper
     /// a number no global has.
     id: GlobalId,
+    /// Whether it is one of the functions twinned, not a copy of a helper:
+    /// these come first.
+    root: bool,
     name: Rc<str>,
     def: DefId,
     params: u32,
@@ -154,29 +191,34 @@ struct Member {
     frame: u32,
 }
 
-/// The twins of global `i` and of the helpers it is twinned with, the first
-/// of which is `i`'s, whose ids are `first` on; or `None` if it isn't to be
-/// twinned.
-fn build(program: &Program, graph: &Graph, i: usize, first: usize) -> Option<Vec<Member>> {
-    let global = &program.globals[i];
-    let GlobalKind::Function { params, body } = &global.kind else {
-        return None;
-    };
-    // The passes here recurse over the body.
-    if nesting(&body.expr) > MAX_NESTING {
-        return None;
-    }
-    let mut cx = Cx {
-        program,
-        first,
-        members: vec![Member {
+/// The twins of the globals `roots` and of the helpers they are twinned
+/// with, the roots' first and in order, whose ids are `first` on; or `None`
+/// if they aren't to be twinned.
+fn build(program: &Program, graph: &Graph, roots: &[usize], first: usize) -> Option<Vec<Member>> {
+    let mut members = Vec::new();
+    for &i in roots {
+        let global = &program.globals[i];
+        let GlobalKind::Function { params, body } = &global.kind else {
+            return None;
+        };
+        // The passes here recurse over the body.
+        if nesting(&body.expr) > MAX_NESTING {
+            return None;
+        }
+        members.push(Member {
             id: GlobalId(u32::try_from(i).expect("globals fit")),
+            root: true,
             name: global.name.clone(),
             def: global.def,
             params: *params,
             expr: shift(&body.expr, *params, 2),
             frame: body.frame + 2,
-        }],
+        });
+    }
+    let mut cx = Cx {
+        program,
+        first,
+        members,
         next: 0,
         built: false,
         bad: false,
@@ -205,9 +247,12 @@ fn build(program: &Program, graph: &Graph, i: usize, first: usize) -> Option<Vec
             return None;
         }
     }
-    // A function a branch ends by calling doesn't come back to this one.
-    let me = cx.members[0].id;
-    if cx.leaf_calls.iter().any(|h| graph.reaches(*h, me)) {
+    // A function a branch ends by calling doesn't come back to these.
+    if cx.leaf_calls.iter().any(|h| {
+        cx.members[..roots.len()]
+            .iter()
+            .any(|m| graph.reaches(*h, m.id))
+    }) {
         return None;
     }
     Some(cx.members)
@@ -260,22 +305,46 @@ impl Cx<'_> {
     }
 
     /// Which field of the constructor with these `fields` is a call, or has
-    /// a call in a constructor, if exactly one is.
+    /// a call in a constructor, or is a `let`, `match` or `if` with one in
+    /// tail position, if exactly one is. The last kind is computed after
+    /// the fields that follow it, so those have to be trivial.
     fn hole(&self, fields: &[Expr]) -> Option<usize> {
         let mut found = None;
         for (i, field) in fields.iter().enumerate() {
-            let is_hole = match field {
-                Expr::Ctor(_, _, inner) => self.hole(inner).is_some(),
-                other => self.call(other).is_some(),
-            };
-            if is_hole {
+            if self.holds(field) {
                 if found.is_some() {
                     return None;
                 }
                 found = Some(i);
             }
         }
-        found
+        let i = found?;
+        let branches = matches!(
+            fields[i],
+            Expr::Let(..) | Expr::Match(..) | Expr::NumSwitch(..) | Expr::If(..)
+        );
+        (!branches || fields[i + 1..].iter().all(trivial)).then_some(i)
+    }
+
+    /// Whether `e`, a constructor's field, has a call of a member in tail
+    /// position, or a constructor with one: the context a call is built
+    /// into (Leijen and Lorenzen's evaluation contexts), here through
+    /// `let`s and branches (`Cons x (let k' := k + 1; match n | 0 => [] |
+    /// Succ m => build m k')`, which inlining a restart leaves).
+    fn holds(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Ctor(_, _, inner) => self.hole(inner).is_some(),
+            Expr::Let(_, value, body) => {
+                (self.call(value).is_some() && !matches!(**value, Expr::Local(_)))
+                    || self.holds(body)
+            }
+            Expr::Match(_, _, arms) => arms.iter().any(|arm| self.holds(&arm.body)),
+            Expr::NumSwitch(_, arms, default) => {
+                arms.iter().any(|(_, b)| self.holds(b)) || self.holds(default)
+            }
+            Expr::If(_, a, b) => self.holds(a) || self.holds(b),
+            other => self.call(other).is_some(),
+        }
     }
 
     /// `e`, in tail position in member `at`, for its twin: each branch
@@ -330,9 +399,10 @@ impl Cx<'_> {
                 let mut made = fields.clone();
                 made[i] = Expr::Erased;
                 let next_index = nat(u32::try_from(i).expect("fields fit"));
-                let rest = match &fields[i] {
-                    inner @ Expr::Ctor(..) => self.tail_in(inner, &Expr::Local(cell), &next_index),
-                    call => self.turn(call, Expr::Local(cell), next_index),
+                let rest = if self.call(&fields[i]).is_some() {
+                    self.turn(&fields[i], Expr::Local(cell), next_index)
+                } else {
+                    self.tail_in(&fields[i], &Expr::Local(cell), &next_index)
                 };
                 Expr::Let(
                     cell,
@@ -388,7 +458,8 @@ impl Cx<'_> {
     /// has to pass the parameter on unchanged in its recursion, and the copy
     /// takes the call's variables (slots of the caller) as parameters.
     fn specialise(&mut self, helper: GlobalId, args: &[Expr]) -> Option<(usize, Vec<Expr>)> {
-        if self.member(helper).is_some() || self.members.len() >= MAX_MEMBERS {
+        let copies = self.members.iter().filter(|m| !m.root).count();
+        if self.member(helper).is_some() || copies >= MAX_HELPERS {
             return None;
         }
         let global = self.program.globals.get(helper.0 as usize)?;
@@ -484,6 +555,7 @@ impl Cx<'_> {
         );
         self.members.push(Member {
             id,
+            root: false,
             name: global.name.clone(),
             def: global.def,
             params: new_params,
@@ -655,6 +727,69 @@ impl Graph {
             })
             .collect();
         Graph { uses }
+    }
+
+    /// For each global, the globals that reach it and that it reaches,
+    /// itself included, in order, if there are at most [`MAX_GROUP`] of
+    /// them; else none. Tarjan's strongly connected components, without
+    /// recursing.
+    fn groups(&self) -> Vec<Vec<usize>> {
+        const UNSEEN: usize = usize::MAX;
+        let n = self.uses.len();
+        let mut index = vec![UNSEEN; n];
+        let mut low = vec![0; n];
+        let mut on_stack = vec![false; n];
+        let mut stack = Vec::new();
+        let mut groups = vec![Vec::new(); n];
+        let mut next = 0;
+        for root in 0..n {
+            if index[root] != UNSEEN {
+                continue;
+            }
+            // Each frame: a global and how many of its uses are followed.
+            let mut work = vec![(root, 0)];
+            index[root] = next;
+            low[root] = next;
+            next += 1;
+            stack.push(root);
+            on_stack[root] = true;
+            while let Some(top) = work.last_mut() {
+                let v = top.0;
+                if let Some(w) = self.uses[v].get(top.1) {
+                    top.1 += 1;
+                    let w = w.0 as usize;
+                    if index[w] == UNSEEN {
+                        index[w] = next;
+                        low[w] = next;
+                        next += 1;
+                        stack.push(w);
+                        on_stack[w] = true;
+                        work.push((w, 0));
+                    } else if on_stack[w] {
+                        low[v] = low[v].min(index[w]);
+                    }
+                    continue;
+                }
+                work.pop();
+                if let Some(&(parent, _)) = work.last() {
+                    low[parent] = low[parent].min(low[v]);
+                }
+                if low[v] == index[v] {
+                    let at = stack.iter().rposition(|x| *x == v).expect("on the stack");
+                    let mut group = stack.split_off(at);
+                    for g in &group {
+                        on_stack[*g] = false;
+                    }
+                    if group.len() <= MAX_GROUP {
+                        group.sort_unstable();
+                        for g in &group {
+                            groups[*g].clone_from(&group);
+                        }
+                    }
+                }
+            }
+        }
+        groups
     }
 
     /// Whether global `from` can, by calls or references, reach `to`.

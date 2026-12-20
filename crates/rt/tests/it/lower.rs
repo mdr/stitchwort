@@ -1063,6 +1063,43 @@ def main(): {IO} () := IO.print "${(digits 12345678).length}"
     assert!(unrolled < 10, "{unrolled} AccIntro in the IR of main");
 }
 
+/// Two functions that build a list around calls of each other are twinned
+/// together, each twin's turn going to the other's (SW-7400); a pair where
+/// one uses the other's result some other way (`.reverse`) is left as it
+/// is, neither twinned with the other nor alone.
+#[test]
+fn builders_calling_each_other_are_twinned_together() {
+    let ir = ir(r#"
+import Std (List, Nat, Text)
+
+def evens (n: Nat) (k: Nat): List Nat := match n with
+  | 0 => []
+  | Succ m => [k * 3 + m / 7 + (m % 5) * (k % 11), ..odds m (k + 1)]
+
+def odds (n: Nat) (k: Nat): List Nat := match n with
+  | 0 => []
+  | Succ m => [k * 5 + m / 3 + (m % 7) * (k % 13), ..evens m (k + 2)]
+
+def ping (n: Nat): List Nat := match n with
+  | 0 => []
+  | Succ m => [n * 3 + m / 7 + (m % 5) * (n % 11), ..pong m]
+
+def pong (n: Nat): List Nat := match n with
+  | 0 => []
+  | Succ m => (ping m).reverse
+
+def main(): {IO} () := IO.print "${(evens 10 0).length} ${(ping 10).length}"
+"#);
+    let evens = function(&ir, "Main.evens[cells]");
+    let odds = function(&ir, "Main.odds[cells]");
+    assert!(evens.contains("Main.odds[cells]("), "{evens}");
+    assert!(odds.contains("Main.evens[cells]("), "{odds}");
+    assert!(!ir.contains("Main.ping[cells]"), "{ir}");
+    assert!(!ir.contains("Main.pong[cells]"), "{ir}");
+    let ping = function(&ir, "Main.ping");
+    assert!(ping.contains("Main.pong("), "{ping}");
+}
+
 /// An effectful loop passes its function argument on from inside the
 /// continuation of a bind (`f m` then `loop m f`), so the recursive call
 /// is in a lambda that captures `f`. The copy for a known `f` is made and

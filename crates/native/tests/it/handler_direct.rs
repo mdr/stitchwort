@@ -1450,6 +1450,81 @@ def main(): {IO} () :=
     });
 }
 
+/// List builders that start each other again on a literal, or themselves
+/// through a helper (rt's
+/// `machine::list_builders_restarting_each_other_dont_grow_the_stack`,
+/// smaller), print the same on the machine and natively, with character
+/// literals unrolled and not, in few frames: `trmc` loops them together
+/// (SW-7400).
+#[test]
+fn builders_restarting_each_other_agree_in_few_frames() {
+    use stitchwort_rt::opt::with_unroll_chars;
+    let source = r#"
+import Std (Char, List, Nat, Text)
+
+def evens (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..evens n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => odds m "ab".toList (k + 1)
+
+def odds (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..odds n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => evens m "cd".toList k
+
+def fEvens (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k * 3 + c.code * 7 + (c.code % 5) * (k % 11) + k / 3, ..fEvens n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => [m % 7 + k * 2 + m / 3 + (m % 13) * (k % 17), ..fOdds m "abcde".toList (k + 1)]
+
+def fOdds (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k * 5 + c.code * 3 + (c.code % 7) * (k % 13) + k / 5, ..fOdds n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => [m % 11 + k * 3 + m / 5 + (m % 19) * (k % 23), ..fEvens m "cdefg".toList k]
+
+def build (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..build n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => restart m k
+
+def restart (m: Nat) (k: Nat): List Nat := build m "ab".toList (k + 1)
+
+def main(): {IO} () :=
+  let n := (List.range 0 50000).length
+  IO.print (Text.join [
+    Nat.toText (evens n "xyz".toList 0).sum,
+    Nat.toText (fEvens (n / 3) "xyz".toList 0).sum,
+    Nat.toText (build n "xyz".toList 0).sum,
+    Nat.toText (evens n "xyz".toList 0).length
+  ] ' ')
+"#
+    .to_string();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let mut outputs = Vec::new();
+        for on in [false, true] {
+            let (program, limits) =
+                with_unroll_chars(on, || lowered_with(&mut session, false, false, true));
+            let limits = Limits {
+                frames: 10_000,
+                native_frames: 10_000,
+                ..limits
+            };
+            let what = format!("characters unrolled: {on}");
+            let out = machine(&program, limits);
+            assert_eq!(native(&program, limits), out, "native, {what}");
+            outputs.push(out);
+        }
+        assert_eq!(outputs[0], outputs[1]);
+        assert!(outputs[0].ends_with(" 100003\n"), "{}", outputs[0]);
+    });
+}
+
 /// Twins past the allowance are not made: the calls that would have gone to
 /// them are residual folds, which run as today, and `--profile` reports the
 /// refusals (SW-7369). An allowance of nothing makes no twin at all; a small

@@ -529,6 +529,43 @@ impl Cx {
         false
     }
 
+    /// Whether global `from` calls `to` or a copy of it where `trmc` makes
+    /// the call a turn ([`tail_calls`]), directly or through functions it
+    /// calls so, closely enough for `trmc` to loop them together: in at
+    /// most [`crate::trmc::MAX_GROUP`] calls. A global being simplified is
+    /// taken as calling it.
+    fn calls_back(&self, from: usize, to: usize) -> bool {
+        let origin = |x: usize| self.origin.get(&x).copied().unwrap_or(x);
+        let family = origin(to);
+        let mut seen: HashSet<usize> = HashSet::default();
+        let mut frontier = vec![from];
+        for _ in 1..crate::trmc::MAX_GROUP {
+            let mut next = Vec::new();
+            for x in frontier {
+                if self.busy == Some(x) {
+                    return true;
+                }
+                let GlobalKind::Function { body, .. } = &self.globals[x].kind else {
+                    continue;
+                };
+                let mut found = false;
+                tail_calls(&body.expr, &mut |g| {
+                    if origin(g) == family {
+                        found = true;
+                    } else if seen.insert(g) {
+                        next.push(g);
+                    }
+                    false
+                });
+                if found {
+                    return true;
+                }
+            }
+            frontier = next;
+        }
+        false
+    }
+
     fn global(&mut self, i: usize) {
         let kind = std::mem::replace(
             &mut self.globals[i].kind,
@@ -1059,7 +1096,7 @@ fn without_projections(e: Expr, s: Slot, fields: &[Slot], map: &mut HashMap<Slot
 }
 
 /// A value that's free to copy: reading it does no work worth sharing.
-fn trivial(e: &Expr) -> bool {
+pub(crate) fn trivial(e: &Expr) -> bool {
     match e {
         Expr::Local(_)
         | Expr::Captured(_)
@@ -2045,25 +2082,45 @@ impl Simp<'_> {
     /// itself through a `let` between its cells), a recursion `trmc`
     /// doesn't see, so a list built so would take a frame per round where
     /// the function's own loop takes none (SW-7392 review). Not unrolled:
-    /// the call stays the function's own. Only in a function that builds
-    /// its result around a call of itself ([`builds_around`]); elsewhere a
-    /// ring of copies costs what the function's own recursion does (a
-    /// parser's levels of precedence, started again inside brackets).
+    /// the call stays the function's own. The same for a call of a
+    /// function that calls this one back (`evens` starting `odds` on a
+    /// literal): `trmc` loops such a group only while it is small. Only in
+    /// a function that builds its result around a call of itself or of
+    /// such a function ([`builds_around`]); elsewhere a ring of copies
+    /// costs what the function's own recursion does (a parser's levels of
+    /// precedence, started again inside brackets).
     fn restarts(&self, i: usize, k: usize, shape: &Expr) -> bool {
         let Some(h) = self.global else {
             return false;
         };
         let origin = |x: usize| self.cx.origin.get(&x).copied().unwrap_or(x);
         let o = origin(i);
-        if origin(h) != o {
+        let own = origin(h);
+        // A call of a function that calls this one back (`evens` starting
+        // `odds` on a literal, `odds` starting `evens`): `trmc` loops the
+        // two together, and copies unrolled here would make a ring of them
+        // too long to.
+        let together = |g: usize| {
+            let g = origin(g);
+            g != own && (g == o || self.cx.calls_back(g, own))
+        };
+        if own != o && !self.cx.calls_back(o, own) {
             return false;
         }
         // Taken out while it's being simplified: refused, not looked at.
-        let GlobalKind::Function { body, .. } = &self.cx.globals[o].kind else {
+        let GlobalKind::Function { body, .. } = &self.cx.globals[own].kind else {
             return true;
         };
-        if !builds_around(&body.expr, o) {
+        // Started where it would be a turn of the group's loop, not, say,
+        // in a `let` whose value a `match` takes apart.
+        if own != o && !tail_calls(&body.expr, &mut |g| origin(g) == o) {
             return false;
+        }
+        if !builds_around(&body.expr, own, &together) {
+            return false;
+        }
+        if own != o {
+            return true;
         }
         let made_for =
             (self.cx.chains_of.get(&h)).and_then(|chains| chains.iter().find(|(p, _)| *p == k));
@@ -3826,12 +3883,36 @@ fn data_value(e: &Expr) -> bool {
 /// Whether `e` builds a constructor around a call of global `g`, in a
 /// field (`Cons(x, map(xs, f))`, perhaps nested), or through a `let` of the
 /// call (`let rest = filter(xs, p); … Cons(x, rest)`): the shape `trmc`
-/// turns into a loop. Erring towards yes.
-fn builds_around(e: &Expr, g: usize) -> bool {
+/// turns into a loop. Erring towards yes. Or around a call of a function
+/// in `group`, one that calls `g` back, which `trmc` loops together with
+/// `g`: only where it would, the call being the field, or in tail position
+/// in it ([`tail_calls`]).
+fn builds_around(e: &Expr, g: usize, group: &dyn Fn(usize) -> bool) -> bool {
+    let around = |f: &Expr| calls(f, g) || tail_calls(f, &mut |h| group(h));
     match e {
-        Expr::Ctor(_, _, a) if a.iter().any(|f| calls(f, g)) => true,
-        Expr::Let(_, v, b) if calls(v, g) && has_fields(b) => true,
-        _ => children(e).any(|x| builds_around(x, g)),
+        Expr::Ctor(_, _, a) if a.iter().any(around) => true,
+        Expr::Let(_, v, b) if around(v) && has_fields(b) => true,
+        _ => children(e).any(|x| builds_around(x, g, group)),
+    }
+}
+
+/// Whether `e` ends in a call of a global that `group` holds of, where
+/// `trmc` makes it a turn: is one, or a constructor with one in a field,
+/// or a `let` or branch ending in one, or a `let` of one. Asks `group` of
+/// each such call until it says yes.
+fn tail_calls(e: &Expr, group: &mut dyn FnMut(usize) -> bool) -> bool {
+    match e {
+        Expr::Call(h, _) => group(h.0 as usize),
+        Expr::Ctor(_, _, a) => a.iter().any(|f| tail_calls(f, group)),
+        Expr::Let(_, v, b) => {
+            (matches!(**v, Expr::Call(..)) && tail_calls(v, group)) || tail_calls(b, group)
+        }
+        Expr::Match(_, _, arms) => arms.iter().any(|a| tail_calls(&a.body, group)),
+        Expr::NumSwitch(_, arms, d) => {
+            arms.iter().any(|(_, b)| tail_calls(b, group)) || tail_calls(d, group)
+        }
+        Expr::If(_, t, f) => tail_calls(t, group) || tail_calls(f, group),
+        _ => false,
     }
 }
 
