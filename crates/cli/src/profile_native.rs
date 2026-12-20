@@ -304,7 +304,7 @@ pub fn definition(symbol: &str) -> Option<String> {
     let owner = stitchwort_rt::profile::source_name(owner);
     // A body that is neither a global's nor a lambda's is the program's
     // entry, which the machine's profile also calls `(entry)`.
-    let owner = if owner == "body" { "(entry)" } else { owner };
+    let owner: &str = if owner == "body" { "(entry)" } else { &owner };
     Some(if lambda {
         format!("{owner}.λ")
     } else {

@@ -681,6 +681,25 @@ the performance-log entries.
   expect less]**. Reported, not gated.
 - Then the timed comparison on Overmind (`task bench:compare`), which is
   the decision measure.
+- *As built* (SW-7369; details in the performance log). Measured first:
+  on the real inputs scan, bridge, disk and expressions route **no
+  operation** through the effect runtime (`run --machine --profile`:
+  "still on the effect runtime: 0 operations routed"), and their residual
+  folds (4 to 12 per program, `STITCHWORT_DIRECT_RESIDUALS` lists them)
+  are all in cold code. So there was no coverage to add: scan is 53.2 G at
+  x200, against the prediction scaled to that scale (15.6 G x 170.1 / 50.8)
+  of 52.2 G, and what is left over the hand-written twin is the
+  mechanical-against-hand-written gap of stage 5. `sectionLineFrom` changes
+  `stop` (a layer, stage 3) and none of the four programs parses a section.
+  bridge and disk are 25.6 G and 33.3 G, unchanged: they aren't parse-bound
+  now. Built: the twins' allowance (§4: the program's own size or 32,768
+  nodes, counted as the originals' size; past it a residual fold), the
+  profile line (`handler removal: N twins (S nodes, allowance A), F residual
+  folds in twins`, the twins refused, and the effect runtime's operations
+  and binds; the machine's profile only), and twin names in profiles
+  (`Std.List.find[handled]`). Size and start-up are in the log's table:
+  native executables grow 14 to 38% on the four, start-up by 0.5 to 0.7 G
+  of 2.3 to 3.0 G.
 
 **Stage 3: handlers that change an operation or keep their own state,
 as layers** (`labelFrom`, `labelWholeFrom`; Opus). *Twin first*: matcher

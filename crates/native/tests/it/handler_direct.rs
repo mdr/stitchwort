@@ -1081,3 +1081,59 @@ def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
     );
     agrees(&source, "5\n", false);
 }
+
+/// Twins past the allowance are not made: the calls that would have gone to
+/// them are residual folds, which run as today, and `--profile` reports the
+/// refusals (SW-7369). An allowance of nothing makes no twin at all; a small
+/// one makes some and refuses the rest.
+#[test]
+fn twins_past_the_allowance_are_residual_folds_and_agree() {
+    use stitchwort_rt::direct::handlers::{stats, with_allowance};
+    let source = r#"
+import Std (Char, IO, List, Nat, Parse, Result, Text)
+
+def item(): {Parse Char} Nat :=
+  let n := Parse.nat()
+  let _ := Parse.optional (() => Parse.char ',')
+  n
+
+def items(): {Parse Char} List Nat := Parse.many item
+
+def show (r: Result (List Nat) Parse.Failure): Text := match r with
+  | Ok ns => "${ns.length}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  IO.print (show (Parse.whole "1,22,333".toList items))
+  IO.print (show (Parse.whole "1,x".toList items))
+"#
+    .to_string();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let mut run = |allowance: usize| {
+            let (program, limits) = with_allowance(allowance, || lowered(&mut session, true, true));
+            assert_eq!(
+                machine(&program, limits),
+                "3\nfailed\n",
+                "machine, {allowance}"
+            );
+            assert_eq!(
+                native(&program, limits),
+                "3\nfailed\n",
+                "native, {allowance}"
+            );
+            stats(&program)
+        };
+        let all = run(usize::MAX / 2);
+        // The allowance counts the originals' nodes, a third of the twins':
+        // the first twin or two are made, then it is spent.
+        let some = run(40);
+        let none = run(0);
+        assert_eq!(all.refused, 0, "{all:?}");
+        assert!(all.twins > 0 && all.size > 0, "{all:?}");
+        assert!(some.refused > 0 && some.twins > 0, "{some:?}");
+        assert!(some.twins < all.twins, "{some:?} {all:?}");
+        assert_eq!(none.twins, 0, "{none:?}");
+        assert!(none.refused > 0, "{none:?}");
+    });
+}

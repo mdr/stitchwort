@@ -139,6 +139,17 @@ pub struct Profile {
     sampling: Sampling,
     /// The run's array copies, set once the run ends.
     copies: std::sync::Mutex<Option<CopySummary>>,
+    /// What handler removal made, and what the effect runtime still did.
+    removal: std::sync::Mutex<Option<RemovalSummary>>,
+}
+
+/// Handler removal's twins ([`crate::direct::handlers::stats`]) and, on
+/// the machine, the effect runtime's work in the run: the operations that
+/// still went through it are the ones no twin answered directly.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemovalSummary {
+    pub stats: crate::direct::handlers::Stats,
+    pub effect_work: Option<crate::effect::EffectCounts>,
 }
 
 /// The array copies a run made ([`crate::prims::ArrayCopies`]) and which
@@ -186,6 +197,7 @@ impl Profile {
             samples: AtomicU64::new(0),
             sampling,
             copies: std::sync::Mutex::new(None),
+            removal: std::sync::Mutex::new(None),
         }
     }
 
@@ -282,6 +294,11 @@ impl Profile {
         *self.copies.lock().unwrap_or_else(|e| e.into_inner()) = Some(summary);
     }
 
+    /// Records handler removal's summary, for [`Profile::report`].
+    pub fn set_removal(&self, summary: RemovalSummary) {
+        *self.removal.lock().unwrap_or_else(|e| e.into_inner()) = Some(summary);
+    }
+
     /// The samples taken.
     pub fn samples(&self) -> u64 {
         self.samples.load(Relaxed)
@@ -345,6 +362,10 @@ impl Profile {
         let copies = self.copies.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(summary) = copies.as_ref() {
             out.push_str(&copy_lines(summary));
+        }
+        let removal = self.removal.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(summary) = removal.as_ref() {
+            out.push_str(&removal_lines(summary));
         }
         out
     }
@@ -459,6 +480,42 @@ fn copy_lines(summary: &CopySummary) -> String {
     }
     if summary.sites.len() > 3 {
         let _ = writeln!(out, "  ({} more definitions)", summary.sites.len() - 3);
+    }
+    out
+}
+
+/// What handler removal did (docs/proposals/handler-removal.md §4, Q2):
+/// the twins and how much of their allowance they spent, the residual folds
+/// left in them, the twins the allowance refused, and, on the machine, the
+/// operations and binds the effect runtime still did. Nothing if the pass
+/// made no twin.
+fn removal_lines(summary: &RemovalSummary) -> String {
+    let s = summary.stats;
+    if s.allowance == 0 {
+        return String::new();
+    }
+    let mut out = format!(
+        "handler removal: {} twins ({} nodes, allowance {}), {} residual folds in twins",
+        grouped(s.twins as u64),
+        grouped(s.size as u64),
+        grouped(s.allowance as u64),
+        grouped(s.folds as u64)
+    );
+    if s.refused > 0 {
+        let _ = write!(
+            out,
+            "; {} twins refused: the allowance ran out, so their calls are residual folds",
+            grouped(s.refused as u64)
+        );
+    }
+    out.push('\n');
+    if let Some(work) = summary.effect_work {
+        let _ = writeln!(
+            out,
+            "  still on the effect runtime: {} operations routed, {} binds",
+            grouped(work.routes),
+            grouped(work.binds)
+        );
     }
     out
 }
@@ -753,7 +810,17 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
 /// the elaborator made a function of (`Std.Map.Tree.get.%match1`) charged
 /// to the definition it's in. Also names native code's rows for `run
 /// --profile`.
-pub fn source_name(name: &str) -> &str {
+pub fn source_name(name: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    // A handler twin keeps its mark, so its rows are apart from the
+    // original's (`Std.Parse.many[handled]`); the name before the mark is
+    // stripped as any other's.
+    let mark = crate::direct::handlers::MARK;
+    if let Some(base) = name.strip_suffix(mark)
+        && !base.is_empty()
+    {
+        return Cow::Owned(format!("{}{mark}", source_name(base)));
+    }
     let name = match name.find('[') {
         Some(at) if at > 0 => &name[..at],
         _ => name,
@@ -767,7 +834,7 @@ pub fn source_name(name: &str) -> &str {
         {
             source_name(&name[..at])
         }
-        _ => name,
+        _ => Cow::Borrowed(name),
     }
 }
 
@@ -783,6 +850,45 @@ mod tests {
         assert_eq!(source_name("Std.Map.Tree.get.%match1"), "Std.Map.Tree.get");
         assert_eq!(source_name("f.%match2.%match1[3]"), "f");
         assert_eq!(source_name("Day11.Seat.%decEq"), "Day11.Seat.%decEq");
+        // A handler twin keeps its mark; the copy numbers before it go.
+        assert_eq!(
+            source_name("Std.List.find[12][handled]"),
+            "Std.List.find[handled]"
+        );
+        assert_eq!(
+            source_name("Std.List.find[12].λ135[handled]"),
+            "Std.List.find[handled]"
+        );
+    }
+
+    #[test]
+    fn the_handler_removal_line_says_what_the_allowance_refused() {
+        use crate::direct::handlers::Stats;
+        let line = |stats, effect_work| removal_lines(&RemovalSummary { stats, effect_work });
+        let made = Stats {
+            twins: 29,
+            size: 3832,
+            allowance: 32768,
+            refused: 0,
+            folds: 9,
+        };
+        assert_eq!(
+            line(made, None),
+            "handler removal: 29 twins (3,832 nodes, allowance 32,768), 9 residual folds in twins\n"
+        );
+        let refused = Stats { refused: 3, ..made };
+        assert!(line(refused, None).contains("; 3 twins refused: the allowance ran out"));
+        let work = crate::effect::EffectCounts {
+            routes: 1200,
+            binds: 2,
+            ..Default::default()
+        };
+        assert!(
+            line(made, Some(work))
+                .ends_with("  still on the effect runtime: 1,200 operations routed, 2 binds\n")
+        );
+        // No twin was made: nothing to say.
+        assert_eq!(line(Stats::default(), None), "");
     }
 
     #[test]
