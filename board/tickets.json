@@ -67439,7 +67439,7 @@
     {
       "id": 7374,
       "title": "[Opus] Handler removal stage 5 step 1 (SW-7371): run the optimiser over handler-removal twins (made after optimize in lower.rs, never optimised): settle first in handler-removal.md §7 how {Partial} twins keep every let (restrict the second run to let-keeping rewrites, or optimise only twins of pure originals); twin allowance counts the new copies. Prediction from the mechanical twin: expressions ≤45.9 G (stop above 51.4 G), scan ≤44.7 G (stop above 48.9 G); today 56.84 / 53.19 G",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67447,7 +67447,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).",
+      "body": "Started 20 Dec 11:38, Opus, est. 60 min (SW-7371 said 1.5-2 h human-ish; agent actuals run ~0.3-0.5).\n\n20 Dec 12:35 (Opus, ~30 min): built and measured. Design: the second optimiser run sees only handler twins and runs inside direct::apply before the {Partial} twins exist (note §7, stage 5 step 1). expressions 56.80 -> 50.40 G (inside stop 51.4, short of prediction 45.9), scan 53.31 -> 50.62 G (above stop 48.9: written up, not polished), bridge 25.62 -> 24.61 G, disk 33.30 -> 33.23 G. Scan's parsers sit in lists of alternatives (step 2's ground). Tests: handler_direct:: (24, one new), partial_direct::, n4::, copy_model (native and cli), rt partial_handlers::, machine:: handler/function-value cases, handlers unit tests: all pass. Performance log entry added.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
