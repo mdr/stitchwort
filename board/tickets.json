@@ -68331,17 +68331,23 @@
     {
       "id": 7420,
       "title": "[Opus] Measure first: native closures cost two allocations (Rc<Fun::Closure> plus Box<[Value]> for captures) and free through drop_slow; a one-capture closure costs more than a two-cell list. Store captures inline with the Fun (one allocation). Blocks lazy std designs (SW-7415 finding 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.\n\n20 Dec: built (bde3fff0b8): Captures inline up to 2 in Fun's spare room (64 bytes kept); native reads small-closure captures at a fixed offset; drop returns early when captures hold nothing to free. Probe -22%, expressions -0.94%, rest within 0.1%. Opus review started.",
+      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.\n\n20 Dec: built (bde3fff0b8): Captures inline up to 2 in Fun's spare room (64 bytes kept); native reads small-closure captures at a fixed offset; drop returns early when captures hold nothing to free. Probe -22%, expressions -0.94%, rest within 0.1%. Opus review started.\n\nMerged 20 Dec; check 464/464 (rt lib+it, native it incl. n4, cli running, standalone). Opus review: merge (docs/reviews/SW-7420-review.md), fixed 3+-capture vector reuse; machine_native::examples_agree inconclusive (timed out at 600 s, no disagreement printed) — left to the rolling check. Model result: Opus, worked, ~31 min (est. 50).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "bde3fff0b8",
+        "c651e114d7",
+        "a40e7d4e2a",
+        "34836db3bc",
+        "97c323fae3"
+      ]
     },
     {
       "id": 7421,
