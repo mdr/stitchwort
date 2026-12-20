@@ -244,6 +244,7 @@ thread_local! {
     static HANDLERS: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static SWITCH: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static ENTRIES: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static OPTIMISE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// Whether function values get direct entries (§2.6): on unless
@@ -254,6 +255,23 @@ pub fn entries_enabled() -> bool {
     ENTRIES
         .get()
         .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_ENTRY").is_none_or(|v| v != "0"))
+}
+
+/// Whether the optimiser runs again over the twins (stage 5, step 1, in
+/// docs/proposals/handler-removal.md §7): on unless
+/// `STITCHWORT_DIRECT_OPT=0`.
+pub fn optimise_enabled() -> bool {
+    OPTIMISE
+        .get()
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_OPT").is_none_or(|v| v != "0"))
+}
+
+/// `f`, with the optimiser's run over the twins on or off on this thread.
+pub fn with_optimise<R>(on: bool, f: impl FnOnce() -> R) -> R {
+    let old = OPTIMISE.replace(Some(on));
+    let out = f();
+    OPTIMISE.set(old);
+    out
 }
 
 /// `f`, with direct entries on or off on this thread.
@@ -416,19 +434,13 @@ pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
         let (Value::Fun(f), Value::Text(index), Value::Data(_, twins)) = (g, index, table) else {
             return None;
         };
-        let index = index.ascii()?.as_bytes();
-        let functions = hex(index.get(..8)?)? as usize;
-        let (at, captures) = match &**f {
-            Fun::Closure { lambda, captures } => (8 + *lambda as usize * 4, &captures[..]),
-            Fun::Global(g) => (functions + *g as usize * 4, &[][..]),
+        let (of, captures) = match &**f {
+            Fun::Closure { lambda, captures } => (Listed::Lambda(*lambda), &captures[..]),
+            Fun::Global(g) => (Listed::Global(*g), &[][..]),
             _ => return None,
         };
-        let part = match &**f {
-            Fun::Closure { .. } => index.get(..functions)?,
-            _ => index,
-        };
-        let place = hex(part.get(at..at + 4)?)?;
-        let twin = twins.get(place as usize)?.clone();
+        let place = place_in(index.ascii()?, of)?;
+        let twin = twins.get(place)?.clone();
         Some(if captures.is_empty() {
             twin
         } else {
@@ -442,6 +454,27 @@ pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
         Some(twin) => Value::data(ENTRY, [twin]),
         None => Value::Tag(NO_ENTRY),
     }
+}
+
+/// What a table's index is looked up by: a closure's lambda or a
+/// function, by number.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Listed {
+    Lambda(u32),
+    Global(u32),
+}
+
+/// The place in its table of `of`'s twin, by `index` ([`entry`]), if the
+/// index lists one. The optimiser reads it too, to take a lookup of a
+/// known closure at compile time (`crate::opt`).
+pub(crate) fn place_in(index: &str, of: Listed) -> Option<usize> {
+    let index = index.as_bytes();
+    let functions = hex(index.get(..8)?)? as usize;
+    let (part, at) = match of {
+        Listed::Lambda(l) => (index.get(..functions)?, 8 + l as usize * 4),
+        Listed::Global(g) => (index, functions + g as usize * 4),
+    };
+    Some(hex(part.get(at..at + 4)?)? as usize)
 }
 
 /// Where a body lives.
@@ -483,10 +516,17 @@ fn budget_marker(program: &Program, allowance: usize, refused: usize) -> Global 
     }
 }
 
-/// Translates the handle sites of every convention in `program`.
-pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<TypeId>) {
+/// Translates the handle sites of every convention in `program`. Gives
+/// where the twins start (every global from there on is one, a table or
+/// the allowance's marker) and what is left of the allowance, if it made
+/// any.
+pub(super) fn apply(
+    program: &mut Program,
+    comp: Option<TypeId>,
+    plus: Option<TypeId>,
+) -> Option<(usize, usize)> {
     let (Some(comp), Some(plus)) = (comp, plus) else {
-        return;
+        return None;
     };
     // The conventions, from the handle sites.
     let mut pairs: Vec<(LambdaId, LambdaId)> = Vec::new();
@@ -502,7 +542,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         .filter(|(ret, dispatch)| qualifies(program, plus, *ret, *dispatch))
         .collect();
     if pairs.is_empty() {
-        return;
+        return None;
     }
     let closures = closures(program);
     let fun_values = fun_values(program);
@@ -633,6 +673,7 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
     if std::env::var_os("STITCHWORT_DIRECT_SIZES").is_some() {
         report_sizes(program, n);
     }
+    Some((n, twins.allowance.saturating_sub(twins.spent)))
 }
 
 /// Writes each twin's size in IR nodes to standard error, with whether

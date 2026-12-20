@@ -7912,3 +7912,84 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   the machine and natively, with the refusals counted), the 22 other
   `handler_direct::` tests, `profile::tests` (the twin names, the profile
   line).
+
+### SW-7374: handler removal, stage 5 step 1: the optimiser over the twins (20 Dec 2026)
+
+- **Status:** in review. Stopped by the stop rule on scan; not polished.
+- **Problem.** Handler twins are made after `optimize` (`lower.rs`:
+  `optimize`, then `direct::apply`) and were never optimised again. SW-7371
+  measured the mechanical twins, which are ordinary code the optimiser
+  does run over, at 1.32 and 1.25 times the compiled programs.
+- **Design point** (the note's §7, stage 5): the second run sees only the
+  handler twins, and runs inside `direct::apply` after they're made and
+  before SW-7245's `{Partial}` twins exist, so no `%tick()` is in the
+  program for a rule to drop; handler twins are of code at the closed row,
+  as total as what the first run saw.
+- **Change** (`opt::optimize_twins`; `STITCHWORT_DIRECT_OPT=0` switches it
+  off). The optimiser simplifies globals from the first twin on, reading
+  every other body as the first run left it (`Cx::note`). Differences from
+  the first run: no new lambdas for closures (a direct entry finds a twin
+  by lambda); `%directEntry` of a known closure or function with the
+  constant table is taken at compile time, to `Entry` of its twin (its
+  closure-building captures bound first, so the twin partly applied is of
+  trivial values and the apply is a call) or `NoEntry`; a lookup counts as
+  an application for Lean's rule (`only_applied`), and as a reason to copy
+  a function that isn't recursive (`looked_up`); a known argument only
+  passed on is no reason to copy a twin (`used_here`); twins up to 800
+  nodes may be copied (`TWIN_COPY_SIZE`; 200 copied none of Day 18's hot
+  loops, whose twins carry each lookup's fallback fold); and copies spend
+  what is left of the twins' allowance (§4), not `COPY_BUDGET`.
+- **Prediction** (SW-7371, from the mechanical twins): expressions 56.84 G
+  to 45.9 G or less, stop above 51.4 G; scan 53.19 G to 44.7 G or less,
+  stop above 48.9 G.
+- **Measured** (`instructions.py --runs 1`, native, deterministic; one
+  release binary, `STITCHWORT_DIRECT_OPT=0` against the default, a code
+  cache folder each; same answers as `expected.txt`):
+
+  | program | off | on | change | prediction | stop |
+  |---|---:|---:|---:|---:|---:|
+  | expressions (x180) | 56.80 G | **50.40 G** | -11.3% | 45.9 G | 51.4 G |
+  | scan (x200) | 53.31 G | **50.62 G** | -5.0% | 44.7 G | 48.9 G |
+  | bridge (x150) | 25.62 G | 24.61 G | -3.9% | (reported) | |
+  | disk (x45) | 33.30 G | 33.23 G | -0.2% | (reported) | |
+
+  Expressions is inside its stop line but short of the prediction; scan is
+  above its stop line, so per the rule this is written up, not polished.
+  Steps on the way: the second run with only the first run's rules gave
+  55.11 G and 50.66 G (local simplification: aliases, known constructors,
+  inlining small callees into twins); taking lookups at compile time and
+  copying for them gave expressions its 50.4 G; copying scan's `findAll`
+  loop for a closure it only passes on cost scan 2.7% (52.03 G), hence
+  `used_here`.
+- **Where the instructions went** (`run --native --profile`, 1 ms samples,
+  expressions x90, scan x40, off against on, self time). Expressions: the
+  `many` loop (`λ113[handled]`, misnamed, SW-7371's finding 1) 8.0% to 3.6%
+  and `chainLeft`'s step (`λ48[handled]`) 7.4% to 5.9%, now copied for
+  their closures and calling those closures' twins directly (no lookup,
+  no fallback); what is left on top is `pick.λ68[handled]` 12.9%,
+  `List.map` 10.3% (`operators.map` on each try, `eachLine`), `level`
+  7.0%, the generic `Parse.oneOfFrom` 7.0%. Scan's profile barely moves:
+  `pick.λ92[handled]` 29.9%, `findAllFuel[handled]` 12.8%,
+  `instruction.λ123[handled]` 12.3%, `State.note` 10.2%,
+  `oneOfFrom[handled]` 5.4%. Its parsers sit in lists of alternatives
+  (`oneOf [mul, do, don't]`, `pick`'s words), which no closure is known
+  from, so the copy rules have nothing to work on: that is step 2 (literal
+  lists unrolled). Also not removed: each twin call's `Direct.Step` cell,
+  built and matched by the caller in a `let` of a `match` that is then
+  matched again, which case of case doesn't reach through the `let`
+  **[estimated, not counted]**. So SW-7371's split of the gap (1.32 and
+  1.25 times "the optimiser over twins") overstated what this optimiser
+  reaches in twins, most on scan.
+- **Size and start-up** (`build --native` bytes, off / on; start-up is
+  `run --native` on three lines with a warm cache, instructions retired;
+  it varies by about 10% run to run, and no change is visible within
+  that): Day 3 of 2024 3,025,608 / 2,992,232 (-1.1%), Day 18 of 2020
+  2,710,424 / 2,876,344 (+6.1%), Day 7 2,390,568 / 2,374,248 (-0.7%), Day
+  9 2,643,160 / 2,609,736 (-1.3%); start-up 2.6 to 3.5 G either way, as in
+  SW-7369's table.
+- **Tests.** `handler_direct::twins_the_optimiser_simplifies_agree_with_the_run_off`
+  (a `many` loop over a closure of closures: the twins' code shrinks, and
+  the reference runner, the machine and native code print the same with
+  the run on and off), the other `handler_direct::` tests (which now run
+  with it on), `partial_direct::`, `n4::` handler agreement, the copy
+  audits.

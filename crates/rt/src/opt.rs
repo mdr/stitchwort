@@ -94,6 +94,8 @@ const DEPTH: u32 = 12;
 const BIND_LEAVES: usize = 8;
 /// The largest function copied for known arguments.
 const COPY_SIZE: usize = 200;
+/// The largest twin copied for known arguments ([`optimize_twins`]).
+const TWIN_COPY_SIZE: usize = 800;
 /// How many copies may be made of one function (counting copies of its
 /// copies as its own), so that one generic loop called from everywhere
 /// can't spend the whole budget.
@@ -126,55 +128,7 @@ pub struct Types {
 
 /// Simplifies every body of `p`.
 pub fn optimize(p: &mut Program, types: Types) {
-    let n = p.globals.len();
-    let program_size: usize = p
-        .globals
-        .iter()
-        .map(|g| match &g.kind {
-            GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => size(&body.expr),
-            GlobalKind::Native(_) => 0,
-        })
-        .chain(p.lambdas.iter().map(|l| size(&l.body.expr)))
-        .chain([size(&p.entry.expr)])
-        .sum();
-    let mut cx = Cx {
-        inline: vec![None; n],
-        context: vec![None; n],
-        consts: vec![None; n],
-        aliases: vec![None; n],
-        natives: p
-            .globals
-            .iter()
-            .map(|g| match g.kind {
-                GlobalKind::Native(op) => Some(op),
-                _ => None,
-            })
-            .collect(),
-        params: p.globals.iter().map(|g| g.kind.params()).collect(),
-        types,
-        true_: p.shapes.true_,
-        false_: p.shapes.false_,
-        done: p.shapes.done,
-        reassociated: HashMap::default(),
-        lambdas: std::mem::take(&mut p.lambdas),
-        specialised: HashMap::default(),
-        ctor_arity: p
-            .types
-            .iter()
-            .map(|t| t.ctors.iter().map(|c| c.fields.len()).collect())
-            .collect(),
-        globals: std::mem::take(&mut p.globals),
-        busy: None,
-        copies: HashMap::default(),
-        budget: COPY_BUDGET.max(program_size),
-        copies_of: HashMap::default(),
-        origin: HashMap::default(),
-        lifted: HashMap::default(),
-        open_copies: HashMap::default(),
-        early: HashSet::default(),
-        worse: HashSet::default(),
-        nested: 0,
-    };
+    let mut cx = Cx::new(p, types, None);
     // Globals first (in dependency order, so that a callee is simplified
     // before it's inlined), then lambdas, then the entry; each may make
     // copies of globals and lambdas, which are simplified in turn.
@@ -191,6 +145,98 @@ pub fn optimize(p: &mut Program, types: Types) {
     cx.drain(&mut g, &mut l);
     p.globals = cx.globals;
     p.lambdas = cx.lambdas;
+}
+
+/// Simplifies the handler twins of `p`, globals `first..`, which
+/// `crate::direct` made after [`optimize`] ran (docs/proposals/
+/// handler-removal.md §7, stage 5): every other body is read as it is, to
+/// inline and copy from, and isn't changed. The twins are as pure and
+/// total as the rest; this runs before the `{Partial}` twins, which
+/// aren't, exist. Copies spend `allowance`, what is left of the twins'
+/// own (§4).
+///
+/// Two rules differ from the first run. No closure becomes a closure of a
+/// new lambda ([`Simp::closure`], [`Redirect`]): a direct entry finds a
+/// closure's twin by its lambda, and a new one would have none. And a
+/// direct entry of a known closure or function is looked up now
+/// ([`Simp::direct_entry`]), so a twin copied for a known closure calls
+/// that closure's twin.
+pub fn optimize_twins(p: &mut Program, types: Types, first: usize, allowance: usize) {
+    let step = (p.types.iter())
+        .position(|t| &*t.name == "Direct.Step")
+        .map(|i| TypeId(u32::try_from(i).expect("types fit")));
+    let mut cx = Cx::new(p, types, Some((step, allowance)));
+    for i in 0..cx.globals.len() {
+        cx.note(i);
+    }
+    let (mut g, mut l) = (first, cx.lambdas.len());
+    cx.drain(&mut g, &mut l);
+    p.globals = cx.globals;
+    p.lambdas = cx.lambdas;
+}
+
+impl Cx {
+    /// The optimiser's state for `p`, whose globals and lambdas it takes;
+    /// `twins` for the run over handler twins: `Direct.Step` and the
+    /// allowance.
+    fn new(p: &mut Program, types: Types, twins: Option<(Option<TypeId>, usize)>) -> Cx {
+        let n = p.globals.len();
+        let program_size: usize = p
+            .globals
+            .iter()
+            .map(|g| match &g.kind {
+                GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => {
+                    size(&body.expr)
+                }
+                GlobalKind::Native(_) => 0,
+            })
+            .chain(p.lambdas.iter().map(|l| size(&l.body.expr)))
+            .chain([size(&p.entry.expr)])
+            .sum();
+        Cx {
+            inline: vec![None; n],
+            context: vec![None; n],
+            consts: vec![None; n],
+            aliases: vec![None; n],
+            natives: p
+                .globals
+                .iter()
+                .map(|g| match g.kind {
+                    GlobalKind::Native(op) => Some(op),
+                    _ => None,
+                })
+                .collect(),
+            params: p.globals.iter().map(|g| g.kind.params()).collect(),
+            types,
+            true_: p.shapes.true_,
+            false_: p.shapes.false_,
+            done: p.shapes.done,
+            reassociated: HashMap::default(),
+            lambdas: std::mem::take(&mut p.lambdas),
+            specialised: HashMap::default(),
+            ctor_arity: p
+                .types
+                .iter()
+                .map(|t| t.ctors.iter().map(|c| c.fields.len()).collect())
+                .collect(),
+            globals: std::mem::take(&mut p.globals),
+            busy: None,
+            copies: HashMap::default(),
+            budget: match twins {
+                Some((_, allowance)) => allowance,
+                None => COPY_BUDGET.max(program_size),
+            },
+            copies_of: HashMap::default(),
+            origin: HashMap::default(),
+            lifted: HashMap::default(),
+            open_copies: HashMap::default(),
+            early: HashSet::default(),
+            worse: HashSet::default(),
+            nested: 0,
+            twins: twins.is_some(),
+            step: twins.and_then(|(step, _)| step),
+        }
+    }
 }
 
 struct Cx {
@@ -253,6 +299,12 @@ struct Cx {
     /// How many copies are being simplified as they're made, one inside
     /// another.
     nested: u32,
+    /// The run over handler twins ([`optimize_twins`]): no closure is made
+    /// a closure of a new lambda.
+    twins: bool,
+    /// `Direct.Step`, whose `Entry` and `NoEntry` a direct entry looked up
+    /// at compile time gives ([`Simp::direct_entry`]).
+    step: Option<TypeId>,
 }
 
 /// What [`Cx::open_copies`] records of a copy.
@@ -372,14 +424,7 @@ impl Cx {
         let kind = match kind {
             GlobalKind::Function { params, body } => {
                 let body = self.body(body, params, Some(i));
-                let n = size(&body.expr);
-                if n <= CONTEXT_SIZE && !self.recursive(&body.expr, i) {
-                    if n <= INLINE_SIZE {
-                        self.inline[i] = Some(Rc::new((params, body.expr.clone())));
-                    } else {
-                        self.context[i] = Context::of(params, &body.expr).map(Rc::new);
-                    }
-                }
+                self.note_function(i, params, &body.expr);
                 GlobalKind::Function { params, body }
             }
             GlobalKind::Constant { body } => {
@@ -390,22 +435,52 @@ impl Cx {
                 {
                     body = self.body(Body { frame: 0, expr }, 0, Some(i));
                 }
-                if let Expr::Ctor(..) = &body.expr
-                    && closed(&body.expr)
-                {
-                    self.consts[i] = Some(Rc::new(body.expr.clone()));
-                }
-                if let Expr::Global(h) = body.expr
-                    && self.params[h.0 as usize] > 0
-                {
-                    self.aliases[i] = Some(h);
-                }
+                self.note_constant(i, &body.expr);
                 GlobalKind::Constant { body }
             }
             native => native,
         };
         self.globals[i].kind = kind;
         self.busy = None;
+    }
+
+    /// Notes what global `i` is worth to the rules, from its body as it
+    /// stands, without simplifying it: for a body another run simplified.
+    fn note(&mut self, i: usize) {
+        let kind = std::mem::replace(&mut self.globals[i].kind, GlobalKind::Native(PrimOp::Tick));
+        match &kind {
+            GlobalKind::Function { params, body } => self.note_function(i, *params, &body.expr),
+            GlobalKind::Constant { body } => self.note_constant(i, &body.expr),
+            GlobalKind::Native(_) => {}
+        }
+        self.globals[i].kind = kind;
+    }
+
+    /// Notes whether function `i`, of body `body`, is worth inlining.
+    fn note_function(&mut self, i: usize, params: u32, body: &Expr) {
+        let n = size(body);
+        if n <= CONTEXT_SIZE && !self.recursive(body, i) {
+            if n <= INLINE_SIZE {
+                self.inline[i] = Some(Rc::new((params, body.clone())));
+            } else {
+                self.context[i] = Context::of(params, body).map(Rc::new);
+            }
+        }
+    }
+
+    /// Notes whether constant `i`, of body `body`, is a known constructor
+    /// or another name for a function.
+    fn note_constant(&mut self, i: usize, body: &Expr) {
+        if let Expr::Ctor(..) = body
+            && closed(body)
+        {
+            self.consts[i] = Some(Rc::new(body.clone()));
+        }
+        if let Expr::Global(h) = *body
+            && self.params[h.0 as usize] > 0
+        {
+            self.aliases[i] = Some(h);
+        }
     }
 
     /// The value of constant `i`'s body `e`, a nest of `let`s of closed
@@ -2120,7 +2195,12 @@ impl Simp<'_> {
         // closure once would save an apply per call for a copy per call
         // site.
         let recursive = self.cx.recursive(&body.expr, i);
-        if size(&body.expr) > COPY_SIZE || (!recursive && self.cx.inline[i].is_some()) {
+        let most = if self.cx.twins {
+            TWIN_COPY_SIZE
+        } else {
+            COPY_SIZE
+        };
+        if size(&body.expr) > most || (!recursive && self.cx.inline[i].is_some()) {
             return None;
         }
         // Each known argument: its position, its shape, and the values the
@@ -2147,6 +2227,13 @@ impl Simp<'_> {
             // functions alone (`%mk(Nat.compare, Nat.toText)`) used other
             // than taken apart would be built again in the copy.
             let plain = holes.is_empty() && self.known_argument(&shape).is_some();
+            // In a twin, a known function only passed on to calls isn't
+            // worth a copy: the callee is a twin too, and the copy loses
+            // what `reuse` gave the original (Day 3 of 2024's `findAll`
+            // loop ran 2.7% more instructions copied).
+            if self.cx.twins && !used_here(&body.expr, slot) {
+                continue;
+            }
             if plain && !recursive {
                 if exploited(&body.expr, slot) {
                     known.push((k, shape, holes));
@@ -2168,7 +2255,9 @@ impl Simp<'_> {
                         matches!(shape, Expr::Ctor(..)),
                         0,
                     )
-                    && (recursive || passed_on(&body.expr, slot)))
+                    && (recursive
+                        || passed_on(&body.expr, slot)
+                        || (self.cx.twins && looked_up(&body.expr, slot))))
             {
                 continue;
             }
@@ -2269,6 +2358,7 @@ impl Simp<'_> {
                         .collect(),
                     open,
                     made: HashMap::default(),
+                    keep_lambdas: self.cx.twins,
                 }
                 .expr(&body.expr, Some(&names), &extra);
                 let mut map = HashMap::default();
@@ -2591,7 +2681,73 @@ impl Simp<'_> {
             let c = args.pop().expect("two arguments");
             return self.bind(c, k);
         }
+        if op == PrimOp::DirectEntry
+            && let Some(found) = self.direct_entry(&args)
+        {
+            return found;
+        }
         self.fold(prim(op, args))
+    }
+
+    /// `%directEntry(f, index, table)` (`crate::direct::handlers::entry`)
+    /// taken at compile time, where `f` is a known closure of trivial
+    /// captures or a known function and `table` a known constant: `Entry`
+    /// of `f`'s twin, its captures applied, or `NoEntry`. `None` where
+    /// that isn't known; the lookup then runs as it is.
+    fn direct_entry(&mut self, args: &[Expr]) -> Option<Expr> {
+        use crate::direct::handlers::{ENTRY, Listed, NO_ENTRY, place_in};
+        let step = self.cx.step?;
+        let [f, Expr::Lit(Lit::Text(index)), Expr::Global(table)] = args else {
+            return None;
+        };
+        let f = match f {
+            // Not a `Known::Nested` one: its inner closures would be built
+            // again here.
+            Expr::Local(s) => match self.env.get(s)? {
+                Known::Fun(f) => f,
+                _ => return None,
+            },
+            f => f,
+        };
+        let (of, captures) = match f {
+            Expr::Closure(l, caps) if function_value(f) => (Listed::Lambda(l.0), caps.clone()),
+            Expr::Global(g)
+                if self.cx.params[g.0 as usize] > 0 && self.cx.natives[g.0 as usize].is_none() =>
+            {
+                (Listed::Global(g.0), Vec::new())
+            }
+            _ => return None,
+        };
+        let twins = match self.cx.consts[table.0 as usize].as_deref()? {
+            Expr::Ctor(_, _, twins) => twins,
+            _ => return None,
+        };
+        let twin = match place_in(index, of).and_then(|at| twins.get(at)) {
+            Some(Expr::Global(twin)) => *twin,
+            Some(_) => return None,
+            None => return Some(Expr::Ctor(step, NO_ENTRY, Vec::new())),
+        };
+        if captures.is_empty() {
+            return Some(Expr::Ctor(step, ENTRY, vec![Expr::Global(twin)]));
+        }
+        // Captures that build closures are bound first, so that the twin
+        // partly applied is of trivial values: applying it is a call.
+        let mut lets = Vec::new();
+        let captures = (captures.into_iter())
+            .map(|c| {
+                if trivial(&c) {
+                    c
+                } else {
+                    let n = self.fresh();
+                    lets.push((n, c));
+                    Expr::Local(n)
+                }
+            })
+            .collect();
+        let entry = Expr::Ctor(step, ENTRY, vec![Expr::PartialApp(twin, captures)]);
+        Some(lets.into_iter().rev().fold(entry, |body, (n, v)| {
+            Expr::Let(n, Box::new(v), Box::new(body))
+        }))
     }
 
     /// `v` if `e` is known to be the computation `Done v`.
@@ -2777,7 +2933,7 @@ impl Simp<'_> {
     /// lambda with them substituted, which can be simplified with them.
     fn closure(&mut self, l: LambdaId, caps: Vec<Expr>) -> Expr {
         let fixed: Vec<usize> = (0..caps.len()).filter(|i| constant(&caps[*i])).collect();
-        if fixed.is_empty() {
+        if fixed.is_empty() || self.cx.twins {
             return Expr::Closure(l, caps);
         }
         let key = (
@@ -2847,6 +3003,9 @@ struct Redirect<'a> {
     /// The lambda copies made so far, by lambda and the captures dropped.
     /// `None` where the lambda has no such call.
     made: HashMap<(u32, Vec<usize>), Option<LambdaId>>,
+    /// Make no copies of lambdas: a closure keeps its lambda, capturing
+    /// the shape put in ([`optimize_twins`]).
+    keep_lambdas: bool,
 }
 
 impl Redirect<'_> {
@@ -2966,6 +3125,9 @@ impl Redirect<'_> {
         n: usize,
         dropped: &[usize],
     ) -> Option<(LambdaId, Vec<usize>)> {
+        if self.keep_lambdas {
+            return None;
+        }
         let key = (l.0, dropped.to_vec());
         if let Some(made) = self.made.get(&key) {
             return (*made).map(|id| (id, dropped.to_vec()));
@@ -3202,6 +3364,9 @@ fn only_applied(
     match e {
         Expr::Local(_) | Expr::Captured(_) => !is_p(e),
         Expr::Apply(f, a) if is_p(f) => a.len() >= arity && a.iter().all(go),
+        // A handler twin's lookup of a function value's twin, which it
+        // then applies ([`Simp::direct_entry`] takes it for a known one).
+        Expr::Prim(PrimOp::DirectEntry, a) if a.first().is_some_and(is_p) => a[1..].iter().all(go),
         Expr::Match(x, _, arms) if is_p(x) => record && arms.iter().all(|a| go(&a.body)),
         Expr::Call(h, a) => a.iter().enumerate().all(|(j, x)| match x {
             _ if is_p(x) => *h != r.g || j == r.k,
@@ -3335,6 +3500,31 @@ fn exploited(e: &Expr, p: Slot) -> bool {
         }
     }
     applied_or_matched(e, p) || passed_on(e, p)
+}
+
+/// Whether `e` applies, takes apart or looks up the direct entry of
+/// parameter `p` itself, rather than only passing it on.
+fn used_here(e: &Expr, p: Slot) -> bool {
+    match e {
+        Expr::Apply(f, _) | Expr::Match(f, _, _) if matches!(**f, Expr::Local(s) if s == p) => true,
+        Expr::Prim(PrimOp::DirectEntry, a) if matches!(a.first(), Some(Expr::Local(s)) if *s == p) => {
+            true
+        }
+        _ => children(e).any(|x| used_here(x, p)),
+    }
+}
+
+/// Whether `e`, a handler twin, looks up parameter `p`'s direct entry: a
+/// copy for a known `p` takes the lookup at compile time and calls its
+/// twin ([`Simp::direct_entry`]), which is worth a copy even where `p` is
+/// applied once, unlike a plain apply.
+fn looked_up(e: &Expr, p: Slot) -> bool {
+    match e {
+        Expr::Prim(PrimOp::DirectEntry, a) if matches!(a.first(), Some(Expr::Local(s)) if *s == p) => {
+            true
+        }
+        _ => children(e).any(|x| looked_up(x, p)),
+    }
 }
 
 /// Whether `e` passes parameter `p` to a call, as an argument or captured

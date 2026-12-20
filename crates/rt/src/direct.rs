@@ -110,6 +110,9 @@ pub struct Facts {
     pub rec: Option<TypeId>,
     /// `Effect.sigFromNo`: the signature map out of `NoOp`.
     pub from_no: Option<DefId>,
+    /// What the optimiser needs to run again over handler twins
+    /// ([`crate::opt::optimize_twins`]); `None` leaves them as made.
+    pub optimize: Option<crate::opt::Types>,
 }
 
 /// Gives every definition of `program` whose only ability is `Partial`,
@@ -119,8 +122,15 @@ pub fn apply(program: &mut Program, facts: &Facts) {
     if !handlers::enabled() {
         return;
     }
-    if handlers::handlers_enabled() {
-        handlers::apply(program, facts.comp, facts.plus);
+    if handlers::handlers_enabled()
+        && let Some((first, left)) = handlers::apply(program, facts.comp, facts.plus)
+        && let Some(types) = facts.optimize
+        && handlers::optimise_enabled()
+    {
+        // Before any `{Partial}` twin exists: handler twins are as total as
+        // the code the first run saw, and no `%tick()` is there to drop
+        // (docs/proposals/handler-removal.md §7, stage 5).
+        crate::opt::optimize_twins(program, types, first, left);
     }
     let bodies = group_bodies(program);
     let n = program.globals.len();
