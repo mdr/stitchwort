@@ -7825,3 +7825,90 @@ retired, native, expressions ×180 and scan ×200, one binary per variant):
 expressions 57.66 G to 57.63 G (-0.06%), scan 53.82 G to 53.83 G (+0.01%);
 answers equal. Neutral on both, so kept as the principled rule. Finding 5
 (quadratic let-chain scans) left alone: nothing measured here suggests it.
+
+### SW-7369: handler removal, stage 2: where scan, bridge and disk still fall back, and the accounting (20 Dec 2026)
+
+- **Problem.** Stage 2 of
+  [../proposals/handler-removal.md](../proposals/handler-removal.md) §7 was
+  to reach whatever scan, bridge and disk run that stage 1 left on the
+  effect runtime (`sectionLineFrom`, other `Std.Parse` functions), and to do
+  the accounting: the twins' allowance and its profile line, §4's size and
+  start-up table, twin names in profiles.
+- **Where the fallbacks are (measured).** A new `STITCHWORT_DIRECT_RESIDUALS`
+  lists each twin's residual folds and what they run. On the real inputs
+  the machine's profile shows **0 operations routed through the effect
+  runtime** (2 binds, from `main`'s own handler) for scan (Day 3 of 2024),
+  bridge (Day 7) and disk (Day 9), and for expressions: every parser
+  operation is already answered directly. The residual folds that remain
+  are 4 to 12 per program, all in cold code (`Std.Text.toText`, a `Local`
+  computation passed to `List.find`/`List.map` lambdas, `Parse.eachLine`'s
+  `%match1`). `sectionLineFrom` is a handler that changes `stop`, which is
+  stage 3's layers, and no benchmark reaches it (none of the four
+  parses a section), so there was no stage 2 code change to make for
+  coverage. Stop rule applied: nothing to change, nothing polished.
+- **Scan against the prediction.** The note's 15.6 G is at stage 0's scale;
+  at SW-7250's x200 it is 15.6 x (170.1 / 50.8) = **52.2 G**. Stage 1 left
+  scan at 53.2 G, and now it is **53.18 G** (53.09 G on the same tree
+  before the accounting changes), so 1.9% above the scaled prediction and
+  well inside the stop (111 G). What is left over the hand-written twin
+  (13.0 G, 43.5 G scaled) is not a fallback but the mechanical-against-
+  hand-written gap that stage 5 and SW-7248's `findAll` fix are for: the
+  machine profile of Day 3 is `stripPrefixBy` 18%, `List.find[handled]` 14%,
+  `State.note` 11%, `List.map` 9%, all direct code.
+- **Bridge and disk (reported, not gated).** Neither is parse-bound any
+  more. Bridge's profile is `List.any`, `lengthOnto`, `canMake`,
+  `reverseOnto`: 70% of it is arithmetic and list code; disk's is
+  `Map.Tree` and `List.filterMap`. Their parsing runs wholly direct (0 operations
+  routed), so what handler removal could still gain there is only what
+  scan's twins have left; the machine profile doesn't make parsing the hot
+  part, and SW-6653's shares (80% and 44%) were measured before this work,
+  so they are stale. Not separated further: the shares weren't remeasured.
+  25.58 G to 25.64 G (bridge) and 33.30 G to 33.30 G (disk).
+- **Change (accounting only).**
+  - *The allowance.* Twins may add at most the program's own size, or
+    32,768 IR nodes, whichever is more (§4), counted as the size of the
+    originals twins are asked for. Past it a call is a residual fold, as
+    past the old 4,096-twin cap. No program here comes near it (the
+    largest, scan, makes 29 twins of 3,832 nodes). Nothing that compiled
+    before stops compiling: a refused twin is today's runtime.
+  - *The profile line* (`run --machine --profile`), after the array copies:
+    `handler removal: 29 twins (3,832 nodes, allowance 32,768), 9 residual
+    folds in twins`, with `; N twins refused: the allowance ran out` when it
+    did, and the effect runtime's operations routed and binds. Native
+    sampled profiles don't have it.
+  - *Twin names in profiles.* A twin's row keeps its mark
+    (`Std.List.find[handled]`) beside its original's, where before both
+    were `Std.List.find`.
+- **Size and start-up** (this tree, `STITCHWORT_DIRECT=0` against the
+  default; native executable by `build --native`; start-up is `run
+  --native` on three lines (200 characters for scan and disk) with a warm
+  cache folder per variant, instructions retired, gross):
+
+  | program | twins (nodes) | exe bytes off / on | start-up off / on |
+  |---|---:|---:|---:|
+  | scan (Day 3) | 29 (3,832) | 2,197,248 / 3,025,576 (+38%) | 2.57 G / 3.23 G |
+  | expressions (Day 18) | 25 (2,183) | 2,129,392 / 2,710,384 (+27%) | 2.38 G / 2.83 G |
+  | bridge (Day 7) | 9 (1,179) | 2,061,456 / 2,390,544 (+16%) | 2.31 G / 2.83 G |
+  | disk (Day 9) | 14 (1,476) | 2,312,224 / 2,643,112 (+14%) | 2.98 G / 3.47 G |
+
+  The proposal's "less than a quarter" for code size was exceeded on scan
+  and expressions (bytecode 3.9 and 5.6 times, SW-7250), but the native
+  executables, which include the runtime, grow by 14 to 38%.
+- **Measured** (`instructions.py` on each program's native build, one run:
+  deterministic, spread 0.00%; main's release binary at this lane's start
+  against the lane's; same answers as `expected.txt`):
+
+  | program | before | after |
+  |---|---:|---:|
+  | scan (x200) | 53.09 G | 53.18 G (+0.17%) |
+  | bridge (x150) | 25.58 G | 25.64 G (+0.23%) |
+  | disk (x45) | 33.30 G | 33.30 G (0.00%) |
+  | expressions (x180) | 56.87 G | 56.90 G (+0.05%) |
+
+  The +0.1% on three is the new marker constant and shifted global
+  numbers, not a decision of the pass; unexplained beyond that.
+- **Tests.** `handler_direct::twins_past_the_allowance_are_residual_folds_and_agree`
+  (an allowance of nothing, of 40 nodes and unlimited all print the same on
+  the machine and natively, with the refusals counted), the 22 other
+  `handler_direct::` tests, `profile::tests` (the twin names, the profile
+  line).

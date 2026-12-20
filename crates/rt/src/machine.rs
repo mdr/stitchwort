@@ -364,6 +364,10 @@ fn count_instructions(n: u64) {
 }
 
 impl crate::run::Executor for Machine<'_> {
+    fn effect_work(&self) -> Option<EffectCounts> {
+        Some(self.effect_counts())
+    }
+
     fn entry(&mut self) -> Result<Value> {
         Machine::entry(self)
     }

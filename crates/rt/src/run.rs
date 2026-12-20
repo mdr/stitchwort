@@ -41,6 +41,7 @@ use std::rc::Rc;
 
 use stitchwort_core::ResourceError;
 
+use crate::effect::EffectCounts;
 use crate::files;
 use crate::host::{NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, write_text};
 use crate::ir::{Ability, MainRow, Program, Shapes};
@@ -211,9 +212,18 @@ pub trait Executor {
     /// After the run stopped with [`ResourceError::Unreachable`]: the full
     /// name of the global whose body it stopped in, if known.
     fn unreachable_at(&self) -> Option<Rc<str>>;
+    /// The effect runtime's work so far, if the executor counts it: the
+    /// machine does, native code doesn't.
+    fn effect_work(&self) -> Option<EffectCounts> {
+        None
+    }
 }
 
 impl<E: Executor + ?Sized> Executor for &mut E {
+    fn effect_work(&self) -> Option<EffectCounts> {
+        (**self).effect_work()
+    }
+
     fn entry(&mut self) -> Result<Value, ResourceError> {
         (**self).entry()
     }
@@ -281,7 +291,13 @@ pub fn run_main_profiling_on(
         input,
         output,
         terminal,
-        |machine| profile.set_copies(array_copy_summary(machine)),
+        |machine| {
+            profile.set_copies(array_copy_summary(machine));
+            profile.set_removal(crate::profile::RemovalSummary {
+                stats: crate::direct::handlers::stats(program),
+                effect_work: machine.effect_work(),
+            });
+        },
     )
     .0;
     let flushed = output.flush();

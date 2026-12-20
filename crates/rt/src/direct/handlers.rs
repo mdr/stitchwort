@@ -70,7 +70,14 @@
 //! `STITCHWORT_DIRECT_HANDLERS=0` turns off handler removal alone
 //! ([`handlers_enabled`]); `STITCHWORT_DIRECT_ENTRY=0` turns off entries.
 //! `STITCHWORT_DIRECT_SIZES` set writes each twin's size to standard error
-//! ([`report_sizes`]).
+//! ([`report_sizes`]). `STITCHWORT_DIRECT_RESIDUALS` set writes, for each
+//! twin with a residual fold, what the folds run (`T::describe`), to find
+//! what the pass doesn't reach.
+//!
+//! **The allowance** (§4). Twins may add at most the program's own size, or
+//! [`TWIN_ALLOWANCE`] nodes, whichever is more, counted as the size of the
+//! originals asked for; past it a call is a residual fold and
+//! `run --machine --profile` says how many were refused ([`stats`]).
 //!
 //! **Direct entries** (§2.6), on unless `STITCHWORT_DIRECT_ENTRY=0`
 //! ([`entries_enabled`]): a function value applied under the handler is
@@ -125,6 +132,75 @@ pub const MARK: &str = "[handled]";
 /// At most this many twins in one program; past it, a call is a residual
 /// fold.
 const MAX_TWINS: usize = 4096;
+
+/// What twins may add to a program, in IR nodes ([`size`]): its own size
+/// or this, whichever is more (§4, the same rule as December's
+/// `COPY_BUDGET`, as a separate allowance). Once the twins asked for have
+/// spent it, the next call is a residual fold: correct, slower, and
+/// `--profile` says so ([`Stats`]).
+const TWIN_ALLOWANCE: usize = 32_768;
+
+thread_local! {
+    static ALLOWANCE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// `f`, with the twins' allowance set to `nodes` on this thread, whatever
+/// the program's size: for tests that run it out.
+pub fn with_allowance<R>(nodes: usize, f: impl FnOnce() -> R) -> R {
+    let old = ALLOWANCE.replace(Some(nodes));
+    let out = f();
+    ALLOWANCE.set(old);
+    out
+}
+
+/// The name of the marker constant that records the allowance and how
+/// many twins it refused, for [`stats`].
+const BUDGET_NAME: &str = "%directBudget";
+
+/// What handler removal made in a program, for `--profile`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    /// Twins that something reaches, and their size in IR nodes.
+    pub twins: usize,
+    pub size: usize,
+    /// The allowance: what the twins may add. `0` if the pass made none.
+    pub allowance: usize,
+    /// Twins not made because the allowance or [`MAX_TWINS`] was spent.
+    pub refused: usize,
+    /// Residual folds left in twins, counting direct entries' fallbacks.
+    pub folds: usize,
+}
+
+/// What handler removal made in `program`, read from its twins and the
+/// marker the pass leaves.
+pub fn stats(program: &Program) -> Stats {
+    let mut out = Stats::default();
+    for g in &program.globals {
+        if let Some(rest) = g.name.strip_prefix(BUDGET_NAME)
+            && let Some((allowance, refused)) = rest.trim_matches(['[', ']']).split_once('/')
+        {
+            out.allowance = allowance.parse().unwrap_or(0);
+            out.refused = refused.parse().unwrap_or(0);
+            continue;
+        }
+        if !g.name.ends_with(MARK) || g.name.contains("%directEntries") {
+            continue;
+        }
+        if let GlobalKind::Function { body, .. } = &g.kind
+            && !matches!(body.expr, Expr::Unreachable)
+        {
+            out.twins += 1;
+            super::walk_expr(&body.expr, |e| {
+                out.size += 1;
+                out.folds += usize::from(matches!(
+                    e,
+                    Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), _)
+                ));
+            });
+        }
+    }
+    out
+}
 
 /// `Direct.Step`'s constructors.
 const DONE: u32 = 0;
@@ -250,6 +326,11 @@ struct Twins {
     ids: HashMap<(Of, usize), GlobalId>,
     todo: Vec<(Of, usize, GlobalId)>,
     next: u32,
+    /// The size of the originals the twins asked for so far are of, and
+    /// the most it may reach ([`TWIN_ALLOWANCE`]); the twins refused.
+    spent: usize,
+    allowance: usize,
+    refused: usize,
     /// The tables of direct entries asked for: each one's constant, and
     /// the lambdas it may list with their twins.
     pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
@@ -371,6 +452,37 @@ enum Place {
     Entry,
 }
 
+/// What twins may add to `program`: [`TWIN_ALLOWANCE`] or its own size
+/// (every body and the entry), whichever is more.
+fn allowance(program: &Program) -> usize {
+    let own: usize = (program.globals.iter())
+        .filter_map(|g| match &g.kind {
+            GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => {
+                Some(size(&body.expr))
+            }
+            GlobalKind::Native(_) => None,
+        })
+        .chain(program.lambdas.iter().map(|l| size(&l.body.expr)))
+        .sum::<usize>()
+        + size(&program.entry.expr);
+    ALLOWANCE.get().unwrap_or_else(|| own.max(TWIN_ALLOWANCE))
+}
+
+/// The constant [`stats`] reads the allowance and the twins refused from.
+fn budget_marker(program: &Program, allowance: usize, refused: usize) -> Global {
+    Global {
+        name: format!("{BUDGET_NAME}[{allowance}/{refused}]").into(),
+        def: program.globals[0].def,
+        kind: GlobalKind::Constant {
+            body: Body {
+                frame: 0,
+                expr: Expr::Lit(Lit::Nat(0u32.into())),
+            },
+        },
+        reuse: Reuse::None,
+    }
+}
+
 /// Translates the handle sites of every convention in `program`.
 pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<TypeId>) {
     let (Some(comp), Some(plus)) = (comp, plus) else {
@@ -406,6 +518,9 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
         ids: HashMap::default(),
         todo: Vec::new(),
         next: n as u32,
+        spent: 0,
+        allowance: allowance(program),
+        refused: 0,
         pending: Vec::new(),
         tables: HashMap::default(),
     };
@@ -512,6 +627,9 @@ pub(super) fn apply(program: &mut Program, comp: Option<TypeId>, plus: Option<Ty
             .map(|t| t.expect("every twin asked for is made")),
     );
     empty_unused_twins(program, n);
+    program
+        .globals
+        .push(budget_marker(program, twins.allowance, twins.refused));
     if std::env::var_os("STITCHWORT_DIRECT_SIZES").is_some() {
         report_sizes(program, n);
     }
@@ -1224,6 +1342,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         next: body.frame,
         known: HashMap::default(),
         hard: Default::default(),
+        why: Default::default(),
         consts: HashMap::default(),
         size: 0,
     };
@@ -1244,6 +1363,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         }
         children_mut(e, &mut stack);
     }
+    t.report("a handle site's body");
     Some(Body {
         frame: t.next,
         expr,
@@ -1316,6 +1436,7 @@ fn make_twin(
         next: body.frame + 1,
         known: HashMap::default(),
         hard: Default::default(),
+        why: Default::default(),
         consts: (consts.iter())
             .map(|(x, ty, tag)| (*x, (*ty, *tag)))
             .collect(),
@@ -1330,6 +1451,7 @@ fn make_twin(
             t.residual(&call, p)
         }
     };
+    t.report(&format!("{}{known}", original.name));
     let global = Global {
         name: format!("{}{known}{MARK}", original.name).into(),
         def: original.def,
@@ -1403,6 +1525,7 @@ fn make_lambda_twin(
         next: state + 1 + lambda.body.frame,
         known: HashMap::default(),
         hard: Default::default(),
+        why: Default::default(),
         consts: (consts.iter())
             .map(|(x, ty, tag)| (*x, (*ty, *tag)))
             .collect(),
@@ -1426,6 +1549,7 @@ fn make_lambda_twin(
             cx.program.globals[0].def,
             cx.program.globals[0].name.clone(),
         ));
+    t.report(&format!("{name}.λ{}", l.0));
     let global = Global {
         // `[closure]` keeps it apart from the twin of the optimiser's lifted
         // copy of the same lambda, `{owner}.λ{l}[handled]`.
@@ -1448,6 +1572,18 @@ fn make_lambda_twin(
     (global, t.hard.get() > 0)
 }
 
+/// Whether `STITCHWORT_DIRECT_RESIDUALS` is set: each twin's residual folds
+/// are written to standard error, for finding what the pass doesn't reach.
+fn residuals_reported() -> bool {
+    std::env::var_os("STITCHWORT_DIRECT_RESIDUALS").is_some()
+}
+
+/// The first word of an expression's debug form.
+fn variant(e: &Expr) -> String {
+    let d = format!("{e:?}");
+    d.chars().take_while(|c| c.is_alphanumeric()).collect()
+}
+
 /// The translation of one body: its frame grows by the lambdas and clauses
 /// it inlines.
 struct T<'a, 'b> {
@@ -1461,6 +1597,8 @@ struct T<'a, 'b> {
     /// How many residual folds the body has, not counting direct entries'
     /// fallbacks: a twin with any is partial, and is no closure's entry.
     hard: std::cell::Cell<u32>,
+    /// What each residual fold runs, for `STITCHWORT_DIRECT_RESIDUALS`.
+    why: std::cell::RefCell<Vec<String>>,
     /// Slots known to hold a constructor without fields: its type and tag.
     /// A `match` on one is taken at compile time.
     consts: HashMap<Slot, (TypeId, u32)>,
@@ -1568,9 +1706,35 @@ impl T<'_, '_> {
         Expr::Ctor(self.cx.step, DONE, vec![v, s])
     }
 
+    /// What a residual fold runs, in a few words: the function it calls, or
+    /// the kind of expression.
+    fn describe(&self, c: &Expr) -> String {
+        match c {
+            Expr::Call(g, _) => format!("call {}", self.cx.program.globals[g.0 as usize].name),
+            Expr::Apply(f, a) => match &**f {
+                Expr::Closure(l, _) => format!("apply closure λ{} ({} args)", l.0, a.len()),
+                Expr::Global(g) => format!("apply {}", self.cx.program.globals[g.0 as usize].name),
+                other => format!("apply {}", variant(other)),
+            },
+            other => variant(other),
+        }
+    }
+
+    /// Writes this body's residual folds to standard error
+    /// (`STITCHWORT_DIRECT_RESIDUALS`).
+    fn report(&self, name: &str) {
+        let why = self.why.borrow();
+        if !why.is_empty() {
+            eprintln!("residual in {name}: {}", why.join("; "));
+        }
+    }
+
     /// The residual fold: `c` run by today's runtime from state `s`.
     fn residual(&self, c: &Expr, s: Slot) -> Expr {
         self.hard.set(self.hard.get() + 1);
+        if residuals_reported() {
+            self.why.borrow_mut().push(self.describe(c));
+        }
         self.fold(c, s)
     }
 
@@ -2187,9 +2351,18 @@ impl T<'_, '_> {
         if let Some(id) = self.twins.ids.get(&(of.clone(), self.conv)) {
             return Some(*id);
         }
-        if self.twins.ids.len() >= MAX_TWINS {
+        let cost = match &of {
+            Of::Fun(g, _) => match &self.cx.program.globals[g.0 as usize].kind {
+                GlobalKind::Function { body, .. } => size(&body.expr),
+                _ => 0,
+            },
+            Of::Lambda(l, _) => size(&self.cx.program.lambdas[l.0 as usize].body.expr),
+        };
+        if self.twins.ids.len() >= MAX_TWINS || self.twins.spent >= self.twins.allowance {
+            self.twins.refused += 1;
             return None;
         }
+        self.twins.spent += cost;
         let id = self.global_id();
         self.twins.ids.insert((of.clone(), self.conv), id);
         self.twins.todo.push((of, self.conv, id));
