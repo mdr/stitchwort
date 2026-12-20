@@ -67128,7 +67128,7 @@
     {
       "id": 7354,
       "title": "[Sonnet] task profile:check -- COMMAND (sample started first, c++filt -n) and task profile:tree -- REPORT (inclusive/self per subtree, truncated stacks) (SW-7347 T3; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67136,10 +67136,13 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 17:28, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 17:28, Sonnet, est. 35 min.\n\nMerged 20 Dec; tree tests 5/5 on main, both tasks listed. Model result: Sonnet, worked, 3 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "ab8a93d8cc",
+        "29a8f4aad2"
+      ]
     },
     {
       "id": 7355,
