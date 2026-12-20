@@ -67385,7 +67385,7 @@
     {
       "id": 7371,
       "title": "[Opus] Handler removal stage 5, twin first (docs/proposals/handler-removal.md §7): hand-write the mechanical twins of expressions and scan with their combinators specialised as December's specialiser would on twins (copies for known closures such as many's step, literal alternative lists unrolled, results built and matched at once); measure native instructions against stage 1's (expressions 56.9 G, scan 53.2 G) and the hand-written versions; build only if the twin shows a clear gain, with prediction and stop taken from it. SW-7369 found stage 2 moot (no hot fallbacks left)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67393,7 +67393,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).",
+      "body": "Started 20 Dec 11:28, Opus, est. 50 min (twin + measurement, no compiler change).\n\nDone 20 Dec: specialised twins (bench/compare/*-specialised) measured. expressions 56.84 G compiled / 43.18 mechanical / 37.95 specialised / 13.58 plain; scan 53.19 / 42.60 / 36.33 / 19.48 (x180, x200). Compiled/specialised 1.50 and 1.46: build recommended, in two steps (optimiser over twins, then literal lists unrolled). Prediction expressions <= 41.7 G (stop > 49.3 G), scan <= 39.7 G (stop > 46.4 G). docs/reviews/SW-7371-stage5-twin.md.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
