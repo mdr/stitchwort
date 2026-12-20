@@ -171,7 +171,7 @@ theorem Parse.declinesBetween ∀ (opening closing: Text) (p: () → {Parse Char
 theorem Parse.declinesNat ∀ (input: List Char)
     (stops: input.takeWhile Parse.isDigit = []):
     Parse.Declines Parse.nat input :=
-  state starts honest => rewrite starts, List.spanAppend Parse.isDigit [] input byComputing stops
+  state starts honest => rewrite starts, Parse.digitRunAppend 0 0 [] input byComputing stops
 
 --| `char` declines at the end of the input.
 theorem Parse.declinesCharEnd ∀ (expected: Char): Parse.Declines (() => Parse.char expected) [] :=

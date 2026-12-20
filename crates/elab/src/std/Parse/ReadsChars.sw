@@ -46,10 +46,56 @@ theorem Parse.readsTakeWhile1 [inv: Parse.Invariant Char] [what: Text] [passes: 
 --| The value of decimal digits.
 def Parse.digitsValue (digits: List Char): Nat := digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
 
+--| [`Parse.readsNat`] from a state whose input is `digits`, all digits,
+--| then `rest`, which doesn't start with one. With no digits `nat` fails
+--| ([`Parse.runFromNatAbsent`]), so it can't have given `value`; otherwise
+--| it reads them all ([`Parse.runFromNatThere`]), which fixes `value` and
+--| `after`, and `after` is honest by the lengths of `digits` and `rest`.
+theorem Parse.readsNatSplit ∀ (total: Nat) (state: Parse.State Char) (value: Nat)
+    (after: Parse.Mark Char) (digits rest: List Char)
+    (starts: state.at.rest = digits ++ rest)
+    (all: digits.all Parse.isDigit = True)
+    (stops: rest.takeWhile Parse.isDigit = [])
+    (honest: Parse.Honest total state.at)
+    (h: Parse.runFrom state (() => (Parse.nat(), Parse.mark())) = Ok (value, after)):
+    ∃ (read: List Char) => state.at.rest = read ++ after.rest
+      ∧ Parse.Honest total after
+      ∧ (read ≠ [] ∧ read.all Parse.isDigit = True ∧ value = Parse.digitsValue read) :=
+  match digits with
+    | [] =>
+      let absent: List.takeWhile state.at.rest Parse.isDigit = [] := rewrite starts then stops
+      (Result.errNotOk (rewrite Parse.runFromNatAbsent state _ absent at h)).impossible
+    | [first, ..others] =>
+      let some := List.consNotNil first others
+      let ran := rewrite Parse.runFromNatThere state [first, ..others] rest _ starts some all stops at h
+      let same := Result.okInjective ran
+      let valueSame: Parse.digitsValue [first, ..others] = value := Pair.mkInjectiveFst same
+      let atSame: (state.advance rest [first, ..others].length).at = after := Pair.mkInjectiveSnd same
+      let lengths: state.at.rest.length = [first, ..others].length + rest.length :=
+        rewrite starts then List.lengthAppend [first, ..others] rest
+      Witness
+        [first, ..others]
+        (rewrite <- atSame then
+          Both starts
+            (Both
+              (Both (arithmetic [honest.left]) (arithmetic [honest.left, honest.right]))
+              (Both some (Both all valueSame.flipped))))
+
 --| `nat` reads one or more digits, and gives their value.
 theorem Parse.readsNat [inv: Parse.Invariant Char]:
     Parse.ReadsIn inv Parse.nat (read n => read ≠ [] ∧ read.all Parse.isDigit = True ∧ n = Parse.digitsValue read) :=
-  Parse.readsSpanNonEmpty Parse.isDigit "a number" Parse.digitsValue
+  Parse.readsInOfRuns (total state value after fine honest h =>
+    Parse.readsNatSplit total state value after
+      (state.at.rest.takeWhile Parse.isDigit)
+      (state.at.rest.dropWhile Parse.isDigit)
+      (List.takeWhileDropWhile Parse.isDigit state.at.rest).flipped
+      (List.allTakeWhile Parse.isDigit state.at.rest)
+      (List.takeWhileAppendStops Parse.isDigit
+        (state.at.rest.takeWhile Parse.isDigit)
+        (state.at.rest.dropWhile Parse.isDigit)
+        (rewrite List.takeWhileDropWhile Parse.isDigit state.at.rest))
+      honest
+      h)
 
 --| What `Text.toNat` reads: a text of one or more ASCII digits is
 --| `Some (Parse.digitsValue chars)`, and any other text is `None`. The
