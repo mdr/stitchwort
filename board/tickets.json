@@ -67289,7 +67289,7 @@
     {
       "id": 7365,
       "title": "[Sonnet] After the let-match fix, the capped read-backs (as_written::first search, Elaborator::around via unify::cheaply, keyed per draft: ~n²/2 attempts) still burn their caps on every match past ~20: count shared size first and return over-budget at once (same outcomes); profile first (SW-7351 step 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67297,10 +67297,12 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:35, Sonnet, est. 35 min; on main with SW-7364 merged.",
+      "body": "Started 20 Dec 11:35, Sonnet, est. 35 min; on main with SW-7364 merged.\n\n20 Dec 12:35: profile confirmed both sites; fix is a look-ahead in quote_as_until (core). 100-line chain 31 s to 11 s; next cost unify::fold::fold_back (refold) in Elaborator::around. Commit e012d645ac.\n",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "e012d645ac"
+      ]
     },
     {
       "id": 7366,
