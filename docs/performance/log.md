@@ -8747,7 +8747,12 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   most `FOLD_SIZE` (64) nodes, counting the constants it reads
   (`Simp::data_size`), the call is that value, or a load of the
   constant; otherwise the constant is emptied and left unused (pruned),
-  and the call is what it was. So nothing is computed at run time that
+  and the call gets a copy for the functions and dictionaries among its
+  arguments without the data (`Simp::plain_data`), as it would have
+  before the data was known: in `examples/accept/nat-shaped.sw`, `map
+  label` of a list `filterMap` now folds is still copied for `label`
+  (without that fallback the copy was lost and the machine took 260
+  steps, not 258; with it, 252). So nothing is computed at run time that
   wasn't: a constant computed when first used would keep its value for
   the run and could compute it where the call didn't. At most 32 tries
   per function (`FOLDS_PER_FUNCTION`); the copies' existing bounds
@@ -8762,14 +8767,24 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   scan 21.70 G → 19.28 G (**−11.1%**), expressions 35.18 → 34.22
   (**−2.7%**), bridge 21.51 → 21.44 (−0.3%; the base's spread was
   1.9%), disk 31.41 → 31.32 (−0.3%), octopus 9.16 → 9.14 (−0.2%);
-  geomean −3.0%. Every run's output matched `expected.txt`. More than
-  predicted on scan: besides the map, the lambda no longer builds the
-  three cells of the pairs' list on every try.
-- **Code size** (`stitchwort build --native` of each day, **measured**):
-  executables scan +112 bytes, expressions +160, the others +16 (the
-  version string); native instructions (`STITCHWORT_NATIVE_SIZES`,
-  summed) scan 6,073 → 6,061, expressions 7,221 → 7,211.
+  geomean −3.0%. The final commit b741828560 (with the fallback below),
+  against the same base: scan 19.28 G (**−11.1%**), expressions 34.20
+  (**−2.8%**), bridge 21.42 (−0.4%), disk 31.23 (−0.6%), octopus 9.13
+  (−0.3%); geomean −3.1%. Every run's output matched `expected.txt`.
+  More than predicted on scan: besides the map, the lambda no longer
+  builds the three cells of the pairs' list on every try. Building
+  scan natively takes the same time (1.2 s / 1.1 s, two runs each).
+- **Code size** (`stitchwort build --native` of each day, final commit,
+  **measured**): executables scan 0 bytes, expressions +32, bridge,
+  disk and octopus −112 (the version string and padding); native
+  instructions (`STITCHWORT_NATIVE_SIZES`, summed) scan 6,073 → 6,061,
+  expressions 7,221 → 7,211, the others unchanged.
 - **Tests.** `lower::a_call_on_a_literal_list_is_a_constant` (`map .fst`
   of a literal list of pairs in a loop: no call of `map`, no pair
   built; on main both are there) and `lower::a_large_value_is_not_folded`
-  (a list of 14 folded, one of 56 left a call).
+  (a list of 14 folded, one of 56 left a call); both fail with the fold
+  turned off. Three IR snapshots changed the same way, a call on a
+  literal list now a constant (`a_lambda_capturing_variables`,
+  `a_pure_use_of_map_has_no_row_dispatch`, `recursion_on_lists`), and
+  `nat_shaped_types_agree_on_every_runner`'s least step limit went from
+  258 to 252.
