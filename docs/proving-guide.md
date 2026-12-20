@@ -1269,6 +1269,80 @@ earlier: put the equation hypothesis first in the helper's type (and
 known where it is written, give it a name with its type on a `let` first,
 as `grows` does in `solveAtMost`.
 
+### Proving two effectful computations equal
+
+**When you need it.** You wrote a faster parser (`Parse.pickBy`, which
+searches the values' words without building `(word, value)` pairs on every
+call) and want it to be the old one (`Parse.pick`) so that every lemma proved
+about the old one carries over. State `pickBy … = pick …` once
+(`Parse.pickByIsPick`, `Parse/ReadsChars.sw`), then `rewrite` with it in
+`readsPickBy`, `runsPickBy` and the rest (`Parse/RunsChars.sw`). An equation
+between computations is a statement about `Effect.Comp` values, so it is
+proved by comparing them operation by operation.
+
+**The recipe.**
+
+1. **Unfold to see the shape.** Both sides are a call to an operation
+   (`Parse.literal`) with a continuation. `byComputing` on the whole
+   statement will not do it when the sides search a list: the two searches
+   differ by a `List.map`.
+2. **Peel the call.** `Eq.cong (Effect.Comp.Call _)` makes the goal that the
+   two continuations are equal, and `Quot.funext _ _ _ _` turns that into a
+   goal for each answer the operation can give (`match | True => … | False
+   => …`). A branch where both sides compute to the same thing is
+   `byComputing`.
+3. **Prove the loop as its own lemma.** The search recurses over the list, so
+   state the part after the first operation as a theorem about a general
+   `next` (`Parse.thenPairsIsWords`, by induction on the list: the same
+   `Eq.cong`/`Quot.funext` step, then the lemma itself on the tail).
+4. **Name each continuation.** What follows the search (`found => match found
+   with …`) must be a `def` of its own, one per side (`Parse.pickFound`,
+   `Parse.pickByFound`), so the proof can write it. A `…Paired` wrapper
+   (`Parse.pickFoundPaired`) is the one side expressed in the other's terms.
+5. **Finish with the bind.** `Eq.cong [x := …] [y := …] (Effect.bind _)` then
+   `Quot.funext _ _ x y (match | None => … | Some found => byComputing)`
+   compares the two continuations case by case.
+
+The worked proof, as in std (`Parse.pickByIsPick`):
+
+```
+theorem Parse.pickByIsPick ∀ (values: NonEmptyList a) (word: a → Text):
+    Parse.pickBy values word = Parse.pick (values.map (value => (word value, value))) :=
+  Eq.cong
+    (Effect.Comp.Call _)
+    (Quot.funext _ _ _ _ (match
+      | True => byComputing
+      | False =>
+        (Eq.trans
+          (Parse.thenPairsIsWords values.tail word (Parse.pickFound values word))
+          (Eq.cong
+            [x := Parse.pickFoundPaired values word]
+            [y := Parse.pickByFound values word]
+            (Effect.bind _)
+            (Quot.funext _ _ (Parse.pickFoundPaired values word) (Parse.pickByFound values word) (match
+              | None => rewrite List.mapMap values.tail Pair.fst (value => (word value, value))
+              | Some found => byComputing)))).flipped))
+```
+
+**Pitfalls.**
+
+- **A continuation that is a lambda that matches can't be named.**
+  `[x := …]`/`[y := …]` and `Quot.funext`'s function arguments need a term;
+  written inline as `found => match found with …`, the match is hidden and
+  the unifier gets stuck (the error points at the `Quot.funext`, saying it
+  can't solve for the function). Make it a `def` (step 4) and the call site
+  reads `Parse.pickByFound values word`.
+- **`rewrite` and `byComputing` fail silently on hidden match functions.**
+  A `rewrite` whose pattern sits under a lambda that matches finds nothing
+  to rewrite, and `byComputing` leaves a goal it cannot close, with no
+  message about the match. If a step does nothing, suspect a match inside
+  a lambda; name it as a `def`, then do the step on the `def`'s application.
+- **Nothing effectful in a theorem body.** Writing `Parse.literal …` or
+  `Parse.mark()` in a statement or proof is an ability error: a theorem has
+  no `{Parse Char}` row. Talk about the computation through a `def` that
+  runs it (`Parse.thenPairs`, `Parse.pickFound`) and prove things about
+  those.
+
 ## 4. Common errors and what they usually mean
 
 Each was run on the example named; the output is quoted, shortened.
