@@ -1108,6 +1108,16 @@ fn closures(program: &Program) -> Vec<(LambdaId, DefId, Rc<str>)> {
         return Vec::new();
     };
     let mut found: HashMap<LambdaId, (DefId, Rc<str>)> = HashMap::default();
+    // A lambda written in a definition is named after it, wherever the
+    // optimiser's copies put its closures.
+    for (l, lambda) in program.lambdas.iter().enumerate() {
+        if let Some(origin) = &lambda.origin {
+            found.insert(
+                LambdaId(u32::try_from(l).expect("lambdas fit")),
+                origin.clone(),
+            );
+        }
+    }
     for global in &program.globals {
         if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } = &global.kind {
             super::walk_expr(&body.expr, |e| {
@@ -1322,6 +1332,7 @@ fn convention(
             expr: Expr::Ctor(step, DONE, vec![Expr::Local(0), Expr::Local(1)]),
         },
         dispatch: false,
+        origin: None,
     });
     let residual_dispatch = LambdaId(program.lambdas.len() as u32);
     program.lambdas.push(crate::ir::Lambda {
@@ -1332,6 +1343,7 @@ fn convention(
             expr: residual_body,
         },
         dispatch: true,
+        origin: None,
     });
     Convention {
         ret,

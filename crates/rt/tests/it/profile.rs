@@ -111,14 +111,14 @@ def main(): {IO} () := IO.print (viaTail 0 9 + 1).toText
 }
 
 #[test]
-fn a_lambda_is_charged_to_the_definition_that_makes_it() {
+fn a_lambda_is_charged_to_the_definition_it_was_written_in() {
     let (output, rows) = profiled(
         r#"import Std (IO, List, Nat, Text)
 
 -- The closure is built after a `let`, so the optimiser can't merge it into
 -- `applyAll` as a parameter, and `applyAll` calls it as an unknown function.
--- `main` inlines `shifted`, so the copy of `map` that `main` calls is what
--- makes the closure.
+-- `main` inlines `shifted`, so a copy of `map` makes the closure, but the
+-- lambda is still `shifted`'s.
 def shifted (by: Nat): Nat -> Nat :=
   let step := by + 1
   x => x + step
@@ -134,7 +134,7 @@ def main(): {IO} () :=
 "#,
     );
     assert_eq!(output, "10\n");
-    let (calls, own, total) = row(&rows, "Std.List.map.λ");
+    let (calls, own, total) = row(&rows, "Main.shifted.λ");
     assert_eq!(calls, 4, "{rows:#?}");
     assert_eq!((own, total), (4, 4));
 }

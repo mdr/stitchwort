@@ -2763,10 +2763,16 @@ impl Simp<'_> {
         let mut next = params + captures;
         let expr = Renamer::new(&mut next, Some(&substitute)).expr(&lambda.body.expr);
         let id = GlobalId(u32::try_from(self.cx.globals.len()).expect("fits"));
-        let owner = &self.cx.globals[owner];
+        let (def, name) = match &self.cx.lambdas[l.0 as usize].origin {
+            Some((def, name)) => (*def, name.clone()),
+            None => {
+                let owner = &self.cx.globals[owner];
+                (owner.def, owner.name.clone())
+            }
+        };
         self.cx.globals.push(Global {
-            name: format!("{}.λ{}", owner.name, l.0).into(),
-            def: owner.def,
+            name: format!("{name}.λ{}", l.0).into(),
+            def,
             kind: GlobalKind::Function {
                 params: params + captures,
                 body: Body { frame: next, expr },
@@ -3125,6 +3131,7 @@ impl Simp<'_> {
                     captures: first + more,
                     body,
                     dispatch: false,
+                    origin: lambda.origin.clone(),
                 };
                 self.cx.budget -= n;
                 let id = LambdaId(u32::try_from(self.cx.lambdas.len()).expect("fits"));
@@ -3202,6 +3209,7 @@ impl Simp<'_> {
                     captures: u32::try_from(kept.len()).expect("fits"),
                     body: Body { frame: next, expr },
                     dispatch: lambda.dispatch,
+                    origin: lambda.origin.clone(),
                 };
                 let id = LambdaId(u32::try_from(self.cx.lambdas.len()).expect("fits"));
                 self.cx.lambdas.push(new);
@@ -3369,9 +3377,14 @@ impl Redirect<'_> {
         if let Some(made) = self.made.get(&key) {
             return (*made).map(|id| (id, dropped.to_vec()));
         }
-        let (params, dispatch, body) = {
+        let (params, dispatch, origin, body) = {
             let lambda = &self.lambdas[l.0 as usize];
-            (lambda.params, lambda.dispatch, lambda.body.expr.clone())
+            (
+                lambda.params,
+                lambda.dispatch,
+                lambda.origin.clone(),
+                lambda.body.expr.clone(),
+            )
         };
         let n32 = u32::try_from(n).expect("fits");
         let kept = n32 - u32::try_from(dropped.len()).expect("fits");
@@ -3413,6 +3426,7 @@ impl Redirect<'_> {
             captures: kept + self.open,
             body: Body { frame: next, expr },
             dispatch,
+            origin,
         });
         self.made.insert(key, Some(id));
         Some((id, dropped.to_vec()))

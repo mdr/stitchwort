@@ -338,6 +338,12 @@ pub struct Lambda {
     /// ([`crate::dispatch`]): named `…/dispatch` in profiles and printed
     /// IR.
     pub dispatch: bool,
+    /// The definition (and its name) the lambda was written in, kept through
+    /// every copy the optimiser makes, so profiles and twins name it after
+    /// that definition and not the one a copy ended up in. `None` for
+    /// lambdas made by hand and code outside a definition: they are named
+    /// after the code that makes them.
+    pub origin: Option<(DefId, Rc<str>)>,
 }
 
 /// A data type, for constructor names and field names.
