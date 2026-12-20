@@ -68180,17 +68180,19 @@
     {
       "id": 7412,
       "title": "[DeepSeek] std: pickBy forms of Parse.runsPickOf and Parse.declinesPick (explicit-pair lemmas), stated over values and word, each one rewrite of Parse.pickByIsPick, so callers (AoC 2020 day 18 Complete.sw) needn't rewrite first (AoC session, 20 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "proof-automation",
-      "body": "Started 20 Dec 19:25, DeepSeek, est. 20 min.",
+      "body": "Started 20 Dec 19:25, DeepSeek, est. 20 min.\n\nMerged 20 Dec; check: hashes/pins 26/26, RunsChars checks, day 18 checks. Statements checked by orchestrator. Model result: DeepSeek, worked, ~12 min (est. 20).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "5497b44739"
+      ]
     }
   ]
 }
