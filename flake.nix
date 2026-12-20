@@ -16,6 +16,7 @@
 
   outputs =
     {
+      self,
       nixpkgs,
       rust-overlay,
       crane,
@@ -239,6 +240,9 @@
             // {
               inherit cargoArtifacts;
               cargoExtraArgs = "--locked -p stitchwort-cli -p stitchwort-standalone";
+              # `stitchwort --version` names the commit (crates/cli/build.rs
+              # reads no git: the source has no .git here).
+              STITCHWORT_GIT_COMMIT = self.shortRev or self.dirtyShortRev or "unknown";
               doCheck = false;
               postInstall = installRuntime;
               meta.mainProgram = "stitchwort";
