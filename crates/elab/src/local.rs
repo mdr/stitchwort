@@ -606,7 +606,8 @@ impl Elaborator {
     /// After an attempt at `owner`'s body failed: admits the local
     /// definitions it elaborated that don't refer to the owner (or to
     /// anything else not final), with the `match`es inside them, and the
-    /// body's own `match`es that don't either, so the next attempt can use
+    /// body's own `match`es that don't either and its computations through
+    /// sealed definitions, so the next attempt can use
     /// them as final definitions. What was admitted, and what wasn't.
     pub(crate) fn preadmit(&mut self, owner: &str) -> Result<Preadmission> {
         // Auto arguments found so far fill in what they can; one that can't
@@ -668,14 +669,22 @@ impl Elaborator {
         // The body's own `match`es: not in a local definition, its type
         // included (elaborated before the definition's name is its owner).
         let mut top = Vec::new();
+        // The body's own computations through sealed definitions
+        // (`lift::draft_unfolding`): closed, so finished whatever the rest
+        // of the body is, and admitted with the others so that a `let`
+        // holding one keeps nothing after it out.
+        let mut sealed = Vec::new();
         for (i, d) in drafts.iter().enumerate() {
             let inside = drafts
                 .iter()
                 .any(|o| o.local.as_ref().is_some_and(|l| within(l.whole, d.span)));
             top.push(d.in_body && !inside && !d.decision);
+            sealed.push(d.unfolding.is_some() && !inside);
             let again = self.decl.preadmitted.borrow().holds(d);
             let n = d.env.len();
-            let mut ok = d.local.is_some() || inside || ((d.in_body || d.proof) && !again);
+            let mut ok = d.local.is_some()
+                || inside
+                || ((d.in_body || d.proof || d.unfolding.is_some()) && !again);
             // A local definition, and a `match` in one, unfinished but for
             // its rows: used by name, never drafted afresh, it isn't
             // admitted with rows set early.
@@ -795,6 +804,12 @@ impl Elaborator {
         for (c, n) in candidate.iter_mut().zip(&needed) {
             *c &= *n;
         }
+        // A computation through sealed definitions is admitted early only
+        // beside something else: alone it gives the next attempt nothing
+        // the failed one lacked.
+        if (0..drafts.len()).all(|i| !candidate[i] || sealed[i]) {
+            candidate.fill(false);
+        }
         let waiting: Vec<String> = drafts
             .iter()
             .zip(&pending)
@@ -812,35 +827,52 @@ impl Elaborator {
             }
             // One admitted already, met since in another context and so
             // drafted afresh, is ranked once, by the number it was given.
-            if candidate[i] || !top[i] || others.iter().any(|(_, span, ..)| *span == d.span) {
+            if candidate[i]
+                || !(top[i] || sealed[i])
+                || others.iter().any(|(_, span, ..)| *span == d.span)
+            {
                 continue;
             }
             others.push((owner.to_string(), d.span, None, false));
+            // Numbered among the `match`es, but no `match` to explain.
+            if sealed[i] {
+                continue;
+            }
             if pending[i] || refers[i].iter().any(|&j| pending[j]) {
                 left.call_owner = true;
             } else {
                 left.unfinished = true;
             }
         }
-        let (chosen, top): (Vec<Draft>, Vec<bool>) = drafts
+        // Each chosen draft, with whether it is a `match` or a sealed
+        // computation of the body itself.
+        let (chosen, own): (Vec<Draft>, Vec<bool>) = drafts
             .into_iter()
-            .zip(top)
+            .zip(
+                top.into_iter()
+                    .zip(&sealed)
+                    .map(|(top, sealed)| top || *sealed),
+            )
             .zip(&candidate)
             .filter_map(|(d, ok)| ok.then_some(d))
             .unzip();
         // What each chosen draft is kept by: a local definition by its key,
-        // one of the body's `match`es, a decision of one or a lifted proof
-        // by its span.
+        // one of the body's `match`es or sealed computations, a decision of
+        // one or a lifted proof by its span.
         let kept: Vec<Option<std::result::Result<String, Span>>> = chosen
             .iter()
-            .zip(&top)
-            .map(|(d, &top)| match &d.local {
+            .zip(&own)
+            .map(|(d, &own)| match &d.local {
                 Some(l) => Some(Ok(l.key.clone())),
-                None if top || d.proof || (d.decision && d.in_body) => Some(Err(d.span)),
+                None if own || d.proof || (d.decision && d.in_body) => Some(Err(d.span)),
                 None => None,
             })
             .collect();
-        let decisions: Vec<bool> = chosen.iter().map(|d| d.decision).collect();
+        // Which list each is kept in, if by its span.
+        let kinds: Vec<(bool, bool)> = chosen
+            .iter()
+            .map(|d| (d.decision, d.unfolding.is_some()))
+            .collect();
         let wholes: Vec<Span> = chosen
             .iter()
             .filter_map(|d| d.local.as_ref().map(|l| l.whole))
@@ -862,7 +894,7 @@ impl Elaborator {
         )?;
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         preadmitted.local_spans.extend(wholes);
-        for ((kept, r), decision) in kept.into_iter().zip(resolved).zip(decisions) {
+        for ((kept, r), (decision, sealed)) in kept.into_iter().zip(resolved).zip(kinds) {
             // Only a lifted proof is left unresolved (inlined).
             let Some(r) = r else { continue };
             match kept {
@@ -873,9 +905,10 @@ impl Elaborator {
                     let (list, number) = match r.key.rsplit_once("%proof") {
                         Some((_, n)) => (&mut preadmitted.proofs, n),
                         None => (
-                            match decision {
-                                true => &mut preadmitted.decisions,
-                                false => &mut preadmitted.matches,
+                            match (decision, sealed) {
+                                (true, _) => &mut preadmitted.decisions,
+                                (false, true) => &mut preadmitted.sealed,
+                                (false, false) => &mut preadmitted.matches,
                             },
                             r.key.rsplit_once("%match").map_or("", |(_, n)| n),
                         ),
