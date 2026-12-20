@@ -67676,7 +67676,7 @@
     {
       "id": 7386,
       "title": "[Sonnet] uses --unused (and --dead) list given-up local definitions from SW-7343's retry path (the kernel holds two Main.localDef.go; scope binds the real one): skip definitions a retry abandoned (SW-7343 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67684,7 +67684,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 20 Dec 15:17, Sonnet, est. 30 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67838,7 +67838,7 @@
     {
       "id": 7396,
       "title": "[Sonnet] docs/testing.md: STITCHWORT_DUMP_IR prints globals only, not the entry or what's inlined into it (put code under test in a recursive function); bench/compare/README.md + instructions.py: --sw needs the binary in its own target/release beside its matching standalone, else counts run ~7% high silently, so make the script check and refuse (SW-7388 review, SW-7387 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67846,7 +67846,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Started 20 Dec 15:17, DeepSeek, est. 20 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
