@@ -1,5 +1,5 @@
 {
-  "next": 7432,
+  "next": 7434,
   "tickets": [
     {
       "id": 47,
@@ -68518,6 +68518,36 @@
         "kind:tooling"
       ],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7432,
+      "title": "[Opus] Measure first: chain folding across calls: a call on a value a fold just produced (e.g. total of a folded list) isn't folded because the result isn't a known shape to the next call (SW-7421 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7433,
+      "title": "[Opus] Measure first: lift closed constructors bound by let inside function bodies to constants (e.g. MkPair(\"do()\", Do) built per call) (SW-7421 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
