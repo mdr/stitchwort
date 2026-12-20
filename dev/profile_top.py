@@ -1,7 +1,7 @@
 """The top functions of a samply profile saved with --unstable-presymbolicate.
 
     python3 -I dev/profile_top.py PROFILE.json.gz [--top N] [--focus NAME ...]
-        [--group PREFIX ...]
+        [--callers NAME] [--callers-depth N] [--group PREFIX ...]
 
 Prints, for the thread with the most samples: the share of self time by kind
 (generated code, the runtime's entry points, the rest of the runtime, the
@@ -30,6 +30,12 @@ are reliable enough. A sample at a call's return address is counted as the
 call's, since the cost is the call's, not the check after it; the report marks
 those "(incl. return)". `untagged` is code Cranelift's optimiser made or moved
 with no instruction of its own (constants, shared values).
+
+With --callers FRAME, the distinct callers of FRAME (the frame one level up
+from each FRAME occurrence, skipping FRAME itself in recursion) are listed by
+samples with FRAME on the stack via that caller, and share of FRAME's samples,
+top 20. --callers-depth N (default 1) walks N caller levels and shows the
+caller chain `a -> b -> FRAME` per row.
 
 Each --group PREFIX adds a line, before the usual tables, for the samples with
 a frame whose name starts with PREFIX (`--group Std.Parse.`): inclusive, and
@@ -176,15 +182,53 @@ def fail_no_match(what, target, names):
     raise SystemExit(f"error: no frame matches {what} {target!r}. Closest names:{lines}")
 
 
+def caller_chains(frames, wanted, depth):
+    """For one stack (innermost first), the distinct caller chains above each
+    occurrence of a frame in `wanted`, each caller chain immediate-first and
+    at most `depth` levels long. Frames in `wanted` are skipped, so a
+    recursive call reports the nearest caller outside the recursion."""
+    chains = set()
+    for i, name in enumerate(frames):
+        if name not in wanted:
+            continue
+        callers, j = [], i + 1
+        while j < len(frames) and len(callers) < depth:
+            if frames[j] not in wanted:
+                callers.append(frames[j])
+            j += 1
+        if callers:
+            chains.add(tuple(callers))
+    return chains
+
+
+def caller_summary(samples, wanted, depth):
+    """Caller-chain sample weights for one function, and its inclusive weight.
+    A sample with several distinct chains (through recursion) counts for each."""
+    counts, total = Counter(), 0
+    for frames, w in samples:
+        if not any(n in wanted for n in frames):
+            continue
+        total += w
+        for chain in caller_chains(frames, wanted, depth):
+            counts[chain] += w
+    return counts, total
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("profile")
     parser.add_argument("--top", type=int, default=25)
     parser.add_argument("--focus", action="append", default=[])
+    parser.add_argument("--callers", action="append", default=[],
+                        help="list who calls this frame, by samples and share of its total")
+    parser.add_argument("--callers-depth", type=int, default=1,
+                        help="with --callers, how many caller levels to show (default 1)")
     parser.add_argument("--group", action="append", default=[], metavar="PREFIX")
     parser.add_argument("--pc-map", help="the executable's OUT.pcmap.json (build --native --pc-map)")
     parser.add_argument("--bodies", type=int, default=3, help="with --pc-map, how many bodies to split")
     opts = parser.parse_args()
+    if opts.callers_depth < 1:
+        parser.error("--callers-depth must be at least 1")
 
     prof = json.load(gzip.open(opts.profile))
     syms = json.load(open(re.sub(r"\.json(\.gz)?$", ".json.syms.json", opts.profile)))
@@ -260,6 +304,12 @@ def main():
         if not found:
             fail_no_match("--focus", target, incl_c)
         focus_sets.append((target, found, how))
+    caller_sets = []
+    for target in opts.callers:
+        found, how = match_focus(target, incl_c)
+        if not found:
+            fail_no_match("--callers", target, incl_c)
+        caller_sets.append((target, found, how))
     for prefix in opts.group:
         if not any(n.startswith(prefix) for n in incl_c):
             fail_no_match("--group prefix", prefix, incl_c)
@@ -309,6 +359,20 @@ def main():
         print("Direct callees, inclusive:")
         for name, c in callees.most_common(12):
             print(f"  {pct(c)}  {name}")
+    for target, found, how in caller_sets:
+        wanted = set(found)
+        named = [([n for n, _ in frames], w) for frames, w in samples]
+        counts, frame_total = caller_summary(named, wanted, opts.callers_depth)
+        label = found[0] if len(found) == 1 else f"{target} ({len(found)} definitions, {how} match)"
+        print(f"\nCallers of {label}, {frame_total} samples ({pct(frame_total)} inclusive),"
+              f" depth {opts.callers_depth}:")
+        if len(found) > 1:
+            for n in found:
+                print(f"  matched: {n}")
+        end = found[0] if len(found) == 1 else target
+        for chain, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:20]:
+            text = " -> ".join(list(reversed(chain)) + [end])
+            print(f"  {100 * c / (frame_total or 1):5.1f}%  {c}  {text}")
     if opts.pc_map:
         bodies = load_pc_map(opts.pc_map)
         mapped = [(name, c) for name, c in self_c.most_common() if name in bodies]

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Tests for dev/profile_top.py's --pc-map folding. Run: python3 -I dev/profile_top_test.py"""
+import gzip
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -10,6 +13,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("profile_top", os.path.join(here, "profile_top.py"))
 profile_top = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(profile_top)
+SCRIPT = os.path.join(here, "profile_top.py")
 
 MAP = {"bodies": [{
     "symbol": "Main.f#3",
@@ -87,6 +91,94 @@ class Focus(unittest.TestCase):
             profile_top.fail_no_match("--focus", "Std.List.gt", self.NAMES)
         self.assertIn("Std.List.get#67", str(cm.exception))
         self.assertNotEqual(cm.exception.code, 0)
+
+
+def write_report(folder, samples):
+    """Write a minimal samply profile (JSON gzip plus its symbols file) with
+    the given `(frames, weight)` samples, frames innermost first."""
+    names = sorted({n for frames, _ in samples for n in frames})
+    frame_id = {n: i for i, n in enumerate(names)}
+    stacks, frame_col, prefix_col = {}, [], []
+
+    def stack_node(frames):
+        if not frames:
+            return None
+        key = tuple(frames)
+        if key not in stacks:
+            prefix = stack_node(frames[1:])
+            stacks[key] = len(frame_col)
+            frame_col.append(frame_id[frames[0]])
+            prefix_col.append(prefix)
+        return stacks[key]
+
+    stack_ids = [stack_node(frames) for frames, _ in samples]
+    weights = [w for _, w in samples]
+    profile = {
+        "libs": [{"debugName": "prog"}],
+        "threads": [{
+            "name": "Thread_main",
+            "processName": "prog",
+            "samples": {"length": len(samples), "stack": stack_ids, "weight": weights},
+            "frameTable": {"length": len(names), "func": list(range(len(names))),
+                           "address": [i * 16 for i in range(len(names))]},
+            "stackTable": {"frame": frame_col, "prefix": prefix_col},
+            "funcTable": {"resource": [0] * len(names)},
+            "resourceTable": {"lib": [0]},
+        }],
+    }
+    syms = {
+        "string_table": names,
+        "data": [{"debug_name": "prog",
+                  "symbol_table": [{"rva": i * 16, "size": 16, "symbol": i}
+                                   for i in range(len(names))]}],
+    }
+    path = os.path.join(folder, "report.json.gz")
+    with gzip.open(path, "wt") as f:
+        json.dump(profile, f)
+    with open(os.path.join(folder, "report.json.syms.json"), "w") as f:
+        json.dump(syms, f)
+    return path
+
+
+class Callers(unittest.TestCase):
+    def run_cli(self, samples, *args):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write_report(folder, samples)
+            done = subprocess.run([sys.executable, "-I", SCRIPT, path, *args],
+                                  capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_two_callers_with_different_counts(self):
+        samples = [
+            (["Main.leaf#1", "Main.f#2", "Main.a#6", "Main.main#0"], 4),
+            (["Main.leaf#1", "Main.f#2", "Main.b#7", "Main.main#0"], 1),
+        ]
+        out = self.run_cli(samples, "--callers", "Main.f")
+        a = "  80.0%  4  Main.a#6 -> Main.f#2"
+        b = "  20.0%  1  Main.b#7 -> Main.f#2"
+        self.assertIn(a, out)
+        self.assertIn(b, out)
+        self.assertLess(out.index(a), out.index(b))
+
+    def test_recursion_reports_nearest_non_frame_caller(self):
+        samples = [
+            (["Main.f#2", "Main.helper#3", "Main.f#2", "Main.main#0"], 3),
+            (["Main.f#2", "Main.f#2", "Main.main#0"], 1),
+        ]
+        out = self.run_cli(samples, "--callers", "Main.f")
+        self.assertIn(" 100.0%  4  Main.main#0 -> Main.f#2", out)
+        self.assertIn("  75.0%  3  Main.helper#3 -> Main.f#2", out)
+        self.assertNotIn("Main.f#2 -> Main.f#2", out)
+
+    def test_callers_depth_walks_two_levels(self):
+        samples = [
+            (["Main.leaf#1", "Main.g#5", "Main.mid#8", "Main.top#9"], 5),
+            (["Main.leaf#1", "Main.g#5", "Main.mid#8", "Main.other#10"], 2),
+        ]
+        out = self.run_cli(samples, "--callers", "Main.g", "--callers-depth", "2")
+        self.assertIn("  71.4%  5  Main.top#9 -> Main.mid#8 -> Main.g#5", out)
+        self.assertIn("  28.6%  2  Main.other#10 -> Main.mid#8 -> Main.g#5", out)
 
 
 if __name__ == "__main__":
