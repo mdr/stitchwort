@@ -439,6 +439,62 @@ theorem Parse.eachLineReads ∀ (input: Text) (p: () → {Parse Char} a) (spec: 
         values
         traversed))
 
+--| The search `pick` makes over `values`' pairs, then `next` on what it found.
+def Parse.thenPairs (values: List a) (word: a → Text) (next: Option (Text, a) → {Parse Char} b): {Parse Char} b :=
+  let found := List.find (values.map (value => (word value, value))) (choice =>
+    Parse.literal { items = choice.fst.toList, same = Text.sameChar })
+  next found
+
+--| The search `pickBy` makes over `values`, then `next` on what it found, paired.
+def Parse.thenWords (values: List a) (word: a → Text) (next: Option (Text, a) → {Parse Char} b): {Parse Char} b :=
+  let found := List.find values (value => Parse.literal { items = (word value).toList, same = Text.sameChar })
+  next (found.map (value => (word value, value)))
+
+--| Searching the pairs is searching the values and pairing the one found,
+--| whatever comes next: the words are read in the same order. (By induction:
+--| each step reads the first word, then goes on with the rest.)
+theorem Parse.thenPairsIsWords ∀ (values: List a) (word: a → Text) (next: Option (Text, a) → {Parse Char} b):
+    Parse.thenPairs values word next = Parse.thenWords values word next :=
+  match values with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Eq.cong
+        (Effect.Comp.Call _)
+        (Quot.funext _ _ _ _ (match
+          | True => byComputing
+          | False => Parse.thenPairsIsWords rest word next))
+
+--| What `pick` does with the pair its search found, over `values`' pairs.
+def Parse.pickFound (values: NonEmptyList a) (word: a → Text) (found: Option (Text, a)): {Parse Char} a :=
+  match found with
+    | Some (_, value2) => value2
+    | None =>
+      Parse.noteWords (values.map (value => (word value, value)))
+      Empty.absurd Parse.stop()
+
+--| [`Parse.pickFound`] on the pair made from what `pickBy`'s search found.
+def Parse.pickFoundPaired (values: NonEmptyList a) (word: a → Text) (found: Option a): {Parse Char} a :=
+  Parse.pickFound values word (found.map (value => (word value, value)))
+
+--| `pickBy` is `pick` over the values' pairs: the same word read, the same
+--| value given, the same words expected where none comes next.
+theorem Parse.pickByIsPick ∀ (values: NonEmptyList a) (word: a → Text):
+    Parse.pickBy values word = Parse.pick (values.map (value => (word value, value))) :=
+  Eq.cong
+    (Effect.Comp.Call _)
+    (Quot.funext _ _ _ _ (match
+      | True => byComputing
+      | False =>
+        (Eq.trans
+          (Parse.thenPairsIsWords values.tail word (Parse.pickFound values word))
+          (Eq.cong
+            [x := Parse.pickFoundPaired values word]
+            [y := Parse.pickByFound values word]
+            (Effect.bind _)
+            (Quot.funext _ _ (Parse.pickFoundPaired values word) (Parse.pickByFound values word) (match
+              | None => rewrite List.mapMap values.tail Pair.fst (value => (word value, value))
+              | Some found => byComputing)))).flipped))
+
 --| `pick` over values each with its own word, `word x` for `x`: it reads one
 --| of the values' words and gives that value. A table made from a printer
 --| this way makes the parser's guarantee a fact about the printer.
@@ -457,6 +513,13 @@ theorem Parse.readsPickBy ∀ [inv: Parse.Invariant Char] (values: NonEmptyList 
             let valueSame: original = value := Pair.mkInjectiveSnd made
             let wordSame: word original = found := Pair.mkInjectiveFst made
             rewrite <- valueSame then Both isIn (rewrite same, <- wordSame))
+
+--| [`Parse.readsPickBy`] for [`Parse.pickBy`] itself: it reads one value's
+--| word and gives that value.
+theorem Parse.readsPickedBy ∀ [inv: Parse.Invariant Char] (values: NonEmptyList a) (word: a → Text):
+    Parse.ReadsIn inv (() => Parse.pickBy values word) (read value =>
+      value ∈ values.toList ∧ read = (word value).toList) :=
+  rewrite Parse.pickByIsPick values word then Parse.readsPickBy values word
 
 --| A repetition each of whose parts is one character, `f` of its value,
 --| read the values' characters.

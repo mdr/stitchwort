@@ -522,6 +522,20 @@ theorem Parse.declinesPickBy ∀ (values: NonEmptyList a) (word: a → Text) (ca
     input
     (Parse.wordsAbsentBy word canStart input values.toList starts stops)
 
+--| [`Parse.runsPickBy`] for [`Parse.pickBy`] itself.
+theorem Parse.runsPickedBy ∀ (values: NonEmptyList a) (word: a → Text) (value: a) (rest: List Char)
+    (member: value ∈ values.toList)
+    (apart: Parse.prefixFree (values.toList.map word) = True):
+    Parse.Runs (() => Parse.pickBy values word) (word value).toList rest value :=
+  rewrite Parse.pickByIsPick values word then Parse.runsPickBy values word value rest member apart
+
+--| [`Parse.declinesPickBy`] for [`Parse.pickBy`] itself.
+theorem Parse.declinesPickedBy ∀ (values: NonEmptyList a) (word: a → Text) (canStart: Char → Bool) (input: List Char)
+    (starts: values.toList.all (v => Parse.startsWithBy canStart (word v).toList) = True)
+    (stops: Parse.CannotStart canStart input):
+    Parse.Declines (() => Parse.pickBy values word) input :=
+  rewrite Parse.pickByIsPick values word then Parse.declinesPickBy values word canStart input starts stops
+
 --| Each line of `input` runs `p` to its value (`Runs` the line's characters
 --| with nothing left over): `Parse.eachLine input p` gives those values. The
 --| converse of [`Parse.eachLineReads`].

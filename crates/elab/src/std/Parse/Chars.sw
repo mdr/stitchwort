@@ -160,6 +160,24 @@ def Parse.pick (choices: NonEmptyList (Text, a)): {Parse Char} a :=
       Parse.noteWords choices
       Empty.absurd Parse.stop()
 
+--| The first of `values` whose word, `word value`, comes next, as `pick` over
+--| `values.map (value => (word value, value))` ([`Parse.pickByIsPick`]) but
+--| without building those pairs on every call: for a table of values each
+--| with a printed form, `pickBy operators Operator.spaced`. Words are tried in
+--| order, so put a word before any that start it; else "expected" each word.
+def Parse.pickBy (values: NonEmptyList a) (word: a → Text): {Parse Char} a :=
+  Parse.pickByFound values word
+    (values.find (value => Parse.literal { items = (word value).toList, same = Text.sameChar }))
+
+--| What `pickBy` does with the value its search found: give it, or note each
+--| word as expected where none came next. A function of its own so that
+--| proofs can name it.
+def Parse.pickByFound (values: NonEmptyList a) (word: a → Text) (found: Option a): {Parse Char} a := match found with
+  | Some value => value
+  | None =>
+    Parse.note (Literals (values.toList.map word))
+    Empty.absurd Parse.stop()
+
 --| Notes each word of `pick`'s choices as expected here, in one operation.
 def Parse.noteWords (words: NonEmptyList (Text, a)): {Parse Char} () := Parse.note (Literals (words.toList.map .fst))
 
@@ -566,6 +584,23 @@ test "Parse: end" := Parse.Tests.lineError "" Parse.end == ""
 test "Parse: pick" := Parse.Tests.lineResult "R" (() => Parse.pick [("L", 1), ("R", 2)]) == Ok 2
 test "Parse: pick, error" :=
   Parse.Tests.lineResult "X" (() => Parse.pick [("L", 1), ("R", 2)]) == Err "column 1: expected 'L' or 'R', got 'X'"
+test "Parse: pickBy" :=
+  Parse.Tests.lineResult "R" (() => Parse.pickBy [1, 2] (n => if n == 1 then "L" else "R")) == Ok 2
+test "Parse: pickBy, error" :=
+  Parse.Tests.lineResult "X" (() => Parse.pickBy [1, 2] (n => if n == 1 then "L" else "R"))
+    == Err "column 1: expected 'L' or 'R', got 'X'"
+test "Parse: pickBy, first word first" :=
+  Parse.Tests.lineResult "<=" (() => Parse.pickBy [0, 1] (n => if n == 0 then "<=" else "<")) == Ok 0
+--| `pickBy` and `pick` over the same pairs agree on a success and on an error.
+test "Parse: pickBy is pick" :=
+  let values: NonEmptyList Nat := [1, 2, 3]
+  let word := n =>
+    if n == 1 then "mul("
+    else if n == 2 then "do()"
+    else "don't()"
+  ["mul(", "do()", "don't()", "mul ( 1,2)"].all (text =>
+    Parse.Tests.lineResult text (() => Parse.pickBy values word)
+      == Parse.Tests.lineResult text (() => Parse.pick (values.map (n => (word n, n)))))
 --| What was found is shown as long as the longest word expected.
 test "Parse: pick, error, longer words" :=
   Parse.Tests.lineResult "mul ( 1,2)" (() => Parse.pick [("mul(", 1), ("do()", 2), ("don't()", 3)])
