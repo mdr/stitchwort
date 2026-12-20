@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Profile a comparison program's native executable (bench/compare).
 
-    task profile:native -- NAME... [--top N] [--focus FUNCTION]... [--group PREFIX]...
+    task profile:native -- NAME... [--top N] [--focus FUNCTION]... [--callers FUNCTION]
+                                  [--callers-depth N] [--group PREFIX]...
                                   [--by-instruction [--bodies N]] [--no-counts]
 
 `task profile:native` builds `stitchwort` and the runtime library first, and
@@ -74,6 +75,8 @@ def main():
     parser.add_argument("--sw", type=Path, default=ROOT / "target" / "release" / "stitchwort")
     parser.add_argument("--top", type=int, default=25, help="how many functions to list")
     parser.add_argument("--focus", action="append", default=[], help="also list this function's callers and callees")
+    parser.add_argument("--callers", action="append", default=[], help="also list who calls this function")
+    parser.add_argument("--callers-depth", type=int, default=1, help="with --callers, how many caller levels")
     parser.add_argument("--group", action="append", default=[], help="also total the time in frames named PREFIX*")
     parser.add_argument("--no-counts", action="store_true", help="skip the counting build and run")
     parser.add_argument("--by-instruction", action="store_true",
@@ -104,6 +107,9 @@ def main():
             print(f"{name}: the run failed ({status})")
             continue
         focus = [a for f in opts.focus for a in ("--focus", f)]
+        focus += [a for c in opts.callers for a in ("--callers", c)]
+        if opts.callers:
+            focus += ["--callers-depth", str(opts.callers_depth)]
         focus += [a for g in opts.group for a in ("--group", g)]
         if opts.by_instruction:
             focus += ["--pc-map", f"{exe}.pcmap.json", "--bodies", str(opts.bodies)]
