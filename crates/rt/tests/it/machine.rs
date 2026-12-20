@@ -362,6 +362,67 @@ def main(): {IO} () :=
     );
 }
 
+/// The source of [`list_builders_restarting_on_a_literal_dont_grow_the_stack`]
+/// and its native agreement: builders over a literal that start the
+/// literal again, with a text literal or a list one, a counter that grows
+/// or not. Each list has `n * 2 + 3` elements.
+pub const RESTARTING_BUILDERS: &str = r#"
+import Std (Char, List, Nat, Text)
+
+def b1 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b1 n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b1 m "ab".toList (k + 1)
+
+def b2 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b2 n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b2 m "ab".toList k
+
+def b3 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b3 n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b3 m ['a', 'b'] k
+
+def b4 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b4 n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b4 m ['a', 'b'] (k + 1)
+
+def main(): {IO} () :=
+  let n := (List.range 0 2000000).length
+  IO.print (Text.join [
+    Nat.toText (b1 n "xyz".toList 0).length,
+    Nat.toText (b2 n "xyz".toList 0).length,
+    Nat.toText (b3 n "xyz".toList 0).length,
+    Nat.toText (b4 n ['x', 'y', 'z'] 0).length,
+    Nat.toText (b3 n ['x', 'y', 'z'] 0).length
+  ] ' ')
+"#;
+
+/// A list builder over a literal that starts the literal again runs as a
+/// loop, as [`list_builders_dont_grow_the_stack`]'s do: unrolled over the
+/// literal, the copies would recurse among themselves where `trmc` can't
+/// see the recursion, a frame per round (SW-7392 review).
+#[test]
+fn list_builders_restarting_on_a_literal_dont_grow_the_stack() {
+    let (out, result) = on_the_machine(
+        RESTARTING_BUILDERS,
+        Limits {
+            steps: u64::MAX,
+            frames: Limits::default().frames,
+            native_frames: Limits::default().frames,
+            number_words: false,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(out, "4000003 4000003 4000003 4000003 4000003\n");
+}
+
 /// A `let` used in a `match` arm inside a lambda is computed once, as a
 /// closure's capture would be, not once per call of the lambda: the helper
 /// the `match` is lifted to takes its value. Counted in steps: twenty

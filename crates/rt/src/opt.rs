@@ -128,6 +128,9 @@ pub struct Types {
     /// `Effect.Comp`, whose `Done` the rules for `bind` take apart; `None`
     /// if the program builds no computation.
     pub comp: Option<TypeId>,
+    /// `Char`, the type of a character list literal's elements; `None` if
+    /// the program takes no character apart.
+    pub char_: Option<TypeId>,
 }
 
 /// Simplifies every body of `p`.
@@ -217,6 +220,9 @@ impl Cx {
             true_: p.shapes.true_,
             false_: p.shapes.false_,
             done: p.shapes.done,
+            nil: p.shapes.nil,
+            cons: p.shapes.cons,
+            mk_char: p.shapes.char_,
             reassociated: HashMap::default(),
             lambdas: std::mem::take(&mut p.lambdas),
             specialised: HashMap::default(),
@@ -225,6 +231,7 @@ impl Cx {
                 .iter()
                 .map(|t| t.ctors.iter().map(|c| c.fields.len()).collect())
                 .collect(),
+            names: p.globals.iter().map(|g| g.name.clone()).collect(),
             globals: std::mem::take(&mut p.globals),
             busy: None,
             copies: HashMap::default(),
@@ -242,7 +249,9 @@ impl Cx {
             twins: twins.is_some(),
             step: twins.and_then(|(step, _)| step),
             unroll: unroll_enabled(),
+            unroll_chars: unroll_enabled() && unroll_chars_enabled(),
             unrolled: HashMap::default(),
+            chains_of: HashMap::default(),
         }
     }
 }
@@ -268,6 +277,11 @@ struct Cx {
     false_: u32,
     /// `Done`'s tag in [`Types::comp`].
     done: u32,
+    /// `Nil`'s and `Cons`'s tags, and `MkChar`'s: what a character list
+    /// literal ([`Lit::Chars`]) is made of ([`Simp::chars_ctor`]).
+    nil: u32,
+    cons: u32,
+    mk_char: u32,
     /// The continuations made by reassociating binds ([`Simp::bind`]), by
     /// the inner continuation's lambda and the outer one's (`None` when the
     /// outer one is captured as a value).
@@ -283,6 +297,8 @@ struct Cx {
     /// Copies of recursive functions with known arguments substituted, by
     /// the function and the arguments.
     copies: HashMap<String, GlobalId>,
+    /// The names of the globals, which copies' names keep apart from.
+    names: HashSet<Rc<str>>,
     /// The code copies may still add, in [`size`]: the program's own size
     /// or [`COPY_BUDGET`], whichever is more, to begin with.
     budget: usize,
@@ -316,14 +332,42 @@ struct Cx {
     /// Whether copies are unrolled over known constructors
     /// ([`Simp::spine`], [`unroll_enabled`]).
     unroll: bool,
+    /// Whether character list literals are taken apart and unrolled over
+    /// ([`unroll_chars_enabled`]).
+    unroll_chars: bool,
     /// The copies made for a known constructor chain ([`Simp::spine`]),
     /// with the chains' types: their calls of what they were copied from
     /// may pass a chain's end.
     unrolled: HashMap<usize, Vec<TypeId>>,
+    /// The copies made for chains ([`Simp::spine`], [`Simp::short_chars`]),
+    /// with each chain's position among the original's parameters and its
+    /// length ([`chain_cells`]): within the function, a copy is unrolled
+    /// only over the rest of its own chain ([`Simp::restarts`]).
+    chains_of: HashMap<usize, Vec<(usize, usize)>>,
 }
 
 thread_local! {
     static UNROLL: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+    static UNROLL_CHARS: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether a character list literal ([`Lit::Chars`]) is a known
+/// constructor to a match and a chain to unroll a copy over
+/// ([`Simp::chars_ctor`]): on unless `STITCHWORT_UNROLL_CHARS=0`, and
+/// only where [`unroll_enabled`].
+pub fn unroll_chars_enabled() -> bool {
+    UNROLL_CHARS
+        .get()
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_UNROLL_CHARS").is_none_or(|v| v != "0"))
+}
+
+/// `f`, with character list literals taken apart ([`unroll_chars_enabled`])
+/// or not on this thread.
+pub fn with_unroll_chars<R>(on: bool, f: impl FnOnce() -> R) -> R {
+    let old = UNROLL_CHARS.replace(Some(on));
+    let out = f();
+    UNROLL_CHARS.set(old);
+    out
 }
 
 /// Whether the specialiser unrolls a recursive function over a literal
@@ -448,6 +492,42 @@ impl Cx {
 
     /// Simplifies global `i`, and notes whether it's worth inlining or a
     /// known constructor.
+    /// Whether copy `h` calls itself, directly or through other copies of
+    /// the same function (a ring, which inlining would unroll once per
+    /// inline rather than leave a loop). Following at most 64 of them;
+    /// past that, taken as yes.
+    fn reaches_itself(&self, h: usize) -> bool {
+        let origin = |x: usize| self.origin.get(&x).copied().unwrap_or(x);
+        let family = origin(h);
+        let mut seen: HashSet<usize> = HashSet::default();
+        let mut work = vec![h];
+        while let Some(x) = work.pop() {
+            if seen.len() > 64 {
+                return true;
+            }
+            let body = match &self.globals[x].kind {
+                GlobalKind::Function { body, .. } => &body.expr,
+                // Being simplified: its calls aren't known yet.
+                _ => return true,
+            };
+            let mut found = false;
+            crate::trmc::each(body, &mut |e| {
+                if let Expr::Call(g, _) = e {
+                    let g = g.0 as usize;
+                    if g == h {
+                        found = true;
+                    } else if origin(g) == family && seen.insert(g) {
+                        work.push(g);
+                    }
+                }
+            });
+            if found {
+                return true;
+            }
+        }
+        false
+    }
+
     fn global(&mut self, i: usize) {
         let kind = std::mem::replace(
             &mut self.globals[i].kind,
@@ -1919,6 +1999,79 @@ impl Simp<'_> {
     }
 
     /// A match on `x` (simplified already).
+    /// A character list literal's constructor and fields: `Nil`, or `Cons`
+    /// of its first character and a literal of the rest, which stays a
+    /// constant of the pool, shared and never built
+    /// ([`unroll_chars_enabled`]).
+    fn chars_ctor(&self, s: &str) -> Option<(u32, Vec<Expr>)> {
+        if !self.cx.unroll_chars {
+            return None;
+        }
+        let char_ = self.cx.types.char_?;
+        let mut rest = s.chars();
+        Some(match rest.next() {
+            None => (self.cx.nil, Vec::new()),
+            Some(c) => (
+                self.cx.cons,
+                vec![
+                    Expr::Ctor(
+                        char_,
+                        self.cx.mk_char,
+                        vec![Expr::Lit(Lit::Nat(u32::from(c).into()))],
+                    ),
+                    Expr::Lit(Lit::Chars(rest.as_str().into())),
+                ],
+            ),
+        })
+    }
+
+    /// A character list literal ([`Lit::Chars`]) short enough to unroll a
+    /// copy over, as [`Simp::spine`] does a literal list of constructors:
+    /// its characters and its end, [`UNROLL_CELLS`] at most.
+    fn short_chars(&self, e: &Expr) -> bool {
+        matches!(e, Expr::Lit(Lit::Chars(s))
+            if self.cx.unroll_chars
+                && self.cx.types.char_.is_some()
+                && s.chars().count() < UNROLL_CELLS)
+    }
+
+    /// Whether a call of global `i` with chain `shape` as argument `k`,
+    /// in the body being simplified, starts a chain again rather than
+    /// passing on the rest of the one a copy was made for: in `i`'s own
+    /// body, or in a copy of it for a chain at least as long (`build m
+    /// "ab".toList k`, where the literal is run out). Unrolled there, the
+    /// copies would call one another round a ring (or one would call
+    /// itself through a `let` between its cells), a recursion `trmc`
+    /// doesn't see, so a list built so would take a frame per round where
+    /// the function's own loop takes none (SW-7392 review). Not unrolled:
+    /// the call stays the function's own. Only in a function that builds
+    /// its result around a call of itself ([`builds_around`]); elsewhere a
+    /// ring of copies costs what the function's own recursion does (a
+    /// parser's levels of precedence, started again inside brackets).
+    fn restarts(&self, i: usize, k: usize, shape: &Expr) -> bool {
+        let Some(h) = self.global else {
+            return false;
+        };
+        let origin = |x: usize| self.cx.origin.get(&x).copied().unwrap_or(x);
+        let o = origin(i);
+        if origin(h) != o {
+            return false;
+        }
+        // Taken out while it's being simplified: refused, not looked at.
+        let GlobalKind::Function { body, .. } = &self.cx.globals[o].kind else {
+            return true;
+        };
+        if !builds_around(&body.expr, o) {
+            return false;
+        }
+        let made_for =
+            (self.cx.chains_of.get(&h)).and_then(|chains| chains.iter().find(|(p, _)| *p == k));
+        match made_for {
+            Some((_, cells)) => chain_cells(shape) >= *cells,
+            None => true,
+        }
+    }
+
     fn match_(&mut self, x: Expr, k: MatchKind, arms: Vec<Arm>) -> Expr {
         // A known constructor takes its arm.
         let known: Option<(u32, Vec<Expr>)> = match (&x, k) {
@@ -1933,6 +2086,7 @@ impl Simp<'_> {
                     Expr::Ctor(_, c, fields) => Some((*c, fields.clone())),
                     _ => None,
                 }),
+            (Expr::Lit(Lit::Chars(s)), MatchKind::Data(_)) => self.chars_ctor(s),
             (Expr::Lit(Lit::Nat(n)), MatchKind::Nat) => Some(if *n == BigUint::ZERO {
                 (0, Vec::new())
             } else {
@@ -2062,6 +2216,28 @@ impl Simp<'_> {
             return self.instantiate(&context.body, args, None, &[]);
         }
         match self.specialise(g, &args) {
+            // A copy for a character list literal, simplified as it was
+            // made, may be small enough to inline: unrolled over the
+            // literal, it ends in a copy that returns its count
+            // (`lengthOnto` of `chars"mul("` is 4), and each copy before
+            // it is one step. (Not every copy: one for a literal list of
+            // constructors that inlined the next would build more than
+            // the original does, and be refused as worse.)
+            Some(Expr::Call(h, rest))
+                if h != g
+                    && args.iter().any(|a| self.short_chars(a))
+                    && Some(h.0 as usize) != self.global
+                    && self.fuel > 0
+                    && self.depth < DEPTH
+                    && self.cx.inline[h.0 as usize].is_some()
+                    && !self.cx.reaches_itself(h.0 as usize) =>
+            {
+                let inline = self.cx.inline[h.0 as usize].clone().expect("checked");
+                self.fuel -= 1;
+                let (params, body) = &*inline;
+                debug_assert_eq!(*params as usize, rest.len());
+                self.instantiate(body, rest, None, &[])
+            }
             Some(call) => call,
             None => Expr::Call(g, args),
         }
@@ -2270,6 +2446,7 @@ impl Simp<'_> {
         }
         match shape {
             Expr::Ctor(t, _, _) if several(t) => true,
+            Expr::Lit(Lit::Chars(_)) => true,
             _ => inside(shape, &several),
         }
     }
@@ -2399,6 +2576,12 @@ impl Simp<'_> {
         let shapes: Vec<Option<(Expr, Vec<Expr>)>> = args
             .iter()
             .map(|a| {
+                // A short character list literal is a chain with nothing
+                // open: the copy's match takes its arm ([`Simp::chars_ctor`]),
+                // and its call on the rest passes a shorter literal.
+                if self.short_chars(a) {
+                    return Some((a.clone(), Vec::new()));
+                }
                 let mut holes = Vec::new();
                 self.shape(a, &mut holes, 0).map(|s| (s, holes))
             })
@@ -2421,13 +2604,16 @@ impl Simp<'_> {
         // the recursion runs in constant stack, and a copy (`append`
         // unrolled over `[x, x]`) would hide the tail from it and leave
         // the recursion over the unbounded list growing the stack.
-        let rest_trivial = (shapes.iter().zip(args)).all(|(s, a)| s.is_some() || trivial(a));
+        // `Nat` arithmetic calls nothing, so it hides no recursion
+        // (`lengthOnto`'s count).
+        let rest_trivial =
+            (shapes.iter().zip(args)).all(|(s, a)| s.is_some() || trivial(a) || arithmetic(a));
         let mut loose = unrolling;
         for (k, found) in shapes.iter().enumerate() {
             let Some((shape, holes)) = found else {
                 continue;
             };
-            if !rest_trivial || !self.has_spine(shape) {
+            if !rest_trivial || !self.has_spine(shape) || self.restarts(i, k, shape) {
                 continue;
             }
             let slot = u32::try_from(k).expect("fits");
@@ -2629,8 +2815,18 @@ impl Simp<'_> {
                 }
                 .expr(&redirected);
                 let original = &self.cx.globals[i];
+                // Numbered by the copies made so far, past any name taken:
+                // the run over handler twins starts its count again, and
+                // the first run's copies keep their names.
+                let mut n = self.cx.copies.len();
+                let mut name = format!("{}[{n}]", original.name);
+                while self.cx.names.contains(name.as_str()) {
+                    n += 1;
+                    name = format!("{}[{n}]", original.name);
+                }
+                self.cx.names.insert(name.clone().into());
                 self.cx.globals.push(Global {
-                    name: format!("{}[{}]", original.name, self.cx.copies.len()).into(),
+                    name: name.into(),
                     def: original.def,
                     kind: GlobalKind::Function {
                         params: kept + open,
@@ -2650,6 +2846,13 @@ impl Simp<'_> {
                     if self.has_spine(f) {
                         self.spine_types(f, &mut chains);
                     }
+                }
+                let lengths: Vec<(usize, usize)> = (known.iter())
+                    .filter(|(_, f, _)| self.has_spine(f))
+                    .map(|(k, f, _)| (*k, chain_cells(f)))
+                    .collect();
+                if !lengths.is_empty() {
+                    self.cx.chains_of.insert(id.0 as usize, lengths);
                 }
                 if !chains.is_empty() {
                     self.cx.unrolled.insert(id.0 as usize, chains);
@@ -3615,6 +3818,42 @@ fn data_value(e: &Expr) -> bool {
         Expr::Ctor(_, _, a) => a
             .iter()
             .all(|x| trivial(x) || function_value(x) || data_value(x)),
+        _ => false,
+    }
+}
+
+/// Whether `e` builds a constructor around a call of global `g`, in a
+/// field (`Cons(x, map(xs, f))`, perhaps nested), or through a `let` of the
+/// call (`let rest = filter(xs, p); … Cons(x, rest)`): the shape `trmc`
+/// turns into a loop. Erring towards yes.
+fn builds_around(e: &Expr, g: usize) -> bool {
+    match e {
+        Expr::Ctor(_, _, a) if a.iter().any(|f| calls(f, g)) => true,
+        Expr::Let(_, v, b) if calls(v, g) && has_fields(b) => true,
+        _ => children(e).any(|x| builds_around(x, g)),
+    }
+}
+
+/// Whether `e` builds a constructor with fields anywhere.
+fn has_fields(e: &Expr) -> bool {
+    matches!(e, Expr::Ctor(_, _, a) if !a.is_empty()) || children(e).any(has_fields)
+}
+
+/// The constructors in chain `e` ([`Simp::spine`]), or a character list
+/// literal's characters and its end.
+fn chain_cells(e: &Expr) -> usize {
+    match e {
+        Expr::Lit(Lit::Chars(s)) => s.chars().count() + 1,
+        Expr::Ctor(_, _, a) => 1 + a.iter().map(chain_cells).sum::<usize>(),
+        _ => 0,
+    }
+}
+
+/// Whether `e` is `Nat` arithmetic on trivial values (`n + 1`, a count's
+/// next value): it calls nothing, so no recursion hides in it.
+fn arithmetic(e: &Expr) -> bool {
+    match e {
+        Expr::Prim(PrimOp::Nat(_), a) => a.iter().all(|x| trivial(x) || arithmetic(x)),
         _ => false,
     }
 }

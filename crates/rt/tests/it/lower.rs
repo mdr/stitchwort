@@ -607,8 +607,10 @@ fn a_literal_and_its_comparison_are_known() {
          \x20   + strip input { items = (Nat.toText k).toList, same = Text.sameChar }",
         "total k ['a', 'b', 'c']",
     ));
+    // The literal's characters are compared in place
+    // (`a_short_literal_list_is_unrolled`), never made from the text.
     assert!(
-        ir.contains("chars\"ab\"") && !ir.contains("%TextToList(\"ab\")"),
+        ir.contains("%Nat.equal(98") && !ir.contains("%TextToList(\"ab\")"),
         "{ir}"
     );
     assert!(!ir.contains("Std.List.stripPrefixBy("), "{ir}");
@@ -620,6 +622,26 @@ fn a_literal_and_its_comparison_are_known() {
         "twice k",
     ));
     assert!(!ir.contains("%TextFromList"), "{ir}");
+}
+
+/// A short character list literal is a known constructor (its first
+/// character and a literal of the rest), so a recursive function over it
+/// is unrolled: `lengthOnto` of `"mul("` is the number 4, and
+/// `stripPrefixBy` compares the characters in straight-line code with no
+/// call taking the literal. A literal past the cap stays a loop.
+#[test]
+fn a_short_literal_list_is_unrolled() {
+    let ir = ir_pruned(&with_k(
+        "def strip (input: List Char) (word: List Char): Nat := match input.stripPrefixBy word Text.sameChar with\n\
+         \x20 | Some rest => rest.length + word.length\n\
+         \x20 | None => 0\n\
+         def total (k: Nat) (input: List Char): Nat :=\n\
+         \x20 strip input \"mul(\".toList + strip input \"abcdefgh\".toList",
+        "total k ['m', 'u', 'l', '(']",
+    ));
+    assert!(!ir.contains("chars\"mul(\")"), "{ir}");
+    assert!(!ir.contains("(chars\"ul(\")"), "{ir}");
+    assert!(ir.contains("chars\"abcdefgh\""), "{ir}");
 }
 
 /// A partial application of a function to a variable is specialised the

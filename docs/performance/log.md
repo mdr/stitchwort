@@ -8354,3 +8354,74 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   0.5% bar, so not changed.
 - Measured with a temporary print of `reuse::Stats` in `lower.rs` (not
   committed); baseline scan 30.13 G on this build.
+### SW-7392: a short character literal is unrolled over (20 Dec 2026)
+
+- **The problem.** After SW-7388 a text literal's characters are a
+  constant, `chars"mul("`, but the optimiser couldn't take one apart:
+  `stripPrefixBy[0](rest, chars"mul(")` looped over the literal, and
+  `lengthOnto(chars"mul(", 0)` was a call on every match. The machine's
+  profile of scan (input ×20): `stripPrefixBy` 685,063 calls, 12.5% self;
+  `lengthOnto` 692,062 calls, 7.8%.
+- **The change** (`crates/rt/src/opt.rs`). A match on a character list
+  literal takes its arm: `Cons` of its first character (`MkChar(109)`)
+  and a literal of the rest, still a shared constant of the pool (never
+  built, never unique), or `Nil`. A literal of at most seven characters
+  (`UNROLL_CELLS` with its end, as SW-7375's chains) is a chain a copy is
+  unrolled over, and the copy is inlined where it was made, so
+  `lengthOnto(chars"mul(", 0)` is `4` and `stripPrefixBy` compares
+  `%Nat.equal(109, code)` and so on in straight-line code. Longer
+  literals stay loops. SW-7375's guard (no unrolling where another
+  argument computes, so `trmc`'s constant-stack builders keep their tail)
+  now lets `Nat` arithmetic through (`lengthOnto`'s count): it calls
+  nothing, so it hides no recursion. `STITCHWORT_UNROLL_CHARS=0` turns
+  the rule off. Copies made in the run over handler twins, which counts
+  copies from 0 again, are kept apart from the first run's names (a copy
+  of `Std.List.decEq` was named `[34]` twice in the library).
+- **A stack regression, fixed** (found in review). A list builder that
+  starts a literal again (`| [] => build m "ab".toList (k + 1)`) was
+  unrolled into copies that call themselves through a `let` between
+  their cells, or call one another round a ring (`build[4]` → `[5]` →
+  `[6]` → `[4]`); `trmc` sees neither, so 4,000,003 elements ran out of
+  the machine's 2,000,000 frames where the function's own loop runs in
+  constant stack. One variant (`['a', 'b']`, from SW-7375) already failed
+  on main. Now, in a function that builds its result around a call of
+  itself (`builds_around`), a chain is unrolled within the function only
+  over the rest of the chain its copy was made for (`Simp::restarts`), so
+  the restarting call stays the function's own and `trmc` makes it a
+  loop. Chosen over teaching `trmc` to look through a `let` and to twin
+  rings of copies: that is a new kind of loop for `trmc` (several
+  functions, a cell's index carried round) for no measured gain, since
+  scan and expressions have no such builder. Restricting it to builders
+  matters: refusing every restart cost expressions 2.4% (45.27 G), whose
+  precedence levels start again inside brackets, a recursion as deep as
+  the brackets, not a loop. A copy that calls itself is not inlined where
+  it's made.
+- **Prediction and stop line** (before building): scan −2.8%
+  (`lengthOnto` ~2.1%, `stripPrefixBy` ~0.7%), expressions small; stop
+  under −1.4% on scan.
+- **Instructions** (`instructions.py`, 1 run, release builds, before /
+  after, **measured**): expressions 44.80 G / 44.21 G (−1.3%); scan
+  30.12 G / 29.69 G (−1.4%, at the stop line); bridge 23.09 / 23.09;
+  disk 31.80 / 31.82; octopus 9.12 / 9.12. Day 3 executable the same
+  size, day 18 +1 KB. Machine profile of scan ×20: 0.888 s → 0.832 s,
+  `stripPrefixBy` 214,081 calls (from 685,063), `lengthOnto` 589,522.
+- **Left.** The remaining `lengthOnto` and `stripPrefixBy` calls are
+  `pick`'s words (`"do()"`, `"don't()"`), turned into lists at run time
+  inside `List.find`'s twin, where the pair isn't known (SW-7394's
+  ground). Inlining every small copy where it's made, not only those
+  for a literal, measured −1.9% scan and −1.5% expressions, but a copy
+  for a literal list of constructors that inlined the next built more
+  than the original and was refused as worse (`a_lambda_capturing_variables`
+  lost its folded `map`).
+- **After the stack fix** (same measure): expressions 44.20 G (−1.3%),
+  scan 29.65 G (−1.6%), bridge 23.09, disk 31.80, octopus 9.12.
+- **Tests.** `machine::list_builders_restarting_on_a_literal_dont_grow_the_stack`
+  (the review's five variants, 4,000,003 elements each, default frames;
+  failed before the fix) and `handler_direct::builders_restarting_on_a_literal_agree_in_few_frames`
+  (machine and native, characters unrolled and not, 10,000 frames).
+  `lower::a_short_literal_list_is_unrolled` (fails with the
+  rule off), `handler_direct::character_literals_unroll_and_agree`
+  (machine, native, rule on and off, with and without handler removal:
+  empty, non-ASCII, seven and eight characters, `pick` of words).
+  `lower::a_literal_and_its_comparison_are_known` now looks for the
+  compared character rather than the literal, which is gone.
