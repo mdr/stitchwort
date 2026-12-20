@@ -68212,14 +68212,14 @@
     {
       "id": 7414,
       "title": "[Sonnet] dev/profile_top.py: a --callers FRAME option (who calls a frame, with sample shares), so a shared helper like lengthOnto can be attributed (SW-7409 friction: --focus shows frames under, not callers)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 20:01, DeepSeek, est. 20 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
