@@ -1993,7 +1993,9 @@ pub unsafe extern "C" fn sw_prim(
             *dst = Value::Tag(shapes.unit);
             return;
         }
-        let refs: Vec<&Value> = (0..n as usize).map(|i| &**args.add(i)).collect();
+        // On the stack: a heap vector was an allocation and a free per call.
+        let refs: smallvec::SmallVec<[&Value; 4]> =
+            (0..n as usize).map(|i| &**args.add(i)).collect();
         if !charge_prim(&mut *context.cast_mut(), shapes, op, &refs) {
             return;
         }
@@ -2082,7 +2084,12 @@ pub unsafe extern "C" fn sw_prim_owned(
         let (shapes, op) = shapes_and_op(context, op);
         crate::call_counts::hit_op(number, op, true);
         let owned = (0..n as usize).map(|i| args.add(i).read());
-        let v = crate::prims::eval_owned(shapes, op, owned.collect::<Vec<Value>>(), site);
+        let v = crate::prims::eval_owned(
+            shapes,
+            op,
+            owned.collect::<smallvec::SmallVec<[Value; 4]>>(),
+            site,
+        );
         dst.write(v);
     }
 }
@@ -2118,7 +2125,9 @@ pub unsafe extern "C" fn sw_test(
     // SAFETY: the caller's contract.
     unsafe {
         let (s, op) = shapes_and_op(context, op);
-        let refs: Vec<&Value> = (0..n as usize).map(|i| &**args.add(i)).collect();
+        // On the stack: a heap vector was an allocation and a free per call.
+        let refs: smallvec::SmallVec<[&Value; 4]> =
+            (0..n as usize).map(|i| &**args.add(i)).collect();
         match crate::prims::eval(s, op, &refs).tag() {
             Some(t) if t == s.true_ => 1,
             Some(t) if t == s.false_ => 0,

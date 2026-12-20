@@ -304,7 +304,7 @@ pub struct TranslateResume {
 }
 
 impl TranslateResume {
-    pub(crate) fn take_children(&mut self, out: &mut Vec<Value>) {
+    pub(crate) fn take_children(&mut self, out: &mut crate::value::WorkList) {
         self.resume.take_children(out);
         crate::value::take_from(std::slice::from_mut(&mut self.op), out);
     }
@@ -322,7 +322,7 @@ pub struct StateRun {
 }
 
 impl StateRun {
-    pub(crate) fn take_children(&mut self, out: &mut Vec<Value>) {
+    pub(crate) fn take_children(&mut self, out: &mut crate::value::WorkList) {
         take_handler(&mut self.handler, out);
         crate::value::take_from(std::slice::from_mut(&mut self.rest), out);
         crate::value::take_from(std::slice::from_mut(&mut self.arg), out);
@@ -330,7 +330,7 @@ impl StateRun {
     }
 }
 
-fn take_handler(handler: &mut Rc<Handler>, out: &mut Vec<Value>) {
+fn take_handler(handler: &mut Rc<Handler>, out: &mut crate::value::WorkList) {
     if let Some(handler) = Rc::get_mut(handler) {
         match handler {
             Handler::Fold { done, call, .. } | Handler::State { done, call, .. } => {
@@ -347,7 +347,7 @@ fn take_handler(handler: &mut Rc<Handler>, out: &mut Vec<Value>) {
 }
 
 impl Resume {
-    pub(crate) fn take_children(&mut self, out: &mut Vec<Value>) {
+    pub(crate) fn take_children(&mut self, out: &mut crate::value::WorkList) {
         take_handler(&mut self.handler, out);
         crate::value::take_from(std::slice::from_mut(&mut self.rest), out);
         crate::value::take_from(std::slice::from_mut(&mut self.pending), out);

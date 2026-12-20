@@ -295,6 +295,19 @@ impl Value {
         )
     }
 
+    /// Whether it is deep and has other strong references, so that
+    /// dropping it only gives one up.
+    #[inline]
+    fn is_shared(&self) -> bool {
+        match self {
+            Value::Data(_, fields) => Rc::strong_count(&fields.0) > 1,
+            Value::Fun(f) => Rc::strong_count(f) > 1,
+            Value::Delay(d) => Rc::strong_count(d) > 1,
+            Value::Array(items) => Rc::strong_count(items) > 1,
+            _ => false,
+        }
+    }
+
     /// Sets it to [`Value::Erased`], dropping what it was. A value that
     /// owns nothing (an already erased field, a number, a tag) is
     /// overwritten without a call to the drop glue, which is out of line:
@@ -315,13 +328,18 @@ impl Value {
 
 // ------------------------------------------------------------- freeing
 
+/// The values a free has still to walk. Most frees hold a few at a time,
+/// so they stay on the stack: a heap vector was an allocation, and often a
+/// regrowth, per free that needed one (SW-7407).
+pub(crate) type WorkList = smallvec::SmallVec<[Value; 8]>;
+
 /// Moves the values `v` owns, if it's their only owner, into `out`, so
 /// that dropping `v` frees nothing more than itself.
-fn take_children(v: &mut Value, out: &mut Vec<Value>) {
+fn take_children(v: &mut Value, out: &mut WorkList) {
     match v {
         Value::Data(_, fields) => {
             if let Some(slice) = Rc::get_mut(&mut fields.0) {
-                take_from(slice, out);
+                take_owned_from(slice, out);
             }
         }
         Value::Fun(f) => {
@@ -343,10 +361,44 @@ fn take_children(v: &mut Value, out: &mut Vec<Value>) {
     }
 }
 
-pub(crate) fn take_from(values: &mut [Value], out: &mut Vec<Value>) {
+pub(crate) fn take_from(values: &mut [Value], out: &mut WorkList) {
     for v in values {
         if v.is_deep() {
             out.push(std::mem::take(v));
+        }
+    }
+}
+
+/// [`take_from`] for the fields of a cell about to be freed, except that
+/// the first deep field that is [shared](Value::is_shared) stays where it
+/// is, to be given up with the cell: that is only a decrement, as long as
+/// the cell goes before anything taken out of it is freed (the walks drop
+/// a value before its children; `Fields::drop` calls [`give_up_shared`]
+/// first), since its other references are then all outside the cell. Only
+/// one may stay: two fields holding the same value would free it inside
+/// the cell's drop, nested, so the second goes to the work list as before.
+/// This is what lets a list of shared items (a `List Char`, whose
+/// characters are shared cells) take [`free_chain`]'s path, with no work
+/// list.
+fn take_owned_from(values: &mut [Value], out: &mut WorkList) {
+    let mut kept_shared = false;
+    for v in values {
+        if v.is_deep() {
+            if !kept_shared && v.is_shared() {
+                kept_shared = true;
+            } else {
+                out.push(std::mem::take(v));
+            }
+        }
+    }
+}
+
+/// Drops the shared field [`take_owned_from`] or [`owned_fields`] left in
+/// a cell, once the rest are taken out: the only deep field left.
+fn give_up_shared(values: &mut [Value]) {
+    for v in values {
+        if v.is_deep() {
+            *v = Value::Erased;
         }
     }
 }
@@ -373,6 +425,27 @@ fn deep_fields(values: &[Value]) -> Deep {
     found
 }
 
+/// [`deep_fields`], counting only the fields [`take_owned_from`] would
+/// take.
+#[inline(always)]
+fn owned_fields(values: &[Value]) -> Deep {
+    let mut found = Deep::None;
+    let mut kept_shared = false;
+    for (at, v) in values.iter().enumerate() {
+        if v.is_deep() {
+            if !kept_shared && v.is_shared() {
+                kept_shared = true;
+                continue;
+            }
+            if let Deep::One(_) = found {
+                return Deep::Many;
+            }
+            found = Deep::One(at);
+        }
+    }
+    found
+}
+
 /// Frees `v` and what it alone owns, as [`free`] would from a work list of
 /// just `v`, in the same order, but with no work list while each value has
 /// at most one deep child: a cell or closure with one deep field, or a
@@ -382,19 +455,25 @@ fn deep_fields(values: &[Value]) -> Deep {
 fn free_chain(mut v: Value) {
     let mut items = 1u64;
     loop {
-        let fields = match &mut v {
-            Value::Data(_, fields) => Rc::get_mut(&mut fields.0),
+        let (fields, cell) = match &mut v {
+            Value::Data(_, fields) => (Rc::get_mut(&mut fields.0), true),
             Value::Fun(f) => match Rc::get_mut(f) {
-                Some(Fun::Closure { captures, .. }) => Some(&mut captures[..]),
+                Some(Fun::Closure { captures, .. }) => (Some(&mut captures[..]), false),
                 Some(_) => break,
-                None => None,
+                None => (None, false),
             },
             _ => break,
         };
-        // A shared value's drop only gives up a reference.
+        // A shared value's drop only gives up a reference. So does a cell's
+        // shared field left in place (`take_owned_from`): `v` is dropped
+        // before its child is looked at.
         let child = match fields {
             None => None,
-            Some(fields) => match deep_fields(fields) {
+            Some(fields) => match if cell {
+                owned_fields(fields)
+            } else {
+                deep_fields(fields)
+            } {
                 Deep::None => None,
                 Deep::One(at) => Some(std::mem::take(&mut fields[at])),
                 Deep::Many => break,
@@ -415,18 +494,19 @@ fn free_chain(mut v: Value) {
     // `free` walks `v` itself, so that `take_children` keeps one caller and
     // stays inlined in `free`'s loop (out of line, it cost scan about 1% more
     // instructions, SW-6724).
-    let mut pending = Vec::with_capacity(4);
+    let mut pending = WorkList::new();
     pending.push(v);
-    free(pending);
+    free(&mut pending);
 }
 
 /// Frees what `pending` holds without recursing: each value's children are
-/// moved out before it's dropped.
-fn free(mut pending: Vec<Value>) {
+/// moved out before it's dropped. Borrowed, not moved: the list is on the
+/// caller's stack.
+fn free(pending: &mut WorkList) {
     let (mut items, mut peak) = (0u64, pending.len());
     while let Some(mut v) = pending.pop() {
         items += 1;
-        take_children(&mut v, &mut pending);
+        take_children(&mut v, pending);
         peak = peak.max(pending.len());
     }
     crate::call_counts::hit_walk(items, peak);
@@ -447,7 +527,7 @@ impl Fun {
         }
     }
 
-    fn take_children(&mut self, out: &mut Vec<Value>) {
+    fn take_children(&mut self, out: &mut WorkList) {
         match self {
             Fun::Global(_) | Fun::DoneK | Fun::JumpK => {}
             Fun::StateRun(run) => {
@@ -480,7 +560,7 @@ impl Fun {
 }
 
 impl Delay {
-    fn take_children(&mut self, out: &mut Vec<Value>) {
+    fn take_children(&mut self, out: &mut WorkList) {
         match self {
             Delay::Now(a) | Delay::Lift(a) => take_from(std::slice::from_mut(a), out),
             Delay::Bind(a, b) | Delay::Map(a, b) | Delay::Pfix(a, b) => {
@@ -514,12 +594,23 @@ impl Drop for Fields {
             let deep = slice.iter().any(Value::is_deep);
             crate::call_counts::hit_free(crate::call_counts::Free::cell(slice.len()), deep);
             if deep {
-                if let Deep::One(at) = deep_fields(slice) {
-                    free_chain(std::mem::take(&mut slice[at]));
-                } else {
-                    let mut pending = Vec::new();
-                    take_from(slice, &mut pending);
-                    free(pending);
+                // A shared field left in place is given up before the
+                // fields taken out are freed: freeing them first could
+                // drop its other references, and the cell's own drop would
+                // then free it, nested (`take_owned_from`).
+                match owned_fields(slice) {
+                    Deep::None => {}
+                    Deep::One(at) => {
+                        let child = std::mem::take(&mut slice[at]);
+                        give_up_shared(slice);
+                        free_chain(child);
+                    }
+                    Deep::Many => {
+                        let mut pending = WorkList::new();
+                        take_owned_from(slice, &mut pending);
+                        give_up_shared(slice);
+                        free(&mut pending);
+                    }
                 }
             }
         }
@@ -554,9 +645,9 @@ impl Drop for ArrayItems {
         if let Deep::One(at) = deep_fields(&self.0) {
             free_chain(std::mem::take(&mut self.0[at]));
         } else {
-            let mut pending = Vec::new();
+            let mut pending = WorkList::new();
             take_from(&mut self.0, &mut pending);
-            free(pending);
+            free(&mut pending);
         }
     }
 }
@@ -583,20 +674,20 @@ impl Drop for Fun {
             crate::call_counts::hit_free(crate::call_counts::Free::Closure, true);
             return free_chain(std::mem::take(&mut captures[at]));
         }
-        let mut pending = Vec::new();
+        let mut pending = WorkList::new();
         self.take_children(&mut pending);
         crate::call_counts::hit_free(self.free_kind(), !pending.is_empty());
-        free(pending);
+        free(&mut pending);
     }
 }
 
 impl Drop for Delay {
     fn drop(&mut self) {
         crate::value_census::delay_freed(self);
-        let mut pending = Vec::new();
+        let mut pending = WorkList::new();
         self.take_children(&mut pending);
         crate::call_counts::hit_free(crate::call_counts::Free::Delay, !pending.is_empty());
-        free(pending);
+        free(&mut pending);
     }
 }
 
@@ -707,6 +798,53 @@ mod tests {
             }));
         }
         drop(f);
+    }
+
+    /// SW-7407: a list whose items are one shared cell (as a `List Char`'s
+    /// are) is freed along the chain, with each item's reference given up
+    /// as its cell is freed, not on a work list after all the cells.
+    #[cfg(feature = "alloc-trace")]
+    #[test]
+    fn a_shared_item_is_given_up_with_its_cell() {
+        crate::alloc_trace::start();
+        let item = Value::data(7, [Value::Nat(65)]);
+        let mut list = Value::Tag(0);
+        for _ in 0..3 {
+            list = Value::data(1, [item.clone(), list]);
+        }
+        drop(list);
+        let trace = crate::alloc_trace::finish().render();
+        let lines: Vec<&str> = trace.lines().collect();
+        let item_id = lines[0].split(' ').nth(1).unwrap();
+        let first_item_dec = lines
+            .iter()
+            .position(|l| *l == format!("dec {item_id}"))
+            .unwrap();
+        let last_free = lines.iter().rposition(|l| l.starts_with("free ")).unwrap();
+        assert!(first_item_dec < last_free, "{trace}");
+        drop(item);
+    }
+
+    /// Only one shared field stays in a cell being freed: a chain of cells
+    /// each holding the next value twice would otherwise free the next one
+    /// inside the cell's own drop, recursing once per cell.
+    #[test]
+    fn shared_fields_are_freed_without_recursing() {
+        let item = Value::data(7, [Value::Nat(65)]);
+        let mut list = Value::Tag(0);
+        for _ in 0..2_000_000u64 {
+            list = Value::data(1, [item.clone(), list]);
+        }
+        drop(list);
+        let Value::Data(_, fields) = &item else {
+            unreachable!()
+        };
+        assert_eq!(Rc::strong_count(&fields.0), 1);
+        let mut twice = Value::Tag(0);
+        for _ in 0..2_000_000u64 {
+            twice = Value::data(2, [twice.clone(), twice]);
+        }
+        drop(twice);
     }
 
     /// SW-1892: an array nested in an array, dropped directly, not through
