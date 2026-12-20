@@ -8330,3 +8330,27 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
 - **Baseline** (`instructions.py --runs 1`, release build, no dev
   features): expressions 44.85 G, scan 30.08 G, bridge 23.10 G, disk
   31.80 G, octopus 9.12 G.
+
+### SW-7379: does the first optimiser run lose a loop's `[reuse]` variant when it copies it for a closure? (20 Dec 2026)
+
+- **Answer: no, by construction.** `reuse::apply` runs after the optimiser,
+  the handler twins' run, TRMC and dead parameters (`lower.rs`), over the
+  final program, and plans each global, copies for closures included, on
+  its own body. The copies made for a closure are ordinary globals by then,
+  so each gets a `[reuse]` variant where its body (or a call down it)
+  builds a cell of a size some caller holds a token for. The dump of scan
+  has `[reuse]` variants of `find[...][2]`, `find[...][3]`, `text.λ141[6]`,
+  `oneOfFrom[7]` and `findAllFuel.%match1[37]`, all copies for closures.
+  What SW-7374 saw in twins (the copy of `findAll` costing 2.7%) is
+  therefore not a lost variant, and `used_here`'s special case stays as it
+  is: its comment's reason is not what it says, but the guard still
+  measured as a gain there (SW-7374).
+- **The one loss found: the growth cap.** `MIN_GROWTH` (2,000 nodes) is
+  the budget of a program under 8,000 nodes. Only scan reaches it: 23
+  copies, 1,985 nodes added, `capped: true` (expressions 24 copies, 1,579
+  nodes; bridge 22, 1,463; disk 25, 1,733; octopus 14, 1,217; none capped).
+  With `MIN_GROWTH` at 8,000 scan gets 30 copies (2,623 nodes) and
+  30.13 G becomes 30.05 G (-0.27%, one run) **[measured]**: under the
+  0.5% bar, so not changed.
+- Measured with a temporary print of `reuse::Stats` in `lower.rs` (not
+  committed); baseline scan 30.13 G on this build.
