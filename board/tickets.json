@@ -67681,7 +67681,7 @@
     {
       "id": 7386,
       "title": "[Sonnet] uses --unused (and --dead) list given-up local definitions from SW-7343's retry path (the kernel holds two Main.localDef.go; scope binds the real one): skip definitions a retry abandoned (SW-7343 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67689,10 +67689,13 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Started 20 Dec 15:17, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 15:17, Sonnet, est. 30 min.\n\nMerged 20 Dec. Model result: Sonnet, worked, 7 min (est. 30).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "78dddc0d8e",
+        "562cc88f74"
+      ]
     },
     {
       "id": 7387,
@@ -67820,7 +67823,7 @@
     {
       "id": 7394,
       "title": "[Opus] Handler removal stage 5 gap: Parse.oneOf over a literal list inside a handler twin isn't unrolled past its first alternative (the copy then calls the general oneOfFrom, which calls the rest through closures); measure on scan/expressions first, prediction and stop (SW-7388 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67828,10 +67831,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:23, Opus, measure first, est. 45 min.",
+      "body": "Started 20 Dec 15:23, Opus, measure first, est. 45 min.\n\nMerged write-up 20 Dec. Model result: Opus, worked (measured, nothing to gain, not built), 5 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "2fade80185",
+        "203b6e8b9e"
+      ]
     },
     {
       "id": 7395,
