@@ -427,8 +427,9 @@ def check(): {IO} () := IO.print "${runCounter bumpAll}"
 /// Two handle sites in sibling arms of one body, where the lowerer may give
 /// a slot bound inside the first site's computation the number of a
 /// variable the second reads from outside its own. Built by hand from
-/// `runBoth`'s IR (recursive and reached through a list, so the optimiser
-/// neither inlines nor specialises it), since the optimiser removes such
+/// `runBoth`'s IR (recursive and reached through a list built at run time,
+/// so the optimiser neither inlines, specialises nor unrolls it, and the
+/// edited body is the one that runs), since the optimiser removes such
 /// `let`s from source probes: the `else` arm's site (translated first)
 /// binds `v4` to a closure inside its computation; the `then` arm binds
 /// `v4` to the parameter `f` outside its site and runs it. What the first
@@ -466,8 +467,11 @@ def runEach (fs: List (() → {Counter} Nat)) (b: Bool): List Nat := match fs wi
   | [] => []
   | [f, ..rest] => [runBoth 1 b f, ..runEach rest b]
 
+def jobs (n: Nat): List (() → {Counter} Nat) := List.replicate n (() => sumUp [5] 0)
+
 def check(): {IO} () :=
-  IO.print "${runEach [() => sumUp [5] 0] True} ${runEach [() => sumUp [5] 0] False}"
+  let fs := jobs (IO.args().length + 1)
+  IO.print "${runEach fs True} ${runEach fs False}"
 "#
     )
     .replace("import Std (Empty,", "import Std (Bool, Empty,")
@@ -1146,6 +1150,110 @@ def main(): {IO} () :=
         assert!(
             sizes[1] < sizes[0],
             "the twins' code, off and on: {sizes:?}"
+        );
+    });
+}
+
+/// Literal lists of alternatives unrolled (stage 5, step 2;
+/// `STITCHWORT_UNROLL=0` turns it off): a recursive function over a
+/// literal list is copied for the list, each copy taking one element, in
+/// plain code (`firstSome`) and in handler twins (`oneOf`, `pick`). The
+/// program prints the same with the rule on and off, on the machine and
+/// natively: alternatives that fail, an empty list, a list built at run
+/// time (not unrolled), alternatives that abort, and a list longer than
+/// the rule takes.
+#[test]
+fn literal_lists_of_alternatives_unroll_and_agree() {
+    use stitchwort_rt::opt::with_unroll;
+    let source = r#"
+import Std (Char, Empty, IO, List, Nat, NonEmptyList, Option, Parse, Result, Text)
+
+ability Stop where
+  stop: () → {Stop} Empty
+
+def firstSome (tries: List (Nat → Option Nat)) (n: Nat): Option Nat := match tries with
+  | [] => None
+  | [t, ..rest] => match t n with
+    | Some v => Some v
+    | None => firstSome rest n
+
+def attempt (tries: List (Nat → {Stop} Nat)) (n: Nat): {Stop} Nat := match tries with
+  | [] => Empty.absurd Stop.stop()
+  | [t, ..rest] => if n > 100 then t n else attempt rest (n + t n)
+
+def guarded (program: () → {Stop} Nat): Option Nat :=
+  handle program() with
+    | return v => Some v
+    | Stop.stop u, k => None
+
+def word(): {Parse Char} Nat := Parse.pick [("mul(", 1), ("do()", 2), ("don't()", 3)]
+
+def atom(): {Parse Char} Nat :=
+  Parse.oneOf [() => Parse.fail "never", word, Parse.nat, () => Parse.between "(" ")" Parse.nat]
+
+def built (n: Nat): List (() → {Parse Char} Nat) := List.replicate n (() => Parse.nat())
+
+def letters(): {Parse Char} Nat :=
+  Parse.oneOf [() => Parse.char 'a' |> (c => 1), () => Parse.char 'b' |> (c => 2), () => Parse.char 'c' |> (c => 3),
+    () => Parse.char 'd' |> (c => 4), () => Parse.char 'e' |> (c => 5), () => Parse.char 'f' |> (c => 6),
+    () => Parse.char 'g' |> (c => 7), () => Parse.char 'h' |> (c => 8), () => Parse.char 'i' |> (c => 9),
+    () => Parse.char 'j' |> (c => 10)]
+
+def show (r: Result Nat Parse.Failure): Text := match r with
+  | Ok n => "${n}"
+  | Err _ => "failed"
+
+def main(): {IO} () :=
+  let k := 3
+  IO.print "${firstSome [m => if m > 5 then Some (m + k) else None, m => Some (m * 2)] 4}"
+  IO.print "${firstSome [m => None, m => None] 4}"
+  IO.print "${firstSome [] 4}"
+  IO.print "${guarded (() => attempt [m => m + 1, m => m * k, m => Empty.absurd Stop.stop()] 7)}"
+  IO.print "${guarded (() => attempt [m => m + 1, m => m * k, m => m + 50, m => m * 2] 7)}"
+  IO.print "${guarded (() => attempt [] 7)}"
+  IO.print "${["do()", "don't()", "42", "(7)", "x", "(8"].map (line => show (Parse.whole line.toList atom))}"
+  IO.print (show (Parse.whole "12".toList (() => Parse.oneOf (NonEmptyList.cons (() => Parse.fail "no") (built 3)))))
+  IO.print "${["a", "f", "j", "z"].map (line => show (Parse.whole line.toList letters))}"
+"#
+    .to_string();
+    let expected = "Some 8\nNone\nNone\nNone\nSome 340\nNone\n\
+        [\"2\", \"3\", \"42\", \"7\", \"failed\", \"failed\"]\n12\n\
+        [\"1\", \"6\", \"10\", \"failed\"]\n";
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        assert_eq!(reference(&mut session), expected, "reference");
+        let mut copies = Vec::new();
+        for on in [false, true] {
+            for (direct, handlers) in [(true, true), (false, false)] {
+                let (program, limits) =
+                    with_unroll(on, || lowered_with(&mut session, direct, handlers, true));
+                let what = format!("unrolled: {on}, handler removal: {handlers}");
+                assert_eq!(machine(&program, limits), expected, "machine, {what}");
+                assert_eq!(native(&program, limits), expected, "native, {what}");
+                if handlers {
+                    // Copies of `firstSome` (plain code) and of the
+                    // twins of `oneOfFrom` and `List.find`.
+                    let of = |name: &str| {
+                        (program.globals.iter())
+                            .filter(|g| {
+                                g.name.contains(name)
+                                    && g.name.contains('[')
+                                    && !g.name.ends_with("[reuse]")
+                            })
+                            .count()
+                    };
+                    copies.push([
+                        of("firstSome"),
+                        of("Std.Parse.oneOfFrom"),
+                        of("Std.List.find"),
+                    ]);
+                }
+            }
+        }
+        let [off, on] = [copies[0], copies[1]];
+        assert!(
+            (0..3).all(|i| on[i] > off[i]),
+            "copies of firstSome, oneOfFrom and List.find, off and on: {off:?}, {on:?}"
         );
     });
 }

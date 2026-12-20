@@ -8065,3 +8065,69 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   the run on and off), the other `handler_direct::` tests (which now run
   with it on), `partial_direct::`, `n4::` handler agreement, the copy
   audits.
+
+### SW-7375: handler removal, stage 5 step 2: literal lists of alternatives unrolled (20 Dec 2026)
+
+- **Status:** in review. Inside both stop lines, short of both
+  predictions; written up, not polished.
+- **Problem.** After step 1, scan's parsers sat in lists of alternatives
+  (`oneOf [mul, do, don't]`, `pick`'s words), from which the specialiser
+  knew no closure: `oneOfFrom[handled]` and `List.find[handled]` looked
+  each alternative's twin up at run time, on every try.
+- **Change** (`opt.rs`: `Simp::spine`, `unaliased`, `small_data`;
+  `STITCHWORT_UNROLL=0` switches it all off). A chain of at most eight
+  constructors of one type with at least one element (a literal list)
+  is a shape a recursive function is copied for where it takes that
+  argument apart; the copy's match takes one arm and the call on the rest
+  gets its own copy, down to the end, so each element is known where it's
+  used. Functions among the elements are copied for though they change
+  each round (Lean's "fixed" rule is waived while a chain bounds the
+  copies); the cost and `Own` checks still refuse a copy that builds the
+  list again. Supporting: a `let` of a small literal is split into
+  `let`s of its parts (as records of functions already were), so a match
+  on it takes its arm; and in the second run the analyses read a twin
+  through `unaliased`, since an unsimplified twin binds its parameters
+  to other names and no rule saw them used (this alone also lets step 1's
+  rules copy more in twins). General, not named after `Parse`: the same
+  rule unrolls `List.map`, `stripPrefixBy`, `lengthOnto` and users'
+  functions over literal lists.
+- **Prediction** (SW-7371, whole stage 5): expressions ≤ 41.7 G (stop
+  above 49.3 G), scan ≤ 39.7 G (stop above 46.4 G).
+- **Measured** (`instructions.py --runs 1`, native, deterministic; one
+  release binary, `STITCHWORT_UNROLL=0` against the default; answers as
+  `expected.txt`):
+
+  | program | off (step 1) | on | change | prediction | stop |
+  |---|---:|---:|---:|---:|---:|
+  | expressions (x180) | 50.61 G | **48.50 G** | -4.2% | 41.7 G | 49.3 G |
+  | scan (x200) | 50.65 G | **43.19 G** | -14.7% | 39.7 G | 46.4 G |
+  | bridge (x150) | 24.58 G | 24.04 G | -2.2% | | |
+  | disk (x45) | 33.19 G | 32.68 G | -1.5% | | |
+  | octopus | 9.22 G | 9.22 G | 0.0% | | |
+  | Collatz, N = 300,000 (`CollatzPartial.sw`) | 7.620 G | 7.621 G | +0.01% | | |
+
+  Before `unaliased` was switched with the rest, a run with only it on
+  measured expressions 48.67 G and scan 49.31 G: so on expressions
+  most of the gain is step 1's rules seeing twins' parameters, and on
+  scan most is the unrolling (49.31 G to 43.19 G).
+- **Where the rest is** (from the IR, not profiled). Day 18's `operand`
+  is unrolled (its second alternative's twin called directly), but
+  `operator`'s `pick` is over `operators.map …`, a list built per try,
+  which no compile-time rule unrolls; with the `Step` and `Option` cells
+  the small combinators build and their callers match at once (SW-7371's
+  third kind of specialising) that is most of the distance to the
+  hand-specialised twin **[estimated]**. Scan's `pick` and `oneOf` are
+  unrolled; what's left there is the library's data (each try builds
+  `Parse.Literal` from text and notes failures), as SW-7371 found in the
+  hand-specialised twin.
+- **Size** (`build --native` bytes, off / on): Day 18 of 2020 2,875,824 /
+  3,092,592 (+7.5%, the second run copying more twins once it sees their
+  parameters), Day 3 of 2024 2,991,728 / 2,991,872 (0.0%), Collatz
+  1,569,192 both.
+- **Tests.** `handler_direct::literal_lists_of_alternatives_unroll_and_agree`
+  (plain code and twins: failing alternatives, an empty list, a list
+  built at run time, alternatives that abort, a list of ten alternatives,
+  over the limit; reference, machine and native agree with the rule on
+  and off, and copies are made with it on). `handler_direct::a_slot_bound_at_one_handle_site_is_not_read_at_the_next`
+  edits `runBoth`'s IR by hand and now lowers with the rule off, since
+  unrolled `runEach` calls copies of `runBoth` instead.

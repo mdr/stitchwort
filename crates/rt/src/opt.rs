@@ -114,6 +114,10 @@ const EARLY_DEPTH: u32 = 8;
 /// capturing a closure capturing a partial application is three deep, as
 /// in a grid's `map` given a lambda that counts neighbours with a lookup.
 const SHAPE_DEPTH: u32 = 3;
+/// The most constructors of one type a known argument may chain for a
+/// copy unrolled over it ([`Simp::spine`]): a literal list of seven
+/// alternatives and its end.
+const UNROLL_CELLS: usize = 8;
 /// The deepest body the passes here take on.
 pub(crate) const MAX_NESTING: usize = 1000;
 
@@ -237,6 +241,8 @@ impl Cx {
             nested: 0,
             twins: twins.is_some(),
             step: twins.and_then(|(step, _)| step),
+            unroll: unroll_enabled(),
+            unrolled: HashMap::default(),
         }
     }
 }
@@ -307,6 +313,36 @@ struct Cx {
     /// `Direct.Step`, whose `Entry` and `NoEntry` a direct entry looked up
     /// at compile time gives ([`Simp::direct_entry`]).
     step: Option<TypeId>,
+    /// Whether copies are unrolled over known constructors
+    /// ([`Simp::spine`], [`unroll_enabled`]).
+    unroll: bool,
+    /// The copies made for a known constructor chain ([`Simp::spine`]),
+    /// with the chains' types: their calls of what they were copied from
+    /// may pass a chain's end.
+    unrolled: HashMap<usize, Vec<TypeId>>,
+}
+
+thread_local! {
+    static UNROLL: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether the specialiser unrolls a recursive function over a literal
+/// list of its argument ([`Simp::spine`]), and reads a twin's parameters
+/// through the names it binds them to ([`unaliased`]): on unless
+/// `STITCHWORT_UNROLL=0` (docs/proposals/handler-removal.md §7, stage 5,
+/// step 2).
+pub fn unroll_enabled() -> bool {
+    UNROLL
+        .get()
+        .unwrap_or_else(|| std::env::var_os("STITCHWORT_UNROLL").is_none_or(|v| v != "0"))
+}
+
+/// `f`, with unrolling over literal lists on or off on this thread.
+pub fn with_unroll<R>(on: bool, f: impl FnOnce() -> R) -> R {
+    let old = UNROLL.replace(Some(on));
+    let out = f();
+    UNROLL.set(old);
+    out
 }
 
 /// What [`Cx::open_copies`] records of a copy.
@@ -611,6 +647,7 @@ impl Cx {
             fuel: FUEL,
             depth: 0,
             global,
+            spine_end: Vec::new(),
         };
         let expr = s.simp(expr);
         let expr = s.take_apart(expr);
@@ -1248,6 +1285,11 @@ enum Known {
     /// where it's read, which would build the inner ones again, but a
     /// shape a copy can be made for ([`Simp::shape`]).
     Nested(Expr),
+    /// A constructor of such values and of constructors of the same kind
+    /// (a literal list of closures): not read where it's used, which would
+    /// build it again, but a shape a copy can be unrolled over
+    /// ([`Simp::spine`]).
+    Data(Expr),
 }
 
 struct Simp<'a> {
@@ -1258,6 +1300,10 @@ struct Simp<'a> {
     fuel: u32,
     depth: u32,
     global: Option<usize>,
+    /// The types whose single constructor (a list's end) [`Simp::spine`]
+    /// takes as a chain: in a call an unrolled copy makes of what it was
+    /// copied from, the types of the chains it was copied for.
+    spine_end: Vec<TypeId>,
 }
 
 impl Simp<'_> {
@@ -1304,6 +1350,9 @@ impl Simp<'_> {
             }
             Expr::Closure(..) | Expr::PartialApp(..) if function_value(value) => {
                 self.env.insert(slot, Known::Nested(value.clone()));
+            }
+            Expr::Ctor(..) if self.cx.unroll && data_value(value) => {
+                self.env.insert(slot, Known::Data(value.clone()));
             }
             _ => {}
         }
@@ -1398,8 +1447,10 @@ impl Simp<'_> {
         // but `r` is now known to be `C` of trivial fields, so a match on
         // it takes its arm and a method read from it is known
         // ([`Simp::learn`]).
+        // So too for a small literal of such values (`[p, q, r]`), so that
+        // a copy unrolled over it takes its arms ([`Simp::spine`]).
         if let Expr::Ctor(_, _, fields) = &value
-            && makes_record(&value)
+            && (makes_record(&value) || (self.cx.unroll && small_data(&value)))
             && !fields.iter().all(trivial)
         {
             let Expr::Ctor(t, c, fields) = value else {
@@ -2079,10 +2130,13 @@ impl Simp<'_> {
         }
         match e {
             Expr::Local(s) => match self.env.get(s) {
-                Some(Known::Fun(f) | Known::Nested(f)) => self.shape(&f.clone(), holes, depth),
+                Some(Known::Fun(f) | Known::Nested(f) | Known::Data(f)) => {
+                    self.shape(&f.clone(), holes, depth)
+                }
                 Some(Known::Ctor(t, c, fields)) => {
                     let (t, c, fields) = (*t, *c, fields.clone());
                     self.record_shape(t, c, &fields, holes, depth)
+                        .or_else(|| self.spine(t, c, &fields, holes, depth))
                 }
                 _ => None,
             },
@@ -2096,8 +2150,114 @@ impl Simp<'_> {
                 *h,
                 held.iter().map(|x| self.open(x, holes, depth)).collect(),
             )),
-            Expr::Ctor(t, c, fields) => self.record_shape(*t, *c, fields, holes, depth),
+            Expr::Ctor(t, c, fields) => self
+                .record_shape(*t, *c, fields, holes, depth)
+                .or_else(|| self.spine(*t, *c, fields, holes, depth)),
             _ => None,
+        }
+    }
+
+    /// The shape of a chain of constructors of `t`, a type of several,
+    /// starting with `c` of `fields`: a literal list, `[p, q, r]`. The
+    /// fields of the same type are chained in, the others are shapes of
+    /// functions or open ([`Simp::open`]). A copy for it is unrolled: its
+    /// match on the chain takes one arm, and the recursive call on the
+    /// rest gets a copy of its own ([`Simp::specialise`]), so each
+    /// element is known where it's used (`oneOf`'s alternatives called
+    /// directly). At most [`UNROLL_CELLS`] constructors, and at least two
+    /// (a list with an element) unless [`Simp::spine_end`].
+    fn spine(
+        &self,
+        t: TypeId,
+        c: u32,
+        fields: &[Expr],
+        holes: &mut Vec<Expr>,
+        depth: u32,
+    ) -> Option<Expr> {
+        if !self.cx.unroll || self.cx.ctor_arity[t.0 as usize].len() < 2 {
+            return None;
+        }
+        let start = holes.len();
+        let mut cells = 0;
+        let out = self.chain(t, c, fields, holes, depth, &mut cells);
+        if out.is_none() || (cells < 2 && !self.spine_end.contains(&t)) {
+            holes.truncate(start);
+            return None;
+        }
+        out
+    }
+
+    /// [`Simp::spine`]'s chain from `c` of `fields`, counting its
+    /// constructors in `cells`.
+    fn chain(
+        &self,
+        t: TypeId,
+        c: u32,
+        fields: &[Expr],
+        holes: &mut Vec<Expr>,
+        depth: u32,
+        cells: &mut usize,
+    ) -> Option<Expr> {
+        *cells += 1;
+        if *cells > UNROLL_CELLS {
+            return None;
+        }
+        let mut out = Vec::with_capacity(fields.len());
+        for f in fields {
+            let x = match self.same_type(f, t) {
+                Some((c, fields)) => self.chain(t, c, &fields, holes, depth, cells)?,
+                None => self.open(f, holes, depth),
+            };
+            out.push(x);
+        }
+        Some(Expr::Ctor(t, c, out))
+    }
+
+    /// Adds the types of the chains in `shape` ([`Simp::has_spine`]) to
+    /// `out`.
+    fn spine_types(&self, shape: &Expr, out: &mut Vec<TypeId>) {
+        if let Expr::Ctor(t, _, fields) = shape {
+            if self.cx.ctor_arity[t.0 as usize].len() > 1 {
+                if !out.contains(t) {
+                    out.push(*t);
+                }
+            } else {
+                for f in fields {
+                    self.spine_types(f, out);
+                }
+            }
+        }
+    }
+
+    /// `e`'s constructor and fields, if it's known to be one of type `t`.
+    fn same_type(&self, e: &Expr, t: TypeId) -> Option<(u32, Vec<Expr>)> {
+        match e {
+            Expr::Ctor(u, c, fields) if *u == t => Some((*c, fields.clone())),
+            Expr::Local(s) => match self.env.get(s)? {
+                Known::Ctor(u, c, fields) if *u == t => Some((*c, fields.clone())),
+                Known::Data(e) | Known::Alias(e) => self.same_type(&e.clone(), t),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Whether `shape` has a chain of constructors ([`Simp::spine`]) in
+    /// it, at its top or in a record's field. (Below the top, a constant
+    /// such as `False` is kept in a shape too, so a chain there has
+    /// fields.)
+    fn has_spine(&self, shape: &Expr) -> bool {
+        let several = |t: &TypeId| self.cx.ctor_arity[t.0 as usize].len() > 1;
+        fn inside(e: &Expr, several: &dyn Fn(&TypeId) -> bool) -> bool {
+            match e {
+                Expr::Ctor(t, _, fields) if several(t) => !fields.is_empty(),
+                Expr::Ctor(_, _, fields) => fields.iter().any(|f| inside(f, several)),
+                _ => false,
+            }
+        }
+        match shape {
+            Expr::Ctor(t, _, _) if several(t) => true,
+            _ => inside(shape, &several),
         }
     }
 
@@ -2205,14 +2365,70 @@ impl Simp<'_> {
         if size(&body.expr) > most || (!recursive && self.cx.inline[i].is_some()) {
             return None;
         }
+        // A twin is read before it's simplified, with its parameters bound
+        // to other names.
+        let unaliased_body = if self.cx.twins && self.cx.unroll {
+            unaliased(&body.expr)
+        } else {
+            None
+        };
+        let analysed = unaliased_body.as_ref().unwrap_or(&body.expr);
+        // A call an unrolled copy makes of what it was copied from passes
+        // the next of the chain, which may be its end.
+        let origin = |h: usize| self.cx.origin.get(&h).copied().unwrap_or(h);
+        let ends = self
+            .global
+            .filter(|h| origin(*h) == origin(i))
+            .and_then(|h| self.cx.unrolled.get(&h))
+            .cloned();
+        let unrolling = ends.is_some();
+        self.spine_end = ends.unwrap_or_default();
+        let shapes: Vec<Option<(Expr, Vec<Expr>)>> = args
+            .iter()
+            .map(|a| {
+                let mut holes = Vec::new();
+                self.shape(a, &mut holes, 0).map(|s| (s, holes))
+            })
+            .collect();
+        self.spine_end = Vec::new();
         // Each known argument: its position, its shape, and the values the
         // shape leaves open.
         let mut known: Vec<(usize, Expr, Vec<Expr>)> = Vec::new();
-        for (k, a) in args.iter().enumerate() {
-            let mut holes = Vec::new();
-            let Some(shape) = self.shape(a, &mut holes, 0) else {
+        // A chain of constructors ([`Simp::spine`]) is copied for where the
+        // body takes it apart, and reads it only so: each copy's recursive
+        // call on the rest is a copy of its own, unrolled. The functions
+        // among the elements are not passed on unchanged (`oneOfFrom`'s
+        // `first` is the next element each round), which Lean's rule
+        // below asks of a shape with something open; the chain bounds
+        // the copies instead.
+        let mut loose = unrolling;
+        for (k, found) in shapes.iter().enumerate() {
+            let Some((shape, holes)) = found else {
                 continue;
             };
+            if !self.has_spine(shape) {
+                continue;
+            }
+            let slot = u32::try_from(k).expect("fits");
+            let reads = Reads {
+                lambdas: &self.cx.lambdas,
+                g,
+                k,
+            };
+            if used_here(analysed, slot)
+                && only_applied(&reads, analysed, &[Expr::Local(slot)], 0, true, 0)
+            {
+                known.push((k, shape.clone(), holes.clone()));
+                loose = true;
+            }
+        }
+        for (k, found) in shapes.into_iter().enumerate() {
+            let Some((shape, holes)) = found else {
+                continue;
+            };
+            if self.has_spine(&shape) {
+                continue;
+            }
             let slot = u32::try_from(k).expect("fits");
             let arity = match &shape {
                 Expr::Closure(l, _) => self.cx.lambdas[l.0 as usize].params as usize,
@@ -2233,11 +2449,11 @@ impl Simp<'_> {
             // worth a copy: the callee is a twin too, and the copy loses
             // what `reuse` gave the original (Day 3 of 2024's `findAll`
             // loop ran 2.7% more instructions copied).
-            if self.cx.twins && !used_here(&body.expr, slot) {
+            if self.cx.twins && !used_here(analysed, slot) {
                 continue;
             }
             if plain && !recursive {
-                if exploited(&body.expr, slot) {
+                if exploited(analysed, slot) {
                     known.push((k, shape, holes));
                 }
                 continue;
@@ -2248,23 +2464,25 @@ impl Simp<'_> {
                 k,
             };
             if !(plain && recursive)
-                && !(fixed(&reads, &body.expr, &[Expr::Local(slot)], 0)
+                && !((loose || fixed(&reads, analysed, &[Expr::Local(slot)], 0))
                     && only_applied(
                         &reads,
-                        &body.expr,
+                        analysed,
                         &[Expr::Local(slot)],
                         arity,
                         matches!(shape, Expr::Ctor(..)),
                         0,
                     )
                     && (recursive
-                        || passed_on(&body.expr, slot)
-                        || (self.cx.twins && looked_up(&body.expr, slot))))
+                        || passed_on(analysed, slot)
+                        || (self.cx.twins && looked_up(analysed, slot))))
             {
                 continue;
             }
             known.push((k, shape, holes));
         }
+        // The copy's open values are numbered in the order of `known`.
+        known.sort_by_key(|(k, _, _)| *k);
         if let Some(call) = self.copy_for(g, args, &known) {
             return Some(call);
         }
@@ -2406,6 +2624,15 @@ impl Simp<'_> {
                 self.cx.natives.push(None);
                 self.cx.params.push(kept + open);
                 self.cx.copies.insert(key, id);
+                let mut chains: Vec<TypeId> = Vec::new();
+                for (_, f, _) in known {
+                    if self.has_spine(f) {
+                        self.spine_types(f, &mut chains);
+                    }
+                }
+                if !chains.is_empty() {
+                    self.cx.unrolled.insert(id.0 as usize, chains);
+                }
                 if open > 0 {
                     let known = known.iter().map(|(k, f, _)| (*k, f.clone())).collect();
                     let record = OpenCopy {
@@ -3262,6 +3489,112 @@ fn function_value(e: &Expr) -> bool {
         }
         _ => false,
     }
+}
+
+/// `e` with each `let` of one variable as another (`let a = b; body`)
+/// gone and the variable read in its place, or `None` if it has none: a
+/// twin not yet simplified binds its parameters so, and the analyses of
+/// [`Simp::specialise`] follow a parameter by its slot.
+fn unaliased(e: &Expr) -> Option<Expr> {
+    fn any(e: &Expr) -> bool {
+        matches!(e, Expr::Let(_, v, _) if matches!(**v, Expr::Local(_))) || children(e).any(any)
+    }
+    fn go(e: &Expr, map: &mut HashMap<Slot, Slot>) -> Expr {
+        let all = |a: &[Expr], map: &mut HashMap<Slot, Slot>| -> Vec<Expr> {
+            a.iter().map(|x| go(x, map)).collect()
+        };
+        match e {
+            Expr::Local(s) => Expr::Local(map.get(s).copied().unwrap_or(*s)),
+            Expr::Captured(_)
+            | Expr::Global(_)
+            | Expr::Erased
+            | Expr::Lit(_)
+            | Expr::DoneK
+            | Expr::Unreachable => e.clone(),
+            Expr::Let(s, v, b) => {
+                let v = go(v, map);
+                let old = map.remove(s);
+                let out = match v {
+                    Expr::Local(q) => {
+                        map.insert(*s, q);
+                        go(b, map)
+                    }
+                    v => Expr::Let(*s, Box::new(v), Box::new(go(b, map))),
+                };
+                match old {
+                    Some(o) => map.insert(*s, o),
+                    None => map.remove(s),
+                };
+                out
+            }
+            Expr::Match(x, k, arms) => {
+                let x = go(x, map);
+                let arms = arms
+                    .iter()
+                    .map(|arm| {
+                        let saved: Vec<_> = arm
+                            .fields
+                            .iter()
+                            .map(|(_, s)| (*s, map.remove(s)))
+                            .collect();
+                        let body = go(&arm.body, map);
+                        for (s, old) in saved.into_iter().rev() {
+                            if let Some(o) = old {
+                                map.insert(s, o);
+                            }
+                        }
+                        Arm {
+                            ctor: arm.ctor,
+                            fields: arm.fields.clone(),
+                            body,
+                        }
+                    })
+                    .collect();
+                Expr::Match(Box::new(x), *k, arms)
+            }
+            Expr::Call(g, a) => Expr::Call(*g, all(a, map)),
+            Expr::Prim(op, a) => Expr::Prim(*op, all(a, map)),
+            Expr::PartialApp(g, a) => Expr::PartialApp(*g, all(a, map)),
+            Expr::Apply(f, a) => Expr::Apply(Box::new(go(f, map)), all(a, map)),
+            Expr::Closure(l, a) => Expr::Closure(*l, all(a, map)),
+            Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, all(a, map)),
+            Expr::NumSwitch(x, arms, d) => Expr::NumSwitch(
+                Box::new(go(x, map)),
+                arms.iter().map(|(n, b)| (n.clone(), go(b, map))).collect(),
+                Box::new(go(d, map)),
+            ),
+            Expr::If(c, t, f) => Expr::If(
+                Box::new(go(c, map)),
+                Box::new(go(t, map)),
+                Box::new(go(f, map)),
+            ),
+        }
+    }
+    any(e).then(|| go(e, &mut HashMap::default()))
+}
+
+/// Whether `e` is a constructor of trivial values, functions
+/// ([`function_value`]) and constructors of the same kind.
+fn data_value(e: &Expr) -> bool {
+    match e {
+        Expr::Ctor(_, _, a) => a
+            .iter()
+            .all(|x| trivial(x) || function_value(x) || data_value(x)),
+        _ => false,
+    }
+}
+
+/// Whether `e` is a constructor of trivial values, functions and such
+/// constructors ([`data_value`]), [`UNROLL_CELLS`] constructors with
+/// fields at most.
+fn small_data(e: &Expr) -> bool {
+    fn cells(e: &Expr) -> usize {
+        match e {
+            Expr::Ctor(_, _, a) if !a.is_empty() => 1 + a.iter().map(cells).sum::<usize>(),
+            _ => 0,
+        }
+    }
+    data_value(e) && cells(e) <= UNROLL_CELLS
 }
 
 /// Whether `e`, under its `let`s, is a constructor of trivial values and
