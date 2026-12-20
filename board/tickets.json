@@ -67654,7 +67654,7 @@
     {
       "id": 7385,
       "title": "[Opus] Catch-all facts for helpers joined to their owner's group (SW-7343 H11: a nested match that calls the function it's written in, inside a catch-all arm, still refused): the owner's group is defined after the retry loop returns, so no attempt is retried; reproducer in the SW-7343 lane's scratch q/H11.sw (copy to docs/reviews/SW-7343-probes)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -67662,7 +67662,7 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 20 Dec 14:47, Opus, est. 45 min, on main with SW-7343 merged.",
+      "body": "Started 20 Dec 14:47, Opus, est. 45 min, on main with SW-7343 merged.\n\n20 Dec: lane stopped before building (kernel marks a refused group failed; no retry possible). Options A/B/C/D in lane note; D4134 on the decisions page (rec A + Fable review). Branch lane/SW-7385 kept (probe copy).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
