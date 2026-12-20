@@ -67568,7 +67568,7 @@
     {
       "id": 7379,
       "title": "[Sonnet] The first optimiser run may lose a loop's [reuse] variant when it copies the loop for a closure (SW-7374 found scan's findAll copy cost 2.7% in twins; worked around there): check the first run and fix if so",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67576,10 +67576,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:53, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 15:53, Sonnet, est. 35 min.\n\nMerged write-up 20 Dec: nothing lost (reuse::apply runs last); MIN_GROWTH cap reached on scan only, raising it worth 0.27% (under bar). Model result: Sonnet, worked (measured, not built), ~6 min (est. 35).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "b91005bb95",
+        "a743b8da2c"
+      ]
     },
     {
       "id": 7380,
@@ -67600,7 +67603,7 @@
     {
       "id": 7381,
       "title": "[Opus] Exact size-limit look-ahead for cheaply's as-written read-back (SW-7365 site 2): explain the 225-step gap (9,776 steps for 10,001 nodes in the unit test), then charge exactly (limit − size + 1) steps when the count is exact and each node costs one step; assert equal steps/notes against the real run. Est. 30-40 min. Only if long let bodies still matter after SW-7333 and the SW-7366 design",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67608,7 +67611,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 16:00, Opus, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
