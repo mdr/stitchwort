@@ -67144,7 +67144,7 @@
     {
       "id": 7355,
       "title": "[Sonnet] One table of every STITCHWORT_* debug switch in docs/testing.md, guarded by a test that each switch in crates/ is listed; stitchwort dev env (SW-7347 T2; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67152,7 +67152,7 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 16:45, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 16:45, Sonnet, est. 35 min.\n\n16:53: done on lane/SW-7355 (e9de05d98a). Table 'Every STITCHWORT_ environment variable' in docs/testing.md (121 names: crates/ string literals plus Taskfile.yml and dev/ scripts); test tools env_switches::every_switch_is_listed (fails naming a missing name or a stale row; shown failing with TIMINGS row removed); stitchwort dev env reads the names from the embedded docs/testing.md (one source, cannot drift). Not done: lane agent definitions' line 'look in the table before an eprintln!'.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
