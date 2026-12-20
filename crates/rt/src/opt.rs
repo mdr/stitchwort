@@ -118,6 +118,14 @@ const SHAPE_DEPTH: u32 = 3;
 /// copy unrolled over it ([`Simp::spine`]): a literal list of seven
 /// alternatives and its end.
 const UNROLL_CELLS: usize = 8;
+/// The largest value (in [`size`]) a call with every argument known is
+/// folded to ([`Simp::folded_call`]): a literal list of eight words, each
+/// in a record of three fields.
+const FOLD_SIZE: usize = 64;
+/// How many calls of one function (with its copies) with every argument
+/// known are tried as constants ([`Simp::folded_call`]): each try
+/// simplifies a copy of its body.
+const FOLDS_PER_FUNCTION: u32 = 32;
 /// The deepest body the passes here take on.
 pub(crate) const MAX_NESTING: usize = 1000;
 
@@ -254,6 +262,8 @@ impl Cx {
             unrolled: HashMap::default(),
             chains_of: HashMap::default(),
             data_constants: HashMap::default(),
+            folded: HashMap::default(),
+            fold_tries: HashMap::default(),
         }
     }
 }
@@ -350,6 +360,14 @@ struct Cx {
     /// ([`Simp::element_constants`]), by the record's value, so that
     /// every copy for the same element reads the same constant.
     data_constants: HashMap<String, GlobalId>,
+    /// The copies made for calls whose every argument is known with
+    /// nothing open, whose bodies came to closed data, with the constant
+    /// each call is: a load of it, or its value if that is a literal
+    /// ([`Simp::folded_call`]).
+    folded: HashMap<usize, Expr>,
+    /// How many calls of each function (by [`Cx::origin`]) have been
+    /// tried as constants ([`FOLDS_PER_FUNCTION`]).
+    fold_tries: HashMap<usize, u32>,
 }
 
 thread_local! {
@@ -2894,8 +2912,11 @@ impl Simp<'_> {
         };
         let recursive = self.cx.recursive(&body.expr, i);
         let open: usize = known.iter().map(|(_, _, h)| h.len()).sum();
-        if known.is_empty() || (known.len() == args.len() && open == 0) {
+        if known.is_empty() {
             return None;
+        }
+        if known.len() == args.len() && open == 0 {
+            return self.folded_call(g, known);
         }
         let key = format!(
             "{i}:{}",
@@ -3091,6 +3112,129 @@ impl Simp<'_> {
             .collect();
         rest.extend(known.iter().flat_map(|(_, _, holes)| holes.iter().cloned()));
         Some(Expr::Call(id, rest))
+    }
+
+    /// A call of global `g` whose every argument is `known` with nothing
+    /// open, as `words.toList.map .fst` is in `pick` given a literal list
+    /// of pairs: a copy for them takes no parameters, so it is a constant.
+    /// It is made one and simplified, and the call is its value where that
+    /// comes to closed data of at most [`FOLD_SIZE`] (the list of words,
+    /// unrolled and built at compile time), so that nothing is computed or
+    /// built at run time. Otherwise it is left unused: a constant computed
+    /// when first used would hold its value for the rest of the run, and
+    /// compute it where the call might not have. At most
+    /// [`FOLDS_PER_FUNCTION`] tries for each function.
+    fn folded_call(&mut self, g: GlobalId, known: &[(usize, Expr, Vec<Expr>)]) -> Option<Expr> {
+        let i = g.0 as usize;
+        let key = format!(
+            "{i}:{}",
+            known
+                .iter()
+                .map(|(k, f, _)| format!("{k}={f:?};"))
+                .collect::<String>()
+        );
+        if let Some(id) = self.cx.copies.get(&key) {
+            return self.cx.folded.get(&(id.0 as usize)).cloned();
+        }
+        let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
+        let tries = self.cx.fold_tries.get(&origin).copied().unwrap_or(0);
+        if self.cx.nested >= EARLY_DEPTH || tries >= FOLDS_PER_FUNCTION {
+            return None;
+        }
+        let GlobalKind::Function { params, body } = &self.cx.globals[i].kind else {
+            return None;
+        };
+        let params = *params;
+        let id = GlobalId(u32::try_from(self.cx.globals.len()).expect("fits"));
+        let positions: Vec<usize> = known.iter().map(|(k, _, _)| *k).collect();
+        let names: Vec<Expr> = positions
+            .iter()
+            .map(|p| Expr::Local(u32::try_from(*p).expect("fits")))
+            .collect();
+        // A recursive call passing the same arguments on (one that would
+        // never end) calls the constant; the body then isn't closed, and
+        // the constant is left unused.
+        let redirected = Redirect {
+            lambdas: &mut self.cx.lambdas,
+            g,
+            positions: &positions,
+            copy: id,
+            shapes: known.iter().map(|(_, f, _)| (f, 0)).collect(),
+            open: 0,
+            made: HashMap::default(),
+            keep_lambdas: self.cx.twins,
+        }
+        .expr(&body.expr, Some(&names), &[]);
+        let map = (0..params)
+            .filter_map(|p| {
+                let (_, f, _) = known.iter().find(|(k, _, _)| *k == p as usize)?;
+                Some((p, f.clone()))
+            })
+            .collect();
+        let mut next = 0;
+        let expr = Renamer {
+            map,
+            next: &mut next,
+            captures: None,
+        }
+        .expr(&redirected);
+        let made = self.cx.add_global(
+            i,
+            GlobalKind::Constant {
+                body: Body { frame: next, expr },
+            },
+        );
+        debug_assert_eq!(made, id.0 as usize);
+        self.cx.copies.insert(key, id);
+        self.cx.origin.insert(made, origin);
+        self.cx.fold_tries.insert(origin, tries + 1);
+        // Unrolled as [`Simp::copy_for`]'s copies are: its call on the rest
+        // of a chain is a fold of its own.
+        let mut chains: Vec<TypeId> = Vec::new();
+        let mut lengths: Vec<(usize, usize)> = Vec::new();
+        for (k, f, _) in known {
+            if self.has_spine(f) {
+                self.spine_types(f, &mut chains);
+                lengths.push((*k, chain_cells(f)));
+            }
+        }
+        if !lengths.is_empty() {
+            self.cx.chains_of.insert(made, lengths);
+        }
+        if !chains.is_empty() {
+            self.cx.unrolled.insert(made, chains);
+        }
+        let busy = self.cx.busy;
+        self.cx.nested += 1;
+        self.cx.global(made);
+        self.cx.nested -= 1;
+        self.cx.busy = busy;
+        let GlobalKind::Constant { body } = &self.cx.globals[made].kind else {
+            return None;
+        };
+        let value = &body.expr;
+        let data = match value {
+            Expr::Lit(_) | Expr::Erased => true,
+            Expr::Global(h) => self.cx.params[h.0 as usize] == 0,
+            Expr::Ctor(..) => self.cx.consts[made].is_some(),
+            _ => false,
+        };
+        if !data || size(value) > FOLD_SIZE {
+            let GlobalKind::Constant { body } = &mut self.cx.globals[made].kind else {
+                return None;
+            };
+            body.expr = Expr::Erased;
+            self.cx.consts[made] = None;
+            return None;
+        }
+        // A literal, a constructor without fields or another constant is
+        // used as it is, without the load.
+        let value = match value {
+            Expr::Ctor(_, _, fields) if !fields.is_empty() => Expr::Global(id),
+            v => v.clone(),
+        };
+        self.cx.folded.insert(made, value.clone());
+        Some(value)
     }
 
     /// Adds to `cost` what the functions in `shape` cost when applied: its
