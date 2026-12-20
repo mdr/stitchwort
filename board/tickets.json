@@ -67926,7 +67926,7 @@
     {
       "id": 7397,
       "title": "[Opus] Unroll oneOf with 3+ literal alternatives through its forwarding continuation twin (Std.Parse.oneOfFrom.λ30[closure][handled] is a loop breaker that only passes next/rest on; Simp::specialise copies only where the chain is taken apart here): copy a non-recursive forwarder for a chain it passes unchanged to a function that takes it apart; keep the trmc guard; bound size. Only if a hot parser has 3+ alternatives (neither benchmark does; SW-7394 measured <0.1%)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67934,7 +67934,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 19:44, Opus, measure first, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
