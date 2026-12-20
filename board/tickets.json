@@ -1,5 +1,5 @@
 {
-  "next": 7377,
+  "next": 7380,
   "tickets": [
     {
       "id": 47,
@@ -67488,6 +67488,54 @@
       "labels": [
         "kind:bug",
         "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7377,
+      "title": "[Opus, paper first] Handler twins return through a per-call Direct.Step cell the caller takes apart (let v = match step {Done.. => Done(..)}; match v): case-of-case doesn't reach through the let; count how many such cells the parser benchmarks build before building a rule (SW-7374 finding 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7378,
+      "title": "[DeepSeek] handlers::stats (the --profile handler-removal line) counts only names ending in [handled], missing copies like …[handled][3] from the twin count and size (SW-7374 finding 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7379,
+      "title": "[Sonnet] The first optimiser run may lose a loop's [reuse] variant when it copies the loop for a closure (SW-7374 found scan's findAll copy cost 2.7% in twins; worked around there): check the first run and fix if so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
