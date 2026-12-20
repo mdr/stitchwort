@@ -68308,17 +68308,19 @@
     {
       "id": 7419,
       "title": "[DeepSeek] Call-counts: WALK_GREW doc and report line still describe a 4-slot work list; it holds 8 before spilling since SW-7407 (reword or raise the threshold); and chars_of returns nil for an empty text before building the ASCII table (SW-7407 review findings 2-3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:cleanup"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 20:50, DeepSeek (SW-7419 + SW-7422 together), est. 20 min.",
+      "body": "Started 20 Dec 20:50, DeepSeek (SW-7419 + SW-7422 together), est. 20 min.\n\nMerged 20 Dec (SW-7419 + SW-7422 together); check 190/190, profile_top tests 13/13. Model result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "aee10ea007"
+      ]
     },
     {
       "id": 7420,
@@ -68353,17 +68355,19 @@
     {
       "id": 7422,
       "title": "[DeepSeek] dev/profile_top.py: refuse a macOS sample text report with a clear message (it expects samply's gzip JSON and crashes); point at profile_tree.py --under for sample reports (SW-7415 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 20:50, DeepSeek (SW-7419 + SW-7422 together), est. 20 min.",
+      "body": "Started 20 Dec 20:50, DeepSeek (SW-7419 + SW-7422 together), est. 20 min.\n\nMerged 20 Dec (SW-7419 + SW-7422 together); check 190/190, profile_top tests 13/13. Model result: DeepSeek, worked, ~15 min (est. 20).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "aee10ea007"
+      ]
     }
   ]
 }
