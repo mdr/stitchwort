@@ -66668,7 +66668,7 @@
     {
       "id": 7328,
       "title": "[Opus] Early admission stage 1 (SW-7327): sealed computations (draft_unfolding) are never early-admission candidates in an owner's body, so a let holding one keeps every later local definition out (6 shapes reproduced: each line accepted alone, together E-LOCAL-DEFINITION). Admit them early when finished, reuse by span on the next attempt (as admitted_match/admitted_decision). Bug fix; tests each shape plain and retry-forced; docs/reviews/SW-7327-preadmit-drafts.md",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66676,10 +66676,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.\n\n19 Dec 21:02: built (20b857a476): 8 shapes accepted with one retry, only the new snapshot; needs a review of the generated terms (D2364) before merge; held: no new lanes after 21:00 (pause). Lane notes: sealed computations admitted only beside other candidates; a left-out one now ranked in keys (could move hashes only for an accepted-with-retry program in a state no snapshot has). Model result: Fable, worked, 16 min (est. 25).\n\n20 Dec 10:48: Opus review of generated terms started (D2364).\n\n20 Dec: Opus review: merge (docs/reviews/SW-7328-review.md): nothing new trusted, hashes unchanged for accepted programs, choice 2 fixes a numbering bug (helpers swapped after a retry on the parent). Follow-ups SW-7370. Merged; verifier running.",
+      "body": "Started 19 Dec 20:45, Fable build, est. 25 min.\n\n19 Dec 21:02: built (20b857a476): 8 shapes accepted with one retry, only the new snapshot; needs a review of the generated terms (D2364) before merge; held: no new lanes after 21:00 (pause). Lane notes: sealed computations admitted only beside other candidates; a left-out one now ranked in keys (could move hashes only for an accepted-with-retry program in a state no snapshot has). Model result: Fable, worked, 16 min (est. 25).\n\n20 Dec 10:48: Opus review of generated terms started (D2364).\n\n20 Dec: Opus review: merge (docs/reviews/SW-7328-review.md): nothing new trusted, hashes unchanged for accepted programs, choice 2 fixes a numbering bug (helpers swapped after a retry on the parent). Follow-ups SW-7370. Merged; verifier running.\n\nMerged 20 Dec; check on main 50 passed (example kinds, hashes, pins, elaboration retry/sealed, scan/undo). Model result: Fable build, worked, 16 min (est. 25); Opus review 15 min.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "20b857a476",
+        "dac01fb3a1"
+      ]
     },
     {
       "id": 7329,
