@@ -1132,6 +1132,33 @@ tasks:
     cmds:
       - awk -f '{{.ROOT_DIR}}/dev/sample-top.awk' {{.CLI_ARGS}}
 
+  profile:check:
+    desc: 'Run a command under macOS sample(1) from its start, demangle the report, and print the busiest thread''s top functions (args after --: [--seconds N] [--out PATH] COMMAND...)'
+    summary: |
+      Runs dev/profile_check.py in the folder you ran `task` from: starts
+      COMMAND (a `stitchwort check ...` or a native executable), attaches
+      `sample` to its PID at once for N seconds (default 10), writes the
+      report through `c++filt -n` to target/profile-check/ (or --out), picks
+      the busiest thread, and prints `perf:sample-top`'s table for it. Signals
+      only its own child. Follow with `task profile:tree -- REPORT`.
+      docs/testing.md, "Profiling a command".
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds:
+      - python3 -I '{{.ROOT_DIR}}/dev/profile_check.py' {{.CLI_ARGS}}
+
+  profile:tree:
+    desc: 'Inclusive/self time tree of one thread of a sample(1) report, frames merged by name along the path (args after --: REPORT [--thread N] [--under FRAME] [--depth N] [--min PERCENT])'
+    summary: |
+      Runs dev/profile_tree.py on a demangled report (the one
+      `profile:check` writes). Reports by default the busiest thread; --under
+      FRAME shows only the subtree of the outermost frames whose name
+      contains FRAME. A report cut short, or stacks too deep for the sampler,
+      still give a tree: unaccounted samples are self time and a leaf at the
+      deepest level is marked `[cut?]`. docs/testing.md, "Profiling a command".
+    dir: '{{.USER_WORKING_DIR}}'
+    cmds:
+      - python3 -I '{{.ROOT_DIR}}/dev/profile_tree.py' {{.CLI_ARGS}}
+
   perf:native-annotate:
     desc: 'Annotate a macOS sample(1) report of native code with bodies and bytecode instructions (args after --: report, pc map)'
     summary: |
