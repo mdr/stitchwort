@@ -1,5 +1,5 @@
 {
-  "next": 7394,
+  "next": 7396,
   "tickets": [
     {
       "id": 47,
@@ -67716,7 +67716,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).\n\n20 Dec: built (825b185495): scan 42.86 → 31.86 G (−25.7%), expressions −3.5% (stop line), others flat; %TextToList of a literal becomes a constant; records with a known function get other fields let-bound (requests excluded). Loosened handler_direct unroll test (≥ not >): check in review. Findings SW-7392, SW-7393. Opus review started.",
+      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).\n\n20 Dec: built (825b185495): scan 42.86 → 31.86 G (−25.7%), expressions −3.5% (stop line), others flat; %TextToList of a literal becomes a constant; records with a known function get other fields let-bound (requests excluded). Loosened handler_direct unroll test (≥ not >): check in review. Findings SW-7392, SW-7393. Opus review started.\n\n20 Dec: Opus review (e97eff6bd0): merge; fixed a TextFromList(chars) regression (f7f3995dd3). Findings SW-7394, SW-7395, .",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67796,6 +67796,38 @@
       "labels": [
         "kind:perf",
         "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7394,
+      "title": "[Opus] Handler removal stage 5 gap: Parse.oneOf over a literal list inside a handler twin isn't unrolled past its first alternative (the copy then calls the general oneOfFrom, which calls the rest through closures); measure on scan/expressions first, prediction and stop (SW-7388 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7395,
+      "title": "[Sonnet] Optional length cap on SW-7388's literal-to-constant-list rule: a 200,000-character literal's list is built at code generation and kept for the run (peak 221 → 285 MB); cap the rule (e.g. 4,096 chars) with a test (SW-7388 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
