@@ -67694,7 +67694,7 @@
     {
       "id": 7388,
       "title": "[Opus] Std.List.stripPrefixBy is 17% (expressions) and 22% (scan) self time of the compiled parser benchmarks after stage 5 (SW-7377 profile): find why (literalOp rebuilding character lists from text on every try, per SW-7371; the comparison function's call per character) and fix in std or the compiler; measure first, prediction and stop",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67702,7 +67702,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).",
+      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).\n\n20 Dec 14:46: measured (scan ×20 on the machine: 685k stripPrefixBy calls from the twins, each literal's list built by %TextToList per try, Text.sameChar called through the Literal's closure per character). Fixed in the optimiser (crates/rt/src/opt.rs): a text literal's %TextToList is a constant Lit::Chars, and a record with a known function among non-trivial fields is split so the function is known (stripPrefixBy copy compares directly); requests are never split (splitting cost scan's instruction its twin, 70.6 G). Instructions before/after: scan 42.86/31.86 G (-25.7%), expressions 48.48/46.78 G (-3.5%, at the stop line: its operators are runtime texts), bridge/disk/octopus flat. Left: expressions' runtime texts need a std change (Literal carrying text); Lit::Chars isn't an unrollable spine. Found: lower::a_function_nothing_reaches_is_dropped fails on the base too.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
