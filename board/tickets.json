@@ -1,5 +1,5 @@
 {
-  "next": 7387,
+  "next": 7388,
   "tickets": [
     {
       "id": 47,
@@ -67661,6 +67661,22 @@
         "impact:low"
       ],
       "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7387,
+      "title": "[Sonnet] Lambdas keep the name of the definition they were written in through specialiser copies: after SW-7375's unrolling, a lambda in bumpAll's literal list is named Main.runAll[0].λ10 (the copy's owner). Carry an origin owner on each lambda from lowering and use it for names; then drop with_unroll(false) from handler_direct::a_lambda_made_in_a_lambda_is_named_after_its_definition (SW-7376 × SW-7375)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
