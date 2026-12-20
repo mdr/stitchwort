@@ -67144,7 +67144,7 @@
     {
       "id": 7355,
       "title": "[Sonnet] One table of every STITCHWORT_* debug switch in docs/testing.md, guarded by a test that each switch in crates/ is listed; stitchwort dev env (SW-7347 T2; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67152,9 +67152,9 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 16:45, Sonnet, est. 35 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
