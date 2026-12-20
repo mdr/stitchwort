@@ -214,6 +214,28 @@ def caller_summary(samples, wanted, depth):
     return counts, total
 
 
+def load_profile(path):
+    """The parsed samply profile, or exit with a clear message when the file
+    isn't a gzip JSON profile (for example, a macOS sample text report)."""
+    try:
+        with open(path, "rb") as f:
+            magic = f.read(2)
+    except OSError as e:
+        raise SystemExit(f"error: can't read profile {path}: {e}")
+    if magic != b"\x1f\x8b":
+        with open(path, "rb") as f:
+            head = f.read(4096).decode("utf-8", "replace")
+        if "Analysis of sampling" in head or "Call graph:" in head:
+            raise SystemExit(
+                f"error: {path} is a macOS sample text report, not a samply gzip JSON profile.\n"
+                f"Use: python3 -I dev/profile_tree.py {path} --under FRAME")
+        raise SystemExit(f"error: {path} is not a gzip JSON samply profile")
+    try:
+        return json.load(gzip.open(path))
+    except (OSError, EOFError, ValueError) as e:
+        raise SystemExit(f"error: {path} is not a valid gzip JSON samply profile: {e}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("profile")
@@ -230,7 +252,7 @@ def main():
     if opts.callers_depth < 1:
         parser.error("--callers-depth must be at least 1")
 
-    prof = json.load(gzip.open(opts.profile))
+    prof = load_profile(opts.profile)
     syms = json.load(open(re.sub(r"\.json(\.gz)?$", ".json.syms.json", opts.profile)))
     strings = syms["string_table"]
     tables = {}
