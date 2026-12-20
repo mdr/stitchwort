@@ -67432,7 +67432,7 @@
     {
       "id": 7372,
       "title": "[DeepSeek] SW-7364 review finding 1: more tests in crates/core/tests/it/rebuild.rs for unsolved-unknown refinement: an implicit application of an unknown, reread and reread_in on an unknown-headed value, an unsolved unknown applied to a solved one (docs/reviews/SW-7364-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67440,15 +67440,17 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 20 Dec 15:06, DeepSeek, est. 25 min.",
+      "body": "Started 20 Dec 15:06, DeepSeek, est. 25 min.\n\nMerged 20 Dec. Model result: DeepSeek, worked, ~10 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "8f4b8c574d"
+      ]
     },
     {
       "id": 7373,
       "title": "[Sonnet] A hole's context in a body left with an error prints unsolved unknowns raw (big: List (_a (Succ k) 0) := [_ (Succ k) 0, …]); on main before SW-7364; reproducer in docs/reviews/SW-7364-review.md finding 2",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67456,10 +67458,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Started 20 Dec 15:00, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 15:00, Sonnet, est. 35 min.\n\nMerged 20 Dec. Model result: Sonnet, worked, 16 min (est. 35).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "7eb0dbcca0",
+        "13bf8a1870"
+      ]
     },
     {
       "id": 7374,
@@ -67712,7 +67717,7 @@
     {
       "id": 7388,
       "title": "[Opus] Std.List.stripPrefixBy is 17% (expressions) and 22% (scan) self time of the compiled parser benchmarks after stage 5 (SW-7377 profile): find why (literalOp rebuilding character lists from text on every try, per SW-7371; the comparison function's call per character) and fix in std or the compiler; measure first, prediction and stop",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67720,10 +67725,15 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).\n\n20 Dec: built (825b185495): scan 42.86 → 31.86 G (−25.7%), expressions −3.5% (stop line), others flat; %TextToList of a literal becomes a constant; records with a known function get other fields let-bound (requests excluded). Loosened handler_direct unroll test (≥ not >): check in review. Findings SW-7392, SW-7393. Opus review started.\n\n20 Dec: Opus review (e97eff6bd0): merge; fixed a TextFromList(chars) regression (f7f3995dd3). Findings SW-7394, SW-7395, .",
+      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).\n\n20 Dec: built (825b185495): scan 42.86 → 31.86 G (−25.7%), expressions −3.5% (stop line), others flat; %TextToList of a literal becomes a constant; records with a known function get other fields let-bound (requests excluded). Loosened handler_direct unroll test (≥ not >): check in review. Findings SW-7392, SW-7393. Opus review started.\n\n20 Dec: Opus review (e97eff6bd0): merge; fixed a TextFromList(chars) regression (f7f3995dd3). Findings SW-7394, SW-7395, .\n\nMerged 20 Dec; batch check 451/451. Release baseline after: expressions 44.85 G, scan 30.08 G. Model result: Opus, worked (review fixed a small fold regression), ~25 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "825b185495",
+        "52bd8a2b02",
+        "f7f3995dd3",
+        "e97eff6bd0"
+      ]
     },
     {
       "id": 7389,
@@ -67842,7 +67852,7 @@
     {
       "id": 7396,
       "title": "[Sonnet] docs/testing.md: STITCHWORT_DUMP_IR prints globals only, not the entry or what's inlined into it (put code under test in a recursive function); bench/compare/README.md + instructions.py: --sw needs the binary in its own target/release beside its matching standalone, else counts run ~7% high silently, so make the script check and refuse (SW-7388 review, SW-7387 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67850,10 +67860,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Started 20 Dec 15:17, DeepSeek, est. 20 min.",
+      "body": "Started 20 Dec 15:17, DeepSeek, est. 20 min.\n\nMerged 20 Dec; orchestrator limited the check to native runs (32f36ec8d1). Model result: DeepSeek, needed fixes (check blocked --machine), ~5 min (est. 20).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "1b70209806",
+        "32f36ec8d1"
+      ]
     },
     {
       "id": 7397,
