@@ -69,8 +69,7 @@ def operand (expression: () → {Parse Char} Expression): {Parse Char} Expressio
   () => Parenthesised (Parse.between "(" ")" expression)
 ]
 
-def operator (operators: NonEmptyList Operator): {Parse Char} Operator :=
-  Parse.pick (operators.map (operator => (operator.spaced, operator)))
+def operator (operators: NonEmptyList Operator): {Parse Char} Operator := Parse.pickBy operators Operator.spaced
 
 --| The expression node an operator builds from its two sides.
 def Operator.node (operator: Operator): Expression → Expression → Expression := left right =>
