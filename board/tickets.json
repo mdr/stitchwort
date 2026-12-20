@@ -1,5 +1,5 @@
 {
-  "next": 7410,
+  "next": 7411,
   "tickets": [
     {
       "id": 47,
@@ -68020,7 +68020,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7399 review adds a case: a ? inside a chain's constant record is reached when the record is read, not when the list is built (lazy constants); on main, [(\"a\",1),(goalT,2)].find prints a where reference stops at goalT; the lane matches reference.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68121,6 +68121,21 @@
     {
       "id": 7409,
       "title": "[Opus] Measure first: Parse.natDigits still spans then counts its digits; give it SW-7404's one-pass treatment if a benchmark moves ≥2% (scan-like inputs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7410,
+      "title": "[DeepSeek] Fold Int operations on literals in the optimiser as Nat ones are (%IntSub(int(4), int(5)) stays; SW-7399 review)",
       "status": "backlog",
       "agent": "",
       "where": "",
