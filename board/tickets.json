@@ -1,5 +1,5 @@
 {
-  "next": 7383,
+  "next": 7385,
   "tickets": [
     {
       "id": 47,
@@ -67485,7 +67485,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).\n\n20 Dec: built (f8a958f851): expressions 50.6 → 48.5 G (−4%, prediction 41.7, inside stop 49.3), scan 50.65 → 43.2 G (−15%, prediction 39.7, inside stop 46.4); bridge −2%, disk −1.5%, octopus/Collatz 0; Day 18 exe +7.5%. Rule unrolls any literal list ≤8 cells passed to a recursive function taking it apart. Opus review started.",
+      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).\n\n20 Dec: built (f8a958f851): expressions 50.6 → 48.5 G (−4%, prediction 41.7, inside stop 49.3), scan 50.65 → 43.2 G (−15%, prediction 39.7, inside stop 46.4); bridge −2%, disk −1.5%, octopus/Collatz 0; Day 18 exe +7.5%. Rule unrolls any literal list ≤8 cells passed to a recursive function taking it apart. Opus review started.\n\n20 Dec: Opus review: merge (docs/reviews/SW-7375-review.md); slot test made independent of the switch (80eb22335c). Findings SW-7383, SW-7384. Merged; verifier running.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67595,6 +67595,38 @@
       "labels": [
         "kind:perf",
         "impact:user"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7383,
+      "title": "[Sonnet] Remove functions nothing reaches after the optimiser, so rejected and superseded specialiser copies aren't compiled (SW-7375 review: 45 → 69 functions in one probe); measure Day 18 of 2020's executable size and compile time before/after",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7384,
+      "title": "[DeepSeek] SW-7375 review minor findings: the rebuild check compares counts, not where the list is built (speed-only corner case); with_unroll doesn't restore the switch on panic (test-only); testing.md lines: rt lib tests need their own kind(lib) command; STITCHWORT_DUMP_IR needs Probe.* for a namespace",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "performance",
       "body": "",
