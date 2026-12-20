@@ -68061,14 +68061,14 @@
     {
       "id": 7405,
       "title": "[Sonnet] std: Parse.pickBy values word, trying each value's word without building (word, value) pairs each call; restate readsPickBy/runsPickBy over it; tell the AoC session day 18 can use it (SW-7393 note §7: List.map 12.3% self on day 18)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 18:55, Sonnet, est. 40 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
