@@ -676,7 +676,7 @@ impl Decl {
             ("run_seeds", run_seeds.is_empty()),
             ("owner", owner.borrow().is_empty()),
             ("body_type", body_type.borrow().is_none()),
-            ("preadmitted", preadmitted.borrow().is_empty()),
+            ("preadmitted", preadmitted.borrow().is_clear()),
             ("signature_matches", signature_matches.is_empty()),
             ("owner_unfolding", owner_unfolding.borrow().is_none()),
             ("owner_helpers", owner_helpers.borrow().is_empty()),

@@ -347,7 +347,8 @@ HASH_DUMP=/tmp/aoc.txt cargo test --release -p stitchwort-driver --test library 
 HASH_DUMP=/tmp/rogue.txt HASH_DUMP_PROJECT=games/rogue cargo test --release -p stitchwort-driver --test library -- --ignored hash_stability::dump  # std + rogue: about 7 s
 ```
 
-- `HASH_DUMP_PROJECT` is a project directory relative to the repository's root; `aoc` if unset.
+- `HASH_DUMP_PROJECT` is a project directory relative to the repository's root; `aoc` if unset. It can be a probe project (a folder with `stitchwort.yaml` and one namespace) to compare a base build and a lane build on one shape: the dump names every lifted helper (`f.%match2`), so a change in helper numbering shows as a changed name with the same hash (SW-7328, SW-7370). Dump with each build's own binary, copied aside before the second build.
+- To see whether a probe retries, run `check --no-cache` with `STITCHWORT_RETRY_METRICS=trace` and filter its stderr for the probe's file name (`… 2>&1 | grep -A1 probe.sw`): the trace also prints a line for every retry in the library it loads, and a fire is followed by its outcome (`rescued`, `failed again`) on the next line (SW-7370).
 - With `HASH_DEPS` set to a second path, it also writes each definition's direct references, one line per definition, to work out which changed hashes only follow from another.
 - With `STITCHWORT_DEBUG_FORCE_UNGLUED` set (read as a switch: unset, empty, `0` and `false` are off), every folded read-back is preceded by an unfolded one with gluing off, which fills the cache of every call it reaches, its result and steps thrown away. A dump with it should equal one without (SW-1782): a difference means some reader used an unfolding computed in another mode. It makes the rogue dump about 2.5 times slower.
 - It runs on a thread with the command line's 64 MB stack, so a project loads as `stitchwort check` loads it (on the harness's default stack AoC ran out with `E-RESOURCE`, SW-906).
