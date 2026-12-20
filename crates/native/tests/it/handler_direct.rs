@@ -1382,6 +1382,74 @@ def main(): {IO} () :=
     });
 }
 
+/// List builders over a literal that start the literal again (rt's
+/// `machine::list_builders_restarting_on_a_literal_dont_grow_the_stack`,
+/// smaller) print the same on the machine and natively, with character
+/// literals unrolled and not, in few frames: their recursion stays the
+/// function's own, a loop, and isn't unrolled into copies calling one
+/// another (SW-7392 review).
+#[test]
+fn builders_restarting_on_a_literal_agree_in_few_frames() {
+    use stitchwort_rt::opt::with_unroll_chars;
+    let source = r#"
+import Std (Char, List, Nat, Text)
+
+def b1 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b1 n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b1 m "ab".toList (k + 1)
+
+def b2 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b2 n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b2 m "ab".toList k
+
+def b3 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b3 n r k]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b3 m ['a', 'b'] k
+
+def b4 (n: Nat) (w: List Char) (k: Nat): List Nat := match w with
+  | [c, ..r] => [k + c.code, ..b4 n r (k + 1)]
+  | [] => match n with
+    | 0 => []
+    | Succ m => b4 m ['a', 'b'] (k + 1)
+
+def main(): {IO} () :=
+  let n := (List.range 0 50000).length
+  IO.print (Text.join [
+    Nat.toText (b1 n "xyz".toList 0).sum,
+    Nat.toText (b2 n "xyz".toList 0).sum,
+    Nat.toText (b3 n "xyz".toList 0).sum,
+    Nat.toText (b4 n ['x', 'y', 'z'] 0).sum,
+    Nat.toText (b3 n ['x', 'y', 'z'] 0).length
+  ] ' ')
+"#
+    .to_string();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let mut outputs = Vec::new();
+        for on in [false, true] {
+            let (program, limits) =
+                with_unroll_chars(on, || lowered_with(&mut session, false, false, true));
+            let limits = Limits {
+                frames: 10_000,
+                native_frames: 10_000,
+                ..limits
+            };
+            let what = format!("characters unrolled: {on}");
+            let out = machine(&program, limits);
+            assert_eq!(native(&program, limits), out, "native, {what}");
+            outputs.push(out);
+        }
+        assert_eq!(outputs[0], outputs[1]);
+        assert!(outputs[0].ends_with(" 100003\n"), "{}", outputs[0]);
+    });
+}
+
 /// Twins past the allowance are not made: the calls that would have gone to
 /// them are residual folds, which run as today, and `--profile` reports the
 /// refusals (SW-7369). An allowance of nothing makes no twin at all; a small

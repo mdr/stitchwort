@@ -251,6 +251,7 @@ impl Cx {
             unroll: unroll_enabled(),
             unroll_chars: unroll_enabled() && unroll_chars_enabled(),
             unrolled: HashMap::default(),
+            chains_of: HashMap::default(),
         }
     }
 }
@@ -338,6 +339,11 @@ struct Cx {
     /// with the chains' types: their calls of what they were copied from
     /// may pass a chain's end.
     unrolled: HashMap<usize, Vec<TypeId>>,
+    /// The copies made for chains ([`Simp::spine`], [`Simp::short_chars`]),
+    /// with each chain's position among the original's parameters and its
+    /// length ([`chain_cells`]): within the function, a copy is unrolled
+    /// only over the rest of its own chain ([`Simp::restarts`]).
+    chains_of: HashMap<usize, Vec<(usize, usize)>>,
 }
 
 thread_local! {
@@ -486,6 +492,42 @@ impl Cx {
 
     /// Simplifies global `i`, and notes whether it's worth inlining or a
     /// known constructor.
+    /// Whether copy `h` calls itself, directly or through other copies of
+    /// the same function (a ring, which inlining would unroll once per
+    /// inline rather than leave a loop). Following at most 64 of them;
+    /// past that, taken as yes.
+    fn reaches_itself(&self, h: usize) -> bool {
+        let origin = |x: usize| self.origin.get(&x).copied().unwrap_or(x);
+        let family = origin(h);
+        let mut seen: HashSet<usize> = HashSet::default();
+        let mut work = vec![h];
+        while let Some(x) = work.pop() {
+            if seen.len() > 64 {
+                return true;
+            }
+            let body = match &self.globals[x].kind {
+                GlobalKind::Function { body, .. } => &body.expr,
+                // Being simplified: its calls aren't known yet.
+                _ => return true,
+            };
+            let mut found = false;
+            crate::trmc::each(body, &mut |e| {
+                if let Expr::Call(g, _) = e {
+                    let g = g.0 as usize;
+                    if g == h {
+                        found = true;
+                    } else if origin(g) == family && seen.insert(g) {
+                        work.push(g);
+                    }
+                }
+            });
+            if found {
+                return true;
+            }
+        }
+        false
+    }
+
     fn global(&mut self, i: usize) {
         let kind = std::mem::replace(
             &mut self.globals[i].kind,
@@ -1990,6 +2032,43 @@ impl Simp<'_> {
                 && s.chars().count() < UNROLL_CELLS)
     }
 
+    /// Whether a call of global `i` with chain `shape` as argument `k`,
+    /// in the body being simplified, starts a chain again rather than
+    /// passing on the rest of the one a copy was made for: in `i`'s own
+    /// body, or in a copy of it for a chain at least as long (`build m
+    /// "ab".toList k`, where the literal is run out). Unrolled there, the
+    /// copies would call one another round a ring (or one would call
+    /// itself through a `let` between its cells), a recursion `trmc`
+    /// doesn't see, so a list built so would take a frame per round where
+    /// the function's own loop takes none (SW-7392 review). Not unrolled:
+    /// the call stays the function's own. Only in a function that builds
+    /// its result around a call of itself ([`builds_around`]); elsewhere a
+    /// ring of copies costs what the function's own recursion does (a
+    /// parser's levels of precedence, started again inside brackets).
+    fn restarts(&self, i: usize, k: usize, shape: &Expr) -> bool {
+        let Some(h) = self.global else {
+            return false;
+        };
+        let origin = |x: usize| self.cx.origin.get(&x).copied().unwrap_or(x);
+        let o = origin(i);
+        if origin(h) != o {
+            return false;
+        }
+        // Taken out while it's being simplified: refused, not looked at.
+        let GlobalKind::Function { body, .. } = &self.cx.globals[o].kind else {
+            return true;
+        };
+        if !builds_around(&body.expr, o) {
+            return false;
+        }
+        let made_for =
+            (self.cx.chains_of.get(&h)).and_then(|chains| chains.iter().find(|(p, _)| *p == k));
+        match made_for {
+            Some((_, cells)) => chain_cells(shape) >= *cells,
+            None => true,
+        }
+    }
+
     fn match_(&mut self, x: Expr, k: MatchKind, arms: Vec<Arm>) -> Expr {
         // A known constructor takes its arm.
         let known: Option<(u32, Vec<Expr>)> = match (&x, k) {
@@ -2147,7 +2226,8 @@ impl Simp<'_> {
                     && Some(h.0 as usize) != self.global
                     && self.fuel > 0
                     && self.depth < DEPTH
-                    && self.cx.inline[h.0 as usize].is_some() =>
+                    && self.cx.inline[h.0 as usize].is_some()
+                    && !self.cx.reaches_itself(h.0 as usize) =>
             {
                 let inline = self.cx.inline[h.0 as usize].clone().expect("checked");
                 self.fuel -= 1;
@@ -2530,7 +2610,7 @@ impl Simp<'_> {
             let Some((shape, holes)) = found else {
                 continue;
             };
-            if !rest_trivial || !self.has_spine(shape) {
+            if !rest_trivial || !self.has_spine(shape) || self.restarts(i, k, shape) {
                 continue;
             }
             let slot = u32::try_from(k).expect("fits");
@@ -2763,6 +2843,13 @@ impl Simp<'_> {
                     if self.has_spine(f) {
                         self.spine_types(f, &mut chains);
                     }
+                }
+                let lengths: Vec<(usize, usize)> = (known.iter())
+                    .filter(|(_, f, _)| self.has_spine(f))
+                    .map(|(k, f, _)| (*k, chain_cells(f)))
+                    .collect();
+                if !lengths.is_empty() {
+                    self.cx.chains_of.insert(id.0 as usize, lengths);
                 }
                 if !chains.is_empty() {
                     self.cx.unrolled.insert(id.0 as usize, chains);
@@ -3729,6 +3816,33 @@ fn data_value(e: &Expr) -> bool {
             .iter()
             .all(|x| trivial(x) || function_value(x) || data_value(x)),
         _ => false,
+    }
+}
+
+/// Whether `e` builds a constructor around a call of global `g`, in a
+/// field (`Cons(x, map(xs, f))`, perhaps nested), or through a `let` of the
+/// call (`let rest = filter(xs, p); … Cons(x, rest)`): the shape `trmc`
+/// turns into a loop. Erring towards yes.
+fn builds_around(e: &Expr, g: usize) -> bool {
+    match e {
+        Expr::Ctor(_, _, a) if a.iter().any(|f| calls(f, g)) => true,
+        Expr::Let(_, v, b) if calls(v, g) && has_fields(b) => true,
+        _ => children(e).any(|x| builds_around(x, g)),
+    }
+}
+
+/// Whether `e` builds a constructor with fields anywhere.
+fn has_fields(e: &Expr) -> bool {
+    matches!(e, Expr::Ctor(_, _, a) if !a.is_empty()) || children(e).any(has_fields)
+}
+
+/// The constructors in chain `e` ([`Simp::spine`]), or a character list
+/// literal's characters and its end.
+fn chain_cells(e: &Expr) -> usize {
+    match e {
+        Expr::Lit(Lit::Chars(s)) => s.chars().count() + 1,
+        Expr::Ctor(_, _, a) => 1 + a.iter().map(chain_cells).sum::<usize>(),
+        _ => 0,
     }
 }
 

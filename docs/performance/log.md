@@ -8312,6 +8312,25 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   the rule off. Copies made in the run over handler twins, which counts
   copies from 0 again, are kept apart from the first run's names (a copy
   of `Std.List.decEq` was named `[34]` twice in the library).
+- **A stack regression, fixed** (found in review). A list builder that
+  starts a literal again (`| [] => build m "ab".toList (k + 1)`) was
+  unrolled into copies that call themselves through a `let` between
+  their cells, or call one another round a ring (`build[4]` → `[5]` →
+  `[6]` → `[4]`); `trmc` sees neither, so 4,000,003 elements ran out of
+  the machine's 2,000,000 frames where the function's own loop runs in
+  constant stack. One variant (`['a', 'b']`, from SW-7375) already failed
+  on main. Now, in a function that builds its result around a call of
+  itself (`builds_around`), a chain is unrolled within the function only
+  over the rest of the chain its copy was made for (`Simp::restarts`), so
+  the restarting call stays the function's own and `trmc` makes it a
+  loop. Chosen over teaching `trmc` to look through a `let` and to twin
+  rings of copies: that is a new kind of loop for `trmc` (several
+  functions, a cell's index carried round) for no measured gain, since
+  scan and expressions have no such builder. Restricting it to builders
+  matters: refusing every restart cost expressions 2.4% (45.27 G), whose
+  precedence levels start again inside brackets, a recursion as deep as
+  the brackets, not a loop. A copy that calls itself is not inlined where
+  it's made.
 - **Prediction and stop line** (before building): scan −2.8%
   (`lengthOnto` ~2.1%, `stripPrefixBy` ~0.7%), expressions small; stop
   under −1.4% on scan.
@@ -8329,7 +8348,13 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   for a literal list of constructors that inlined the next built more
   than the original and was refused as worse (`a_lambda_capturing_variables`
   lost its folded `map`).
-- **Tests.** `lower::a_short_literal_list_is_unrolled` (fails with the
+- **After the stack fix** (same measure): expressions 44.20 G (−1.3%),
+  scan 29.65 G (−1.6%), bridge 23.09, disk 31.80, octopus 9.12.
+- **Tests.** `machine::list_builders_restarting_on_a_literal_dont_grow_the_stack`
+  (the review's five variants, 4,000,003 elements each, default frames;
+  failed before the fix) and `handler_direct::builders_restarting_on_a_literal_agree_in_few_frames`
+  (machine and native, characters unrolled and not, 10,000 frames).
+  `lower::a_short_literal_list_is_unrolled` (fails with the
   rule off), `handler_direct::character_literals_unroll_and_agree`
   (machine, native, rule on and off, with and without handler removal:
   empty, non-ASCII, seven and eight characters, `pick` of words).
