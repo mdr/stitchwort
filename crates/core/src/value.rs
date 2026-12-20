@@ -6173,6 +6173,8 @@ struct Floor<'a, 'e> {
 
 impl Floor<'_, '_> {
     fn visits(&mut self, value: &Value, depth: usize) -> Option<u64> {
+        // Depth: at most `FLOOR_DEPTH` frames; past it the count gives up
+        // (`None`), and the read-back goes ahead as if never foreseen.
         if depth > FLOOR_DEPTH {
             return None;
         }
