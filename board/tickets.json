@@ -1,5 +1,5 @@
 {
-  "next": 7412,
+  "next": 7413,
   "tickets": [
     {
       "id": 47,
@@ -68163,6 +68163,21 @@
       "where": "",
       "labels": [
         "kind:docs"
+      ],
+      "epic": "proof-automation",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7412,
+      "title": "[DeepSeek] std: pickBy forms of Parse.runsPickOf and Parse.declinesPick (explicit-pair lemmas), stated over values and word, each one rewrite of Parse.pickByIsPick, so callers (AoC 2020 day 18 Complete.sw) needn't rewrite first (AoC session, 20 Dec)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
       ],
       "epic": "proof-automation",
       "body": "",
