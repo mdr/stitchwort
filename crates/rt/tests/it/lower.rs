@@ -667,6 +667,40 @@ fn a_short_literal_list_is_unrolled() {
     assert!(ir.contains("chars\"abcdefgh\""), "{ir}");
 }
 
+/// `pick`'s words past the first (`("don't()", Off)`) are records of
+/// constants in the chain `List.find`'s twin is unrolled over: the copy
+/// knows each, so the word's characters are a literal it matches in
+/// straight-line code, not a list made from the text on every try
+/// (SW-7399).
+#[test]
+fn a_records_text_in_an_unrolled_chain_is_known() {
+    let ir = ir_pruned(
+        r#"
+import Std (Nat, Text, List, Parse, Fail)
+import Std.Parse (findAll, pick)
+
+type Switch = | On | Off
+
+def switch(): {Parse Char} Switch := pick [("do()", On), ("don't()", Off)]
+
+def count (switches: List Switch): Nat := switches.foldLeft 0 (n s => match s with
+  | On => n + 1
+  | Off => n + 10)
+
+def main(): {IO, Fail} () :=
+  let switches := Parse.all IO.readAll() (() => findAll switch)
+  IO.print "${count switches}"
+"#,
+    );
+    let copy = ir
+        .split("\nfn ")
+        .find(|f| f.starts_with("Std.List.find[") && f.contains("Std.Parse.pick."))
+        .unwrap_or_else(|| panic!("no copy of find calling pick's lambda:\n{ir}"));
+    let pick = function(&ir, callee(copy, "Std.Parse.pick."));
+    assert!(!pick.contains("%TextToList"), "{pick}");
+    assert!(pick.contains("%Nat.equal(100"), "{pick}");
+}
+
 /// A literal's characters are a constant list only up to
 /// `CHARS_LITERAL_CAP`: one character over, the conversion stays at run
 /// time (SW-7395). Both give the same output.
