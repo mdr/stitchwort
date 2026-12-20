@@ -8544,3 +8544,79 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   `spanOnto`, and one `lengthOnto`, the start state's, in a program that
   runs `nat`; fails on `main`'s std), std's `Parse: nat` tests and a new
   `Parse: nat, leading zeros`.
+
+### SW-7407: freeing a list of shared items needs no work list; a text's characters look up the ASCII cells once (20 Dec 2026)
+
+- **The question.** SW-7399 found native code paid about 3,800
+  instructions to turn a seven-character text into a list and drop it.
+  Where else do compiled programs build short lists at run time, and what
+  makes it so dear?
+- **Profile** (`sample` of the five native executables of `main` at
+  eac7e0d5c9, busiest thread, `profile:tree`, **measured**). Shares are of
+  the thread's samples:
+
+  | program | samples | generic drop (`sw_drop_words`, `sw_drop_reuse`) | of it, `value::free`'s work list | `%TextToList` (`chars_of`) | `sw_prim` in all |
+  |---|---:|---:|---:|---:|---:|
+  | scan | 1,262 | 29% | 18% (`State.note` dropping `expected`, 12.5%) | 0.2% | 8.6% (5.3% handler entry) |
+  | expressions | 2,364 | 25% | 14% | 9.3%, all `pickBy`'s run-time words | 18.7% |
+  | bridge | 1,431 | 17% | 14% | 6.3% (`List.map` of texts) | 12.7% |
+  | disk | 3,052 | 18% | | 0.4% | 0.4% |
+
+  Octopus's report had no threads (the run ended before `sample`
+  attached), so it isn't ranked.
+- **Why a short list is dear.** Building: each character was a
+  thread-local lookup of the cached ASCII cells (`char_value`: TLS,
+  `RefCell` borrow, check, clone) and a `mi_malloc`; the lookup was 36% of
+  `chars_of`, `malloc` 35%. Dropping: a `List Char` cell has two deep
+  fields (the character is a shared cell), so `Fields::drop` took the
+  general path, a heap `Vec` work list grown as it went, pushing every
+  character only to give up its reference later; `free_chain`, the path
+  without a work list, only took cells with one deep field. Also each
+  `sw_prim` call collected its argument pointers into a heap `Vec`.
+- **The change** (`crates/rt`, runtime library only; native code and the
+  machine both use it):
+  - `value.rs`: a cell being freed leaves its first *shared* deep field in
+    place (`take_owned_from`, `owned_fields`), to be given up with the
+    cell: only a decrement, provided the cell goes before anything taken
+    out of it is freed. The walks already drop a value before its
+    children; `Fields::drop`, which frees the taken fields before the
+    cell's own `Rc` drops it, now gives the shared field up first
+    (`give_up_shared`). Without that, a chain of cells each holding the
+    next value twice freed the next one inside the cell's drop, nested,
+    and overflowed the stack (the new test caught it in the first
+    version, which the A and B counts below measured). Only one may stay:
+    a second shared field goes to the work list as before. A list of
+    shared items (characters, constants, shared records) is then freed
+    along `free_chain`. Closures and arrays keep the old rule. Cells are
+    freed in the same order; only when a shared item's count goes down
+    moves (with its cell, not after all of them).
+  - `value.rs`: the work list is a `SmallVec` of eight on the stack
+    (`WorkList`), borrowed by `free`.
+  - `prims.rs`: `chars_of` looks the ASCII cells up once per text.
+  - `native_abi.rs`: `sw_prim`, `sw_test` and `sw_prim_owned` gather
+    their arguments in a `SmallVec` of four.
+- **Prediction and stop line** (before measuring): the drop change
+  expressions −2 to −4%, bridge −1 to −2%, disk about −1%, scan −0.5%;
+  the rest expressions about −3% more, bridge −2%; stop if no benchmark
+  moves 2%.
+- **Instructions** (`instructions.py --runs 1`, `task build:base` builds,
+  **measured**): main eac7e0d5c9 / A, the first drop change alone /
+  B, everything in its first version / final (d4933fd59f, with
+  `give_up_shared`): scan 23.09 G / 22.81 / 22.44 / 22.63 (**−2.0%**);
+  expressions 38.24 / 36.96 / 34.70 / 34.98 (**−8.5%**); bridge 22.89 /
+  22.02 / 21.39 / 21.54 (**−5.9%**); disk 32.04 / 31.30 / 31.06 / 31.25
+  (**−2.5%**); octopus 9.15 / 9.17 / 9.20 / 9.22 (**+0.8%**; base and B
+  three runs each, spread 0.05%, so real; not chased: octopus's report
+  had no threads to look at). Every run's output matched `expected.txt`.
+- **Left.** The `%TextToList` calls themselves remain: expressions'
+  `pickBy` words are run-time texts (D4136's fusion would remove them);
+  bridge's come from a `List.map` over texts. Scan's largest remaining
+  list work is `State.note` building and dropping `Literals` lists on
+  every failed try (std Parse, `noteWords` maps the words each time).
+  `sw_prim`'s `handlers::entry` (5% of scan) is untouched.
+- **Tests.** `value::tests::a_shared_item_is_given_up_with_its_cell`
+  (the alloc trace: a shared item's reference goes before the last
+  cell's free; on `main` all its `dec`s come after) and
+  `value::tests::shared_fields_are_freed_without_recursing` (two million
+  cells of one shared item, and a chain of cells each holding the next
+  twice, which would overflow the stack if both stayed in place).

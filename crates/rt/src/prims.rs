@@ -64,20 +64,26 @@ thread_local! {
 pub fn char_value(s: &Shapes, c: char) -> Value {
     let code = u32::from(c);
     if code < 128 {
-        return ASCII.with(|cache| {
-            let mut cache = cache.borrow_mut();
-            if cache.0 != s.char_ {
-                *cache = (
-                    s.char_,
-                    (0..128u64)
-                        .map(|n| Value::data(s.char_, [Value::Nat(n)]))
-                        .collect(),
-                );
-            }
-            cache.1[code as usize].clone()
-        });
+        return with_ascii(s, |ascii| ascii[code as usize].clone());
     }
     Value::data(s.char_, [Value::Nat(u64::from(code))])
+}
+
+/// `f` of the ASCII characters' cells, indexed by code, made first if this
+/// thread hasn't made them for these shapes.
+fn with_ascii<R>(s: &Shapes, f: impl FnOnce(&[Value]) -> R) -> R {
+    ASCII.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if cache.0 != s.char_ {
+            *cache = (
+                s.char_,
+                (0..128u64)
+                    .map(|n| Value::data(s.char_, [Value::Nat(n)]))
+                    .collect(),
+            );
+        }
+        f(&cache.1)
+    })
 }
 
 /// A text's characters, as a `List Char`.
@@ -90,12 +96,22 @@ pub fn str_chars(s: &Shapes, text: &str) -> Value {
     chars_of(s, text.chars())
 }
 
+/// The thread's ASCII cells are looked up once for the whole text, not once
+/// a character: the lookup was about a third of the conversion's cost
+/// (SW-7407).
 fn chars_of(s: &Shapes, chars: impl DoubleEndedIterator<Item = char>) -> Value {
-    let mut list = Value::Tag(s.nil);
-    for c in chars.rev() {
-        list = Value::data(s.cons, [char_value(s, c), list]);
-    }
-    list
+    with_ascii(s, |ascii| {
+        let mut list = Value::Tag(s.nil);
+        for c in chars.rev() {
+            let code = u32::from(c);
+            let item = match ascii.get(code as usize) {
+                Some(cell) => cell.clone(),
+                None => Value::data(s.char_, [Value::Nat(u64::from(code))]),
+            };
+            list = Value::data(s.cons, [item, list]);
+        }
+        list
+    })
 }
 
 pub(crate) fn list(s: &Shapes, items: Vec<Value>) -> Value {

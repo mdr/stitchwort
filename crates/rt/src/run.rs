@@ -610,7 +610,7 @@ impl std::fmt::Debug for Capture {
 impl Capture {
     /// Moves the values it holds into `out`, so that dropping it frees
     /// nothing more than itself (`value.rs`: freeing never recurses).
-    pub(crate) fn take_children(&mut self, out: &mut Vec<Value>) {
+    pub(crate) fn take_children(&mut self, out: &mut crate::value::WorkList) {
         out.push(std::mem::take(&mut self.done));
         out.push(std::mem::take(&mut self.call));
         if let Cont::Fn(rest) = &mut self.cont {
