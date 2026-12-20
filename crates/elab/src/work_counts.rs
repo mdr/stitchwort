@@ -11,6 +11,8 @@ thread_local! {
     static WALKED: Cell<usize> = const { Cell::new(0) };
     static LET_VALUES: Cell<usize> = const { Cell::new(0) };
     static SEARCHED: Cell<usize> = const { Cell::new(0) };
+    static REFOLD_COMPARED: Cell<usize> = const { Cell::new(0) };
+    static REFOLD_PASSES: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What was counted since the last [`reset`].
@@ -32,6 +34,12 @@ pub struct Counts {
     /// The `auto` searches started on a goal (`auto::prove` at depth 0),
     /// those tried and undone included.
     pub searched: usize,
+    /// The `let` forms compared with a sub-term by the zonk's folding back
+    /// (`unify::refold`).
+    pub refold_compared: usize,
+    /// The passes `unify::refold` made to fold a form back, each a walk
+    /// over the term.
+    pub refold_passes: usize,
 }
 
 /// Starts counting from zero.
@@ -41,6 +49,8 @@ pub fn reset() {
     WALKED.set(0);
     LET_VALUES.set(0);
     SEARCHED.set(0);
+    REFOLD_COMPARED.set(0);
+    REFOLD_PASSES.set(0);
 }
 
 /// The counts since the last [`reset`].
@@ -51,7 +61,17 @@ pub fn counts() -> Counts {
         walked: WALKED.get(),
         let_values: LET_VALUES.get(),
         searched: SEARCHED.get(),
+        refold_compared: REFOLD_COMPARED.get(),
+        refold_passes: REFOLD_PASSES.get(),
     }
+}
+
+pub(crate) fn refold_compared() {
+    REFOLD_COMPARED.set(REFOLD_COMPARED.get().saturating_add(1));
+}
+
+pub(crate) fn refold_pass() {
+    REFOLD_PASSES.set(REFOLD_PASSES.get().saturating_add(1));
 }
 
 pub(crate) fn searched() {
