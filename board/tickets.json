@@ -67179,7 +67179,7 @@
     {
       "id": 7357,
       "title": "[Sonnet] worktree:new builds the release CLI; find why test:one recompiles after task build (SW-7347 T6; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67187,7 +67187,7 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 15:42, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 15:42, Sonnet, est. 30 min.\n\nDone: worktree:new now runs task build after setup (NOBUILD=1 skips), 27 s on a throwaway with warm kache. Diagnosis: features already aligned (test:features passes); after task build, test:one of core compiled 2 crates (12 s), driver 8 (24 s). Real cause of full recompiles: cargo run outside nix develop (CARGO_PROFILE_RELEASE_INCREMENTAL differs): 14 workspace crates recompile. Documented in docs/testing.md Features and docs/workflow.md.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
