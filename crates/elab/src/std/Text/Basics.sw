@@ -138,6 +138,15 @@ theorem Char.isAsciiDigitDigitValue ∀ (char: Char): char.isAsciiDigit = char.d
         | True | False => byComputing
     | False => byComputing
 
+--| An ASCII digit's value is its code less that of `0`.
+theorem Char.digitValueOfAsciiDigit ∀ (char: Char)
+    (digit: char.isAsciiDigit = True):
+    char.digitValue.getOrElse 0 = char.toNat - 48 :=
+  match low: Nat.leq 48 char.toNat with
+    | True =>
+      match high: Nat.leq char.toNat 57 with
+        | True => byComputing
+
 --| The number the ASCII digits spell, after the digits already read (`acc`); `None` at a non-digit.
 def Text.readDigits (acc: Nat): (chars: List Char) → Option Nat
   | [] => Some acc

@@ -32,10 +32,31 @@ def Parse.isDigit (char: Char): Bool := char.isAsciiDigit
 --| Whether a character is a space or a tab.
 def Parse.isSpace (char: Char): Bool := char == ' ' ∨ char == '\t'
 
+--| A run of decimal digits read off the front of a list: their value, how
+--| many there were, and the items after them.
+type Parse.DigitRun = { value: Nat, count: Nat, rest: List Char }
+
+--| The digits at the start of `chars`, read in one pass with no list built:
+--| `value` and `count` are what was read before them, so `Parse.digitRun 0 0
+--| chars` gives the run's value ([`Parse.digitRunAppend`]).
+@[tailrec]
+def Parse.digitRun (value count: Nat) (chars: List Char): Parse.DigitRun := match chars with
+  | [char, ..after] =>
+    if Parse.isDigit char then Parse.digitRun (value * 10 + (char.toNat - 48)) (count + 1) after
+    else { value, count, rest = chars }
+  | [] => { value, count, rest = [] }
+
 --| A whole number written in decimal digits, else "expected a number".
-def Parse.nat(): {Parse Char} Nat := match Parse.span Parse.isDigit with
-  | [] => Parse.expected "a number"
-  | digits => digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
+-- It reads the digits from a mark and resets past them, rather than taking
+-- them with `span`, so no list of digits is built; `Parse.runFromNatThere`
+-- and `Parse.runFromNatAbsent` say what it does.
+def Parse.nat(): {Parse Char} Nat :=
+  let at := Parse.mark()
+  let run := Parse.digitRun (value := 0) (count := 0) at.rest
+  if run.count == 0 then Parse.expected "a number"
+  else
+    Parse.reset { rest = run.rest, offset = at.offset + run.count, left = at.left - run.count }
+    run.value
 
 --| The failure of `natDigits atLeast atMost` on a run of `count` digits that
 --| doesn't fit: "expected a number of 1 to 3 digits, got a 4-digit number"
@@ -364,6 +385,33 @@ theorem Parse.runFromCharThere ∀ (state: Parse.State Char) (expected: Char) (r
     Parse.runFrom state (() => k (Parse.char expected)) = Parse.runFrom (state.advance rest 1) (() => k ()) :=
   rewrite starts, Parse.sameChar expected
 
+--| `digitRun` on a run of digits followed by something else or nothing: it
+--| reads all of `digits` and stops at `rest`.
+theorem Parse.digitRunAppend ∀ (value count: Nat) (digits rest: List Char)
+    (all: List.all digits Parse.isDigit = True)
+    (stops: List.takeWhile rest Parse.isDigit = []):
+    Parse.digitRun value count (List.append digits rest)
+      = {
+        value = List.foldLeft (digits.map (digit => digit.digitValue.getOrElse 0)) value (acc digit =>
+          acc * 10 + digit),
+        count = count + digits.length,
+        rest
+      } :=
+  match digits with
+    | [] =>
+      rewrite Nat.addZero count then
+        match rest with
+          | [] => byComputing
+          | [char, ..after] =>
+            match Parse.isDigit char with
+              | False => byComputing
+    | [digit, ..others] =>
+      match passed: Parse.isDigit digit with
+        | True =>
+          let counts: count + 1 + others.length = count + [digit, ..others].length := arithmetic
+          rewrite <- counts, Char.digitValueOfAsciiDigit digit passed then
+            Parse.digitRunAppend (value * 10 + (digit.toNat - 48)) (count + 1) others rest all stops
+
 --| `nat` on a run of digits, followed by something else or nothing.
 theorem Parse.runFromNatThere ∀ (state: Parse.State Char) (digits rest: List Char) (k: Nat → {Parse Char} a)
     (starts: state.at.rest = List.append digits rest)
@@ -375,7 +423,13 @@ theorem Parse.runFromNatThere ∀ (state: Parse.State Char) (digits rest: List C
         k (digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits)) :=
   match digits with
     | [] => (some byComputing).impossible
-    | [first, ..others] => rewrite starts, List.spanAppend Parse.isDigit [first, ..others] rest all stops
+    | [first, ..others] => rewrite starts, Parse.digitRunAppend 0 0 [first, ..others] rest all stops
+
+--| `nat` where the input doesn't start with a digit: it fails with "expected a number".
+theorem Parse.runFromNatAbsent ∀ (state: Parse.State Char) (k: Nat → {Parse Char} a)
+    (stops: List.takeWhile state.at.rest Parse.isDigit = []):
+    Parse.runFrom state (() => k (Parse.nat())) = Parse.runFrom state (() => k (Parse.expected "a number")) :=
+  rewrite Parse.digitRunAppend 0 0 [] state.at.rest byComputing stops
 
 --| `optional (text expected)` from a state where `expected` comes next reads it and goes on with `Some ()`.
 theorem Parse.runFromOptionalTextThere ∀ (state: Parse.State Char) (expected: Text)
@@ -451,6 +505,7 @@ test "Parse: takeWhile1" := Parse.Tests.lineResult "aa" (() => Parse.takeWhile1 
 test "Parse: takeWhile1, error" :=
   Parse.Tests.lineResult "b" (() => Parse.takeWhile1 "an a" (== 'a')) == Err "column 1: expected an a, got 'b'"
 test "Parse: nat" := Parse.Tests.lineResult "1203" Parse.nat == Ok 1203
+test "Parse: nat, leading zeros" := Parse.Tests.lineResult "007" Parse.nat == Ok 7
 test "Parse: nat, error" := Parse.Tests.lineResult "x" Parse.nat == Err "column 1: expected a number, got 'x'"
 test "Parse: nat, then the end" :=
   Parse.Tests.lineResult "12x" Parse.nat == Err "column 3: expected the end of the line, got 'x'"

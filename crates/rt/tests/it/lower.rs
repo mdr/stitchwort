@@ -590,6 +590,29 @@ fn a_function_nothing_reaches_is_dropped() {
     assert!(unreached(&kept), "{kept}");
 }
 
+/// `Parse.nat` reads its digits in one pass, `Parse.digitRun`: no list of
+/// digits is spanned off the input, and the only length taken is the
+/// input's, for the start state, not the digits' (SW-7404). The failure
+/// path's own list work (`State.failure`) is still in `number`.
+#[test]
+fn nat_reads_its_digits_without_a_list() {
+    let ir = ir_pruned(&with_k(
+        "import Std (Parse)\n\
+         def number (input: List Char): Nat := match Parse.run input Parse.nat with\n\
+         \x20 | Ok n => n\n\
+         \x20 | Err _ => 0",
+        "number (Nat.toText k).toList",
+    ));
+    assert!(!ir.contains("Std.List.spanOnto"), "{ir}");
+    let number = function(&ir, "Main.number");
+    assert!(number.contains("Std.Parse.digitRun("), "{number}");
+    assert_eq!(
+        number.matches("Std.List.lengthOnto(").count(),
+        1,
+        "{number}"
+    );
+}
+
 /// A text literal's characters are a constant, not built on every call,
 /// and a record holding characters and a known comparison, as
 /// `Parse.Literal` does, gives up the comparison: both `stripPrefixBy`

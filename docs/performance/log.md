@@ -8453,3 +8453,46 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   carries; the rule fires, but only a percent shows on the two programs
   that use `filterMap`-shaped code most. The prototype is correct on
   these five programs (same answers).
+
+### SW-7404: `Parse.nat` reads its digits in one pass, with no list (20 Dec 2026)
+
+- **The problem.** `Parse.nat` was `span isDigit`, then `map digitValue`
+  and `Nat.fromDigits`: each number built the run of digits as a list
+  (`spanOnto`, then `reverseOnto`), counted it for the handler's offset
+  (`lengthOnto`), mapped it and folded it. The machine's profile of day 18
+  put this at about a quarter of the run (docs/proposals/parse-literal-text.md
+  §7). On native code it is less: the baseline's sample of expressions
+  (busy thread, 2,865 samples, **measured**) had `spanOnto` +
+  `reverseOnto` 63 samples (2.2%), nat's `lengthOnto` 12 to 20 and its
+  `map` copy up to 94, so about 4 to 6% **[estimated from the samples]**.
+- **The change** (std only, `Parse/Chars.sw`). `nat` takes a mark, walks
+  its input with `Parse.digitRun` (a tail-recursive loop that keeps the
+  value, the count and the rest; a digit's value is `code - 48`), and
+  resets to the mark past the digits, or fails with "expected a number"
+  where it started. Inside a handler twin `mark` and `reset` are reads
+  and writes of the state, so a number costs one loop and one
+  `DigitRun` record. Every statement about `nat` is unchanged
+  (`readsNat`, `runsNat`, `declinesNat`, `runFromNatThere`), with new
+  proofs; the new lemmas are `Parse.digitRunAppend`,
+  `Parse.runFromNatAbsent`, `Parse.readsNatSplit` and
+  `Char.digitValueOfAsciiDigit`. No input is read differently: the same
+  digits, the same value, the same error at the same column.
+- **Prediction and stop line** (stated before building): expressions −3
+  to −5%; stop if under −2%.
+- **Instructions** (`instructions.py`, 1 run, `task build:base` of `main`
+  and of each version, before / after, **measured**): first version
+  (`digitValue.getOrElse 0` per digit): expressions −5.66%, bridge
+  −0.82%, disk −0.90%, scan −0.10%, octopus −0.08%. Final version
+  (`code - 48`): expressions 45.27 G / 42.46 G (−6.22%); scan 30.37 G /
+  30.34 G (−0.11%); bridge 23.42 G / 22.90 G (−2.21%); disk 32.28 G /
+  32.02 G (−0.78%); octopus 9.16 G / 9.15 G (−0.08%); geomean −1.91%.
+- **Left.** `digitRun` itself is about 2% of expressions' busy samples
+  (62 of 2,898, **measured**, the machine loaded). The largest list work
+  left in day 18 is `operator`'s `operators.map` on every try (§7's second
+  finding, a `Parse.pickBy` combinator). `natDigits` still spans; it
+  counts its digits before deciding, so the same change there needs its
+  own lemma work.
+- **Tests.** `lower::nat_reads_its_digits_without_a_list` (no
+  `spanOnto`, and one `lengthOnto`, the start state's, in a program that
+  runs `nat`; fails on `main`'s std), std's `Parse: nat` tests and a new
+  `Parse: nat, leading zeros`.
