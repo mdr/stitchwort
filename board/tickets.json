@@ -67470,7 +67470,7 @@
     {
       "id": 7375,
       "title": "[Opus] Handler removal stage 5 step 2 (SW-7371, after step 1): specialiser rule unrolling literal lists of alternatives (oneOf, pick), also for plain code; removes the generic oneOfFrom/List.find per-try calls. Whole stage 5 prediction: expressions ≤41.7 G (stop above 49.3 G), scan ≤39.7 G (stop above 46.4 G)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67478,7 +67478,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).",
+      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).\n\n20 Dec 13:26: built (f8a958f851), Opus, ~36 min (est. 50). Specialiser rule on literal constructor chains (opt.rs Simp::spine; STITCHWORT_UNROLL=0 off), general, not Parse-named; plus small-literal let splitting and reading unsimplified twins through their parameter aliases (unaliased). Native, off/on: expressions 50.61 -> 48.50 G (prediction 41.7, stop 49.3), scan 50.65 -> 43.19 G (prediction 39.7, stop 46.4): inside both stop lines, short of both predictions. bridge -2.2%, disk -1.5%, octopus 0, Collatz 0; Day 18 executable +7.5%, Day 3 0. Tests: new handler_direct::literal_lists_of_alternatives_unroll_and_agree; handler_direct:: + partial_direct:: 35/35, native copy_model:: + n4:: handler 5/5, rt lib + partial_handlers 91/91, cli copy_model 1/1. Perf log entry and §7 'Step 2 as built'.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
