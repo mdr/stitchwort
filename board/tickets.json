@@ -67501,7 +67501,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 13:27, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 13:27, Sonnet, est. 30 min.\n\n20 Dec: built (eab0018950): lambdas made only inside another lambda now take that lambda's owner's name (were the first global, Std.Nat.add); Day 18 rows now Std.Parse.chainLeft.λ48 / Std.Parse.many.λ113. Waiting for SW-7375's verifier.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67605,7 +67605,7 @@
     {
       "id": 7383,
       "title": "[Sonnet] Remove functions nothing reaches after the optimiser, so rejected and superseded specialiser copies aren't compiled (SW-7375 review: 45 → 69 functions in one probe); measure Day 18 of 2020's executable size and compile time before/after",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67613,7 +67613,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 13:42, Sonnet, est. 35 min, on main with SW-7375 merged.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
