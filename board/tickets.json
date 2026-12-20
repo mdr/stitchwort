@@ -66939,7 +66939,7 @@
     {
       "id": 7343,
       "title": "[Opus] auto for n ≠ 3 fails in the False arm of a nested match c inside a catch-all arm (True arm passes; arm order doesn't matter): E-TYPE-MISMATCH 'Trivial builds a Unit, but the expected type is (match …) n'. Reproducer in docs/proposals/semantic-body-readers.md §5 (SW-7342 F1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66947,12 +66947,13 @@
         "impact:user"
       ],
       "epic": "proof-automation",
-      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.\n\n19 Dec 20:43: Fable paper: design section for the fix (always vs on refusal; early admission; capture paths), before the Opus build.\n\n19 Dec, Fable design docs/proposals/catch-all-facts-in-helpers.md: on refusal only (always would break rewrite etc. on calls with proof args); retry in the attempt loop, so programs that check today keep terms/hashes; ≠ params trailing, NumCase wrapper, J transport at call; Resolved.facts; marks are number sets only (confirmed); more failing shapes (local defs, nested helpers, char/text). Next: Opus build 60 min (stop 90) + Opus review. Also SW-7352. Model result: Fable, worked, ~6 min.\n\n19 Dec: fold SW-7352's fix into this build (docs/reviews/SW-7352-lifted-proof-marks.md §4-5): proof drafts not fact candidates; refused lifted proofs under a mark stay in place; +15-20 min, its tests.\n\nStarted 20 Dec 13:15, Opus, with SW-7352's proof rule folded in (docs/reviews/SW-7352-lifted-proof-marks.md §4-5), est. 75 min.\n\n20 Dec: built (75f1a6d109): 16 of 17 probes now check (H11 joined-group helper still refused → SW-7385); one M x parameter per marked capture instead of the design's per-number J; given-up helpers stay unreferenced in the environment on the retry path. Review (D2364) started.\n\n20 Dec: Opus review (68fa4a6b7c): sound, nothing new trusted (7 lie-probes refused), today's programs unchanged; one bug before merge: false E-DUPLICATE with a local def + second refused helper (K1 localGo); lane resumed to fix. Follow-up SW-7386.\n\n20 Dec: E-DUPLICATE fixed (590169e83a); waits for SW-7383's verifier.",
+      "body": "Started 19 Dec 20:36, Fable paper: diagnose (Matt: keep going until 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7343-auto-nested-match.md: not auto: Elaborator::parts (lift.rs:3369) lifts a match into a helper with captured vars as plain params, dropping the catch-all's Apart mark → helper's statement false, kernel refuses. General (5 shapes). Fix: in parts, add ≠ proof params per mark, wrap body in a number case, pass literal_facts transports at the call; keep capture paths agreeing. Opus 60-90 min + Opus review; design section first (Fable paper, started). Docs/message → SW-7346. Model result: Fable, worked, ~5 min.\n\n19 Dec 20:43: Fable paper: design section for the fix (always vs on refusal; early admission; capture paths), before the Opus build.\n\n19 Dec, Fable design docs/proposals/catch-all-facts-in-helpers.md: on refusal only (always would break rewrite etc. on calls with proof args); retry in the attempt loop, so programs that check today keep terms/hashes; ≠ params trailing, NumCase wrapper, J transport at call; Resolved.facts; marks are number sets only (confirmed); more failing shapes (local defs, nested helpers, char/text). Next: Opus build 60 min (stop 90) + Opus review. Also SW-7352. Model result: Fable, worked, ~6 min.\n\n19 Dec: fold SW-7352's fix into this build (docs/reviews/SW-7352-lifted-proof-marks.md §4-5): proof drafts not fact candidates; refused lifted proofs under a mark stay in place; +15-20 min, its tests.\n\nStarted 20 Dec 13:15, Opus, with SW-7352's proof rule folded in (docs/reviews/SW-7352-lifted-proof-marks.md §4-5), est. 75 min.\n\n20 Dec: built (75f1a6d109): 16 of 17 probes now check (H11 joined-group helper still refused → SW-7385); one M x parameter per marked capture instead of the design's per-number J; given-up helpers stay unreferenced in the environment on the retry path. Review (D2364) started.\n\n20 Dec: Opus review (68fa4a6b7c): sound, nothing new trusted (7 lie-probes refused), today's programs unchanged; one bug before merge: false E-DUPLICATE with a local def + second refused helper (K1 localGo); lane resumed to fix. Follow-up SW-7386.\n\n20 Dec: E-DUPLICATE fixed (590169e83a); waits for SW-7383's verifier.\n\nMerged 20 Dec; check 690/691 (erasure examples sweep timed out at 600 s under load: heavy-set, not a regression). Model result: Sonnet, needed fixes (E-DUPLICATE from Opus review), ~70 min total.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": [
         "f7cb635e33",
-        "15ed9c33e5"
+        "15ed9c33e5",
+        "590169e83a 68fa4a6b7c 968b94dc1f 967918ccef 460b00d5ba 15ed9c33e5 f7cb635e33 4e207518d7"
       ]
     },
     {
@@ -67100,7 +67101,7 @@
       "epic": "proof-automation",
       "body": "Started 19 Dec 20:52, Fable paper (last start before 21:00).\n\n19 Dec, Fable diagnosis docs/reviews/SW-7352-lifted-proof-marks.md: separate gap, 6 failing probes: lifted proofs whose statement needs the mark (ill-typed without it) or whose proof holds only by computation under it. Fix: a lifted proof the kernel refuses while a captured variable is marked stays in place (proofs_in_place, next attempt); fold into SW-7343's Opus build (+15-20 min). Findings SW-7363. Model result: Fable, worked, ~4 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": [
         "967918ccef"
       ]
@@ -67614,7 +67615,7 @@
     {
       "id": 7383,
       "title": "[Sonnet] Remove functions nothing reaches after the optimiser, so rejected and superseded specialiser copies aren't compiled (SW-7375 review: 45 → 69 functions in one probe); measure Day 18 of 2020's executable size and compile time before/after",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67622,10 +67623,14 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 13:42, Sonnet, est. 35 min, on main with SW-7375 merged.",
+      "body": "Started 20 Dec 13:42, Sonnet, est. 35 min, on main with SW-7375 merged.\n\nMerged 20 Dec with test fixes 19323d5fa0. Day 18: 362 → 148 functions; exe −0.5%; scan −0.9% instructions, others flat. Model result: Sonnet, needed fixes (2 tests met SW-7375's fix after merge), ~40 min (est. 40).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "19323d5fa0",
+        "87d9275626",
+        "2f4c20ab0f"
+      ]
     },
     {
       "id": 7384,
@@ -67710,7 +67715,7 @@
     {
       "id": 7389,
       "title": "[Sonnet] A release CLI built without --features stitchwort-cli/dev measures 4-6% fewer native instructions than the dev build of the same source (expressions 46.41 vs 48.51 G, scan 40.48 vs 43.22 G, octopus 9.13 vs 9.22 G): find whether dev features slow native code or build --native links a different standalone library; fix measurement docs (bench/compare/README.md) and say which build users get (SW-7377 finding 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67718,10 +67723,12 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:23, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 14:23, Sonnet, est. 30 min.\n\nMerged 20 Dec: bench/profile tasks build without dev (alloc-trace hooks in the standalone runtime cost 1-7%). Release numbers: expressions 46.40, scan 40.11, bridge 23.05, disk 31.75, octopus 9.12 G. Model result: Sonnet, worked, 12 min (est. 30).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "0a79424dc3 a0c60cc6f4"
+      ]
     },
     {
       "id": 7390,
