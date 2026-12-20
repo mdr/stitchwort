@@ -67198,7 +67198,7 @@
     {
       "id": 7358,
       "title": "[Sonnet] --std accepts a path; fix the misleading std-file line in the agent definitions (SW-7347 T8; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67206,10 +67206,13 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 16:00, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 16:00, Sonnet, est. 30 min.\n\nMerged 20 Dec; check 20/20, check and lint on a repo path work on main. Model result: Sonnet, worked, 5 min (est. 30).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "ab7b1cf55a",
+        "41b2987839"
+      ]
     },
     {
       "id": 7359,
