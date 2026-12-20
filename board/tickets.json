@@ -68393,17 +68393,19 @@
     {
       "id": 7424,
       "title": "[DeepSeek] docs/testing.md env table: say which build turns on STITCHWORT_CALL_COUNTS (rt's call-counts feature; name the task or cargo flags); stitchwort dev env too (SW-7418 friction: a release worktree binary printed nothing)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 21:23, DeepSeek, est. 15 min.",
+      "body": "Started 20 Dec 21:23, DeepSeek, est. 15 min.\n\nMerged 20 Dec; feature names checked against Cargo.toml; env_switches test passed in the lane. Note: dev env prints names only, not descriptions. Model result: DeepSeek, worked, ~20 min (est. 15).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "e8710b7807"
+      ]
     },
     {
       "id": 7425,
