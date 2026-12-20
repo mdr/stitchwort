@@ -1318,6 +1318,23 @@ impl Budget {
         Ok(())
     }
 
+    /// The steps the running operation may still take before it runs out.
+    pub fn work_left(&self) -> u64 {
+        self.limit.get().saturating_sub(self.work.get())
+    }
+
+    /// Charges `steps` at once, failing as [`Budget::step`] would at the
+    /// step that goes over: for a caller that knows how many steps a
+    /// computation takes before taking them.
+    pub fn spend(&self, steps: u64) -> Result<()> {
+        let work = self.work.get().saturating_add(steps);
+        self.work.set(work);
+        if work > self.work_limit.get() {
+            return self.slow_step(work);
+        }
+        Ok(())
+    }
+
     /// The error the current operation ran out with, if it did.
     pub fn exhausted(&self) -> Option<ResourceError> {
         self.exhausted.get()

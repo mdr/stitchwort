@@ -4,7 +4,9 @@
 
 use crate::common::*;
 use stitchwort_core::check::{refine_in, reread, substitute};
-use stitchwort_core::value::{Head, Spine, Value, apply, eval, quote, quote_folded};
+use stitchwort_core::value::{
+    Head, Spine, Value, apply, eval, quote, quote_as_written, quote_folded,
+};
 use stitchwort_core::{DefId, Ev, Kernel, Limits, Term};
 
 const LEVEL: usize = 4;
@@ -297,4 +299,51 @@ fn refinement_keeps_unsolved_unknowns_calls() {
         !refined.unchanged[2],
         "a solved unknown is substituted into"
     );
+}
+
+/// A read-back of a value whose parts are shared (2^40 nodes as a tree,
+/// 40 spines as stored) that is bound to run out of steps ends at once,
+/// with the error, steps and notes that reading it to the end of its steps
+/// gives; where a limit on nodes might come first, it is read as before
+/// (SW-7365).
+#[test]
+fn foreseen_read_back_running_out_ends_as_reading_would() {
+    let p = Prelude::new();
+    let metas = One(std::cell::RefCell::new(None));
+    let g = Ev {
+        metas: &metas,
+        ..p.g.ev()
+    };
+    let deep = shared_unknowns(&g, 40);
+    let read = |limits: Limits, foresight: bool| {
+        stitchwort_core::value::set_foresight_off(!foresight);
+        let before = stitchwort_core::value::foresight_ended();
+        let total = p.g.machine.budget.total_work();
+        let saved = p.g.machine.budget.start(limits);
+        let result = quote_as_written(&g, LEVEL, &deep).map(|_| ());
+        let work = p.g.machine.budget.total_work() - total;
+        let left = p.g.machine.budget.work_left();
+        let large = p.g.machine.budget.take_too_large();
+        p.g.machine.budget.restore(saved);
+        let ended = stitchwort_core::value::foresight_ended() - before;
+        stitchwort_core::value::set_foresight_off(false);
+        (result, work, left, large, ended)
+    };
+    // Fewer steps than nodes allowed, then more.
+    for (work, foreseen) in [(6_000, 1), (100_000, 0)] {
+        let limits = Limits {
+            work,
+            size: 10_000,
+            ..Limits::default()
+        };
+        let (with, without) = (read(limits, true), read(limits, false));
+        assert!(with.0.is_err(), "runs into its limit");
+        assert_eq!(with.4, foreseen, "foreseen or not");
+        assert_eq!(without.4, 0, "not foreseen when turned off");
+        assert_eq!(
+            (&with.0, with.1, with.2, with.3),
+            (&without.0, without.1, without.2, without.3),
+            "the same end, steps and notes"
+        );
+    }
 }
