@@ -66761,7 +66761,7 @@
     {
       "id": 7333,
       "title": "[Opus] refold (zonk_solved → refold → fold_back) walks each solved unknown's solution once per let in scope: count first, then one walk testing all lets; terms must come out identical. Predicted −0.3 s on 400×3, uncertain (SW-7323 stage 3c)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -66769,10 +66769,13 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.\n\nStarted 20 Dec 12:35, Opus, est. 40 min (lazy-refold.md step 0+1). Also measure the long let-match chain: SW-7365 found fold_back is now ~90% of its time.\n\n20 Dec: built (ae716caad3): 400×3 elaboration 4,041 → 3,863 ms (−0.18 s, prediction −0.25-0.3); steps/nodes/hashes unchanged; Budget visits change (search --at caps read them; verifier includes search tests). Finding SW-7382.",
+      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.\n\nStarted 20 Dec 12:35, Opus, est. 40 min (lazy-refold.md step 0+1). Also measure the long let-match chain: SW-7365 found fold_back is now ~90% of its time.\n\n20 Dec: built (ae716caad3): 400×3 elaboration 4,041 → 3,863 ms (−0.18 s, prediction −0.25-0.3); steps/nodes/hashes unchanged; Budget visits change (search --at caps read them; verifier includes search tests). Finding SW-7382.\n\nMerged 20 Dec; check 376 passed (example kinds, hashes, pins, _cost, nesting, all elab lib, search tests). Model result: Opus, worked, 40 min (est. 40).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "ae716caad3",
+        "214d5dae6e"
+      ]
     },
     {
       "id": 7334,
