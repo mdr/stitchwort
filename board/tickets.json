@@ -67442,7 +67442,7 @@
     {
       "id": 7373,
       "title": "[Sonnet] A hole's context in a body left with an error prints unsolved unknowns raw (big: List (_a (Succ k) 0) := [_ (Succ k) 0, …]); on main before SW-7364; reproducer in docs/reviews/SW-7364-review.md finding 2",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67450,7 +67450,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 20 Dec 15:00, Sonnet, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
