@@ -67811,7 +67811,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.\n\n20 Dec: built (c344fda64a): scan −1.4% (stop line), expressions −1.3%; also fixed latent copy-name clash between the two optimiser runs. Guard relaxed for Nat arithmetic args. Opus review started. Findings SW-7398, SW-7399.",
+      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.\n\n20 Dec: built (c344fda64a): scan −1.4% (stop line), expressions −1.3%; also fixed latent copy-name clash between the two optimiser runs. Guard relaxed for Nat arithmetic args. Opus review started. Findings SW-7398, SW-7399.\n\n20 Dec: Opus review (d4baa192e2): hold: stack regression (unrolled literal copies escape trmc via a let between cells and rings of copies; main has a narrower case from SW-7375). Lane resumed to fix.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
