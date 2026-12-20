@@ -116,9 +116,9 @@ fn a_lambda_is_charged_to_the_definition_that_makes_it() {
         r#"import Std (IO, List, Nat, Text)
 
 -- The closure is built after a `let`, so the optimiser can't merge it into
--- `shifted` as a parameter, and `applyAll` calls it as an unknown function.
--- (`xs.map (x => ..)` in a helper gets its lambda specialised into the `map`
--- copy, which leaves no lambda to charge.)
+-- `applyAll` as a parameter, and `applyAll` calls it as an unknown function.
+-- `main` inlines `shifted`, so the copy of `map` that `main` calls is what
+-- makes the closure.
 def shifted (by: Nat): Nat -> Nat :=
   let step := by + 1
   x => x + step
@@ -134,7 +134,7 @@ def main(): {IO} () :=
 "#,
     );
     assert_eq!(output, "10\n");
-    let (calls, own, total) = row(&rows, "Main.shifted.λ");
+    let (calls, own, total) = row(&rows, "Std.List.map.λ");
     assert_eq!(calls, 4, "{rows:#?}");
     assert_eq!((own, total), (4, 4));
 }

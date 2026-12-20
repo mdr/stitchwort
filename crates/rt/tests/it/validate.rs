@@ -2,7 +2,7 @@
 
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_rt::ir::{Expr, GlobalKind, Program};
-use stitchwort_rt::{Limits, decode, encode, lower_main};
+use stitchwort_rt::{Limits, decode, encode};
 
 const STACK: usize = 256 * 1024 * 1024;
 
@@ -24,7 +24,7 @@ fn lowered() -> (Program, Limits) {
         .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
     let main = session.main().expect("main");
     let limits = Limits::from_core(session.elab.options.limits);
-    let program = lower_main(
+    let program = crate::lower_unpruned(
         &session.elab.ev(),
         session.elab.options.limits,
         main.term(),

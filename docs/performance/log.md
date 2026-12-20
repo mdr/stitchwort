@@ -8131,3 +8131,48 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   and off, and copies are made with it on). `handler_direct::a_slot_bound_at_one_handle_site_is_not_read_at_the_next`
   edits `runBoth`'s IR by hand and now lowers with the rule off, since
   unrolled `runEach` calls copies of `runBoth` instead.
+
+### SW-7383: functions nothing reaches are dropped after the optimiser (20 Dec 2026)
+
+- **The problem.** The optimiser's rejected and superseded copies, the
+  originals an inlined or specialised call stops using, and the
+  `{Partial}` and handler twins' originals stayed in the program after
+  the last pass that adds or drops references (SW-7375's review: 45 to 69
+  globals in one probe). `specialise::reachable` runs before the
+  optimiser, so it can't see them.
+- **The change.** `prune::apply` (`crates/rt/src/prune.rs`) runs in
+  `lower` right after `direct::apply`: it keeps what the entry, the
+  requested definitions (`lower_definitions`' `ids`) and the
+  `%directBudget` marker reach through `Global`, `Call`, `PartialApp`,
+  closures (so lambdas) and reuse links, renumbers the globals, and
+  rewrites each direct-entry index, which lists places by global number.
+  A lambda no live closure makes keeps its slot with an `Unreachable`
+  body. `STITCHWORT_PRUNE=0` turns it off. Not traceable means kept: a
+  reference this can't follow isn't one the IR has.
+- **Functions** (globals in the lowered IR, `STITCHWORT_DUMP_IR='*'` on
+  `run --machine`, off / on, **measured**): Day 18 of 2020 362 / 148,
+  Day 3 of 2024 342 / 132, Day 7 296 / 109, Day 9 409 / 141.
+- **Size** (`build --native` bytes, off / on): expressions 3,092,408 /
+  3,077,800 (-0.5%), scan 2,991,656 / 2,993,112 (+0.05%), bridge
+  2,273,800 / 2,257,112 (-0.7%), disk 2,609,352 / 2,593,032 (-0.6%). The
+  native back end already compiled only what was called (the code cache
+  file is the same size to within 0.5%), so the gain is only what the
+  passes after and the metadata carried.
+- **Compile time** (`build --native`, check cache warm, code cache cold,
+  twice each, seconds, off / on): expressions 1.28, 1.37 / 1.17, 1.11;
+  scan 1.09, 1.08 / 1.32, 1.17; bridge 1.11, 0.81 / 0.73, 0.83; disk
+  0.95, 0.94 / 0.94, 0.96. Within noise but expressions: about 1 s a
+  build whichever way.
+- **Instructions** (`instructions.py`, 1 run, own build each, off / on):
+  expressions 48.04 G / 48.03 G; scan 42.56 G (42.58 G on a rerun) /
+  42.21 G (42.20 G): -0.9%, deterministic. I didn't find why scan moves;
+  the unreached code can't run, so the passes after (probably `reuse`,
+  which makes copies for what its callers want) were deciding on callers
+  that no longer exist.
+- **Tests.** `lower::a_function_nothing_reaches_is_dropped` (fails with
+  the pass off). The tests that read the optimiser's copies off the
+  printed IR by name now lower with it off (`lower_unpruned`): `main`
+  inlines most of what they look at, so with it on the copies aren't
+  there. `profile::a_lambda_is_charged_to_the_definition_that_makes_it`
+  now expects `Std.List.map.λ`: `Main.shifted`, which it named, was dead
+  code.

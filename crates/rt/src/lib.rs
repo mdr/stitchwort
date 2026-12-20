@@ -47,6 +47,7 @@ pub use prims::{
     reset_array_copies,
 };
 pub mod profile;
+pub mod prune;
 pub mod reuse;
 pub mod run;
 pub mod shared;

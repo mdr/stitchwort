@@ -155,7 +155,7 @@ pub fn with_allowance<R>(nodes: usize, f: impl FnOnce() -> R) -> R {
 
 /// The name of the marker constant that records the allowance and how
 /// many twins it refused, for [`stats`].
-const BUDGET_NAME: &str = "%directBudget";
+pub(crate) const BUDGET_NAME: &str = "%directBudget";
 
 /// What handler removal made in a program, for `--profile`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

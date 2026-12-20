@@ -355,8 +355,20 @@ fn the_library_s_determined_fields() {
     });
 }
 
-/// The IR of a small program's `main`.
+/// The IR of a small program's `main`, with the functions nothing reaches
+/// still in it: the tests that read the optimiser's copies off it look at
+/// what it made, whether or not a caller then inlined it.
 fn ir(source: &str) -> String {
+    ir_with(source, false)
+}
+
+/// [`ir`], as the program is lowered for running: without the functions
+/// nothing reaches.
+fn ir_pruned(source: &str) -> String {
+    ir_with(source, true)
+}
+
+fn ir_with(source: &str, pruned: bool) -> String {
     with_stack(STACK, || {
         let mut session = Session::for_stack(STACK);
         session
@@ -364,8 +376,10 @@ fn ir(source: &str) -> String {
             .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
         let main = session.main().expect("main");
         let g = &session.elab.ev();
-        let program = lower_main(g, session.elab.options.limits, main.term(), main.row)
-            .unwrap_or_else(|e| panic!("lowering: {e:?}"));
+        let program = stitchwort_rt::prune::with_switch(pruned, || {
+            lower_main(g, session.elab.options.limits, main.term(), main.row)
+        })
+        .unwrap_or_else(|e| panic!("lowering: {e:?}"));
         well_formed(&program, "main");
         program.to_string()
     })
@@ -531,6 +545,24 @@ fn a_capturing_lambda_is_specialised_with_its_captures_as_parameters() {
         !copy.contains("apply") && copy.contains("%Nat.mul"),
         "{copy}"
     );
+}
+
+/// What the optimiser inlined or replaced by a copy is not left in the
+/// program: `total` and the copies of `foldLeft` it made are called by
+/// nothing once `main` has inlined `total` (SW-7383).
+#[test]
+fn a_function_nothing_reaches_is_dropped() {
+    let source = with_k(
+        "def total (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x * k)",
+        "total k [1, 2, 3]",
+    );
+    // `main` inlines `total`, so neither it nor what it called is left.
+    let kept = ir(&source);
+    assert!(kept.contains("fn Std.List.foldLeft[empty]["), "{kept}");
+    let ir = ir_pruned(&source);
+    assert!(!ir.contains("fn Main.total("), "{ir}");
+    assert!(!ir.contains("fn Std.List.foldLeft[empty]["), "{ir}");
+    assert!(!ir.contains("fn Std.List.foldLeft[empty]("), "{ir}");
 }
 
 /// A partial application of a function to a variable is specialised the
@@ -1091,7 +1123,7 @@ fn loops_over_arguments_that_bind_are_well_formed() {
             .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
         let main = session.main().expect("main");
         let g = &session.elab.ev();
-        let program = lower_main(g, session.elab.options.limits, main.term(), main.row)
+        let program = crate::lower_unpruned(g, session.elab.options.limits, main.term(), main.row)
             .unwrap_or_else(|e| panic!("lowering main: {e:?}"));
         well_formed(&program, "trmc-argument-binders.sw");
         let mut names: Vec<&str> = program.globals.iter().map(|g| &*g.name).collect();
@@ -1201,7 +1233,7 @@ def main(): {IO} () :=
             })
             .expect("within limits");
         assert_eq!(projections, 1, "{body:?}");
-        let program = lower_main(g, session.elab.options.limits, &term, main.row)
+        let program = crate::lower_unpruned(g, session.elab.options.limits, &term, main.row)
             .unwrap_or_else(|e| panic!("lowering: {e:?}"));
         well_formed(&program, "main");
     });
