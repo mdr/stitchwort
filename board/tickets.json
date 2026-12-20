@@ -68032,14 +68032,14 @@
     {
       "id": 7403,
       "title": "[DeepSeek] trmc: when a group can't be looped, each member retries the whole group (repeated work, same result); try each group once (SW-7400 review finding 2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 20:07, DeepSeek, est. 25 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68168,14 +68168,14 @@
     {
       "id": 7411,
       "title": "[Sonnet] proving-guide: equality of effectful computations (Eq.cong (Effect.Comp.Call _) + Quot.funext, a named def for any continuation that is a hidden match, [x := …]/[y := …]); rewrite/byComputing fail silently on hidden match functions (SW-7405 friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Started 20 Dec 20:07, Sonnet paper (docs), est. 25 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
