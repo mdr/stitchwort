@@ -121,6 +121,7 @@ impl Session {
                     && !path.ends_with("Example")
                     && !tests.contains(&id)
                     && !made.contains(&g, id)
+                    && !self.abandoned(id, &path)
                 {
                     candidates.push(id);
                 }
@@ -181,12 +182,22 @@ impl Session {
                 in_scope(&path)
                     && !path.contains('%')
                     && !made.contains(&g, id)
+                    && !self.abandoned(id, &path)
                     && !reachable.contains(&id)
             })
             .map(|i| self.user_at(&g, DefId(i), g.def(DefId(i)).path().to_string()))
             .collect();
         dead.sort();
         dead
+    }
+
+    /// Whether the definition `id`, with full name `path`, is one an
+    /// elaboration attempt gave up (a local definition lifted again after
+    /// the kernel refused it with a catch-all arm's marks dropped): the
+    /// kernel keeps it, but the scope binds its name to the definition of
+    /// the attempt that succeeded.
+    fn abandoned(&self, id: DefId, path: &str) -> bool {
+        self.elab.lookup_def(path).is_some_and(|bound| bound != id)
     }
 
     fn user_at(&self, g: &stitchwort_core::Ev, id: DefId, name: String) -> User {
