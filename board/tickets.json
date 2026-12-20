@@ -67602,7 +67602,7 @@
     {
       "id": 7380,
       "title": "[Sonnet] SW-7374 review follow-ups (docs/reviews/SW-7374-review.md): handlers::apply returns the Direct.Step type id it made instead of optimize_twins looking it up by name (end state for the rposition fix); optimize_twins doc and handler-removal.md §7 say no new lambdas, but reassociation still makes them (reword or switch off); used_here ignores if/NumSwitch/prim uses (perf only); twin size per copy not visible (STITCHWORT_DIRECT_SIZES-style note)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67610,7 +67610,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 17:15, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 17:15, Sonnet, est. 30 min.\n\nDone 20 Dec: Direct.Step id now returned by handlers::apply (Made) and passed to optimize_twins; docs reworded; DIRECT_SIZES now runs after the twins' optimiser so copies are listed (testing.md row). used_here: added If/NumSwitch scrutinee, scan/expressions --machine counts within noise (+-0.1%, same binary twice gave +0.06%), reverted. Item 1 counts also within noise. Tests: handler_direct 28, partial_direct 10, rt lib 87, rt it lower:: 44, cli tools env_switches 3, all pass.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
