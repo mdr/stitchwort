@@ -126,6 +126,7 @@ impl Place<'_> {
 /// ([`rewrite_goal`]): a later rule can fail on the type a rule left partly
 /// folded.
 pub(crate) fn infer_rewrite(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    let _scope = stitchwort_core::open_counts::scope("rewrite");
     crate::unfold_path::retried(
         cx,
         |cx| infer_rewrite_inner(cx, expr),
@@ -481,6 +482,7 @@ fn close_at(
 /// the declaration will still settle waits for it, whole, and tries again
 /// (`queue::tactic_or_wait`; docs/proposals/postponement.md, step 4.2).
 pub(crate) fn check_rewrite(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let _scope = stitchwort_core::open_counts::scope("rewrite");
     crate::queue::tactic_or_wait(cx, expr, expected, rewrite_goal)
         .map_err(|d| resource_in_rewrite(d, expr))
 }

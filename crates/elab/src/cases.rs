@@ -360,6 +360,7 @@ pub(crate) fn no_goal(_cx: &Ctx, expr: &Expr) -> Diagnostic {
 /// docs/proposals/postponement.md, step 4.2). Inside a split it runs as
 /// before: the split's alternatives can't wait in the middle of it.
 pub(crate) fn check_cases(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
+    let _scope = stitchwort_core::open_counts::scope("cases");
     if cx.cases.is_some() {
         return cases_goal(cx, expr, expected);
     }

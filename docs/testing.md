@@ -446,6 +446,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_NATIVE_SIZES` | Writes each native body's size, and whether it has a register file, to stderr. | set | `run` | |
 | `STITCHWORT_NESTING_CHILD` | Marks the child process of the nesting test. | set | tests | |
 | `STITCHWORT_NO_EQUATIONS` | Leaves out the equations a definition records, so its own time shows in `--timings`. | switch | `check` | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_OPEN_COUNTS` | `1` counts, per reader (a scope label such as `lift around`, `zonk refold`, `unify`, and the read-back function with its call site), how many glued calls were forced to their unfolding and how many nodes each read-back wrote; the `--timings` report prints the tables (SW-7428, docs/proposals/folded-lets.md §4.1). | `1` | `check` | |
 | `STITCHWORT_PROFILE_SUBDIR` | Not set by hand: the cargo profile folder, set by `build.rs`. | build-time | build | |
 | `STITCHWORT_PROGRESS_DIR` | A folder the parallel check writes progress files to, reported every 30 s. | path | `check` | [Two halves](#the-all-tiers-two-halves) |
 | `STITCHWORT_PROOF_COUNTS` | `1` counts where full proof irrelevance would change a result; the `--timings` report prints the tables. | `1` | `check` | |

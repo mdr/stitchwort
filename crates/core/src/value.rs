@@ -1326,6 +1326,7 @@ fn force_now(g: &Ev, value: Value) -> Result<Value> {
         && let Some(unfolded) = unfolding.get(g)
         && !needs_forcing(g, &unfolded)
     {
+        crate::open_counts::opened(false);
         return Ok(unfolded);
     }
     run(g, Control::Force(value))
@@ -2264,34 +2265,40 @@ fn force_call(
     unfolding: Rc<Unfolding>,
 ) -> Result<Control> {
     Ok(match unfolding.get(g) {
-        Some(unfolded) => Control::Force(unfolded),
-        None => match spine.last() {
-            // A field of a call: the call without it, forced, then the field.
-            Some(&Elim::Proj(d, i)) => {
-                let base = Value::Call(
-                    id,
-                    spine[..spine.len() - 1].iter().cloned().collect(),
-                    unfolding.base.clone().unwrap_or_default(),
-                );
-                push(g, stack, Frame::Unfolded(unfolding, id))?;
-                push(
-                    g,
-                    stack,
-                    Frame::CallField(Box::new(CallField {
-                        data: d,
-                        index: i,
+        Some(unfolded) => {
+            crate::open_counts::opened(false);
+            Control::Force(unfolded)
+        }
+        None => {
+            crate::open_counts::opened(true);
+            match spine.last() {
+                // A field of a call: the call without it, forced, then the field.
+                Some(&Elim::Proj(d, i)) => {
+                    let base = Value::Call(
                         id,
-                        spine,
-                        unfolded: false,
-                    })),
-                )?;
-                Control::Force(base)
+                        spine[..spine.len() - 1].iter().cloned().collect(),
+                        unfolding.base.clone().unwrap_or_default(),
+                    );
+                    push(g, stack, Frame::Unfolded(unfolding, id))?;
+                    push(
+                        g,
+                        stack,
+                        Frame::CallField(Box::new(CallField {
+                            data: d,
+                            index: i,
+                            id,
+                            spine,
+                            unfolded: false,
+                        })),
+                    )?;
+                    Control::Force(base)
+                }
+                _ => {
+                    push(g, stack, Frame::Unfolded(unfolding, id))?;
+                    unfold_now(g, stack, id, spine, false, true)?
+                }
             }
-            _ => {
-                push(g, stack, Frame::Unfolded(unfolding, id))?;
-                unfold_now(g, stack, id, spine, false, true)?
-            }
-        },
+        }
     })
 }
 
@@ -5650,14 +5657,18 @@ fn erased_arg(g: &Ev, f: &Term) -> bool {
 /// Converts a value back into a term, with `level` variables in scope.
 /// Solved metavariables are replaced by their solutions, and a glued call
 /// ([`Value::Call`]) by its unfolding: the normal form.
+#[track_caller]
 pub fn quote(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry = crate::open_counts::entry("quote", std::panic::Location::caller());
     Ok(quote_as(g, level, value, Readback::Unfolded, None, None)?.expect("no cap"))
 }
 
 /// [`quote`], or `None` if the term would have more than `cap` nodes: for
 /// callers that only inspect the normal form and can do without it when it's
 /// large.
+#[track_caller]
 pub fn quote_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry("quote_at_most", std::panic::Location::caller());
     quote_as(g, level, value, Readback::Unfolded, Some(cap), None)
 }
 
@@ -5666,7 +5677,9 @@ pub fn quote_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Result<Op
 /// (docs/proposals/folded-calls.md, stage 3): `List.length xs`, not what it
 /// computes to. The two terms are convertible. Without gluing (the kernel)
 /// there are no calls, and this is [`quote`].
+#[track_caller]
 pub fn quote_folded(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry = crate::open_counts::entry("quote_folded", std::panic::Location::caller());
     if g.machine.glue.get() && force_unglued_first() {
         force_unglued(g, level, value);
     }
@@ -5674,7 +5687,9 @@ pub fn quote_folded(g: &Ev, level: usize, value: &Value) -> Result<Term> {
 }
 
 /// [`quote_folded`], or `None` if the term would have more than `cap` nodes.
+#[track_caller]
 pub fn quote_folded_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry("quote_folded_at_most", std::panic::Location::caller());
     if g.machine.glue.get() && force_unglued_first() {
         force_unglued(g, level, value);
     }
@@ -5686,13 +5701,18 @@ pub fn quote_folded_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Re
 /// its arguments takes. For substituting solutions into a term
 /// (`countDown 100000 []` stays that, where [`quote_folded`] computes the
 /// list) and stating a goal as written.
+#[track_caller]
 pub fn quote_as_written(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry = crate::open_counts::entry("quote_as_written", std::panic::Location::caller());
     Ok(quote_as(g, level, value, Readback::AsWritten, None, None)?.expect("no cap"))
 }
 
 /// [`quote_as_written`] for display: a sum stuck on an unknown is written
 /// `x + k` ([`native::nat_add_shown`], SW-895). For printing only.
+#[track_caller]
 pub fn quote_as_written_shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry =
+        crate::open_counts::entry("quote_as_written_shown", std::panic::Location::caller());
     Ok(quote_as(g, level, value, Readback::AsWrittenShown, None, None)?.expect("no cap"))
 }
 
@@ -5705,7 +5725,10 @@ pub type Keep<'a> = &'a mut dyn FnMut(usize, &Value) -> Result<Option<Term>>;
 /// the term to put there instead of the call's unfolding (SW-4637: a
 /// `match`'s occurrence test keeps calls folded where its scrutinee can't be
 /// hidden). Equal to [`quote`] where `keep` always says `None`.
+#[track_caller]
 pub fn quote_unfolded_keeping(g: &Ev, level: usize, value: &Value, keep: Keep<'_>) -> Result<Term> {
+    let _entry =
+        crate::open_counts::entry("quote_unfolded_keeping", std::panic::Location::caller());
     match quote_as_until(
         g,
         level,
@@ -5751,13 +5774,17 @@ fn force_unglued(g: &Ev, level: usize, value: &Value) {
 /// For printing only; elaborated terms are read back with [`quote_folded`].
 /// A sum stuck on an unknown is written `x + k`
 /// ([`native::nat_add_shown`], SW-895).
+#[track_caller]
 pub fn quote_shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry = crate::open_counts::entry("quote_shown", std::panic::Location::caller());
     Ok(quote_as(g, level, value, Readback::Shown, None, None)?.expect("no cap"))
 }
 
 /// [`quote_shown`], or `None` if reading it back visits more than `cap`
 /// nodes: for a note in a message (SW-2600).
+#[track_caller]
 pub fn quote_shown_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry("quote_shown_at_most", std::panic::Location::caller());
     quote_as(g, level, value, Readback::Shown, Some(cap), None)
 }
 
@@ -5768,30 +5795,42 @@ pub fn quote_shown_at_most(g: &Ev, level: usize, value: &Value, cap: u64) -> Res
 /// `countAbove k ys ≤ ys.length`, while `xs.length * xs.length` stays the
 /// call. For printing only, so whether a native runs may depend on what is
 /// forced here.
+#[track_caller]
 pub fn quote_shown_computed_at_most(
     g: &Ev,
     level: usize,
     value: &Value,
     cap: u64,
 ) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry(
+        "quote_shown_computed_at_most",
+        std::panic::Location::caller(),
+    );
     quote_as(g, level, value, Readback::ShownComputed, Some(cap), None)
 }
 
 /// [`quote`] for display: the normal form, but a sum stuck on an unknown is
 /// written `x + k` ([`native::nat_add_shown`], SW-895). For printing only.
+#[track_caller]
 pub fn quote_unfolded_shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    let _entry = crate::open_counts::entry("quote_unfolded_shown", std::panic::Location::caller());
     Ok(quote_as(g, level, value, Readback::UnfoldedShown, None, None)?.expect("no cap"))
 }
 
 /// [`quote_unfolded_shown`], or `None` if reading it back visits more than
 /// `cap` nodes: for a message that cuts the text short anyway, so it needn't
 /// unfold a value up to the budget's size limit (SW-2569).
+#[track_caller]
 pub fn quote_unfolded_shown_at_most(
     g: &Ev,
     level: usize,
     value: &Value,
     cap: u64,
 ) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry(
+        "quote_unfolded_shown_at_most",
+        std::panic::Location::caller(),
+    );
     quote_as(g, level, value, Readback::UnfoldedShown, Some(cap), None)
 }
 
@@ -5800,6 +5839,7 @@ pub fn quote_unfolded_shown_at_most(
 /// A message shows only the top of a value, so this never unfolds the rest
 /// (SW-2598). Still `None` past `cap` nodes, for a value that is wide
 /// rather than deep.
+#[track_caller]
 pub fn quote_unfolded_shown_to_depth(
     g: &Ev,
     level: usize,
@@ -5807,6 +5847,10 @@ pub fn quote_unfolded_shown_to_depth(
     cap: u64,
     max_depth: usize,
 ) -> Result<Option<Term>> {
+    let _entry = crate::open_counts::entry(
+        "quote_unfolded_shown_to_depth",
+        std::panic::Location::caller(),
+    );
     quote_as(
         g,
         level,
@@ -5908,6 +5952,7 @@ enum Quoted {
 /// parser, was a quarter of a walk's steps (SW-4512). `m` is the first met
 /// in the read-back's order, which needn't be the first in the finished
 /// term's.
+#[track_caller]
 pub fn normal_form_meets(
     g: &Ev,
     level: usize,
@@ -5915,6 +5960,7 @@ pub fn normal_form_meets(
     cap: u64,
     stop: &dyn Fn(usize) -> bool,
 ) -> Result<Option<Option<usize>>> {
+    let _entry = crate::open_counts::entry("normal_form_meets", std::panic::Location::caller());
     let scan = |term: &Term| {
         term.subterms().find_map(|(t, _)| match t {
             Term::Meta(m) if stop(*m) => Some(*m),
@@ -5981,10 +6027,12 @@ fn quote_as_until(
                 size += 1;
                 if cap.is_some_and(|cap| size > cap) {
                     g.machine.budget.note_readback(size);
+                    crate::open_counts::readback_done(size, true);
                     return Ok(Quoted::Term(None));
                 }
                 if size > limit {
                     g.machine.budget.note_readback(size);
+                    crate::open_counts::readback_done(size, true);
                     g.machine.budget.set_too_large(root_def);
                     g.machine.budget.note_ran_out();
                     return Err(ResourceError::Size(limit));
@@ -6010,6 +6058,7 @@ fn quote_as_until(
                     };
                     if let Some(m) = met.filter(|&m| stop(m)) {
                         g.machine.budget.note_readback(size);
+                        crate::open_counts::readback_done(size, false);
                         return Ok(Quoted::Met(m));
                     }
                 }
@@ -6090,6 +6139,7 @@ fn quote_as_until(
             }
         }
     }
+    crate::open_counts::readback_done(size, false);
     g.machine.budget.note_readback(size);
     Ok(Quoted::Term(Some(done.pop().expect("one term"))))
 }

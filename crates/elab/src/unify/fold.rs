@@ -21,6 +21,7 @@ pub(crate) fn refold(
     level: usize,
     lets: &[Around],
 ) -> std::result::Result<Term, ZonkError> {
+    let _scope = stitchwort_core::open_counts::scope("zonk refold");
     // A normal form that mentions variables not in scope can't occur, nor
     // can a `match` ([`Shape::Never`]).
     let forms: Vec<Form> = (lets.iter())
@@ -470,6 +471,7 @@ pub(super) fn value_forms_reading(
     proof: bool,
     unfolded: bool,
 ) -> Result<Vec<Term>> {
+    let _scope = stitchwort_core::open_counts::scope("value_forms");
     if matches!(value, Value::Lam(..)) {
         return Ok(Vec::new());
     }

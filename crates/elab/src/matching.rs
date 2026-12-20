@@ -56,6 +56,7 @@ fn parts(expr: &Expr) -> (&[Scrutinee], &[Alt], stitchwort_syntax::Span, MatchKi
 /// A `match` where no type is expected: its type is a new unknown, which the
 /// first alternative usually determines.
 pub(crate) fn infer_match(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
+    let _scope = stitchwort_core::open_counts::scope("match");
     let goal = cx.eval(&unknown_type(cx, expr))?;
     let term = check_match(cx, expr, &goal)?;
     Ok((term, goal))
@@ -512,6 +513,7 @@ pub(crate) fn check_match_named(
     expected: &Value,
     named: &Value,
 ) -> Result<Term> {
+    let _scope = stitchwort_core::open_counts::scope("match");
     if !crate::goals::is_prop_call(&cx.g(), named) {
         return check_match(cx, expr, expected);
     }
