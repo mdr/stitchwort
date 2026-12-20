@@ -326,3 +326,50 @@ def main(): {IO} () := IO.print (walk 1 1200 0 + deep 1 1200).toText
     assert_eq!(deep.external_calls, 1);
     assert_eq!(deep.distinct_args, 1);
 }
+
+/// A parser whose alternative starts with an operation on a text literal
+/// (`Parse.pick`'s `"do()"`, 2024 day 3's `instruction`) runs wholly in
+/// handler twins: the optimiser keeps the request whole rather than
+/// binding the parts of its now constant argument to `let`s, which left
+/// that alternative without a twin and its operations on the effect
+/// runtime (SW-7388).
+#[test]
+fn an_operation_on_a_literal_stays_off_the_effect_runtime() {
+    let source = r#"import Std (Char, IO, List, Nat, Parse, Result, Text)
+
+type Instruction = | Mul (left: Nat) (right: Nat) | Do | Dont
+
+def instruction(): {Parse Char} Instruction := Parse.oneOf [
+  () => Parse.between "mul(" ")" (() => Mul Parse.nat() (Parse.char ','; Parse.nat())),
+  () => Parse.pick [("do()", Do), ("don't()", Dont)]
+]
+
+def show (r: Result (List Instruction) Parse.Failure): Text := match r with
+  | Ok xs => "${xs.length}"
+  | Err _ => "failed"
+
+def main(): {IO} () := IO.print (show (Parse.run "xmul(2,3)do()?don't()mul(4,5]".toList (() => Parse.findAll instruction)))
+"#
+    .to_string();
+    let (output, text) = with_stack(STACK, move || {
+        let mut session = Session::for_stack(STACK);
+        session.load("test.sw", &source).expect("checks");
+        let main = session.main().expect("`main` has the right type");
+        let mut output = Vec::new();
+        let (result, profile) = session.run_main_fast_profiling_on(
+            &main,
+            Sampling::EachEntry,
+            &mut "".as_bytes(),
+            &mut output,
+            &mut NoTerminal,
+            |_| {},
+        );
+        result.expect("runs");
+        (
+            String::from_utf8(output).expect("text"),
+            profile.expect("lowered").report(0),
+        )
+    });
+    assert_eq!(output, "3\n");
+    assert!(text.contains(" 0 operations routed"), "{text}");
+}

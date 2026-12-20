@@ -1303,9 +1303,12 @@ def main(): {IO} () :=
                 }
             }
         }
+        // `oneOfFrom` is copied without unrolling too, for alternatives
+        // whose literals and comparisons are known (`"("`, `pick`'s words:
+        // SW-7388), so unrolling need not add to its copies.
         let [off, on] = [copies[0], copies[1]];
         assert!(
-            (0..3).all(|i| on[i] > off[i]),
+            on[0] > off[0] && on[1] >= off[1] && on[2] > off[2],
             "copies of firstSome, oneOfFrom and List.find, off and on: {off:?}, {on:?}"
         );
     });

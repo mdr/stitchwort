@@ -590,6 +590,38 @@ fn a_function_nothing_reaches_is_dropped() {
     assert!(unreached(&kept), "{kept}");
 }
 
+/// A text literal's characters are a constant, not built on every call,
+/// and a record holding characters and a known comparison, as
+/// `Parse.Literal` does, gives up the comparison: both `stripPrefixBy`
+/// calls go to a copy that compares directly, whether the characters are
+/// the literal's or computed at run time (SW-7388).
+#[test]
+fn a_literal_and_its_comparison_are_known() {
+    let ir = ir_pruned(&with_k(
+        "type Lit = { items: List Char, same: Char → Char → Bool }\n\
+         def strip (input: List Char) (lit: Lit): Nat := match List.stripPrefixBy input lit.items lit.same with\n\
+         \x20 | Some rest => rest.length\n\
+         \x20 | None => 0\n\
+         def total (k: Nat) (input: List Char): Nat :=\n\
+         \x20 strip input { items = \"ab\".toList, same = Text.sameChar }\n\
+         \x20   + strip input { items = (Nat.toText k).toList, same = Text.sameChar }",
+        "total k ['a', 'b', 'c']",
+    ));
+    assert!(
+        ir.contains("chars\"ab\"") && !ir.contains("%TextToList(\"ab\")"),
+        "{ir}"
+    );
+    assert!(!ir.contains("Std.List.stripPrefixBy("), "{ir}");
+    let copy = function(&ir, callee(&ir, "Std.List.stripPrefixBy["));
+    assert!(!copy.contains("apply"), "{copy}");
+    // And the text of those characters is the literal again.
+    let ir = ir_pruned(&with_k(
+        "def twice (k: Nat): Nat := \"${k}${Text.fromList \"hé\".toList}\".length",
+        "twice k",
+    ));
+    assert!(!ir.contains("%TextFromList"), "{ir}");
+}
+
 /// A partial application of a function to a variable is specialised the
 /// same way: the copy calls the function, with the variable passed on.
 #[test]

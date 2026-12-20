@@ -8242,3 +8242,49 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   benchmark's figures all come from dev builds, so they agree with each
   other, but the gap is unexplained (SW ticket filed from this lane's
   report).
+
+### SW-7388: a text literal's characters are a constant, and a literal's comparison is known (20 Dec 2026)
+
+- **The problem.** After stage 5, `Std.List.stripPrefixBy` was 17%
+  (expressions) and 22% (scan) of native self time. The machine's
+  profile of scan (input ×20) showed why: 685,063 calls, from the twins
+  of `instruction`, `pick` and `findAllFuel`, each building the
+  literal's characters from text (`%TextToList("mul(")`, a native that
+  makes the list) and calling `Text.sameChar` through the closure in
+  `Parse.Literal` once per character (655,600 calls, 7.9% on its own).
+  The record `%mk(%TextToList(…), Std.Text.sameChar)` has a field that
+  isn't trivial, so the optimiser didn't learn it and the comparison
+  stayed unknown. In expressions, `pick`'s words are `Operator.spaced`
+  texts read from data, so only `(` and `)` are literals there.
+- **The change** (`crates/rt/src/opt.rs`). `%TextToList` of a text
+  literal is `Lit::Chars`, a constant of the pool, built once. A record
+  with a known function among fields that aren't trivial (`Parse.Literal`
+  of characters made at run time) has those fields bound to `let`s first,
+  as records of functions already were, so the function read from it is
+  known and `stripPrefixBy` gets a copy that compares directly
+  (`stripPrefixBy[0](rest, chars"mul(")`). A request (`Call(L(op),
+  done-k)`) is never split so: with `%literal(%mk(chars"do()", …))` now
+  all trivial, the existing split for small literals bound the request's
+  parts to `let`s, handler removal made no twin of scan's `instruction`
+  (18 twins instead of 19), 762,944 operations went back to the effect
+  runtime, and scan rose to 70.59 G. Excluding `Effect.Comp` put it back.
+- **Prediction and stop line** (stated before building): scan −12%,
+  expressions −7%; stop under half (−6%, −3.5%).
+- **Instructions** (`instructions.py`, 1 run, own dev-feature build each,
+  before / after, **measured**): expressions 48.48 G / 46.78 G (−3.5%,
+  at the stop line: its operators aren't literals); scan 42.86 G /
+  31.86 G (−25.7%); bridge 23.78 G / 23.77 G; disk 32.67 G / 32.63 G;
+  octopus 9.21 G / 9.20 G.
+- **Left.** Expressions still turns `" + "` and `" * "` into lists on
+  every try: matching a `Text` without a list needs `Parse.Literal` (or
+  `Parse.text`) to carry the text, a std change. A literal's list isn't
+  a known spine, so `stripPrefixBy` loops over `chars"mul("` rather
+  than being unrolled, and `lengthOnto(chars"mul(", 0)` is still a call
+  on every success (692,062 in scan ×20).
+- **Tests.** `lower::a_literal_and_its_comparison_are_known` (fails
+  before the change: `%TextToList("ab")` and a generic
+  `stripPrefixBy`), `profile::an_operation_on_a_literal_stays_off_the_effect_runtime`
+  (a small day 3 parser routes no operation; fails with requests split,
+  47 routed). `handler_direct::literal_lists_of_alternatives_unroll_and_agree`
+  now asks unrolling for at least as many copies of `oneOfFrom`, not
+  more: with the literals known it is copied with unrolling off too.
