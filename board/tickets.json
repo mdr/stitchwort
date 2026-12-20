@@ -67144,7 +67144,7 @@
     {
       "id": 7355,
       "title": "[Sonnet] One table of every STITCHWORT_* debug switch in docs/testing.md, guarded by a test that each switch in crates/ is listed; stitchwort dev env (SW-7347 T2; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67152,10 +67152,14 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 16:45, Sonnet, est. 35 min.",
+      "body": "Started 20 Dec 16:45, Sonnet, est. 35 min.\n\nMerged 20 Dec; its test caught SW-7392's unlisted switch at once (3eb31c35c0). Model result: Sonnet, worked, 10 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "e9de05d98a",
+        "35d50e5f7b",
+        "3eb31c35c0"
+      ]
     },
     {
       "id": 7356,
@@ -67217,7 +67221,7 @@
     {
       "id": 7359,
       "title": "[Sonnet] docs/syntax.md crib additions: Succ n, arm indentation under :=, imports (Std (auto)), reserved words (with, byFacts), text patterns, instance … : Decidable, opaque def, -- expect-error: (SW-7347 T9; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67225,10 +67229,13 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 16:37, Sonnet, est. 25 min.\n\n20 Dec: done (5a20b3a377), every example probed; merges with SW-7392's batch. Follow-up SW-7401.",
+      "body": "Started 20 Dec 16:37, Sonnet, est. 25 min.\n\n20 Dec: done (5a20b3a377), every example probed; merges with SW-7392's batch. Follow-up SW-7401.\n\nMerged 20 Dec. Model result: Sonnet, worked, 10 min (est. 25).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "5a20b3a377",
+        "47df6ad540"
+      ]
     },
     {
       "id": 7360,
@@ -67808,7 +67815,7 @@
     {
       "id": 7392,
       "title": "[Opus] A literal's character list is unrollable: stripPrefixBy and lengthOnto over chars\"mul(\" become straight-line code (SW-7388: lengthOnto still called 692k times on scan ×20); measure first",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67816,10 +67823,18 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.\n\n20 Dec: built (c344fda64a): scan −1.4% (stop line), expressions −1.3%; also fixed latent copy-name clash between the two optimiser runs. Guard relaxed for Nat arithmetic args. Opus review started. Findings SW-7398, SW-7399.\n\n20 Dec: Opus review (d4baa192e2): hold: stack regression (unrolled literal copies escape trmc via a let between cells and rings of copies; main has a narrower case from SW-7375). Lane resumed to fix.\n\n20 Dec: fix 57225e39b3 (narrowed unrolling in builders, no inline of self-reaching copies); recheck 3b898eeb4a: merge. Scan −1.6%, expressions −1.3%. Follow-up SW-7400. Merges after SW-7370's verifier.",
+      "body": "Started 20 Dec 15:28, Opus, measure first, est. 45 min.\n\n20 Dec: built (c344fda64a): scan −1.4% (stop line), expressions −1.3%; also fixed latent copy-name clash between the two optimiser runs. Guard relaxed for Nat arithmetic args. Opus review started. Findings SW-7398, SW-7399.\n\n20 Dec: Opus review (d4baa192e2): hold: stack regression (unrolled literal copies escape trmc via a let between cells and rings of copies; main has a narrower case from SW-7375). Lane resumed to fix.\n\n20 Dec: fix 57225e39b3 (narrowed unrolling in builders, no inline of self-reaching copies); recheck 3b898eeb4a: merge. Scan −1.6%, expressions −1.3%. Follow-up SW-7400. Merges after SW-7370's verifier.\n\nMerged 20 Dec; batch check 469/470 then switch row added (3eb31c35c0). Final: scan −1.6%, expressions −1.3%. Model result: Opus, needed fixes (stack regression found in review), ~70 min total (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "c344fda64a",
+        "e64b716a18",
+        "d4baa192e2",
+        "57225e39b3",
+        "50a889c571",
+        "3b898eeb4a",
+        "7b4e4e4bdd"
+      ]
     },
     {
       "id": 7393,
