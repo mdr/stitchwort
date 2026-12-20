@@ -67958,7 +67958,7 @@
     {
       "id": 7399,
       "title": "[Opus] pick's words (MkPair(\"do()\", Do)) still become lists at run time inside List.find's twin (190,982 TextToList on scan ×20): make the constant-list rule reach literals inside a list of records passed to a twin (SW-7392, with SW-7394/7397)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67966,10 +67966,14 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:13, Opus, est. 45 min.\n\n20 Dec: built (359de77a56): records of constants in a chain built into the copy (Simp::closed_data, element_constants). scan -23.8% (30.35→23.12 G), others ≤0.6%. Opus review started.",
+      "body": "Started 20 Dec 18:13, Opus, est. 45 min.\n\n20 Dec: built (359de77a56): records of constants in a chain built into the copy (Simp::closed_data, element_constants). scan -23.8% (30.35→23.12 G), others ≤0.6%. Opus review started.\n\nMerged 20 Dec; check 452/452. Opus review: merge, recount scan -23.5% (docs/reviews/SW-7399-review.md). Model result: Opus, worked, ~20 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "359de77a56",
+        "ff708d3769",
+        "a2335b5c94"
+      ]
     },
     {
       "id": 7400,
