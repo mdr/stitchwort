@@ -68168,17 +68168,20 @@
     {
       "id": 7411,
       "title": "[Sonnet] proving-guide: equality of effectful computations (Eq.cong (Effect.Comp.Call _) + Quot.funext, a named def for any continuation that is a hidden match, [x := …]/[y := …]); rewrite/byComputing fail silently on hidden match functions (SW-7405 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "proof-automation",
-      "body": "Started 20 Dec 20:07, Sonnet paper (docs), est. 25 min.",
+      "body": "Started 20 Dec 20:07, Sonnet paper (docs), est. 25 min.\n\nMerged 20 Dec. Sent back once to verify symptoms: two inferred claims were wrong (inline continuation gives E-ABILITY, not a unifier error; 'silent failure' didn't reproduce, errors are loud and point at the fix); now every pitfall quotes its observed error. Model result: Sonnet, needed fixes (unverified symptoms), ~5 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "065f46dade",
+        "641ede5a93"
+      ]
     },
     {
       "id": 7412,
