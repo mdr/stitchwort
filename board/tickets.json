@@ -67485,7 +67485,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).\n\n20 Dec: built (f8a958f851): expressions 50.6 → 48.5 G (−4%, prediction 41.7, inside stop 49.3), scan 50.65 → 43.2 G (−15%, prediction 39.7, inside stop 46.4); bridge −2%, disk −1.5%, octopus/Collatz 0; Day 18 exe +7.5%. Rule unrolls any literal list ≤8 cells passed to a recursive function taking it apart. Opus review started.\n\n20 Dec: Opus review: merge (docs/reviews/SW-7375-review.md); slot test made independent of the switch (80eb22335c). Findings SW-7383, SW-7384. Merged; verifier running.",
+      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).\n\n20 Dec: built (f8a958f851): expressions 50.6 → 48.5 G (−4%, prediction 41.7, inside stop 49.3), scan 50.65 → 43.2 G (−15%, prediction 39.7, inside stop 46.4); bridge −2%, disk −1.5%, octopus/Collatz 0; Day 18 exe +7.5%. Rule unrolls any literal list ≤8 cells passed to a recursive function taking it apart. Opus review started.\n\n20 Dec: Opus review: merge (docs/reviews/SW-7375-review.md); slot test made independent of the switch (80eb22335c). Findings SW-7383, SW-7384. Merged; verifier running.\n\n20 Dec 13:47: verifier on main found 3 rt it failures caused by unrolling (STITCHWORT_UNROLL=0 passes them): machine::list_builders_dont_grow_the_stack recursed too deeply on 3M-element builders; two IR snapshots. Not pushed; lane resumed to fix forward. Neither the lane nor the review ran the full rt it binary.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
