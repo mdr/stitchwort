@@ -538,6 +538,7 @@ def check(): {IO} () :=
             plus: Some(type_named("Effect.Plus").expect("Plus")),
             rec: None,
             from_no: None,
+            optimize: None,
         };
         with_switch(true, || stitchwort_rt::direct::apply(&mut program, &facts));
         program.validate().expect("well formed after the pass");
@@ -1080,6 +1081,73 @@ def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
 "#
     );
     agrees(&source, "5\n", false);
+}
+
+/// The optimiser's second run, over the twins (stage 5, step 1;
+/// `STITCHWORT_DIRECT_OPT=0` turns it off): `many`'s twin, a loop that
+/// applies a closure and threads the state, comes out smaller, and the
+/// program prints the same with the run on and off, on the machine and
+/// natively.
+#[test]
+fn twins_the_optimiser_simplifies_agree_with_the_run_off() {
+    use stitchwort_rt::direct::handlers::with_optimise;
+    let source = r#"
+import Std (Empty, IO, List, Nat)
+
+ability Counter where
+  bump: Nat → {Counter} Nat
+  quit: () → {Counter} Empty
+
+def many (step: () → {Counter} Nat) (n: Nat) (total: Nat): {Counter} Nat := match n with
+  | Zero => total
+  | Succ k =>
+    let got := step()
+    many step k (total + got)
+
+def twice (first: () → {Counter} Nat) (second: () → {Counter} Nat): {Counter} Nat :=
+  let a := first()
+  let b := second()
+  a + b
+
+def runCounter (program: () → {Counter} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Counter.bump by, k => state => k state (state + by)
+      | Counter.quit u, k => state => 0
+  go 0
+
+def main(): {IO} () :=
+  let xs := [1, 2, 3]
+  IO.print "${xs.map (x => runCounter (() => many (() => twice (() => Counter.bump x) (() => Counter.bump 1)) 4 0))}"
+"#
+    .to_string();
+    let expected = "[36, 56, 76]\n";
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        assert_eq!(reference(&mut session), expected, "reference");
+        let twin_code = |program: &Program| program.display_named("*[handled]*").len();
+        let mut sizes = Vec::new();
+        for on in [false, true] {
+            let (program, limits) = with_optimise(on, || lowered(&mut session, true, true));
+            assert!(twins(&program) > 0, "twins made, optimised: {on}");
+            assert_eq!(
+                machine(&program, limits),
+                expected,
+                "machine, optimised: {on}"
+            );
+            assert_eq!(
+                native(&program, limits),
+                expected,
+                "native, optimised: {on}"
+            );
+            sizes.push(twin_code(&program));
+        }
+        assert!(
+            sizes[1] < sizes[0],
+            "the twins' code, off and on: {sizes:?}"
+        );
+    });
 }
 
 /// Twins past the allowance are not made: the calls that would have gone to

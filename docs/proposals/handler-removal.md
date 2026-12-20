@@ -726,6 +726,57 @@ hand-written versions: 3.2 times on expressions, 2.2 on scan, of which
 SW-7241 §2 attributes most to the library's own data (states, marks,
 lists, notes), which this stage doesn't touch.
 
+- *Twin first* (SW-7371, [../reviews/SW-7371-stage5-twin.md](../reviews/SW-7371-stage5-twin.md)):
+  the hand-specialised twins are 1.50 and 1.46 times today's compiled
+  code; the mechanical twins, which the optimiser already runs over as
+  ordinary code, 1.32 and 1.25. So stage 5 is two steps: step 1 runs the
+  optimiser over the twins (expressions 56.84 G to **45.9 G or less**,
+  stop above 51.4 G; scan 53.19 G to **44.7 G or less**, stop above
+  48.9 G); step 2 unrolls literal lists of alternatives.
+- *Step 1, the design point* (SW-7374). The optimiser assumes every body
+  is pure and total: it drops a `let` nothing reads and copies work into
+  branches. SW-7245's `{Partial}` twins aren't total (every `%tick()` and
+  every call of a twin must stay, bound by a `let`), which is why
+  `direct` runs after `optimize`. Of the two options SW-7371 named, the
+  second, sharpened: **the second run sees only handler twins, and runs
+  before the `{Partial}` twins exist.** `direct::apply` makes the handler
+  twins, then optimises them, then makes SW-7245's twins. Handler twins
+  are twins of code under a handler at the closed row (§2.2: the fold is
+  under `%EffectRunPure`), so no `Partial` is in them and they are as
+  pure and total as the code the first run saw; at that point no
+  `%tick()` exists anywhere in the program, so no rule can drop one, and
+  the `{Partial}` twins are made from the result exactly as today and
+  never optimised. Restricting the run to let-keeping rewrites instead
+  would have meant auditing every rule of `opt.rs` for one that drops or
+  moves a `let`, and keeping it so, to protect code (`{Partial}` twins)
+  that this ordering never shows the optimiser at all. When stage 4 makes
+  handler twins at the row `{Partial}`, those twins tick, and are left
+  out of the second run as SW-7245's are.
+
+  What the second run does differently from the first: it simplifies
+  only the twins (and the copies it makes of them), reading every other
+  body as the first run left it; it makes no new lambda for a closure
+  (`closure`'s constant captures, `Redirect`'s copies), because a direct
+  entry finds a closure's twin by its lambda, and a closure of a new
+  lambda would find none and take the residual fold; and it knows
+  `%directEntry` of a known closure or function, with the constant
+  table, as the `Entry` of its twin or `NoEntry`, so a twin copied for a
+  known closure calls that closure's twin directly (`many[handled]` for
+  `chainLeft`'s step). Its copies spend what is left of the twins'
+  allowance (§4), not December's `COPY_BUDGET`. `STITCHWORT_DIRECT_OPT=0`
+  switches the second run off; `STITCHWORT_DIRECT=0` and
+  `STITCHWORT_DIRECT_HANDLERS=0` leave it nothing to do.
+- *Step 1 as built* (SW-7374; details in the performance log):
+  expressions 56.80 G to **50.40 G** (inside the stop line, short of the
+  prediction), scan 53.31 G to **50.62 G** (above the stop line), bridge
+  25.62 G to 24.61 G, disk unchanged. Expressions gains where `many` and
+  `chainLeft`'s step are copied for their closures and call the closures'
+  twins directly. Scan's parsers are in lists of alternatives, from which
+  no closure is known, so the copying has nothing to work on there: that
+  is step 2's ground, and the mechanical twin's lead over the compiled
+  code on scan was mostly not this optimiser's to take. Each twin call's
+  `Direct.Step` cell, built and matched again by its caller, is also left.
+
 **Stage 6 (candidate): results without a cell.** A twin returning its
 value, state and tag in registers. It can't be written in Stitchwort,
 so its ceiling is a spike on a branch, per the rethink's §4.4. No

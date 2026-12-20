@@ -249,6 +249,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         plus,
         rec,
         from_no: g.env.registry().loaded_def(Builtin::SigFromNo),
+        optimize: Some(types),
     };
     crate::direct::apply(&mut program, &facts);
     crate::sums::apply(&mut program);
