@@ -67926,7 +67926,7 @@
     {
       "id": 7397,
       "title": "[Opus] Unroll oneOf with 3+ literal alternatives through its forwarding continuation twin (Std.Parse.oneOfFrom.λ30[closure][handled] is a loop breaker that only passes next/rest on; Simp::specialise copies only where the chain is taken apart here): copy a non-recursive forwarder for a chain it passes unchanged to a function that takes it apart; keep the trmc guard; bound size. Only if a hot parser has 3+ alternatives (neither benchmark does; SW-7394 measured <0.1%)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -67934,7 +67934,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 19:44, Opus, measure first, est. 45 min.",
+      "body": "Started 20 Dec 19:44, Opus, measure first, est. 45 min.\n\n20 Dec: not started after all: its own condition (a hot parser with 3+ alternatives) doesn't hold for any benchmark.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68100,14 +68100,14 @@
     {
       "id": 7407,
       "title": "[Opus] Measure first: native code pays ~3,800 instructions to build a 7-char list at run time (SW-7399: one conversion was a quarter of scan); profile other hot %TextToList / chars_of / lengthOnto paths (584k lengthOnto on scan x20 are run-time lists from natDigits/span, not pick's words)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
