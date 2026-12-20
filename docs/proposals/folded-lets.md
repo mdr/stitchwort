@@ -6,11 +6,12 @@ merged and SW-7365 not), `STITCHWORT_JOBS=2 nice -n 15 … check --no-cache
 --timings=all`, one run each, machine in use. Marks: **[measured]** here,
 **[read]** from the code, **[argued]**, **[estimated]**.
 
-**Status: stopped early at the orchestrator's request (time).** Sections
-1 to 3 and the questions are complete as a first draft. Section 2.4 to 2.6
-(unknowns, lifting, the zonk) are argued from a partial reading and need
-the audit that stage 0 is; section 4's estimates are rough. What was not
-done is listed in section 6.
+**Status: first draft (SW-7366, stopped early), then stage 0's audit
+(SW-7427, 20 Dec 2026).** Sections 2.4 to 2.6 are the audit's; 4.1 is its
+verdict: the design as drafted fails stage 0's stop line, and passes with
+four amendments to 2.1 and 2.2 (table in 2.4.1), which those sections'
+text does not yet show. Section 4's table is the draft's; 4.1 revises
+it. Section 5 has one new question. What was not done is in section 6.
 
 ## Summary
 
@@ -175,72 +176,157 @@ Either way the terms the kernel is given are well-typed `let` terms as
 now. Recommendation: K2 as the end state, built after the elaborator
 stages (Q2).
 
-### 2.4 Scope: where a folded `let` may not be written **[argued; needs stage 0's audit]**
+### 2.4 Scope: where a folded `let` may be written (stage 0's audit, SW-7427)
 
-`let.md` rule 2 stays: nothing that outlives the `let` may mention its
-variable. Today that holds because values never hold the variable. With
-`Local` it holds because every read-back knows which `let`s are in scope
-at its destination and forces the others:
+Audited 20 Dec 2026 against main at `53505b9542`, by reading; the probes
+are in 2.4.4. The elaborator has about 650 read-back calls and about 190
+matches on `Value::Call`, so the tables go by the entry point a site
+reads through, not call by call; 2.6 says which sites were not read.
 
-- **The type of the whole `let`** is read at the level outside it, so the
-  `Local` is out of scope and is forced. Same type as today.
-- **An unknown created before the `let` and solved inside it.**
-  `unify::rename` works on values and writes a variable only if it is in
-  the unknown's spine; meeting a `Local` not in the spine, it forces it
-  and goes on. The solution holds `v`, as today.
-- **An unknown created inside the `let`.** Its spine can include the
-  `let` (as the frozen unknowns of `lift::spine` already do), so its
-  solution is a function of `x` and mentions `x` by name. At each use
-  inside the scope the argument is the `Local`. This is what lets the
-  zonk write `x` without searching for it.
-- **Lifted helpers** already re-create the `let`s they use and are passed
-  a `let`'s variable (`let.md` §A.4; `lift.rs`, `spine`). Their captures
-  become simpler to compute: the values say which `let`s they use.
+#### 2.4.1 What the audit changes in 2.1 and 2.2
 
-The risk in this section is a site that reads back at a depth where the
-`let` looks in scope but isn't (`let.md` §A.3 listed the term-level sites
-for the old rule). That audit is stage 0, and it decides whether the
-design goes ahead.
+Four statements of the draft don't hold. Each has a fix that keeps the
+end state; the tables below assume the fixes.
+
+| # | The draft said | What the code shows **[read]** | Amendment |
+|---|---|---|---|
+| A1 | "Every read-back knows which `let`s are in scope at its destination" (2.4); two `Local`s "of the same level" are equal (2.2) | A read-back gets `(g, level)` and nothing else, and `cx.g()` is the elaborator's one `Ev`, not the context's. A level is reused once a `let` ends: in `let r := (let y := g x; mk y); z => r`, `r`'s type holds `y`'s reference and `z` takes `y`'s level, so "level below the depth" would write `Box z`. Values outlive their scope in at least 20 stores (2.4.3). | A `Local` carries an identity, minted by `Ctx::define` and again by each refinement of the `let`. Equality is by identity, never by level. A read-back writes the variable only where its caller passes a scope (level → identity, from `cx.lets`) that has this identity at this level; with no scope, or a different identity, it opens. So the default at every existing site is today's term. |
+| A2 | `Term::Let` evaluates its body with a `Local` in the slot (2.1) | `eval` runs inside closures, solutions and unfolded definitions, where an environment position is not a context level and read-back has emitted no `let` to refer to. | Only `Ctx::define` makes a `Local` (and the kernel's, under Q2). `eval`'s `Let` arm keeps substituting. |
+| A3 | The unfolding is an `Rc<Unfolding>`, "exactly as for a glued call"; the deferred slot is subsumed (2.1, 2.6) | A call's kept unfolding is valid for one set of modes (gluing, erasure, a program running, the kernel, the opaque definitions visible: `value.rs`, `Modes`) and is recomputed from the call when they differ. A `Local` has nothing to recompute from. | A `Local` wraps exactly what the slot holds today: the value computed at `define` when cheap, else the deferred placeholder. Opening it gives today's value in every mode, so gluing off and `unfolding` lists need no rule of their own. Applying or projecting a `Local` opens it (no spine in stages 1 to 3); a function `let` has no folded form today either (`value_forms`). The deferred slot stays. |
+| A4 | An unknown's spine "can include the `let` (as the frozen unknowns of `lift::spine` already do)" (2.4) | Frozen unknowns are never solved by unification (`lift.rs`, `spine`'s doc). `solve` needs every spine argument to force to a distinct bare variable; a `let`'s argument forces to its value, so the unknown would stay unsolved, and after the `let` ends the argument is no longer even a reference (`p3` in 2.4.4, accepted today). | A `let`'s position in a spine is never inverted. Where the argument is still that `let`'s `Local`, occurrences of the same identity in the other side become the parameter; otherwise the position is ignored, as a one-value argument is today (`solve`, the `has_one_value` arm). Ignoring is always as general, because the position only ever receives the `let`'s value: today's unknowns don't have the position at all. |
+
+Two more rules follow from A1 and are what keep "nothing accepted today
+is refused" true by construction rather than site by site:
+
+- **Every existing forcing function opens a `Local`**: `force`,
+  `force_ref` and also `force_solved` (which stops at a call: with
+  `let n := List.length xs`, its readers see the call, as today). The
+  readers that keep the name use a new entry that stops at a `Local`.
+- **`is_var` is unchanged**: a `Local` is not its slot's own variable, and
+  `lets[l]` still says the slot is a `let`. All 18 readers (`matching`,
+  `lift`, `cases`, `facts`, `decide_match`, `induct_match`) read the slot
+  unforced, so they answer as today.
+
+#### 2.4.2 Sites, by what they must do with a `Local`
+
+"Keeps" means writes or compares the name; "opens" means today's
+behaviour; "safe" is whether the choice can change what is accepted or
+what a term means.
+
+| Site (`file`: function) | Today, for a `let`-bound value | With `Local` | Safe? |
+|---|---|---|---|
+| `core/value.rs`: `force`, `force_now`, `force_ref`, `force_solved`, `needs_forcing` | sees the value | opens | yes: identical |
+| `core/value.rs`: `quote_as_until`, mode `Unfolded` (`quote`, `quote_at_most`, `quote_shown*`, `quote_unfolded_*`; the kernel's read-backs; `byComputing`, decisions) | writes the value | opens | yes; as large as today |
+| same, modes `Folded`, `AsWritten` (`quote_folded`, `quote_as_written`) | writes the value | keeps where the caller's scope has it, else opens (A1) | yes, given A1; each caller that passes a scope is listed below |
+| `core/value.rs`: `conv_step`, `same_layer`, `shape_hash` and `identical` (conversion's memo); `core/unify_index.rs`; `elab/unify/structure.rs`, `calls.rs` entry | walks, hashes or indexes the value | same identity: equal at once, and hashed by identity; else opens | yes: a `Local` is its value |
+| `core/value.rs`: apply and project (`apply_step`, `project_call`), natives, `case_tree` | computes on the value | opens (A3) | yes |
+| `core/check.rs`: `refine_in`, `identity_in`, `Rebuild`, `Unchanged::look`, `substitution_reach`; `core/value/closure_env.rs` | walks or re-reads the value in every later slot | **needs change**: refine a `let`'s slot once (new identity, A1), put it in the substitution's environment, and have later slots refer to it. `identity_in` gives a non-variable slot `Value::var(l)`, which nothing reads today and everything would. A `Local`'s reach is its value's. | yes if identity is checked: an escaped `Local` of another `let` at the same level must be opened, not replaced |
+| `elab/check/ctx.rs`: `Ctx::define`, `deferred`; `g()`, `reset`, `save`, `from_draft`, `from_parts` | slot holds the value | makes the `Local` except for a value `bind::cheap` accepts (variables, literals, constructors, at most 64 nodes) or a function; carries the scope | n/a |
+| `elab/unify/solve.rs`: `solve`, `solve_abstracting`, `prune`, `prune_variable` | a `let` is never in a spine | A4 | **the one rule whose soundness is argued, not inherited**: it needs a Fable review with stage 2b |
+| `elab/unify/solve.rs`: `rename_in`, `strengthen` | writes the value | keeps where the identity is a spine position of this unknown, else opens; as `rename_call` does for a call | yes: decided from the renaming, no context needed |
+| `elab/check/messages.rs`: `fresh_meta`, `fresh_meta_of`; `matching.rs`: `unknown_type` | leave `let`s out of spines | include them (stage 2b) | with A4 |
+| `elab/unify/zonk.rs`: `zonk_solved`, `zonk_call`, `zonk_let` | evaluates the solution over plain variables, reads back, then `refold` searches | no change needed: over plain variables a solution that takes `x` reads back as `x`. `refold` stays until stage 3. | yes |
+| `elab/effects.rs`: `pure_let`; `chain.rs`: `around`; the other 11 callers of `define` (`cases.rs` ×7, `records.rs`, `patlet.rs`, `goals.rs`, `lib.rs`) | the block's type "never mentions the name" (`pure_let`'s comment) | in inferring mode the type returned holds the `Local` past `reset`. Nothing to do under A1 (it opens when read outside); without A1 this is the escape of 2.4.4's `p1`, `p5`. | yes under A1 |
+| Messages: `Ctx::show*`, `quote_for_note`, `first_difference*`, `pretty` | prints the value, or fails (1.2) | keeps (Q4); a `let` with no name the user can write (`define(None, …)`, `%`-names, pattern `let`s' hidden slots) prints its value | display only |
+| Annotations and terms kept at the same context (`cx.quote_folded` for a `let`'s `ty_term`, checked arguments) | writes the value; `share_lets` folds one case back (`interfaces.rs:3078`) | keeps | yes: the term stays under the `let` |
+| **`elab/lift.rs`: `draft_with` (`draft.goal`), capture types, `admitted_call`, `unrefine` for a type; `local.rs` helper types; lifted proofs' statements** | writes the value: "a type quoted from a value never mentions one" (`unrefine`'s doc) | **must open**, or re-create the `let` in the helper's type. Kept as a name, the helper's parameter `x` would no longer be known to be `v`, and helpers that check today would not. | opening is safe; the size of such a type stays as today (2.5) |
+| `elab/lift.rs`: `unrefine_before` for a body, `around`, `lets_used`, `captures` | re-creates the `let`s, finds uses by search | keeps (the draft's scope is `draft.lets`); the search goes in stage 3 | yes |
+| **Occurrence searches**: `matching.rs` generalising a scrutinee, `matching/as_written.rs`, `rewrite.rs` and `rewrite/as_written.rs`, `cases.rs` facts, `unify/fold.rs` `value_forms` | compare read-backs of the value | **open in stage 2** (identical results, today's cost and caps). The draft's "retry on the forced form" is not enough: with some occurrences behind `x` and some written out, a folded search abstracts only part, and the branch goal keeps an unrefined `x`. Each needs its own rule (2.5). | opening is safe; keeping is not, yet |
+| `elab/matching/untouched.rs`: `closure` (reader 5 of `semantic-body-readers.md`) | reads which variables a re-read type mentions | once refinement keeps names, a body mentions `x` where it mentioned `v`'s variables: it must follow `x` to its value's reach | wrong answer would skip a refinement; change with stage 2b |
+| The other seven `closure.body.mentions(0)` readers (`cases.rs`, `literal_facts.rs`, `walk`, `apply.rs`, `cost.rs`, `lint.rs`) | read the body as written | no change: a `Local` lives in the closure's environment, and index 0 is the closure's own parameter | yes |
+| Raw matches on `Value::Call` with no `force_solved` in the file: 28 in 12 files (`ring.rs` 7, `check/messages.rs` 6, `omega/library.rs` 4, `matching/untouched.rs` 2, eight more) | see the call | **not read here.** Each either forces first (no change) or must open the `Local` before looking | stage 2a reads them; a miss shows as a tactic not recognising a call behind a `let` |
+| `elab/kernel.rs` `without_glue` (4 callers); erasure; programs (`byComputing`, tests) | slot value as computed at `define` | opens (A3): the same value | yes |
+| Kernel (`core/check.rs` `Ctx::define`, `eval`) under K1 | its own pending `let`s | never makes or meets a `Local`, except in a type the elaborator passes in, which conversion opens | yes |
+| Codec, check cache, hashes | terms only | none: no value is stored | yes |
+
+Sites needing a change: about 25 (10 in `crates/core`, 15 in the
+elaborator), plus up to 28 unread raw matches.
+
+#### 2.4.3 Values that outlive their `let`
+
+Stores that keep a value past `Ctx::reset` **[read]**: unknowns' types
+and subjects (`state/metas.rs`: `Meta::ty`, read by `solve.rs`,
+`structure.rs`, `closing.rs`, `search.rs`, `rewrite.rs` in other
+contexts), `instance`, `fallback`, number literals; `state/decl.rs`
+(`body_type`, `written_expected`, `hole_log`); `nav.rs` hover notes
+(saved with the names, not the `let`s); goal steps and snapshots
+(`goals.rs`); drafts, saved contexts and queued checks (these carry their
+own `lets`, so they are self-consistent); the context's own `types` (a
+later variable's type naming an ended `let`). None can be found by a rule
+at the `let`'s exit, which is why A1 puts the test in the read-back.
+
+#### 2.4.4 Probes **[measured]**
+
+Main's binary, `STITCHWORT_JOBS=2`, one run (`esc.sw`, `bad.sw` in this
+lane's scratch folder). All of these are accepted today and must stay so:
+
+| Probe | Shape | Today |
+|---|---|---|
+| `p1` | `let r := (let y := g x; mk y); r`, the inner block's type `Box y` used outside | ok |
+| `p2` | an unknown made before `let y`, solved under it by `mk y` | ok |
+| `p3` | an unknown made under `let y` (`[]`'s element type), solved after it | ok |
+| `p5` | `p1`, then `z => r`: `z` takes `y`'s level | ok |
+| `p6` | a function `let` using an earlier `let`, called in both arms of a `match` | ok |
+| `bad` | `p5` with a wrong type | "expected `Box x`, but this has type `Box (g (g x))`": the value, correctly, since `y` is out of scope there |
 
 ### 2.5 The zonk and elaborated terms
 
-With names in values, a solution is written with `x` wherever the value
-came through `x`. `refold`, `around`, `value_forms` and `worth_folding`
-(383 lines in `unify/fold.rs`, plus their callers and caps) can go in the
-end state; `lazy-refold.md`'s steps become unnecessary.
+With a `let` as a position of an unknown's spine (A4), a solution is
+written with `x` wherever the value came through `x`, and `zonk_solved`
+needs no search for those. `refold`'s callers are three, not one: the
+zonk, `lift.rs`'s `around`, and `Ctx::share_lets` (dictionaries,
+`interfaces.rs`). The zonk's can go once stage 2b is in; `around` only
+once lifting keeps names in bodies; `value_forms` only when no
+occurrence search uses it. `lazy-refold.md`'s steps are unaffected until
+then (its forms are computed over plain variables, where there is no
+`Local`).
 
 Elaborated terms change in two directions, both well-typed and equal in
 meaning:
 
 - Today a sub-term that merely *happens* to equal a `let`'s value is
   folded to the variable. Afterwards it is not: only what came from the
-  `let` is the `let`.
+  `let` is the `let`. (This also retires `type_fixed`'s worry: what
+  flowed from `x` has `x`'s type.)
 - Today a use is unfolded where the search's caps or `worth_folding` say
   no. Afterwards it stays the variable.
 
-So hashes of some definitions change once (migration cost doesn't count,
-D2303), and the end state is more predictable: the term says what the
-user wrote. Whether to also keep the coincidence search is Q3.
+What the audit takes away from the draft's claim that the class is
+closed by construction: three kinds of reader keep opening the `let`
+until each is changed on its own, and they include the ones SW-7351's
+chains are slow in **[read; which dominates is not measured]**:
 
-### 2.6 Definitional behaviour and messages
+- helper signatures (a lifted `match`'s goal and capture types), unless
+  the helper's type re-creates the `let`;
+- occurrence searches (a `match` generalising its scrutinee, `rewrite`,
+  `cases`), which need a rule for "`x` is an occurrence of `v`";
+- unfolded read-backs, by design.
 
-- **Nothing accepted today should be refused**, and nothing new is
-  accepted: `x` is still equal to `v` everywhere **[argued]**.
-  Where a reader used to see `v`'s head constructor directly in the slot,
-  it now has to force first; every reader of values already forces
-  (unknowns and glued calls require it), but readers of the *environment*
-  that test a slot's shape (`is_var`, `lets[l].is_some()`, the
-  `closure.body.mentions` readers of `semantic-body-readers.md`) need the
-  audit.
-- **Automation that looks at how a value is written** (`cases`, `rewrite`
-  targets, `as_written` search) will see `x` where it saw `v`. Glued
-  calls raised the same question and were settled reader by reader;
-  the rule proposed here is the same: a search that fails on the folded
-  form retries on the forced one.
-- **Messages** show the name. Today's show the value, or fail (1.2).
-- **The deferred slot** (`Ctx::deferred`: a solved unknown standing for a
-  costly value) is subsumed: a `Local` is lazy and computed once, where
-  the deferred slot recomputes on every force.
+### 2.6 Definitional behaviour, and what was not read
+
+- **Nothing accepted today is refused, and nothing new accepted**, holds
+  for every reader that goes through `force`, `force_solved` or a
+  read-back without a scope: they see today's value **[argued from the
+  two rules in 2.4.1]**. It is at risk only at the sites that opt in, and
+  of those only A4 (solving), refinement and `untouched.rs` can change
+  what is accepted; the kernel re-checks every term, so a mistake there
+  is a refused program or an internal error, not unsoundness.
+- **Closures.** A closure made under the `let` captures the `Local`.
+  Applied later, in or out of scope, its result holds the reference, and
+  A1 decides at read-back. `kernel-unchanged-closures.md`'s walk of a
+  closure's environment (kernel only) gives a `Local` its value's
+  answer.
+- **`let` in a type** (`chain::check_type`) and a `let` inside a term
+  evaluated later make no `Local` (A2), so they behave as today.
+- **Pattern `let`s** (`patlet.rs`) go through the one `define`; their
+  components are projections of a hidden `let`, shown by value.
+- **Not read:** the 28 raw matches above; `lift.rs` beyond `spine`,
+  `draft_with`, `admitted_call`, `proof_captures` and `unrefine`'s
+  signatures (its 40 uses of `draft.lets` were counted, not followed);
+  `rewrite.rs`, `cases.rs` and `matching/as_written.rs` bodies (classed
+  as occurrence searches from their docs and callers); the tactics'
+  own read-backs (`omega`, `ring`, `walk`, `auto`, `derive*`, about 180
+  calls), which pass no scope and so open.
 
 ## 3. What it removes, what it costs, alternatives
 
@@ -288,6 +374,40 @@ size; none is measured.
 SW-7365 should finish as planned: it is the stopgap until stage 2, and
 stage 3 removes one of its two sites.
 
+### 4.1 Stage 0 verdict (SW-7427, 20 Dec 2026)
+
+**The design as drafted fails stage 0's stop line; with the four
+amendments of 2.4.1 it passes.**
+
+- *"A site where scope can't be decided at read-back time."* As drafted,
+  that is every site: a read-back has a level and no context, levels are
+  reused, and values outlive their `let` in at least 20 stores (A1,
+  2.4.3). With an identity on the reference and a scope passed by the
+  callers that want names, it is decidable at every site, and a site that
+  passes nothing behaves as today.
+- *"Over about 80 sites."* About 25 need a change, plus up to 28 raw
+  matches not read: over the predicted 40 at worst, under 80.
+- The amendments change the representation and the order of work, not
+  the end state the questions describe. The one new thing for Matt is
+  the question added in section 5.
+
+What changes in the stages **[estimated, from this reading; none
+measured]**:
+
+| Stage | Change | Model, time |
+|---|---|---|
+| 1 | As planned, with A1 to A3: `Local` holds an identity and today's slot value, no spine; `force`, `force_solved` open it and a new entry stops at it; folded read-back takes an optional scope; conversion by identity; `Rebuild`, `Unchanged`, `substitution_reach` arms. Still made by nobody, hashes identical. | Opus, 2 h (was 90 min); Fable review |
+| 2a | `Ctx::define` makes `Local`s behind a flag; the context carries the scope; messages and same-context annotations pass it. Every other reader opens. Read the 28 raw matches. Add a count of opens by entry point (an environment switch), and report it for SW-7351's probes: it says which readers 2b and 2c are worth. Prediction: no example changes but in message text; the `t20 = 0` probe prints a message; the match chains' times roughly unchanged. Stop line: any accepted example refused. | Opus, 90 min |
+| 2b | A4 (spines, `solve`, `rename_in`), and refinement keeping names (`refine_in`, `untouched.rs`). Prediction: solutions and refined contexts linear in the `let`s; terms the same or smaller. Stop line: any accepted example refused, or a term larger. | Opus, 2 to 3 h; Fable review of A4 and of the `core/check.rs` change |
+| 2c | One reader per lane, chosen by 2a's counts: helper types (re-create the `let`), then each occurrence search. The draft's "chain at 100 lines under 0.5 s" belongs here, not to stage 2 as a whole, and depends on the new question. | Opus, 1 to 2 h each, about four |
+| 3 | Remove the zonk's `refold` after 2b; `around` after lifting keeps names; `value_forms` only if no search still needs it. `Ctx::deferred` stays (A3). About 400 lines, not 600. | Opus, 90 min |
+| 4 | Unchanged in aim. The kernel's `let` exits and refinement need this same audit for `core/check.rs` first; A2 means only the kernel context's own `let`s fold, which is the measured case. | Opus, 2 h, after a Fable paper step of about 30 min |
+
+The savings predicted in the Summary were for the whole class. After
+this audit the part that is by construction is messages, solutions,
+refinement and conversion; the match chains wait for 2c. Measure after
+2a before building 2b and 2c.
+
 ## 5. Questions for Matt
 
 On the decisions page: Q1 is sequencing, so the orchestrator's call (yes:
@@ -316,17 +436,30 @@ stage 0 started 20 Dec); Q2 is D4137, Q3 is D4138, Q4 is D4139.
   the main line; one "where `x := …`" note for each `let` named, value
   cut to a line.**
 
+- **New, from stage 0 (not yet numbered): go ahead on the narrower
+  promise?** The problem: the draft said keeping names in values ends
+  the whole class of blow-ups. The audit found that three kinds of
+  reader must still open a `let` to stay correct: the types of generated
+  helpers, searches for where a value occurs (`match` on a computed
+  value, `rewrite`, `cases`), and normal forms. The change: build stages
+  1, 2a and 2b, which make messages, solved unknowns, case-split
+  refinement and comparison linear by construction, then measure which
+  of the remaining readers the slow probes actually spend their time in,
+  and change those one at a time (2c), each with its own stop line. What
+  it should do: messages name the `let` and stop failing at 20 `let`s
+  after 2a; the 100-line chain's 32 s moves only with 2c
+  **[estimated]**. Nothing the language accepts changes at any stage.
+  **Rec: yes, with the measurement after 2a deciding how much of 2c is
+  built.** A 2c step that makes `match` or `rewrite` treat `x` and its
+  value as the same occurrence is user-visible automation behaviour and
+  would come back as its own question.
+
 ## 6. Not done
 
-- The audit of read-back sites (2.4) and slot readers (2.6): argued from
-  `let.md` §A.3's old table and a partial reading of `lift.rs`,
-  `ctx.rs` and `unify/fold.rs`; not checked site by site. It is stage 0.
-- `semantic-body-readers.md`, `kernel-unchanged-closures.md` and
-  `lazy-refold.md` were read only in summary; their interaction (closures
-  capturing a `Local`; `Unchanged` on one) is asserted, not worked
-  through.
-- How `Local` interacts with gluing switched off, opaque sets (`unfolding`
-  lists dropping kept unfoldings) and pattern `let`s was not looked at.
+- Stage 0's audit (SW-7427) is in 2.4 to 2.6 and 4.1; what it did not
+  read is listed at the end of 2.6. The three related proposals were
+  read for their summaries, readers' tables and the sections cited, not
+  in full.
 - What other checkers do (`let.md` §3 has sources for the typing rule)
   was not re-checked for the folded representation; no claim about them
   is made here.
