@@ -173,3 +173,35 @@ fn dead_lists_a_pair_of_theorems_that_only_refer_to_each_other() {
         "{rooted}"
     );
 }
+
+/// The local definition `go` is refused once in the arm after `| 3 =>`
+/// (its `n` has no mark there) and defined again with the marks kept
+/// (SW-7343): the kernel holds both `E.localDef.go`, and only the second is
+/// the one the scope names. `uses` doesn't list the abandoned one.
+#[test]
+fn an_abandoned_local_definition_is_not_listed_as_unused_or_dead() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-uses-{}-retry", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/e.sw"),
+        "namespace E\n\n\
+         import Std (Nat, auto)\n\n\
+         def apart (n: Nat) [auto ok: n ≠ 3]: Nat := n\n\n\
+         def localDef (n: Nat): Nat := match n with\n  \
+         | 3 => 0\n  \
+         | _ =>\n    \
+         def go (k: Nat): n ≠ 3 := auto\n    \
+         let p: n ≠ 3 := go 0\n    \
+         1\n",
+    )
+    .unwrap();
+    let unused = stitchwort(&dir, &["uses", "--unused", "E"]);
+    let dead = stitchwort(&dir, &["uses", "--unused", "--dead", "E"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let unused = text(&unused.stdout);
+    let dead = text(&dead.stdout);
+    assert!(!unused.contains("E.localDef.go"), "{unused}");
+    assert_eq!(dead.matches("E.localDef.go").count(), 1, "{dead}");
+}
