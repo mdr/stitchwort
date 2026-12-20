@@ -101,7 +101,7 @@ def main():
     opts = parser.parse_args()
     sw = opts.sw.resolve()
     runtime_library = sw.parent / "libstitchwort_standalone.a"
-    if not runtime_library.exists():
+    if not opts.machine and not runtime_library.exists():
         print(
             f"error: no runtime library at {runtime_library}: the binary {sw} is not beside "
             "libstitchwort_standalone.a, which build --native links; counts would be about 7% high",
