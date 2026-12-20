@@ -100,6 +100,17 @@ def localDef (n: Nat): Nat := match n with
     let p: n ≠ 3 := go 0
     1
 
+-- A local definition given the facts on one attempt and lifted again on
+-- the next, when the `match` beside it needs them too.
+def localGo (c: Bool) (n: Nat): Nat := match n with
+  | 3 => 0
+  | _ =>
+    def go (k: Nat): Nat := apart n + k
+    go 1
+      + (match c with
+        | True => apart n
+        | False => 2)
+
 -- Characters and texts: the marks are on the codes the split introduced.
 
 def charOuter (c: Bool) (d: Char): Nat := match d with

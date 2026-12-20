@@ -320,7 +320,11 @@ sections above:
   in the environment, unreferenced. A local definition's own name can't
   move (`f.go` is how source names it): the kernel has the refused `f.go`
   and the new one, and the scope binds the new one, since a refused local
-  definition is dropped from `local_helpers`. Rewinding the kernel to the
+  definition is dropped from `local_helpers`, and so is an earlier
+  attempt's admitted one when the definition is lifted with facts again
+  (it is never admitted early, so each attempt lifts it afresh; review
+  repro `localGo`). The `%apart` motives are numbered past `taken` too,
+  since a local definition's key repeats across attempts. Rewinding the kernel to the
   attempt's start instead would leave rows in tables that can't forget
   (`Tables::lifted`) naming reused ids.
 - **Lifted proofs (SW-7352)** are never given facts: one refused while a

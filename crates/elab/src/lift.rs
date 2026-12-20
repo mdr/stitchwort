@@ -2079,6 +2079,12 @@ impl Elaborator {
                 }
                 match &d.local {
                     Some(local) => {
+                        // One with facts is lifted afresh on each attempt
+                        // (never admitted early): an earlier attempt's,
+                        // admitted then, is replaced.
+                        if facts.contains_key(&i) {
+                            (self.decl.local_helpers).retain(|(key, _, _)| *key != local.key);
+                        }
                         self.decl
                             .local_helpers
                             .push((local.key.clone(), id, local.whole));
@@ -3732,8 +3738,17 @@ impl Elaborator {
             ));
         };
         let mut motives = Vec::new();
-        for (j, m) in marked.iter().enumerate() {
-            let name = format!("{}.%apart{}", crate::scope::display(key), j + 1);
+        // A local definition's key is the same on every attempt, so its
+        // motives are numbered past those an attempt given up declared.
+        let mut number = 0;
+        for m in marked {
+            let name = loop {
+                number += 1;
+                let name = format!("{}.%apart{number}", crate::scope::display(key));
+                if !(self.decl.preadmitted.borrow().marks.taken).contains(&name) {
+                    break name;
+                }
+            };
             let motive_ty = Term::Pi(
                 "y".into(),
                 Icit::Explicit,
