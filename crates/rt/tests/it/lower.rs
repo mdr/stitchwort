@@ -548,21 +548,46 @@ fn a_capturing_lambda_is_specialised_with_its_captures_as_parameters() {
 }
 
 /// What the optimiser inlined or replaced by a copy is not left in the
-/// program: `total` and the copies of `foldLeft` it made are called by
-/// nothing once `main` has inlined `total` (SW-7383).
+/// program: `Main.total` is inlined into `main`, and every function still
+/// listed is named somewhere else in the IR, by a call or the entry
+/// (SW-7383).
 #[test]
 fn a_function_nothing_reaches_is_dropped() {
     let source = with_k(
         "def total (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x * k)",
         "total k [1, 2, 3]",
     );
-    // `main` inlines `total`, so neither it nor what it called is left.
     let kept = ir(&source);
-    assert!(kept.contains("fn Std.List.foldLeft[empty]["), "{kept}");
+    assert!(kept.contains("fn Main.total("), "{kept}");
     let ir = ir_pruned(&source);
     assert!(!ir.contains("fn Main.total("), "{ir}");
-    assert!(!ir.contains("fn Std.List.foldLeft[empty]["), "{ir}");
-    assert!(!ir.contains("fn Std.List.foldLeft[empty]("), "{ir}");
+    let text = format!("\n{ir}");
+    let chunks: Vec<&str> = text.split("\nfn ").skip(1).collect();
+    let named = |text: &str, name: &str| {
+        text.match_indices(name).any(|(at, _)| {
+            !text[at + name.len()..].starts_with(|c: char| c.is_alphanumeric() || "_.[".contains(c))
+        })
+    };
+    for (i, chunk) in chunks.iter().enumerate() {
+        let name = &chunk[..chunk.find('(').expect("a parameter list")];
+        let elsewhere = (chunks.iter().enumerate())
+            .filter(|(j, _)| *j != i)
+            .any(|(_, other)| named(other, name))
+            || named(text.split("\nentry ").nth(1).unwrap_or(""), name);
+        assert!(elsewhere, "nothing names {name}:\n{ir}");
+    }
+    // The same program with the pass off has functions nothing names.
+    let unreached = |ir: &str| {
+        let text = format!("\n{ir}");
+        let chunks: Vec<&str> = text.split("\nfn ").skip(1).collect();
+        chunks.iter().enumerate().any(|(i, chunk)| {
+            let name = &chunk[..chunk.find('(').expect("a parameter list")];
+            !(chunks.iter().enumerate())
+                .filter(|(j, _)| *j != i)
+                .any(|(_, other)| named(other, name))
+        })
+    };
+    assert!(unreached(&kept), "{kept}");
 }
 
 /// A partial application of a function to a variable is specialised the
