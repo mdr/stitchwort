@@ -401,10 +401,20 @@ and deletes it once the work is merged or dropped (D2193, D2200, Matt,
   without making a checkout.
 - Both clone the AoC, roguelike and `tools/fmt` check caches
   (`.stitchwort/`) copy-on-write, so a first `stitchwort check` of AoC
-  takes about 3 s, not a minute. Neither builds the release CLI
-  (`target/release/stitchwort`, plain features): they return as soon as the
-  checkout and its caches are ready, and the lane's first build fills it
-  through kache.
+  takes about 3 s, not a minute. `worktree:new` then runs `task build` in
+  the new checkout (SW-7357), printing cargo's progress and the seconds it
+  took, so the lane's first build is already done when its brief arrives:
+  about 2 minutes at load 11 with kache warm (20 Dec 2026), longer when the
+  compiler crates changed since another checkout built them. It runs in the
+  foreground of the task, so start the task with `run_in_background` and
+  begin the brief meanwhile; `NOBUILD=1` skips it. `scratch:new` doesn't
+  build (a DeepSeek clone's first build fills it through kache). A failed
+  build only warns: the checkout is usable.
+- Run cargo through `nix develop -c`: the devShell sets
+  `CARGO_PROFILE_RELEASE_INCREMENTAL=true`, which is part of the release
+  profile's fingerprint. A bare `cargo build --release` outside it
+  recompiles the workspace's own crates into a second set of artifacts (SW-7357;
+  see "Features" in `docs/testing.md`).
 - The recipe is in `Taskfile.yml` (`LANE_SETUP`), so it changes in one
   place. Measurements behind it: sccache and a cloned `target/` were tried
   first (66 s and 48 s).
