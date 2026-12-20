@@ -67485,7 +67485,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).",
+      "body": "Started 20 Dec 12:53, Opus, est. 50 min, on main with step 1 (SW-7374).\n\n20 Dec: built (f8a958f851): expressions 50.6 → 48.5 G (−4%, prediction 41.7, inside stop 49.3), scan 50.65 → 43.2 G (−15%, prediction 39.7, inside stop 46.4); bridge −2%, disk −1.5%, octopus/Collatz 0; Day 18 exe +7.5%. Rule unrolls any literal list ≤8 cells passed to a recursive function taking it apart. Opus review started.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67493,7 +67493,7 @@
     {
       "id": 7376,
       "title": "[Sonnet] Profiles name parser lambdas after the wrong definition: Day 18's appear as Std.Nat.add.λ48[handled] (8,122 calls = Operator.node), Day 3's as Std.Nat.add.λ169/λ170 (SW-7371 finding 1); misleads every performance lane",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67501,7 +67501,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 13:27, Sonnet, est. 30 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
