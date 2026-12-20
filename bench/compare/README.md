@@ -85,9 +85,12 @@ since native and machine counts are not comparable. `--save NAME` writes
 `target/bench/instructions/NAME.json` (not committed); `--against NAME`
 adds each median's change against that file and the geometric mean of the
 changes. Counts include startup (the null program is not subtracted), which
-cancels in a comparison. Compare only runs made on the same machine and
-the same kind of build. The comparison and mean are tested by
-`python3 -I bench/compare/test_instructions.py`.
+cancels in a comparison. `--sw BIN` must name a binary beside its
+`libstitchwort_standalone.a` (the runtime library `build --native` links, in
+the same folder); the script exits 2 naming the expected path when it is
+missing, since counts taken without it come out about 7% high. Compare only
+runs made on the same machine and the same kind of build. The comparison and
+mean are tested by `python3 -I bench/compare/test_instructions.py`.
 
 The runners, named as in the table:
 

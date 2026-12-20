@@ -99,6 +99,15 @@ def main():
     parser.add_argument("--against", metavar="NAME", help="compare the medians with a saved run")
     parser.add_argument("names", nargs="*", help="programs to run (default: all but null)")
     opts = parser.parse_args()
+    sw = opts.sw.resolve()
+    runtime_library = sw.parent / "libstitchwort_standalone.a"
+    if not runtime_library.exists():
+        print(
+            f"error: no runtime library at {runtime_library}: the binary {sw} is not beside "
+            "libstitchwort_standalone.a, which build --native links; counts would be about 7% high",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     if opts.runs < 1:
         sys.exit("--runs must be at least 1")
     if compare.instructions_wrapper(platform.system()) is None:
@@ -120,7 +129,6 @@ def main():
     if unknown:
         sys.exit(f"unknown program(s) {unknown}; known: {', '.join(config)}")
     names = opts.names or [n for n in config if n != "null" and (not opts.set or config[n].get("set", "core") == opts.set)]
-    sw = opts.sw.resolve()
 
     current, failed = {}, []
     for name in names:
