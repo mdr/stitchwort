@@ -1,5 +1,5 @@
 {
-  "next": 7415,
+  "next": 7418,
   "tickets": [
     {
       "id": 47,
@@ -68107,7 +68107,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.",
+      "body": "Started 20 Dec 19:45, Opus, measure first, est. 45 min.\n\n20 Dec: built (77e74b2fa9): cells keep one shared field and give it up with the cell (chain free path); SmallVec work lists and prim args; one ASCII lookup per text. expressions -8.5%, bridge -5.9%, disk -2.5%, scan -2.0%, octopus +0.8%. Opus review started.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68233,6 +68233,51 @@
       "commits": [
         "5ba6081c19"
       ]
+    },
+    {
+      "id": 7415,
+      "title": "[Opus] Measure first: Parse's failure notes rebuild Literals (values.toList.map word) on every failed try (pickByFound/noteWords); building and dropping it is ~12.5% of scan's samples (State.note's drop). Keep the expected list lazy or constant; std Parse; statements unchanged (SW-7407 finding 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7416,
+      "title": "[DeepSeek] task profile:check: a --stdin FILE option (sh -c 'exec EXE < in' fails: macOS sample can't attach to /bin/sh); document it in docs/testing.md (SW-7407, SW-7404, SW-7399 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7417,
+      "title": "[Opus] Runtime: closures and arrays could keep one shared field and give it up with themselves, as cells do since SW-7407 (measure first)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
     }
   ]
 }
