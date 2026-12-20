@@ -68346,14 +68346,14 @@
     {
       "id": 7421,
       "title": "[Opus] Optimiser: specialise a non-inlined function on a constant data argument (today only functions and dictionaries), e.g. pick's constant choices so choices.toList.map .fst becomes a lifted constant (SW-7415 finding 2; measure on scan first)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 21:42, Opus, measure first, est. 50 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
