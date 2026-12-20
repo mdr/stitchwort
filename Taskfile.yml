@@ -922,6 +922,23 @@ tasks:
     cmds:
       - '{{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools guide::'
 
+  guide:one:
+    desc: 'Check one language guide chapter''s quoted examples: CHAPTER is part of its file name (task guide:one CHAPTER=04-functions); UPDATE=1 re-records'
+    summary: |
+      Runs only the guide quoting test on the chapters whose file name
+      contains CHAPTER (a part of the name, e.g. `04-functions` or
+      `09-testing`), instead of every chapter. It fails when nothing
+      matches. UPDATE=1 rewrites those chapters' quoted blocks from the
+      files and the compiler instead of comparing them; review the diff.
+    requires:
+      vars: [CHAPTER]
+    env:
+      STITCHWORT_GUIDE_CHAPTER: '{{.CHAPTER}}'
+      STITCHWORT_GUIDE_UPDATE: '{{if eq .UPDATE "1"}}1{{else}}{{end}}'
+    cmds:
+      - |
+        {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release -p stitchwort-cli --test tools -E 'test(/the_guide_quotes_its_examples_and_the_compiler/)'
+
   bench:
     desc: 'Benchmarks against bench/baseline.toml: counts and time (about 4 minutes on a quiet machine, 80 s with -- --no-time; args after --)'
     cmds:
