@@ -340,7 +340,9 @@ def main(): {IO} () :=
     | MkBox a b => IO.print "${a}"
 "#;
     with_stack(STACK, move || {
-        let (program, limits) = lowered(source);
+        // The copy is called by nothing: `main` inlines `start`, which
+        // calls `deep`'s original.
+        let (program, limits) = stitchwort_rt::prune::with_switch(false, || lowered(source));
         assert!(copy_named(&program, "Main.deep[reuse]"));
         let limits = Limits {
             frames: 5_000,
