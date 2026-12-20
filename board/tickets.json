@@ -67217,7 +67217,7 @@
     {
       "id": 7359,
       "title": "[Sonnet] docs/syntax.md crib additions: Succ n, arm indentation under :=, imports (Std (auto)), reserved words (with, byFacts), text patterns, instance … : Decidable, opaque def, -- expect-error: (SW-7347 T9; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67225,7 +67225,7 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 16:37, Sonnet, est. 25 min.",
+      "body": "Started 20 Dec 16:37, Sonnet, est. 25 min.\n\nCrib lines added and checked by probe files; done 16:44.\n",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
