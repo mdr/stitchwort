@@ -1,5 +1,5 @@
 {
-  "next": 7396,
+  "next": 7397,
   "tickets": [
     {
       "id": 47,
@@ -67830,6 +67830,22 @@
         "impact:low"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7396,
+      "title": "[Sonnet] docs/testing.md: STITCHWORT_DUMP_IR prints globals only, not the entry or what's inlined into it (put code under test in a recursive function); bench/compare/README.md + instructions.py: --sw needs the binary in its own target/release beside its matching standalone, else counts run ~7% high silently, so make the script check and refuse (SW-7388 review, SW-7387 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:chore",
+        "impact:low"
+      ],
+      "epic": "test-infra",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
