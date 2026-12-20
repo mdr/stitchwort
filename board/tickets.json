@@ -1,5 +1,5 @@
 {
-  "next": 7420,
+  "next": 7423,
   "tickets": [
     {
       "id": 47,
@@ -68239,17 +68239,20 @@
     {
       "id": 7415,
       "title": "[Opus] Measure first: Parse's failure notes rebuild Literals (values.toList.map word) on every failed try (pickByFound/noteWords); building and dropping it is ~12.5% of scan's samples (State.note's drop). Keep the expected list lazy or constant; std Parse; statements unchanged (SW-7407 finding 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 20:40, Opus, measure first, est. 45 min.",
+      "body": "Started 20 Dec 20:40, Opus, measure first, est. 45 min.\n\nMerged write-up 20 Dec: lazy Literals made scan +3.4% (closure allocations), expressions -1.9%; not kept. Findings SW-7420, SW-7421, SW-7422. Model result: Opus, worked (measured, not kept), ~7 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "cdce7e10a7",
+        "731e14a372"
+      ]
     },
     {
       "id": 7416,
@@ -68308,6 +68311,51 @@
         "kind:cleanup"
       ],
       "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7420,
+      "title": "[Opus] Measure first: native closures cost two allocations (Rc<Fun::Closure> plus Box<[Value]> for captures) and free through drop_slow; a one-capture closure costs more than a two-cell list. Store captures inline with the Fun (one allocation). Blocks lazy std designs (SW-7415 finding 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7421,
+      "title": "[Opus] Optimiser: specialise a non-inlined function on a constant data argument (today only functions and dictionaries), e.g. pick's constant choices so choices.toList.map .fst becomes a lifted constant (SW-7415 finding 2; measure on scan first)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7422,
+      "title": "[DeepSeek] dev/profile_top.py: refuse a macOS sample text report with a clear message (it expects samply's gzip JSON and crashes); point at profile_tree.py --under for sample reports (SW-7415 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "dev-loop-speed",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
