@@ -60,12 +60,10 @@ vars:
     # (gitignored); without it the pre-commit hook, installed in the shared
     # git dir, fails every commit here (D3681, SW-3952).
     (cd "$wt" && nix develop -c true >/dev/null 2>&1) || echo "warning: couldn't set up the pre-commit hook in $wt: run nix develop there" >&2
-    # No build here (SW-5032): the caller is an orchestrator that must stay
-    # responsive, and a release build is minutes when the compiler crates
-    # changed. The lane's first build fills target/release/stitchwort through
-    # kache, seconds once the same code has been built in another checkout
-    # (37 s on Overmind, SW-5514); a lane that changes stitchwort_elab or
-    # stitchwort_driver still compiles them, 3 to 10 min under load.
+    # No build in this recipe (SW-5032), which scratch:new shares: worktree:new
+    # builds after it (SW-7357), as a step the caller can background. A lane
+    # that changes stitchwort_elab or stitchwort_driver still compiles them,
+    # 3 to 10 min under load.
   # The release CLI the AoC and `.sw` tasks run (on Linux the devShell sets
   # CARGO_BUILD_TARGET, the musl target, which cargo puts in its own folder).
   SW: '{{.ROOT_DIR}}/target/{{if .CARGO_BUILD_TARGET}}{{.CARGO_BUILD_TARGET}}/{{end}}release/stitchwort'
@@ -1443,7 +1441,7 @@ tasks:
 
   worktree:new:
     silent: true
-    desc: 'Make a lane worktree from local main, with the AoC, roguelike and tools/fmt check caches cloned (the lane''s first build fills the release CLI through kache); refuses if board/tickets.json has uncommitted changes in the main checkout (task worktree:new -- SW-1083: .claude/worktrees/SW-1083, branch lane/SW-1083)'
+    desc: 'Make a lane worktree from local main, with the AoC, roguelike and tools/fmt check caches cloned, then `task build` in it (seconds to minutes through kache; NOBUILD=1 skips); refuses if board/tickets.json has uncommitted changes in the main checkout (task worktree:new -- SW-1083: .claude/worktrees/SW-1083, branch lane/SW-1083)'
     cmds:
       - |
         set -eu
@@ -1459,6 +1457,20 @@ tasks:
         wt='{{.ROOT_DIR}}/.claude/worktrees/'"$name"
         git -C '{{.ROOT_DIR}}' worktree add -q -b "lane/$name" "$wt" main
         {{.LANE_SETUP}}
+        # Build what `task build` builds, so the lane's first build is done
+        # before its brief arrives (SW-7357). Foreground and printing cargo's
+        # progress, so the caller sees it is alive; the orchestrator runs the
+        # task in the background. NOBUILD=1 skips it. A failed build is a
+        # warning: the checkout is usable.
+        if [ -z '{{.NOBUILD}}' ]; then
+          echo "building the release CLI in $wt (task build, through kache)..." >&2
+          start=$(date +%s)
+          if (cd "$wt" && nix develop -c task build >&2); then
+            echo "release CLI built in $(( $(date +%s) - start )) s" >&2
+          else
+            echo "warning: task build failed in $wt after $(( $(date +%s) - start )) s; the lane's own build will show why" >&2
+          fi
+        fi
         echo "$wt"
 
   kache:config:
