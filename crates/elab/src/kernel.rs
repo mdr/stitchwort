@@ -210,6 +210,7 @@ pub fn without_glue<T>(g: &Ev, f: impl FnOnce() -> T) -> T {
 }
 
 pub fn define_def(g: &mut Kernel, tables: &Tables, id: DefId, body: &Term) -> Result<()> {
+    let _scope = stitchwort_core::open_counts::scope("kernel");
     define_group(g, tables, &[(id, body.clone())])
 }
 
@@ -217,6 +218,7 @@ pub fn define_def(g: &mut Kernel, tables: &Tables, id: DefId, body: &Term) -> Re
 /// to a variable first reduced (`beta_members.rs`), and every partial
 /// occurrence of a member applied to all its parameters (`saturate.rs`).
 pub fn define_group(g: &mut Kernel, tables: &Tables, members: &[(DefId, Term)]) -> Result<()> {
+    let _scope = stitchwort_core::open_counts::scope("kernel");
     let members = crate::beta_members::reduce(&g.ev(), members)?;
     let (members, expanded) = crate::saturate::saturate(&g.ev(), &members)?;
     dump_kernel_declaration(g, &members);

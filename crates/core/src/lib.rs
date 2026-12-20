@@ -32,6 +32,7 @@ pub mod js_repr;
 pub mod machine;
 pub mod nat_add;
 pub mod native;
+pub mod open_counts;
 pub mod partial;
 pub mod pins;
 pub mod pretty;

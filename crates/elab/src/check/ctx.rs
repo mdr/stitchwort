@@ -1004,6 +1004,7 @@ impl<'e> Ctx<'e> {
     /// written, with those `let`s as variables, earliest first, as zonking
     /// does.
     pub(crate) fn share_lets(&self, term: &Term) -> Result<Option<Term>> {
+        let _scope = stitchwort_core::open_counts::scope("share_lets");
         use crate::unify::{cheaply, refold, value_forms, worth_folding};
         let g = self.g();
         let costly: Vec<usize> = (0..self.level()).filter(|&l| self.costly_let(l)).collect();

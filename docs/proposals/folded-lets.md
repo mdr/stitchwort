@@ -408,6 +408,92 @@ this audit the part that is by construction is messages, solutions,
 refinement and conversion; the match chains wait for 2c. Measure after
 2a before building 2b and 2c.
 
+#### Measured opens (SW-7428, 20 Dec 2026) **[measured]**
+
+`STITCHWORT_OPEN_COUNTS=1` (`docs/testing.md`, env table; the tables print
+with `check --timings`) counts, per reader, the glued calls forced to their
+unfolding and the nodes each read-back wrote. A *scope* is a label set by
+the elaborator's reader for its duration (`zonk refold`, `value_forms`,
+`match`, `lift around`, `share_lets`, `unify`, `kernel`, `rewrite`,
+`cases`, `lift draft`, `lift captures`, `lift unrefine`); an *entry* is the
+read-back function and the line that called it. Counts go to the innermost
+scope, so `match` means "inside the `match`'s own check, outside every
+scope listed", and `(unscoped)` is everything else. **Limits:** today a
+`let` slot holds a plain value, with nothing to mark that it came from a
+`let`, so "opens of a `let`" cannot be counted; the count is of glued calls
+opened and of nodes written, which is what a folded `let` would have saved
+or not. In the `g t t` chains `g` is a parameter, so no call is glued and
+there are no opens at all: only nodes written say anything. Every figure
+below is the probe minus `dupmatch_1` (a one-`let` file; the base run is
+about 25,000 opens and 123,000 nodes, in loading Std and the kernel), one
+run each, binary built from this lane, `STITCHWORT_JOBS=2`, `--no-cache`.
+The probes are SW-7366's generators (`gen3.zsh`; `match_N` is SW-7351's
+`let`s bound to `match`es).
+
+Nodes written, by scope (opens in brackets where non-zero):
+
+| Probe | `value_forms` | `match` | outside any scope | all |
+|---|---|---|---|---|
+| `match` chain, 20 | 1,844,659 (7,335 opens) | 3,146,618 | -77 | 4,991,337 |
+| `match` chain, 40 | 14,617,659 (111,970 opens) | 3,148,728 | 43 | 17,766,727 |
+| 20 `let`s, `match` on a `Bool` | 371,115 | 0 | -128 | 370,979 |
+| 40 `let`s, `match` on a `Bool` | 971,355 | 0 | -108 | 971,239 |
+| 20 `let`s, `match` on `t20` | 500,230 | 5 | -153 | 500,059 |
+| 40 `let`s, `match` on `t40` | 1,300,490 | 5 | -133 | 1,300,339 |
+| 20 `let`s, `p: t20 = 0` (message) | -36 | -11 | 1,999,821 | 1,999,746 |
+| 20 `let`s, `p: t20 = u20` (true) | 1,569 | -11 | -142 | 1,388 |
+
+By entry, the large rows (nodes written; read-backs; capped):
+
+| Probe | Scope > entry | Nodes | Read-backs | Capped |
+|---|---|---|---|---|
+| `match` 40 | `value_forms` > `quote_as_written` (`fold.rs:482`) | 12,434,146 | 3,453 | 1,134 |
+| `match` 40 | `match` > `quote_folded_at_most` (`messages.rs:1376`) | 3,147,804 | 537 | 0 |
+| `match` 40 | `value_forms` > `quote` (`messages.rs:1252`; 111,974 opens) | 1,091,171 | 2,258 | 0 |
+| `match` 40 | `value_forms` > `quote_folded` (`fold.rs:494`) | 1,092,850 | 2,297 | 0 |
+| `match` 20 | `value_forms` > `quote_as_written` | 1,175,366 | 973 | 84 |
+| 40 `let`s, `Bool` | `value_forms` > `quote_as_written` | 889,574 | 254 | 84 |
+| 40 `let`s, `t40` | `value_forms` > `quote_as_written` | 1,185,971 | 295 | 112 |
+| `p: t20 = 0` | (unscoped) > `quote_as_written` (`checking.rs:2554`) | 2,001,727 | 369 | 1 |
+
+What this says:
+
+- **`value_forms` is the reader.** Under `refold` it writes all of the
+  nodes in the four `Bool`/`t{N}` chain probes, 37% of the `match`
+  chain's at 20 lines and 82% at 40, and all of its net opens (+7,335 of
+  +7,327 at 20, +111,970 of +111,962 at 40; the kernel's -8 is run
+  noise). Almost all of it is the as-written form (`quote_as_written` at
+  `fold.rs:482`), read back for each `let` against each solution, and a
+  third of its read-backs hit their cap (1,134 of 3,453 at 40 lines). The
+  other two (`quote_folded`, `quote`) are the folded and unfolded forms of
+  the same value; the unfolded form is the only one that opens calls, and
+  111,974 opens in 2,258 read-backs is about 50 calls each.
+- **The `match` generalisation is the second, and does not grow.** Its
+  folded read-back with `FOLDED_NODES` as its cap (`messages.rs:1376`)
+  writes 3.15 M nodes at both 20 and 40 lines: it is cut at a cap, not
+  by size, and is the match chain's other cost at 20 lines (63%). Which
+  value it reads back is not shown by this count; stage 2a keeps names
+  only where a caller passes a scope, and this caller does not, so it is a
+  2c candidate.
+- **Lifting (`lift around`, `lift draft`, `lift captures`, `lift
+  unrefine`), `unify`, `rewrite`, `cases`, `share_lets` and the kernel**
+  write under 1,200 nodes net in every probe (`unify` and the kernel
+  open 5,428 and 7,090 calls, all in the base run). They are not where the
+  let-chain probes spend their time; `lift around` opens 4 calls and
+  writes none. That is a measured answer to "which readers are worth a
+  stage 2c lane": `value_forms` first, the `match` goal's folded
+  read-back second, nothing else yet.
+- **An error message is its own reader.** `p: t20 = 0` writes 2.0 M
+  nodes at `checking.rs:2554`, a single capped `quote_as_written` of the
+  statement, the "too large to write out" failure of 1.2. Display
+  keeping the name (Q4) removes it; nothing in 2b or 2c does.
+- The zonk's own read-back (`quote_as_written`, `zonk.rs:414`) is
+  small: 9,498 nodes in 4,732 read-backs in the base run, 84 more at
+  20 lines, 164 at 40. The refold search it runs is the reader above.
+
+Reproduce: `STITCHWORT_OPEN_COUNTS=1 STITCHWORT_JOBS=2 stitchwort check
+--no-cache --timings Match40` in a folder holding `gen.zsh`'s output.
+
 ## 5. Questions for Matt
 
 On the decisions page: Q1 is sequencing, so the orchestrator's call (yes:

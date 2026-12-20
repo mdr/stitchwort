@@ -699,6 +699,9 @@ pub fn report() {
     if let Some(proofs) = stitchwort_core::proof_counts::report() {
         out.push_str(&proofs);
     }
+    if let Some(opens) = stitchwort_core::open_counts::report() {
+        out.push_str(&opens);
+    }
     // Standard error is unbuffered: one write for the whole tables, then one
     // flush, rather than an `eprintln!` (and often several writes) a row.
     let stderr = std::io::stderr();

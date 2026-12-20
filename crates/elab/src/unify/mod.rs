@@ -105,6 +105,7 @@ pub(crate) fn unify_at(
     b: &Value,
     at: &'static std::panic::Location<'static>,
 ) -> Result<bool> {
+    let _scope = stitchwort_core::open_counts::scope("unify");
     let same = unify_in(g, level, a, b)?;
     if proof_counts::on() && both_proofs(g, a, b)? {
         proof_counts::record_caller(g, "unify", at, !same);

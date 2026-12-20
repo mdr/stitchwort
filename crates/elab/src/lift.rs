@@ -505,6 +505,7 @@ pub(crate) fn draft_with(
     motive_later: bool,
     columns: Option<(Vec<usize>, Vec<Option<usize>>)>,
 ) -> Result<Term> {
+    let _scope = stitchwort_core::open_counts::scope("lift draft");
     if let Some(call) = admitted_match(cx, base, &extra, goal, span)? {
         return Ok(call);
     }
@@ -2664,6 +2665,7 @@ impl Elaborator {
         lets: bool,
         before: usize,
     ) -> Result<Term> {
+        let _scope = stitchwort_core::open_counts::scope("lift unrefine");
         // Which of the draft's own terms this is, if it is one.
         let which = if std::ptr::eq(term, &draft.body) {
             Some(false)
@@ -2736,6 +2738,7 @@ impl Elaborator {
     /// They're the same for every term of the draft until a metavariable is
     /// solved, so they're computed once ([`Arounds`]).
     fn around(&self, draft: &Draft, depth: usize) -> Vec<crate::unify::Around> {
+        let _scope = stitchwort_core::open_counts::scope("lift around");
         let g = &self.ev();
         let trail = self.metas().meta_trail.borrow().len();
         let upto = depth.min(draft.lets.len());
@@ -2973,6 +2976,7 @@ impl Elaborator {
         drafts: &[Draft],
         index: &HashMap<usize, usize>,
     ) -> Result<(Vec<Vec<usize>>, Unrefined)> {
+        let _scope = stitchwort_core::open_counts::scope("lift captures");
         let g = &self.ev();
         let in_batch = |m: usize| index.contains_key(&m);
         // Bodies and types, and the types of the variables, as the fixed
@@ -3487,6 +3491,7 @@ impl Elaborator {
     /// The `let`s of its context that local definition `d`'s body uses
     /// itself.
     fn lets_used(&self, d: &Draft) -> Result<Vec<Rc<LetDef>>> {
+        let _scope = stitchwort_core::open_counts::scope("lift lets_used");
         if d.proof || d.local.is_none() || d.lets.iter().all(Option::is_none) {
             return Ok(Vec::new());
         }

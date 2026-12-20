@@ -144,6 +144,7 @@ pub(super) fn zonk_call(
     keep: &dyn Fn(usize) -> bool,
     lets: &[Around],
 ) -> std::result::Result<Term, ZonkError> {
+    let _scope = stitchwort_core::open_counts::scope("zonk");
     let n = args.len();
     // A call of no arguments that is a leaf other than an unknown (a waiting
     // literal's number, most often) has nothing in it to zonk or replace.
@@ -397,6 +398,7 @@ pub(super) fn zonk_solved(
     keep: &dyn Fn(usize) -> bool,
     lets: &[Around],
 ) -> std::result::Result<Term, ZonkError> {
+    let _scope = stitchwort_core::open_counts::scope("zonk");
     let env: Vec<Value> = (0..level).map(Value::var).collect();
     let value = eval(g, &env, term)?;
     let unsolved = |t: &Term| {
@@ -448,6 +450,7 @@ pub(super) fn zonk_let(
     depth: usize,
     changing: Option<&Changing>,
 ) -> std::result::Result<Option<Term>, ZonkError> {
+    let _scope = stitchwort_core::open_counts::scope("zonk");
     let Term::Let(x, a, v, b, e, _) = term else {
         unreachable!("a `let`");
     };
