@@ -67108,7 +67108,7 @@
     {
       "id": 7353,
       "title": "[Sonnet] task test:count -- -E '…' and test:example NAME= DRY=1: print what a filter matches and its last time, building nothing (SW-7347 T1; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67116,7 +67116,7 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 14:47, Sonnet, one lane for SW-7356+7353 (worktree SW-7356), est. 35 min.",
+      "body": "Started 20 Dec 14:47, Sonnet, one lane for SW-7356+7353 (worktree SW-7356), est. 35 min.\n\nDone 14:57 on lane/SW-7356: dev/test-count + task test:count, test:example DRY=1 (SW-7353); dev/build-base + task build:base, commit in --version / version / version --json (SW-7356); docs/testing.md. Each tried by hand. Model result: Sonnet, worked, 12 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
@@ -67156,7 +67156,7 @@
     {
       "id": 7356,
       "title": "[Sonnet] task build:base -- [COMMIT] building a baseline binary into scratch (compiled locally, not kache-restored: SW-7337 found restored binaries time differently); commit hash in stitchwort --version (SW-7347 T5; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67164,7 +67164,7 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 14:47, Sonnet, one lane for SW-7356+7353 (worktree SW-7356), est. 35 min.",
+      "body": "Started 20 Dec 14:47, Sonnet, one lane for SW-7356+7353 (worktree SW-7356), est. 35 min.\n\nDone 14:57 on lane/SW-7356: dev/test-count + task test:count, test:example DRY=1 (SW-7353); dev/build-base + task build:base, commit in --version / version / version --json (SW-7356); docs/testing.md. Each tried by hand. Model result: Sonnet, worked, 12 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
