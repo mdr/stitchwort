@@ -68252,17 +68252,19 @@
     {
       "id": 7416,
       "title": "[DeepSeek] task profile:check: a --stdin FILE option (sh -c 'exec EXE < in' fails: macOS sample can't attach to /bin/sh); document it in docs/testing.md (SW-7407, SW-7404, SW-7399 friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 20:38, DeepSeek, est. 15 min.",
+      "body": "Started 20 Dec 20:38, DeepSeek, est. 15 min.\n\nMerged 20 Dec; 3/3 script tests on main; real run sampled stitchwort repl with stdin. Model result: DeepSeek, worked, ~10 min (est. 15).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "57e02d6570"
+      ]
     },
     {
       "id": 7417,
