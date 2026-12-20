@@ -67300,7 +67300,7 @@
     {
       "id": 7365,
       "title": "[Sonnet] After the let-match fix, the capped read-backs (as_written::first search, Elaborator::around via unify::cheaply, keyed per draft: ~n²/2 attempts) still burn their caps on every match past ~20: count shared size first and return over-budget at once (same outcomes); profile first (SW-7351 step 2)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67308,10 +67308,14 @@
         "impact:user"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 11:35, Sonnet, est. 35 min; on main with SW-7364 merged.\n\n20 Dec: exact-only version (df8ceb738c, orchestrator's call: the size/cap branch estimated steps). Chain 100 30.5 → 22.0 s, 40 4.4 → 2.2 s, independent 500 over 3 min → 160 s; steps identical. Site 2 follow-up SW-7381.",
+      "body": "Started 20 Dec 11:35, Sonnet, est. 35 min; on main with SW-7364 merged.\n\n20 Dec: exact-only version (df8ceb738c, orchestrator's call: the size/cap branch estimated steps). Chain 100 30.5 → 22.0 s, 40 4.4 → 2.2 s, independent 500 over 3 min → 160 s; steps identical. Site 2 follow-up SW-7381.\n\nMerged 20 Dec; check 727/728, the recursion guard wanted a Depth comment on Floor::visits (orchestrator fixup, then 12/12). Model result: Sonnet, needed fixes (heuristic branch dropped on request; missing Depth comment), ~80 min (est. 35).",
       "created": "2026-12-19",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "e012d645ac",
+        "df8ceb738c",
+        "999a6a0df2"
+      ]
     },
     {
       "id": 7366,
