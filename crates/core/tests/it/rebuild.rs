@@ -4,7 +4,9 @@
 
 use crate::common::*;
 use stitchwort_core::check::{refine_in, reread, substitute};
-use stitchwort_core::value::{Head, Spine, Value, apply, eval, quote, quote_folded};
+use stitchwort_core::value::{
+    Head, Spine, Value, apply, eval, quote, quote_as_written, quote_folded,
+};
 use stitchwort_core::{DefId, Ev, Kernel, Limits, Term};
 
 const LEVEL: usize = 4;
@@ -297,4 +299,64 @@ fn refinement_keeps_unsolved_unknowns_calls() {
         !refined.unchanged[2],
         "a solved unknown is substituted into"
     );
+}
+
+/// A read-back of a value whose parts are shared (2^40 nodes as a tree,
+/// 40 spines as stored) that is bound to run into a limit ends at once,
+/// with the error and notes, and about the steps, that the read-back
+/// running into the limit gives (SW-7365).
+#[test]
+fn foreseen_read_back_limits_end_as_reading_would() {
+    let p = Prelude::new();
+    let metas = One(std::cell::RefCell::new(None));
+    let g = Ev {
+        metas: &metas,
+        ..p.g.ev()
+    };
+    let deep = shared_unknowns(&g, 40);
+    let read = |limits: Limits, foresight: bool| {
+        stitchwort_core::value::set_foresight_off(!foresight);
+        let before = stitchwort_core::value::foresight_ended();
+        let total = p.g.machine.budget.total_work();
+        let saved = p.g.machine.budget.start(limits);
+        let result = quote_as_written(&g, LEVEL, &deep).map(|_| ());
+        let work = p.g.machine.budget.total_work() - total;
+        let left = p.g.machine.budget.work_left();
+        let large = p.g.machine.budget.take_too_large();
+        p.g.machine.budget.restore(saved);
+        let ended = stitchwort_core::value::foresight_ended() - before;
+        stitchwort_core::value::set_foresight_off(false);
+        (result, work, left, large, ended)
+    };
+    // The size limit first, then the steps first.
+    for limits in [
+        Limits {
+            work: 100_000,
+            size: 10_000,
+            ..Limits::default()
+        },
+        Limits {
+            work: 6_000,
+            size: 10_000,
+            ..Limits::default()
+        },
+    ] {
+        let (with, without) = (read(limits, true), read(limits, false));
+        assert!(with.0.is_err(), "runs into its limit");
+        assert_eq!(with.4, 1, "foreseen");
+        assert_eq!(without.4, 0, "not foreseen when turned off");
+        assert_eq!(
+            (&with.0, with.3),
+            (&without.0, without.3),
+            "the same end and notes"
+        );
+        // The steps are the rate the nodes read before it took, over the
+        // nodes to the limit: close to what reading them takes.
+        assert!(
+            with.1.abs_diff(without.1) * 20 <= without.1,
+            "steps {} against {}",
+            with.1,
+            without.1
+        );
+    }
 }

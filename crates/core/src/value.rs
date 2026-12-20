@@ -5958,6 +5958,8 @@ fn quote_as_until(
     // A work list rather than recursion: `tasks` are values still to visit
     // and terms still to assemble, and `done` holds finished terms, which
     // each assembly takes its parts from.
+    let value_root = value;
+    let work_at_start = g.machine.budget.work_left();
     let mut tasks = vec![QuoteTask::Visit(level, value.clone(), 0)];
     let mut done: Vec<Term> = Vec::new();
     let mut size = 0u64;
@@ -5987,6 +5989,39 @@ fn quote_as_until(
                     g.machine.budget.set_too_large(root_def);
                     g.machine.budget.note_ran_out();
                     return Err(ResourceError::Size(limit));
+                }
+                if size == FLOOR_AFTER
+                    && stop.is_none()
+                    && keep.is_none()
+                    && max_depth.is_none()
+                    && let Some(end) = foreseen_end(
+                        g,
+                        value_root,
+                        mode,
+                        size,
+                        work_at_start - g.machine.budget.work_left(),
+                        cap,
+                        limit,
+                    )
+                {
+                    match end {
+                        Foreseen::Work => {
+                            g.machine.budget.spend(g.machine.budget.work_left() + 1)?;
+                            unreachable!("spending more than is left fails");
+                        }
+                        Foreseen::Cap(steps) => {
+                            g.machine.budget.spend(steps)?;
+                            g.machine.budget.note_readback(cap.unwrap_or(0) + 1);
+                            return Ok(Quoted::Term(None));
+                        }
+                        Foreseen::Size(steps) => {
+                            g.machine.budget.spend(steps)?;
+                            g.machine.budget.note_readback(limit + 1);
+                            g.machine.budget.set_too_large(root_def);
+                            g.machine.budget.note_ran_out();
+                            return Err(ResourceError::Size(limit));
+                        }
+                    }
                 }
                 if let Some(stop) = stop {
                     let met = match &value {
@@ -6082,6 +6117,231 @@ fn quote_as_until(
     }
     g.machine.budget.note_readback(size);
     Ok(Quoted::Term(Some(done.pop().expect("one term"))))
+}
+
+/// How many nodes into a read-back [`foreseen_end`] looks ahead. Reads that
+/// finish within it (nearly all) pay nothing for it.
+const FLOOR_AFTER: u64 = 512;
+
+/// The most distinct shared parts [`Floor`] looks at, and how deep it goes.
+const FLOOR_PARTS: u32 = 50_000;
+const FLOOR_DEPTH: usize = 1500;
+
+/// How a read-back that is certain to fail ends, and the steps it takes
+/// from here.
+enum Foreseen {
+    /// Out of steps.
+    Work,
+    /// Past its `cap`.
+    Cap(u64),
+    /// Past the budget's size limit.
+    Size(u64),
+}
+
+/// If reading back `root` is certain to end by running out of steps, going
+/// past `cap` or past `limit` (`size` nodes are read so far), which of the
+/// three it is: a read-back of a value whose parts are shared is a tree, so
+/// its size is far more than its stored size (`x := match x' …`, each
+/// holding the one before twice), and reading it only to run into a limit
+/// costs the limit each time.
+///
+/// Only reads where the first limit reached is known are foreseen. Each
+/// visit takes a step and makes a node, so a count of the visits the value
+/// certainly makes ([`Floor`]) that goes past the steps left says the
+/// operation runs out; and where that count is exact (as written, nothing
+/// forced) the first of the three limits to be reached is the one that ends
+/// it. A count that may be short is trusted only against the steps left,
+/// where they are fewer than the nodes allowed, since reading also computes.
+fn foreseen_end_inner(
+    g: &Ev,
+    root: &Value,
+    mode: Readback,
+    size: u64,
+    used: u64,
+    cap: Option<u64>,
+    limit: u64,
+) -> Option<Foreseen> {
+    if !matches!(mode, Readback::Folded | Readback::AsWritten) {
+        return None;
+    }
+    let mut floor = Floor {
+        g,
+        mode,
+        memo: HashMap::default(),
+        parts: 0,
+        exact: true,
+    };
+    let visits = floor.visits(root, 0)?.checked_sub(size)?;
+    let work = g.machine.budget.work_left();
+    let cap_left = cap.map_or(u64::MAX, |cap| cap - size);
+    let size_left = limit - size;
+    // A visit takes a step and perhaps more (a stuck node is forced), so
+    // which limit comes first isn't known from the count. As written, with
+    // nothing but stuck nodes, each costs about what those read so far did
+    // (`rate`): a limit on nodes is reached first if the steps left are
+    // four times what the nodes to it take at that rate. The steps charged
+    // for reaching it are that estimate.
+    let first = cap_left.min(size_left);
+    let rate = used.div_ceil(size).max(1);
+    if floor.exact
+        && mode.keeps_every_call()
+        && visits > first
+        && work / 4 >= first.saturating_mul(rate)
+    {
+        let steps = (first + 1).saturating_mul(rate);
+        return Some(if cap_left == first {
+            Foreseen::Cap(steps)
+        } else {
+            Foreseen::Size(steps)
+        });
+    }
+    (visits > work && work < cap_left && work < size_left).then_some(Foreseen::Work)
+}
+
+fn foreseen_end(
+    g: &Ev,
+    root: &Value,
+    mode: Readback,
+    size: u64,
+    used: u64,
+    cap: Option<u64>,
+    limit: u64,
+) -> Option<Foreseen> {
+    if FORESIGHT.with(|f| f.get().0) {
+        return None;
+    }
+    let end = foreseen_end_inner(g, root, mode, size, used, cap, limit);
+    if end.is_some() {
+        FORESIGHT.with(|f| f.set((f.get().0, f.get().1 + 1)));
+    }
+    end
+}
+
+thread_local! {
+    /// Whether [`foreseen_end`] is off, and how many read-backs it has
+    /// ended: for the test that compares a read-back with and without it.
+    static FORESIGHT: std::cell::Cell<(bool, u64)> = const { std::cell::Cell::new((false, 0)) };
+}
+
+/// Turns the look-ahead of read-backs off (`true`) or on, for a test.
+pub fn set_foresight_off(off: bool) {
+    FORESIGHT.with(|f| f.set((off, f.get().1)));
+}
+
+/// How many read-backs on this thread the look-ahead has ended.
+pub fn foresight_ended() -> u64 {
+    FORESIGHT.with(|f| f.get().1)
+}
+
+/// A lower bound on the nodes a read-back of a value visits, in the tree it
+/// makes: counted over the shared structure, each shared list of parts once.
+struct Floor<'a, 'e> {
+    g: &'a Ev<'e>,
+    mode: Readback,
+    /// A shared list of parts, by address, and the nodes of its parts.
+    memo: HashMap<usize, u64>,
+    parts: u32,
+    /// Whether every node visited is counted: nothing under a binder, a
+    /// call that steps at once, or a stuck definition (read back by
+    /// computing) was left out.
+    exact: bool,
+}
+
+impl Floor<'_, '_> {
+    fn visits(&mut self, value: &Value, depth: usize) -> Option<u64> {
+        if depth > FLOOR_DEPTH {
+            return None;
+        }
+        let g = self.g;
+        let below = match value {
+            Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => 0,
+            Value::Pi(_, _, domain, ..) => {
+                self.exact = false;
+                self.visits(domain, depth + 1)?
+            }
+            Value::Lam(..) | Value::Resumption(_) => {
+                self.exact = false;
+                0
+            }
+            Value::Data(_, args) => self.all(args, depth)?,
+            Value::Ctor(d, 1, args)
+                if Some(*d) == g.env.builtins().nat && has_call_base(g, args) =>
+            {
+                self.exact = false;
+                0
+            }
+            Value::Ctor(_, _, args) => self.all(args, depth)?,
+            Value::NatAdd(_, base) => self.visits(base, depth + 1)?,
+            Value::Eq(a, b, c) => [a, b, c].into_iter().try_fold(0u64, |n, v| {
+                Some(n.saturating_add(self.visits(v, depth + 1)?))
+            })?,
+            Value::Neutral(Head::Var(l, _, _), _) if *l == erase::ERASED => 0,
+            Value::Neutral(Head::Var(..), spine) => self.spine(spine, depth)?,
+            Value::Neutral(Head::Meta(m), spine) if g.meta_solution(*m).is_none() => {
+                self.spine(spine, depth)?
+            }
+            Value::Neutral(..) => {
+                self.exact = false;
+                0
+            }
+            Value::Call(id, spine, _) => {
+                if self.mode.keeps_every_call() || !matches_at_once(g, *id, spine).ok()? {
+                    self.spine(spine, depth)?
+                } else {
+                    self.exact = false;
+                    0
+                }
+            }
+        };
+        Some(below.saturating_add(1))
+    }
+
+    fn all(&mut self, values: &[Value], depth: usize) -> Option<u64> {
+        if values.is_empty() {
+            return Some(0);
+        }
+        let key = values.as_ptr() as usize;
+        if let Some(&n) = self.memo.get(&key) {
+            return Some(n);
+        }
+        self.parts += 1;
+        if self.parts > FLOOR_PARTS {
+            return None;
+        }
+        let mut n = 0u64;
+        for v in values {
+            n = n.saturating_add(self.visits(v, depth + 1)?);
+        }
+        self.memo.insert(key, n);
+        Some(n)
+    }
+
+    /// A spine's arguments (a call's or a stuck variable's): the nodes of
+    /// its applications. A `J` is left out, and a projection has no parts.
+    fn spine(&mut self, spine: &Spine, depth: usize) -> Option<u64> {
+        let key = spine.addr();
+        if key != 0
+            && let Some(&n) = self.memo.get(&key)
+        {
+            return Some(n);
+        }
+        self.parts += 1;
+        if self.parts > FLOOR_PARTS {
+            return None;
+        }
+        let mut n = 0u64;
+        for elim in spine.iter() {
+            match elim {
+                Elim::App(v, _) => n = n.saturating_add(self.visits(v, depth + 1)?),
+                Elim::J { .. } => self.exact = false,
+                Elim::Proj(..) => {}
+            }
+        }
+        if key != 0 {
+            self.memo.insert(key, n);
+        }
+        Some(n)
+    }
 }
 
 /// Quotation still to do.
