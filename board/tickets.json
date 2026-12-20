@@ -68293,14 +68293,14 @@
     {
       "id": 7418,
       "title": "[Opus] Measure: sw_prim/sw_test take args as slice::from_raw_parts(args.cast::<&Value>(), n) instead of gathering into a SmallVec (args already points at n live non-null pointers); likely wins back octopus's +0.7% from SW-7407 (review finding 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 21:01, Opus, measure first, est. 35 min.",
+      "body": "Started 20 Dec 21:01, Opus, measure first, est. 35 min.\n\n20 Dec: built (b6d3409ef7): sw_prim/sw_test read the argument array in place as &[&Value]; sw_prim_owned hands eval_owned a lazy iterator (it owns its arguments, so no borrowed slice). Instructions (build:base, 3 runs, medians): octopus -1.0% (below SW-7407's start), scan -1.1%, expressions -2.5%, bridge -1.0%, disk 0.0%. Tests: native it excl. examples_agree|aoc 132/132, rt lib 92/92, standalone 5/5, cli running run::|copy_model 55/55. Performance log entry added.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
