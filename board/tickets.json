@@ -67316,7 +67316,7 @@
     {
       "id": 7366,
       "title": "[Fable, paper] Design: keep a let's variable folded in values, unfolding on demand as glued calls do, removing the exponential read-back class (SW-7351, let-chain-match.sw). Proposal first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67324,9 +67324,9 @@
         "impact:user"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 20 Dec 12:29, Fable paper, est. 35 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
