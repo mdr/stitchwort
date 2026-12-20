@@ -67350,7 +67350,7 @@
     {
       "id": 7369,
       "title": "[Sonnet] Handler removal stage 2 (docs/proposals/handler-removal.md §7): the rest of the parsers: whatever scan, bridge and disk reach that stage 1 didn't (sectionLineFrom, other Std.Parse functions); twin budget profile line; §4's size and start-up table; twin names in profiles; performance-log entries. Prediction scan ≤15.6 G at stage-0 scale (stop above 33.2 G); bridge/disk reported, not gated; then Overmind's bench:compare",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67358,10 +67358,12 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 10:48, Sonnet (per the note), est. 45 min agent time. Matt 20 Dec: 'crack on' with the perf work.",
+      "body": "Started 20 Dec 10:48, Sonnet (per the note), est. 45 min agent time. Matt 20 Dec: 'crack on' with the perf work.\n\nStage 2 done (20 Dec 11:3x): measured first: scan, bridge, disk and expressions route 0 operations through the effect runtime; the residual folds left (4-12 per program) are cold, so no coverage change. Scan 53.18 G (prediction scaled to x200: 52.2 G; stop 111 G); bridge 25.64 G, disk 33.30 G (not parse-bound). Built: twins' allowance, machine-profile line, [handled] in profile names, STITCHWORT_DIRECT_RESIDUALS, test, log + proposal write-ups. Model result: Sonnet, worked, ~45 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "ada9b7550e"
+      ]
     }
   ]
 }
