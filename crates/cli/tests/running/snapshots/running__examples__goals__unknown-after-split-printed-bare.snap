@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `f`
+    ╭─[ goals/unknown-after-split-printed-bare.sw:10:15 ]
+    │
+ 10 │     | Zero => ?
+    │               ┬  
+    │               ╰── xs: List _a := [1, 2, 3]
+    │                   ⊢ Nat
+────╯
+[GOAL] Goal: in `f`
+    ╭─[ goals/unknown-after-split-printed-bare.sw:14:19 ]
+    │
+ 14 │         | Zero => ?
+    │                   ┬  
+    │                   ╰── xs: List _a := [1, 2, 3]
+    │                       ys: List _a := [4, 5]
+    │                       ⊢ Nat
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ goals/unknown-after-split-printed-bare.sw:15:22 ]
+    │
+ 15 │         | Succ _ => (True: Nat)
+    │                      ──┬─  
+    │                        ╰─── expected `Nat`, but this has type `Bool`
+────╯
