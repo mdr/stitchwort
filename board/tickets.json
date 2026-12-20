@@ -67746,7 +67746,7 @@
     {
       "id": 7390,
       "title": "[Sonnet] Latent bug in opt.rs Simp::let_with's constructor split: the constructor is built from fresh Locals before their lets are simplified, so a field let that becomes an alias (projection of a known record) leaves the constructor naming a dead slot ('v34 is read where it isn't bound'); simplify the constructor inside the fields' scope; regression test (SW-7377 finding 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67754,7 +67754,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 15:28, Sonnet, est. 30 min.",
+      "body": "Started 20 Dec 15:28, Sonnet, est. 30 min.\n\n15:41 Fixed: let_all simplifies the split constructor inside the fields' scope; test validate::a_split_constructor_names_the_fields_aliases failed before (v5 is read where it isn't bound), passes after. scan 30.13 G before and after. Model result: Sonnet, worked, ~30 min (est. 30).\n",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
