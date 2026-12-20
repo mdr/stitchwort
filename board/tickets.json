@@ -67874,7 +67874,7 @@
     {
       "id": 7395,
       "title": "[Sonnet] Optional length cap on SW-7388's literal-to-constant-list rule: a 200,000-character literal's list is built at code generation and kept for the run (peak 221 → 285 MB); cap the rule (e.g. 4,096 chars) with a test (SW-7388 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67882,10 +67882,13 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 16:58, Sonnet, est. 25 min.",
+      "body": "Started 20 Dec 16:58, Sonnet, est. 25 min.\n\nMerged 20 Dec; check 92/92 (rt lib incl. host_files passes on main). Cap 4,096 chars; memory saving not visible on the run path (236 vs 238 MB peak), kept as a structural bound. Model result: Sonnet, worked, ~12 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "888e76847e",
+        "c2aa6d7980"
+      ]
     },
     {
       "id": 7396,
