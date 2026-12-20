@@ -875,6 +875,46 @@ def check(): {IO} () := IO.print "${runCounter bumpAll}"
     });
 }
 
+/// A lambda only another lambda makes a closure of (the inner `y => ..`
+/// closure, made in the body of `x => ..`) is named after the definition
+/// both were written in, `bumpAll`, in its twin's name and so in profiles;
+/// not after the program's first global (SW-7376).
+#[test]
+fn a_lambda_made_in_a_lambda_is_named_after_its_definition() {
+    let source = with_check(
+        r#"
+def addThen (y: Nat) (x: Nat): {Counter} () :=
+  let _ := Counter.bump (x + y)
+  ()
+
+def runAll (fs: List (Nat → {Counter} ())) (x: Nat): {Counter} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    runAll rest x
+
+def bumpAll(): {Counter} Nat :=
+  runAll [x => runAll [y => addThen (x + y) y] x] 5
+  7
+
+def check(): {IO} () := IO.print "${runCounter bumpAll}"
+"#,
+    );
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, _) = lowered(&mut session, true, true);
+        let closures: Vec<String> = (program.globals.iter())
+            .map(|g| g.name.to_string())
+            .filter(|name| name.contains("[closure]"))
+            .collect();
+        assert!(!closures.is_empty(), "no closure twins");
+        assert!(
+            closures.iter().all(|name| name.contains("bumpAll.λ")),
+            "{closures:?}"
+        );
+    });
+}
+
 /// A table of direct entries lists the twin of a lambda whose closure is a
 /// value (here in a list, applied by `runAll`), and none of a lambda that
 /// is only ever a continuation (`bumpTwice`'s, after each `bump`): no
