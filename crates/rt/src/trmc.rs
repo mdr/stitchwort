@@ -75,6 +75,24 @@ const MAX_HELPERS: usize = 3;
 /// The most functions calling one another that are twinned together.
 pub(crate) const MAX_GROUP: usize = 4;
 
+#[cfg(test)]
+thread_local! {
+    static GROUP_ATTEMPTS: std::cell::RefCell<Vec<Vec<String>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+fn record_group_attempt(program: &Program, group: &[usize]) {
+    GROUP_ATTEMPTS.with(|attempts| {
+        attempts.borrow_mut().push(
+            group
+                .iter()
+                .map(|&g| program.globals[g].name.to_string())
+                .collect(),
+        );
+    });
+}
+
 /// Turns the functions of `program` that build a constructor around a call
 /// to themselves into loops.
 pub fn apply(program: &mut Program) {
@@ -86,6 +104,7 @@ pub fn apply(program: &mut Program) {
     // the functions as they were.
     let mut wrappers = Vec::new();
     let mut done = vec![false; count];
+    let mut groups_tried = vec![false; count];
     for i in 0..count {
         // Partial code run as ordinary recursion (`crate::direct`) may not
         // finish, and this pass drops a `let` of a call that a branch
@@ -96,15 +115,25 @@ pub fn apply(program: &mut Program) {
         let first = count + twins.len();
         // Functions that call one another (`evens` building around `odds`
         // and back) are twinned together, so a turn may go to another's
-        // twin; failing that, `i` alone.
+        // twin; failing that, `i` alone. A group is tried once, so a failed
+        // group isn't built again by its later members.
         let group = &groups[i];
-        let members = (group.len() > 1
+        let attempt = group.len() > 1
             && group.len() <= MAX_GROUP
+            && !groups_tried[i]
             && group
                 .iter()
-                .all(|g| !done[*g] && !crate::direct::is_twin(&program.globals[*g].name)))
-        .then(|| build(program, &graph, group, first))
-        .flatten()
+                .all(|g| !done[*g] && !crate::direct::is_twin(&program.globals[*g].name));
+        let members = if attempt {
+            for &g in group {
+                groups_tried[g] = true;
+            }
+            #[cfg(test)]
+            record_group_attempt(program, group);
+            build(program, &graph, group, first)
+        } else {
+            None
+        }
         .or_else(|| build(program, &graph, &[i], first));
         let Some(members) = members else {
             continue;
@@ -860,4 +889,92 @@ pub(crate) fn uses(program: &Program, root: &Expr) -> Vec<GlobalId> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{FileShapes, MainRow, Shapes, TypeId};
+
+    fn function(name: &str, expr: Expr) -> Global {
+        Global {
+            name: name.into(),
+            def: DefId(0),
+            kind: GlobalKind::Function {
+                params: 1,
+                body: Body { frame: 1, expr },
+            },
+            reuse: Reuse::None,
+        }
+    }
+
+    /// Three mutually calling builders where the third applies a function
+    /// value to another member's call: the group can't be twinned, and none
+    /// of the three can alone either. The group is attempted once, not once
+    /// per member as each falls back to being tried alone (SW-7403).
+    #[test]
+    fn a_group_that_cannot_be_twinned_is_attempted_once() {
+        let ctor = |call: Expr| Expr::Ctor(TypeId(0), 1, vec![Expr::Local(0), call]);
+        let mut program = Program {
+            globals: vec![
+                function("a", ctor(Expr::Call(GlobalId(1), vec![Expr::Local(0)]))),
+                function("b", ctor(Expr::Call(GlobalId(2), vec![Expr::Local(0)]))),
+                function(
+                    "c",
+                    Expr::Apply(
+                        Box::new(Expr::Local(0)),
+                        vec![Expr::Call(GlobalId(0), vec![Expr::Local(0)])],
+                    ),
+                ),
+            ],
+            lambdas: Vec::new(),
+            types: Vec::new(),
+            entry: Body {
+                frame: 0,
+                expr: Expr::Unreachable,
+            },
+            main_row: MainRow::IO,
+            shapes: Shapes {
+                false_: 0,
+                true_: 0,
+                none: 0,
+                some: 0,
+                nil: 0,
+                cons: 0,
+                pair: 0,
+                char_: 0,
+                unit: 0,
+                done: 0,
+                call: 0,
+                bind_node: 0,
+                row_empty: 0,
+                left: 0,
+                right: 0,
+                recur: 0,
+                sig_map: 0,
+                print: 0,
+                read_line: 0,
+                read_all: 0,
+                console: 0,
+                keys_mode: 0,
+                read_bytes: 0,
+                write: 0,
+                random_seed: 0,
+                args: 0,
+                print_error: 0,
+                console_record: 0,
+                stop: 0,
+                files: FileShapes::NONE,
+            },
+        };
+        GROUP_ATTEMPTS.with(|attempts| attempts.borrow_mut().clear());
+        apply(&mut program);
+        let attempts = GROUP_ATTEMPTS.with(|attempts| attempts.borrow().clone());
+        assert_eq!(
+            attempts,
+            vec![vec!["a".to_string(), "b".to_string(), "c".to_string()]],
+            "group attempts"
+        );
+        assert_eq!(program.globals.len(), 3, "none of the members is twinned");
+    }
 }
