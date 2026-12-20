@@ -6,6 +6,7 @@
 use stitchwort_test_alloc as _;
 
 pub use stitchwort_lsp as lsp;
+pub mod env_switches;
 #[cfg(unix)]
 pub mod node_wait;
 pub mod repl_color;

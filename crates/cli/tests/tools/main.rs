@@ -18,6 +18,7 @@ mod dev_term;
 mod dev_tree;
 mod doc;
 mod doc_equations;
+mod env_switches;
 mod fmt;
 mod guide;
 mod indexed_families;

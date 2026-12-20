@@ -362,6 +362,136 @@ target/release/stitchwort hash --json --uses Probe.double
 #   "uses":["Probe.add"],"statementUses":["Probe.add"]}],"missing":[]}
 ```
 
+### Every `STITCHWORT_` environment variable
+
+One row for each name the code reads from the environment (SW-7355): a quoted `"STITCHWORT_…"` in any `.rs` file under `crates/`, or the name in `Taskfile.yml` or a top-level script in `dev/`. The test `env_switches::every_switch_is_listed` (package `stitchwort-cli`, binary `tools`) fails, naming them, when the code reads one that has no row here, or a row names one that nothing reads. `stitchwort dev env` prints this table's names, with the value of each that is set in the current environment. Look here before adding an `eprintln!` and rebuilding.
+
+How to read the value column: a *switch* is off when unset, empty, `0` or `false` and on for anything else (`stitchwort_core::env_flag`, SW-4838); *set* means any value, even empty, turns it on; *on unless `0`* is the reverse; a *path*, *name* or *count* is read as that. The longer explanations are in the sections linked from the last column and are not repeated here. A name in the "Affects" column such as `check` means every command that checks; `tests` means the test code itself reads it, not the compiler.
+
+| Name | What it does | Value | Affects | See |
+|---|---|---|---|---|
+| `STITCHWORT_ALLOC_N` | Size of the allocation test in `crates/rt/tests/effect_alloc.rs`. | count | tests | |
+| `STITCHWORT_APPLY_SITES` | Prints the apply-site report to stderr when the run ends, in builds that count apply sites. | switch | `run` | |
+| `STITCHWORT_APPLY_SITES_DEBUG` | Prints each parameter of the globals whose name contains the value, with what each call passes. | name | `run` | |
+| `STITCHWORT_AT_BENCH_LIMIT` | Runs at most this many cases of the `search --at` benchmark over the AoC project. | count | tests | |
+| `STITCHWORT_AT_BENCH_ONLY` | Runs only the `search --at` benchmark cases whose name is this. | name | tests | |
+| `STITCHWORT_AT_BENCH_SKIP` | Skips this many cases at the start of the `search --at` benchmark. | count | tests | [Memory](#memory) |
+| `STITCHWORT_AT_BENCH_TIME` | Wall-clock backstop for each `search --at` case, in seconds (default 600). | seconds | tests | |
+| `STITCHWORT_AT_BENCH_VERBOSE` | Prints each `search --at` case as it runs. | switch | tests | |
+| `STITCHWORT_AT_BENCH_WORK` | Work budget for each `search --at` case (default 140 million steps). | count | tests | |
+| `STITCHWORT_BIG_READBACK` | Prints each read-back over this many nodes, with the declaration, source positions and a backtrace. | count | `check` | [Debugging](#debugging-environment-variables) |
+| `STITCHWORT_BORROW_DUMP` | Dumps the borrow inference of the globals whose name contains the value. | name | `run`, `build` | |
+| `STITCHWORT_BUILD` | Builds test facts while elaborating; `0` turns it off. | on unless `0` | `check` | |
+| `STITCHWORT_CACHE_DEBUG` | Prints `check cache: …` lines: what the check cache replayed, loaded, elaborated or wrote, and why. | switch | `check`, `test`, `run`, `lsp` | [Check-cache switches](#check-cache-switches) |
+| `STITCHWORT_CALL_COUNTS` | Prints the call-count report to stderr when the run ends, in builds that count calls. | switch | `run` | |
+| `STITCHWORT_CARRY_CHILD` | Marks the child processes of the `carry_across_a_library_change` test. | set | tests | |
+| `STITCHWORT_CARRY_OVER` | `1` makes `check` carry cache entries over from another build, as `--carry-over` does. | `1` | `check` | |
+| `STITCHWORT_CHECK_OPERATIONS` | Checks that every path reaching a guard has opened an operation (SW-4861). | switch | `check` | |
+| `STITCHWORT_CHECK_REBUILDS` | Makes lowering check rebuilt fields everywhere, not only inside `checking_rebuilds`. | switch | `run`, `build` | |
+| `STITCHWORT_CHECK_TEST_LEVELS` | Turns on the test-only check that the two values of `meet_in_evaluation` are below the test's first level. | switch | tests | |
+| `STITCHWORT_DEBUG_FORCE_UNGLUED` | Precedes every folded read-back with an unfolded one with gluing off; its result is thrown away. | switch | `check` | |
+| `STITCHWORT_DECIDE_BOTH` | `decide` also decides from the unfolded proposition, to compare. | switch | `check` | |
+| `STITCHWORT_DIFFERENTIAL_DEPTH` | Overrides the comparison depth the differential test's stack allows. | count | tests | |
+| `STITCHWORT_DIFFERENTIAL_LIMIT` | Runs only this many examples of the differential proof test. | count | tests | [Memory](#memory) |
+| `STITCHWORT_DIFFERENTIAL_ONLY` | Picks the differential test's examples by name, from every example, not just the tier's sample. | name | tests | [Memory](#memory) |
+| `STITCHWORT_DIFFERENTIAL_SHOW_DEPTH` | Prints the depth each differential example reached. | set | tests | |
+| `STITCHWORT_DIFFERENTIAL_SKIP` | Skips this many examples at the start of the differential sample. | count | tests | [Memory](#memory) |
+| `STITCHWORT_DIFFERENTIAL_STEPS` | Step budget for each differential example. | count | tests | [Memory](#memory) |
+| `STITCHWORT_DIRECT` | The direct (handler-removing) runtime on; `0` turns off both it and the handlers pass. | on unless `0` | `run` | |
+| `STITCHWORT_DIRECT_ENTRY` | The direct pass at program entry; `0` turns it off. | on unless `0` | `run` | |
+| `STITCHWORT_DIRECT_HANDLERS` | The `{Partial}` handler twins of the direct pass; `0` turns them off. | on unless `0` | `run` | |
+| `STITCHWORT_DIRECT_OPT` | The direct pass's optimiser; `0` turns it off. | on unless `0` | `run` | |
+| `STITCHWORT_DIRECT_RESIDUALS` | Writes each twin's residual folds to stderr, to find what the pass doesn't reach. | set | `run` | |
+| `STITCHWORT_DIRECT_SIZES` | Writes each twin's size to stderr. | set | `run` | |
+| `STITCHWORT_DUMP_IR` | Prints these definitions' IR after the optimiser passes (`*` for all, `*` wildcards in names). | names | `run`, `build` | [Debugging](#debugging-environment-variables) |
+| `STITCHWORT_DUMP_IR_RAW` | The same definitions' IR before the passes. | names | `run`, `build` | [Debugging](#debugging-environment-variables) |
+| `STITCHWORT_DUMP_KERNEL` | Prints the type and value the kernel is given for the declaration with this full name. | name | `check` | [Debugging](#debugging-environment-variables) |
+| `STITCHWORT_DUMP_KERNEL_FULL` | With `STITCHWORT_DUMP_KERNEL`, prints case-tree arms in full. | switch | `check` | [Debugging](#debugging-environment-variables) |
+| `STITCHWORT_DUMP_KERNEL_RAW` | With `STITCHWORT_DUMP_KERNEL`, prints terms without sugar. | switch | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_EFFECT_FUZZ_BATCHES` | Number of batches in the effect differential fuzzer. | count | tests | |
+| `STITCHWORT_EFFECT_FUZZ_DUMP` | Keeps every generated module in this directory. | path | tests | |
+| `STITCHWORT_EFFECT_FUZZ_SEED` | First seed of the effect fuzzer (default 1). | count | tests | |
+| `STITCHWORT_EFFECT_FUZZ_SLOW` | Seconds after which the effect fuzzer calls a batch slow. | seconds | tests | |
+| `STITCHWORT_EFFECT_FUZZ_VERBOSE` | Prints what each running fuzzer batch is doing. | count (non-zero is on) | tests | |
+| `STITCHWORT_ENV_FLAG_TEST_SWITCH` | The name the `env_flag` unit test sets and reads. | | tests | |
+| `STITCHWORT_ENV_METRICS` | `1` counts how long closure environments are when extended; the `--timings` report prints the table. | `1` | `check` | |
+| `STITCHWORT_EVAL_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the evaluator's sources into the binary (cache key for test results). | build-time | `test` | |
+| `STITCHWORT_EVAL_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_EVAL_FINGERPRINT` covers. | build-time | `test` | |
+| `STITCHWORT_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the sources into the binary; part of every cache key. | build-time | `check` | |
+| `STITCHWORT_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_FINGERPRINT` covers. | build-time | `check` | |
+| `STITCHWORT_FULL_TERMS` | Messages show terms in full, not cut with `…`. | switch | `check` | |
+| `STITCHWORT_GIT_COMMIT` | The commit the binary reports; a build sets it (`dev/build-base`, the flake), else `unknown`. | commit | build | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_GLUE` | Glued evaluation while elaborating; `0` turns it off, for comparison. | on unless `0` | `check` | |
+| `STITCHWORT_GUARD` | Build-time: the stack guard size in bytes for the web crate (empty is the default). | bytes | web build | [Stack](#stack) |
+| `STITCHWORT_GUIDE_UPDATE` | Rewrites the guide's checked example output instead of failing. | non-empty | tests | [Snapshots](#snapshots-and-generated-text) |
+| `STITCHWORT_JOBS` | How many workers `check` uses when `--jobs` isn't given (default `auto`, D3742). | count or `auto` | `check` | [Running tests in a lane](#running-tests-in-a-lane) |
+| `STITCHWORT_JOBS_SEED` | Seeds the order the parallel check takes its files in, to reproduce a run. | count | `check` | |
+| `STITCHWORT_KERNEL_DEBUG` | Prints each refusal the kernel makes, as it happens. | switch | `check` | [Kernel debug switch](#kernel-debug-switch) |
+| `STITCHWORT_KERNEL_FINGERPRINT` | Not set by hand: the kernel's fingerprint, for carrying cache entries over. | build-time | `check` | |
+| `STITCHWORT_LINTS` | Lints run; `0` turns them off. Part of every cache entry's key. | on unless `0` | `check` | |
+| `STITCHWORT_LINTS_CHILD` | Marks the child processes of `the_lints_switch_is_part_of_the_key`. | set | tests | |
+| `STITCHWORT_LOAD_PROOFS` | `0` loads without proofs, to measure a load. | on unless `0` | `check` | |
+| `STITCHWORT_LSP_TRACE` | The language server writes what the checker does, and how long it takes, to stderr. | switch | `lsp` | |
+| `STITCHWORT_MAIN_CHECKOUT` | The main checkout `dev/fmt-meaning-oracle` compares against. | path | script | |
+| `STITCHWORT_MATCH_METRICS` | Prints the outcome of each `match` as-written attempt. | set | `check` | |
+| `STITCHWORT_MEM_CAP_GB` | Overrides a tier step's memory cap, in GB (`0` for none). | GB | tiers | [Memory](#memory) |
+| `STITCHWORT_MEM_CAP_GB_SELECTED` | The cap for `dev/run-selected` (default 16). | GB | tests | |
+| `STITCHWORT_MEM_PEAK_FILE` | The file `dev/memguard` writes a step's peak memory to. | path | tiers | [Tier reports](#tier-reports) |
+| `STITCHWORT_MEM_REPORT` | `1` makes `dev/memguard` report the peak. | `1` | tiers | [Memory](#memory) |
+| `STITCHWORT_NATIVE_DUMP` | Dumps the native code generator's output. | switch | `run`, `build` | |
+| `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. | count | `run` | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_NATIVE_PARTS` | Compiles every body in parts of this many instructions, so tests exercise large-body code. | count | `run` | |
+| `STITCHWORT_NATIVE_PC_MAP` | A file the native test writes its pc map to. | path | tests | |
+| `STITCHWORT_NATIVE_SIZES` | Writes each native body's size, and whether it has a register file, to stderr. | set | `run` | |
+| `STITCHWORT_NESTING_CHILD` | Marks the child process of the nesting test. | set | tests | |
+| `STITCHWORT_NO_EQUATIONS` | Leaves out the equations a definition records, so its own time shows in `--timings`. | switch | `check` | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_PROFILE_SUBDIR` | Not set by hand: the cargo profile folder, set by `build.rs`. | build-time | build | |
+| `STITCHWORT_PROGRESS_DIR` | A folder the parallel check writes progress files to, reported every 30 s. | path | `check` | [Two halves](#the-all-tiers-two-halves) |
+| `STITCHWORT_PROOF_COUNTS` | `1` counts where full proof irrelevance would change a result; the `--timings` report prints the tables. | `1` | `check` | |
+| `STITCHWORT_PRUNE` | The runtime's pruning pass; `0` turns it off. | on unless `0` | `run` | |
+| `STITCHWORT_REBUILD_CENSUS` | Notes each non-trivial rebuild lowering makes. | switch | `run`, `build` | |
+| `STITCHWORT_RECORD_BOUND_CHECKS` | Records pin checks made where a builtin is bound (`test-bypass` builds). | switch | tests | [Pin-check recording](#pin-check-recording) |
+| `STITCHWORT_REQUIRE_WASM` | Makes the float-path tests fail, not skip, without a WebAssembly runtime. | switch | tests | [Browser tests](#browser-tests) |
+| `STITCHWORT_RETRY_METRICS` | Counts how often each elaborator retry fires (`trace` also prints a line per fire). | switch or `trace` | `check` | |
+| `STITCHWORT_REWRITE_METRICS` | Prints the outcome of each `rewrite` attempt. | set | `check` | |
+| `STITCHWORT_RUNTIME` | The runtime library the CLI tests link with (default the newest `libstitchwort_standalone*.a`). | path | tests | |
+| `STITCHWORT_RUN_JS_DIR` | `run --js` writes the generated program here and keeps it. | path | `run --js` | |
+| `STITCHWORT_SEARCH_DEBUG` | Prints the check cache's statistics when `search --at` has loaded a project. | switch | `search` | |
+| `STITCHWORT_SEARCH_EXPLAIN` | Prints `search explain: …` lines for each candidate whose full name contains the value. | name | `check` | [Debugging](#debugging-environment-variables) |
+| `STITCHWORT_SEARCH_LOG` | A file `search` writes its log to, when `--log` isn't given. | path | `search` | |
+| `STITCHWORT_SHADOW_MEMO` | `1` turns the shadow memo on in the benchmark (it adds visits elsewhere, SW-7147). | `1` | `bench` | [Benchmarks](#benchmarks) |
+| `STITCHWORT_SKIP_UNNEEDED` | A plain `check` reports an unneeded namespace from its cache entry without loading it; `0` loads everything. | on unless `0` | `check` | [Check-cache switches](#check-cache-switches) |
+| `STITCHWORT_SOURCE_FINGERPRINT` | Not set by hand: fingerprint of the web crate's graph, for the playground bundle. | build-time | build | |
+| `STITCHWORT_SOURCE_FINGERPRINT_CRATES` | Not set by hand: the crates `STITCHWORT_SOURCE_FINGERPRINT` covers. | build-time | build | |
+| `STITCHWORT_STACK` | Not set by hand: the stack size `web/build.rs` chose; the resource limits are sized to it. | build-time | web build | [Stack](#stack) |
+| `STITCHWORT_STACK_PROBE` | `peak` builds the web crate's stack probe, which reports each new peak. | `peak` | web build | [Stack](#stack) |
+| `STITCHWORT_STARTUP_WORKERS` | Workers the language server's start-up check uses, unless the editor's setting says. | count | `lsp` | |
+| `STITCHWORT_STATEMENTS_FIRST` | The parallel check does statements first; `0` turns it off, for comparison. | on unless `0` | `check` | |
+| `STITCHWORT_STD_DIR` | Reads the standard library from this directory, not the embedded copy. | path | all | [Editing the standard library](#editing-the-standard-library) |
+| `STITCHWORT_STEP_PHASES` | `1` prints the steps spent in each phase. | `1` | `check` | |
+| `STITCHWORT_TEST_LAYOUT_PROBE_FAILS` | Makes the native layout probe fail, for its test. | set | tests | |
+| `STITCHWORT_TEST_PANIC_IN` | Makes checking the namespace with this name panic, for the crash-handling test. | name | tests | |
+| `STITCHWORT_TEST_PANIC_IN_DECL` | Makes elaborating the declaration with this name panic, for the same test. | name | tests | |
+| `STITCHWORT_TEST_RUN` | Which runner the CLI run tests use: `native` or `machine`; anything else fails. | name | tests | [Which runner](#which-runner-the-cli-suites-use) |
+| `STITCHWORT_TEST_THREADS` | Worker threads for the tests' per-file loops (default the machine's, capped at 8). | count | tests | [Running tests in a lane](#running-tests-in-a-lane) |
+| `STITCHWORT_TEST_TRIAL_WORK` | Step budget of a lint's trial, in a test build. | count | tests | |
+| `STITCHWORT_THEME` | The terminal colour theme: `dark` or `light`, unless a flag says. | name | CLI output | |
+| `STITCHWORT_TIER` | The test tier a profile claims (`quick`, `broad`, `all`, `all-heavy`); an unknown name panics. | name | tests | [Tiers](#tiers) |
+| `STITCHWORT_TIER_LOG` | A file `dev/tier-step` appends each step's name, kind, start and duration to. | path | tiers | [Tier reports](#tier-reports) |
+| `STITCHWORT_TIMINGS` | Prints the timing tables, as `check --timings` does. | switch | `check` | |
+| `STITCHWORT_TRACE_DERIVE` | `1` prints each derivation as it is generated and elaborated. | `1` | `check` | [Tracing a derivation failure](#tracing-a-derivation-failure) |
+| `STITCHWORT_TRACE_GUARDS` | Prints the guard decisions of `match`. | set | `check` | |
+| `STITCHWORT_TRACE_MATCH` | Prints what a proof `match` generalises. | switch or name | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_TRACE_RESOURCE` | `1` prints which elaborator pass the resource error came from. | `1` | `check` | [Tracing a resource error](#tracing-a-resource-error) |
+| `STITCHWORT_TRACE_REWRITE` | Prints each search a `rewrite` makes. | switch or name | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_TRACE_ROWS` | Prints the effect-row decisions. | switch or name | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_TRACE_UNIFY` | Prints each comparison the unifier makes. | switch or name | `check` | [Debugging inference](#debugging-inference) |
+| `STITCHWORT_UNROLL` | The optimiser's loop unrolling; `0` turns it off. | on unless `0` | `run` | |
+| `STITCHWORT_UNTIMED_COUNTEREXAMPLES` | `1` searches for counterexamples without a time limit (the workspace's tests set it in `.cargo/config.toml`). | `1` | `test` | |
+| `STITCHWORT_VALUE_CENSUS` | Writes the value census, in builds that count, to this file when the run ends. | path | `run` | |
+| `STITCHWORT_WALK_TRACE` | `1` prints what the `walk` tactic tried and dropped at each node. | switch | `check` | |
+| `STITCHWORT_WORK_LIMIT` | Replaces the 10 billion step limit of a declaration, so an `E-RESOURCE` is reached quickly. | count | `check` | [Measuring a probe](#measuring-a-probe) |
+
 ### Debugging environment variables
 
 These make the compiler print what it decided, to standard error, without a temporary `eprintln!` and a rebuild. Each is off unless it is set, and most are read once, so an unset one costs a load. (The kernel's refusals, the cache's decisions, and resource and derivation failures are `STITCHWORT_KERNEL_DEBUG`, `STITCHWORT_CACHE_DEBUG`, `STITCHWORT_TRACE_RESOURCE` and `STITCHWORT_TRACE_DERIVE`, in their own sections below.) The sections below have the details.
