@@ -1,5 +1,5 @@
 {
-  "next": 7392,
+  "next": 7394,
   "tickets": [
     {
       "id": 47,
@@ -67702,7 +67702,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).",
+      "body": "Started 20 Dec 14:22, Opus, est. 45 min (measure first).\n\n20 Dec: built (825b185495): scan 42.86 → 31.86 G (−25.7%), expressions −3.5% (stop line), others flat; %TextToList of a literal becomes a constant; records with a known function get other fields let-bound (requests excluded). Loosened handler_direct unroll test (≥ not >): check in review. Findings SW-7392, SW-7393. Opus review started.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67748,6 +67748,38 @@
       "labels": [
         "kind:perf",
         "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7392,
+      "title": "[Opus] A literal's character list is unrollable: stripPrefixBy and lengthOnto over chars\"mul(\" become straight-line code (SW-7388: lengthOnto still called 692k times on scan ×20); measure first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7393,
+      "title": "[Opus, paper] Proposal: Parse.Literal / Parse.text match a Text without building a list (expressions' run-time words ' + ', ' * ' become lists on every try; SW-7388 finding 3); std API change: design note first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "performance",
       "body": "",
