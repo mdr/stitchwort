@@ -68217,17 +68217,19 @@
     {
       "id": 7414,
       "title": "[Sonnet] dev/profile_top.py: a --callers FRAME option (who calls a frame, with sample shares), so a shared helper like lengthOnto can be attributed (SW-7409 friction: --focus shows frames under, not callers)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 20 Dec 20:01, DeepSeek, est. 20 min.",
+      "body": "Started 20 Dec 20:01, DeepSeek, est. 20 min.\n\nMerged 20 Dec; 12/12 script tests on main. Note: with indirect recursion a sample counts under each distinct caller chain, so shares can sum past 100%. Model result: DeepSeek, worked, ~10 min (est. 20).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "5ba6081c19"
+      ]
     }
   ]
 }
