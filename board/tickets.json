@@ -68319,14 +68319,14 @@
     {
       "id": 7420,
       "title": "[Opus] Measure first: native closures cost two allocations (Rc<Fun::Closure> plus Box<[Value]> for captures) and free through drop_slow; a one-capture closure costs more than a two-cell list. Store captures inline with the Fun (one allocation). Blocks lazy std designs (SW-7415 finding 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.",
+      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.\n\nLane 20 Dec 21:25: kept. Captures inline up to two (Fun stays 64 bytes), native Captured at a fixed offset; a closure with no deep captures drops at once. Probe (2M one-capture closures) -22.0% instructions; expressions -0.94%, scan/bridge/disk/octopus within 0.1%. Perf-log entry added. Finding: Pap is still two allocations (one-arg pap could sit beside its head).\n",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
