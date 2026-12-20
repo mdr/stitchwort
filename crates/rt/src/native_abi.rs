@@ -49,7 +49,8 @@
 //!   computed once per run.
 //! - **Function values** (stage N3) are the machine's as they are: a `Fun`
 //!   is `repr(u8)` too (its variant byte first, a global's or lambda's
-//!   index at byte 4, a closure's captures at bytes 8–23), so native code
+//!   index at byte 4, a closure's captures, or their address, from byte
+//!   8: [`FUN_CAPTURES_AT`]), so native code
 //!   reads a closure's captures and keys its apply caches on the first word
 //!   (`fun_key`). Native code applies a function value through the code
 //!   [`Context`] lists for each global and lambda, or through
@@ -127,9 +128,12 @@ pub const ARRAY_LEN_AT: i32 = RC_VALUE_AT + 16;
 /// A function value's variant ([`Fun`] is `repr(u8)`): its first byte.
 pub const FUN_GLOBAL: u8 = 0;
 pub const FUN_CLOSURE: u8 = 1;
-/// In a [`Fun`]: where a `Closure`'s captures are (a slice's address, then
-/// its length). A `Global`'s index and a `Closure`'s lambda are at byte 4.
+/// In a [`Fun`]: where a `Closure`'s [`Captures`](crate::value::Captures)
+/// are: the values themselves, one after another, for a closure of at most
+/// [`INLINE_CAPTURES`] of them; otherwise a slice's address, then its
+/// length. A `Global`'s index and a `Closure`'s lambda are at byte 4.
 pub const FUN_CAPTURES_AT: i32 = 8;
+pub use crate::value::INLINE_CAPTURES;
 /// What [`ApplyCache`] keys on: a function value's first word (its variant
 /// and its index or lambda), without the padding bytes between them.
 pub const FUN_KEY_MASK: u64 = 0xffff_ffff_0000_00ff;
@@ -397,6 +401,11 @@ fn probe_functions() -> Result<(), String> {
         lambda: 0x1234_5678,
         captures: vec![Value::Nat(5), Value::Nat(6), Value::Nat(7)].into(),
     }));
+    let inline: Vec<Value> = (0..INLINE_CAPTURES as u64).map(Value::Nat).collect();
+    let small = Value::Fun(new_fun(Fun::Closure {
+        lambda: 1,
+        captures: inline.into(),
+    }));
     let global = Value::Fun(new_fun(Fun::Global(0x0abc_def0)));
     let pap = Value::Fun(new_fun(Fun::Pap {
         head: global.clone(),
@@ -433,6 +442,20 @@ fn probe_functions() -> Result<(), String> {
     check(
         captures == c.as_ptr() as u64 && len == 3,
         "a closure's captures",
+    )?;
+    // A closure of few captures holds them at the same place, inline.
+    let Value::Fun(f) = &small else {
+        unreachable!("a function")
+    };
+    let Fun::Closure { captures: c, .. } = &**f else {
+        unreachable!("a closure")
+    };
+    check(
+        c.as_ptr().cast::<u8>() == at(&small).wrapping_add(FUN_CAPTURES_AT as usize)
+            && c.iter()
+                .zip(0..)
+                .all(|(v, i)| matches!(v, Value::Nat(j) if *j == i)),
+        "a closure's inline captures",
     )?;
     // SAFETY: as above; a `Global`'s index is at bytes 4-7.
     let key = unsafe { fun_key_at(at(&global)) };
@@ -2860,9 +2883,7 @@ pub fn into_word(f: Rc<Fun>) -> u64 {
 pub unsafe extern "C" fn sw_closure(lambda: u32, args: *mut Value, n: u64, out: *mut Value) {
     crate::call_counts::hit(crate::call_counts::Helper::Closure);
     // SAFETY: the caller's contract.
-    let captures: Box<[Value]> = (0..n as usize)
-        .map(|i| unsafe { args.add(i).read() })
-        .collect();
+    let captures = unsafe { crate::value::Captures::read_from(args, n as usize) };
     unsafe { out.write(Value::Fun(new_fun(Fun::Closure { lambda, captures }))) };
 }
 
@@ -2879,7 +2900,7 @@ pub unsafe extern "C" fn sw_static_closure(context: *mut Context, lambda: u32, o
     let v = run.statics[lambda as usize].get_or_insert_with(|| {
         Value::Fun(new_fun(Fun::Closure {
             lambda,
-            captures: Box::new([]),
+            captures: crate::value::Captures::none(),
         }))
     });
     unsafe { out.write(v.clone()) };

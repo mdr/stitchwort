@@ -33,7 +33,7 @@
 //! |---|---|---|---|---|
 //! | cell | 16 + 24n | 8 + 24n | 8 + 16n | 8 + 8n |
 //! | `Fun`, `Delay`, `Handler`, `Resume`, `StateRun` (size `S`) | 16 + S | 16 + S | 16 + S - 8v | 8 + S - 16v |
-//! | closure's captures | 24k | 24k | 16k | (in the closure) |
+//! | closure's captures, if more than two (two or fewer are in the `Fun`) | 24k | 24k | 16k | (in the closure) |
 //! | closure / `Pap` under A | | | | 16 + 8k / 24 + 8k |
 //! | array of `m` | 40 + 24m | 40 + 24m | 40 + 16m | 24 + 8m |
 //! | text, big number | 16 + len, 40 + 8 limbs | same | same | same |

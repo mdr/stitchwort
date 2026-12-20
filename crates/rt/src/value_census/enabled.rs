@@ -240,8 +240,15 @@ fn fun_index(f: &Fun) -> (usize, u64) {
 fn fun_sizes(f: &Fun) -> [u64; 4] {
     let (i, k) = fun_index(f);
     let mut s = enum_sizes(size_of::<Fun>(), FUN_V);
-    // Captures are a second allocation today; A has them in the closure.
-    let boxed = |per| if k > 0 { per * k } else { 0 };
+    // More than a few captures are a second allocation today (`Captures`);
+    // A has them all in the closure.
+    let boxed = |per| {
+        if k > crate::value::INLINE_CAPTURES as u64 {
+            per * k
+        } else {
+            0
+        }
+    };
     s[0] += boxed(24);
     s[1] += boxed(24);
     s[2] += boxed(16);
@@ -461,10 +468,11 @@ mod tests {
         assert_eq!(d("capture.float"), 1);
         assert_eq!(d("capture.cell"), 1);
         assert_eq!(d("fun.closure"), 1);
-        // 16 + 24 * 2 for the cell; 16 + 56 for the `Fun` and 48 for its captures.
+        // 16 + 24 * 2 for the cell; 16 + 64 for the `Fun`, its two captures
+        // inside it.
         assert_eq!(d("bytes.cells.today"), 64);
         assert_eq!(d("bytes.cells.E"), 40);
-        assert_eq!(d("bytes.funs.today"), 16 + size_of::<Fun>() as u64 + 48);
+        assert_eq!(d("bytes.funs.today"), 16 + size_of::<Fun>() as u64);
         drop(closure);
         drop(list);
         let end = report();

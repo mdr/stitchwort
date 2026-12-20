@@ -163,9 +163,9 @@ use stitchwort_rt::ir::{GlobalKind, HoleOp, PrimOp, Program, Reuse};
 use stitchwort_rt::linked::Outline;
 use stitchwort_rt::native_abi::{
     self as abi, ARRAY_ITEMS_AT, ARRAY_LEN_AT, ApplyPlan, Context, CrossingCode, FUN_CAPTURES_AT,
-    FUN_CLOSURE, FUN_KEY_MASK, NativeIslands, Numbering, OUT_OF_FRAMES, OUT_OF_STEPS, OWNING_TAGS,
-    RC_VALUE_AT, STRONG_AT, TAG_ARRAY, TAG_DATA, TAG_FLOAT, TAG_FUN, TAG_INT, TAG_NAT, TAG_NONE,
-    TAG_TAG, Tables, UNREACHABLE, VALUE_SIZE, WEAK_AT,
+    FUN_CLOSURE, FUN_KEY_MASK, INLINE_CAPTURES, NativeIslands, Numbering, OUT_OF_FRAMES,
+    OUT_OF_STEPS, OWNING_TAGS, RC_VALUE_AT, STRONG_AT, TAG_ARRAY, TAG_DATA, TAG_FLOAT, TAG_FUN,
+    TAG_INT, TAG_NAT, TAG_NONE, TAG_TAG, Tables, UNREACHABLE, VALUE_SIZE, WEAK_AT,
 };
 use stitchwort_rt::natives::{ArrayNative, IntNative, TextNative};
 use stitchwort_rt::shared::Ticks;
@@ -4296,11 +4296,22 @@ impl Gen<'_, '_> {
             }
             Instr::Captured { dst, i } => {
                 let env = self.env.expect("a capture is in a lambda's body");
-                let captures =
-                    self.b
-                        .ins()
-                        .load(self.pointer, flags(), env, RC_VALUE_AT + FUN_CAPTURES_AT);
-                let v = self.clone_from(Loc::Mem(captures, (i as usize * VALUE_SIZE) as i32));
+                let lambda = self.lambda.expect("a capture is in a lambda's body");
+                let at = (i as usize * VALUE_SIZE) as i32;
+                // Every closure of the lambda has its number of captures,
+                // so where they are is known here (`Captures`).
+                let v =
+                    if self.program.lambdas[lambda as usize].captures as usize <= INLINE_CAPTURES {
+                        self.clone_from(Loc::Mem(env, RC_VALUE_AT + FUN_CAPTURES_AT + at))
+                    } else {
+                        let captures = self.b.ins().load(
+                            self.pointer,
+                            flags(),
+                            env,
+                            RC_VALUE_AT + FUN_CAPTURES_AT,
+                        );
+                        self.clone_from(Loc::Mem(captures, at))
+                    };
                 self.assign(pc, dst, v);
             }
             Instr::Closure { dst, lambda, args } => {
