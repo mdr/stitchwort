@@ -197,6 +197,127 @@ fn a_let_folds_back_an_occurrence_with_a_different_proof() {
     ));
 }
 
+/// [`refold`] as one [`fold_back`] pass per form in scope, in order, each
+/// seeing the last one's result: what `refold` must give, however it
+/// avoids passes that fold nothing.
+fn refold_pass_by_pass(g: &Ev, term: Term, level: usize, lets: &[Around]) -> Term {
+    let mut term = term;
+    for (slot, scope, normal) in lets {
+        let Some(by) = level.checked_sub(*scope) else {
+            continue;
+        };
+        let hook = |t: &Term, under: usize| {
+            crate::matching::same_shifted_but_proofs(g, normal, t, by + under, 0)
+                .then(|| Term::Var(level + under - 1 - slot))
+        };
+        if let Some(t) = fold_back(g, &term, 0, &hook).unwrap() {
+            term = t;
+        }
+    }
+    term
+}
+
+/// `refold` gives what a pass per form in order gives where the order
+/// matters: a form that occurs only once an earlier one has folded a part
+/// of it, two forms that occur at the same place (the earlier wins), and
+/// an earlier form folding the parts of a later one, which then no longer
+/// occurs.
+#[test]
+fn refold_folds_in_the_order_of_its_forms() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    let nat = |n: u32| Term::Nat(Rc::new(n.into()));
+    let eq = |a: Term, b: Term| Term::Eq(None, Rc::new(a), Rc::new(b));
+    let cases: Vec<(Vec<Around>, Term)> = vec![
+        // `1`, then `x0 = 2`, which `1 = 2` becomes once `1` is folded.
+        (
+            vec![
+                (0, 0, Rc::new(nat(1))),
+                (1, 1, Rc::new(eq(Term::Var(0), nat(2)))),
+            ],
+            eq(nat(1), nat(2)),
+        ),
+        // Two forms of `5`.
+        (
+            vec![(0, 0, Rc::new(nat(5))), (1, 0, Rc::new(nat(5)))],
+            eq(nat(5), nat(5)),
+        ),
+        // `7`, then `7 = 7`, which no longer occurs once `7` is folded.
+        (
+            vec![(0, 0, Rc::new(nat(7))), (1, 0, Rc::new(eq(nat(7), nat(7))))],
+            eq(nat(7), nat(7)),
+        ),
+        // A form that occurs, one that doesn't, and one that does.
+        (
+            vec![
+                (0, 0, Rc::new(nat(1))),
+                (1, 0, Rc::new(nat(9))),
+                (0, 0, Rc::new(nat(2))),
+            ],
+            eq(nat(1), eq(nat(9), nat(2))),
+        ),
+        // The same the other way round: `7 = 7` folds whole.
+        (
+            vec![(0, 0, Rc::new(eq(nat(7), nat(7)))), (1, 0, Rc::new(nat(7)))],
+            eq(nat(7), eq(nat(7), nat(7))),
+        ),
+    ];
+    for (lets, term) in cases {
+        let expected = refold_pass_by_pass(g, term.clone(), 2, &lets);
+        let got = refold(g, term, 2, &lets).ok().unwrap();
+        assert_eq!(format!("{got:?}"), format!("{expected:?}"));
+    }
+}
+
+/// `refold` makes no pass for a form that occurs nowhere in the term, and
+/// compares a sub-term only with the forms of its shape (SW-7333): before,
+/// each form in scope cost a walk of the whole term, comparing it with
+/// every sub-term.
+#[cfg(feature = "test-bypass")]
+#[test]
+fn refold_passes_only_for_the_forms_that_occur() {
+    let fresh = Fresh::default();
+    let g = &fresh.unifier();
+    let nat = |n: u32| Term::Nat(Rc::new(n.into()));
+    let eq = |a: Term, b: Term| Term::Eq(None, Rc::new(a), Rc::new(b));
+    // A term of 60 nested function types over variables.
+    let term = (0..60).fold(Term::Var(0), |body, i| {
+        Term::Pi(
+            "x".into(),
+            Icit::Explicit,
+            Rc::new(Term::Var(i % 3)),
+            Rc::new(body),
+            ProofMark::Unknown,
+        )
+    });
+    let lets = |k: usize| -> Vec<Around> {
+        (0..k)
+            .map(|i| (i, 0, Rc::new(eq(nat(i as u32), nat(i as u32)))))
+            .collect()
+    };
+    let work = |term: Term, lets: &[Around]| {
+        crate::work_counts::reset();
+        let folded = refold(g, term, lets.len(), lets).ok().unwrap();
+        let counts = crate::work_counts::counts();
+        (folded, counts.refold_passes, counts.refold_compared)
+    };
+    for k in [10, 20] {
+        let (_, passes, compared) = work(term.clone(), &lets(k));
+        assert_eq!((passes, compared), (0, 0), "{k} forms");
+    }
+    // The last form occurs: one pass.
+    let with = Term::Pi(
+        "x".into(),
+        Icit::Explicit,
+        Rc::new(eq(nat(19), nat(19))),
+        Rc::new(term),
+        ProofMark::Unknown,
+    );
+    let (folded, passes, _) = work(with, &lets(20));
+    assert_eq!(passes, 1);
+    assert!(matches!(folded, Term::Pi(_, _, ref a, _, _) if matches!(**a, Term::Var(0))));
+}
+
 // Proof irrelevance (docs/proposals/proof-irrelevance.md §7.5, §8)
 
 fn proofs() -> (Fresh, proof_fixture::Proofs) {

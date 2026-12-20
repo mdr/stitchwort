@@ -181,7 +181,54 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 19 Dec 2026
 
-### SW-7337: the kernel's re-reads of a context share one environment; deriving on 400 constructors (`List Node`) kernel 3.84 s to 3.24 s, instructions −6.7%, same steps and terms; the `List Nat` variant unchanged
+### SW-7333: `refold` looks before it folds, and `same_in` compares outermost nodes first; deriving on 400 constructors elaboration 4.04 s to 3.86 s, same steps and terms; a 100-`let` match chain unchanged
+
+- **Problem** (`docs/proposals/lazy-refold.md` §4.1). The zonk folds each
+  solution back with one `fold_back` pass per `let` form in scope, and
+  most forms occur nowhere in it, so most passes walk the whole term to
+  change nothing. Each sub-term compared cost `same_in` a work list
+  allocation, and for applications both spines and a scan of the proof
+  arguments for unknowns, before the heads were compared.
+- **Change.** `same_in` compares the outermost nodes' shapes
+  (`matching::Shape`: variant, definition, data type, constructor and
+  argument count, an application's head and argument count) before
+  allocating, and scans a proof-position pair only when it reaches it.
+  `refold` indexes the forms by shape and makes one walk
+  (`first_occurring`) for the first form that occurs, comparing only
+  forms of each sub-term's shape, then runs that form's pass, today's
+  code; the walk stops once the earliest form left is found. After a pass
+  that folded something it runs the next pass without looking (below).
+  The passes that do run are today's passes on today's terms, in today's
+  order; only passes that would have changed nothing are skipped.
+- **Prediction** (the note's): −0.25 to −0.3 s of elaboration on the 400 ×
+  3 deriving probe, steps unchanged.
+- **Measured** (release, `check --no-cache --timings=all`,
+  `STITCHWORT_JOBS=2`, `nice -n 15`, base and new alternated, 3 runs each,
+  median; load 12 to 16). Deriving probe (`N400.Node`): elaboration
+  4,041 ms to 3,863 ms (−0.18 s, −4.4%), steps 62,059,464 and nodes
+  1,555,381 both runs. `sample`: `refold` 219 to 60 samples, `same_in`
+  194 to 27, `proofs_skipped` 118 to 16. Under the prediction but over
+  half of it: main had moved since the note (its 7.56 s is 4.04 s now),
+  and what is left in `refold` is the walk itself and the passes that do
+  fold. 100-line `let x := match …` chain (`Match100.f`, SW-7365's
+  probe): 30,125/30,135 ms to 30,406/30,074 ms, unchanged; on `main` its
+  time is in `quote_as_until` (SW-7365's fix), and `refold` there is a
+  cascade where every form occurs.
+- **Dropped on the way.** Looking before every pass, as the note proposed,
+  made the chain probe 31 s to 41-43 s (measured, two pairs): in
+  `Elaborator::around` each `let`'s forms are refolded against the ones
+  before, form *k* occurs only once form *k−1* has been folded, so every
+  pass folds and every look is an extra walk comparing every form of the
+  same shape (the note's stop rule's case). Hence the rule above: look
+  again only after a pass that folded nothing. A first version also
+  walked the whole term even when the earliest form left matched at the
+  root, where today's pass stops at once.
+- **Visits.** The walk counts `Budget::nesting` visits as a pass does, so
+  `total_visits` and the clock that `search --at`'s work caps read move
+  with it: lower where passes are skipped, and higher only where a look
+  finds the very form it starts from, by at most that pass's walk (a look
+  that finds a later form walks no more than the skipped pass before it
+  would have).
 
 - **Problem** (SW-7335's stage 1, `docs/reviews/SW-7335-induct-kernel-remainder.md`).
   `Rebuild::read_back` (`crates/core/src/check.rs`), which reads a value

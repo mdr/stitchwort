@@ -4,38 +4,161 @@
 use super::*;
 
 /// `term` (with `level` variables in scope, inside `lets`) with each
-/// occurrence of a `let`'s value folded back to its variable.
+/// occurrence of a `let`'s value folded back to its variable: one
+/// [`fold_back`] pass per entry of `lets`, in order, each seeing the
+/// passes before's result, so a form that only occurs once an earlier one
+/// has folded a part of it still folds, and where two forms occur at the
+/// same place the earlier wins.
+///
+/// Most forms occur nowhere in `term`, and a pass of one of those changes
+/// nothing, so passes are only run for forms that may occur: one walk
+/// ([`first_occurring`]) finds the first form that occurs and its pass is
+/// run, and so on from the form after it. That's the same passes on the
+/// same terms, less some that would have changed nothing.
 pub(crate) fn refold(
     g: &Ev,
     term: Term,
     level: usize,
     lets: &[Around],
 ) -> std::result::Result<Term, ZonkError> {
+    // A normal form that mentions variables not in scope can't occur, nor
+    // can a `match` ([`Shape::Never`]).
+    let forms: Vec<Form> = (lets.iter())
+        .filter_map(|(slot, scope, normal)| {
+            let by = level.checked_sub(*scope)?;
+            let shape = crate::matching::Shape::of(normal);
+            (shape != crate::matching::Shape::Never).then_some(Form {
+                slot: *slot,
+                by,
+                normal,
+                shape,
+            })
+        })
+        .collect();
+    let mut by_shape = ByShape::default();
+    for (i, form) in forms.iter().enumerate() {
+        by_shape.entry(form.shape).or_default().push(i);
+    }
     let mut term = term;
-    for (slot, scope, normal) in lets {
-        // A normal form that mentions variables not in scope can't occur.
-        let Some(by) = level.checked_sub(*scope) else {
-            continue;
-        };
-        // The value, moved under `under` more binders, is compared without
-        // making the moved copy, and up to proofs: a solution may hold a
-        // proof argument read back in another form than the value's, and
-        // rule I makes the two the same term to the kernel.
-        let hook = |t: &Term, under: usize| {
-            crate::matching::same_shifted_but_proofs(g, normal, t, by + under, 0)
-                .then(|| Term::Var(level + under - 1 - slot))
-        };
-        match fold_back(g, &term, 0, &hook) {
-            Ok(Some(t)) => term = t,
-            Ok(None) => {}
-            Err(_) => {
-                return Err(ZonkError::Resource(ResourceError::Nesting(
-                    crate::check::PASS,
-                )));
+    let mut next = 0;
+    // Whether to look for the next form that occurs before making a pass.
+    // Not after a pass that folded something: in a chain of `let`s, each
+    // form tends to occur once the one before has been folded, and then
+    // looking first would be a walk more per form. Looking again after a
+    // pass that folded nothing keeps that to one pass wasted per break in
+    // the chain.
+    let mut look = true;
+    while next < forms.len() {
+        let at = if look {
+            match first_occurring(g, &term, &forms, &by_shape, next) {
+                Ok(Some(i)) => i,
+                Ok(None) => break,
+                // Too deep to walk without folding: the passes as they
+                // are, which fail where they would have.
+                Err(_) => return passes(g, term, level, &forms[next..]),
             }
+        } else {
+            next
+        };
+        #[cfg(feature = "test-bypass")]
+        crate::work_counts::refold_pass();
+        match pass(g, &term, level, &forms[at])? {
+            Some(t) => {
+                term = t;
+                look = false;
+            }
+            None => look = true,
+        }
+        next = at + 1;
+    }
+    Ok(term)
+}
+
+/// An entry of [`refold`]'s `lets` in scope: its slot, how many variables
+/// more the term is in than the normal form, the form, and its shape.
+struct Form<'a> {
+    slot: usize,
+    by: usize,
+    normal: &'a Rc<Term>,
+    shape: crate::matching::Shape,
+}
+
+/// Whether `form` is `t`, under `under` binders of the pass, up to proofs:
+/// a solution may hold a proof argument read back in another form than
+/// the value's, and rule I makes the two the same term to the kernel. The
+/// value is moved under the binders without making the moved copy.
+fn occurs_at(g: &Ev, form: &Form, t: &Term, under: usize) -> bool {
+    #[cfg(feature = "test-bypass")]
+    crate::work_counts::refold_compared();
+    crate::matching::same_shifted_but_proofs(g, form.normal, t, form.by + under, 0)
+}
+
+/// [`refold`]'s pass for one form: [`fold_back`] of `term` with every
+/// occurrence of it replaced by its variable.
+fn pass(
+    g: &Ev,
+    term: &Term,
+    level: usize,
+    form: &Form,
+) -> std::result::Result<Option<Term>, ZonkError> {
+    let hook = |t: &Term, under: usize| {
+        occurs_at(g, form, t, under).then(|| Term::Var(level + under - 1 - form.slot))
+    };
+    fold_back(g, term, 0, &hook)
+        .map_err(|_| ZonkError::Resource(ResourceError::Nesting(crate::check::PASS)))
+}
+
+/// One pass per form, in order, without looking first.
+fn passes(
+    g: &Ev,
+    term: Term,
+    level: usize,
+    forms: &[Form],
+) -> std::result::Result<Term, ZonkError> {
+    let mut term = term;
+    for form in forms {
+        if let Some(t) = pass(g, &term, level, form)? {
+            term = t;
         }
     }
     Ok(term)
+}
+
+/// [`refold`]'s forms by shape: the indices of those of each shape, in
+/// order.
+type ByShape = HashMap<crate::matching::Shape, Vec<usize>>;
+
+/// The index of the first of `forms` from `from` on that occurs in `term`,
+/// if any: one walk over the sub-terms, as [`fold_back`] makes it (it is
+/// that walk), comparing only the forms of the sub-term's shape, and only
+/// those before the first found so far. Once `from` itself is found there
+/// is nothing earlier to look for, and the rest is skipped: the walk's
+/// hook "replaces" the sub-terms left, and the term it builds is dropped.
+fn first_occurring(
+    g: &Ev,
+    term: &Term,
+    forms: &[Form],
+    by_shape: &ByShape,
+    from: usize,
+) -> Result<Option<usize>> {
+    let first = std::cell::Cell::new(usize::MAX);
+    let hook = |t: &Term, under: usize| {
+        if first.get() == from {
+            return Some(Term::Refl);
+        }
+        if let Some(candidates) = by_shape.get(&crate::matching::Shape::of(t)) {
+            let start = candidates.partition_point(|&i| i < from);
+            for &i in candidates[start..].iter().take_while(|&&i| i < first.get()) {
+                if occurs_at(g, &forms[i], t, under) {
+                    first.set(i);
+                    break;
+                }
+            }
+        }
+        None
+    };
+    fold_back(g, term, 0, &hook)?;
+    Ok((first.get() != usize::MAX).then(|| first.get()))
 }
 
 /// [`refold`]'s pass: `term` (under `under` binders of the pass) with each

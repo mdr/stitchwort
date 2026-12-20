@@ -5111,10 +5111,26 @@ pub(crate) fn proof_parameter(def: &stitchwort_core::globals::Def, k: usize) -> 
 /// nest a thousand levels deep (`1000 * c` is a sum of a thousand), past
 /// the playground's stack (SW-6774). Each pair is `a`'s part, `b`'s part,
 /// and the binders of `a` passed.
+///
+/// Most comparisons (`unify::refold` tries every `let` form at every
+/// sub-term) fail at the outermost node, so that is compared first,
+/// without allocating; and whether a pair at a proof position may be
+/// skipped, which scans both for unknowns, is decided only when the pair
+/// is reached, so a comparison that fails earlier never scans. The answer
+/// is the same: it's whether every pair reached is the same, and which
+/// pairs are reached doesn't depend on the order they're compared in.
 fn same_in(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool {
     use Term::*;
-    let mut pending: Vec<(&Term, &Term, usize)> = vec![(a, b, cutoff)];
-    while let Some((a, b, cutoff)) = pending.pop() {
+    if Shape::of(a) != Shape::of(b) {
+        return false;
+    }
+    // Each pair also says whether it's at a proof position, where it may be
+    // skipped ([`proofs_skipped`]).
+    let mut pending: Vec<(&Term, &Term, usize, bool)> = vec![(a, b, cutoff, false)];
+    while let Some((a, b, cutoff, proof)) = pending.pop() {
+        if proof && proofs_skipped(g, a, b) {
+            continue;
+        }
         let same = match (a.strip_loc(), b.strip_loc()) {
             (Var(x), Var(y)) => (if *x >= cutoff { x + by } else { *x }) == *y,
             (Def(x), Def(y)) => x == y,
@@ -5137,12 +5153,12 @@ fn same_in(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool
                     })
             }
             (Pi(_, i, a1, b1, _), Pi(_, j, a2, b2, _)) => {
-                pending.push((b1, b2, cutoff + 1));
-                pending.push((a1, a2, cutoff));
+                pending.push((b1, b2, cutoff + 1, false));
+                pending.push((a1, a2, cutoff, false));
                 i == j
             }
             (Lam(_, i, b1, _), Lam(_, j, b2, _)) => {
-                pending.push((b1, b2, cutoff + 1));
+                pending.push((b1, b2, cutoff + 1, false));
                 i == j
             }
             // Whole spines at once, so that an argument's position under a
@@ -5160,30 +5176,28 @@ fn same_in(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool
                 if fits {
                     for (k, ((x, _), (y, _))) in xs.iter().zip(&ys).enumerate().rev() {
                         let proof = def.is_some_and(|d| proof_parameter(d, k));
-                        if !(proof && proofs_skipped(g, x, y)) {
-                            pending.push((x, y, cutoff));
-                        }
+                        pending.push((x, y, cutoff, proof));
                     }
-                    pending.push((h1, h2, cutoff));
+                    pending.push((h1, h2, cutoff, false));
                 }
                 fits
             }
             (App(f1, a1, i), App(f2, a2, j)) => {
-                pending.push((a1, a2, cutoff));
-                pending.push((f1, f2, cutoff));
+                pending.push((a1, a2, cutoff, false));
+                pending.push((f1, f2, cutoff, false));
                 i == j
             }
             (Ann(e1, t1), Ann(e2, t2)) => {
-                pending.push((t1, t2, cutoff));
-                pending.push((e1, e2, cutoff));
+                pending.push((t1, t2, cutoff, false));
+                pending.push((e1, e2, cutoff, false));
                 true
             }
             (Eq(t1, a1, b1), Eq(t2, a2, b2)) => {
-                pending.push((b1, b2, cutoff));
-                pending.push((a1, a2, cutoff));
+                pending.push((b1, b2, cutoff, false));
+                pending.push((a1, a2, cutoff, false));
                 match (t1, t2) {
                     (Some(t1), Some(t2)) => {
-                        pending.push((t1, t2, cutoff));
+                        pending.push((t1, t2, cutoff, false));
                         true
                     }
                     (None, None) => true,
@@ -5191,19 +5205,19 @@ fn same_in(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool
                 }
             }
             (J(m1, b1, p1, _), J(m2, b2, p2, _)) => {
-                pending.push((p1, p2, cutoff));
-                pending.push((b1, b2, cutoff));
-                pending.push((m1, m2, cutoff));
+                pending.push((p1, p2, cutoff, false));
+                pending.push((b1, b2, cutoff, false));
+                pending.push((m1, m2, cutoff, false));
                 true
             }
             (Proj(d1, i1, t1), Proj(d2, i2, t2)) => {
-                pending.push((t1, t2, cutoff));
+                pending.push((t1, t2, cutoff, false));
                 d1 == d2 && i1 == i2
             }
             (Let(_, t1, v1, b1, _, _), Let(_, t2, v2, b2, _, _)) => {
-                pending.push((b1, b2, cutoff + 1));
-                pending.push((v1, v2, cutoff));
-                pending.push((t1, t2, cutoff));
+                pending.push((b1, b2, cutoff + 1, false));
+                pending.push((v1, v2, cutoff, false));
+                pending.push((t1, t2, cutoff, false));
                 true
             }
             (Quot(f1, xs, _, _), Quot(f2, ys, _, _)) => {
@@ -5224,12 +5238,73 @@ fn same_in(g: Option<&Ev>, a: &Term, b: &Term, by: usize, cutoff: usize) -> bool
     true
 }
 
+/// The outermost node of a term as [`same_in`] compares it, through
+/// locations: two terms of different shapes are never the same, in either
+/// comparison. Each arm of `same_in` needs the same variant, equal
+/// definitions, data types, constructors, fields and quotient forms, as
+/// many arguments, and for an application the same head (a variable's is
+/// left out: it's compared shifted) and as many arguments, which the
+/// application arms compare whether whole spines or one node at a time;
+/// `match`es are never the same as anything ([`Shape::Never`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Shape {
+    Def(DefId),
+    Data(DataId, usize),
+    Ctor(DataId, usize, usize),
+    Proj(DataId, usize),
+    Quot(stitchwort_core::term::QuotForm, usize),
+    Meta(usize),
+    /// An application: its head's shape, and how many arguments.
+    App(AppHead, usize),
+    /// A `match`, the same as nothing, not even another of this shape.
+    Never,
+    /// Any other node: its variant.
+    Other(std::mem::Discriminant<Term>),
+}
+
+/// An application's head, in [`Shape::App`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum AppHead {
+    Def(DefId),
+    Proj(DataId, usize),
+    Other(std::mem::Discriminant<Term>),
+}
+
+impl Shape {
+    pub(crate) fn of(t: &Term) -> Shape {
+        match t.strip_loc() {
+            Term::Def(f) => Shape::Def(*f),
+            Term::Data(d, xs) => Shape::Data(*d, xs.len()),
+            Term::Ctor(d, c, xs) => Shape::Ctor(*d, *c, xs.len()),
+            Term::Proj(d, i, _) => Shape::Proj(*d, *i),
+            Term::Quot(f, xs, _, _) => Shape::Quot(*f, xs.len()),
+            Term::Meta(m) => Shape::Meta(*m),
+            Term::Case(..) | Term::NumCase(..) => Shape::Never,
+            Term::App(..) => {
+                let mut head = t.strip_loc();
+                let mut n = 0;
+                while let Term::App(f, _, _) = head {
+                    n += 1;
+                    head = f.strip_loc();
+                }
+                let head = match head {
+                    Term::Def(f) => AppHead::Def(*f),
+                    Term::Proj(d, i, _) => AppHead::Proj(*d, *i),
+                    h => AppHead::Other(std::mem::discriminant(h)),
+                };
+                Shape::App(head, n)
+            }
+            t => Shape::Other(std::mem::discriminant(t)),
+        }
+    }
+}
+
 /// Queues the pairs of arguments `xs` and `ys` for [`same_in`], first
-/// argument on top, leaving out those at a proof position (`proof`) that
+/// argument on top, marking those at a proof position (`proof`), which
 /// may be skipped; `false` if there are not as many of each.
 fn push_args<'t>(
     g: Option<&Ev>,
-    pending: &mut Vec<(&'t Term, &'t Term, usize)>,
+    pending: &mut Vec<(&'t Term, &'t Term, usize, bool)>,
     xs: &'t [Rc<Term>],
     ys: &'t [Rc<Term>],
     cutoff: usize,
@@ -5239,9 +5314,7 @@ fn push_args<'t>(
         return false;
     }
     for (k, (x, y)) in xs.iter().zip(ys).enumerate().rev() {
-        if !(proof(k) && proofs_skipped(g, x, y)) {
-            pending.push((x, y, cutoff));
-        }
+        pending.push((x, y, cutoff, g.is_some() && proof(k)));
     }
     true
 }
