@@ -326,15 +326,26 @@ pub fn value(g: &Ev, names: &[Name], value: &Value) -> String {
 /// "(Ord instance of T)", an ability's generated result declaration
 /// `Parse.%res` is "(result of Parse)", its eliminator `Fail.%elim` is
 /// "(eliminator of Fail)", and the helper `T.%m1%size` made for a nested
-/// type's container is "(helper 1 of T.size)"; all in parentheses, like the
-/// body, so they read as one name in a call. None of these can be written in
-/// source.
+/// type's container is "(helper 1 of T.size)"; the induction helpers
+/// `T.%hyp%induct`, `T.%step%induct` and `T.%cases%induct` are "(induction
+/// hypothesis of T.induct)", "(step of T.induct)" and "(cases of T.induct)";
+/// all in parentheses, like the body, so they read as one name in a call.
+/// None of these can be written in source.
 fn def_display(name: &str, owner_of: &dyn Fn(&str) -> String) -> String {
     if let Some(owner) = name.strip_suffix(".%body") {
         return format!("(body of {})", owner_of(owner));
     }
     if let Some(owner) = name.strip_suffix(".%step") {
         return format!("(step of {})", owner_of(owner));
+    }
+    if let Some(owner) = name.strip_suffix(".%hyp%induct") {
+        return format!("(induction hypothesis of {}.induct)", owner_of(owner));
+    }
+    if let Some(owner) = name.strip_suffix(".%step%induct") {
+        return format!("(step of {}.induct)", owner_of(owner));
+    }
+    if let Some(owner) = name.strip_suffix(".%cases%induct") {
+        return format!("(cases of {}.induct)", owner_of(owner));
     }
     if let Some(owner) = name.strip_suffix(".%res") {
         return format!("(result of {})", owner_of(owner));
@@ -5292,4 +5303,30 @@ fn stuck_on_goal(g: &Ev, level: usize, term: &Term) -> Vec<DefId> {
         }
         found
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::def_display;
+
+    #[test]
+    fn pretty_displays_generated_induction_helpers() {
+        let owner = |s: &str| s.to_string();
+        assert_eq!(
+            def_display("Packet.%hyp%induct", &owner),
+            "(induction hypothesis of Packet.induct)"
+        );
+        assert_eq!(
+            def_display("Packet.%step%induct", &owner),
+            "(step of Packet.induct)"
+        );
+        assert_eq!(
+            def_display("Packet.%cases%induct", &owner),
+            "(cases of Packet.induct)"
+        );
+        assert_eq!(
+            def_display("Packet.%m1%induct", &owner),
+            "(helper 1 of Packet.induct)"
+        );
+    }
 }
