@@ -483,3 +483,92 @@ fn the_tutorials_check_and_pass_their_tests() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+/// What is wrong with one file of `docs/syntax-crib/`, if anything: it
+/// checks (and passes its tests), or, with `-- expect-error: CODE` on its
+/// first line, fails to check with that code.
+fn crib_problem(file: &Path) -> Option<String> {
+    let name = file.file_name().unwrap().to_string_lossy().into_owned();
+    let path = file.to_string_lossy().into_owned();
+    let text = std::fs::read_to_string(file).unwrap();
+    let expected = text
+        .lines()
+        .next()
+        .and_then(|l| l.strip_prefix("-- expect-error:"))
+        .map(str::trim);
+    let (checked, printed) = stitchwort(&["check", &path], None);
+    match expected {
+        Some(code) if checked => Some(format!(
+            "syntax-crib/{name} should fail with {code}, but checks"
+        )),
+        Some(code) if !printed.contains(&format!("[{code}]")) => Some(format!(
+            "syntax-crib/{name} should fail with {code}, but says:\n{printed}"
+        )),
+        Some(_) => None,
+        None if !checked => Some(format!("syntax-crib/{name} should check:\n{printed}")),
+        None if text.lines().any(|l| l.starts_with("test ")) => {
+            let (passed, printed) = stitchwort(&["test", &path], None);
+            (!passed).then(|| format!("syntax-crib/{name}: its tests should pass:\n{printed}"))
+        }
+        None => None,
+    }
+}
+
+/// The crib at the top of `docs/syntax.md`: every file in `docs/syntax-crib/`
+/// is right (`crib_problem`), and the crib links to each, and only to files
+/// that exist.
+#[test]
+fn the_syntax_crib_examples_check_and_are_linked() {
+    let docs = guide().join("..");
+    let folder = docs.join("syntax-crib");
+    let crib = std::fs::read_to_string(docs.join("syntax.md")).expect("docs/syntax.md");
+    // The files that must be rejected live in `reject/`, which the formatter
+    // skips (`DELIBERATELY_UNFORMATTED`), as some don't parse.
+    let mut files: Vec<PathBuf> = [folder.clone(), folder.join("reject")]
+        .iter()
+        .flat_map(|dir| std::fs::read_dir(dir).expect("docs/syntax-crib"))
+        .map(|entry| entry.expect("an entry").path())
+        .filter(|path| path.extension().is_some_and(|e| e == "sw"))
+        .collect();
+    files.sort();
+    assert!(files.len() >= 10, "{files:?}");
+    let mut problems: Vec<String> = files
+        .iter()
+        .map(|f| {
+            f.strip_prefix(&folder)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| !crib.contains(&format!("syntax-crib/{name}")))
+        .map(|name| format!("docs/syntax.md never links syntax-crib/{name}"))
+        .collect();
+    for part in crib.split("syntax-crib/").skip(1) {
+        let name: String = part
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.' | '/'))
+            .collect();
+        if name.ends_with(".sw") && !folder.join(&name).exists() {
+            problems.push(format!("docs/syntax.md links missing syntax-crib/{name}"));
+        }
+    }
+    // Two workers: each `check` loads the standard library afresh.
+    problems.extend(std::thread::scope(|scope| {
+        let handles: Vec<_> = files
+            .chunks(files.len().div_ceil(2))
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .filter_map(|f| crib_problem(f))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap())
+            .collect::<Vec<_>>()
+    }));
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

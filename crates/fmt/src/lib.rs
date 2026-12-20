@@ -55,9 +55,10 @@ impl std::error::Error for Error {}
 /// as written, and their exact text and error positions are tested (D1019).
 /// `stitchwort fmt DIR` skips them, and so does `stitchwort fmt --check FILE`
 /// (a plain `fmt FILE` formats what it's told to).
-pub const DELIBERATELY_UNFORMATTED: [&str; 12] = [
+pub const DELIBERATELY_UNFORMATTED: [&str; 13] = [
     // D1019: files that exist to be rejected.
     "examples/reject/",
+    "docs/syntax-crib/reject/",
     "examples/soundness/",
     "examples/projects/reject/",
     // Repros of spellings the parser rejects (SW-1599).
