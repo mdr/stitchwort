@@ -1,5 +1,5 @@
 {
-  "next": 7431,
+  "next": 7432,
   "tickets": [
     {
       "id": 47,
@@ -68500,6 +68500,21 @@
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7431,
+      "title": "[DeepSeek] #[track_caller] on the elaborator's quote wrappers (crates/elab/src/check/messages.rs ~1252, ~1376) so STITCHWORT_OPEN_COUNTS names the real caller of the match goal's 3.15 M-node folded read-back (SW-7428 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling"
+      ],
+      "epic": "elaborator-kernel",
       "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
