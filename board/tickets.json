@@ -67519,7 +67519,7 @@
     {
       "id": 7377,
       "title": "[Opus, paper first] Handler twins return through a per-call Direct.Step cell the caller takes apart (let v = match step {Done.. => Done(..)}; match v): case-of-case doesn't reach through the let; count how many such cells the parser benchmarks build before building a rule (SW-7374 finding 1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67527,10 +67527,13 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:01, Opus, measure first (no compiler change unless the count clearly pays), est. 35 min.\n\n20 Dec: measured with a prototype: −0.7% expressions, −2.4% scan (bar 5%): not built. Findings SW-7388 (stripPrefixBy 17-22%), SW-7389, SW-7390, SW-7391. Docs-only merge after the running verifier.",
+      "body": "Started 20 Dec 14:01, Opus, measure first (no compiler change unless the count clearly pays), est. 35 min.\n\n20 Dec: measured with a prototype: −0.7% expressions, −2.4% scan (bar 5%): not built. Findings SW-7388 (stripPrefixBy 17-22%), SW-7389, SW-7390, SW-7391. Docs-only merge after the running verifier.\n\nModel result: Opus, worked (measured, under bar, not built), 20 min (est. 35).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "8919bac3e7",
+        "2a112fadba"
+      ]
     },
     {
       "id": 7378,
