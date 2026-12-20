@@ -67,7 +67,7 @@ mod sweep_cmd;
 mod trial_cmd;
 
 #[derive(Parser)]
-#[command(name = "stitchwort", version, about = "The Stitchwort language")]
+#[command(name = "stitchwort", version = concat!(env!("CARGO_PKG_VERSION"), " (", env!("STITCHWORT_GIT_COMMIT"), ")"), about = "The Stitchwort language")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -2736,6 +2736,7 @@ fn version(json: bool, std_dir_given: bool) -> ExitCode {
                 "ok": true,
                 "version": 1,
                 "stitchwort": env!("CARGO_PKG_VERSION"),
+                "commit": env!("STITCHWORT_GIT_COMMIT"),
                 "std": {
                     "path": dir.display().to_string(),
                     "found_by": how,
@@ -2744,7 +2745,11 @@ fn version(json: bool, std_dir_given: bool) -> ExitCode {
             })
         );
     } else {
-        println!("stitchwort {}", env!("CARGO_PKG_VERSION"));
+        println!(
+            "stitchwort {} ({})",
+            env!("CARGO_PKG_VERSION"),
+            env!("STITCHWORT_GIT_COMMIT")
+        );
         println!("std: {} ({how})", dir.display());
         println!("std fingerprint: {fingerprint}");
     }

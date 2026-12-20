@@ -6,6 +6,7 @@ use std::path::Path;
 
 fn main() {
     emit_profile_subdir();
+    emit_git_commit();
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/codes");
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut names: Vec<String> = std::fs::read_dir(&dir)
@@ -60,4 +61,19 @@ fn emit_profile_subdir() {
         "cargo:rustc-env=STITCHWORT_PROFILE_SUBDIR={}",
         sub.display()
     );
+}
+
+/// The commit this build is of, as `STITCHWORT_GIT_COMMIT`, for `--version`
+/// and `stitchwort version`: the environment variable of that name when the
+/// build sets it (`dev/build-base` and the flake's `stitchwort-bin` do),
+/// else `unknown`. It reads no git: watching HEAD would rerun this script,
+/// and recompile the CLI crate, on every commit in every checkout.
+fn emit_git_commit() {
+    println!("cargo:rerun-if-env-changed=STITCHWORT_GIT_COMMIT");
+    let commit = std::env::var("STITCHWORT_GIT_COMMIT")
+        .ok()
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+        .unwrap_or_else(|| "unknown".to_string());
+    println!("cargo:rustc-env=STITCHWORT_GIT_COMMIT={commit}");
 }

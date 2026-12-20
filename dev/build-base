@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Build a baseline release `stitchwort` from a commit, for before/after
+# comparisons (SW-7356).
+#
+#   dev/build-base [--dev] [--out DIR] [COMMIT]
+#
+# COMMIT defaults to `git merge-base HEAD main`. DIR (or $BUILD_BASE_DIR) is
+# the scratch folder to build in; the commit is checked out as a detached git
+# worktree at DIR/base-<hash> and compiled there with its own target folder,
+# with no compiler cache, so the binary is a fresh local compile (a binary
+# kache restored timed differently, SW-7337). The build is the one users get
+# (`cargo build --release -p stitchwort-cli -p stitchwort-standalone`, no dev
+# features, bench/compare/README.md); with --dev the dev build (`task build`'s
+# features) is also built, in DIR/base-<hash>/target-dev. `stitchwort
+# --version` of either names the commit.
+#
+# Prints one line per binary, `release: PATH` (and `dev: PATH`), the last line
+# being the path alone when only the release build is made. A second call for
+# the same commit reuses the checkout and cargo's own incremental state.
+# Remove one with `git worktree remove --force DIR/base-<hash>`.
+# Run it under `nice -n 15`, in the background: a first build takes minutes.
+set -euo pipefail
+
+dev=0
+out="${BUILD_BASE_DIR:-}"
+commit=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --dev) dev=1 ;;
+    --out) shift; out="${1:?--out needs a folder}" ;;
+    --) ;;
+    -*) echo "build-base: unknown option $1" >&2; exit 2 ;;
+    *) commit="$1" ;;
+  esac
+  shift
+done
+if [ -z "$out" ]; then
+  echo "build-base: give a scratch folder: --out DIR or BUILD_BASE_DIR=DIR" >&2
+  exit 2
+fi
+here="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$here"
+commit="${commit:-$(git merge-base HEAD main)}"
+full="$(git rev-parse --verify --quiet "$commit^{commit}")" || {
+  echo "build-base: no commit $commit" >&2
+  exit 2
+}
+short="${full:0:10}"
+mkdir -p "$out"
+tree="$(cd "$out" && pwd)/base-$short"
+if [ -e "$tree/.git" ]; then
+  [ "$(git -C "$tree" rev-parse HEAD)" = "$full" ] || {
+    echo "build-base: $tree is a checkout of another commit" >&2
+    exit 2
+  }
+else
+  git worktree add --detach "$tree" "$full" >&2
+fi
+
+# The environment must not point cargo at another target folder or a wrapper.
+unset CARGO_TARGET_DIR CARGO_BUILD_TARGET RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER
+export CARGO_BUILD_RUSTC_WRAPPER=""
+export STITCHWORT_GIT_COMMIT="$short"
+cd "$tree"
+
+bin="$tree/target/release/stitchwort"
+CARGO_TARGET_DIR="$tree/target" cargo build --release -p stitchwort-cli -p stitchwort-standalone >&2
+[ -x "$bin" ] || { echo "build-base: no binary at $bin" >&2; exit 1; }
+if [ "$dev" = 1 ]; then
+  CARGO_TARGET_DIR="$tree/target-dev" cargo build --release -p stitchwort-cli -p stitchwort-standalone \
+    --features stitchwort-cli/dev >&2
+  echo "release: $bin"
+  echo "dev: $tree/target-dev/release/stitchwort"
+else
+  echo "$bin"
+fi
