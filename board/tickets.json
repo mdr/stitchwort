@@ -1,5 +1,5 @@
 {
-  "next": 7411,
+  "next": 7412,
   "tickets": [
     {
       "id": 47,
@@ -68148,6 +68148,21 @@
       ],
       "epic": "performance",
       "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7411,
+      "title": "[Sonnet] proving-guide: equality of effectful computations (Eq.cong (Effect.Comp.Call _) + Quot.funext, a named def for any continuation that is a hidden match, [x := …]/[y := …]); rewrite/byComputing fail silently on hidden match functions (SW-7405 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "proof-automation",
+      "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
