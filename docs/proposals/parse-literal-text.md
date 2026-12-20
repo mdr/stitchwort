@@ -1,7 +1,7 @@
 # Matching a parser's words without turning them into lists (SW-7393)
 
-**Status:** design note, 20 December 2026, for Matt's decisions D4136 and
-D4137 ([§6](#6-decisions-for-matt)). A paper lane: nothing was built or
+**Status:** design note, 20 December 2026, for Matt's decision D4136
+([§6](#6-decisions-for-matt)). A paper lane: nothing was built or
 changed. Probes ran with the main checkout's release binary (at
 `831d5e725d`), copied to a scratch folder, on the 2020 day 18 input
 repeated 20 times (7,440 lines). Labels: **[measured]** (a probe here),
@@ -215,7 +215,7 @@ actually run (handler twins), changes no std definition, statement,
 proof or hash, and touches neither the formatter nor AoC. It is an
 optimisation with results unchanged, which D3447 makes the
 orchestrator's call, except that it adds a trusted rewrite, which is why
-D4137 asks. Keep B as the follow-up if a measured program shows the
+D4136 asks. Keep B as the follow-up if a measured program shows the
 generic path matters (over 2% of a benchmark); don't do C or D for this.
 
 ## 4. What A has to get right
@@ -257,11 +257,11 @@ min (est. 45) and SW-7392 70 min with a review fix (est. 45).
 
 ## 6. Decisions for Matt
 
-- **D4136:** keep the parser library's API list-shaped (`Parse.Literal`
-  stays `{ items, same }`, no change to any Parse lemma) and get the
-  speed for run-time words in the compiler, rather than changing the
-  library's types (option B) or its input (option C)? **[rec: yes]**
-- **D4137:** may the compiler carry a trusted rewrite that recognises
+- Keeping the parser library's API list-shaped (`Parse.Literal`
+  stays `{ items, same }`, no change to any Parse lemma) and getting the
+  speed for run-time words in the compiler (option A) changes nothing
+  users see, so it was the orchestrator's call: yes.
+- **D4136:** may the compiler carry a trusted rewrite that recognises
   `List.stripPrefixBy … Text.sameChar` over a text's characters and
   replaces it with a native, bound by content hash and tested against
   the definitions, as the text natives are? **[rec: yes]**

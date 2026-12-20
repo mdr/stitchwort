@@ -1,5 +1,5 @@
 {
-  "next": 7404,
+  "next": 7406,
   "tickets": [
     {
       "id": 47,
@@ -67850,7 +67850,7 @@
     {
       "id": 7393,
       "title": "[Opus, paper] Proposal: Parse.Literal / Parse.text match a Text without building a list (expressions' run-time words ' + ', ' * ' become lists on every try; SW-7388 finding 3); std API change: design note first",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67858,7 +67858,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:06, Opus paper, est. 35 min.",
+      "body": "Started 20 Dec 18:06, Opus paper, est. 35 min.\n\nMerged 20 Dec. Option A chosen by orchestrator (API stays list-shaped); trusted native rewrite is D4136. Findings filed: SW-7404, SW-7405. Model result: Opus paper, worked, ~5 min (est. 35).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68021,6 +68021,36 @@
     {
       "id": 7403,
       "title": "[DeepSeek] trmc: when a group can't be looped, each member retries the whole group (repeated work, same result); try each group once (SW-7400 review finding 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7404,
+      "title": "[Opus] Measure first: digit reading is about a quarter of AoC 2020 day 18's machine time (Parse.nat twin spans digits into a list, reverses, counts, maps, folds); try a fused span-and-fold in std with a lemma, or a native; stop under 2% on a benchmark (SW-7393 note §7)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7405,
+      "title": "[Sonnet] std: Parse.pickBy values word, trying each value's word without building (word, value) pairs each call; restate readsPickBy/runsPickBy over it; tell the AoC session day 18 can use it (SW-7393 note §7: List.map 12.3% self on day 18)",
       "status": "backlog",
       "agent": "",
       "where": "",
