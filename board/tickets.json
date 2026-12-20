@@ -67942,7 +67942,7 @@
     {
       "id": 7400,
       "title": "[Opus] trmc doesn't loop mutual list builders (evens/odds restarting each other) or a builder that comes back through a helper (restart m k := build m \"ab\".toList (k + 1)): both run out of machine frames at 2M elements on main. Loop such groups; when it does, SW-7392's builds_around must check calls of any function in the group, not only itself (SW-7392 recheck)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -67950,7 +67950,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 16:58, Opus, est. 50 min.",
+      "body": "Started 20 Dec 16:58, Opus, est. 50 min.\n\n20 Dec: done (9b12856ac4). trmc: a call in tail position of a let/match/if inside a constructor field is a turn (what inlining a restart leaves); strongly connected groups of up to 4 functions twinned together. restarts/builds_around: also refuse unrolling at a call of a function that turns back to this one (turn positions only, <= 4 turn calls). Mutual pair, helper restart, un-inlined mutual pair (with 5-char literals) all 4M elements in constant stack, machine and native. IR of scan and expressions identical to base (machine and native); instruction counts scan 29.81 vs 29.68 base, expressions 44.40 vs 44.21, bridge/disk/octopus flat - not from generated code. Tests: rt it (sweeps excluded) 174 passed, rt lib 87, native it 132, cli running 55.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
