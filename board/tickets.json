@@ -67349,7 +67349,7 @@
     {
       "id": 7367,
       "title": "[DeepSeek] SW-7322 follow-ups: docs/proposals/nested-data-types.md:938-939 says helpers are defined in one group with T.induct (now T.%step%induct); pretty.rs def_display (≈:332) gets display forms for %hyp%induct, %step%induct, %cases%induct like %m1%induct's '(helper 1 of T.induct)'",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67357,9 +67357,9 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 16:06, DeepSeek, est. 20 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
