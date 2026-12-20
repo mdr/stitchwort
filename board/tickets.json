@@ -68438,14 +68438,14 @@
     {
       "id": 7427,
       "title": "[Fable paper] Folded lets stage 0: site-by-site audit of read-back depths and slot readers (docs/proposals/folded-lets.md §2.4-2.6 argued from a partial reading), with lazy-refold/semantic-body-readers/kernel-unchanged-closures read in full, opaque sets, gluing off and pattern lets; pass/fail against stage 0's stop line (SW-7366)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design"
       ],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Started 20 Dec 21:35, Fable paper, est. 45 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
