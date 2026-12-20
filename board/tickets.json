@@ -1,5 +1,5 @@
 {
-  "next": 7425,
+  "next": 7426,
   "tickets": [
     {
       "id": 47,
@@ -68332,7 +68332,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.",
+      "body": "Started 20 Dec 20:50, Opus, measure first, est. 50 min.\n\n20 Dec: built (bde3fff0b8): Captures inline up to 2 in Fun's spare room (64 bytes kept); native reads small-closure captures at a fixed offset; drop returns early when captures hold nothing to free. Probe -22%, expressions -0.94%, rest within 0.1%. Opus review started.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -68395,6 +68395,21 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Started 20 Dec 21:23, DeepSeek, est. 15 min.",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7425,
+      "title": "[Opus] Measure first: a Pap is still two allocations (args in a separate Box<[Value]>); a one-argument pap fits beside its head in Fun's spare room, as SW-7420 did for closures",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
