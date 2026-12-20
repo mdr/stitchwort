@@ -68036,14 +68036,14 @@
     {
       "id": 7404,
       "title": "[Opus] Measure first: digit reading is about a quarter of AoC 2020 day 18's machine time (Parse.nat twin spans digits into a list, reverses, counts, maps, folds); try a fused span-and-fold in std with a lemma, or a native; stop under 2% on a benchmark (SW-7393 note §7)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:13, Opus, est. 45 min.",
+      "body": "Started 20 Dec 18:13, Opus, est. 45 min.\n\nDone 20 Dec 18:50 (34 min, est. 45). Std-only fused nat: mark, Parse.digitRun loop, reset; statements of readsNat/runsNat/declinesNat/runFromNatThere unchanged, new proofs. Instructions (build:base main vs this, 1 run): expressions -6.22%, bridge -2.21%, disk -0.78%, scan/octopus ~0. Reject example reads-then-wrong-first now leads with a span lemma (readsMark fits nat's new first step). Hash snapshots re-recorded. Perf log entry added. Commit eb4aeeb579.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
