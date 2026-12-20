@@ -1,5 +1,5 @@
 {
-  "next": 7428,
+  "next": 7429,
   "tickets": [
     {
       "id": 47,
@@ -68440,14 +68440,31 @@
     {
       "id": 7427,
       "title": "[Fable paper] Folded lets stage 0: site-by-site audit of read-back depths and slot readers (docs/proposals/folded-lets.md §2.4-2.6 argued from a partial reading), with lazy-refold/semantic-body-readers/kernel-unchanged-closures read in full, opaque sets, gluing off and pattern lets; pass/fail against stage 0's stop line (SW-7366)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design"
       ],
       "epic": "elaborator-kernel",
-      "body": "Started 20 Dec 21:35, Fable paper, est. 45 min.",
+      "body": "Started 20 Dec 21:35, Fable paper, est. 45 min.\n\nMerged 20 Dec: verdict fails as drafted, passes with four amendments (identity not level; only Ctx::define makes refs; wraps today's slot value; spine never inverts a let). ~25 sites change. Stage 2 split 2a/2b/2c. New question D4140 (narrower promise). Finding: SW-7428. Model result: Fable paper, worked, ~11 min (est. 45).",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": [
+        "87706fc995"
+      ]
+    },
+    {
+      "id": 7428,
+      "title": "[Sonnet] Env switch counting let/glued-value opens by read-back entry point (STITCHWORT_OPEN_COUNTS or similar), to say which readers SW-7351's let-chain probes spend their time in; wanted before folded-lets stage 2 regardless (SW-7427 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:tooling"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []

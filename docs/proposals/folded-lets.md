@@ -436,7 +436,7 @@ stage 0 started 20 Dec); Q2 is D4137, Q3 is D4138, Q4 is D4139.
   the main line; one "where `x := …`" note for each `let` named, value
   cut to a line.**
 
-- **New, from stage 0 (not yet numbered): go ahead on the narrower
+- **D4140, from stage 0: go ahead on the narrower
   promise?** The problem: the draft said keeping names in values ends
   the whole class of blow-ups. The audit found that three kinds of
   reader must still open a `let` to stay correct: the types of generated
