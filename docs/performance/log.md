@@ -8544,3 +8544,33 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   `spanOnto`, and one `lengthOnto`, the start state's, in a program that
   runs `nat`; fails on `main`'s std), std's `Parse: nat` tests and a new
   `Parse: nat, leading zeros`.
+
+### SW-7409: `Parse.natDigits` reads its digits in one pass, as `nat` does (20 Dec 2026)
+
+- **The problem.** After SW-7404, `Parse.natDigits atLeast atMost` still
+  took its digits with `span isDigit` (`spanOnto`, `reverseOnto`), counted
+  them with `length`, and mapped and folded them, before checking the
+  count. `scan` (2024 day 3) reads every `mul(X,Y)`'s numbers with it.
+  The baseline's samply profile of scan (busy thread, 1,639 samples,
+  **measured**): `spanOnto` 0.5%, `reverseOnto` 0.6%, the digit fold
+  0.4%, with `lengthOnto` (4.0%) and `List.map` shared with other callers.
+- **Prediction and stop line** (stated before building): scan −0.5 to
+  −1.5%, the others flat; stop if every benchmark moves under 2%.
+- **The change** (std only, `Parse/Chars.sw`). `natDigits` takes a mark,
+  walks the input with `Parse.digitRun`, and if the count fits resets
+  past the digits and gives the value; otherwise it fails with
+  `natDigitsFailure` where it started (no reset needed, as nothing was
+  read). No input is read differently. `readsNatDigits` and
+  `runsNatDigits` keep their statements, with new proofs; new lemmas
+  `Parse.runFromNatDigitsFits`, `Parse.runFromNatDigitsMisfit` and
+  `Parse.readsNatDigitsSplit`.
+- **Instructions** (`instructions.py`, 1 run, `task build:base` of `main`;
+  the change is std only, so the same binary was run with
+  `STITCHWORT_STD_DIR` at the changed std, **measured**): scan 23.05 G /
+  22.26 G (**−3.43%**), more than predicted; expressions 38.26 G / 38.24 G
+  (−0.05%), bridge 22.88 G / 22.90 G (+0.09%), disk 32.05 G / 32.04 G
+  (−0.03%), octopus 9.16 G / 9.15 G (−0.11%).
+- **Tests.** `lower::nat_digits_reads_its_digits_without_a_list` (no
+  `spanOnto`, one `lengthOnto`, in a program that runs `natDigits 1 3`;
+  fails on `main`'s std), std's `Parse: natDigits` tests, the accept and
+  reject examples, and checks of 2024 days 3 and 17.

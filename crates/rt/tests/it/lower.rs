@@ -613,6 +613,28 @@ fn nat_reads_its_digits_without_a_list() {
     );
 }
 
+/// `Parse.natDigits` reads its digits as `Parse.nat` does, in one pass of
+/// `Parse.digitRun`, and checks their count from it: no list of digits is
+/// spanned off the input or counted (SW-7409).
+#[test]
+fn nat_digits_reads_its_digits_without_a_list() {
+    let ir = ir_pruned(&with_k(
+        "import Std (Parse)\n\
+         def number (input: List Char): Nat := match Parse.run input (() => Parse.natDigits 1 3) with\n\
+         \x20 | Ok n => n\n\
+         \x20 | Err _ => 0",
+        "number (Nat.toText k).toList",
+    ));
+    assert!(!ir.contains("Std.List.spanOnto"), "{ir}");
+    let number = function(&ir, "Main.number");
+    assert!(number.contains("Std.Parse.digitRun("), "{number}");
+    assert_eq!(
+        number.matches("Std.List.lengthOnto(").count(),
+        1,
+        "{number}"
+    );
+}
+
 /// A text literal's characters are a constant, not built on every call,
 /// and a record holding characters and a known comparison, as
 /// `Parse.Literal` does, gives up the comparison: both `stripPrefixBy`

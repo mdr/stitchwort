@@ -1065,39 +1065,51 @@ theorem Parse.sectionsLines ∀ (input: Text) (p: () → {Parse Char} a)
 def Parse.DigitsRead (atLeast atMost: Nat) (read: List Char) (n: Nat): Prop :=
   read.all Parse.isDigit = True ∧ 0 < read.length ∧ atLeast ≤ read.length ≤ atMost ∧ n = Parse.digitsValue read
 
+--| [`Parse.readsNatDigits`] from a state whose input is `digits`, all
+--| digits, then `rest`, which doesn't start with one. If `natDigits` takes
+--| that many digits it reads them all ([`Parse.runFromNatDigitsFits`]),
+--| which fixes `value` and `after`; otherwise it fails
+--| ([`Parse.runFromNatDigitsMisfit`]), so it can't have given `value`.
+theorem Parse.readsNatDigitsSplit ∀ (atLeast atMost total: Nat) (state: Parse.State Char) (value: Nat)
+    (after: Parse.Mark Char) (digits rest: List Char)
+    (starts: state.at.rest = digits ++ rest)
+    (all: digits.all Parse.isDigit = True)
+    (stops: rest.takeWhile Parse.isDigit = [])
+    (honest: Parse.Honest total state.at)
+    (h: Parse.runFrom state (() => (Parse.natDigits atLeast atMost, Parse.mark())) = Ok (value, after)):
+    ∃ (read: List Char) => state.at.rest = read ++ after.rest
+      ∧ Parse.Honest total after
+      ∧ Parse.DigitsRead atLeast atMost read value :=
+  match fits: ((0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost): Bool) with
+    | True =>
+      let ran := rewrite Parse.runFromNatDigitsFits state atLeast atMost digits rest _ starts all stops fits at h
+      let same := Result.okInjective ran
+      let valueSame: Parse.digitsValue digits = value := Pair.mkInjectiveFst same
+      let atSame: (state.advance rest digits.length).at = after := Pair.mkInjectiveSnd same
+      let lengths: state.at.rest.length = digits.length + rest.length :=
+        rewrite starts then List.lengthAppend digits rest
+      Witness digits
+        (rewrite <- atSame then
+          Both starts
+            (Both
+              (Both (arithmetic [honest.left]) (arithmetic [honest.left, honest.right]))
+              (Both all (Both (arithmetic) (Both (Both (arithmetic) (arithmetic)) valueSame.flipped)))))
+    | False =>
+      let failed := rewrite Parse.runFromNatDigitsMisfit state atLeast atMost digits rest _ starts all stops fits at h
+      match long: ((atMost < digits.length): Bool) with
+        | False => (Result.errNotOk failed).impossible
+
 theorem Parse.readsNatDigits ∀ [inv: Parse.Invariant Char] (atLeast atMost: Nat):
     Parse.ReadsIn inv (() => Parse.natDigits atLeast atMost) (Parse.DigitsRead atLeast atMost) :=
-  Parse.readsWeaken
-    (Parse.readsBind _ _ (read at => read = []) (start => Parse.DigitsRead atLeast atMost) Parse.readsMark (start =>
-      Parse.readsWeaken
-        (Parse.readsBind
-          [inv := inv]
-          (() => Parse.span Parse.isDigit)
-          (digits =>
-            let count := digits.length
-            if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
-            else
-              Parse.reset start
-              Parse.natDigitsFailure atLeast atMost count)
-          (read taken => read = taken ∧ taken.all Parse.isDigit = True)
-          (digits read n =>
-            read = [] ∧ 0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost ∧ n = Parse.digitsValue digits)
-          (Parse.readsSpan Parse.isDigit)
-          (digits =>
-            match c: ((0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost): Bool) with
-              | True =>
-                Parse.readsWeaken
-                  [p := (() => Parse.digitsValue digits)]
-                  (Parse.readsPure (Parse.digitsValue digits))
-                  (read n both => Both both.left (Both (arithmetic) (Both (Both (arithmetic) (arithmetic)) both.right)))
-              | False =>
-                match long: ((atMost < digits.length): Bool) with
-                  | True => from fine total state value after here honest h => (Result.errNotOk h).impossible
-                  | False => from fine total state value after here honest h => (Result.errNotOk h).impossible))
-        (read n h =>
-          match h with
-            | Witness firstRead
-                (Witness nextRead (Witness digits (Both split (Both (Both same all) (Both none counted))))) =>
-              rewrite split, none, List.appendNil firstRead, same then Both all counted)))
-    (read n h =>
-      match Parse.thenNothing (at => Parse.DigitsRead atLeast atMost) read n h with | Witness at holds => holds)
+  Parse.readsInOfRuns (total state value after fine honest h =>
+    Parse.readsNatDigitsSplit atLeast atMost total state value after
+      (state.at.rest.takeWhile Parse.isDigit)
+      (state.at.rest.dropWhile Parse.isDigit)
+      (List.takeWhileDropWhile Parse.isDigit state.at.rest).flipped
+      (List.allTakeWhile Parse.isDigit state.at.rest)
+      (List.takeWhileAppendStops Parse.isDigit
+        (state.at.rest.takeWhile Parse.isDigit)
+        (state.at.rest.dropWhile Parse.isDigit)
+        (rewrite List.takeWhileDropWhile Parse.isDigit state.at.rest))
+      honest
+      h)

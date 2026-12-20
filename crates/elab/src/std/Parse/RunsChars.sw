@@ -718,36 +718,12 @@ theorem Parse.runsNatDigits ∀ (atLeast atMost: Nat) (digits rest: List Char)
       | [] => (some byComputing).impossible
       | [char, ..others] => arithmetic
     let holds: (0 < digits.length ∧ atLeast ≤ digits.length ≤ atMost) = True := arithmetic
-    Parse.runsFromMark state
-      (start =>
-        let digits2 := Parse.span Parse.isDigit
-        let count := digits2.length
-        if 0 < count ∧ atLeast ≤ count ≤ atMost then digits2.map (.digitValue.getOrElse 0) |> Nat.fromDigits
-        else
-          Parse.reset start
-          Parse.natDigitsFailure atLeast atMost count)
-      digits
-      rest
-      (Parse.digitsValue digits)
-      (Parse.runsFromBind state
-        (() => Parse.span Parse.isDigit)
-        (digits2 =>
-          let count := digits2.length
-          if 0 < count ∧ atLeast ≤ count ≤ atMost then digits2.map (.digitValue.getOrElse 0) |> Nat.fromDigits
-          else
-            Parse.reset state.at
-            Parse.natDigitsFailure atLeast atMost count)
-        digits
-        []
-        digits
-        rest
-        digits
-        (Parse.digitsValue digits)
-        (List.appendNil digits).flipped
-        (Parse.runsSpan Parse.isDigit digits rest all stops)
-        (middle atRest honest2 offset => rewrite holds then Parse.runsPure (Parse.digitsValue digits) rest middle))
-      starts
-      honest
+    let lengths: state.at.rest.length = digits.length + rest.length := rewrite starts then List.lengthAppend digits rest
+    Witness
+      (state.advance rest digits.length).at
+      (Both
+        (rewrite Parse.runFromNatDigitsFits state atLeast atMost digits rest _ starts all stops holds)
+        (Both byComputing (Both (arithmetic) (arithmetic [List.lengthAppend digits rest]))))
 
 --| A sign character that is not a digit isn't the start of a digit.
 theorem Parse.digitNotSign ∀ (sign d: Char) (more: List Char)
