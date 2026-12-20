@@ -1,5 +1,5 @@
 {
-  "next": 7418,
+  "next": 7420,
   "tickets": [
     {
       "id": 47,
@@ -68272,6 +68272,36 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7418,
+      "title": "[Opus] Measure: sw_prim/sw_test take args as slice::from_raw_parts(args.cast::<&Value>(), n) instead of gathering into a SmallVec (args already points at n live non-null pointers); likely wins back octopus's +0.7% from SW-7407 (review finding 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7419,
+      "title": "[DeepSeek] Call-counts: WALK_GREW doc and report line still describe a 4-slot work list; it holds 8 before spilling since SW-7407 (reword or raise the threshold); and chars_of returns nil for an empty text before building the ASCII table (SW-7407 review findings 2-3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
       ],
       "epic": "performance",
       "body": "",
