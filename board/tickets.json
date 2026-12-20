@@ -1,5 +1,5 @@
 {
-  "next": 7388,
+  "next": 7392,
   "tickets": [
     {
       "id": 47,
@@ -67526,7 +67526,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 14:01, Opus, measure first (no compiler change unless the count clearly pays), est. 35 min.",
+      "body": "Started 20 Dec 14:01, Opus, measure first (no compiler change unless the count clearly pays), est. 35 min.\n\n20 Dec: measured with a prototype: −0.7% expressions, −2.4% scan (bar 5%): not built. Findings SW-7388 (stripPrefixBy 17-22%), SW-7389, SW-7390, SW-7391. Docs-only merge after the running verifier.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
@@ -67683,6 +67683,70 @@
       "where": "",
       "labels": [
         "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7388,
+      "title": "[Opus] Std.List.stripPrefixBy is 17% (expressions) and 22% (scan) self time of the compiled parser benchmarks after stage 5 (SW-7377 profile): find why (literalOp rebuilding character lists from text on every try, per SW-7371; the comparison function's call per character) and fix in std or the compiler; measure first, prediction and stop",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7389,
+      "title": "[Sonnet] A release CLI built without --features stitchwort-cli/dev measures 4-6% fewer native instructions than the dev build of the same source (expressions 46.41 vs 48.51 G, scan 40.48 vs 43.22 G, octopus 9.13 vs 9.22 G): find whether dev features slow native code or build --native links a different standalone library; fix measurement docs (bench/compare/README.md) and say which build users get (SW-7377 finding 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7390,
+      "title": "[Sonnet] Latent bug in opt.rs Simp::let_with's constructor split: the constructor is built from fresh Locals before their lets are simplified, so a field let that becomes an alias (projection of a known record) leaves the constructor naming a dead slot ('v34 is read where it isn't bound'); simplify the constructor inside the fields' scope; regression test (SW-7377 finding 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7391,
+      "title": "[Sonnet] Measure: bind a constructor's non-trivial fields so a match on it takes its arm (let v9 = Some(call); match v9 in Std.List.filterMap[empty][34], Day 9): learn needs trivial fields today; prototype from SW-7377's patch (scratch SW-7377/case-through-prototype.patch); build only if it moves a benchmark ≥2%",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
         "impact:low"
       ],
       "epic": "performance",
