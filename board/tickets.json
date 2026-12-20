@@ -68110,14 +68110,14 @@
     {
       "id": 7408,
       "title": "[Sonnet] Reads-chain blame headline: a first lemma about span vs the goal's nat gives the generic 'type mismatch' headline, where mark vs nat gave '`X` here, but `Y` expected' (examples/reject/reads-then-wrong-first.sw, changed in SW-7404); make the specific headline fire for any parser-head mismatch",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "Started 20 Dec 19:12, Sonnet, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
