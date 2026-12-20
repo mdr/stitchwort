@@ -536,6 +536,33 @@ theorem Parse.declinesPickedBy ∀ (values: NonEmptyList a) (word: a → Text) (
     Parse.Declines (() => Parse.pickBy values word) input :=
   rewrite Parse.pickByIsPick values word then Parse.declinesPickBy values word canStart input starts stops
 
+--| [`Parse.runsPickOf`] for [`Parse.pickBy`] itself, with `values` split
+--| around `value` as `before` and `later` and none of `before`'s words a
+--| start of `value`'s word followed by `rest`.
+theorem Parse.runsPickedByOf ∀ (values: NonEmptyList a) (word: a → Text) (before: List a) (value: a)
+    (later: List a) (rest: List Char)
+    (absent: Parse.WordsAbsent ((word value).toList ++ rest) (before.map (v => (word v, v))))
+    (split: values.toList = before ++ [value, ..later]):
+    Parse.Runs (() => Parse.pickBy values word) (word value).toList rest value :=
+  rewrite Parse.pickByIsPick values word then
+    Parse.runsPickOf
+      (values.map (v => (word v, v)))
+      (before.map (v => (word v, v)))
+      (word value)
+      value
+      (later.map (v => (word v, v)))
+      rest
+      absent
+      (rewrite NonEmptyList.mapToList values (v => (word v, v)),
+          split,
+          List.mapAppend before [value, ..later] (v => (word v, v)))
+
+--| [`Parse.declinesPick`] for [`Parse.pickBy`] itself.
+theorem Parse.declinesPickedByOf ∀ (values: NonEmptyList a) (word: a → Text) (input: List Char)
+    (absent: Parse.WordsAbsent input (values.toList.map (v => (word v, v)))):
+    Parse.Declines (() => Parse.pickBy values word) input :=
+  rewrite Parse.pickByIsPick values word then Parse.declinesPick (values.map (v => (word v, v))) input absent
+
 --| Each line of `input` runs `p` to its value (`Runs` the line's characters
 --| with nothing left over): `Parse.eachLine input p` gives those values. The
 --| converse of [`Parse.eachLineReads`].
