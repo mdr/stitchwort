@@ -129,6 +129,13 @@ use crate::value_census::new_fun;
 /// Profiles name it by its function ([`crate::shared::source_name`]).
 pub const MARK: &str = "[handled]";
 
+/// Whether global `name` is a handler twin or a copy of one: the optimiser
+/// names a copy `Std.Parse.many[handled][3]`, so the mark can be followed
+/// by copy suffixes.
+pub fn is_twin_name(name: &str) -> bool {
+    name.contains(MARK)
+}
+
 /// At most this many twins in one program; past it, a call is a residual
 /// fold.
 const MAX_TWINS: usize = 4096;
@@ -174,8 +181,12 @@ pub struct Stats {
 /// What handler removal made in `program`, read from its twins and the
 /// marker the pass leaves.
 pub fn stats(program: &Program) -> Stats {
+    stats_of(&program.globals)
+}
+
+fn stats_of(globals: &[Global]) -> Stats {
     let mut out = Stats::default();
-    for g in &program.globals {
+    for g in globals {
         if let Some(rest) = g.name.strip_prefix(BUDGET_NAME)
             && let Some((allowance, refused)) = rest.trim_matches(['[', ']']).split_once('/')
         {
@@ -183,7 +194,7 @@ pub fn stats(program: &Program) -> Stats {
             out.refused = refused.parse().unwrap_or(0);
             continue;
         }
-        if !g.name.ends_with(MARK) || g.name.contains("%directEntries") {
+        if !is_twin_name(&g.name) || g.name.contains("%directEntries") {
             continue;
         }
         if let GlobalKind::Function { body, .. } = &g.kind
@@ -2610,6 +2621,29 @@ mod tests {
             Value::Data(ENTRY, fields) => Some(&fields[0]),
             _ => None,
         }
+    }
+
+    #[test]
+    fn stats_count_copies_of_twins() {
+        let function = |name: &str, expr| Global {
+            name: name.into(),
+            def: DefId(0),
+            kind: GlobalKind::Function {
+                params: 1,
+                body: Body { frame: 1, expr },
+            },
+            reuse: Reuse::default(),
+        };
+        let one = || Expr::Local(0);
+        let globals = [
+            function("f", one()),
+            function("f[handled]", one()),
+            function("f[handled][3]", one()),
+            function("f[_][Nil][handled][7]", one()),
+            function("g[2]", one()),
+        ];
+        let got = stats_of(&globals);
+        assert_eq!((got.twins, got.size), (3, 3));
     }
 
     #[test]

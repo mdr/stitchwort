@@ -790,7 +790,9 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
         let made_in = match (&program.lambdas[lambda].origin, made_in) {
             (Some((_, origin)), made_in) => {
                 let mark = crate::direct::handlers::MARK;
-                let twin = made_in.as_ref().is_some_and(|m| m.ends_with(mark));
+                let twin = made_in
+                    .as_ref()
+                    .is_some_and(|m| crate::direct::handlers::is_twin_name(m));
                 let base = source_name(origin);
                 let base = base.strip_suffix(mark).unwrap_or(&base);
                 Some(Rc::<str>::from(if twin {
@@ -829,14 +831,15 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
 /// --profile`.
 pub fn source_name(name: &str) -> std::borrow::Cow<'_, str> {
     use std::borrow::Cow;
-    // A handler twin keeps its mark, so its rows are apart from the
-    // original's (`Std.Parse.many[handled]`); the name before the mark is
-    // stripped as any other's.
+    // A handler twin, or a copy of one (`Std.Parse.many[handled][3]`), keeps
+    // its mark, so its rows are apart from the original's
+    // (`Std.Parse.many[handled]`); the name before the mark is stripped as
+    // any other's.
     let mark = crate::direct::handlers::MARK;
-    if let Some(base) = name.strip_suffix(mark)
-        && !base.is_empty()
+    if let Some(at) = name.find(mark)
+        && at > 0
     {
-        return Cow::Owned(format!("{}{mark}", source_name(base)));
+        return Cow::Owned(format!("{}{mark}", source_name(&name[..at])));
     }
     let name = match name.find('[') {
         Some(at) if at > 0 => &name[..at],
@@ -876,6 +879,12 @@ mod tests {
             source_name("Std.List.find[12].λ135[handled]"),
             "Std.List.find[handled]"
         );
+        // A copy of a twin is still twin code.
+        assert_eq!(
+            source_name("Std.Parse.oneOfFrom[_][Nil][handled][7]"),
+            "Std.Parse.oneOfFrom[handled]"
+        );
+        assert_eq!(source_name("pick.λ68[handled][3]"), "pick.λ68[handled]");
     }
 
     #[test]
