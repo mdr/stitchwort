@@ -67572,7 +67572,7 @@
     {
       "id": 7378,
       "title": "[DeepSeek] handlers::stats (the --profile handler-removal line) counts only names ending in [handled], missing copies like …[handled][3] from the twin count and size (SW-7374 finding 2)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67580,7 +67580,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "SW-7374 review finding 2 confirms: report_sizes misses …[handled][N] too.\n\n20 Dec (SW-7394): the machine profile also drops [handled] on some twin copy rows (Std.Parse.oneOfFrom for the [_][Nil][handled][7] copy) while keeping it on others (pick.λ68[handled]): make twin-copy naming consistent.",
+      "body": "SW-7374 review finding 2 confirms: report_sizes misses …[handled][N] too.\n\n20 Dec (SW-7394): the machine profile also drops [handled] on some twin copy rows (Std.Parse.oneOfFrom for the [_][Nil][handled][7] copy) while keeping it on others (pick.λ68[handled]): make twin-copy naming consistent.\n\nStarted 20 Dec 17:55, Sonnet, est. 30 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
