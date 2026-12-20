@@ -8140,3 +8140,61 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   and off, and copies are made with it on). `handler_direct::a_slot_bound_at_one_handle_site_is_not_read_at_the_next`
   edits `runBoth`'s IR by hand and now lowers with the rule off, since
   unrolled `runEach` calls copies of `runBoth` instead.
+
+### SW-7377: case of case through a combinator's rewrapped `Direct.Step` (20 Dec 2026)
+
+- **Status:** measured, not built (under the 5% bar on both benchmarks).
+- **Problem.** A small combinator's twin rewraps its parser's result and
+  its caller takes the new cell apart at once: `let v = {match step {
+  Done(x, s) => Done(Some(x), s), Raised(op, s) => … Done(None, s') …
+  Raised(op, s)}}; match v {Done(..) => …, Raised => v}` (`many`'s
+  `optional`, in every `chainLeft` round on expressions). Case of case
+  already pushes a match into a single-use `let` of constructor leaves,
+  but not here, for three reasons: the leaves' fields aren't variables
+  (`Some(x)`, `L(%fatal(e))`); the match reads `v` again (`Raised => v`),
+  so `v` is read twice; and the arm each leaf takes is counted whole
+  against `KNOWN_PUSH_SIZE` (96), though the copy for `Done(Some(x), s)`
+  keeps only the `Some` arm of the `Option` match inside it.
+- **Prototype** (not merged; patch kept in the lane's scratch folder):
+  under a switch (`STITCHWORT_CASE_THROUGH=0`), leaves of any fields
+  (bound to `let`s first, the constructor then simplified in their
+  scope so `learn` sees through a field that became an alias), more
+  reads of `v` allowed when every leaf is a constructor, and the size
+  counted as the arm taken and, inside it, only the arms taken on fields
+  known to be constructors. It's correct on the five programs (same
+  answers); building it found one latent trap worth knowing: a `let` of
+  a constructor whose field `let`s become aliases leaves the constructor
+  naming the dead alias (`let_all`'s constructor split has the same
+  shape, safe today only because its fields are never projections).
+- **Measured** (`instructions.py --runs 1`, native, one dev-feature
+  release binary, the switch off against on, a code cache folder each):
+
+  | program | off | on | change | on, push limit 160 |
+  |---|---:|---:|---:|---:|
+  | expressions (x180) | 48.51 G | 48.17 G | -0.7% | 47.97 G (-1.1%) |
+  | scan (x200) | 43.22 G | 42.19 G | -2.4% | 42.20 G (-2.4%) |
+  | bridge (x150) | 24.03 G | 23.79 G | -1.0% | 23.80 G |
+  | disk (x45) | 32.66 G | | | 32.02 G (-2.0%) |
+  | octopus | 9.22 G | | | 9.22 G (0) |
+
+  Size (`build --native`, off / on): Day 18 of 2020 3,089,960 /
+  3,238,536 bytes (+4.8%), Day 3 of 2024 2,989,160 / 3,071,992 (+2.8%).
+- **Why so little.** The cells are few against the work around them.
+  The machine's profile of one copy of each input counts 60,201 twin
+  calls on expressions (of 603,587 calls) and 30,111 on scan (of
+  317,040): about 10.8 M and 6.0 M `Direct.Step` results a benchmark
+  run, at roughly 4,500 and 7,000 instructions of other work each. The
+  rewraps the rule reaches are a subset of those, and the results the
+  twins return (`let v4 = twin(…); match v4`) are built by the callee,
+  which no case of case can reach: that is stage 6's ground (results
+  without a cell), and these counts put its allocation saving alone near
+  1 to 2% **[estimated]**. The top of both profiles is `stripPrefixBy`
+  (17% and 22% self), the library's own text matching.
+- **Seen on the way.** A release binary built without
+  `--features stitchwort-cli/dev` (`cargo build --release -p
+  stitchwort-cli` alone, the standalone crate left as the dev build had
+  made it) measured 46.41 G (expressions) and 40.48 G (scan) with the
+  rule off, 4% and 6% under the dev build of the same source. The
+  benchmark's figures all come from dev builds, so they agree with each
+  other, but the gap is unexplained (SW ticket filed from this lane's
+  report).

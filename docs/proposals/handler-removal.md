@@ -808,6 +808,14 @@ lists, notes), which this stage doesn't touch.
   profiled]**: `pick` over a list built per try, and the small
   combinators' `Step` and `Option` results built and matched at once
   (SW-7371's third kind), which neither step removes.
+- *The rewrapped results, measured* (SW-7377; performance log): case of
+  case reaching a combinator's rewrapped `Direct.Step` (`Done(Some(x),
+  s)` matched at once by its caller), prototyped behind a switch, takes
+  expressions 48.51 G to 48.17 G (-0.7%) and scan 43.22 G to 42.19 G
+  (-2.4%), at +3 to 5% executable size: under the 5% bar, not built.
+  The twins' results are about 11 M and 6 M cells a run against 4,500
+  to 7,000 instructions of other work each, so stage 6's cell alone is
+  worth about 1 to 2% **[estimated]** on these two.
 
 **Stage 6 (candidate): results without a cell.** A twin returning its
 value, state and tag in registers. It can't be written in Stitchwort,
