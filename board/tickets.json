@@ -66761,7 +66761,7 @@
     {
       "id": 7333,
       "title": "[Opus] refold (zonk_solved → refold → fold_back) walks each solved unknown's solution once per let in scope: count first, then one walk testing all lets; terms must come out identical. Predicted −0.3 s on 400×3, uncertain (SW-7323 stage 3c)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -66769,7 +66769,7 @@
         "impact:internal"
       ],
       "epic": "performance",
-      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.\n\nStarted 20 Dec 12:35, Opus, est. 40 min (lazy-refold.md step 0+1). Also measure the long let-match chain: SW-7365 found fold_back is now ~90% of its time.",
+      "body": "19 Dec, lazy-refold.md step 0+1 (Opus, 40 min): 85% of refold's 0.33 s is same_in's comparison (allocates a work list, builds spines, scans proofs before heads); heads first, then find-then-fold (exact: drops only no-op passes). Predicted −0.25-0.3 s.\n\nStarted 20 Dec 12:35, Opus, est. 40 min (lazy-refold.md step 0+1). Also measure the long let-match chain: SW-7365 found fold_back is now ~90% of its time.\n\n20 Dec 13:15 (lane): step 0+1 done, commit ae716caad3. same_in compares outer shapes first and scans proof pairs lazily; refold looks (one walk, forms indexed by shape) before passes, but not after a pass that folded (the look-every-time version made SW-7365's 100-line match chain 31 s to 41 s: in Elaborator::around each form occurs once the previous one is folded). Measured, median of 3 alternated: N400.Node elab 4,041 to 3,863 ms (pred −0.25 to −0.3 s), steps/nodes same; Match100.f unchanged (~30.1 s; its time on main is quote_as_until). Hash snapshots, nesting::, soundness, unify/scan/undo unit tests pass. Perf log entry added.",
       "created": "2026-12-19",
       "updated": "2026-12-20",
       "commits": []
