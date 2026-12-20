@@ -68346,14 +68346,14 @@
     {
       "id": 7421,
       "title": "[Opus] Optimiser: specialise a non-inlined function on a constant data argument (today only functions and dictionaries), e.g. pick's constant choices so choices.toList.map .fst becomes a lifted constant (SW-7415 finding 2; measure on scan first)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 21:42, Opus, measure first, est. 50 min.",
+      "body": "Started 20 Dec 21:42, Opus, measure first, est. 50 min.\n\n20 Dec 22:37: built (b741828560). A call whose every argument is known data (pick's map .fst of its literal choices) is made a constant at compile time where it comes to closed data of at most 64 nodes; otherwise the call keeps a copy for its functions. scan -11.1%, expressions -2.8%, others -0.3 to -0.6% (instructions, 3 runs); code size flat. Tests: 2 new lower:: tests (fail with the fold off), 3 IR snapshots and nat_shaped's step limit (258 -> 252) updated; rt lib, rt it (no sweeps), native it (no examples/aoc), cli running run::|copy_model pass. Perf log entry added.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
