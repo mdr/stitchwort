@@ -67243,7 +67243,7 @@
     {
       "id": 7360,
       "title": "[Sonnet] task guide:one CHAPTER= (SW-7347 T10; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67251,9 +67251,9 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 17:43, DeepSeek, est. 20 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
