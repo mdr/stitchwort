@@ -68083,17 +68083,19 @@
     {
       "id": 7406,
       "title": "[DeepSeek] Fold %TextLength of a literal to a constant in the optimiser (seen in SW-7399's IR; small)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.",
+      "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.\n\nMerged 20 Dec with SW-7406/7410 together; check 361/361. DecEqInt and TextLength semantics checked in review. Model result: DeepSeek, worked, ~20 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "c3b8b74e6f"
+      ]
     },
     {
       "id": 7407,
@@ -68143,17 +68145,19 @@
     {
       "id": 7410,
       "title": "[DeepSeek] Fold Int operations on literals in the optimiser as Nat ones are (%IntSub(int(4), int(5)) stays; SW-7399 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.",
+      "body": "Started 20 Dec 18:58, DeepSeek (with SW-7406/7410 together), est. 25 min.\n\nMerged 20 Dec with SW-7406/7410 together; check 361/361. DecEqInt and TextLength semantics checked in review. Model result: DeepSeek, worked, ~20 min (est. 25).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "c3b8b74e6f"
+      ]
     },
     {
       "id": 7411,
