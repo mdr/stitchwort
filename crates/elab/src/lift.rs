@@ -224,6 +224,76 @@ pub(crate) struct Resolved {
     pub key: String,
 }
 
+/// A helper's capture a catch-all arm marked ([`MarkRetries`]): its place
+/// among the captures, and the numbers it is known not to be.
+struct Marked {
+    position: usize,
+    numbers: Rc<[num_bigint::BigUint]>,
+}
+
+/// The first `n` binders of a type built as nested `Pi`s, and what is under
+/// them.
+fn peel_pis(ty: &Term, n: usize) -> (Vec<(Name, Icit, Rc<Term>)>, Term) {
+    let mut binders = Vec::new();
+    let mut t = ty;
+    while binders.len() < n
+        && let Term::Pi(x, icit, dom, cod, _) = t
+    {
+        binders.push((x.clone(), *icit, dom.clone()));
+        t = cod;
+    }
+    (binders, t.clone())
+}
+
+/// The first `n` binders of a term built as nested lambdas, and what is
+/// under them.
+fn peel_lams(lam: &Term, n: usize) -> (Vec<(Name, Icit)>, Term) {
+    let mut binders = Vec::new();
+    let mut t = lam;
+    while binders.len() < n
+        && let Term::Lam(x, icit, body, _) = t
+    {
+        binders.push((x.clone(), *icit));
+        t = body;
+    }
+    (binders, t.clone())
+}
+
+/// `term`, `depth` variables deep, with `wrap` applied under its leading
+/// lambdas and source locations: to the root of its case tree.
+fn under_lams(term: Term, depth: usize, wrap: &dyn Fn(Term, usize) -> Term) -> Term {
+    enum Layer {
+        Lam(Name, Icit, ProofMark),
+        Loc(Span),
+    }
+    let mut layers = Vec::new();
+    let mut t = term;
+    let mut depth = depth;
+    loop {
+        let next = match &t {
+            Term::Lam(x, icit, body, mark) => {
+                layers.push(Layer::Lam(x.clone(), *icit, *mark));
+                depth += 1;
+                (**body).clone()
+            }
+            Term::Loc(span, inner) => {
+                layers.push(Layer::Loc(*span));
+                (**inner).clone()
+            }
+            _ => break,
+        };
+        t = next;
+    }
+    let mut t = wrap(t, depth);
+    for layer in layers.into_iter().rev() {
+        t = match layer {
+            Layer::Lam(x, icit, mark) => Term::Lam(x, icit, Rc::new(t), mark),
+            Layer::Loc(span) => Term::Loc(span, Rc::new(t)),
+        };
+    }
+    t
+}
+
 /// What was admitted after an attempt at a declaration's body failed, for
 /// the next attempts (`Elaborator::preadmit`): local definitions, by key,
 /// and `match`es of the body itself (not inside a local definition), by
@@ -256,6 +326,54 @@ pub(crate) struct Preadmitted {
     /// attempt that called one failed and nothing more could be admitted,
     /// so that calling one never refuses what drafting afresh accepts.
     pub declining: bool,
+    /// What the declaration's attempts learnt about helpers that need a
+    /// catch-all arm's marks ([`MarkRetries`]).
+    pub marks: MarkRetries,
+}
+
+/// Helpers the kernel refused while a variable they capture was marked by
+/// a catch-all arm (`| 3 => … | _ => …`): the mark, which the helper's
+/// plain parameter lacks, may be what the body needed
+/// (docs/proposals/catch-all-facts-in-helpers.md, SW-7343;
+/// docs/reviews/SW-7352-lifted-proof-marks.md). Each is done again on the
+/// next attempt in a form that keeps the marks: a `match` or local
+/// definition with the facts as parameters ([`Elaborator::with_facts`]), a
+/// lifted proof left where it was written. Only after an attempt failed
+/// and nothing else could be admitted (`Elaborator::local_retries`), so a
+/// declaration that checks never gets here. Spans by where the draft is;
+/// the sets only grow, so the attempts end.
+#[derive(Default)]
+pub(crate) struct MarkRetries {
+    /// The `match`es and local definitions lifted with facts.
+    pub facts_wanted: Vec<Span>,
+    /// The lifted proofs kept in place.
+    pub proofs_in_place: Vec<Span>,
+    /// Refused so far, each with whether it is a lifted proof.
+    pub refused: Vec<(Span, bool)>,
+    /// The names of the helpers the attempts given up for these declared:
+    /// the kernel keeps them, so the next attempt numbers its helpers past
+    /// them ([`keys`]) and no name is declared twice.
+    pub taken: HashSet<String>,
+}
+
+impl MarkRetries {
+    /// Moves what was refused and isn't done differently yet into the
+    /// sets; whether there was any.
+    pub(crate) fn want_refused(&mut self) -> bool {
+        let mut added = false;
+        for (span, proof) in std::mem::take(&mut self.refused) {
+            let set = if proof {
+                &mut self.proofs_in_place
+            } else {
+                &mut self.facts_wanted
+            };
+            if !set.contains(&span) {
+                set.push(span);
+                added = true;
+            }
+        }
+        added
+    }
 }
 
 /// A `match` (or, if the last is `true`, a lifted proof) of a body lifted in
@@ -292,6 +410,7 @@ impl Preadmitted {
         self.local_spans.clear();
         self.deferred.set(false);
         self.declining = false;
+        self.marks = MarkRetries::default();
     }
 
     /// Whether the next attempt elaborates the code at `span` again: it
@@ -1494,12 +1613,14 @@ fn match_prefixes(owner: &str, drafts: &[Draft]) -> Vec<Option<String>> {
 /// those to be lifted later, with none yet. They are ranked with the
 /// batch's own, so that the numbers come out as if every `match` of the
 /// body had been lifted together. A number already given is never given
-/// again, even if a `match` the earlier batch didn't see comes before it.
+/// again, even if a `match` the earlier batch didn't see comes before it,
+/// nor is a name in `taken` ([`MarkRetries::taken`]).
 fn keys(
     owner: &str,
     drafts: &[Draft],
     before: Option<&HashMap<String, usize>>,
     others: &[Numbered],
+    taken: &HashSet<String>,
 ) -> Vec<String> {
     let mut out = vec![String::new(); drafts.len()];
     let mut matches: HashMap<String, Vec<usize>> = HashMap::default();
@@ -1548,11 +1669,14 @@ fn keys(
                 Err(Some(m)) => n = n.max(m),
                 Err(None) => {}
                 Ok(i) => {
-                    while given.contains(&n) {
+                    let what = if proof { "proof" } else { "match" };
+                    let key = |n: usize| format!("{prefix}.%{what}{n}");
+                    while given.contains(&n)
+                        || (!taken.is_empty() && taken.contains(crate::scope::display(&key(n))))
+                    {
                         n += 1;
                     }
-                    let what = if proof { "proof" } else { "match" };
-                    out[i] = format!("{prefix}.%{what}{n}");
+                    out[i] = key(n);
                 }
             }
         }
@@ -1782,6 +1906,7 @@ impl Elaborator {
             &drafts,
             self.decl.signature_matches.get(owner),
             others,
+            &self.decl.preadmitted.borrow().marks.taken,
         );
         let index: HashMap<usize, usize> = drafts
             .iter()
@@ -1823,7 +1948,9 @@ impl Elaborator {
         // Tarjan's components come after the components they call.
         for mut component in crate::module::tarjan(&calls) {
             component.sort_unstable();
+            // A helper with facts is made afresh: its call passes them.
             if let [i] = component[..]
+                && !self.wants_facts(&drafts[i])
                 && let Some((id, args)) =
                     self.reuse_helper(owner, &drafts, i, &ordered[i], &in_batch, &mut reusing)?
             {
@@ -1848,6 +1975,9 @@ impl Elaborator {
                 continue;
             }
             let mut members = Vec::new();
+            // The members lifted with facts ([`MarkRetries`]), with their
+            // marked captures.
+            let mut facts: HashMap<usize, Vec<Marked>> = HashMap::default();
             for &i in &component {
                 let d = &drafts[i];
                 // A frozen metavariable left in its type is a member of its
@@ -1896,7 +2026,28 @@ impl Elaborator {
                         ),
                     ));
                 }
-                let id = self.declare_helper(d, &keys[i], &ty)?;
+                let (ty, args) = if self.wants_facts(d) {
+                    let marked = self.marked_captures(d, &ordered[i])?;
+                    let (ty, args, _) =
+                        self.with_facts(d, &keys[i], &ordered[i], (ty, args), &marked)?;
+                    if !marked.is_empty() {
+                        facts.insert(i, marked);
+                    }
+                    (ty, args)
+                } else {
+                    (ty, args)
+                };
+                let id = match self.declare_helper(d, &keys[i], &ty) {
+                    Ok(id) => id,
+                    Err(e) => {
+                        // A lifted proof's statement may be well-formed
+                        // only under the marks (SW-7352).
+                        if d.proof {
+                            self.note_refused(d, &ordered[i], &e)?;
+                        }
+                        return Err(e);
+                    }
+                };
                 if d.local.as_ref().is_some_and(|l| l.tailrec) {
                     kernel::mark_tailrec(&mut self.kernel, id);
                 }
@@ -1928,6 +2079,12 @@ impl Elaborator {
                 }
                 match &d.local {
                     Some(local) => {
+                        // One with facts is lifted afresh on each attempt
+                        // (never admitted early): an earlier attempt's,
+                        // admitted then, is replaced.
+                        if facts.contains_key(&i) {
+                            (self.decl.local_helpers).retain(|(key, _, _)| *key != local.key);
+                        }
                         self.decl
                             .local_helpers
                             .push((local.key.clone(), id, local.whole));
@@ -1963,6 +2120,12 @@ impl Elaborator {
             let mut bodies = Vec::new();
             for &(i, id) in &members {
                 let (_, lam, _) = self.parts(&drafts[i], &ordered[i], &|_| false, true)?;
+                // A helper with facts runs its own body: a run body or twin
+                // would be checked, or called, where no mark holds.
+                if let Some(marked) = facts.get(&i) {
+                    bodies.push((id, self.facts_body(lam, &ordered[i], marked)?));
+                    continue;
+                }
                 bodies.push((id, lam));
                 if let Some(run) = self.run_body(&drafts[i], &ordered[i])? {
                     self.decl.pending_run_bodies.push((id, run));
@@ -1995,8 +2158,19 @@ impl Elaborator {
                 };
                 self.check_settled_awaiting(&ids, &in_group)?;
                 self.check_kept_motives()?;
-                kernel::define_group(&mut self.kernel, &self.tables, &bodies)
-                    .map_err(|d| self.explain_lifted(d))?;
+                if let Err(e) = kernel::define_group(&mut self.kernel, &self.tables, &bodies) {
+                    let mut noted = false;
+                    for &(i, _) in &members {
+                        noted |= self.note_refused(&drafts[i], &ordered[i], &e)?;
+                    }
+                    let e = self.explain_lifted(e);
+                    // A refused local definition isn't one that the attempt
+                    // with the marks kept, if it succeeds, names.
+                    if noted {
+                        (self.decl.local_helpers).retain(|(_, id, _)| !ids.contains(id));
+                    }
+                    return Err(e);
+                }
                 for (_, id) in &members {
                     self.opaque_helper_admitted(*id);
                 }
@@ -2017,6 +2191,9 @@ impl Elaborator {
                 }
                 let ids: Vec<DefId> = members.iter().map(|(_, id)| *id).collect();
                 for &(i, id) in &members {
+                    if facts.contains_key(&i) {
+                        continue;
+                    }
                     if let Err(e) = self.capture_seeds(&drafts[i], id, &ordered[i])
                         && crate::undo::fatal(&e)
                     {
@@ -2047,8 +2224,10 @@ impl Elaborator {
     /// theorem's statement, fixed to one `%rec`, doesn't. And one that `auto`
     /// solved with a variable, which mentions nothing. And one that holds
     /// only through a value's marks ([`crate::literal_facts::uses_marks`]),
-    /// which the theorem's plain variable lacks. It stays where it was
-    /// written instead, the term it was before lifting. Says whether it did.
+    /// which the theorem's plain variable lacks, or whose theorem the kernel
+    /// refused on an earlier attempt while such marks were in scope
+    /// ([`MarkRetries::proofs_in_place`]). It stays where it was written
+    /// instead, the term it was before lifting. Says whether it did.
     fn inline_proof(&self, d: &Draft, ordered: &[usize], joined: &HashSet<DefId>) -> Result<bool> {
         let proof = self.proof_in_spine(d, &|_| false)?;
         let rec = ordered
@@ -2056,7 +2235,10 @@ impl Elaborator {
             .any(|&l| d.names[l].to_string() == crate::decreasing::REC);
         // A proof from a catch-all arm's marks (`literal_facts`) holds only
         // where the marks are, not in a theorem that sees a plain variable.
-        let marked = crate::literal_facts::uses_marks(&self.ev(), &proof);
+        let marked = crate::literal_facts::uses_marks(&self.ev(), &proof)
+            || (self.decl.preadmitted.borrow().marks)
+                .proofs_in_place
+                .contains(&d.span);
         if !rec && !marked && !matches!(proof.strip_loc(), Term::Var(_)) {
             let (ty, lam, _) = self.parts(d, ordered, &|_| false, true)?;
             let unfinished = |t: &Term| {
@@ -3484,6 +3666,200 @@ impl Elaborator {
             })
             .collect::<Result<_>>()?;
         Ok((ty, lam, args))
+    }
+
+    /// The captures of `draft` (by position in `ordered`) whose variable a
+    /// catch-all arm has marked apart from some numbers, with those numbers
+    /// ([`MarkRetries`]). Only variables of the context the draft is
+    /// called in: what the call passes for one the `match` added is a term.
+    fn marked_captures(&self, draft: &Draft, ordered: &[usize]) -> Result<Vec<Marked>> {
+        let g = &self.ev();
+        let mut out = Vec::new();
+        for (position, &l) in ordered.iter().enumerate() {
+            if l >= draft.base {
+                continue;
+            }
+            let numbers =
+                stitchwort_core::value::apart_of(&force(g, draft.env[l].clone())?).numbers(g);
+            if !numbers.is_empty() {
+                out.push(Marked { position, numbers });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether `draft`, a `match` or local definition, is lifted with facts
+    /// ([`MarkRetries::facts_wanted`]).
+    pub(crate) fn wants_facts(&self, draft: &Draft) -> bool {
+        !draft.proof
+            && (self.decl.preadmitted.borrow().marks)
+                .facts_wanted
+                .contains(&draft.span)
+    }
+
+    /// Records that the kernel refused `draft`'s helper (its type or its
+    /// group), if one of its captures is marked: the next attempt lifts it
+    /// with the marks kept ([`MarkRetries`]). Says whether it did.
+    fn note_refused(&self, draft: &Draft, ordered: &[usize], refusal: &Diagnostic) -> Result<bool> {
+        if crate::undo::fatal(refusal) || self.marked_captures(draft, ordered)?.is_empty() {
+            return Ok(false);
+        }
+        (self.decl.preadmitted.borrow_mut().marks)
+            .refused
+            .push((draft.span, draft.proof));
+        Ok(true)
+    }
+
+    /// A helper's type and call's arguments ([`Self::parts`]) with a
+    /// parameter for each marked capture after the captures: a proof of
+    /// `%apart x`, where `%apart` is a definition, made here, that is
+    /// `Void` at the numbers `x` is known not to be and `Unit` elsewhere.
+    /// The call, where `x` is marked, passes `Trivial`, which the kernel
+    /// accepts only there. With the motives made, for [`Self::facts_body`]
+    /// (docs/proposals/catch-all-facts-in-helpers.md).
+    fn with_facts(
+        &mut self,
+        draft: &Draft,
+        key: &str,
+        ordered: &[usize],
+        (ty, args): (Term, Vec<Arg>),
+        marked: &[Marked],
+    ) -> Result<(Term, Vec<Arg>, Vec<DefId>)> {
+        use stitchwort_core::registry::Builtin;
+        let registry = self.kernel.env.registry();
+        let (Some(nat), Some(void), Some((unit, trivial))) = (
+            registry.data(Builtin::Nat),
+            registry.data(Builtin::Void),
+            registry.ctor(Builtin::Trivial),
+        ) else {
+            return Err(Diagnostic::error(
+                "E-INTERNAL",
+                "internal error: the prelude's `Nat`, `Void` or `Unit` is missing",
+            ));
+        };
+        let mut motives = Vec::new();
+        // A local definition's key is the same on every attempt, so its
+        // motives are numbered past those an attempt given up declared.
+        let mut number = 0;
+        for m in marked {
+            let name = loop {
+                number += 1;
+                let name = format!("{}.%apart{number}", crate::scope::display(key));
+                if !(self.decl.preadmitted.borrow().marks.taken).contains(&name) {
+                    break name;
+                }
+            };
+            let motive_ty = Term::Pi(
+                "y".into(),
+                Icit::Explicit,
+                Rc::new(Term::data(nat, Vec::new())),
+                Rc::new(Term::Sort(Sort::Prop)),
+                ProofMark::Unknown,
+            );
+            let arms: Vec<NumArm> = (m.numbers.iter())
+                .map(|k| NumArm {
+                    value: Rc::new(k.clone()),
+                    body: Rc::new(Term::data(void, Vec::new())),
+                })
+                .collect();
+            let motive = Term::Lam(
+                "y".into(),
+                Icit::Explicit,
+                Rc::new(Term::NumCase(
+                    0,
+                    arms.into(),
+                    Rc::new(Term::data(unit, Vec::new())),
+                )),
+                ProofMark::Unknown,
+            );
+            let id = kernel::declare_def(
+                &mut self.kernel,
+                &self.tables,
+                &self.unit,
+                &name.into(),
+                &motive_ty,
+                false,
+                false,
+                draft.span,
+            )?;
+            kernel::define_group(&mut self.kernel, &self.tables, &[(id, motive)])?;
+            if let Some(item) = self.unit.module.item {
+                self.unit.module.note_def(id, item);
+            }
+            motives.push(id);
+        }
+        let k = ordered.len();
+        let f = marked.len();
+        let g = &self.ev();
+        let (binders, goal) = peel_pis(&ty, k);
+        let mut inner = goal.shift(g, f, 0)?;
+        for (j, m) in marked.iter().enumerate().rev() {
+            let x = Term::Var(k + j - 1 - m.position);
+            inner = Term::Pi(
+                "%apart".into(),
+                Icit::Explicit,
+                Rc::new(Term::app(Term::Def(motives[j]), x)),
+                Rc::new(inner),
+                ProofMark::Unknown,
+            );
+        }
+        for (x, icit, dom) in binders.into_iter().rev() {
+            inner = Term::Pi(x, icit, dom, Rc::new(inner), ProofMark::Unknown);
+        }
+        let mut args = args;
+        args.extend((0..f).map(|_| (Term::ctor(unit, trivial, Vec::new()), Icit::Explicit)));
+        Ok((inner, args, motives))
+    }
+
+    /// A helper's body ([`Self::parts`]) under the parameters
+    /// [`Self::with_facts`] adds, with a number case on each marked capture
+    /// at the root of its case tree (under all its leading lambdas, a local
+    /// definition's own parameters among them). At a number the capture is
+    /// known not to be, the parameter's type computes to `Void`, and an
+    /// empty case on it closes the arm; in the default, the kernel marks
+    /// the capture apart from those numbers again, as it was where the body
+    /// was elaborated.
+    fn facts_body(&self, lam: Term, ordered: &[usize], marked: &[Marked]) -> Result<Term> {
+        let g = &self.ev();
+        let k = ordered.len();
+        let f = marked.len();
+        let void = (self.kernel.env.registry())
+            .data(stitchwort_core::registry::Builtin::Void)
+            .ok_or_else(|| {
+                Diagnostic::error(
+                    "E-INTERNAL",
+                    "internal error: the prelude's `Void` is missing",
+                )
+            })?;
+        let (binders, body) = peel_lams(&lam, k);
+        let body = body.shift(g, f, 0)?;
+        let wrap = |tree: Term, depth: usize| {
+            let mut tree = tree;
+            for (j, m) in marked.iter().enumerate().rev() {
+                let fact = depth - 1 - (k + j);
+                let arms: Vec<NumArm> = (m.numbers.iter())
+                    .map(|n| NumArm {
+                        value: Rc::new(n.clone()),
+                        body: Rc::new(Term::Case(fact, void, Rc::from(Vec::<Branch>::new()))),
+                    })
+                    .collect();
+                tree = Term::NumCase(depth - 1 - m.position, arms.into(), Rc::new(tree));
+            }
+            tree
+        };
+        let mut body = under_lams(body, k + f, &wrap);
+        for _ in 0..f {
+            body = Term::Lam(
+                "%apart".into(),
+                Icit::Explicit,
+                Rc::new(body),
+                ProofMark::Unknown,
+            );
+        }
+        for (x, icit) in binders.into_iter().rev() {
+            body = Term::Lam(x, icit, Rc::new(body), ProofMark::Unknown);
+        }
+        Ok(body)
     }
 
     /// The type a `match`'s helper would have (for the motive check before

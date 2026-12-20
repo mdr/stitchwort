@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `n ≠ 4` here
+    ╭─[ reject/catch-all-facts-in-helpers.sw:12:36 ]
+    │
+ 12 │         | True => (let p: n ≠ 4 := auto; 1)
+    │                                    ──┬─  
+    │                                      ╰─── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+────╯
