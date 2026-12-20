@@ -1541,7 +1541,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     let v = slot.get_or_insert_with(|| {
                         Value::Fun(new_fun(Fun::Closure {
                             lambda,
-                            captures: Box::new([]),
+                            captures: crate::value::Captures::none(),
                         }))
                     });
                     reg!(dst) = v.clone();

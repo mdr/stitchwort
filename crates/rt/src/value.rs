@@ -83,14 +83,15 @@ impl std::ops::Deref for Fields {
 /// docs/proposals/native-compilation.md): the variant is the first byte,
 /// in declaration order, and each variant's fields follow as a `repr(C)`
 /// struct's would (a `Global`'s index and a `Closure`'s lambda at byte 4, a
-/// `Closure`'s captures at byte 8). `native_abi::probe_layout` checks it.
+/// `Closure`'s [`Captures`] at byte 8). `native_abi::probe_layout` checks
+/// it.
 #[derive(Debug)]
 #[repr(u8)]
 pub enum Fun {
     /// A global function, or a native operation, with none of its arguments.
     Global(u32),
     /// A lambda's code with the values it captured.
-    Closure { lambda: u32, captures: Box<[Value]> },
+    Closure { lambda: u32, captures: Captures },
     /// `head` (a `Global` or a `Closure`) with some of its arguments, fewer
     /// than it takes.
     Pap { head: Value, args: Box<[Value]> },
@@ -130,6 +131,157 @@ pub enum Fun {
 // docs/proposals/effect-runtime-allocation.md): a bigger `Fun` makes every
 // closure and pap bigger too.
 const _: () = assert!(std::mem::size_of::<Fun>() <= 64);
+const _: () = assert!(std::mem::size_of::<Captures>() == 56);
+
+/// How many captured values a closure holds in its own allocation; one with
+/// more holds them in a boxed slice of their own.
+pub const INLINE_CAPTURES: usize = 2;
+
+/// A closure's captured values. Up to [`INLINE_CAPTURES`] of them are kept
+/// inline, in the room [`Fun`]'s larger variants already give every `Fun`,
+/// so a closure of that many is one allocation, not two (SW-7420); more are
+/// in a boxed slice. `repr(C)`, for native code (`native_abi`): the inline
+/// values, or the slice's address and length, come first. A lambda's body
+/// knows which from the lambda's capture count, the same for every closure
+/// of it (`Program::validate`): with few it reads them at a fixed offset,
+/// with more through the address there.
+#[repr(C)]
+pub struct Captures {
+    at: CaptureStore,
+    len: usize,
+}
+
+#[repr(C)]
+union CaptureStore {
+    /// While `len <= INLINE_CAPTURES`: the first `len` are initialised.
+    inline: std::mem::ManuallyDrop<[std::mem::MaybeUninit<Value>; INLINE_CAPTURES]>,
+    /// While `len > INLINE_CAPTURES`: `len` values.
+    boxed: std::mem::ManuallyDrop<Box<[Value]>>,
+}
+
+#[allow(unsafe_code)]
+impl Captures {
+    /// No captures.
+    pub const fn none() -> Captures {
+        Captures {
+            at: CaptureStore {
+                inline: std::mem::ManuallyDrop::new(
+                    [const { std::mem::MaybeUninit::uninit() }; INLINE_CAPTURES],
+                ),
+            },
+            len: 0,
+        }
+    }
+
+    /// The values `next` gives, `len` of them.
+    #[inline]
+    fn build(len: usize, mut next: impl FnMut() -> Value) -> Captures {
+        if len <= INLINE_CAPTURES {
+            let mut c = Captures::none();
+            // SAFETY: `c` is inline; slots below `c.len` are initialised,
+            // and `len` is raised only after each is written.
+            let slots = unsafe { &mut c.at.inline };
+            for slot in slots.iter_mut().take(len) {
+                slot.write(next());
+                c.len += 1;
+            }
+            c
+        } else {
+            let boxed: Box<[Value]> = (0..len).map(|_| next()).collect();
+            Captures {
+                at: CaptureStore {
+                    boxed: std::mem::ManuallyDrop::new(boxed),
+                },
+                len,
+            }
+        }
+    }
+
+    /// The `n` values at `args`, moved.
+    ///
+    /// # Safety
+    /// `args` points at `n` initialised values the caller gives up.
+    #[inline]
+    pub unsafe fn read_from(args: *const Value, n: usize) -> Captures {
+        let mut i = 0;
+        Captures::build(n, || {
+            // SAFETY: the caller's contract; each is read once.
+            let v = unsafe { args.add(i).read() };
+            i += 1;
+            v
+        })
+    }
+
+    #[inline(always)]
+    fn is_inline(&self) -> bool {
+        self.len <= INLINE_CAPTURES
+    }
+}
+
+impl From<Vec<Value>> for Captures {
+    #[inline]
+    fn from(values: Vec<Value>) -> Captures {
+        let len = values.len();
+        let mut values = values.into_iter();
+        Captures::build(len, || values.next().expect("as many as its length"))
+    }
+}
+
+impl std::ops::Deref for Captures {
+    type Target = [Value];
+    #[inline(always)]
+    #[allow(unsafe_code)]
+    fn deref(&self) -> &[Value] {
+        // SAFETY: by `len`, which part of the union is live; inline, the
+        // first `len` values are initialised.
+        unsafe {
+            if self.is_inline() {
+                std::slice::from_raw_parts(self.at.inline.as_ptr().cast::<Value>(), self.len)
+            } else {
+                &self.at.boxed
+            }
+        }
+    }
+}
+
+impl std::ops::DerefMut for Captures {
+    #[inline(always)]
+    #[allow(unsafe_code)]
+    fn deref_mut(&mut self) -> &mut [Value] {
+        // SAFETY: as for `deref`.
+        unsafe {
+            if self.is_inline() {
+                std::slice::from_raw_parts_mut(
+                    (*self.at.inline).as_mut_ptr().cast::<Value>(),
+                    self.len,
+                )
+            } else {
+                &mut self.at.boxed
+            }
+        }
+    }
+}
+
+impl Drop for Captures {
+    #[inline]
+    #[allow(unsafe_code)]
+    fn drop(&mut self) {
+        // SAFETY: as for `deref`; each live value is dropped once.
+        unsafe {
+            if self.is_inline() {
+                std::ptr::drop_in_place(&mut **self);
+            } else {
+                std::mem::ManuallyDrop::drop(&mut self.at.boxed);
+            }
+        }
+    }
+}
+
+impl std::fmt::Debug for Captures {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
 
 /// A partial computation: one of `Delay`'s constants with its runtime
 /// arguments (docs/proposals/partial.md §7.4). Building one runs nothing.
@@ -668,11 +820,18 @@ pub fn shared_jump_k() -> Rc<Fun> {
 impl Drop for Fun {
     fn drop(&mut self) {
         crate::value_census::fun_freed(self);
-        if let Fun::Closure { captures, .. } = self
-            && let Deep::One(at) = deep_fields(captures)
-        {
-            crate::call_counts::hit_free(crate::call_counts::Free::Closure, true);
-            return free_chain(std::mem::take(&mut captures[at]));
+        if let Fun::Closure { captures, .. } = self {
+            match deep_fields(captures) {
+                // Its captures' own drops free nothing more.
+                Deep::None => {
+                    return crate::call_counts::hit_free(crate::call_counts::Free::Closure, false);
+                }
+                Deep::One(at) => {
+                    crate::call_counts::hit_free(crate::call_counts::Free::Closure, true);
+                    return free_chain(std::mem::take(&mut captures[at]));
+                }
+                Deep::Many => {}
+            }
         }
         let mut pending = WorkList::new();
         self.take_children(&mut pending);
@@ -798,6 +957,64 @@ mod tests {
             }));
         }
         drop(f);
+    }
+
+    /// SW-7420: chains of closures capturing the next one, inline and boxed,
+    /// with it once or twice, are freed without recursing too.
+    #[test]
+    fn closure_chains_are_freed_without_recursing() {
+        for width in 1..=INLINE_CAPTURES + 1 {
+            for twice in [false, true] {
+                let mut f = Value::Fun(Rc::new(Fun::DoneK));
+                for i in 0..1_000_000u64 {
+                    let mut captures = vec![Value::Nat(i); width];
+                    if twice && width > 1 {
+                        captures[0] = f.clone();
+                    }
+                    captures[width - 1] = f;
+                    f = Value::Fun(Rc::new(Fun::Closure {
+                        lambda: 0,
+                        captures: captures.into(),
+                    }));
+                }
+                drop(f);
+            }
+        }
+    }
+
+    /// SW-7420: a closure of up to `INLINE_CAPTURES` values holds them in its
+    /// own allocation, so making one is a single allocation; one of more
+    /// holds them in a slice of their own.
+    #[test]
+    fn few_captures_are_in_the_closure() {
+        let inside = |f: &Rc<Fun>| {
+            let Fun::Closure { captures, .. } = &**f else {
+                unreachable!()
+            };
+            let start = Rc::as_ptr(f) as usize;
+            let at = captures.as_ptr() as usize;
+            (
+                start < at && at < start + std::mem::size_of::<Fun>(),
+                captures.len(),
+            )
+        };
+        let text = Value::text(Text::from("captured"));
+        for n in 0..=INLINE_CAPTURES + 1 {
+            let values: Vec<Value> = (0..n).map(|_| text.clone()).collect();
+            let f = Rc::new(Fun::Closure {
+                lambda: 0,
+                captures: values.into(),
+            });
+            assert_eq!(inside(&f), (n <= INLINE_CAPTURES, n), "{n}");
+            let Fun::Closure { captures, .. } = &*f else {
+                unreachable!()
+            };
+            assert!(
+                captures
+                    .iter()
+                    .all(|v| matches!(v, Value::Text(t) if t.to_string() == "captured"))
+            );
+        }
     }
 
     /// SW-7407: a list whose items are one shared cell (as a `List Char`'s
