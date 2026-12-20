@@ -222,6 +222,16 @@ impl From<Vec<Value>> for Captures {
     #[inline]
     fn from(values: Vec<Value>) -> Captures {
         let len = values.len();
+        if len > INLINE_CAPTURES {
+            // The vector's buffer becomes the slice: no second allocation
+            // and copy (the machine's `Closure` passes a fresh vector).
+            return Captures {
+                at: CaptureStore {
+                    boxed: std::mem::ManuallyDrop::new(values.into_boxed_slice()),
+                },
+                len,
+            };
+        }
         let mut values = values.into_iter();
         Captures::build(len, || values.next().expect("as many as its length"))
     }
