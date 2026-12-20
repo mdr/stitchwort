@@ -647,6 +647,53 @@ fn a_literal_and_its_comparison_are_known() {
     assert!(!ir.contains("%TextFromList"), "{ir}");
 }
 
+/// `Int` arithmetic and comparisons on literals are folded the way the
+/// runtime computes them: `4 - 5` is `-1`, `2 * 3` is `6`, and comparisons
+/// whose operands are literals become constants (SW-7410).
+#[test]
+fn int_literals_are_folded() {
+    let ir = ir_pruned(
+        r#"
+import Std (Nat, Text, Int)
+
+def compute (k: Int): Int := k + (4 - 5) + (2 * 3)
+
+def leq (a: Int) (b: Int): Bool := a <= b
+def less (a: Int) (b: Int): Bool := a < b
+def same (a: Int) (b: Int): Bool := a == b
+
+def checks (k: Int): Int :=
+  if leq 4 5 && less 2 5 && same 7 7 then k else -k
+
+def main(): {IO} () :=
+  let k := match IO.readLine() with
+    | Some line => match Text.toInt line with
+      | Some n => n
+      | None => 0
+    | None => 0
+  IO.print (Int.toText (checks (compute k)))
+"#,
+    );
+    assert!(!ir.contains("%IntSub(int("), "{ir}");
+    assert!(!ir.contains("%IntMul(int("), "{ir}");
+    assert!(!ir.contains("%IntLeq(int("), "{ir}");
+    assert!(!ir.contains("%IntLess(int("), "{ir}");
+    assert!(!ir.contains("%IntEqual(int("), "{ir}");
+    assert!(ir.contains("int(-1)") && ir.contains("int(6)"), "{ir}");
+}
+
+/// A text literal's length is its number of characters (Unicode scalar
+/// values), folded to a `Nat` literal (SW-7406).
+#[test]
+fn text_length_of_a_literal_is_folded() {
+    let ir = ir_pruned(&with_k(
+        "def lengthOfHello (k: Nat): Nat := \"héllo\".length + k",
+        "lengthOfHello k",
+    ));
+    assert!(!ir.contains("%TextLength(\""), "{ir}");
+    assert!(ir.contains("%Nat.add(5, v"), "{ir}");
+}
+
 /// A short character list literal is a known constructor (its first
 /// character and a literal of the rest), so a recursive function over it
 /// is unrolled: `lengthOnto` of `"mul("` is the number 4, and

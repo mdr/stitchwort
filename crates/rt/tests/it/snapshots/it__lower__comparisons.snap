@@ -50,21 +50,5 @@ fn Main.chars(v0, v1) {3 slots} =
     }
   })
 fn Main.texts(v0, v1) {2 slots} = %TextEqual(v0, v1)
-fn Main.main(v0) {1 slots} =
-  if %IntEqual(int(3), int(-4)) then
-    Done(UnitValue)
-  else
-    if %IntLess(int(3), int(-4)) then
-      Done(UnitValue)
-    else
-      Done(UnitValue)
-entry {0 slots} =
-  %Effect.lift({
-    if %IntEqual(int(3), int(-4)) then
-      Done(UnitValue)
-    else
-      if %IntLess(int(3), int(-4)) then
-        Done(UnitValue)
-      else
-        Done(UnitValue)
-  })
+fn Main.main(v0) {1 slots} = Done(UnitValue)
+entry {0 slots} = %Effect.lift(Done(UnitValue))
