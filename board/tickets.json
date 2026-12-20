@@ -67353,7 +67353,7 @@
     {
       "id": 7369,
       "title": "[Sonnet] Handler removal stage 2 (docs/proposals/handler-removal.md §7): the rest of the parsers: whatever scan, bridge and disk reach that stage 1 didn't (sectionLineFrom, other Std.Parse functions); twin budget profile line; §4's size and start-up table; twin names in profiles; performance-log entries. Prediction scan ≤15.6 G at stage-0 scale (stop above 33.2 G); bridge/disk reported, not gated; then Overmind's bench:compare",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67361,10 +67361,13 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 10:48, Sonnet (per the note), est. 45 min agent time. Matt 20 Dec: 'crack on' with the perf work.",
+      "body": "Started 20 Dec 10:48, Sonnet (per the note), est. 45 min agent time. Matt 20 Dec: 'crack on' with the perf work.\n\nMerged 20 Dec; check 150 passed (native handler_direct/partial/agree, rt lib, cli profile). Stage 2 moot: no hot fallbacks left; did the accounting (allowance, profile line, twin names, size/start-up table). Model result: Sonnet, worked, ~38 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "ada9b7550e",
+        "d14b0509af"
+      ]
     },
     {
       "id": 7370,
