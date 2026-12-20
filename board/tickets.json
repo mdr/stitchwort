@@ -67198,7 +67198,7 @@
     {
       "id": 7358,
       "title": "[Sonnet] --std accepts a path; fix the misleading std-file line in the agent definitions (SW-7347 T8; details in docs/reviews/SW-7347-agent-feedback-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67206,9 +67206,9 @@
         "impact:internal"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 20 Dec 16:00, Sonnet, est. 30 min.",
       "created": "2026-12-19",
-      "updated": "2026-12-19",
+      "updated": "2026-12-20",
       "commits": []
     },
     {
@@ -67603,7 +67603,7 @@
     {
       "id": 7381,
       "title": "[Opus] Exact size-limit look-ahead for cheaply's as-written read-back (SW-7365 site 2): explain the 225-step gap (9,776 steps for 10,001 nodes in the unit test), then charge exactly (limit − size + 1) steps when the count is exact and each node costs one step; assert equal steps/notes against the real run. Est. 30-40 min. Only if long let bodies still matter after SW-7333 and the SW-7366 design",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -67611,7 +67611,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 16:00, Opus, est. 35 min.",
+      "body": "Started 20 Dec 16:00, Opus, est. 35 min.\n\n20 Dec: not started after all: waits for SW-7366's folded-let design (ticket's own condition).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
