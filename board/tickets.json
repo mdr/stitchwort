@@ -67602,7 +67602,7 @@
     {
       "id": 7380,
       "title": "[Sonnet] SW-7374 review follow-ups (docs/reviews/SW-7374-review.md): handlers::apply returns the Direct.Step type id it made instead of optimize_twins looking it up by name (end state for the rposition fix); optimize_twins doc and handler-removal.md §7 say no new lambdas, but reassociation still makes them (reword or switch off); used_here ignores if/NumSwitch/prim uses (perf only); twin size per copy not visible (STITCHWORT_DIRECT_SIZES-style note)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67610,7 +67610,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 17:15, Sonnet, est. 30 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
