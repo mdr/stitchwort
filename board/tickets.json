@@ -67971,7 +67971,7 @@
     {
       "id": 7400,
       "title": "[Opus] trmc doesn't loop mutual list builders (evens/odds restarting each other) or a builder that comes back through a helper (restart m k := build m \"ab\".toList (k + 1)): both run out of machine frames at 2M elements on main. Loop such groups; when it does, SW-7392's builds_around must check calls of any function in the group, not only itself (SW-7392 recheck)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -67979,10 +67979,14 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Started 20 Dec 16:58, Opus, est. 50 min.\n\n20 Dec: built (9b12856ac4): trmc fills a hole under let/match/if in a constructor field; groups ≤4 twinned; builds_around refuses unrolling at calls that call back (loop-step positions). IR identical on benchmarks; +0.4% scan/expressions unexplained (recount in verifier). Opus review started.",
+      "body": "Started 20 Dec 16:58, Opus, est. 50 min.\n\n20 Dec: built (9b12856ac4): trmc fills a hole under let/match/if in a constructor field; groups ≤4 twinned; builds_around refuses unrolling at calls that call back (loop-step positions). IR identical on benchmarks; +0.4% scan/expressions unexplained (recount in verifier). Opus review started.\n\nMerged 20 Dec; check 449/449. Opus review: merge (docs/reviews/SW-7400-review.md); +0.4% was a build mismatch (lane ~2% lower vs build:base). Follow-ups SW-7402 (D4135), SW-7403. Model result: Opus, worked, ~55 min (est. 50).",
       "created": "2026-12-20",
       "updated": "2026-12-20",
-      "commits": []
+      "commits": [
+        "9b12856ac4",
+        "f3aaf919fd",
+        "c6f02d5c8f"
+      ]
     },
     {
       "id": 7401,
