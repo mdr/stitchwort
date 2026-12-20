@@ -8649,3 +8649,44 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   `value::tests::shared_fields_are_freed_without_recursing` (two million
   cells of one shared item, and a chain of cells each holding the next
   twice, which would overflow the stack if both stayed in place).
+
+### SW-7415: Parse's expected words made lazily: slower, not kept (20 Dec 2026)
+
+- **The question.** SW-7407 found scan's `State.note` dropping its
+  `expected` list at 12.5% of samples: `pick` and `pickBy` note
+  `Literals (words mapped)` on every failed try, which scan's `findAll`
+  makes at nearly every position, and the next position's note drops it.
+  Would noting the words without building them pay?
+- **Profile** (`profile:check --stdin` of the native scan of `main` at
+  bd8ae3676d, 1,225 samples, **measured**): `State.note` 205 samples
+  (16.7%), 174 of them `sw_drop_reuse` freeing the old `expected`;
+  `List.map` (noteWords' words) 60 (4.9%). Per position the dropped list
+  holds about six cells: two conses, `Literal "mul("`, `Literals`, and the
+  map's two conses.
+- **The change tried** (std only): `Literals (texts: () → List Text)`, the
+  texts made by `Parse.Problem.shown`/`widest` only when a failure is
+  shown; `noteWords` and `pickByFound` note `Literals (() => …map…)`.
+  Every statement kept, the same messages; `Parse.pickByIsPick` and
+  `runsNoteWords` checked unchanged (the `rewrite List.mapMap` works under
+  the lambda).
+- **Prediction and stop line** (before measuring): scan −5 to −8%,
+  expressions −1 to −3%, the rest about 0; stop if no benchmark moves 2%.
+- **Instructions** (`instructions.py --runs 1`, the `build:base` binary of
+  bd8ae3676d, std from the worktree by `STITCHWORT_STD_DIR`, **measured**):
+  scan 21.86 G → 22.61 G (**+3.4%**), expressions 34.97 → 34.30
+  (**−1.9%**), bridge 21.54 / 21.54, disk 31.28 / 31.27, octopus 9.22 /
+  9.22. The map is gone from scan's profile, but `State.note`'s drop grew
+  (174 → 223 samples), with a new `Rc<Fun>::drop_slow`, and
+  `_mi_malloc_generic` under `sw_prim` went from 11 to 53 samples.
+- **Why.** A native closure is a `Fun::Closure` in an `Rc` with its
+  captures in a `Box<[Value]>`: two Rust allocations, freed by
+  `drop_slow`, against the two small cons cells of a two-word map. Scan
+  pays about 210 more instructions per position (0.75 G over 3.59 M).
+  Expressions' `pickBy` maps longer word lists, so there the thunk wins,
+  but under 2%.
+- **Not kept.** Stop line reached. A lazy constructor for `pickBy` alone
+  (keeping `pick` eager) would break `Parse.pickByIsPick`: the two would
+  note different problems, so the states differ. What would pay instead:
+  a cheaper native closure (one allocation, captures inline), or `pick`'s
+  words as a constant when its choices are (specialising `pick` on a
+  constant list, so the optimiser lifts `choices.toList.map .fst`).
