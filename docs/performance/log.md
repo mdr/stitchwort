@@ -8425,3 +8425,31 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   empty, non-ASCII, seven and eight characters, `pick` of words).
   `lower::a_literal_and_its_comparison_are_known` now looks for the
   compared character rather than the literal, which is gone.
+
+### SW-7391: bind a scrutinised constructor's fields so the match takes its arm (20 Dec 2026)
+
+- **Status:** measured, not built (under the 2% bar on every benchmark).
+- **Problem.** `learn` knows a constructor only when its fields are
+  trivial, so `let v9 = Some(call); match v9 {…}` (`Std.List.filterMap`
+  on Day 9) still builds the `Some` and matches it.
+- **Prototype** (not merged; patch in the lane's scratch folder). In
+  `let_with`, a constructor (not a request) whose fields aren't all
+  trivial takes the existing split into `let`s of its fields, simplified
+  by `let_all` in their scope (SW-7390's path), when the `let`'s body is
+  a data match on the bound slot. Switch `SW_BIND_FIELDS`, one binary.
+- **Measured** (`instructions.py --runs 1`, native, release build
+  without the dev feature, base = `main` at e50b2c5be0):
+
+  | program | base | switch off | switch on | change |
+  |---|---:|---:|---:|---:|
+  | expressions | 45.25 G | 45.25 G | 45.11 G | -0.3% |
+  | scan | 30.34 G | 30.34 G | 30.27 G | -0.2% |
+  | bridge | 23.38 G | 23.37 G | 23.17 G | -0.9% |
+  | disk | 32.03 G | 32.02 G | 31.70 G | -1.0% |
+  | octopus | 9.15 G | 9.15 G | 9.15 G | 0 |
+
+- **Why so little.** The `Some` cell avoided per element is a small
+  allocation among the thousands of instructions of work each element
+  carries; the rule fires, but only a percent shows on the two programs
+  that use `filterMap`-shaped code most. The prototype is correct on
+  these five programs (same answers).
