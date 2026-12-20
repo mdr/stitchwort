@@ -644,6 +644,45 @@ fn a_short_literal_list_is_unrolled() {
     assert!(ir.contains("chars\"abcdefgh\""), "{ir}");
 }
 
+/// A literal's characters are a constant list only up to
+/// `CHARS_LITERAL_CAP`: one character over, the conversion stays at run
+/// time (SW-7395). Both give the same output.
+#[test]
+fn a_long_literal_is_converted_at_run_time() {
+    let at = "a".repeat(stitchwort_rt::opt::CHARS_LITERAL_CAP);
+    let over = "a".repeat(stitchwort_rt::opt::CHARS_LITERAL_CAP + 1);
+    let program = |lit: &str| {
+        with_k(
+            &format!("def total (k: Nat): Nat := \"{lit}\".toList.length + k"),
+            "total k",
+        )
+    };
+    let ir_at = ir_pruned(&program(&at));
+    assert!(ir_at.contains("chars\""), "at the cap: not a constant list");
+    assert!(!ir_at.contains("%TextToList"), "at the cap");
+    let ir_over = ir_pruned(&program(&over));
+    assert!(
+        ir_over.contains("%TextToList("),
+        "over the cap: a conversion"
+    );
+    assert!(!ir_over.contains("chars\""), "over the cap: not a constant");
+    // The tests, run on the IR, agree with the evaluator either way.
+    for (what, lit) in [("at", &at), ("over", &over)] {
+        let source = format!(
+            "import Std (Nat, Text, List)\n\
+             test \"{what} the cap\" := \"{lit}\".toList.length == {} && Text.fromList \"{lit}\".toList == \"{lit}\"\n",
+            lit.len()
+        );
+        with_stack(STACK, || {
+            let mut session = Session::for_stack(STACK);
+            session
+                .load("test.sw", &source)
+                .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+            assert_eq!(lower_everything(&session, what), 1);
+        });
+    }
+}
+
 /// A partial application of a function to a variable is specialised the
 /// same way: the copy calls the function, with the variable passed on.
 #[test]

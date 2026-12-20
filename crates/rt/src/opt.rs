@@ -4181,6 +4181,15 @@ fn children(e: &Expr) -> Box<dyn Iterator<Item = &Expr> + '_> {
     }
 }
 
+/// The most characters a text literal can have and still become a constant
+/// list ([`Lit::Chars`]) at code generation. The list is kept for the whole
+/// run at about 320 bytes a character (a 200,000-character literal raised
+/// peak memory from 221 to 285 MB, SW-7388 review), against one byte in the
+/// text; past this the conversion happens at run time, where it is freed
+/// with its use. 4,096 characters is about 1.3 MB, and far above any
+/// literal a parser matches on.
+pub const CHARS_LITERAL_CAP: usize = 4096;
+
 /// A native operation, with the few rewrites that pay.
 fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
     if op == PrimOp::Text(TextNative::TextFromList)
@@ -4199,8 +4208,10 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
     // `Parse.text "mul("` would otherwise build the list on every try, and
     // as a literal the record holding it is known (`Simp::learn`), so the
     // comparison it carries is called directly.
+    // Only up to `CHARS_LITERAL_CAP`: the constant stays for the whole run.
     if op == PrimOp::Text(TextNative::TextToList)
         && let [Expr::Lit(Lit::Text(t))] = &args[..]
+        && t.chars().count() <= CHARS_LITERAL_CAP
     {
         return Expr::Lit(Lit::Chars(t.clone()));
     }
