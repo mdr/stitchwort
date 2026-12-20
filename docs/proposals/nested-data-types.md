@@ -934,9 +934,12 @@ computes to, `List.Any (y => y = q) items`):
 
   With indices the motive takes them: `Ranked.induct: (motive: (i0: Nat) → Ranked i0 → Prop) →
   motive 0 RLeaf → ((n: Nat) → (kids: List (Ranked n)) → List.All (motive n) kids → motive (Succ
-  n) (RNode n kids)) → [i0: Nat] → (x: Ranked i0) → motive i0 x`. It's proved by a helper per
-  container (`Packet.%m1%induct: … (x: List Packet) → List.All motive x`, §9's `inductList`),
-  defined in one group with `T.induct` **[checked]**.
+  n) (RNode n kids)) → [i0: Nat] → (x: Ranked i0) → motive i0 x`. It's proved from
+  `T.%step%induct`, the same induction with its cases as one step function (`step: (p: Packet) →
+  Packet.%hyp%induct motive p → motive p`, where `Packet.%hyp%induct` gives a value's constructor
+  hypotheses by cases on it; `T.induct` makes the step from its cases with `Packet.%cases%induct`),
+  defined in one group with a helper per container (`Packet.%m1%induct: … (x: List Packet) →
+  List.All motive x`, §9's `inductList`) by recursion on the value **[checked]**.
 - `T.inductMem`, only when some field's type is `List T` or `Option T` itself (`T` applied to
   its own parameters): the same, with that field's hypothesis "for every member", and every
   other field's as in `T.induct`. It's `T.induct` with each such case adapted by
