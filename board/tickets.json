@@ -67850,7 +67850,7 @@
     {
       "id": 7393,
       "title": "[Opus, paper] Proposal: Parse.Literal / Parse.text match a Text without building a list (expressions' run-time words ' + ', ' * ' become lists on every try; SW-7388 finding 3); std API change: design note first",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -67858,7 +67858,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 18:06, Opus paper, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
