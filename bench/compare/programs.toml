@@ -156,3 +156,20 @@ source = "aoc/inputs/2024/day03.txt"
 repeat = 200
 scale = "lines"
 stitchwort = "bench/compare/scan-mechanical/main.sw"
+
+# `*-specialised` (SW-7371): the mechanical twin with its combinators copied
+# for their known closures and literal lists of alternatives unrolled, as
+# handler removal's stage 5 would compile them (handler-removal.md §7).
+[expressions-specialised]
+set = "wide"
+source = "aoc/inputs/2020/day18.txt"
+repeat = 180
+scale = "lines"
+stitchwort = "bench/compare/expressions-specialised/main.sw"
+
+[scan-specialised]
+set = "wide"
+source = "aoc/inputs/2024/day03.txt"
+repeat = 200
+scale = "lines"
+stitchwort = "bench/compare/scan-specialised/main.sw"
