@@ -68293,14 +68293,14 @@
     {
       "id": 7418,
       "title": "[Opus] Measure: sw_prim/sw_test take args as slice::from_raw_parts(args.cast::<&Value>(), n) instead of gathering into a SmallVec (args already points at n live non-null pointers); likely wins back octopus's +0.7% from SW-7407 (review finding 1)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 20 Dec 21:01, Opus, measure first, est. 35 min.",
       "created": "2026-12-20",
       "updated": "2026-12-20",
       "commits": []
