@@ -1,5 +1,5 @@
 {
-  "next": 7413,
+  "next": 7415,
   "tickets": [
     {
       "id": 47,
@@ -68193,6 +68193,36 @@
       "commits": [
         "5497b44739"
       ]
+    },
+    {
+      "id": 7413,
+      "title": "[DeepSeek] Bring the benchmark twins' hand-copied parsers in line with std: bench/compare/scan-mechanical and scan-specialised copy the old span-and-count natDigits (std's is one-pass since SW-7409), and the expressions-* twins may copy the old nat (one-pass since SW-7404); their ratios to scan/expressions now compare different algorithms",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
+    },
+    {
+      "id": 7414,
+      "title": "[Sonnet] dev/profile_top.py: a --callers FRAME option (who calls a frame, with sample shares), so a shared helper like lengthOnto can be attributed (SW-7409 friction: --focus shows frames under, not callers)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "",
+      "created": "2026-12-20",
+      "updated": "2026-12-20",
+      "commits": []
     }
   ]
 }
