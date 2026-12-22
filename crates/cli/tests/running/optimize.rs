@@ -102,7 +102,7 @@ fn optimized_code_recurses_as_deep_and_stops_at_the_same_depth() {
     let dir = work_dir("optimize-depth");
     let program = |depth: u32| {
         format!(
-            "import Std (IO, Nat)\n\n\
+            "import Std (IO, Nat, Fail)\n\n\
              def count: Nat → {{Fail}} Nat\n  \
                | Zero => Fail.fail \"the bottom\"\n  \
                | Succ Zero => 1\n  \
@@ -173,9 +173,9 @@ fn optimized_programs_do_what_cranelifts_do() {
     let examples = examples![
         "main-fail",
         "main-fail-partial-deep",
-        "effect-rows",
-        "float-operations",
-        "int-grid"
+        "effects-memo-across-lets",
+        "int-range",
+        "main-exit-status"
     ];
     let of_ours = ["closures", "effects", "micro_tail", "set_nat"]
         .map(|name| (name, native_bench(&format!("{name}.sw"))));
@@ -191,6 +191,35 @@ fn optimized_programs_do_what_cranelifts_do() {
             "{name} said nothing"
         );
     }
+}
+
+/// Four hundred arguments, all live across the call: most go through memory,
+/// and the frames are too wide for the usual frame limit (each build gives
+/// itself the lower one its own frames allow).
+#[test]
+fn an_optimized_program_with_wide_frames_does_the_same() {
+    if !have_clang() {
+        return;
+    }
+    let width = 400;
+    let names: Vec<String> = (0..width).map(|i| format!("a{i}")).collect();
+    let source = format!(
+        "import Std (IO, Nat)\n\n\
+         def wide: {}\n  \
+           | Zero, {listed} => {}\n  \
+           | Succ p, {listed} => a399 + wide p {}\n\n\
+         def main(): {{IO}} () := IO.print \"${{wide 3 {}}}\"\n",
+        vec!["Nat"; width + 2].join(" → "),
+        names.join(" + "),
+        names.join(" "),
+        (1..=width)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(" "),
+        listed = names.join(", "),
+    );
+    let ran = same_as_cranelift(&work_dir("optimize-wide"), "wide", &source, &[]);
+    assert_eq!((ran.0, &*ran.1), (Some(0), "81400\n"), "{ran:?}");
 }
 
 /// `build --optimize --verbose ARGS`: what it said.

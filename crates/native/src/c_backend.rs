@@ -17,10 +17,9 @@
 //!   taken modulo the width, a division tests for zero and traps;
 //! - memory is reached through types that may alias anything and need no
 //!   alignment (`M8` to `M64`), at addresses kept as integers;
-//! - a stack slot starts with whatever was in its memory, as in the IR: an
-//!   empty `asm` says it writes the slot, so that reading a slot nothing
-//!   wrote is a read of some fixed bytes and not undefined. It is no
-//!   instruction.
+//! - a stack slot that might be read before it is written ([`crate::slots`])
+//!   starts with whatever was in its memory, as in the IR: an empty `asm`
+//!   says it writes the slot. It is no instruction.
 //!
 //! What the IR says and C can't is lost: that a load never changes
 //! (`readonly`, `can_move`), so clang loads such a word again after a call.
@@ -63,6 +62,8 @@ use cranelift_module::{
 };
 use cranelift_object::ObjectModule;
 
+use crate::slots;
+
 /// The words of arguments that go in registers: what `swiftcall` has.
 const REGISTERS: usize = if cfg!(target_arch = "x86_64") { 6 } else { 8 };
 
@@ -74,7 +75,9 @@ pub(crate) const PINNED_REGISTER: bool = cfg!(target_arch = "aarch64");
 const OUTSIDE_FRAME: usize = if cfg!(target_arch = "x86_64") { 16 } else { 0 };
 
 /// The lines of C to put in one file. A function is never divided, so a file
-/// may be longer.
+/// may be longer. Programs run as fast as from one file, and take as long to
+/// build with 5,000 to 80,000 lines (SW-7469); fewer keep more in the cache
+/// after an edit.
 const PART_LINES: usize = 10_000;
 
 /// Functions written as C, and their data in an object.
@@ -149,7 +152,6 @@ impl CModule {
         if !PINNED_REGISTER {
             self.variable("sw_pinned", 1)?;
         }
-        let part_lines = std::env::var("TMP_LINES").map_or(PART_LINES, |n| n.parse().unwrap());
         let names = self.object.declarations();
         let mut parts = Vec::new();
         let mut open = OpenPart::default();
@@ -172,7 +174,7 @@ impl CModule {
                 ir::UserFuncName::Testcase(_) => 0,
             };
             let lines = text.matches('\n').count();
-            if open.lines > 0 && open.lines + lines > part_lines {
+            if open.lines > 0 && open.lines + lines > PART_LINES {
                 parts.push(std::mem::take(&mut open).close(names, &widths)?);
             }
             open.starts.push((open.lines, (kind, *id)));
@@ -520,14 +522,23 @@ impl Writer<'_> {
             id.as_u32(),
             arguments.join(", ")
         );
+        // clang sees the bodies, and not the runtime's functions.
+        let unfilled = slots::unfilled(func, &|callee| {
+            let signature = func.dfg.ext_funcs[callee].signature;
+            func.dfg.signatures[signature].call_conv != CallConv::Tail
+        });
         for (slot, data) in func.sized_stack_slots.iter() {
-            let _ = writeln!(
+            let _ = write!(
                 self.out,
-                "  _Alignas({}) char ss{slot}[{}]; __asm__(\"\" : \"=m\"(ss{slot}));",
+                "  _Alignas({}) char ss{}[{}];",
                 1u32 << data.align_shift,
-                data.size.max(1),
-                slot = slot.as_u32()
+                slot.as_u32(),
+                data.size.max(1)
             );
+            if unfilled.contains(&slot) {
+                let _ = write!(self.out, " __asm__(\"\" : \"=m\"(ss{}));", slot.as_u32());
+            }
+            self.out.push('\n');
         }
         for block in func.layout.blocks() {
             for &p in func.dfg.block_params(block) {
