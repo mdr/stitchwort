@@ -1111,8 +1111,9 @@ mod tests {
                             captures: vec![next, shared.clone()].into(),
                         })),
                         // Paps of the shared value and the next link, of a
-                        // head that owns nothing and of one that owns a
-                        // cell (so that each link takes a work list).
+                        // global's function value (deep, though it owns
+                        // nothing) and of a head that owns a cell: each
+                        // link takes the work list.
                         2 => pap(
                             Value::Fun(Rc::new(Fun::Global(0))),
                             vec![shared.clone(), next],
@@ -1136,6 +1137,42 @@ mod tests {
                 drop(f);
                 assert_eq!(Rc::strong_count(&watch), if outside { 2 } else { 1 });
             }
+        }
+    }
+
+    /// SW-7417: a closure or pap whose shared value's only other
+    /// reference is inside what it takes out gives that value up first;
+    /// freed the other way round, each link would free the next nested.
+    #[test]
+    fn a_kept_value_shared_only_with_what_is_taken_out_is_given_up_first() {
+        for kind in 0..4 {
+            let mut next = Value::Fun(Rc::new(Fun::DoneK));
+            for i in 0..1_000_000u64 {
+                let held = Value::data(7, [next.clone()]);
+                next = match kind {
+                    // One owned capture beside the kept one: `free_chain`.
+                    0 => Value::Fun(Rc::new(Fun::Closure {
+                        lambda: 0,
+                        captures: vec![next, held].into(),
+                    })),
+                    // Two: the work list (`give_up_kept`).
+                    1 => Value::Fun(Rc::new(Fun::Closure {
+                        lambda: 0,
+                        captures: vec![next, held, Value::data(8, [Value::Nat(i)])].into(),
+                    })),
+                    // A pap of a deep head (the work list), and of a head
+                    // that isn't deep (`owned_fields`).
+                    2 => Value::Fun(Rc::new(Fun::Pap {
+                        head: Value::Fun(Rc::new(Fun::Global(0))),
+                        args: vec![next, held].into(),
+                    })),
+                    _ => Value::Fun(Rc::new(Fun::Pap {
+                        head: Value::Tag(0),
+                        args: vec![next, held].into(),
+                    })),
+                };
+            }
+            drop(next);
         }
     }
 
