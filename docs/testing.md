@@ -447,6 +447,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_MEM_CAP_GB_SELECTED` | The cap for `dev/run-selected` (default 16). | GB | tests | |
 | `STITCHWORT_MEM_PEAK_FILE` | The file `dev/memguard` writes a step's peak memory to. | path | tiers | [Tier reports](#tier-reports) |
 | `STITCHWORT_MEM_REPORT` | `1` makes `dev/memguard` report the peak. | `1` | tiers | [Memory](#memory) |
+| `STITCHWORT_NATIVE_C` | A C compiler and its options (`clang -O1`; clang only) that writes `build --native`'s machine code instead of Cranelift, from the same IR (a spike: [SW-7460](reviews/SW-7460-clang-spike.md)). | command | `build` | |
 | `STITCHWORT_NATIVE_DUMP` | Dumps the native code generator's output. | switch | `run`, `build` | |
 | `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. | count | `run` | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_NATIVE_PARTS` | Compiles every body in parts of this many instructions, so tests exercise large-body code. | count | `run` | |

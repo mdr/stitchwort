@@ -19,6 +19,9 @@
 //! a manifest that names `sw_run_native` and says where they are. The
 //! linker drops what nothing reaches, so that executable has no machine,
 //! bytecode compiler or codec.
+//!
+//! With `--optimize`, clang makes that machine code instead of Cranelift
+//! (`stitchwort_native::clang`), and the code is linked from its objects.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -96,9 +99,50 @@ pub enum NativeMode {
     No,
     /// `--native`: native code or an error, never the machine (D3449).
     Required { verbose: bool },
+    /// `--optimize`: native code by clang, at most `jobs` of it at once, or
+    /// an error, never another way of building.
+    Optimized { verbose: bool, jobs: usize },
     /// Native code where the program compiles to it, else the machine's
     /// object with one warning naming why (D3449; whole program).
     IfPossible { verbose: bool },
+}
+
+/// The flag's name, `--optimize`.
+pub const OPTIMIZE: &str = "optimize";
+
+/// How `--optimize` makes native code.
+#[cfg(feature = "native")]
+type Optimizer = stitchwort_native::clang::Build;
+#[cfg(not(feature = "native"))]
+type Optimizer = std::convert::Infallible;
+
+/// `--optimize`'s clang, or why there is none (the message, then its notes).
+/// The folder it keeps code in isn't known yet.
+#[cfg(feature = "native")]
+fn optimizer(jobs: usize) -> Result<Optimizer, Vec<String>> {
+    use stitchwort_native::clang;
+    let clang = clang::Clang::find().map_err(|mut why| {
+        why[0] = format!("`--{OPTIMIZE}` needs clang: {}", why[0]);
+        why.push(format!("without `--{OPTIMIZE}`, `build` doesn't need it"));
+        why
+    })?;
+    if !clang::TESTED_HERE {
+        eprintln!(
+            "warning: `--{OPTIMIZE}` hasn't been tested on this kind of machine ({} {})",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        );
+    }
+    Ok(clang::Build {
+        clang,
+        cache: None,
+        jobs,
+    })
+}
+
+#[cfg(not(feature = "native"))]
+fn optimizer(_jobs: usize) -> Result<Optimizer, Vec<String>> {
+    Err(vec![super::NO_NATIVE_FEATURE.to_string()])
 }
 
 /// `build TARGET [-o OUT]`: `TARGET` is a file, a project folder (whose one
@@ -123,6 +167,17 @@ pub fn build_executable(
         eprintln!("error: {}", super::NO_NATIVE_FEATURE);
         return ExitCode::FAILURE;
     }
+    // Before the program is checked, which may take a while.
+    let mut optimizer = match native {
+        NativeMode::Optimized { jobs, .. } => match optimizer(jobs) {
+            Ok(optimizer) => Some(optimizer),
+            Err(why) => {
+                report_refusal(&why);
+                return ExitCode::FAILURE;
+            }
+        },
+        _ => None,
+    };
     let (entry, project, default_name) = if Path::new(target).is_dir() {
         if project.is_some() {
             eprintln!(
@@ -176,21 +231,27 @@ pub fn build_executable(
     };
     let limits = stitchwort_rt::Limits::from_core(session.elab.options.limits);
     let native_cache = super::native_code_cache(&entry, project, cache);
+    #[cfg(feature = "native")]
+    if let Some(optimizer) = &mut optimizer {
+        // Beside Cranelift's.
+        optimizer.cache = (native_cache.as_ref()).map(|path| path.with_file_name("native-clang"));
+    }
     discard(session);
     let machine = || {
         (
-            program_object(&stitchwort_rt::encode(&program, &limits)),
+            vec![program_object(&stitchwort_rt::encode(&program, &limits))],
             None,
         )
     };
     let (object, pc_map) = match native {
-        NativeMode::Required { verbose } => {
+        NativeMode::Required { verbose } | NativeMode::Optimized { verbose, .. } => {
             match native_object(
                 &program,
                 &limits,
                 verbose,
                 profiling,
                 native_cache.as_deref(),
+                optimizer.as_ref(),
             ) {
                 Ok(object) => {
                     phases.mark("native code");
@@ -210,6 +271,7 @@ pub fn build_executable(
                 verbose,
                 profiling,
                 native_cache.as_deref(),
+                None,
             ) {
                 Ok(object) => {
                     phases.mark("native code");
@@ -360,6 +422,10 @@ fn namespace_name(function: &str) -> String {
         .map_or("main".to_string(), str::to_ascii_lowercase)
 }
 
+/// The object files of a native build (clang's too, under `--optimize`), and
+/// the `--pc-map` file.
+type NativeObjects = (Vec<Vec<u8>>, Option<String>);
+
 /// `build --native`: the object of [`finish_object`], with the native code
 /// of every body `main` reaches (`stitchwort_native::aot`), or, if any
 /// can't be compiled, why (the message, then its notes): an error for
@@ -373,17 +439,25 @@ fn native_object(
     verbose: bool,
     profiling: Profiling,
     cache: Option<&Path>,
-) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
+    optimizer: Option<&Optimizer>,
+) -> Result<NativeObjects, Vec<String>> {
+    use stitchwort_native::aot::{Backend, compile_object_with};
     let image = stitchwort_rt::code::compile(program);
     let options = stitchwort_native::n1::Options {
         trace_refcounts: false,
         count_bodies: profiling.count_bodies,
         pc_map: profiling.pc_map,
     };
-    let mut cache = super::open_native_cache(cache);
-    let compiled =
-        stitchwort_native::aot::compile_object(program, &image, options, limits, cache.as_mut());
-    super::save_native_cache(cache.as_ref());
+    let compiled = if let Some(optimizer) = optimizer {
+        let backend = Backend::Clang(optimizer);
+        compile_object_with(program, &image, options, limits, backend)
+    } else {
+        let mut cache = super::open_native_cache(cache);
+        let backend = Backend::Cranelift(cache.as_mut());
+        let compiled = compile_object_with(program, &image, options, limits, backend);
+        super::save_native_cache(cache.as_ref());
+        compiled
+    };
     match compiled {
         Ok(code) => {
             if verbose {
@@ -392,7 +466,9 @@ fn native_object(
                 }
             }
             let map = code.pc_map.as_deref().map(pc_map_json);
-            Ok((finish_object(code.object), map))
+            let mut objects = vec![finish_object(code.object)];
+            objects.extend(code.c_objects);
+            Ok((objects, map))
         }
         Err(why) => Err(why),
     }
@@ -407,8 +483,8 @@ pub fn native_executable(
     cache: Option<&Path>,
     out: &Path,
 ) -> Result<(), Vec<String>> {
-    let (object, _) = native_object(program, limits, false, Profiling::default(), cache)?;
-    link(&object, out).map_err(|message| message_lines(&message))
+    let (objects, _) = native_object(program, limits, false, Profiling::default(), cache, None)?;
+    link(&objects, out).map_err(|message| message_lines(&message))
 }
 
 /// An error as printed (`error: …`, then `  note: …` lines) as a refusal's
@@ -443,7 +519,8 @@ fn native_object(
     _verbose: bool,
     _profiling: Profiling,
     _cache: Option<&Path>,
-) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
+    _optimizer: Option<&Optimizer>,
+) -> Result<NativeObjects, Vec<String>> {
     Err(vec![
         "this `stitchwort` was built without the `native` feature".into(),
     ])
@@ -548,21 +625,29 @@ fn add_data(
     (symbol, at)
 }
 
-/// Links `object` with the runtime library into the executable `out`, with
+/// Links `objects` with the runtime library into the executable `out`, with
 /// `$CC`, or `cc`. On failure, what to print.
-fn link(object: &[u8], out: &Path) -> Result<(), String> {
+fn link(objects: &[Vec<u8>], out: &Path) -> Result<(), String> {
     let library = find_library()?;
     let dir = TempDir::new()?;
-    let object_path = dir.path.join("program.o");
-    std::fs::write(&object_path, object)
-        .map_err(|e| format!("error: can't write {}: {e}\n", object_path.display()))?;
+    let mut object_paths = Vec::new();
+    for (i, object) in objects.iter().enumerate() {
+        let name = match i {
+            0 => "program.o".to_string(),
+            _ => format!("code{i}.o"),
+        };
+        let path = dir.path.join(name);
+        std::fs::write(&path, object)
+            .map_err(|e| format!("error: can't write {}: {e}\n", path.display()))?;
+        object_paths.push(path);
+    }
     let cc = std::env::var_os("CC")
         .filter(|cc| !cc.is_empty())
         .unwrap_or_else(|| "cc".into());
     let mut command = Command::new(&cc);
     command
         .args(LINK_FLAGS)
-        .arg(&object_path)
+        .args(&object_paths)
         .arg(&library)
         .args(NATIVE_LIBS)
         .arg(DEAD_STRIP)

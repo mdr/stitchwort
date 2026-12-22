@@ -1,0 +1,320 @@
+//! `stitchwort build --optimize`: clang's native code does what Cranelift's
+//! does, at every limit too; and what `build` says when clang won't do.
+//! Skipped without clang.
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use super::build::{
+    CACHE, ECHO, have_cc, native_bench, run_executable, stitchwort, stitchwort_with_env, text,
+    work_dir,
+};
+
+#[path = "../../../native/tests/it/tail_shapes.rs"]
+mod tail_shapes;
+
+/// Whether there's a clang to test with; if not, says the test is skipped.
+fn have_clang() -> bool {
+    let found = Command::new("clang")
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success());
+    if !found {
+        eprintln!("skipped: no clang");
+    }
+    found && have_cc()
+}
+
+/// An exit code, standard output and standard error.
+type Ran = (Option<i32>, String, String);
+
+/// What `source` does when built by Cranelift, having checked that it does
+/// the same built by clang. `env` is set for both builds, which carry their
+/// limits.
+fn same_as_cranelift(dir: &Path, name: &str, source: &str, env: &[(&str, &str)]) -> Ran {
+    let file = format!("{name}.sw");
+    std::fs::write(dir.join(&file), source).expect("write the source");
+    let [cranelift, clang] = ["--native", "--optimize"].map(|how| {
+        let out = format!("{name}{how}");
+        let built = stitchwort_with_env(
+            dir,
+            &["build", &file, how, "--cache-dir", CACHE, "-o", &out],
+            b"",
+            env,
+        );
+        assert!(
+            built.status.success(),
+            "{name} {how}: {}",
+            text(&built.stderr)
+        );
+        let ran = run_executable(&dir.join(&out), b"a line\nanother\n");
+        (ran.status.code(), text(&ran.stdout), text(&ran.stderr))
+    });
+    assert_eq!(cranelift, clang, "{name}, by Cranelift and by clang");
+    cranelift
+}
+
+/// The steps are counted in a register that clang must leave alone (a
+/// variable, on x86-64), so they run out at the same step.
+#[test]
+fn optimized_code_runs_out_of_steps_at_the_same_step() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-steps");
+    // Two calls a node, and nothing the optimiser turns into a loop.
+    let source = r#"import Std (IO, Nat)
+
+type Tree = | Leaf | Node (left: Tree) (right: Tree)
+
+def make: Nat → Tree
+  | Zero => Node Leaf Leaf
+  | Succ depth => Node (make depth) (make depth)
+
+def Tree.check: Tree → Nat
+  | Leaf => 0
+  | Node left right => 1 + left.check + right.check
+
+def main(): {IO} () :=
+  IO.print "${Nat.pow 2 70}"
+  IO.print "${(make 18).check}"
+"#;
+    let limited =
+        |limit| same_as_cranelift(&dir, "trees", source, &[("STITCHWORT_WORK_LIMIT", limit)]);
+    let enough = limited("1572865");
+    assert_eq!(enough.0, Some(0), "{enough:?}");
+    assert_eq!(enough.1, "1180591620717411303424\n524287\n");
+    let short = limited("1572864");
+    assert_eq!(short.0, Some(2), "{short:?}");
+    assert!(short.2.contains("E-RESOURCE"), "{short:?}");
+}
+
+/// Deep recursion: just inside the frame limit, past it, and failing with
+/// `Fail` from deep inside.
+#[test]
+fn optimized_code_recurses_as_deep_and_stops_at_the_same_depth() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-depth");
+    let program = |depth: u32| {
+        format!(
+            "import Std (IO, Nat)\n\n\
+             def count: Nat → {{Fail}} Nat\n  \
+               | Zero => Fail.fail \"the bottom\"\n  \
+               | Succ Zero => 1\n  \
+               | Succ n => 2 + count n\n\n\
+             def main(): {{IO, Fail}} () := IO.print \"${{count {depth}}}\"\n"
+        )
+    };
+    let low = [("STITCHWORT_NATIVE_FRAMES", "100000")];
+    let inside = same_as_cranelift(&dir, "inside", &program(99_000), &low);
+    assert_eq!((inside.0, &*inside.1), (Some(0), "197999\n"), "{inside:?}");
+    let past = same_as_cranelift(&dir, "past", &program(101_000), &low);
+    assert_eq!(past.0, Some(2), "{past:?}");
+    assert!(
+        past.2.contains("`Main.count` (99999 frames pending)"),
+        "{past:?}"
+    );
+    let failing = program(50_000).replace("| Succ Zero => 1\n  ", "");
+    let failed = same_as_cranelift(&dir, "failed", &failing, &low);
+    assert_eq!(failed.0, Some(1), "{failed:?}");
+    assert!(failed.2.contains("the bottom"), "{failed:?}");
+}
+
+/// Three million iterations of each shape on a stack made for a thousand
+/// frames: a call that wasn't a tail call would run off its end. Words past
+/// the registers go through memory.
+#[test]
+fn optimized_tail_calls_of_every_shape_take_no_stack() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-tail");
+    for (i, (shape, template)) in tail_shapes::tail_shapes().into_iter().enumerate() {
+        let source = template.replace("{N}", "3000000");
+        let low = [("STITCHWORT_NATIVE_FRAMES", "1000")];
+        let ran = same_as_cranelift(&dir, &format!("shape{i}"), &source, &low);
+        assert_eq!(ran.0, Some(0), "{shape}: {ran:?}");
+    }
+}
+
+/// Large bodies are divided into parts that tail-call each other: here every
+/// body is, after each three instructions.
+#[test]
+fn optimized_bodies_in_small_parts_do_the_same() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-parts");
+    let small = [("STITCHWORT_NATIVE_PARTS", "3")];
+    for name in ["closures", "effects", "set_nat"] {
+        let source = native_bench(&format!("{name}.sw"));
+        let ran = same_as_cranelift(&dir, name, &source, &small);
+        assert_eq!(ran.0, Some(0), "{name}: {ran:?}");
+    }
+}
+
+/// Programs that use a wide range of instructions and the effect runtime.
+#[test]
+fn optimized_programs_do_what_cranelifts_do() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-programs");
+    macro_rules! examples {
+        ($($name:literal),*) => {
+            [$(($name, include_str!(concat!("../../../../examples/accept/", $name, ".sw")))),*]
+        };
+    }
+    let examples = examples![
+        "main-fail",
+        "main-fail-partial-deep",
+        "effect-rows",
+        "float-operations",
+        "int-grid"
+    ];
+    let of_ours = ["closures", "effects", "micro_tail", "set_nat"]
+        .map(|name| (name, native_bench(&format!("{name}.sw"))));
+    for (name, source) in examples
+        .map(|(name, source)| (name, source.to_string()))
+        .into_iter()
+        .chain(of_ours)
+        .chain([("echo", ECHO.to_string())])
+    {
+        let ran = same_as_cranelift(&dir, name, &source, &[]);
+        assert!(
+            !ran.1.is_empty() || !ran.2.is_empty(),
+            "{name} said nothing"
+        );
+    }
+}
+
+/// `build --optimize --verbose ARGS`: what it said.
+fn verbose(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let mut all = vec!["build", "--optimize", "--verbose"];
+    all.extend_from_slice(args);
+    let built = stitchwort_with_env(dir, &all, b"", env);
+    assert!(built.status.success(), "{}", text(&built.stderr));
+    text(&built.stderr)
+}
+
+/// `body` as an executable script in `dir`.
+fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
+    let path = dir.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("write the script");
+    let mode = std::fs::Permissions::from_mode(0o755);
+    std::fs::set_permissions(&path, mode).expect("make it executable");
+    path
+}
+
+/// `--verbose` names the clang and its options; a second build compiles no
+/// part, and one with another clang or other options does.
+#[test]
+fn optimized_code_is_kept_for_the_same_clang() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-cache");
+    std::fs::write(dir.join("call.sw"), native_bench("micro_call.sw")).expect("write");
+    let args = ["call.sw", "--cache-dir", "cache"];
+    let first = verbose(&dir, &args, &[]);
+    assert!(first.contains("clang version "), "{first}");
+    assert!(first.contains("with -O1 "), "{first}");
+    assert!(
+        first.contains("clang: compiled 1 parts, 0 from the cache"),
+        "{first}"
+    );
+    let kept = "clang: compiled 0 parts, 1 from the cache";
+    let second = verbose(&dir, &args, &[]);
+    assert!(second.contains(kept), "{second}");
+    let ran = run_executable(&dir.join("call"), b"");
+    assert_eq!(text(&ran.stdout), "1048576000\n");
+    let other = script(&dir, "other-clang", "exec clang \"$@\" -O2");
+    let other = [("STITCHWORT_CLANG", other.to_str().expect("a path"))];
+    let third = verbose(&dir, &args, &other);
+    assert!(third.contains("other-clang ("), "{third}");
+    assert!(third.contains("clang: compiled 1 parts"), "{third}");
+    assert!(verbose(&dir, &args, &other).contains(kept));
+    let without = verbose(&dir, &["call.sw", "--no-cache"], &[]);
+    assert!(without.contains("clang: compiled 1 parts"), "{without}");
+}
+
+/// No clang, or one that can't: an error that says what is missing, and no
+/// executable by another way. Without the flag none of it matters.
+#[test]
+fn without_a_clang_that_will_do_the_build_stops() {
+    let dir = work_dir("optimize-no-clang");
+    std::fs::write(dir.join("call.sw"), native_bench("micro_call.sw")).expect("write");
+    let args = ["build", "call.sw", "--cache-dir", CACHE];
+    let refused = |clang: &str| {
+        let mut args = args.to_vec();
+        args.push("--optimize");
+        let built = stitchwort_with_env(&dir, &args, b"", &[("STITCHWORT_CLANG", clang)]);
+        assert_eq!(built.status.code(), Some(1), "{}", text(&built.stderr));
+        assert!(!dir.join("call").exists(), "an executable was written");
+        text(&built.stderr)
+    };
+    let said = refused("no-such-clang");
+    assert!(
+        said.starts_with(
+            "error: `--optimize` needs clang: there's no `no-such-clang` on the PATH\n  \
+             note: install "
+        ),
+        "{said}"
+    );
+    assert!(
+        said.contains("note: STITCHWORT_CLANG names another clang"),
+        "{said}"
+    );
+    // One that isn't clang: it knows no attribute.
+    let fake = script(
+        &dir,
+        "gcc",
+        "echo 'probe.c:9:2: error: no `swiftcall` calling convention' >&2; exit 1",
+    );
+    let said = refused(fake.to_str().expect("a path"));
+    assert!(
+        said.contains("it has no `swiftcall` calling convention"),
+        "{said}"
+    );
+    if !have_clang() {
+        return;
+    }
+    // One that would save the step counter with the register beside it.
+    if cfg!(target_arch = "aarch64") {
+        let saves = script(
+            &dir,
+            "saves",
+            "for a; do shift; [ \"$a\" = -ffixed-x22 ] || set -- \"$@\" \"$a\"; done\nexec clang \"$@\"",
+        );
+        let said = refused(saves.to_str().expect("a path"));
+        assert!(
+            said.contains("it uses registers it was told not to"),
+            "{said}"
+        );
+    }
+    let none = [("STITCHWORT_CLANG", "no-such-clang")];
+    let built = stitchwort_with_env(&dir, &args, b"", &none);
+    assert!(built.status.success(), "{}", text(&built.stderr));
+}
+
+/// What `--optimize` can't go with is refused by name.
+#[test]
+fn optimize_is_refused_with_other_ways_of_building() {
+    let dir = work_dir("optimize-flags");
+    for other in [&["--machine"][..], &["--js"], &["--native", "--pc-map"]] {
+        let args = [&["build", "x.sw", "--optimize"], other].concat();
+        let refused = stitchwort(&dir, &args, b"");
+        assert_eq!(refused.status.code(), Some(2), "{other:?}");
+        let said = text(&refused.stderr);
+        let named = other.last().expect("a flag");
+        assert!(
+            said.contains("--optimize") && said.contains(named) && said.contains("cannot be used"),
+            "{said}"
+        );
+    }
+}

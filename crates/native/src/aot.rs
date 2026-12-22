@@ -35,7 +35,9 @@ use stitchwort_rt::code::Image;
 use stitchwort_rt::ir::Program;
 use stitchwort_rt::native_aot::{FLAG_RESUMES, Manifest, RUN_NATIVE};
 
-use crate::code_cache::CodeCache;
+use crate::c_backend::CModule;
+use crate::clang;
+use crate::code_cache::{CodeCache, Route};
 use crate::n1::{self, Audit, Emitted, Options};
 
 /// A program's bodies, compiled into an object.
@@ -43,6 +45,11 @@ pub struct ObjectCode {
     /// The object: the code, the tables and the manifest. The caller marks
     /// it for the platform and writes it.
     pub object: object::write::Object<'static>,
+    /// With [`Backend::Clang`], clang's object files, which hold the code
+    /// instead; to be linked with `object`.
+    pub c_objects: Vec<Vec<u8>>,
+    /// And what clang did.
+    clang: Option<String>,
     /// How many bodies were compiled (every one `main` reaches, its entry
     /// included), and in what time.
     pub bodies: usize,
@@ -71,15 +78,42 @@ impl ObjectCode {
                 self.functions.compiled, self.functions.cached
             )
         };
-        vec![format!(
+        let mut lines = vec![format!(
             "native: compiled {} of the {} bodies `main` reaches (frames of at most {} bytes, a stack of {} MiB, in {:.1} ms{cache})",
             self.bodies,
             self.bodies,
             self.max_frame,
             self.stack_size / (1024 * 1024),
             self.compile_time.as_secs_f64() * 1000.0
-        )]
+        )];
+        lines.extend(self.clang.clone());
+        lines
     }
+}
+
+/// What makes the machine code.
+pub enum Backend<'a> {
+    /// Cranelift, with what the cache has of it.
+    Cranelift(Option<&'a mut CodeCache>),
+    /// clang, from the same IR (`c_backend`).
+    Clang(&'a clang::Build),
+}
+
+/// Where the functions and data are defined: in the object, or, `as_c`, the
+/// functions in C.
+fn target(module: &mut CModule, as_c: bool) -> &mut dyn Module {
+    if as_c { module } else { module.object() }
+}
+
+/// [`compile_object_with`] Cranelift.
+pub fn compile_object(
+    program: &Program,
+    image: &Image,
+    options: Options,
+    limits: &stitchwort_rt::Limits,
+    cache: Option<&mut CodeCache>,
+) -> Result<ObjectCode, Vec<String>> {
+    compile_object_with(program, image, options, limits, Backend::Cranelift(cache))
 }
 
 /// Compiles the bodies `program`'s entry reaches (`image` is its compiled
@@ -89,12 +123,12 @@ impl ObjectCode {
 /// native-only.md: there's no machine to fall back to): the message, then
 /// any notes. The object's tables and literals
 /// (`stitchwort_rt::linked::encode`) carry that frame limit.
-pub fn compile_object(
+pub fn compile_object_with(
     program: &Program,
     image: &Image,
     options: Options,
     limits: &stitchwort_rt::Limits,
-    mut cache: Option<&mut CodeCache>,
+    backend: Backend<'_>,
 ) -> Result<ObjectCode, Vec<String>> {
     n1::preflight()?;
     let plan = n1::plan(program, image, &[])?;
@@ -103,7 +137,17 @@ pub fn compile_object(
     let isa = n1::host_isa(true).map_err(fail)?;
     let builder = ObjectBuilder::new(isa, "program", default_libcall_names())
         .map_err(|e| fail(e.to_string()))?;
-    let mut module = ObjectModule::new(builder);
+    let (mut cache, clang) = match backend {
+        Backend::Cranelift(cache) => (cache, None),
+        Backend::Clang(_) if options.pc_map => {
+            return Err(vec![
+                "clang's code has no map from machine code to bytecode".into(),
+            ]);
+        }
+        Backend::Clang(build) => (None, Some(build)),
+    };
+    let mut c_module = CModule::new(ObjectModule::new(builder));
+    let module = target(&mut c_module, clang.is_some());
     let dump = stitchwort_core::env_flag::env_flag("STITCHWORT_NATIVE_DUMP");
     let mut audit = Audit::new(program, image, false);
     let Emitted {
@@ -116,7 +160,7 @@ pub fn compile_object(
         widest,
         pc_map,
     } = n1::emit(
-        &mut module,
+        &mut *module,
         program,
         image,
         &plan,
@@ -124,15 +168,11 @@ pub fn compile_object(
         dump,
         &mut audit,
         true,
-        cache.as_deref_mut(),
-    )?;
-
-    let limits = limits.for_native(max_frame);
-    let tables = stitchwort_rt::linked::encode(program, image, &limits);
-    let stack_size = n1::stack_for(
-        limits.frames as u64,
-        max_frame,
-        &n1::body_name(program, image, widest),
+        if clang.is_some() {
+            Route::Keep
+        } else {
+            Route::Compile(cache.as_deref_mut())
+        },
     )?;
 
     let n_globals = program.globals.len();
@@ -170,6 +210,57 @@ pub fn compile_object(
         &mut lambda_of
             .iter()
             .map(|(code, &l)| (l as usize, functions[code])),
+    )?;
+
+    // The C, now that the data above has said which functions' addresses it
+    // holds.
+    let mut c_objects = Vec::new();
+    let mut clang_said = None;
+    let (max_frame, widest) = match clang {
+        None => (max_frame, widest),
+        Some(build) => {
+            let parts = c_module.parts().map_err(|e| fail(format!("as C: {e}")))?;
+            if dump {
+                for (i, part) in parts.iter().enumerate() {
+                    eprintln!("==== C, part {i}\n{}", part.text);
+                }
+            }
+            let compiled = build.compile(&parts).map_err(fail)?;
+            let frames = compiled.frames;
+            if dump {
+                eprintln!("frames: {frames:?}");
+            }
+            clang_said = Some(format!(
+                "clang: {}\nclang: compiled {} parts, {} from the cache, at most {} at once, in {:.1} s",
+                build.clang.describe(),
+                compiled.compiled,
+                compiled.cached,
+                build.jobs,
+                compiled.time.as_secs_f64()
+            ));
+            c_objects = compiled.objects;
+            let widest = functions
+                .iter()
+                .find(|(_, id)| Some(**id) == frames.widest)
+                .map_or(widest, |(code, _)| *code);
+            let max_frame = n1::level_frame(
+                frames.body,
+                frames.adapter,
+                frames.stub,
+                frames.fold,
+                plan.effects.then_some(frames.runtime),
+            );
+            (max_frame, widest)
+        }
+    };
+    let module = target(&mut c_module, clang.is_some());
+
+    let limits = limits.for_native(max_frame);
+    let tables = stitchwort_rt::linked::encode(program, image, &limits);
+    let stack_size = n1::stack_for(
+        limits.frames as u64,
+        max_frame,
+        &n1::body_name(program, image, widest),
     )?;
 
     // The tables and literals (stage NO6 of native-only.md), in place of the
@@ -240,9 +331,11 @@ pub fn compile_object(
         .define_data(manifest_id, &manifest)
         .map_err(|e| fail(e.to_string()))?;
 
-    let product = module.finish();
+    let product = c_module.into_object().finish();
     Ok(ObjectCode {
         object: product.object,
+        c_objects,
+        clang: clang_said,
         bodies: plan.bodies.len(),
         compile_time: start.elapsed(),
         max_frame,

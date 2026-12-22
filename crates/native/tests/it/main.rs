@@ -27,5 +27,6 @@ mod roots;
 mod s6;
 mod specialised;
 mod spike;
+mod tail_shapes;
 
 use stitchwort_test_alloc as _;
