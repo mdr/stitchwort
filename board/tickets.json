@@ -68800,8 +68800,8 @@
     {
       "id": 7448,
       "title": "[Opus] Check time: unifying Big (tower 7 3 % 7) with Big (0 + tower 7 3 % 7) computes the tower (unify::structure::forced_rules → force_now → native arithmetic); compare without computing, e.g. simplify 0 + x first or compare glued calls structurally before forcing (SW-7440 finding; low priority)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:perf"
