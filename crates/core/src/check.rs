@@ -2622,9 +2622,13 @@ struct Rebuilt<T> {
 /// may ever look at it: `if k == 1000 then f (tower 6 3 % 7) else …`
 /// multiplied out 3^(16^6) at each branch (SW-7434). The call means its
 /// unfolding, so the result is convertible with the folded readback's;
-/// it differs only where a call that steps at once is kept, which reads
-/// back folded ([`quote_folded`], so in every elaborated term) as the same
-/// term, and which only display (`quote_shown`) can tell apart.
+/// it differs only where a call that steps at once is kept. Read back
+/// folded ([`quote_folded`]) that is the same term, but whatever in the
+/// elaborator reads a refined value as written ([`quote_as_written`]) sees
+/// the call where it saw the unfolding: `.read` on `Int.leq (NegSucc m)
+/// (NegSucc (Succ n)) = False` reads the `Int` test, not the `Nat` one it
+/// computes to. So an elaborated term can come out different, though
+/// convertible.
 ///
 /// For substitution, it also works out, in the same pass, whether
 /// [`Unchanged::check`] would accept each value: [`Unchanged`] looks
@@ -3147,8 +3151,8 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
             match v {
                 Value::Sort(_) | Value::Nat(_) | Value::Chars(_) | Value::Refl => {}
                 // Read back, a closure's body is evaluated, and the
-                // readback becomes the new closure's body: a call in it that
-                // steps at once is then stored unfolded, which shows.
+                // readback becomes the new closure's body, in place of the
+                // term and environment it had.
                 Value::Pi(..) | Value::Lam(..) => return false,
                 Value::Data(_, args) => todo.extend(args.iter()),
                 // `Zero`, or `Succ` of a number, which evaluation makes a
