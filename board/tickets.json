@@ -69125,7 +69125,7 @@
     {
       "id": 7467,
       "title": "Offer Cranelift upstream the single stack-pointer move in arm64 prologues, as its x86-64 back end does (aarch64/abi.rs gen_clobber_save); ask Matt before posting anything",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
