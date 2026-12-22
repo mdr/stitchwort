@@ -1,5 +1,5 @@
 {
-  "next": 7492,
+  "next": 7493,
   "tickets": [
     {
       "id": 47,
@@ -68866,17 +68866,24 @@
     {
       "id": 7451,
       "title": "[Sonnet] Elaborating a plain Bool/Nat match whose goal mentions a huge call still computes it ~3 times (421/552 ms at tower 5 5 vs 0.3 ms for the family case); sample and fix as SW-7439/7440 did. Probe in docs/proposals/kernel-kept-calls.md §6 (SW-7444 F1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.\n\n22 Dec 23:08: Opus review: keeping a plain match's goal as written refuses a program main accepts and makes some arms 20-60x slower, since each rewrite computes the call again. Orchestrator's call: keep only the goal built once for all arms and the equations change; the rest waits for unfoldings that survive a rollback.",
+      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.\n\n22 Dec 23:08: Opus review: keeping a plain match's goal as written refuses a program main accepts and makes some arms 20-60x slower, since each rewrite computes the call again. Orchestrator's call: keep only the goal built once for all arms and the equations change; the rest waits for unfoldings that survive a rollback.\n\n22 Dec 23:28: merged and verified (40, 60, tools/fmt uncached 150 namespaces). Its own example only goes from about 475 to 354 ms (the equations); a 30-arm match whose arms all need one call goes from 656 to 22 ms of elaboration. The rest is SW-7488. Model result: Sonnet, needed fixes (first version refused a program main accepts), about 100 min over three rounds (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "4689b65b60",
+        "e57f8d4a21",
+        "90f583ab65",
+        "31a84e6a5f",
+        "2d8fdb8f2e",
+        "9a50592283"
+      ]
     },
     {
       "id": 7452,
@@ -69285,14 +69292,14 @@
     {
       "id": 7477,
       "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.\n\n22 Dec 23:15: trial passed (rbmap 17.4% with declared types, 11.5 points of it without any kinds). The part without kinds is built first as SW-7490. The design docs/proposals/known-kinds.md goes to review before building; the probe is kept on branch lane/SW-7477 (not for merging). Model result: Opus, worked, 27 min (est. 60).",
+      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.\n\n22 Dec 23:15: trial passed (rbmap 17.4% with declared types, 11.5 points of it without any kinds). The part without kinds is built first as SW-7490. The design docs/proposals/known-kinds.md goes to review before building; the probe is kept on branch lane/SW-7477 (not for merging). Model result: Opus, worked, 27 min (est. 60).\n\n22 Dec 23:28: Fable's design review: don't build declared kinds: a wrong kind would be a use after free, every later pass would have to keep kinds true, for 2.6 points on average (4.2 with clang). Orchestrator's call: not built; local kinds measured instead (SW-7492) after SW-7490.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69493,6 +69500,21 @@
     {
       "id": 7491,
       "title": "[Opus] Optimiser: copy a function that walks a list for the std function feeding it (ceiling 70% of 416 sites); first rerun list-cost.sh and the disk ladder after SW-7490/7477: only if a list still costs over 80 instructions an element (natural-code-fast.md 3a)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7492,
+      "title": "[Opus] Native: measure 'local kinds' (only what one body's own instructions establish: after a switch arm, a constructor, a literal, a number primitive), with no parameter, result or field kinds (docs/reviews/SW-7477-design-review.md)",
       "status": "backlog",
       "agent": "",
       "where": "",
