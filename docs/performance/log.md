@@ -9164,7 +9164,8 @@ The full account is [docs/proposals/native-gap.md](../proposals/native-gap.md).
 - **The same Cranelift IR, compiled by clang `-O1` instead of Cranelift**
   (`docs/reviews/SW-7456-probes/clif2c.py`): binary-trees 5.34 G cycles to
   2.53 G (2.11 times), rbmap 4.39 G to 3.07 G (1.43 times, part of it a
-  lighter helper).
+  lighter helper), const-fold 3.65 G to 2.94 G (1.24 times, with another
+  allocator).
 - **Our design written by hand in C** (three-word values, our cell sizes,
   limit checks): binary-trees 1.77 G against Lean's 1.78 G; rbmap 1.53 G
   against Lean's 2.00 G.

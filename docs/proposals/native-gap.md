@@ -38,9 +38,10 @@ can't.** The 3 times is two factors, each with one cause:
    - Part of that is the code generator itself. I translated the exact
      code we hand to Cranelift (the library that writes our machine code)
      into C, instruction for instruction, and gave it to clang: the same
-     code ran **2.1 times faster on binary-trees and 1.4 times faster on
-     the tree benchmark**, with nothing else changed **[measured]**.
-   - The rest (1.4 and 2.0 times) is the shape of what we hand over: each
+     code ran **2.1 times faster on binary-trees, 1.4 on the tree
+     benchmark and 1.2 on const-fold**, with nothing else changed
+     **[measured]**.
+   - The rest (1.4 to 2.0 times) is the shape of what we hand over: each
      step of our internal code becomes a fixed template that re-tests what
      kind of value it has, calls the runtime to reuse a cell, and keeps
      everything alive for an error exit.
@@ -59,7 +60,8 @@ These only become visible once the code is tight, where the checks are 8 to
 
 **Can we fix it?** Yes, and the first step is cheap to test: keep the
 compiler as it is and send its output through a C compiler instead of
-Cranelift for `build --native`. Two programs' hot code say 1.4 to 2.1 times.
+Cranelift for `build --native`. Three programs' hot code say 1.2 to 2.1
+times.
 Then make the templates smarter. No rethink of the value representation,
 the runtime or the reference counting is needed to reach Lean's range.
 
@@ -174,7 +176,27 @@ gap to Lean itself is 2.19.
   free list. Read the hand-written rows as what a design permits, not as
   what a compiler will produce.
 
-### 2.3 dijkstra and expressions (load 34 to 39, so cycles only)
+### 2.3 const-fold (from Lean's suite; a third check of the first step)
+
+| Step | Cycles | Instructions | Factor |
+|---|---:|---:|---:|
+| our executable | 3.65 G | 18.00 G | |
+| the same Cranelift IR as C, clang `-O1` | 2.94 G | 16.85 G | **1.24** (see the caveat) |
+| *Lean's executable* | *1.79 G* | *4.80 G* | *1.64 still to go* |
+
+- Caveat: this program's leaves are 40-byte cells, which our inline cache
+  doesn't take, so they are allocated and freed through the runtime
+  (mimalloc) in ours and through macOS's `malloc` in the translated
+  version, about ten million times. The 1.24 mixes clang with a different
+  allocator, in an unknown direction.
+- We run 3.75 times Lean's instructions here, the most of the three. One
+  visible reason: `eval` owns its argument, and the tree is used again
+  afterwards, so the first `eval` walks a shared tree, counting every
+  node's children up and the node down, where Lean's `eval` borrows. No
+  hand-written version was made of this program, so its remaining 1.64 is
+  not split.
+
+### 2.4 dijkstra and expressions (load 34 to 39, so cycles only)
 
 | Program | ours | plain twin in Stitchwort | Lean | different program | same program, our compiler |
 |---|---:|---:|---:|---:|---:|
@@ -188,7 +210,7 @@ gap to Lean itself is 2.19.
   numbers. `dijkstra-plain.sw` is that algorithm in Stitchwort, with std's
   `Set` and `Array`. The first factor is our library and the abstraction
   the optimiser leaves in; the second is the compiled-code factor of §2.1
-  and §2.2 again, plus std's `Set` against Lean's `TreeSet` (not split).
+  to §2.3 again, plus std's `Set` against Lean's `TreeSet` (not split).
 - **expressions.** The plain twin walks a list of characters where Lean
   indexes bytes, and Lean's port is itself loose (it rebuilds a byte array
   to compare each operator), which is why the same-program factor is only
@@ -197,7 +219,7 @@ gap to Lean itself is 2.19.
 - const-fold, another same-algorithm program: 3.82 G against Lean's 1.81 G,
   2.11 times; limit checks off, no change.
 
-### 2.4 What the machine code looks like
+### 2.5 What the machine code looks like
 
 `Tree.check` is six lines of Stitchwort. Lean's C for it is 15 statements
 (`bench/compare/lean/.lake/build/ir/Compare/BinaryTrees.c`, after `lake
@@ -229,7 +251,7 @@ built for quick compiles.
 
 **Many small things?** No. On plain code one layer, bytecode to machine
 code, is 2.9 to 3.0 times on both programs taken apart, and a single
-change of tool removes 1.4 to 2.1 of it. The layer's cost is made of many
+change of tool removes 1.2 to 2.1 of it. The layer's cost is made of many
 small inefficiencies, but they are symptoms; fixing them one by one inside
 the present scheme is the chipping away Matt doubts.
 
@@ -238,7 +260,7 @@ Lean made differently on purpose:
 
 | Choice | Lean | Us | Why we do it | Measured | Can it change? |
 |---|---|---|---|---:|---|
-| Who writes the machine code | emits C; `lake` runs `clang -O3` (the build trace in `.lake/build/ir/Compare/*.trace`) | Cranelift, from per-instruction templates | fast compiles, no C toolchain, one translation shared with the JIT | 1.4 to 2.1 | yes: §4 (c) |
+| Who writes the machine code | emits C; `lake` runs `clang -O3` (the build trace in `.lake/build/ir/Compare/*.trace`) | Cranelift, from per-instruction templates | fast compiles, no C toolchain, one translation shared with the JIT | 1.2 to 2.1 | yes: §4 (c) |
 | What the code generator is given | C from a typed IR: a constructor's tag and field types are known, a borrowed parameter has no counting | bytecode templates on untyped three-word values: kinds re-tested, generic drops, reuse through the runtime | native code must do exactly what the machine does, in the same order, so the two agree | 1.4 to 2.0 | yes: kind-aware templates; agreement is kept if counts and results are |
 | Abstractions left at run time | ports are plain code; Lean specialises closures and instances | `Std.Parse`, `Graph`, records, closures left in | idiomatic code is the point of the language | 2.6 to 4.8 where a twin exists | under way (handler removal, specialisation) |
 | Value and cell size | 8 bytes a value, 8-byte header (`lean.h` 151-156) | 24 bytes a value, 16-byte header | one layout for the machine and native code; numbers and tags unboxed | 1.06 to 1.19 now; 1.11 to 1.49 in tight code | yes, at a high cost (compact-values.md); not first |
@@ -260,8 +282,8 @@ Speeds are for plain, same-algorithm code against Lean (today 2.1 to 3.1).
 | | (a) Keep Cranelift, fix causes in order | (b) Change values and runtime | (c) An optimising back end (C through clang, or LLVM) |
 |---|---|---|---|
 | What | kind-aware templates, reuse inline, fewer live words; perhaps a cleanup pass of our own | one- or two-word values, our own cell header | the IR we already build goes to clang for `build --native`; then (a)'s template work on top |
-| Reach **[estimated]** | 1.5 to 2.1 times Lean: the template factor (1.4 to 2.0) can go, the code generator's (1.4 to 2.1) stays | 1.06 to 1.19 better than today; more once code is tight | 1.4 to 1.5 times Lean from the swap alone **[measured on two programs' hot bodies]**; 1.0 to 1.5 with the templates |
-| Evidence | §2.1 and §2.2, second rows | Lean rebuilt with our cell sizes; the model's last rows | §2.1 and §2.2, first rows |
+| Reach **[estimated]** | 1.5 to 2.1 times Lean: the template factor (1.4 to 2.0) can go, the code generator's (1.2 to 2.1) stays | 1.06 to 1.19 better than today; more once code is tight | 1.4 to 1.6 times Lean from the swap alone **[measured on three programs' hot bodies]**; 1.0 to 1.5 with the templates |
+| Evidence | §2.1 and §2.2, second rows | Lean rebuilt with our cell sizes; the model's last rows | §2.1 to §2.3, first rows |
 | Cost **[estimated]** | 6 to 10 lanes, each worth a few percent on its own | compact-values.md: the largest refactor on the list, both runners | a spike of 1 lane; 3 to 6 lanes to ship; build time about 1 s per 25,000 lines of generated C **[measured]** against 0.3 to 0.5 s for a small program today |
 | Trust | none added | none added | clang in place of Cranelift for executables. Neither is in the kernel's trust; C's undefined behaviour must be kept out of the emitted code (`-fwrapv`, no aliasing assumptions, unsigned arithmetic only) |
 | Playground, machine | unchanged | every runner changes | unchanged: `run` is the machine and the playground has no native code. `run --native` keeps Cranelift |
@@ -287,9 +309,10 @@ and nothing here replaces it.
   compiles it at `-O1`, and it links the real runtime. Behind a flag. Run
   all fifteen programs and the twins.
   - **Prediction:** binary-trees at least 1.8 times faster than today,
-    rbmap, const-fold and the plain twins at least 1.3; the core ten from
-    3.15 to between 2.2 and 2.6 times Lean (the parsers and dijkstra spend
-    much of their time in the runtime, which doesn't change).
+    rbmap, const-fold and the plain twins at least 1.2, their geometric
+    mean at least 1.4; the core ten from 3.15 to between 2.3 and 2.7 times
+    Lean (the parsers and dijkstra spend much of their time in the runtime,
+    which doesn't change).
   - **Stop line:** if the plain programs' geometric mean improves by less
     than 1.25 times, stop and write up why; the two-body measurements were
     then not representative.
@@ -312,8 +335,8 @@ and nothing here replaces it.
   - The change: the compiler's output goes through clang instead of
     Cranelift for built executables. Stage 1 is a flag-gated spike; nothing
     ships.
-  - What it should do: plain programs 1.3 to 2 times faster **[measured on
-    two programs' hot code, estimated for the rest]**.
+  - What it should do: plain programs 1.2 to 2 times faster **[measured on
+    three programs' hot code, estimated for the rest]**.
 - **Q2: If stage 1 holds, may shipped Stitchwort depend on a C compiler
   being present (or carry one), as Lean does?** [rec: decide after stage
   1's numbers; lean yes, with Cranelift kept as the fallback and for
@@ -329,14 +352,15 @@ and nothing here replaces it.
 
 ## 7. Not explained, not measured
 
-- Only two programs were taken apart to the bottom, both allocation-heavy
-  tree code. A loop over arrays or text was not. memory-game runs 6.3
+- Only two programs were taken apart to the bottom, and a third halfway,
+  all allocation-heavy tree code. A loop over arrays or text was not. memory-game runs 6.3
   times Lean's instructions for 1.76 times its time; I did not look at why.
 - Whether Cranelift, given better IR, would close its factor was not
-  tested: both experiments changed the tool, not the IR. The LLVM rows in
+  tested: the experiments changed the tool, not the IR. The LLVM rows in
   §2.1 suggest a quick code generator on unoptimised code lands where we
   are, whatever its name.
-- rbmap's first step includes a lighter runtime helper (§2.2).
+- rbmap's first step includes a lighter runtime helper (§2.2), and
+  const-fold's a different allocator (§2.3). Only binary-trees' is clean.
 - disk, octopus, matcher and bridge have no plain twin, so their gaps are
   not split between the two factors.
 - The translated C keeps the step counter in memory where ours has a

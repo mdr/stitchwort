@@ -12,7 +12,7 @@ folder (`$S` below). Run from the repository root. `$SW` is a release
 | `bt.c` | binary-trees by hand in C: `-DWIDE` (our layout or Lean's), `-DCHECKS` (our limit checks), `-DOWNED` (`check` owns or borrows) |
 | `rbmap.c` | Lean's rbmap benchmark by hand in C: `-DWIDE`, `-DCHECKS` |
 | `clif2c.py` | translates the Cranelift IR of named bodies in a `STITCHWORT_NATIVE_DUMP` listing to C, instruction for instruction |
-| `bt_clif_driver.c`, `rbmap_clif_driver.c` | a `main`, a context and the runtime helpers the translated bodies reach, in place of the runtime |
+| `bt_clif_driver.c`, `rbmap_clif_driver.c`, `const_fold_clif_driver.c` | a `main`, a context and the runtime helpers the translated bodies reach, in place of the runtime |
 | `lean-padded.sh` | rebuilds one of the Lean ports from Lean's generated C with one constructor's cells padded to our size |
 | `dijkstra-plain.sw` | 2021 day 15 written as the Lean port is (flat array, packed queue) |
 | `switches.patch` | throwaway switches for `crates/native/src/n1.rs`: `SW7456_NOCHECKS=1` (no step, frame or error checks), `SW7456_NOPAC=1` (no return-address signing), read when a program is built. Never merge it |
@@ -31,6 +31,13 @@ python3 -I docs/reviews/SW-7456-probes/clif2c.py $S/rb.dump Main.Tree.ins Main.b
   Main.mkMap 'Main.Tree.ins[reuse]' 'Main.balanceLeft[reuse]' 'Main.balanceRight[reuse]' > $S/rb_clif.c
 nix shell nixpkgs#clang -c clang -O1 -w $S/rb_clif.c docs/reviews/SW-7456-probes/rbmap_clif_driver.c -o $S/rb-clif
 docs/reviews/SW-7456-probes/count.sh -n 5 same-IR-clang $S/rb-clif 2000000
+
+STITCHWORT_NATIVE_DUMP=1 $SW build --native bench/compare/const-fold/main.sw -o $S/cf-ours 2> $S/cf.dump
+python3 -I docs/reviews/SW-7456-probes/clif2c.py $S/cf.dump Main.mkExpr Main.appendAdd Main.appendMul Main.reassoc Main.constFolding \
+  'Main.constFolding.%match1' 'Main.constFolding.%match2' Main.eval 'Main.mkExpr.%62' 'Main.appendAdd[cells]' \
+  'Main.appendMul[cells]' 'Main.constFolding[reuse]' 'Main.mkExpr[reuse]' > $S/cf_clif.c
+nix shell nixpkgs#clang -c clang -O1 -w $S/cf_clif.c docs/reviews/SW-7456-probes/const_fold_clif_driver.c -o $S/cf-clif
+docs/reviews/SW-7456-probes/count.sh -n 5 same-IR-clang $S/cf-clif 20 5
 ```
 
 The drivers' helper numbers (`ext_55` and so on) and context offsets are
