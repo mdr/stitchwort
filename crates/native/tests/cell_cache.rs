@@ -14,7 +14,7 @@ use std::sync::{Mutex, MutexGuard};
 use num_bigint::{BigInt, BigUint};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_native::n1::{Options, compile, stack_for};
-use stitchwort_rt::cell_cache::{ARITIES, CAP, CellCache, block_bytes};
+use stitchwort_rt::cell_cache::{ARITIES, CAP, CellCache, RELEASE_CAP, block_bytes};
 use stitchwort_rt::host::{NoTerminal, RunError};
 use stitchwort_rt::text::Text;
 use stitchwort_rt::value::{Delay, Fields, Fun, Value};
@@ -256,9 +256,11 @@ fn samples() -> Vec<Value> {
 /// distinct, and their bytes and the cache's room make up its capacity.
 fn cached(cache: &CellCache) -> Vec<(u64, u64)> {
     let mut cells = Vec::new();
+    let mut seen = BTreeSet::new();
     for (head, n) in cache.heads.iter().zip(1..) {
         let mut cell = *head;
         while cell != 0 {
+            assert!(seen.insert(cell), "a cell cached twice");
             cells.push((cell, n));
             // SAFETY: a cached block, whose first word is the next's address.
             #[allow(unsafe_code)]
@@ -266,8 +268,6 @@ fn cached(cache: &CellCache) -> Vec<(u64, u64)> {
             cell = next;
         }
     }
-    let addresses: BTreeSet<u64> = cells.iter().map(|c| c.0).collect();
-    assert_eq!(addresses.len(), cells.len(), "a cell cached twice");
     let bytes: u64 = cells.iter().map(|c| block_bytes(c.1)).sum();
     assert_eq!(cache.room + bytes, CAP, "the room is wrong");
     cells
@@ -332,13 +332,15 @@ fn release_caches_every_cell_in_the_order_of_a_drop() {
     assert_eq!(cells.len(), 3);
 }
 
-/// With no room, cells are freed at once and the cache is left as it was.
+/// With `RELEASE_CAP` bytes in the cache, cells are freed at once and it is
+/// left as it was, though native code may still add to it.
 #[test]
 fn release_with_no_room_frees() {
     let _alone = alone();
     leaves_nothing("no room", || {
         let mut cache = CellCache::default();
-        cache.room = block_bytes(2) - 1;
+        let left = CAP - RELEASE_CAP;
+        cache.room = left + block_bytes(2) - 1;
         let before = LIVE.load(Ordering::Relaxed);
         cache.release(Value::data(
             0,
@@ -347,7 +349,7 @@ fn release_with_no_room_frees() {
         // The inner cell of one field fits, the outer of two doesn't.
         assert_eq!(cache.heads[1], 0);
         assert_ne!(cache.heads[0], 0);
-        assert_eq!(cache.room, block_bytes(2) - 1 - block_bytes(1));
+        assert_eq!(cache.room, left + block_bytes(2) - 1 - block_bytes(1));
         let live = LIVE.load(Ordering::Relaxed) - before;
         assert_eq!(live, block_bytes(1) as isize);
     });

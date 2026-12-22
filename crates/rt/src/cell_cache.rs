@@ -50,12 +50,19 @@ pub const ARITIES: u64 = 8;
 /// The most bytes the cache holds, so the blocks it keeps from the
 /// allocator are bounded.
 ///
-/// Cells whose last reference goes wait here too ([`CellCache::release`]),
-/// so a program that frees a big structure at once fills it, and only cells
-/// of the same size use them again. At 64 MB that raised one benchmark's
-/// peak memory by 31%, at 16 MB by 8%, for nearly the same speed
-/// (docs/proposals/leaner-native-code.md, section 6).
-pub const CAP: u64 = 16 << 20;
+/// Native code fills it this far with the cells its matches take apart. A
+/// program that takes a structure apart often builds one of the same cells
+/// next, so they're likely to be used again soon: with 16 MB here,
+/// binary-trees' peak memory rises by 37%.
+pub const CAP: u64 = 64 << 20;
+
+/// The bytes in the cache above which [`CellCache::release`] adds no more.
+///
+/// Less than [`CAP`], since a structure freed whole is often the last of its
+/// kind, and its cells, which serve only cells of their own size, would be
+/// kept from everything else: with 64 MB here, scan's peak memory rises by
+/// 31%, with 16 MB by 8% (docs/proposals/leaner-native-code.md, section 6).
+pub const RELEASE_CAP: u64 = 16 << 20;
 
 /// The size of a cell of `n` fields' allocation: what the cache counts
 /// against [`CAP`].
@@ -119,8 +126,8 @@ impl CellCache {
     }
 
     /// Drops `v`, putting its cell and every cell it alone owns in the
-    /// cache (or, with no room or more than [`ARITIES`] fields, freeing
-    /// them). What dropping it does otherwise, in the same order: a cell
+    /// cache (or, with [`RELEASE_CAP`] bytes in it or more than [`ARITIES`]
+    /// fields, freeing them). What dropping it does otherwise, in the same order: a cell
     /// before its fields, the last field first.
     ///
     /// Depth costs no stack and no memory: cells still to be emptied wait
@@ -154,8 +161,7 @@ impl CellCache {
     }
 
     /// Caches the emptied cell of `n` fields at `cell`, or frees it if it
-    /// is too big or there's no room: native code's own push, for the
-    /// runtime.
+    /// is too big or would take the cache over [`RELEASE_CAP`].
     ///
     /// # Safety
     /// As [`CellCache::full`]'s, for any `n`.
@@ -166,7 +172,7 @@ impl CellCache {
         // SAFETY: the caller's contract; the strong count is the link.
         unsafe {
             match self.heads.get_mut((n as usize).wrapping_sub(1)) {
-                Some(head) if self.room >= bytes => {
+                Some(head) if self.room >= CAP - RELEASE_CAP + bytes => {
                     count(cell, STRONG_AT).write(*head);
                     *head = cell;
                     self.room -= bytes;
