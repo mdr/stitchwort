@@ -1327,7 +1327,6 @@ impl Budget {
         if let Some(left) = left {
             if words > left {
                 self.read_words.set(Some(0));
-                self.read_words_out.set(true);
                 return Err(self.run_out_of_words());
             }
             self.read_words.set(Some(left - words));
@@ -1385,12 +1384,14 @@ impl Budget {
     }
 
     /// Stops the operation for [`Budget::limited_words`], as running out of
-    /// steps does.
+    /// steps does. An operation that had already run out stays out: that
+    /// stop isn't the allowance's, so `limited_words` doesn't take it back.
     #[cold]
     fn run_out_of_words(&self) -> ResourceError {
         if self.exhausted.get().is_some() {
             return self.run_out(self.work.get());
         }
+        self.read_words_out.set(true);
         self.note_ran_out();
         self.exhausted.set(Some(ResourceError::Work));
         self.work_limit.set(0);
@@ -1943,6 +1944,24 @@ mod tests {
         });
         assert_eq!(nested, Ok(None));
         assert_eq!(b.exhausted(), None);
+    }
+
+    /// Going over a part's words after the operation ran out of its own
+    /// steps leaves it out of steps: that stop isn't the part's to take
+    /// back.
+    #[test]
+    fn a_part_over_its_words_after_the_operation_ran_out_keeps_it_out() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 10,
+            ..Limits::default()
+        });
+        let read = b.limited_words(100, || {
+            assert_eq!(steps(&b, 20), Err(ResourceError::Work));
+            b.number_words(|| 200)
+        });
+        assert_eq!(read, Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
     }
 
     #[test]
