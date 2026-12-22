@@ -767,7 +767,11 @@ pub(super) fn note_value_subject(cx: &Ctx, term: &Term, expected: &Value) {
 }
 
 /// The unsolved unknowns `v` has at its head: `v` itself where it is one, or
-/// the arguments of the type it is.
+/// the arguments of the type it is. An argument that is a call is left as
+/// the call ([`force_solved`](stitchwort_core::value::force_solved)), not
+/// computed: this runs on every checked expression, and the type's argument
+/// may be a call that takes long to compute (`Big (tower 6 5 % 7)`,
+/// SW-7439) for a note that only names the value a type is unknown in.
 pub(crate) fn head_unknowns(cx: &Ctx, v: &Value) -> Vec<usize> {
     let g = cx.g();
     let mut out = Vec::new();
@@ -775,7 +779,9 @@ pub(crate) fn head_unknowns(cx: &Ctx, v: &Value) -> Vec<usize> {
         Ok(Value::Neutral(Head::Meta(m), _)) => out.push(m),
         Ok(Value::Data(_, args)) => {
             for arg in args.iter() {
-                if let Ok(Value::Neutral(Head::Meta(m), _)) = force(&g, arg.clone()) {
+                if let Ok(Value::Neutral(Head::Meta(m), _)) =
+                    stitchwort_core::value::force_solved(&g, arg.clone())
+                {
                     out.push(m);
                 }
             }

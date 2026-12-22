@@ -935,13 +935,17 @@ fn enter(
         .collect::<std::result::Result<Vec<_>, _>>()?;
     // The unifier compares with the kernel's conversion, which doesn't look
     // inside solved metavariables: they're substituted first, all in one
-    // call, so what the values share is done once.
-    let parts = [&cx.env[..], &cx.types, &[goal], params, indices, &result];
+    // call, so what the values share is done once. The goal is only
+    // substituted into, never compared, so it is read back as written: a
+    // call in it that steps at once stays the call, where reading it back
+    // unfolded would compute it (`Big (tower 6 5 % 7)`, SW-7439).
+    let parts = [&cx.env[..], &cx.types, params, indices, &result];
     let mut solved = kernel::reread(&g, level, &parts.concat())?.into_iter();
     let mut take = |n: usize| solved.by_ref().take(n).collect::<Vec<_>>();
     let (env, types) = (take(cx.env.len()), take(cx.types.len()));
-    let extra = take(1);
     let (params, indices, result) = (take(params.len()), take(indices.len()), take(result.len()));
+    let identity: Vec<Value> = (0..level).map(Value::var).collect();
+    let extra = kernel::reread_in(&g, &identity, &[goal])?;
     let mut scope = Scope {
         env,
         types,
