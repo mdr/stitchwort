@@ -68721,14 +68721,14 @@
     {
       "id": 7443,
       "title": "[Sonnet] share_closed_data: also lift constructors with Erased fields (records with proof fields; no holes exist when the pass runs, SW-7421 already accepts Erased), with a test; fix the doc's wording on holes (SW-7433 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Measured on scan, expressions, bridge, disk, octopus, matcher, dijkstra (IR dump, pre-change binary): no closed constructor with an Erased field is left built; the only Erased-field constructors are TRMC holes (call in a field, never closed). So saving is 0 and no instruction measurement was made; the change just removes a special case. Unit test opt::tests::erased_fields_are_shared_but_a_turns_hole_stays_built (fails without the fix). A source-level test wasn't possible: proof/type fields are dropped from cells, and Erased fields only arise from polymorphic fields at proofs/types, which the universes rule out in simple probes.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
