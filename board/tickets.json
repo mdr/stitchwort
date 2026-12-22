@@ -1,5 +1,5 @@
 {
-  "next": 7441,
+  "next": 7442,
   "tickets": [
     {
       "id": 47,
@@ -68604,17 +68604,19 @@
     {
       "id": 7436,
       "title": "[Opus] Check time: a huge-number call in a hypothesis's type (if k == 1000 then tower 6 3 % 7 else u) still takes 17 s generating f's equations after SW-7434: equations::performs_abilities → messages::quote_or_written_by_size → quote reads back the full normal form, and declare_equation → declare_def → conv → native::compare_lazily forces the native (SW-7434 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j\n\n22 Dec 11:24: lane done: elaborator read-backs (quote_or_written, quote_folded) stop at 2 G big-number words and write as written; probe 19.6 s → 2.3 s, tower 7 >45 s → 0.9 s; no hash changes. Opus review started (decisions behind cut-short read-backs). Model result: Opus, worked, 35 min (est. 40).",
+      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j\n\n22 Dec 11:24: lane done: elaborator read-backs (quote_or_written, quote_folded) stop at 2 G big-number words and write as written; probe 19.6 s → 2.3 s, tower 7 >45 s → 0.9 s; no hash changes. Opus review started (decisions behind cut-short read-backs). Model result: Opus, worked, 35 min (est. 40).\n\nOpus review docs/reviews/SW-7436-review.md: merge; one-line budget fix 703ba61739 by the review; medium finding → SW-7441 (performs_abilities on cut-short read-backs). Verified on main 157/157.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "597745924e 703ba61739 967bf1c831 31c90be054 420892b3e0"
+      ]
     },
     {
       "id": 7437,
@@ -68673,6 +68675,21 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7441,
+      "title": "[Sonnet] performs_abilities: when its read-back falls back to a call as written (word cap from SW-7436 or step cap) and that call computes a type, skip the equations with an honest reason instead of deciding 'no abilities' (probes g/h with T (tower 6 3 % 7) in docs/reviews/SW-7436-review.md generate eq1 = (n => Done n) where main declines); also recheck auto's mentions_match and similar look-for-a-shape checks on cut-short read-backs (SW-7436 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
       ],
       "epic": "performance",
       "body": "",
