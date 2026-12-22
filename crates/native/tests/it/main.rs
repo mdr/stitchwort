@@ -20,6 +20,7 @@ mod n4;
 mod nat_shaped;
 mod object;
 mod partial_direct;
+mod prologue;
 mod relocatable;
 mod reuse;
 mod roots;
