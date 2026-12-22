@@ -68785,17 +68785,19 @@
     {
       "id": 7447,
       "title": "[Sonnet] data_constants: mark a constant as data only when its depth in a chain of data constants is at most ~64, so native code's uncounted first-use path (no push_frame stack-pointer backstop) can't reach the guard page on a chain of hundreds of thousands of defs; deterministic on both runners. Also the two doc nits: Image::data 'first use' means the program's own use; drop 'Constants are acyclic' (the fixpoint makes cycles safe) (SW-7442 review)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Reviewed by the orchestrator (fixpoint computes depth only once dependencies are known). Verified on main 153/153. Model result: Sonnet, worked, 6 min (est. 25).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "a22a8fec42 65495c6002 49200b8438"
+      ]
     },
     {
       "id": 7448,
