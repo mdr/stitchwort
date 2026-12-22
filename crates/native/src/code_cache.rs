@@ -6,7 +6,7 @@
 //! `Hash`: the stencil, which Cranelift's own incremental cache keys by,
 //! with the name, the base source location and the external names), of
 //! the code generator's settings (the target and every flag), and of whether
-//! and by which version [`crate::prologue`] rewrote the code. The IR is a
+//! [`crate::prologue`] rewrote the code. The IR is a
 //! function of the program alone (the code holds no host address: stage S4
 //! of docs/proposals/standalone-executables.md, and [`crate::n1::listing`]'s
 //! test), and the finished code is a function of the IR and the settings,
@@ -313,7 +313,7 @@ fn key(module: &dyn Module, context: &Context, rewrites: bool) -> Key {
     for value in isa.isa_flags() {
         value.to_string().hash(&mut bytes);
     }
-    rewrites.then_some(prologue::VERSION).hash(&mut bytes);
+    rewrites.hash(&mut bytes);
     let func = &context.func;
     func.name.hash(&mut bytes);
     func.stencil.hash(&mut bytes);
