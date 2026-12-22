@@ -6,7 +6,8 @@
 //! (SW-7436), nor does entering an arm of a case on an indexed family compute
 //! one in the goal (SW-7439) or in a hypothesis's type (SW-7440). Nor does
 //! printing an open goal or a type mismatch (SW-7446), nor comparing `0 +
-//! x` with `x` compute `x` (SW-7448).
+//! x` with `x` compute `x` (SW-7448). Nor does checking an arm of a plain
+//! `Bool` or `Nat` match compute one in the goal (SW-7451).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -83,6 +84,37 @@ def size (m: Nat) (b: Big ((tower 7 3) % 7)) (v: V Nat m): Nat := match v with
   | N => 0
   | C x xs => 1
 ";
+
+/// `tower 7 5` (5^(16^7)) in the goal of a plain match on a `Bool` and on a
+/// `Nat`: each arm's goal was read back computing the call, and comparing
+/// the arm with it computed the call written there (minutes). The second
+/// arm's error keeps each definition from the kernel, which computes the
+/// call itself (SW-7450), so only the elaborator is timed.
+const PLAIN_GOAL: &str = "namespace Probe
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def base (k: Nat): Big k := MkBig 0
+
+def onBool (b: Bool): Big ((tower 7 5) % 7) := match b with
+  | True => base ((tower 7 5) % 7)
+  | False => nosuch
+
+def onNat (m: Nat): Big ((tower 7 5) % 7) := match m with
+  | 0 => base ((tower 7 5) % 7)
+  | Succ k => nosuch
+";
+
+#[test]
+fn a_huge_number_in_a_plain_match_goal_is_not_computed_checking_an_arm() {
+    let (status, stderr) = run_within_30_s(PLAIN_GOAL, "plain-goal");
+    assert!(!status.success(), "check passed: {stderr}");
+    assert_eq!(stderr.matches("E-UNKNOWN-NAME").count(), 2, "{stderr}");
+}
 
 #[test]
 fn a_huge_number_in_a_hypothesis_is_not_computed_entering_a_family_case_arm() {

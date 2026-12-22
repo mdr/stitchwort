@@ -9068,7 +9068,7 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
                 let term = families::check_case(cx, *x, *d, &params, branches, goal, *span)?;
                 return Ok(CaseStart::Done(Term::Loc(*span, Rc::new(term))));
             }
-            let goal_term = cx.quote_folded(goal)?;
+            let goal_term = branch_goal_term(cx, goal)?;
             let split_start = arm_display::root_of(cx, goal);
             Ok(CaseStart::Split(Box::new(CaseSplit {
                 d: *d,
@@ -9079,6 +9079,19 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
         }
         _ => unreachable!("a case"),
     }
+}
+
+/// A split's goal as a term, which each branch evaluates again with the
+/// matched variable substituted. Every call stays as written, as it is in
+/// the goal outside the split: reading a call that steps at once back
+/// forced would compute `tower 5 5 % 7` here, and nothing needs it
+/// computed, since what inspects a branch's goal forces it first.
+fn branch_goal_term(cx: &Ctx, goal: &Value) -> Result<Term> {
+    Ok(stitchwort_core::value::quote_as_written(
+        &cx.g(),
+        cx.level(),
+        goal,
+    )?)
 }
 
 /// What [`enter_branch`] needs to open one constructor's branch of a
@@ -9266,7 +9279,7 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
             }
             effects::unpin_goal(cx, goal, *x)?;
             check::unpin_parameter_types(cx, *x)?;
-            let goal_term = cx.quote_folded(goal)?;
+            let goal_term = branch_goal_term(cx, goal)?;
             let split_start = arm_display::root_of(cx, goal);
             let mut out = Vec::new();
             let mut failed = Vec::new();
