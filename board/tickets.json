@@ -68280,17 +68280,19 @@
     {
       "id": 7417,
       "title": "[Opus] Runtime: closures and arrays could keep one shared field and give it up with themselves, as cells do since SW-7407 (measure first)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 22 Dec 10:22 on Opus; expected 40 min; confirm the path matters before any baseline.\n\n22 Dec 10:59: Opus review docs/reviews/SW-7417-review.md: merge after adding its §1.4 drop-order test; disk +0.4% is real (free_chain's cell loop merged with closures'). Lane resumed for the test, the comment, and a per-arm free_chain try. Model result (lane): Opus, worked, 23 min (est. 40).",
+      "body": "Started 22 Dec 10:22 on Opus; expected 40 min; confirm the path matters before any baseline.\n\n22 Dec 10:59: Opus review docs/reviews/SW-7417-review.md: merge after adding its §1.4 drop-order test; disk +0.4% is real (free_chain's cell loop merged with closures'). Lane resumed for the test, the comment, and a per-arm free_chain try. Model result (lane): Opus, worked, 23 min (est. 40).\n\nFixes after review: §1.4 test added (fails with reversed order), comment fixed, per-arm free_chain tried and dropped (worse). Matched non-incremental builds: expressions −1.1%, disk −0.3%; the earlier disk +0.4% was incremental-build skew (SW-7438). Verified on main 173/173.",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "82e4ad8fe2 f856e12cd6 16c83a6ad3 4c605644de eb4d7b492d 9d09854dd5 2b37eee1bd 065353d0db 6b811d9ad6"
+      ]
     },
     {
       "id": 7418,
