@@ -258,6 +258,39 @@ join it.
 - *Stop line:* rbmap under 10%.
 - *Cheapest disproof:* restrict the patch to kinds that declared types give and
   count again: half a day at most, before any design is written.
+- *Trial, 22 December 2026 (SW-7477): passed, with a catch.* Instructions saved
+  by the letters `k`, `s`, `r`, `e` on today's `main` (stage 1 in), every
+  output checked [measured; least of two runs, but one for matcher, bridge,
+  scan, expressions and pidigits]:
+
+  | | ordinary: study's kinds | declared types | of which needs no kinds | clang: study's kinds | declared types | of which needs no kinds |
+  |---|---:|---:|---:|---:|---:|---:|
+  | rbmap | 17.3% | **17.4%** | 11.5% | 19.0% | **19.2%** | 7.0% |
+  | const-fold | 9.3% | **8.2%** | 4.6% | 12.1% | **9.9%** | 4.1% |
+  | mapops | 7.3% | **6.8%** | 6.4% | 6.0% | **5.5%** | 3.6% |
+  | binary-trees | 6.4% | **7.5%** | 5.4% | 2.1% | **4.0%** | 1.0% |
+  | matcher | 7.0% | **7.5%** | 4.4% | 7.8% | **9.2%** | 2.6% |
+  | dijkstra | 6.9% | **6.9%** | 3.6% | 4.5% | **4.7%** | 2.2% |
+  | disk | 7.4% | **6.2%** | 4.6% | 5.4% | **6.1%** | 3.3% |
+  | bridge | 4.9% | **5.6%** | 3.2% | 4.9% | **7.7%** | 2.6% |
+  | scan | 4.3% | **5.4%** | 3.3% | 2.8% | **3.7%** | 1.9% |
+  | memory-game | 4.6% | **5.1%** | -0.3% | 5.6% | **5.6%** | -0.4% |
+  | octopus | 6.1% | **4.8%** | 1.8% | 2.4% | **1.7%** | 1.2% |
+  | expressions | 3.6% | **4.3%** | 3.2% | | not run | |
+  | pidigits | 0.1% | **0.1%** | 0.1% | 0.0% | **0.0%** | -0.1% |
+
+  Declared types lose almost nothing: 2.2 points at most (const-fold with
+  clang), and often they do better, since a match also says its value's type
+  and constructor, which the study's probe didn't use. The catch is the "no
+  kinds" columns. The two-way switch, the reuse token and the unerased fields
+  need no types, and are two thirds of rbmap's saving on the ordinary build.
+  Kinds themselves add 5.9 points there and 12.1 with clang; elsewhere 0 to 5.4,
+  and 0 to 6.7 with clang. On the core ten, the ordinary build saves 5.4% in
+  all, 2.9% without kinds.
+  Cycles on rbmap fall 11%, and 14% with clang. const-fold's hardly move on the
+  ordinary build, and with clang they rise by 3 to 5%, each of the four times it
+  was measured; I can't explain that.
+  The design is [known-kinds.md](known-kinds.md).
 
 **Stage 3: cheaper number tests.** Cost: medium.
 - Half the ceiling [estimated]: core ten 1.04 and 1.04 more, memory-game -13%,
