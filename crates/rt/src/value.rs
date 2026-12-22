@@ -557,17 +557,18 @@ pub(crate) fn take_from(values: &mut [Value], out: &mut WorkList) {
     }
 }
 
-/// [`take_from`] for the fields of a cell about to be freed, except that
-/// the first deep field that is [shared](Value::is_shared) stays where it
-/// is, to be given up with the cell: that is only a decrement, as long as
-/// the cell goes before anything taken out of it is freed (the walks drop
-/// a value before its children; `Fields::drop` calls [`give_up_shared`]
-/// first), since its other references are then all outside the cell. Only
-/// one may stay: two fields holding the same value would free it inside
-/// the cell's drop, nested, so the second goes to the work list as before.
-/// This is what lets a list of shared items (a `List Char`, whose
-/// characters are shared cells) take [`free_chain`]'s path, with no work
-/// list.
+/// [`take_from`] for the fields of a cell, or the captures of a closure,
+/// about to be freed, except that the first deep field that is
+/// [shared](Value::is_shared) stays where it is, to be given up with the
+/// cell: that is only a decrement, as long as the cell goes before anything
+/// taken out of it is freed (the walks drop a value before its children;
+/// `Fields::drop` and `Fun::drop` call [`give_up_shared`] first), since its
+/// other references are then all outside the cell. Only one may stay: two
+/// fields holding the same value would free it inside the cell's drop,
+/// nested, so the second goes to the work list as before. This is what lets
+/// a list of shared items (a `List Char`, whose characters are shared
+/// cells) take [`free_chain`]'s path, with no work list, and saves a walk a
+/// push and a pop per closure capturing a shared value (SW-7417).
 fn take_owned_from(values: &mut [Value], out: &mut WorkList) {
     let mut kept_shared = false;
     for v in values {
@@ -614,7 +615,7 @@ fn deep_fields(values: &[Value]) -> Deep {
 }
 
 /// [`deep_fields`], counting only the fields [`take_owned_from`] would
-/// take.
+/// take: those of a cell or a closure.
 #[inline(always)]
 fn owned_fields(values: &[Value]) -> Deep {
     let mut found = Deep::None;
@@ -643,25 +644,21 @@ fn owned_fields(values: &[Value]) -> Deep {
 fn free_chain(mut v: Value) {
     let mut items = 1u64;
     loop {
-        let (fields, cell) = match &mut v {
-            Value::Data(_, fields) => (Rc::get_mut(&mut fields.0), true),
+        let fields = match &mut v {
+            Value::Data(_, fields) => Rc::get_mut(&mut fields.0),
             Value::Fun(f) => match Rc::get_mut(f) {
-                Some(Fun::Closure { captures, .. }) => (Some(&mut captures[..]), false),
+                Some(Fun::Closure { captures, .. }) => Some(&mut captures[..]),
                 Some(_) => break,
-                None => (None, false),
+                None => None,
             },
             _ => break,
         };
         // A shared value's drop only gives up a reference. So does a cell's
-        // shared field left in place (`take_owned_from`): `v` is dropped
-        // before its child is looked at.
+        // or closure's shared field left in place (`take_owned_from`): `v`
+        // is dropped before its child is looked at.
         let child = match fields {
             None => None,
-            Some(fields) => match if cell {
-                owned_fields(fields)
-            } else {
-                deep_fields(fields)
-            } {
+            Some(fields) => match owned_fields(fields) {
                 Deep::None => None,
                 Deep::One(at) => Some(std::mem::take(&mut fields[at])),
                 Deep::Many => break,
@@ -738,11 +735,29 @@ impl Fun {
                     resume.take_children(out);
                 }
             }
-            Fun::Closure { captures, .. } => take_from(captures, out),
+            Fun::Closure { captures, .. } => take_owned_from(captures, out),
+            // As for a closure, one shared value stays, the head first.
             Fun::Pap { head, args } => {
-                take_from(std::slice::from_mut(head), out);
-                take_from(args, out);
+                if head.is_shared() {
+                    take_from(args, out);
+                } else {
+                    take_from(std::slice::from_mut(head), out);
+                    take_owned_from(args, out);
+                }
             }
+        }
+    }
+
+    /// Drops the shared value [`Fun::take_children`] left in a closure or
+    /// pap, before what it took out is freed (as [`give_up_shared`]).
+    fn give_up_kept(&mut self) {
+        match self {
+            Fun::Closure { captures, .. } => give_up_shared(captures),
+            Fun::Pap { head, args } => {
+                give_up_shared(std::slice::from_mut(head));
+                give_up_shared(args);
+            }
+            _ => {}
         }
     }
 }
@@ -856,38 +871,44 @@ pub fn shared_jump_k() -> Rc<Fun> {
 impl Drop for Fun {
     fn drop(&mut self) {
         crate::value_census::fun_freed(self);
-        if let Fun::Closure { captures, .. } = self {
-            match deep_fields(captures) {
-                // Its captures' own drops free nothing more.
-                Deep::None => {
-                    return crate::call_counts::hit_free(crate::call_counts::Free::Closure, false);
-                }
-                Deep::One(at) => {
-                    crate::call_counts::hit_free(crate::call_counts::Free::Closure, true);
-                    return free_chain(std::mem::take(&mut captures[at]));
-                }
-                Deep::Many => {}
+        // A closure, or a pap once a shared head is given up, frees with no
+        // work list when at most one of its values is deep and not shared.
+        // Its shared value, if one is left in place, is given up first: its
+        // other references are all elsewhere, so that frees nothing
+        // (`take_owned_from`).
+        let (fields, kind) = match self {
+            Fun::Closure { captures, .. } => {
+                (Some(&mut captures[..]), crate::call_counts::Free::Closure)
             }
-        }
-        if let Fun::Pap { head, args } = self
-            && head.is_shared()
-        {
-            // Giving up the head is only a decrement: its other references
-            // are elsewhere, so nothing is freed here.
-            drop(std::mem::take(head));
-            match deep_fields(args) {
-                Deep::None => {
-                    return crate::call_counts::hit_free(crate::call_counts::Free::Pap, false);
+            Fun::Pap { head, args } => {
+                if head.is_shared() {
+                    drop(std::mem::take(head));
                 }
+                let fields = if head.is_deep() {
+                    None
+                } else {
+                    Some(&mut args[..])
+                };
+                (fields, crate::call_counts::Free::Pap)
+            }
+            _ => (None, crate::call_counts::Free::OtherFun),
+        };
+        if let Some(fields) = fields {
+            match owned_fields(fields) {
+                // Its values' own drops free nothing more.
+                Deep::None => return crate::call_counts::hit_free(kind, false),
                 Deep::One(at) => {
-                    crate::call_counts::hit_free(crate::call_counts::Free::Pap, true);
-                    return free_chain(std::mem::take(&mut args[at]));
+                    crate::call_counts::hit_free(kind, true);
+                    let child = std::mem::take(&mut fields[at]);
+                    give_up_shared(fields);
+                    return free_chain(child);
                 }
                 Deep::Many => {}
             }
         }
         let mut pending = WorkList::new();
         self.take_children(&mut pending);
+        self.give_up_kept();
         crate::call_counts::hit_free(self.free_kind(), !pending.is_empty());
         free(&mut pending);
     }
@@ -1058,6 +1079,63 @@ mod tests {
             drop(f);
             let Value::Fun(h) = &head else { unreachable!() };
             assert_eq!(Rc::strong_count(h), 1);
+        }
+    }
+
+    /// SW-7417: chains of closures and paps that each capture a shared
+    /// value beside the next link are freed without recursing, with or
+    /// without a reference to that value outside the chain (without one,
+    /// the last link frees it), and give it up once per link.
+    #[test]
+    fn chains_capturing_a_shared_value_are_freed_without_recursing() {
+        let pap = |head: Value, args: Vec<Value>| {
+            Value::Fun(Rc::new(Fun::Pap {
+                head,
+                args: args.into(),
+            }))
+        };
+        for kind in 0..4 {
+            for outside in [false, true] {
+                let shared = Value::data(1, [Value::data(2, [Value::Nat(0)])]);
+                let mut f = Value::Fun(Rc::new(Fun::DoneK));
+                for i in 0..1_000_000u64 {
+                    let next = std::mem::take(&mut f);
+                    f = match kind {
+                        // The shared value first, then last.
+                        0 => Value::Fun(Rc::new(Fun::Closure {
+                            lambda: 0,
+                            captures: vec![shared.clone(), Value::Nat(i), next].into(),
+                        })),
+                        1 => Value::Fun(Rc::new(Fun::Closure {
+                            lambda: 0,
+                            captures: vec![next, shared.clone()].into(),
+                        })),
+                        // Paps of the shared value and the next link, of a
+                        // head that owns nothing and of one that owns a
+                        // cell (so that each link takes a work list).
+                        2 => pap(
+                            Value::Fun(Rc::new(Fun::Global(0))),
+                            vec![shared.clone(), next],
+                        ),
+                        _ => {
+                            let head = Value::Fun(Rc::new(Fun::Closure {
+                                lambda: 0,
+                                captures: vec![Value::data(3, [Value::Nat(i)])].into(),
+                            }));
+                            pap(head, vec![shared.clone(), next])
+                        }
+                    };
+                }
+                let Value::Data(_, fields) = &shared else {
+                    unreachable!()
+                };
+                let watch = fields.0.clone();
+                if !outside {
+                    drop(shared);
+                }
+                drop(f);
+                assert_eq!(Rc::strong_count(&watch), if outside { 2 } else { 1 });
+            }
         }
     }
 
