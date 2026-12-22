@@ -551,7 +551,7 @@ pub fn reread(
     k::reread(g, level, values)
 }
 
-/// Each of `values` read back folded and evaluated again in `env`
+/// Each of `values` read back as written and evaluated again in `env`
 /// (`check::reread_in`).
 pub fn reread_in(
     g: &Ev,

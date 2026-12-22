@@ -168,6 +168,30 @@ fn substitution_keeps_glued_calls_that_dont_change() {
     g.machine.glue.set(false);
 }
 
+/// A case's goal is made again for each branch (`reread_in`), and that
+/// keeps a call that steps at once as the call, as substitution does:
+/// forcing it computed a huge number in a goal that never looks at it
+/// (SW-7437).
+#[test]
+fn rereading_a_goal_keeps_glued_calls_that_step_at_once() {
+    let mut p = Prelude::new();
+    let double = define_double(&mut p);
+    let g = &p.g;
+    let identity: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    g.machine.glue.set(true);
+    let at_once = app(Term::Def(double), [p.num(3)]);
+    let values: Vec<Value> = [at_once.clone(), eq(Some(p.nat_ty()), at_once, at(X))]
+        .iter()
+        .map(|t| eval(&g.ev(), &identity, t).unwrap())
+        .collect();
+    let got = reread_in(&g.ev(), &identity, &values).unwrap();
+    assert!(
+        matches!(&got[0], Value::Call(id, ..) if *id == double),
+        "kept as the call"
+    );
+    g.machine.glue.set(false);
+}
+
 /// Function types are read back and evaluated again whole. The closures
 /// that makes hold one environment between them, not a copy of the context
 /// each: a `case` of n branches under n function-typed hypotheses re-reads
