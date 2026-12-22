@@ -1,5 +1,5 @@
 {
-  "next": 7487,
+  "next": 7488,
   "tickets": [
     {
       "id": 47,
@@ -69388,7 +69388,7 @@
     {
       "id": 7484,
       "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69419,6 +69419,21 @@
       "id": 7486,
       "title": "[Sonnet] List.toMap on pairs already in key order takes 1,800 instructions a pair (SW-7482)",
       "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7487,
+      "title": "[Sonnet] Paper: classify the list-pipeline sites in aoc/ and tools/fmt by producer and consumer: would a dozen fusion rules reach half of them? (natural-code-fast.md stage B's disproof, before D4152)",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
