@@ -69433,14 +69433,14 @@
     {
       "id": 7487,
       "title": "[Sonnet] Paper: classify the list-pipeline sites in aoc/ and tools/fmt by producer and consumer: would a dozen fusion rules reach half of them? (natural-code-fast.md stage B's disproof, before D4152)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 23:13: a dozen rules fully fuse 118 of 416 sites (28%), 40 rules 48%: under stage B's line of half, so fusion by proved rules isn't recommended (D4152). Fable is revising stage B with these counts. Model result: Sonnet, worked, 12 min (est. 35).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
