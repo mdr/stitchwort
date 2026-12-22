@@ -1,5 +1,5 @@
 {
-  "next": 7442,
+  "next": 7444,
   "tickets": [
     {
       "id": 47,
@@ -68554,17 +68554,19 @@
     {
       "id": 7433,
       "title": "[Opus] Measure first: lift closed constructors bound by let inside function bodies to constants (e.g. MkPair(\"do()\", Do) built per call) (SW-7421 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 11:47: lane done: share_closed_data lifts closed constructors in bodies to constants; scan −18.0%, expressions −3.4%, geomean −4.0% instructions (matched non-incremental builds); native step pin 252→254. Opus review started. Model result: Opus, worked, 20 min (est. 40).",
+      "body": "22 Dec 11:47: lane done: share_closed_data lifts closed constructors in bodies to constants; scan −18.0%, expressions −3.4%, geomean −4.0% instructions (matched non-incremental builds); native step pin 252→254. Opus review started. Model result: Opus, worked, 20 min (est. 40).\n\nOpus review docs/reviews/SW-7433-review.md: merge; gain is general to Std.Parse users (failure notes, literal requests). Orchestrator's call: accept one extra step and frame on a constant's first use (as SW-7399's constants already do); follow-ups SW-7442 (inline first use), SW-7443 (Erased fields). Verified on main 356/356.",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "0331ca9b02 7c94277934 3d07c0ebba 73a0578cbc 9ed66dbbb2"
+      ]
     },
     {
       "id": 7434,
@@ -68690,6 +68692,36 @@
       "where": "",
       "labels": [
         "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7442,
+      "title": "[Opus] Runtime: a constant whose body is closed data is built inline on first use, without a frame, on the machine and native code, so lifting data to constants (SW-7399, SW-7433) no longer adds a step and a frame on first use (SW-7433 review: STITCHWORT_NATIVE_FRAMES edge 53 → 54 on a 51-deep probe)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7443,
+      "title": "[Sonnet] share_closed_data: also lift constructors with Erased fields (records with proof fields; no holes exist when the pass runs, SW-7421 already accepts Erased), with a test; fix the doc's wording on holes (SW-7433 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",
