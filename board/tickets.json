@@ -68685,8 +68685,8 @@
     {
       "id": 7441,
       "title": "[Sonnet] performs_abilities: when its read-back falls back to a call as written (word cap from SW-7436 or step cap) and that call computes a type, skip the equations with an honest reason instead of deciding 'no abilities' (probes g/h with T (tower 6 3 % 7) in docs/reviews/SW-7436-review.md generate eq1 = (n => Done n) where main declines); also recheck auto's mentions_match and similar look-for-a-shape checks on cut-short read-backs (SW-7436 review)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug"
