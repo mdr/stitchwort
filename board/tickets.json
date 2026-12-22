@@ -68602,9 +68602,9 @@
     {
       "id": 7436,
       "title": "[Opus] Check time: a huge-number call in a hypothesis's type (if k == 1000 then tower 6 3 % 7 else u) still takes 17 s generating f's equations after SW-7434: equations::performs_abilities → messages::quote_or_written_by_size → quote reads back the full normal form, and declare_equation → declare_def → conv → native::compare_lazily forces the native (SW-7434 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "lane/SW-7436",
       "labels": [
         "kind:perf"
       ],
