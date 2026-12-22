@@ -68558,7 +68558,7 @@
     {
       "id": 7434,
       "title": "[Sonnet] Compile time: a huge-number call in a branch that never runs (tower 6 3) makes stitchwort run take 57 s on main; find which stage before the optimiser's fold evaluates it and bound it (repro in docs/reviews/SW-7421-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
