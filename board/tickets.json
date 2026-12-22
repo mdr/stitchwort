@@ -68783,8 +68783,8 @@
     {
       "id": 7447,
       "title": "[Sonnet] data_constants: mark a constant as data only when its depth in a chain of data constants is at most ~64, so native code's uncounted first-use path (no push_frame stack-pointer backstop) can't reach the guard page on a chain of hundreds of thousands of defs; deterministic on both runners. Also the two doc nits: Image::data 'first use' means the program's own use; drop 'Constants are acyclic' (the fixpoint makes cycles safe) (SW-7442 review)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug"
