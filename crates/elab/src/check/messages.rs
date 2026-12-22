@@ -1292,8 +1292,38 @@ pub(crate) fn within_read_steps<T, E>(
     Ok(read)
 }
 
+/// The most words of big-number work ([`stitchwort_core::native::number_words`])
+/// a read-back with a fallback that computes nothing may do
+/// ([`within_read_work`]). Steps alone don't bound its time: each
+/// multiplication is one step, however large its numbers, so `tower 6 3 %
+/// 7` (3^(16^6) mod 7) in a hypothesis took seconds per read-back in 96
+/// steps (SW-7436). About the time [`READ_STEPS`] steps take: the count is
+/// schoolbook's bound, while the numbers multiply faster, so a word costs
+/// far less than a step (squaring up to 3^(2^21), 0.9 G words, took 50 ms
+/// a read-back; 1.5 M steps of counting, 70 ms).
+pub(crate) const READ_WORDS: u64 = 2_000_000_000;
+
+/// [`within_read_steps`], doing at most [`READ_WORDS`] words of big-number
+/// work too: `None` where it would do more. For a read-back only: its
+/// fallback is a convertible term, so a read cut short changes how a term
+/// is written, never whether something checks.
+pub(crate) fn within_read_work<T, E>(
+    g: &Ev,
+    read: impl FnOnce() -> std::result::Result<T, E>,
+) -> std::result::Result<Option<T>, E> {
+    let budget = &g.machine.budget;
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    let read = within_read_steps(g, || budget.limited_words(READ_WORDS, read))?.flatten();
+    if read.is_none() {
+        budget.set_ran_out_in(ran_out_in);
+    }
+    Ok(read)
+}
+
 /// `value` read back unfolded, or as written if that is too large or takes
-/// more than [`READ_STEPS`] steps to compute (then with `true`): a
+/// more than [`READ_STEPS`] steps or [`READ_WORDS`] words to compute (then
+/// with `true`): a
 /// convertible term, since a call as written computes to the same value.
 /// Anything else that fails, running out of the operation's own work
 /// included, is passed on, and a value too large to write either way keeps
@@ -1303,7 +1333,7 @@ pub(crate) fn quote_or_written(
     level: usize,
     value: &Value,
 ) -> std::result::Result<(Term, bool), ResourceError> {
-    match within_read_steps(g, || quote_or_written_by_size(g, level, value))? {
+    match within_read_work(g, || quote_or_written_by_size(g, level, value))? {
         Some(read) => Ok(read),
         None => Ok((
             stitchwort_core::value::quote_as_written(g, level, value)?,
@@ -1353,8 +1383,8 @@ pub(super) const FOLDED_NODES: u64 = 2_000_000;
 
 /// `value::quote_folded`, or, where a call that steps at once computes a
 /// value too large to write out (`grow 30 (Leaf x)` in a hypothesis that
-/// is only along for the ride) or takes more than [`READ_STEPS`] steps to,
-/// every call written as the call (`value::quote_as_written`): a
+/// is only along for the ride) or takes more than [`READ_STEPS`] steps or
+/// [`READ_WORDS`] words to, every call written as the call (`value::quote_as_written`): a
 /// convertible term, so a `rewrite`, a `match` or an open goal that merely
 /// carries such a hypothesis doesn't run out, or fill the memory (SW-4091).
 /// The node cap alone doesn't bound the memory: what the read forces stays
@@ -1373,7 +1403,7 @@ pub(crate) fn quote_folded(
     // fallback succeeds.
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
-    let read = within_read_steps(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
+    let read = within_read_work(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
     let error = match read.map(Option::flatten) {
         Ok(Some(term)) => return Ok(term),
         Ok(None) => None,

@@ -626,6 +626,13 @@ pub struct Budget {
     /// Whether an operation on a big number costs a step per machine word
     /// it works through ([`Budget::number_words`]).
     number_words: Cell<bool>,
+    /// The words of big-number work a read-back with a cheaper fallback may
+    /// still do ([`Budget::limited_words`]), if one is running: counted
+    /// apart from the steps, so the operation's own limit never sees them.
+    read_words: Cell<Option<u64>>,
+    /// Whether `read_words` ran out, stopping the operation until
+    /// [`Budget::limited_words`] takes the stop back.
+    read_words_out: Cell<bool>,
     /// A wall-clock deadline for the operations running, if the host set one
     /// ([`Budget::set_deadline`]), read every [`POLL`] steps like the
     /// cancellation flag.
@@ -670,6 +677,8 @@ impl Default for Budget {
             watching: Cell::new(false),
             cancelled: Cell::new(false),
             number_words: Cell::new(false),
+            read_words: Cell::new(None),
+            read_words_out: Cell::new(false),
             deadline: Cell::new(None),
             timed_out: Cell::new(false),
             work_cap: Cell::new(None),
@@ -1305,17 +1314,88 @@ impl Budget {
 
     /// Charges `words` steps for a native operation on big numbers, when
     /// they count ([`Budget::count_number_words`]).
+    /// Also takes them off a running [`Budget::limited_words`]'s
+    /// allowance, stopping the operation where that runs out.
     #[inline]
     pub fn number_words(&self, words: impl FnOnce() -> u64) -> Result<()> {
-        if !self.number_words.get() {
+        let counted = self.number_words.get();
+        let left = self.read_words.get();
+        if !counted && left.is_none() {
             return Ok(());
         }
-        let work = self.work.get().saturating_add(words());
+        let words = words();
+        if let Some(left) = left {
+            if words > left {
+                self.read_words.set(Some(0));
+                return Err(self.run_out_of_words());
+            }
+            self.read_words.set(Some(left - words));
+        }
+        if !counted {
+            return Ok(());
+        }
+        let work = self.work.get().saturating_add(words);
         self.work.set(work);
         if work > self.work_limit.get() {
             return self.slow_step(work);
         }
         Ok(())
+    }
+
+    /// Runs `f` allowed at most `words` words of big-number work (what
+    /// [`crate::native::number_words`] counts for each native operation), and
+    /// `Ok(None)` if it does more: for a read-back with a cheaper fallback,
+    /// whose steps don't bound its time, since one multiplication of numbers
+    /// of millions of digits is one step (`tower 6 3 % 7` in a hypothesis,
+    /// SW-7436). The words are counted apart from the steps, so they never
+    /// make the operation run out: going over stops `f` only, and the
+    /// operation carries on as [`Budget::limited`]'s caller's does. Inside
+    /// another, `f` has at most what that one has left, and going over that
+    /// is the outer one's to take back.
+    pub fn limited_words<T, E>(
+        &self,
+        words: u64,
+        f: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<Option<T>, E> {
+        if self.exhausted.get().is_some() {
+            return f().map(Some);
+        }
+        let outer = self.read_words.get();
+        let start = outer.map_or(words, |left| left.min(words));
+        self.read_words.set(Some(start));
+        let result = f();
+        let left = self.read_words.get().unwrap_or(0);
+        let out = self.read_words_out.replace(false);
+        self.read_words
+            .set(outer.map(|o| o.saturating_sub(start.saturating_sub(left))));
+        if out && outer.is_some_and(|o| o <= words) {
+            // The outer allowance ran out with this one's: the outer
+            // `limited_words` takes the stop back.
+            self.read_words_out.set(true);
+            return result.map(Some);
+        }
+        if out && self.exhausted.get() == Some(ResourceError::Work) {
+            self.exhausted.set(None);
+            self.ran_out_in.set(None);
+            self.arm();
+            return Ok(None);
+        }
+        result.map(Some)
+    }
+
+    /// Stops the operation for [`Budget::limited_words`], as running out of
+    /// steps does. An operation that had already run out stays out: that
+    /// stop isn't the allowance's, so `limited_words` doesn't take it back.
+    #[cold]
+    fn run_out_of_words(&self) -> ResourceError {
+        if self.exhausted.get().is_some() {
+            return self.run_out(self.work.get());
+        }
+        self.read_words_out.set(true);
+        self.note_ran_out();
+        self.exhausted.set(Some(ResourceError::Work));
+        self.work_limit.set(0);
+        ResourceError::Work
     }
 
     /// The steps the running operation may still take before it runs out.
@@ -1838,6 +1918,50 @@ mod tests {
         // A second part draws on what is left.
         assert_eq!(b.limited(&mut remaining, || steps(&b, 95)), Ok(None));
         assert_eq!(remaining, 0);
+    }
+
+    /// Words of big-number work stop only the part allowed them, and cost
+    /// the operation no steps (SW-7436).
+    #[test]
+    fn a_part_allowed_some_number_words_ends_without_ending_the_operation() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 1_000,
+            ..Limits::default()
+        });
+        let words = |n: u64| b.number_words(|| n);
+        assert_eq!(b.limited_words(100, || words(60)), Ok(Some(())));
+        assert_eq!(b.limited_words(100, || words(60).and(words(60))), Ok(None));
+        assert_eq!(b.exhausted(), None);
+        // Outside such a part, and not counted otherwise, words are free.
+        assert_eq!(words(10_000), Ok(()));
+        assert_eq!(steps(&b, 990), Ok(()));
+        // Inside another, a part has what the outer one has left, and going
+        // over that ends the outer one.
+        let nested = b.limited_words(100, || {
+            words(70)?;
+            b.limited_words(50, || words(40))
+        });
+        assert_eq!(nested, Ok(None));
+        assert_eq!(b.exhausted(), None);
+    }
+
+    /// Going over a part's words after the operation ran out of its own
+    /// steps leaves it out of steps: that stop isn't the part's to take
+    /// back.
+    #[test]
+    fn a_part_over_its_words_after_the_operation_ran_out_keeps_it_out() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 10,
+            ..Limits::default()
+        });
+        let read = b.limited_words(100, || {
+            assert_eq!(steps(&b, 20), Err(ResourceError::Work));
+            b.number_words(|| 200)
+        });
+        assert_eq!(read, Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
     }
 
     #[test]
