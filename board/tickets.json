@@ -68774,17 +68774,19 @@
     {
       "id": 7446,
       "title": "[Sonnet] Goal display and mismatch messages compute huge glued numbers: native_runs_shown forces the inner call for a hole's 'computes to' line, and pretty::value_for_message_in → quote_shown_at_most does too; bound or keep as written; also 'computes to Big (152587890625 % 7)' stops partway (SW-7439 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Reviewed by the orchestrator (display-only; reuses SW-7436's word budget, READ_WORDS moved to core). Merge conflict in dead_branch_big_number.rs header with SW-7440 resolved. Verified on main 28/28. Follow-ups SW-7452 (mismatch unifier 9 s), SW-7453 (remaining quote_shown callers, % not run). Model result: Sonnet, worked, 29 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "ed9252d6dd 2738887483 3eaf3e6a57"
+      ]
     },
     {
       "id": 7447,
