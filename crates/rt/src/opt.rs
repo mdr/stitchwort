@@ -3231,7 +3231,8 @@ impl Simp<'_> {
             // (A function being simplified is a placeholder constant
             // meanwhile, so its parameters are counted too.)
             Expr::Global(h) => {
-                self.cx.params[h.0 as usize] == 0
+                h.0 as usize != made
+                    && self.cx.params[h.0 as usize] == 0
                     && matches!(
                         self.cx.globals[h.0 as usize].kind,
                         GlobalKind::Constant { .. }
