@@ -5708,43 +5708,95 @@ pub fn quote_as_written(g: &Ev, level: usize, value: &Value) -> Result<Term> {
 }
 
 /// [`quote_as_written`], or `otherwise` where that is too large to write
-/// out. Kept as the call, a call is written with its arguments, even one it
-/// discards: `ignore True t` with `t` a tree of 2^40 nodes that shares its
-/// parts is a few nodes as a value and 2^40 as a term, where computing the
-/// call drops `t` (SW-7455). So a caller whose value may hold one gives a
-/// read-back that computes such calls, [`quote_folded`] or [`quote`].
+/// out or too costly. Kept as the call, a call is written with its
+/// arguments, even one it discards: `ignore True t` with `t` a tree of 2^40
+/// nodes that shares its parts is a few nodes as a value and 2^40 as a term,
+/// where computing the call drops `t` (SW-7455). And writing a lambda out
+/// evaluates its body: `ignore True (u => f30 Leaf)` is a small term that
+/// takes 2^30 steps to write (SW-7450). So a caller whose value may hold one
+/// gives a read-back that computes such calls, [`quote_folded`] or
+/// [`quote`].
 ///
 /// Either is a term for `value`: they differ only in which calls are
 /// written as their unfoldings, and a call and its unfolding are
 /// convertible. So which one is used can decide whether an operation runs
 /// out of resources, never what it answers.
 ///
-/// Only the size limit ([`ResourceError::Size`]) is a reason to try
-/// `otherwise`. Running out of steps or stack, or being cancelled, ends the
-/// operation as ever. The first attempt leaves nothing behind but the steps
-/// it took, which stay charged, since they bound the time spent: its part
-/// of a term is dropped, and the notes of what was too large and where are
-/// put back, so an error from `otherwise` is reported with its own.
+/// Neither is always the cheaper, by any factor, and which is can't be told
+/// beforehand. So they take turns, each with a few steps
+/// ([`crate::budget::FIRST_READ_STEPS`]) and as much big-number work as takes
+/// as long, then four times as much each, until one is done. Let `c` be what
+/// the cheaper one takes, in steps or in big-number work counted as steps,
+/// whichever is more. The turns before the last round come to under `4/3 c`
+/// for each of the two, and the as-written read, which goes first, takes
+/// under `4 c` in the last: under `8 c` in all, or one first turn and `c`
+/// where that round is the first. The steps stay charged, since they bound
+/// the time spent.
+///
+/// One that can't write the value at all, its term too large
+/// ([`ResourceError::Size`], or `None` from `otherwise`), is out, and the
+/// other goes on with no limit but the operation's. If both are, the error is
+/// `otherwise`'s, or the as-written read's where `otherwise` gives `None`. The operation running out of its own steps, in either's
+/// turn, or of stack or time, or being cancelled, ends it as ever.
+///
+/// A turn that fails leaves nothing behind but the unfoldings of calls it
+/// finished computing: its part of a term is dropped, and the notes of what
+/// was too large and where are put back. Nor is anything kept from one value
+/// to the next, so how a value is read back depends on the value alone
+/// (and on what is already unfolded in it).
 #[track_caller]
 pub fn quote_as_written_or(
     g: &Ev,
     level: usize,
     value: &Value,
-    otherwise: impl FnOnce() -> Result<Term>,
+    mut otherwise: impl FnMut() -> Result<Option<Term>>,
 ) -> Result<Term> {
     let budget = &g.machine.budget;
+    let written = || quote_as_written(g, level, value);
     let too_large = budget.take_too_large();
     budget.set_too_large(too_large);
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
-    match quote_as_written(g, level, value) {
+    // A read that can't write the value is `None`, and leaves no note.
+    let unless_too_large = |read: Result<Option<Term>>| match read {
         Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
             budget.set_too_large(too_large);
             budget.set_ran_out_in(ran_out_in);
-            otherwise()
+            Ok(None)
         }
         read => read,
+    };
+    let mut steps = crate::budget::FIRST_READ_STEPS;
+    loop {
+        let mut out = false;
+        let read = budget.limited_work(steps, || {
+            let read = unless_too_large(written().map(Some))?;
+            out = read.is_none();
+            Ok(read)
+        })?;
+        if let Some(term) = read.flatten() {
+            return Ok(term);
+        }
+        if out {
+            break;
+        }
+        let read = budget.limited_work(steps, || {
+            let read = unless_too_large(otherwise())?;
+            out = read.is_none();
+            Ok(read)
+        })?;
+        if let Some(term) = read.flatten() {
+            return Ok(term);
+        }
+        if out {
+            if let Some(term) = unless_too_large(written().map(Some))? {
+                return Ok(term);
+            }
+            break;
+        }
+        steps = steps.saturating_mul(4);
     }
+    otherwise()?.map_or_else(written, Ok)
 }
 
 /// [`quote_as_written`] for display: a sum stuck on an unknown is written

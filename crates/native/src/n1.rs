@@ -819,6 +819,11 @@ pub(crate) fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetI
     set(&mut flags, "enable_probestack", "true")?;
     set(&mut flags, "probestack_strategy", "inline")?;
     set(&mut flags, "probestack_size_log2", "12")?;
+    // Where the blocks start, which the rewrite of entries and exits reads
+    // (`prologue`); the code is the same.
+    if cfg!(target_arch = "aarch64") {
+        set(&mut flags, "machine_code_cfg_info", "true")?;
+    }
     cranelift_native::builder()
         .map_err(|e| format!("this machine isn't supported: {e}"))?
         .finish(settings::Flags::new(flags))
@@ -1472,14 +1477,17 @@ pub(crate) fn emit(
                 });
             }
             if dump && let Some(c) = context.compiled_code() {
+                // Before `prologue` rewrites the entry and the exits; the
+                // bytes below are after.
                 eprintln!("---- vcode\n{}", c.vcode.as_deref().unwrap_or("?"));
                 // As an assembler's `.byte` line, so that a disassembler can
                 // read the machine code (assemble it, then disassemble that).
-                let bytes: Vec<String> = c
-                    .code_buffer()
-                    .iter()
-                    .map(|b| format!("0x{b:02x}"))
-                    .collect();
+                let code = if crate::prologue::applies(module.isa()) {
+                    crate::prologue::finished(c).0
+                } else {
+                    c.code_buffer().to_vec()
+                };
+                let bytes: Vec<String> = code.iter().map(|b| format!("0x{b:02x}")).collect();
                 eprintln!("---- bytes\n.byte {}", bytes.join(","));
             }
             module.clear_context(&mut context);
