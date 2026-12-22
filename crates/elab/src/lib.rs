@@ -9081,16 +9081,15 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
     }
 }
 
-/// A split's goal, made once for all its branches, each of which substitutes
-/// the matched variable in it. A call that steps at once is computed here only
-/// if that is cheap: a costly one, such as `tower 5 5 % 7`, stays as written,
-/// as it is outside the split, and what inspects a branch's goal forces it.
-/// The branches share the value, so a call one of them has to compute is
-/// computed once, not once a branch against the declaration's step limit.
+/// A split's goal, read back once and evaluated once, for every branch to
+/// substitute the matched variable in. A call the read-back leaves in it that
+/// one branch computes is then there for the next, as long as no solved
+/// unknown has been taken back since. It is computed again where the goal is
+/// under a binder, which makes a new call each time it is applied, and after
+/// such a rollback, which drops the unfoldings kept so far.
 fn branch_goal(cx: &Ctx, goal: &Value) -> Result<Value> {
-    let g = cx.g();
-    let term = crate::check::quote_folded_if_cheap(&g, cx.level(), goal)?;
-    Ok(eval(&g, &cx.env, &term)?)
+    let term = cx.quote_folded(goal)?;
+    Ok(eval(&cx.g(), &cx.env, &term)?)
 }
 
 /// What [`enter_branch`] needs to open one constructor's branch of a

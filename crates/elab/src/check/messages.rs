@@ -1374,33 +1374,6 @@ pub(super) fn quote_or_written_by_size(
     }
 }
 
-/// `value` read back folded, as [`quote_folded`] writes it, where that takes
-/// only a few steps and words of big-number work, and otherwise as written,
-/// taking turns with folded (`quote_as_written_or`): for a term that is only
-/// evaluated again, which needs no costly call computed.
-pub(crate) fn quote_folded_if_cheap(
-    g: &Ev,
-    level: usize,
-    value: &Value,
-) -> std::result::Result<Term, ResourceError> {
-    use stitchwort_core::value::quote_folded_at_most;
-    let folded = || quote_folded_at_most(g, level, value, FOLDED_NODES);
-    let budget = &g.machine.budget;
-    let too_large = budget.take_too_large();
-    budget.set_too_large(too_large);
-    let ran_out_in = budget.take_ran_out_in();
-    budget.set_ran_out_in(ran_out_in);
-    match budget.limited_work(stitchwort_core::budget::FIRST_READ_STEPS, folded) {
-        Ok(Some(Some(term))) => return Ok(term),
-        Ok(_) => {}
-        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {}
-        Err(e) => return Err(e),
-    }
-    budget.set_too_large(too_large);
-    budget.set_ran_out_in(ran_out_in);
-    quote_as_written_or(g, level, value, folded)
-}
-
 /// The most nodes [`quote_folded`] writes out before writing calls as
 /// written instead: the read-back size limit's default, which also bounds a
 /// read-back outside any operation (printing an open goal), where no limit
