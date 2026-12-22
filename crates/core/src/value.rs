@@ -5707,6 +5707,46 @@ pub fn quote_as_written(g: &Ev, level: usize, value: &Value) -> Result<Term> {
     Ok(quote_as(g, level, value, Readback::AsWritten, None, None)?.expect("no cap"))
 }
 
+/// [`quote_as_written`], or `otherwise` where that is too large to write
+/// out. Kept as the call, a call is written with its arguments, even one it
+/// discards: `ignore True t` with `t` a tree of 2^40 nodes that shares its
+/// parts is a few nodes as a value and 2^40 as a term, where computing the
+/// call drops `t` (SW-7455). So a caller whose value may hold one gives a
+/// read-back that computes such calls, [`quote_folded`] or [`quote`].
+///
+/// Either is a term for `value`: they differ only in which calls are
+/// written as their unfoldings, and a call and its unfolding are
+/// convertible. So which one is used can decide whether an operation runs
+/// out of resources, never what it answers.
+///
+/// Only the size limit ([`ResourceError::Size`]) is a reason to try
+/// `otherwise`. Running out of steps or stack, or being cancelled, ends the
+/// operation as ever. The first attempt leaves nothing behind but the steps
+/// it took, which stay charged, since they bound the time spent: its part
+/// of a term is dropped, and the notes of what was too large and where are
+/// put back, so an error from `otherwise` is reported with its own.
+#[track_caller]
+pub fn quote_as_written_or(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+    otherwise: impl FnOnce() -> Result<Term>,
+) -> Result<Term> {
+    let budget = &g.machine.budget;
+    let too_large = budget.take_too_large();
+    budget.set_too_large(too_large);
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    match quote_as_written(g, level, value) {
+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
+            budget.set_too_large(too_large);
+            budget.set_ran_out_in(ran_out_in);
+            otherwise()
+        }
+        read => read,
+    }
+}
+
 /// [`quote_as_written`] for display: a sum stuck on an unknown is written
 /// `x + k` ([`native::nat_add_shown`], SW-895). For printing only.
 #[track_caller]
@@ -5778,6 +5818,25 @@ fn force_unglued(g: &Ev, level: usize, value: &Value) {
 pub fn quote_shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
     let _entry = crate::open_counts::entry("quote_shown", std::panic::Location::caller());
     Ok(quote_as(g, level, value, Readback::Shown, None, None)?.expect("no cap"))
+}
+
+/// [`quote_shown`], or `None` where it fails or needs more than
+/// [`crate::budget::read_words`] words of big-number work, for a caller
+/// whose own handling of a failed read only changes what is displayed:
+/// a goal with `tower 6 3 % 7` in a hypothesis took seconds to order its
+/// hypotheses (SW-7453). Nothing is written as a call instead, which would
+/// hide what the value mentions.
+#[track_caller]
+pub fn quote_shown_within_words(g: &Ev, level: usize, value: &Value) -> Option<Term> {
+    let _entry =
+        crate::open_counts::entry("quote_shown_within_words", std::panic::Location::caller());
+    let read = || quote_as(g, level, value, Readback::Shown, None, None);
+    g.machine
+        .budget
+        .limited_words(crate::budget::read_words(), read)
+        .ok()
+        .flatten()
+        .flatten()
 }
 
 /// [`quote_shown`], or `None` if reading it back visits more than `cap`
@@ -7169,6 +7228,18 @@ fn conv_step(
             Some(Found::Different) => return Ok(Step::Answer(false)),
             Some(Found::ArgumentsDiffer) => {}
             None => return Ok(Step::Recurse(Recursion::Calls)),
+        }
+    }
+    // `0 + x` or `x + 0` against something else: `x` in its place, before
+    // the sum is forced, which would compute `x` (R1, R3).
+    if from == Stage::Calls {
+        if let Some(x) = crate::nat_add::zero_summand(g, a) {
+            work.push(ConvTask::Values(level, x, take(b)));
+            return Ok(Step::Answer(true));
+        }
+        if let Some(x) = crate::nat_add::zero_summand(g, b) {
+            work.push(ConvTask::Values(level, take(a), x));
+            return Ok(Step::Answer(true));
         }
     }
     // Dictionaries left folded by name: the same one applied to equal

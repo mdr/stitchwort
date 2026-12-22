@@ -551,6 +551,16 @@ pub fn reread(
     k::reread(g, level, values)
 }
 
+/// [`reread`], with each call kept as the call where that isn't too large
+/// to write out (`check::reread_kept`).
+pub fn reread_kept(
+    g: &Ev,
+    level: usize,
+    values: &[stitchwort_core::Value],
+) -> stitchwort_core::budget::Result<Vec<stitchwort_core::Value>> {
+    k::reread_kept(g, level, values)
+}
+
 /// Each of `values` read back as written and evaluated again in `env`
 /// (`check::reread_in`).
 pub fn reread_in(

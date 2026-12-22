@@ -46,6 +46,16 @@ pub(super) fn unforced_rules(
     if meta_against_call(g, level, a, b)? {
         return Ok(Some(true));
     }
+    // `0 + x` or `x + 0`: `x` in its place, before the sum is
+    // forced, which would compute `x`.
+    if let Some(x) = nat_add::zero_summand(&g.ev, a) {
+        work.push(Task::Values(level, x, b.clone()));
+        return Ok(Some(true));
+    }
+    if let Some(x) = nat_add::zero_summand(&g.ev, b) {
+        work.push(Task::Values(level, a.clone(), x));
+        return Ok(Some(true));
+    }
     Ok(None)
 }
 

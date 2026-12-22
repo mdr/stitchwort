@@ -1,5 +1,5 @@
 {
-  "next": 7452,
+  "next": 7460,
   "tickets": [
     {
       "id": 47,
@@ -68774,17 +68774,19 @@
     {
       "id": 7446,
       "title": "[Sonnet] Goal display and mismatch messages compute huge glued numbers: native_runs_shown forces the inner call for a hole's 'computes to' line, and pretty::value_for_message_in → quote_shown_at_most does too; bound or keep as written; also 'computes to Big (152587890625 % 7)' stops partway (SW-7439 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Reviewed by the orchestrator (display-only; reuses SW-7436's word budget, READ_WORDS moved to core). Merge conflict in dead_branch_big_number.rs header with SW-7440 resolved. Verified on main 28/28. Follow-ups SW-7452 (mismatch unifier 9 s), SW-7453 (remaining quote_shown callers, % not run). Model result: Sonnet, worked, 29 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "ed9252d6dd 2738887483 3eaf3e6a57"
+      ]
     },
     {
       "id": 7447,
@@ -68806,17 +68808,19 @@
     {
       "id": 7448,
       "title": "[Opus] Check time: unifying Big (tower 7 3 % 7) with Big (0 + tower 7 3 % 7) computes the tower (unify::structure::forced_rules → force_now → native arithmetic); compare without computing, e.g. simplify 0 + x first or compare glued calls structurally before forcing (SW-7440 finding; low priority)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 13:46: lane done: nat_add::zero_summand used by unifier (unforced_rules) and kernel conv_step before forcing; repro >100 s → 1.1 s; hashes unchanged; nat_add_rule resource test switched from +0 to +1. Kernel change → Fable review started. Model result: Opus, worked, 24 min (est. 30).\n\nFable review docs/reviews/SW-7448-review.md: merge, no fixes (sound: R1/R3; nothing narrowed; off with shortcuts). Merge conflict with SW-7440/7446 tests resolved. Verified on main 116/116. Follow-ups SW-7454.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "3183a8d8a1 d8c1fb7b52 3eb65ee243 3761708949 22de829885"
+      ]
     },
     {
       "id": 7449,
@@ -68836,14 +68840,14 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "review",
-      "agent": "Opus",
-      "where": "lane/SW-7450",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "\nProgress (Opus, 22 Dec 13:48-14:01): `quote_kept` now `quote_as_written` (b5f1c01fac). Probe SW-7444-goal.sw, STITCHWORT_JOBS=1, release+dev features: Probe.pick kernel 17,851.5 ms / 2,144 steps -> 0.0 ms / 910 steps; equations 3,072 steps both (stages 2-3). Callers: check_case/check_num_case goal only evaluated again (unify extra: substituted only; substitute_in; arm's expected type, forced by consumers); sort_of's term only check_type'd. docs/core.md line 294 sentence rewritten; check.rs comment block. Tests: core it kernel::kept_calls*/kernel_read_backs_keep_calls (control updated: `mix 40 s` now checks within budget), rebuild::, glue::, indexed/shared_case/case_other_type/universe_levels, check::tests:: lib; soundness set; dead_branch_big_number:: (new kernel test, fails on old binary at 35 s); hash_stability 21/21 unchanged. To review (Fable).\n",
+      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68857,6 +68861,130 @@
       "labels": [
         "kind:perf"
       ],
+      "epic": "performance",
+      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7452,
+      "title": "[Opus] A type mismatch whose types mention tower 6 3 % 7 still takes ~9 s: unify::structure::forced_rules runs the natives to compare; find a comparison that doesn't compute (as SW-7448 did for 0 + x); then shorten dead_branch_big_number's a_huge_number_in_a_type_mismatch test (9.5 s). Probe docs/reviews/repros/SW-7446-mismatch.sw (SW-7446 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7453,
+      "title": "[Sonnet] Bound the remaining quote_shown callers that decide which hypotheses a goal shows (goals.rs ~1106/1152/1197/1268/1276, numbers.rs, rewrite.rs, calc.rs) with a bounded variant that fails as quote_shown does (not falling back to written calls, which changed large-hypothesis-goal); hole probe 6 s → ~2 s expected. Also: Big (tower 1 5 % 7) shows 'computes to Big (152587890625 % 7)' (the % isn't run). docs/reviews/repros/SW-7446-goal-hole.sw (SW-7446 follow-ups)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Reviewed by the orchestrator (display only). Verified on main 48/48; goal server tests 23/23 after updating three stale expectations (two from SW-7434's display change, one never recorded with SW-7373). % not run: not a bug, Nat.mod is an ordinary definition. Model result: Sonnet, worked, 26 min (est. 25).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "fadc7bdadc",
+        "4e93e705c1",
+        "973287fae7",
+        "485603a1ad"
+      ]
+    },
+    {
+      "id": 7454,
+      "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7455,
+      "title": "[Opus] Regression: read-backs that keep calls as written refuse (E-RESOURCE, over 2,000,000 parts) a type holding a call that discards an argument sharing 2^40 parts; it checked before SW-7434..7440. On main: a family case with it in the goal or a hypothesis; on lane/SW-7450 also a plain match's goal. Fall back to the folded/unfolded read-back when the as-written one is too large, at every site those tickets changed",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 15:21: lane done (aa481031a3): quote_as_written_or falls back on the size refusal only; also covered plain matches with function-typed or dependent hypotheses. Remaining cost: 30-arm match 2.2 s to 26-51 s on this shape. Fable review started. Model result: Opus, worked, 23 min (est. 30).\n\nFable review: sound, merge (docs/reviews/SW-7455-review.md). Verified on main: 264/264 and 39/39, and the six probes check. Orchestrator's call on F1: merged as it is, since the combination hangs exactly as before SW-7434 and the alternative would refuse programs that used to check.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "7791d5ec20",
+        "fc7879f8c7",
+        "aa481031a3",
+        "f5d81b93b5"
+      ]
+    },
+    {
+      "id": 7456,
+      "title": "[Fable] [paper + experiments] Why are compiled programs about 6x slower than Lean's: one fundamental design difference, or many small ones? Explain the gap causally, program by program, with controlled experiments, and say what native strategy could close it (Matt, 22 Dec)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Started 22 Dec 15:23, Fable, est. 90 min (stop 135). Matt asked for Fable on this. Covers the timed comparison he was offered as D4143.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7457,
+      "title": "Read-back as written: fall back call by call, so a huge number beside a huge discarded argument neither hangs nor is refused (SW-7455 review F1; design belongs in docs/proposals/kernel-kept-calls.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7458,
+      "title": "Read-back as written: foresee the size refusal (Floor look-ahead, also under binders) or remember 'too large' across a match's arms; a 30-arm match takes 26-51 s against 2.2 s before SW-7434 (SW-7455 review F2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7459,
+      "title": "count k (i => MkBig 0), whose parameter type is a function type holding a hugely shared tree over the matched variable, takes over 100 s to check, also before SW-7434 (SW-7455 review, follow-up 4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",

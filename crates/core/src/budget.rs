@@ -770,6 +770,29 @@ pub fn within<T, S: HasBudget>(state: &mut S, f: impl FnOnce(&mut S) -> T) -> T 
     f(&mut *restore.state)
 }
 
+/// The most words of big-number work ([`stitchwort_core::native::number_words`])
+/// a read-back with a fallback that computes nothing may do
+/// (`within_read_work` (stitchwort-elab)). Steps alone don't bound its time: each
+/// multiplication is one step, however large its numbers, so `tower 6 3 %
+/// 7` (3^(16^6) mod 7) in a hypothesis took seconds per read-back in 96
+/// steps (SW-7436). About the time `READ_STEPS` steps take: the count is
+/// schoolbook's bound, while the numbers multiply faster, so a word costs
+/// far less than a step (squaring up to 3^(2^21), 0.9 G words, took 50 ms
+/// a read-back; 1.5 M steps of counting, 70 ms).
+pub const READ_WORDS: u64 = 2_000_000_000;
+
+/// [`READ_WORDS`], or the count `STITCHWORT_READ_WORDS` names: a test of what
+/// happens to a read that is cut short needn't do 2 G words of work.
+pub fn read_words() -> u64 {
+    static WORDS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *WORDS.get_or_init(|| {
+        std::env::var("STITCHWORT_READ_WORDS")
+            .ok()
+            .and_then(|w| w.parse().ok())
+            .unwrap_or(READ_WORDS)
+    })
+}
+
 impl Budget {
     /// Whether an operation is running: a guard outside one can't fire.
     pub fn is_running(&self) -> bool {

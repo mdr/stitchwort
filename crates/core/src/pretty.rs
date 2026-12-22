@@ -401,15 +401,26 @@ const SHOWN_STEPS: u64 = 2_000_000;
 /// takes more than [`SHOWN_STEPS`] steps to, every call as written
 /// ([`quote_as_written_shown`]): printing a goal never writes out a huge
 /// value (SW-4091; it once took 24 GB on one hypothesis).
-fn shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
-    let mut steps = SHOWN_STEPS;
-    let read = (g.machine.budget).limited(&mut steps, || {
-        quote_shown_at_most(g, level, value, SHOWN_NODES)
-    })?;
-    match read.flatten() {
-        Some(t) => Ok(t),
-        None => quote_as_written_shown(g, level, value),
+pub fn shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
+    match within_shown_work(g, || quote_shown_at_most(g, level, value, SHOWN_NODES))? {
+        Some(Some(t)) => Ok(t),
+        _ => quote_as_written_shown(g, level, value),
     }
+}
+
+/// `read` allowed [`SHOWN_STEPS`] steps and [`crate::budget::read_words`]
+/// words of big-number work, `None` where it needs more. One step can be
+/// one multiplication of numbers of millions of digits, so a message or
+/// goal that mentions `tower 6 3 % 7` took a minute to print without the
+/// word count (SW-7446). Display only: the fallback writes calls as
+/// written.
+fn within_shown_work<T>(g: &Ev, read: impl FnOnce() -> Result<T>) -> Result<Option<T>> {
+    let mut steps = SHOWN_STEPS;
+    let budget = &g.machine.budget;
+    let read = budget.limited(&mut steps, || {
+        budget.limited_words(crate::budget::read_words(), read)
+    })?;
+    Ok(read.flatten())
 }
 
 /// Prints `value` for an error message: like [`value`], but a result longer
@@ -828,8 +839,10 @@ pub fn value_for_goal(
     value: &Value,
 ) -> String {
     with_operation(g, || {
-        let t = match crate::value::quote_shown_computed_at_most(g, names.len(), value, SHOWN_NODES)
-        {
+        let read = within_shown_work(g, || {
+            crate::value::quote_shown_computed_at_most(g, names.len(), value, SHOWN_NODES)
+        });
+        let t = match read.map(Option::flatten) {
             Ok(Some(t)) => t,
             Ok(None) => match quote_as_written_shown(g, names.len(), value) {
                 Ok(t) => t,

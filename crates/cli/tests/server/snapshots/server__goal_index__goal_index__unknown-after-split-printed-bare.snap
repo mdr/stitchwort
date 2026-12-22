@@ -1,0 +1,109 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List _a",
+          "value": "[1, 2, 3]"
+        }
+      ],
+      "target": "Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List _a := [1, 2, 3]\n⊢ Nat",
+        "range": [
+          9,
+          14,
+          9,
+          15
+        ]
+      }
+    ],
+    "message": "in `f`",
+    "notes": [],
+    "range": [
+      9,
+      14,
+      9,
+      15
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List _a",
+          "value": "[1, 2, 3]"
+        },
+        {
+          "name": "ys",
+          "type": "List _a",
+          "value": "[4, 5]"
+        }
+      ],
+      "target": "Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List _a := [1, 2, 3]\nys: List _a := [4, 5]\n⊢ Nat",
+        "range": [
+          13,
+          18,
+          13,
+          19
+        ]
+      }
+    ],
+    "message": "in `f`",
+    "notes": [],
+    "range": [
+      13,
+      18,
+      13,
+      19
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "E-TYPE-MISMATCH",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "expected `Nat`, but this has type `Bool`",
+        "range": [
+          14,
+          21,
+          14,
+          25
+        ]
+      }
+    ],
+    "message": "type mismatch",
+    "notes": [],
+    "range": [
+      14,
+      21,
+      14,
+      25
+    ],
+    "severity": "error"
+  }
+]

@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-242 lemmas, 54 goals without one
+242 lemmas, 56 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -213,7 +213,7 @@ match-no-rescue-through-calls goal 1: theorem boundedGoal1 (more: Nat) (lists: L
 match-no-rescue-through-calls goal 2: theorem boundedGoal2 (more: Nat) (lists: List (List Nat)) (cap: Nat) (most: Nat) (found: (lists.map (chainThrough more)).maximum = Some most): chainOf more lists ≤ cap := ?
 match-partial-unfold goal 1: no lemma
 match-refined-hypothesis goal 1: theorem boundedGoal1 (p: Nat → Prop) (small: ∀ (m: Nat) => p m → m < 3) (k: Nat) (holds: p (Succ k)): Succ k < 4 := ?
-match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: allTrue [next]): allTrue [next] := ?
+match-unnamed-fields goal 1: theorem shownGoal1 (next: Bool) (all: allTrue [True, next]): allTrue [next] := ?
 match-unnamed-fields goal 2: no lemma
 native-sum-keeps-call goal 1: theorem keepsGoal1 (a: Nat) (r: Nat): r + spread a = r := ?
 native-sum-keeps-call goal 2: theorem keepsLeftGoal1 (a: Nat) (r: Nat): spread a + r = r := ?
@@ -285,6 +285,8 @@ text-patterns-prefix goal 4: def lookaheadGoal1 (rest: List Char): Nat := ?
 two-holes goal 1: def pairGoal1 (n: Nat): Nat := ?
 two-holes goal 2: def pairGoal2 (n: Nat): Text := ?
 undone-attempt goal 1: def firstDoubledGoal1 (xs: List Nat) (x: Nat): Nat := ?
+unknown-after-split-printed-bare goal 1: no lemma
+unknown-after-split-printed-bare goal 2: no lemma
 unnamed-facts-listed goal 1: theorem zeroOrPositiveGoal1 (n: Nat) (h: n = 0): n = 0 ∨ 0 < n := ?
 unnamed-facts-listed goal 2: theorem zeroOrPositiveGoal2 (n: Nat) (h: n ≠ 0): 0 < n := ?
 unnamed-facts-listed goal 3: theorem firstPlusOneGoal1 (xs: List Nat) (first: Nat) (h: xs.head = Some first): xs.head = Some first := ?
