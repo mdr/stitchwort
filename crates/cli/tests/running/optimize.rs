@@ -225,10 +225,10 @@ fn optimized_code_is_kept_for_the_same_clang() {
     assert!(first.contains("clang version "), "{first}");
     assert!(first.contains("with -O1 "), "{first}");
     assert!(
-        first.contains("clang: compiled 1 parts, 0 from the cache"),
+        first.contains("parts compiled: 1, from the cache: 0;"),
         "{first}"
     );
-    let kept = "clang: compiled 0 parts, 1 from the cache";
+    let kept = "parts compiled: 0, from the cache: 1;";
     let second = verbose(&dir, &args, &[]);
     assert!(second.contains(kept), "{second}");
     let ran = run_executable(&dir.join("call"), b"");
@@ -237,10 +237,10 @@ fn optimized_code_is_kept_for_the_same_clang() {
     let other = [("STITCHWORT_CLANG", other.to_str().expect("a path"))];
     let third = verbose(&dir, &args, &other);
     assert!(third.contains("other-clang ("), "{third}");
-    assert!(third.contains("clang: compiled 1 parts"), "{third}");
+    assert!(third.contains("parts compiled: 1,"), "{third}");
     assert!(verbose(&dir, &args, &other).contains(kept));
     let without = verbose(&dir, &["call.sw", "--no-cache"], &[]);
-    assert!(without.contains("clang: compiled 1 parts"), "{without}");
+    assert!(without.contains("parts compiled: 1,"), "{without}");
 }
 
 /// No clang, or one that can't: an error that says what is missing, and no

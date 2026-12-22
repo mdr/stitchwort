@@ -50,6 +50,11 @@ const X86_FLAGS: &[&str] = &["-fno-omit-frame-pointer"];
 /// The oldest macOS on Apple silicon, as `build` marks the other object.
 const MACOS_FLAGS: &[&str] = &["-mmacosx-version-min=11.0"];
 
+/// Apple's clang moves unlikely code into functions of its own, whose frames
+/// would come on top of the ones it reports for ours. This stops it; other
+/// clangs don't do it, and don't know the option.
+const WHOLE_FLAGS: &[&str] = &["-Xclang", "-fno-split-cold-code"];
+
 /// The size of the kept parts past which the longest unused are removed.
 const CAP: u64 = 256 * 1024 * 1024;
 
@@ -77,6 +82,8 @@ pub const TESTED_HERE: bool = cfg!(all(target_os = "macos", target_arch = "aarch
 pub struct Clang {
     program: PathBuf,
     version: String,
+    /// Our options, for this clang.
+    flags: Vec<&'static str>,
     identity: Vec<u8>,
 }
 
@@ -104,11 +111,21 @@ impl Clang {
         };
         let dir = Scratch::new().map_err(|e| vec![e])?;
         std::fs::write(dir.0.join("probe.c"), PROBE).map_err(|e| vec![dir.failed(&e)])?;
-        let output = command(&path, &dir.0)
-            .args(["-Werror=ignored-attributes", "-v"])
-            .args(["-S", "probe.c", "-o", "probe.s"])
-            .output()
-            .map_err(|e| vec![format!("can't run `{}`: {e}", path.display())])?;
+        let probe = |flags: &[&str]| {
+            let output = command(&path, flags, &dir.0)
+                .args(["-Werror=ignored-attributes", "-v"])
+                .args(["-S", "probe.c", "-o", "probe.s"])
+                .output()
+                .map_err(|e| vec![format!("can't run `{}`: {e}", path.display())])?;
+            let assembly = std::fs::read_to_string(dir.0.join("probe.s"));
+            Ok::<_, Vec<String>>((output, assembly.unwrap_or_default()))
+        };
+        let mut flags = flags();
+        let (mut output, mut assembly) = probe(&flags)?;
+        if output.status.success() && splits_functions(&assembly) {
+            flags.extend(WHOLE_FLAGS);
+            (output, assembly) = probe(&flags)?;
+        }
         let said = String::from_utf8_lossy(&output.stderr);
         let unfit = |missing: &str, said: &[&str]| {
             let mut why = vec![format!(
@@ -134,8 +151,9 @@ impl Clang {
                 None => unfit("it refused a test file", &errors),
             });
         }
-        let assembly =
-            std::fs::read_to_string(dir.0.join("probe.s")).map_err(|e| vec![dir.failed(&e)])?;
+        if splits_functions(&assembly) {
+            return Err(unfit("it moves parts of a function out of it", &[]));
+        }
         if PINNED_REGISTER && !leaves_registers_alone(&assembly) {
             return Err(unfit(
                 &format!(
@@ -164,6 +182,7 @@ impl Clang {
         Ok(Clang {
             program: path,
             version,
+            flags,
             identity,
         })
     }
@@ -174,7 +193,7 @@ impl Clang {
             "{} ({}), with {}",
             self.program.display(),
             self.version,
-            flags().join(" ")
+            self.flags.join(" ")
         )
     }
 }
@@ -226,6 +245,14 @@ BODY R3 probe_tail(u64 a, u64 b, u64 c, u64 d) {
   counter = counter - 1;
   __attribute__((musttail)) return probe_next(d, c, b, a);
 }
+void probe_rare(u64) __attribute__((cold));
+u64 probe_cold(u64 a) {
+  if (__builtin_expect(a == 7, 0)) {
+    probe_rare(a); probe_rare(a + 1); probe_rare(a * 3); probe_rare(a ^ 5);
+    __builtin_trap();
+  }
+  return probe_next(a, a, a, a).a + 1;
+}
 BODY R3 probe_busy(u64 *p) {
   u64 a = p[0], b = p[1], c = p[2], d = p[3], e = p[4], f = p[5], g = p[6];
   u64 h = p[7], i = p[8], j = p[9], k = p[10], l = p[11], m = p[12], n = p[13];
@@ -248,6 +275,11 @@ fn leaves_registers_alone(assembly: &str) -> bool {
         .any(|word| matches!(word, "x21" | "w21" | "x22" | "w22"))
 }
 
+/// Whether the rare half of `probe_cold` became a function.
+fn splits_functions(assembly: &str) -> bool {
+    assembly.contains("probe_cold.cold")
+}
+
 /// The file a shell would run for `program`.
 fn on_the_path(program: &Path) -> Option<PathBuf> {
     if program.components().count() > 1 {
@@ -265,12 +297,12 @@ fn executable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
-/// `program` with our options, run in `dir`.
-fn command(program: &Path, dir: &Path) -> Command {
+/// `program` with `flags`, run in `dir`.
+fn command(program: &Path, flags: &[&str], dir: &Path) -> Command {
     let mut command = Command::new(program);
     command
         .current_dir(dir)
-        .args(flags())
+        .args(flags)
         // What Nix's wrapper would add: hardening, which among other things
         // clears registers at every return, and a development shell's own
         // options.
@@ -406,7 +438,7 @@ impl Build {
         let [source, object, usage] = ["c", "o", "su"].map(|end| format!("code{i}.{end}"));
         let failed = |e: std::io::Error| dir.failed(&e);
         std::fs::write(dir.0.join(&source), &part.text).map_err(failed)?;
-        let output = command(&self.clang.program, &dir.0)
+        let output = command(&self.clang.program, &self.clang.flags, &dir.0)
             .args(["-w", "-c", &source, "-o", &object])
             .output()
             .map_err(|e| format!("can't run `{}`: {e}", self.clang.program.display()))?;

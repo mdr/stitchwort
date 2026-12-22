@@ -149,6 +149,7 @@ impl CModule {
         if !PINNED_REGISTER {
             self.variable("sw_pinned", 1)?;
         }
+        let part_lines = std::env::var("TMP_LINES").map_or(PART_LINES, |n| n.parse().unwrap());
         let names = self.object.declarations();
         let mut parts = Vec::new();
         let mut open = OpenPart::default();
@@ -171,7 +172,7 @@ impl CModule {
                 ir::UserFuncName::Testcase(_) => 0,
             };
             let lines = text.matches('\n').count();
-            if open.lines > 0 && open.lines + lines > PART_LINES {
+            if open.lines > 0 && open.lines + lines > part_lines {
                 parts.push(std::mem::take(&mut open).close(names, &widths)?);
             }
             open.starts.push((open.lines, (kind, *id)));

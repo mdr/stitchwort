@@ -231,7 +231,7 @@ pub fn compile_object_with(
                 eprintln!("frames: {frames:?}");
             }
             clang_said = Some(format!(
-                "clang: {}\nclang: compiled {} parts, {} from the cache, at most {} at once, in {:.1} s",
+                "clang: {}\nclang: parts compiled: {}, from the cache: {}; at most {} at once; {:.1} s",
                 build.clang.describe(),
                 compiled.compiled,
                 compiled.cached,
