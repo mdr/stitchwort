@@ -1,5 +1,5 @@
 {
-  "next": 7450,
+  "next": 7452,
   "tickets": [
     {
       "id": 47,
@@ -68742,17 +68742,19 @@
     {
       "id": 7444,
       "title": "[Fable] Kernel computes a huge glued number about 6 times on a family-case probe (~37 s): check_case's goal read-back (SW-7437 F1), conversion in check_app and infer_eq_typed, infer_eq declaring equations, opaque_unfold declaring an unfolding lemma; design a kernel-side read-back/conversion change that keeps calls as written where no answer depends on computing them (spec + soundness set) (SW-7439 finding)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 22 Dec 13:21 as a Fable paper lane (design note docs/proposals/kernel-kept-calls.md); expected 45 min.",
+      "body": "Started 22 Dec 13:21 as a Fable paper lane (design note docs/proposals/kernel-kept-calls.md); expected 45 min.\n\nFable design note docs/proposals/kernel-kept-calls.md: 51 s / 11 computations on the probe, none needed. Stage 1 → SW-7450 (orchestrator's call, as SW-7434). Stage 2 → D4141, end state/stage 3 → D4142. F1 → SW-7451. F2 (kernel step budget doesn't see bignum arithmetic) noted, no ticket: a word budget would narrow. Model result: Fable, worked, 13 min (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "2e7a483d60"
+      ]
     },
     {
       "id": 7445,
@@ -68824,6 +68826,36 @@
       "where": "",
       "labels": [
         "kind:polish"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7450,
+      "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7451,
+      "title": "[Sonnet] Elaborating a plain Bool/Nat match whose goal mentions a huge call still computes it ~3 times (421/552 ms at tower 5 5 vs 0.3 ms for the family case); sample and fix as SW-7439/7440 did. Probe in docs/proposals/kernel-kept-calls.md §6 (SW-7444 F1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",
