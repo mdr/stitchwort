@@ -68998,14 +68998,14 @@
     {
       "id": 7460,
       "title": "[Opus] Native: send build --native's IR through clang behind a flag, spike on all fifteen benchmarks and the twins; predicts plain programs 1.4x faster, stop under 1.25x (native-gap.md stage 1; waits on D4144)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "D4144 (Matt, 22 Dec 2026): yes. Started 22 Dec 16:07, Opus, est. 75 min (stop 110). Whether shipped Stitchwort may depend on a C compiler (D4145) is asked after its numbers.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
