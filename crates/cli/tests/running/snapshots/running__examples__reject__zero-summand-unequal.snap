@@ -1,0 +1,29 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/zero-summand-unequal.sw:15:80 ]
+    │
+ 15 │ def otherArgument (n: Nat) (b: Big (twice n + 0)): Big (0 + twice (Succ n)) := b
+    │                                                                                ┬  
+    │                                                                                ╰── expected `Big (twice n + 2)`, but this has type `Big (twice n + 0)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/zero-summand-unequal.sw:17:75 ]
+    │
+ 17 │ def otherVariable (n m: Nat) (b: Big (0 + twice n)): Big (twice m + 0) := b
+    │                                                                           ┬  
+    │                                                                           ╰── expected `Big (twice m + 0)`, but this has type `Big (0 + twice n)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/zero-summand-unequal.sw:19:84 ]
+    │
+ 19 │ def behindOpaque (n: Nat) (b: Big (0 + twice (sealed n))): Big (twice (Succ n)) := b
+    │                                                                                    ┬  
+    │                                                                                    ╰── expected `Big (Succ (Succ (twice n)))`, but this has type `Big (0 + twice (sealed n))`
+    │ 
+    │ Note 1: `sealed` is opaque, so its body isn't used here
+    │ 
+    │ Note 2: make this an `opaque def` and add `unfolding sealed` after its signature, or rewrite with `sealed.unfold`
+────╯
