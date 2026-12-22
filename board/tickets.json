@@ -1,5 +1,5 @@
 {
-  "next": 7456,
+  "next": 7457,
   "tickets": [
     {
       "id": 47,
@@ -68928,6 +68928,21 @@
       ],
       "epic": "performance",
       "body": "22 Dec 15:21: lane done (aa481031a3): quote_as_written_or falls back on the size refusal only; also covered plain matches with function-typed or dependent hypotheses. Remaining cost: 30-arm match 2.2 s to 26-51 s on this shape. Fable review started. Model result: Opus, worked, 23 min (est. 30).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7456,
+      "title": "[Fable] [paper + experiments] Why are compiled programs about 6x slower than Lean's: one fundamental design difference, or many small ones? Explain the gap causally, program by program, with controlled experiments, and say what native strategy could close it (Matt, 22 Dec)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Started 22 Dec 15:23, Fable, est. 90 min (stop 135). Matt asked for Fable on this. Covers the timed comparison he was offered as D4143.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
