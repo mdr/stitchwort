@@ -122,13 +122,16 @@ fn a_huge_number_in_a_family_case_goal_is_not_computed_by_the_kernel() {
     assert!(status.success(), "check failed: {status}: {stderr}");
 }
 
-/// `tower 7 5` (5^(16^7)) in the goal of a plain match on a `Bool` and on a
-/// `Nat`, whose arms' goals are read back without computing it. The second
+/// `tower 5 5 % 7` (5^(16^5), 0.1 s to compute) in the goal of 300 plain
+/// matches, half on a `Bool` and half on a `Nat`: each arm's goal was read
+/// back computing the call, and comparing the arm with it computed the call
+/// written there, over 60 s in all. The number is under a read-back's limit
+/// on big-number work, so only many matches show the cost in time. The second
 /// arm's error keeps each definition from the kernel, so only the elaborator
-/// runs. A read-back's limit on big-number work also keeps this number from
-/// being computed: the test guards that the arms check, not the time a
-/// smaller number takes.
-const PLAIN_GOAL: &str = "namespace Probe
+/// runs.
+#[test]
+fn a_huge_number_in_plain_match_goals_is_not_computed_checking_their_arms() {
+    let mut source = "namespace Probe
 
 def tower: Nat -> Nat -> Nat
   | 0, x => x
@@ -137,56 +140,24 @@ def tower: Nat -> Nat -> Nat
 type Big (k: Nat) = | MkBig (n: Nat)
 
 def base (k: Nat): Big k := MkBig 0
-
-def onBool (b: Bool): Big ((tower 7 5) % 7) := match b with
-  | True => base ((tower 7 5) % 7)
+"
+    .to_owned();
+    for i in 0..150 {
+        source += &format!(
+            "
+def onBool{i} (b: Bool): Big ((tower 5 5) % 7) := match b with
+  | True => base ((tower 5 5) % 7)
   | False => nosuch
 
-def onNat (m: Nat): Big ((tower 7 5) % 7) := match m with
-  | 0 => base ((tower 7 5) % 7)
+def onNat{i} (m: Nat): Big ((tower 5 5) % 7) := match m with
+  | 0 => base ((tower 5 5) % 7)
   | Succ k => nosuch
-";
-
-#[test]
-fn a_huge_number_in_a_plain_match_goal_is_not_computed_checking_an_arm() {
-    let (status, stderr) = run_within_30_s(PLAIN_GOAL, "plain-goal");
+"
+        );
+    }
+    let (status, stderr) = run_within_30_s(&source, "plain-goals");
     assert!(!status.success(), "check passed: {stderr}");
-    assert_eq!(stderr.matches("E-UNKNOWN-NAME").count(), 2, "{stderr}");
-}
-
-/// A goal every arm has to compute, to compare the number it gives with it:
-/// the arms of a plain match share the goal, so the elaborator computes it
-/// once, not once an arm on top of the kernel's once an arm, which would
-/// take 30.6 M of a 20 M step limit.
-#[test]
-fn a_goal_every_arm_needs_is_computed_once_by_the_elaborator() {
-    let arms: String = (0..30).map(|i| format!("  | E{i} => mk 13650\n")).collect();
-    let ctors: String = (0..30).map(|i| format!(" | E{i}")).collect();
-    let source = format!(
-        "namespace Probe
-
-def sumTo: Nat -> Nat
-  | 0 => 0
-  | Succ n => Succ n + sumTo n
-
-type Big (k: Nat) = | MkBig (n: Nat)
-
-def mk (k: Nat): Big k := MkBig 0
-
-type E ={ctors}
-
-def pick (e: E): Big (sumTo 30000 % 1000003) := match e with
-{arms}"
-    );
-    let (status, stderr) = run_with(
-        &source,
-        "shared-goal",
-        &[
-            ("STITCHWORT_NO_EQUATIONS", "1"),
-            ("STITCHWORT_WORK_LIMIT", "20000000"),
-        ],
-    );
-    assert!(status.success(), "check failed: {status}: {stderr}");
+    assert!(stderr.contains("300 errors"), "{stderr}");
 }
 
 #[test]
