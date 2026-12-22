@@ -171,3 +171,20 @@ native_over_lean = 6.06
 wide_native_over_cpython = 0.30
 wide_native_over_lean = 2.57
 wide_programs = ["spectral-norm", "const-fold", "rbmap", "rbmap-ck", "mapops"]
+
+# 22 Dec 2026, run on main at aa6e7e59d2 on Speedwell (Apple M1 Pro, load 5
+# to 17), native and Lean only, after effect handlers were compiled away. A
+# different machine from the runs above. Times-Lean by program: pidigits
+# 1.21, binary-trees 3.14, memory-game 1.76, dijkstra 6.87, octopus 3.40,
+# disk 5.70, expressions 5.20, scan 2.98, matcher 2.58, bridge 2.69. By
+# instructions the core ten are 3.31 and the wide five 2.66. Twins (native,
+# s): expressions plain 0.79 / mechanical 2.13, scan plain 0.23 /
+# mechanical 0.83.
+[[run]]
+date = "2026-12-22"
+host = "speedwell"
+commit = "aa6e7e59d2"
+report = "docs/proposals/native-gap.md"
+native_over_lean = 3.15
+wide_native_over_lean = 2.21
+wide_programs = ["spectral-norm", "const-fold", "rbmap", "rbmap-ck", "mapops"]

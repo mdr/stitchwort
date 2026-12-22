@@ -1,0 +1,53 @@
+diff --git a/crates/native/src/n1.rs b/crates/native/src/n1.rs
+index 198f564d1e..006cd5b85f 100644
+--- a/crates/native/src/n1.rs
++++ b/crates/native/src/n1.rs
+@@ -819,9 +819,14 @@ pub(crate) fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetI
+     set(&mut flags, "enable_probestack", "true")?;
+     set(&mut flags, "probestack_strategy", "inline")?;
+     set(&mut flags, "probestack_size_log2", "12")?;
+-    cranelift_native::builder()
+-        .map_err(|e| format!("this machine isn't supported: {e}"))?
+-        .finish(settings::Flags::new(flags))
++    let mut isa = cranelift_native::builder()
++        .map_err(|e| format!("this machine isn't supported: {e}"))?;
++    if std::env::var_os("SW7456_NOPAC").is_some() {
++        use cranelift_codegen::settings::Configurable;
++        isa.set("sign_return_address", "false").map_err(|e| e.to_string())?;
++        isa.set("sign_return_address_all", "false").map_err(|e| e.to_string())?;
++    }
++    isa.finish(settings::Flags::new(flags))
+         .map_err(|e| e.to_string())
+ }
+ 
+@@ -3798,6 +3803,9 @@ impl Gen<'_, '_> {
+ 
+     /// [`Gen::count_step`], with `extra` as for [`Gen::exit_with`].
+     fn count_step_with(&mut self, live: &Regs, extra: &[Val], tail: &[Reg]) {
++        if std::env::var_os("SW7456_NOCHECKS").is_some() {
++            return;
++        }
+         // The steps left are in the pinned register: none left means this
+         // step is one over the limit.
+         self.tagged(Part::Check, |g| {
+@@ -3822,6 +3830,10 @@ impl Gen<'_, '_> {
+     }
+ 
+     fn push_frame_untagged(&mut self, live: &Regs, extra: &[Val]) -> IrValue {
++        if std::env::var_os("SW7456_NOCHECKS").is_some() {
++            let frames = self.frames;
++            return self.b.ins().iadd_imm_s(frames, 1);
++        }
+         let frames = self.frames;
+         let limit = self.ctx_load(Context::FRAME_LIMIT_AT);
+         let over = self
+@@ -3845,6 +3857,9 @@ impl Gen<'_, '_> {
+     }
+ 
+     fn call_result_untagged(&mut self, live: &Regs, r: &[IrValue]) -> Val {
++        if std::env::var_os("SW7456_NOCHECKS").is_some() {
++            return Val([r[0], r[1], r[2]]);
++        }
+         let error = self.ctx_load(Context::ERROR_AT);
+         let done = self.b.create_block();
+         for _ in 0..3 {

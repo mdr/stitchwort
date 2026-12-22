@@ -9151,3 +9151,25 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   named after a copy (`Main.go[2].%40`) from a use of the copy; and
   `nat_shaped_types_agree_on_every_runner`'s least step limit went from
   252 to 254 (a constant's first use computes it in a frame of its own).
+
+### 22 Dec 2026: the gap to Lean split by cause (SW-7456)
+
+A measurement, no change to the compiler. Speedwell, the build users get of
+`main` at `aa6e7e59d2`; cycles and instructions from `/usr/bin/time -l`.
+The full account is [docs/proposals/native-gap.md](../proposals/native-gap.md).
+
+- **Where we are.** Core ten 3.15 times Lean by time (3.31 by
+  instructions), wide five 2.21 (2.66); the 18 December figure was 6.06 on
+  Overmind, before effect handlers were compiled away.
+- **The same Cranelift IR, compiled by clang `-O1` instead of Cranelift**
+  (`docs/reviews/SW-7456-probes/clif2c.py`): binary-trees 5.34 G cycles to
+  2.53 G (2.11 times), rbmap 4.39 G to 3.07 G (1.43 times, part of it a
+  lighter helper).
+- **Our design written by hand in C** (three-word values, our cell sizes,
+  limit checks): binary-trees 1.77 G against Lean's 1.78 G; rbmap 1.53 G
+  against Lean's 2.00 G.
+- **Not the cause today:** limit checks off, 0 to 4% on five programs;
+  Lean rebuilt with our cell sizes, +6% and +19%; return-address signing
+  off, nothing.
+- **Twins:** dijkstra written as the Lean port is, 2.19 G to 0.84 G
+  (Lean 0.34 G).
