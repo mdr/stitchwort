@@ -5736,7 +5736,7 @@ pub fn quote_as_written(g: &Ev, level: usize, value: &Value) -> Result<Term> {
 /// One that can't write the value at all, its term too large
 /// ([`ResourceError::Size`], or `None` from `otherwise`), is out, and the
 /// other goes on with no limit but the operation's. If both are, the error is
-/// `otherwise`'s. The operation running out of its own steps, in either's
+/// `otherwise`'s, or the as-written read's where `otherwise` gives `None`. The operation running out of its own steps, in either's
 /// turn, or of stack or time, or being cancelled, ends it as ever.
 ///
 /// A turn that fails leaves nothing behind but the unfoldings of calls it
