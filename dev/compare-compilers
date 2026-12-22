@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""What two compilers' native code costs on the bench/compare programs.
+
+    dev/compare-compilers build OUT BASE NEW PROGRAM,... [--optimize]
+    dev/compare-compilers run   OUT BASE NEW PROGRAM,... [--optimize] [--runs N]
+
+BASE and NEW are `stitchwort` binaries, each beside its own runtime library
+(`task build:base` makes one); OUT is a scratch folder. PROGRAM may be `core`
+or `wide`, or names from bench/compare/programs.toml. `build` builds each
+program with both, `run` runs them in turn N times (2), checks each output
+against expected.txt and prints the least instructions, cycles (thousands of
+millions) and peak memory (MB) of each, and the change. macOS only
+(/usr/bin/time -l). Instructions hold steady under load, cycles don't.
+"""
+import argparse, math, os, re, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "bench" / "compare"))
+import compare  # noqa: E402
+
+p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+p.add_argument("step", choices=["build", "run"])
+p.add_argument("out", type=Path)
+p.add_argument("base", type=Path)
+p.add_argument("new", type=Path)
+p.add_argument("programs")
+p.add_argument("--optimize", action="store_true")
+p.add_argument("--runs", type=int, default=2)
+a = p.parse_args()
+out = a.out.resolve()
+compare.OUT = out
+table = compare.tomllib.loads((ROOT / "bench/compare/programs.toml").read_text())
+names = [n for w in a.programs.split(",") for n in
+         ([k for k, e in table.items() if e.get("set", "core") == w and k != "null"] or [w])]
+flag = "--optimize" if a.optimize else "--native"
+totals = [0.0, 0.0]
+for name in names:
+    program = compare.Program(name, table[name])
+    exes = [out / f"{name}{flag}-{which}" for which in ("base", "new")]
+    if a.step == "build":
+        where = [str(ROOT / program.target)] if program.is_file else [program.target, "--project", str(ROOT / "aoc")]
+        for sw, exe in zip((a.base, a.new), exes):
+            subprocess.run([sw.resolve(), "build", flag, *where, "--cache-dir", out / f"cache-{exe.name[-3:]}", "-o", exe],
+                           check=True, env=dict(os.environ, STITCHWORT_JOBS="2"))
+        continue
+    least = {}
+    for i in range(a.runs):
+        for exe in exes[:: 1 if i % 2 == 0 else -1]:
+            with open(program.input or os.devnull, "rb") as stdin:
+                r = subprocess.run(["/usr/bin/time", "-l", exe, *program.args], stdin=stdin, capture_output=True)
+            if r.returncode or r.stdout != program.expected:
+                sys.exit(f"{exe.name}: wrong output or failed: {r.stderr[:300]}")
+            got = [int(re.search(rb"(\d+)\s+" + what, r.stderr)[1]) / unit for what, unit in
+                   ((b"instructions retired", 1e9), (b"cycles elapsed", 1e9), (b"maximum resident", 2**20))]
+            least[exe] = list(map(min, got, least.get(exe, got)))
+    (i0, c0, m0), (i1, c1, m1) = (least[e] for e in exes)
+    totals[0] += math.log(i1 / i0)
+    totals[1] += math.log(c0 / c1)
+    print(f"{name:14} instructions {i0:7.3f} {i1:7.3f} {i1 / i0 - 1:+6.1%}   cycles {c0:6.3f} {c1:6.3f} "
+          f"{c0 / c1:.3f}x   peak {m0:4.0f} {m1:4.0f} {m1 / m0 - 1:+6.1%}", flush=True)
+if a.step == "run":
+    mean = [math.exp(t / len(names)) for t in totals]
+    print(f"{'geometric mean':14} instructions {mean[0] - 1:+.1%}, cycles {mean[1]:.3f} times faster")
