@@ -181,6 +181,65 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7442: a constant of closed data takes no step or frame on its first use
+
+- **The problem.** SW-7399, SW-7421 and SW-7433 lift closed values to
+  constant globals, and a constant's first use entered a frame of its own
+  (the machine's `push`, native code's `count_step` and `push_frame`)
+  where building the value in place took none: one more step and frame
+  per constant, once per run. `nat_shaped`'s pin went 252 → 254 with
+  SW-7433, and a 51-deep non-tail recursion whose base case returns
+  `Some (1, On)` needed `STITCHWORT_NATIVE_FRAMES=54` instead of 53
+  (SW-7433 review, "Q5").
+- **The change.** `code::data_constants` marks each constant whose body
+  is literals, constructors of them, and globals that are functions,
+  natives or such constants (kept as `Image::data`). Building one runs no
+  call, effect or limit check, so its first use takes no step and no
+  frame: the machine pushes its frame with `push_uncounted`, and native
+  code calls its body with the caller's frame count and no step count.
+  The value is still kept in the global's slot. A constant computed by a
+  call (`def big := count 40 …`, `Vec.tabulate 6`) keeps its frame.
+- **Steps and frames** (measured). `nat_shaped`'s least step limit
+  254 → 242: every constant of data, not just SW-7433's, is now free,
+  including SW-7399's shared lists, the escape characters and the
+  program's own `Main.digits`; frames 11, unchanged. The deep probe runs
+  at 53 native frames again on both its forms (`Some (1, On)`, a constant,
+  and `Some (n + 1, On)`, built), where main needs 54 and 53.
+- **Instructions** (measured, `instructions.py --runs 3`, medians, base
+  and lane alternated, two rounds). Base: main fc1bfa88f8 by `task
+  build:base` (`dev/build-base`: its own checkout and target folder,
+  `CARGO_BUILD_RUSTC_WRAPPER=""`, `CARGO_PROFILE_RELEASE_INCREMENTAL=false
+  cargo build --release -p stitchwort-cli -p stitchwort-standalone`).
+  Lane: 8aea926a35 built with `CARGO_BUILD_RUSTC_WRAPPER=
+  CARGO_PROFILE_RELEASE_INCREMENTAL=false`, `CARGO_TARGET_DIR` a scratch
+  folder of its own, the same cargo command, no dev features.
+
+  | | base (round 1 / 2) | lane vs base, round 1 / 2 |
+  |---|---:|---:|
+  | scan | 15.75 / 15.77 G | −0.89 / −1.01% |
+  | expressions | 31.44 / 31.48 G | +0.38 / +0.25% |
+  | bridge | 21.31 / 21.32 G | −0.19 / −0.23% |
+  | disk | 31.20 / 31.19 G | −0.64 / −0.74% |
+  | octopus | 9.09 / 9.09 G | +0.55 / +0.55% |
+  | matcher | 20.90 / 20.90 G | −0.38 / −0.43% |
+
+  Geomean about −0.2 / −0.3%, every output matching `expected.txt`. The
+  steps and frames saved are a few per run, far below these moves, which
+  repeat across rounds: they are most likely code generation (the
+  first-use block of a data constant has no out-of-steps or out-of-frames
+  exit now, which changes what Cranelift keeps live and where it lays out
+  the hot paths), not the work saved. Not investigated further; neutral
+  overall.
+- **Tests.** `n1::a_constant_of_closed_data_takes_no_step_or_frame`
+  (the deep probe at depth 20, both forms: equal least step and frame
+  limits on both runners, every limit's allocation trace the same; on
+  main the constant form needs one more native frame, by the CLI probe).
+  The `nat_shaped`
+  pin. `n2b`'s `EXITS` computes `big` by a call, so its error-trace sweep
+  still covers an exit inside a constant's first computation; the sweeps
+  now need two exits, not three (a tail loop under `main` takes two
+  frames once its literal constant takes none).
+
 ### SW-7436: read-backs with a fallback count big-number words
 
 **Problem.** `def f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3
