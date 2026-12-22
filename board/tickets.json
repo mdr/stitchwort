@@ -68905,7 +68905,7 @@
     {
       "id": 7454,
       "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
