@@ -68485,17 +68485,20 @@
     {
       "id": 7429,
       "title": "[DeepSeek] Machine closures: build Captures straight from an iterator instead of a temporary Vec (one allocation saved per machine-made closure; low priority, machine only) (SW-7420 review)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 22 Dec 10:12 on DeepSeek, scratch-sw-7429; expected 15 min.",
+      "body": "Started 22 Dec 10:12 on DeepSeek, scratch-sw-7429; expected 15 min.\n\nAlso the Pap arm (DeepSeek's own finding); args! macro removed. Reviewed line by line by the orchestrator; verified on main 162/162. Model result: DeepSeek, worked, 5 min (est. 15).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "c4c10f3032",
+        "d2ca16b507"
+      ]
     },
     {
       "id": 7430,
