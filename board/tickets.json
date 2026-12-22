@@ -1,5 +1,5 @@
 {
-  "next": 7436,
+  "next": 7438,
   "tickets": [
     {
       "id": 47,
@@ -68569,7 +68569,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).",
+      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).\n\n22 Dec 10:15: second pass (Opus) done: budget change reverted; kernel substitution reads back with quote_as_written; tower 6 check 0.65 s; 4 prelude hashes + 4 example equations gained. Fable review started. Follow-ups filed: SW-7436 (17 s variant via equations quote/conv), SW-7437 (reread_in). Model result (second pass): Opus, worked, 23 min (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68590,6 +68590,36 @@
       "commits": [
         "0b22cea013"
       ]
+    },
+    {
+      "id": 7436,
+      "title": "[Opus] Check time: a huge-number call in a hypothesis's type (if k == 1000 then tower 6 3 % 7 else u) still takes 17 s generating f's equations after SW-7434: equations::performs_abilities → messages::quote_or_written_by_size → quote reads back the full normal form, and declare_equation → declare_def → conv → native::compare_lazily forces the native (SW-7434 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7437,
+      "title": "[Sonnet] Elaborator reread_in re-reads a case's goal per branch with the folded read-back; switch it to quote_as_written as SW-7434 did for kernel substitution, if hashes and acceptance allow (SW-7434 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
     }
   ]
 }
