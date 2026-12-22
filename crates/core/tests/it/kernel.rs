@@ -2212,6 +2212,65 @@ fn kernel_read_backs_keep_calls() {
     assert_eq!(define_small(&mut p, "stepsAtOnce", goal, body), Ok(()));
 }
 
+/// A goal that holds a call too large to write out, for an argument it
+/// drops, still checks: `drop 0 t` is `0`, and `t`, 40 rounds of doubling
+/// `s`, is 2^40 nodes as a term and 40 as a value, sharing its parts. Read
+/// back as written alone, the goal was refused with E-RESOURCE (SW-7450's
+/// review, F1). A false goal of the same shape is still refused.
+#[test]
+fn a_goal_whose_call_drops_a_huge_argument_still_checks() {
+    let mut p = Prelude::new();
+    // So that number cases check.
+    stitchwort_core::native::register_nat(&mut p.g, p.nat).expect("Nat");
+    let nat_ty = p.nat_ty();
+    let two = arrow(nat_ty.clone(), arrow(nat_ty.clone(), nat_ty.clone()));
+    let first_only = case(1, p.nat, vec![(vec![], p.num(0)), (vec!["m"], p.num(1))]);
+    let body = lam("n", lam("t", first_only));
+    let drop = define(&mut p.g, "drop", two, body).expect("drop");
+    // `(t => t + t) (… s)`: an applied lambda, so it is computed at once,
+    // where a definition's call would be kept, and small as a term.
+    let double = Term::Ann(
+        Rc::new(lam("t", p.plus(v(0), v(0)))),
+        Rc::new(arrow(nat_ty.clone(), nat_ty)),
+    );
+    let tree = (0..40).fold(v(0), |t, _| app(double.clone(), [t]));
+    let dropped = app(Term::Def(drop), [p.num(0), tree]);
+    let goal = |p: &Prelude, rhs: usize| {
+        pi(
+            "n",
+            p.nat_ty(),
+            pi("s", p.nat_ty(), eq(None, dropped.clone(), p.num(rhs))),
+        )
+    };
+    let by_case = |p: &Prelude| lam("n", lam("s", on_nat(p, 1, Term::Refl, Term::Refl)));
+    let by_number = lam(
+        "n",
+        lam(
+            "s",
+            Term::NumCase(
+                1,
+                Rc::new([stitchwort_core::term::NumArm {
+                    value: Rc::new(3u32.into()),
+                    body: Rc::new(Term::Refl),
+                }]),
+                Rc::new(Term::Refl),
+            ),
+        ),
+    );
+    for (name, rhs, body, verdict) in [
+        ("byCase", 0, by_case(&p), Ok(())),
+        ("byNumber", 0, by_number, Ok(())),
+        ("wrong", 1, by_case(&p), Err("E-REFL")),
+    ] {
+        let ty = goal(&p, rhs);
+        assert_eq!(
+            define(&mut p.g, name, ty, body).map(|_| ()),
+            verdict,
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn kept_calls_with_different_arguments_are_still_compared_by_unfolding() {
     let mut p = Prelude::new();

@@ -275,7 +275,10 @@ impl<'g> Ctx<'g> {
     /// or checks, never one put in a checked term (see "Read-backs that keep
     /// calls", by [`substitute`]).
     fn quote_kept(&self, value: &Value) -> Result<Term> {
-        Ok(quote_as_written(&self.g, self.level(), value)?)
+        let (g, level) = (&self.g, self.level());
+        Ok(quote_as_written_or(g, level, value, || {
+            quote_folded(g, level, value)
+        })?)
     }
 
     #[inline(never)]
