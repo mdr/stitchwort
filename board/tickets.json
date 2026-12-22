@@ -69007,7 +69007,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "D4144 (Matt, 22 Dec 2026): yes. Started 22 Dec 16:07, Opus, est. 75 min (stop 110). Whether shipped Stitchwort may depend on a C compiler (D4145) is asked after its numbers.\n\n22 Dec 17:12, final timings (cycles, least of 5, load 4.4-5.8): plain six 1.49x faster with clang -O1, 1.13x with Cranelift's prologues rewritten, clang over the fixed build 1.32x; core ten against Lean 3.03 today, 2.78 fixed, 2.26 clang. Prologue fix is nearly all binary-trees (1.83x). Clang takes 0.7-23 s a program. Report to come.",
+      "body": "D4144 (Matt, 22 Dec 2026): yes. Started 22 Dec 16:07, Opus, est. 75 min (stop 110). Whether shipped Stitchwort may depend on a C compiler (D4145) is asked after its numbers.\n\n22 Dec 17:12, final timings (cycles, least of 5, load 4.4-5.8): plain six 1.49x faster with clang -O1, 1.13x with Cranelift's prologues rewritten, clang over the fixed build 1.32x; core ten against Lean 3.03 today, 2.78 fixed, 2.26 clang. Prologue fix is nearly all binary-trees (1.83x). Clang takes 0.7-23 s a program. Report to come.\n\n22 Dec 17:42: corrected timings, replacing the earlier note's (the prologue rewrite had skipped functions). Times faster than today: core ten 1.09 fixed Cranelift, 1.33 clang -O1; plain six 1.14 and 1.50; all 18 1.06 and 1.31; clang over fixed 1.24. Against Lean (today, fixed, clang): core ten 3.00, 2.77, 2.25; plain six 1.80, 1.58, 1.20.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
