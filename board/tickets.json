@@ -68602,14 +68602,14 @@
     {
       "id": 7436,
       "title": "[Opus] Check time: a huge-number call in a hypothesis's type (if k == 1000 then tower 6 3 % 7 else u) still takes 17 s generating f's equations after SW-7434: equations::performs_abilities → messages::quote_or_written_by_size → quote reads back the full normal form, and declare_equation → declare_def → conv → native::compare_lazily forces the native (SW-7434 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "lane/SW-7436",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j",
+      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j\n\nProgress (Opus lane, 22 Dec 2026): cause per sample profile: probe_row_in's and performs_abilities' quote_or_written computed the number at each read-back (5.7 s + 3.9 s); the equation type then held the remainder where f's type held the call, so kernel conv (compare_lazily, number against call) computed it again (6.8 s). Fix (31c90be054): quote_or_written and quote_folded also stop at READ_WORDS = 2 G words of big-number work (Budget::limited_words, counted apart from the operation's steps), falling back to calls as written; kernel conv then compares the two calls by arguments. 19.6 s → 2.3 s; tower 7 3 > 45 s → 0.9 s. No hashes moved. Test: tools dead_branch_big_number::a_huge_number_in_a_hypothesis_is_not_computed_for_its_equations.\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
