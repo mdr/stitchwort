@@ -395,6 +395,32 @@ pub fn call(id: DefId, m: Value, n: Value) -> Value {
     )
 }
 
+/// `x`, if `value` is a glued call `0 + x` or `x + 0` of the `Nat.add` the
+/// rules are bound to, its `0` a number as it stands: R1, or R3 (or, for
+/// an `x` that computes to a number or a `Succ`, computing), make it `x`.
+/// A comparison takes `x` in its place, so a sum the comparison would
+/// otherwise force, forcing `x` in turn (a huge number, say), is compared
+/// without computing anything (SW-7448). Nothing with the shortcuts off.
+pub fn zero_summand(g: &Ev, value: &Value) -> Option<Value> {
+    let Value::Call(id, spine, _) = value else {
+        return None;
+    };
+    if g.env.builtins().nat_add_rule != Some(*id) || crate::value::shortcuts_disabled() {
+        return None;
+    }
+    let [Elim::App(m, _), Elim::App(n, _)] = &spine[..] else {
+        return None;
+    };
+    let zero = |x: &Value| matches!(x, Value::Nat(k) if k.is_zero());
+    if zero(m) {
+        Some(n.clone())
+    } else if zero(n) {
+        Some(m.clone())
+    } else {
+        None
+    }
+}
+
 /// One critical pair of R1 to R4: a sum two rules both rewrite, and the
 /// two results, before either is evaluated further. `m` and `n` are the
 /// variables at levels 0 and 1.

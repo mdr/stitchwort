@@ -4,7 +4,8 @@
 //! of `loop`'s equations, though no run ever reaches the call. Nor does
 //! generating a definition's equations compute one in a hypothesis's type
 //! (SW-7436), nor does entering an arm of a case on an indexed family compute
-//! one in the goal (SW-7439).
+//! one in the goal (SW-7439), nor does comparing `0 + x` with `x`
+//! compute `x` (SW-7448).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -60,6 +61,24 @@ def pick (m: Nat) (v: V Nat m): Big ((tower 7 5) % 7) := match v with
   | C x xs => nosuch
 ";
 
+/// `0 + tower 7 3 % 7` and `tower 7 3 % 7 + 0` where `tower 7 3 % 7` is
+/// expected: unifying the two types, and the kernel comparing them, forced
+/// the sum, which multiplied out 3^(16^7) (over 100 s).
+const ZERO_SUMMAND: &str = "namespace Probe
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def use (b: Big ((tower 7 3) % 7)): Nat := 0
+
+def g (b: Big (0 + (tower 7 3) % 7)): Nat := use b
+
+def h (b: Big ((tower 7 3) % 7 + 0)): Nat := use b
+";
+
 #[test]
 fn a_huge_number_in_an_unreachable_branch_is_not_computed_by_check() {
     checks_within_30_s(SOURCE, "dead-branch");
@@ -75,6 +94,11 @@ fn a_huge_number_in_a_family_case_goal_is_not_computed_entering_an_arm() {
 #[test]
 fn a_huge_number_in_a_hypothesis_is_not_computed_for_its_equations() {
     checks_within_30_s(HYPOTHESIS, "hypothesis");
+}
+
+#[test]
+fn a_huge_number_plus_zero_is_not_computed_to_compare_it() {
+    checks_within_30_s(ZERO_SUMMAND, "zero-summand");
 }
 
 fn checks_within_30_s(source: &str, name: &str) {
