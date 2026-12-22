@@ -1,5 +1,5 @@
 {
-  "next": 7438,
+  "next": 7439,
   "tickets": [
     {
       "id": 47,
@@ -68287,7 +68287,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 22 Dec 10:22 on Opus; expected 40 min; confirm the path matters before any baseline.",
+      "body": "Started 22 Dec 10:22 on Opus; expected 40 min; confirm the path matters before any baseline.\n\n22 Dec 10:59: Opus review docs/reviews/SW-7417-review.md: merge after adding its §1.4 drop-order test; disk +0.4% is real (free_chain's cell loop merged with closures'). Lane resumed for the test, the comment, and a per-arm free_chain try. Model result (lane): Opus, worked, 23 min (est. 40).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
       "commits": []
@@ -68622,6 +68622,21 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7438,
+      "title": "[DeepSeek] dev/build-base builds incrementally (inherits CARGO_PROFILE_RELEASE_INCREMENTAL=true from the dev shell; 175 rt codegen units vs 16), not the distributed build its doc and the Taskfile promise (~3% more instructions); export CARGO_PROFILE_RELEASE_INCREMENTAL=false in it and say in bench docs which mode each build path uses (SW-7417 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
       ],
       "epic": "performance",
       "body": "",
