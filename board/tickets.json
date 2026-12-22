@@ -68723,17 +68723,19 @@
     {
       "id": 7443,
       "title": "[Sonnet] share_closed_data: also lift constructors with Erased fields (records with proof fields; no holes exist when the pass runs, SW-7421 already accepts Erased), with a test; fix the doc's wording on holes (SW-7433 review)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Reviewed by the orchestrator (small, removes a special case). No benchmark saving (no closed Erased-field ctors left after lowering). Verified on main 188/188. Model result: Sonnet, worked, 12 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "ac1e20d606 d8b29f5ec2 72d40323b9"
+      ]
     },
     {
       "id": 7444,
