@@ -1254,11 +1254,6 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                 }
             }};
         }
-        macro_rules! args {
-            ($o:expr) => {
-                ops!($o).iter().map(|r| get!(*r)).collect::<Vec<Value>>()
-            };
-        }
         loop {
             let instr = code.instrs[pc];
             pc += 1;
@@ -1462,12 +1457,10 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     reg!(dst) = v;
                 }
                 Instr::Pap { dst, g, args } => {
-                    let held = args!(args);
+                    let held =
+                        crate::value::PapArgs::from_exact(ops!(args).iter().map(|r| get!(*r)));
                     let head = st.function_value(program, g);
-                    reg!(dst) = Value::Fun(new_fun(Fun::Pap {
-                        head,
-                        args: held.into(),
-                    }));
+                    reg!(dst) = Value::Fun(new_fun(Fun::Pap { head, args: held }));
                 }
                 Instr::Apply { dst, f, args } => {
                     crate::apply_sites::hit_apply(top_code, pc - 1);
