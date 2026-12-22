@@ -68425,9 +68425,9 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 10:03: lane done (expressions −2.2% instructions, others flat); Opus review started. Model result: Opus, 24 min (est. 45).",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
@@ -68567,7 +68567,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68575,14 +68575,14 @@
     {
       "id": 7435,
       "title": "[DeepSeek] rt test a_pure_use_of_map_has_no_row_dispatch: give it an input the constant fold can't see (e.g. List.range 3) so main still calls the empty-row map; re-record its snapshot (SW-7421 review)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:test"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 22 Dec 10:03 on DeepSeek, scratch-sw-7435; expected 15 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
