@@ -2551,7 +2551,25 @@ pub(super) fn same_unglued(cx: &mut Ctx, a: &Value, b: &Value) -> Result<bool> {
         return Ok(true);
     }
     let closed = |cx: &Ctx, v: &Value| -> Result<Option<Term>> {
-        let term = stitchwort_core::value::quote_as_written(&cx.g(), cx.level(), v)?;
+        let g = cx.g();
+        let budget = &g.machine.budget;
+        // A side too large to write out is left to unification and the
+        // message, as a side with a variable is.
+        let noted = budget.take_too_large();
+        let noted_in = budget.take_ran_out_in();
+        let term = match stitchwort_core::value::quote_as_written(&g, cx.level(), v) {
+            Ok(term) => {
+                budget.set_too_large(noted);
+                budget.set_ran_out_in(noted_in);
+                term
+            }
+            Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
+                budget.set_too_large(noted);
+                budget.set_ran_out_in(noted_in);
+                return Ok(None);
+            }
+            Err(e) => return Err(e.into()),
+        };
         let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
         let open = term.subterms().any(|(t, binders)| match t {
             Term::Meta(_) => true,
