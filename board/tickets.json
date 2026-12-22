@@ -68611,7 +68611,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j",
+      "body": "Repro (SW-7434 lane, e6.sw):\n\nnamespace Probe\n\ndef tower: Nat -> Nat -> Nat\n  | 0, x => x\n  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)\n\ndef f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3 % 7 else u) = u): Nat := match k with\n  | 0 => 0\n  | Succ j => j\n\n22 Dec 11:24: lane done: elaborator read-backs (quote_or_written, quote_folded) stop at 2 G big-number words and write as written; probe 19.6 s → 2.3 s, tower 7 >45 s → 0.9 s; no hash changes. Opus review started (decisions behind cut-short read-backs). Model result: Opus, worked, 35 min (est. 40).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
