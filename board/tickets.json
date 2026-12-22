@@ -1,5 +1,5 @@
 {
-  "next": 7488,
+  "next": 7490,
   "tickets": [
     {
       "id": 47,
@@ -68873,7 +68873,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.",
+      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.\n\n22 Dec 23:08: Opus review: keeping a plain match's goal as written refuses a program main accepts and makes some arms 20-60x slower, since each rewrite computes the call again. Orchestrator's call: keep only the goal built once for all arms and the equations change; the rest waits for unfoldings that survive a rollback.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69438,6 +69438,36 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7488,
+      "title": "[Opus] Elaborator: let an unfolding that used no metavariable solution survive a rollback, so a goal kept as written isn't computed again by every rewrite; then plain matches can keep their goals (SW-7451 review, F2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7489,
+      "title": "[Sonnet] An open goal in a match arm prints as '⊢ …' when its call is costly to compute; print the call as written (SW-7451 review, F3; on main for calls over 2 M steps)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
       ],
       "epic": "performance",
       "body": "",
