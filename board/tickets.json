@@ -68770,14 +68770,14 @@
     {
       "id": 7446,
       "title": "[Sonnet] Goal display and mismatch messages compute huge glued numbers: native_runs_shown forces the inner call for a hole's 'computes to' line, and pretty::value_for_message_in → quote_shown_at_most does too; bound or keep as written; also 'computes to Big (152587890625 % 7)' stops partway (SW-7439 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "\n\n22 Dec 13:46: lane done. shown() and value_for_goal read back within SHOWN_STEPS and READ_WORDS (budget::read_words moved to core); goal_hole probe 90+ s -> 2-6 s, mismatch 100+ s -> 9 s (rest is the unifier). Tests: a_huge_number_in_an_open_goal/type_mismatch... (tools binary). Follow-ups in report.\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
