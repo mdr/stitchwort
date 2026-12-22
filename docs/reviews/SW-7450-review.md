@@ -255,3 +255,236 @@ No stale mention of `quote_folded` for goals remains in `docs/core.md` or
 `plain40.sw` is kept as `docs/reviews/repros/SW-7450-shared-argument.sw`.
 The other probes were in the review's scratch folder and are described
 closely enough above to write again.
+
+# Second review: the fallback for large goals
+
+Fable, 22 Dec 2026, 16:30. Branch `lane/SW-7450` at `52dc58d649`; the new
+code commit is `083701e6af`, after `891fd679e5` merged `main`.
+
+## Verdict
+
+**Sound. Merge after one fix (N1).**
+
+The fallback does what it says: where a goal as written is too large, the
+kernel reads it back with the very call `main` makes. F1's program checks
+again. But size is not the only way the as-written read-back costs more
+than the folded one, and the fallback only catches size:
+
+- **N1 (medium; a narrowing, at the default limits):** a call that steps at
+  once and drops an argument that is a *lambda whose body is costly to
+  evaluate*. Read back folded, the kernel forces the call and never enters
+  the lambda. Read back as written, it writes the lambda out, which
+  evaluates its body. The term is small, so no size limit is met and the
+  fallback never runs. Measured (`docs/reviews/repros/SW-7450-costly-lambda.sw`,
+  22 levels): `pick` 4,206 steps and 0.2 ms of kernel time on `main`,
+  41,947,264 steps and 855 ms on the branch. The cost is about `10 * 2^n`
+  steps for `n` levels (12,148 at 10 levels), so 30 levels pass the 10
+  billion step limit: refused on the branch after about 3.5 minutes,
+  checked on `main` in a millisecond. I did not run 30 levels (it breaks
+  this review's probe limits); with `STITCHWORT_WORK_LIMIT=10000000` the
+  22-level file checks on `main` and on the pre-SW-7434 compiler and is
+  `E-RESOURCE` ("more evaluation steps than allowed") on the branch.
+- **N2 (medium, already on `main`, not this lane's):** the same shape in a
+  hypothesis's type has been on `main` since SW-7434, and SW-7455's
+  fallback doesn't cover it either: `pick (h: Big (ignore True (u => f22
+  Leaf))) (v: Bool)` is 4,564 steps on the pre-SW-7434 compiler and
+  167,776,716 on `main` and the branch (1.7 s in the elaborator and 1.7 s
+  in the kernel). About 28 levels would be refused at the default limits.
+- **N3 (low):** the failed attempt is charged: a goal that falls back costs
+  2,000,001 nodes read, about 2.0 M steps and 165 ms of kernel time, where
+  `main` takes 3 nodes and 0.2 ms (`many1.sw`: 23,259 steps to 2,023,260).
+  It is paid once per goal, not once per nested case (`many4.sw`, 15 case
+  nodes: 2,026,953 steps), because the arms are checked against the folded
+  term.
+- **N4 (low):** the header of `docs/reviews/repros/SW-7450-shared-argument.sw`
+  still says the branch refuses it.
+
+One fix covers N1 and N2: in `value::quote_as_written_or`
+(`crates/core/src/value.rs` 5729-5746) give the as-written attempt a step
+allowance of its own (`Budget::limited`, as the elaborator's
+`within_read_steps` does, `crates/elab/src/check/messages.rs` 1282-1295;
+2 M steps would match the size limit), and call `otherwise` when the
+attempt runs out of *that*, as well as on `Size`. The operation's own step
+limit, the stack, the deadline and cancelling stay final, so the answer
+still doesn't depend on the machine's speed. That changes the doc comment's
+"Only the size limit is a reason to try `otherwise`" and the matching
+sentence in `docs/core.md`. With it, what the branch costs over `main` at
+any one read-back is bounded (the allowance, about 0.2 s), and N3's bound
+becomes the general one. A kernel test like the lane's, with the dropped
+argument a lambda over 22 levels and a small `Limits::work`, would fail
+without it.
+
+Whether to land that fix in this lane or first on `main` (where N2 already
+is) is the orchestrator's call. I would not merge SW-7450 without it: it
+adds a second place where a program that checked yesterday can be refused.
+
+## 1. Is F1 fixed?
+
+Yes for size, which is what F1 was. `quote_kept` (`check.rs` 277-282) is
+`quote_as_written_or(g, level, value, || quote_folded(g, level, value))`,
+and its three callers are unchanged: `sort_of` (1366), `check_case` (1903),
+`check_num_case` (2250). `quote_as_written_or` (`value.rs` 5729-5746)
+returns the as-written term, or on `ResourceError::Size` with the budget
+not exhausted calls the closure, which is the call `main` makes at
+`check.rs` 276 (`quote_folded`, with its `force_unglued_first` step,
+`value.rs` 5681-5687). So at each caller the term is the as-written one,
+whose soundness the first review covers, or `main`'s exactly. The
+read-back is a work list (`value.rs` 6063-6079), so a deep argument cannot
+run out of stack in the attempt; `Size` is raised at 6094-6099 without
+marking the budget exhausted, so the guard at 5741 passes.
+
+What differs from `main` on the fallback path is only the steps the failed
+attempt took (N3). New refusals compared with `main`:
+
+- N1 above (steps, not size).
+- A declaration with fewer than about 2 M steps left when a goal falls
+  back. The look-ahead `foresees_running_out` (`value.rs` 6226-6255) ends
+  such a read at once with `Work`, which is not `Size`, so there is no
+  fallback; `main` would have read 3 nodes. This is N3's charge and needs
+  a declaration already within 0.02% of the limit.
+- F2, unchanged (below).
+
+`sort_of`'s fallback has no test of its own; it is the same function.
+
+## 2. F2: narrowing or cost?
+
+I could not build a program for F2 itself that `main` accepts and the
+branch refuses at the default limits within this review's probe budget,
+and I don't think a natural one exists: it needs `d` nested cases whose
+leaves each force a call that costs tens of millions of steps per level, so
+that `main` already spends over 2 billion steps (minutes) on the one
+definition. The first review's scaled demonstration
+(`STITCHWORT_WORK_LIMIT=200000`, `w40.sw`) stands. I tried to multiply N3's
+charge instead (many case nodes, each with a too-large goal) and failed
+twice through the CLI: nested cases pay once (`many4.sw`), and cases in
+argument positions don't reach the kernel with the large goal
+(`args8.sw`: no large read-back on either binary). At the kernel's term
+level, 5,000 cases as arguments of one application would do it; I did not
+write that test.
+
+Plainly: F2 and N3 are costs, not narrowings Matt has to decide. Each needs
+a definition already at the edge of the step limit, and the factor is
+bounded. N1 is different in kind: the factor is unbounded, the program is
+a kilobyte, and `main` checks it in a millisecond. If N1 is not fixed
+before merging, it is a narrowing for Matt (D3688's spirit; the kernel is
+not a proved tool, but the first review's F1 was held for the same
+reason).
+
+## 3. The new test
+
+`kernel::a_goal_whose_call_drops_a_huge_argument_still_checks` passes on
+the branch (run with `kept_calls_still_refuse_false_goals` and
+`kernel_read_backs_keep_calls`: 3 passed). Without the fallback it must
+fail, by reading: `drop 0 t` steps at once, so as written `t` is written
+out, 40 doublings of `s` by an applied lambda, 2^40 nodes, `E-RESOURCE`
+where the test wants `Ok` for `byCase` and `byNumber`. That is the shape
+the first review measured refused through the CLI on the branch before the
+fallback. I did not revert the line and rerun; the lane reports that it
+did. `wrong` (`drop 0 t = 1`) is asserted `Err("E-REFL")` and gets it: the
+fallback's term is `0 = 1`, and the notes of the failed attempt are put
+back (`value.rs` 5742-5743), so the error is the comparison's own and not a
+leftover `E-RESOURCE`.
+
+It does not cover `sort_of`, or N1's shape.
+
+## 4. The documents
+
+`docs/core.md` (the "Glued calls" paragraph): accurate for what the code
+does. It names the three read-backs, both prices (the `d²/2` unfoldings
+and the written-out argument), the fallback and that the attempt's steps
+stay charged. Two things to add with N1's fix, or now if it is not made:
+that writing a kept call's argument out evaluates the bodies of the
+lambdas in it, which the folded read-back skipped with the argument; and
+that "the kernel writes out no unfolding it doesn't look at, and refining
+a context or a goal computes nothing it didn't already hold" is true of
+calls only, not of applied lambdas under a binder.
+
+`check.rs` 3265-3300: accurate, with the same omission.
+
+`docs/proposals/kernel-kept-calls.md`: the corrected "Never narrows"
+paragraph is right about size and about F2, and wrong by omission about
+N1: "So `quote_kept` reads back folded, as before, where the goal as
+written meets the size limit" is not enough to restore "only running out
+of resources can refuse", since that is exactly what N1 is. The summary's
+"The kernel runs `matches_at_once` only in that fallback" is right
+(`check.rs` 280 and 3027 are the only calls of `quote_folded`).
+
+The merge `891fd679e5`: `git diff main...lane/SW-7450` for `check.rs`,
+`docs/core.md` and `dead_branch_big_number.rs` shows only this lane's
+hunks (a word diff of the `core.md` line shows no text of `main`'s lost
+but the name `substitute_in`). `main` has since changed
+`dead_branch_big_number.rs` again (SW-7454); `git merge-tree` merges it
+cleanly, and only `board/tickets.json` conflicts.
+
+## 5. The function-typed goal
+
+Not caused by today's changes: the pre-SW-7434 compiler refuses it too, at
+the same place.
+
+`deep-fun-N.sw` is the lane's generator: `pick (v: Bool): Nat -> Big
+(ignore True (fN Leaf))`, `fN Leaf` a chain 2^N deep, not shared.
+
+| Probe | pre-SW-7434 | `main` | branch |
+|---|---|---|---|
+| `deep-fun-14`, `-17`, `-19` | checked | checked | checked |
+| `deep-fun-20` | `E-RESOURCE` (size) | `E-RESOURCE` (size) | `E-RESOURCE` (size) |
+| `deep-plain-17` to `-20` (no `Nat ->`) | checked | checked | checked |
+
+`STITCHWORT_BIG_READBACK` puts the refusal in the elaborator on all three:
+`case_tree_start` → `Ctx::quote_folded` → `check::messages::quote_folded`
+(`messages.rs` 1397) → `quote_as_written`, 2,000,001 nodes. The kernel is
+never reached. My reading of why (from the code, the 19/20 threshold fits,
+not instrumented): under the `Nat ->` the goal's body is a closure, so the
+read-back evaluates it and builds the 2^20 chain inside the read, which
+passes `READ_STEPS` (2 M, `messages.rs` 1276). The folded read is cut
+short (`Ok(None)`, 1413), the as-written read is too large, and the
+fallback at 1414-1418 reads folded again under the same `READ_STEPS`, is
+cut short again, and ends in the as-written error. Without the `Nat ->`
+the chain was built when the type was evaluated, outside the read.
+
+What would fix it: in that fallback, once the as-written read has proved
+too large, read folded within the operation's own limits, not
+`READ_STEPS` (the allowance exists to prefer the cheaper read, and there
+is none left). It is an elaborator ticket of its own, older than today
+(`READ_STEPS` is SW-6122's).
+
+What today's changes do still refuse is N1 and N2 above.
+
+## Probes
+
+Binaries: pre-SW-7434 is `narrow/base-c5bc5f25a3` (its `check.rs` has
+substitution on `quote_folded`; `d2905f45ce` is not an ancestor); `main`
+is the main checkout's release binary of 15:36, so without SW-7454 (tests
+and an example only, by its diff stat); the branch's is 16:15, older than
+the commit's time stamp but with the fallback in it (the first review's
+repro checks on it). `check --no-cache`, 30 s timeouts,
+`STITCHWORT_NO_EQUATIONS=1` where a row of `--timings=all` is quoted.
+
+- The six standing probes (`probes-narrow`) and
+  `docs/reviews/repros/SW-7450-shared-argument.sw`: checked on all three.
+- `fn16`, `fn20`, `fn21`, `fn40` (a function-typed goal over the shared
+  tree): checked on all three.
+- `lam10`, `lam22`, `lamhyp22`, `many1`, `many4`, `args8`, `deep-*`: as
+  quoted above.
+
+## Not checked
+
+- N1 at the default limits (30 levels, minutes), and N2 at 28.
+- The new test against the reverted line.
+- The soundness set and the hash snapshots again (nothing in the new
+  commit changes a verdict path other than through `quote_folded`, which
+  `main` runs).
+- Timing of std files: N3 only costs where a goal falls back, and the
+  first review's two-file comparison predates the fallback.
+- A kernel-level program that multiplies N3's charge.
+- Whether the elaborator's own as-written reads (`messages.rs` 1334, 1414)
+  have N1's shape in goals it prints or refines.
+
+## Follow-ups
+
+1. Before merge: the step allowance in `quote_as_written_or`, with a kernel
+   test for a goal and one for a hypothesis (N1, N2), and the two doc
+   sentences.
+2. Ticket: the elaborator's fallback under `READ_STEPS` (section 5).
+3. The repro's stale header (N4).
+4. A `sort_of` test for the fallback.
