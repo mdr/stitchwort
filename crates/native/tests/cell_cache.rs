@@ -435,3 +435,82 @@ fn release_does_not_recurse() {
         DEPTH,
     );
 }
+
+/// A constructor cell with more fields than its match takes, as a mistake
+/// in the runtime could build: the match takes its own fields, the others
+/// are dropped, and no cell goes on the list for another size, whether the
+/// match frees the cell or keeps it to rebuild in.
+#[test]
+fn a_cell_of_another_size_is_taken_apart_safely() {
+    use stitchwort_rt::Executor;
+    use stitchwort_rt::code::Instr;
+    use stitchwort_rt::native_abi::NativeExecutor;
+    let _alone = alone();
+    // Recursive, so that neither is inlined.
+    let source = "import Std (IO, List, Nat)
+
+type Two = | MkTwo (first: List Nat) (second: List Nat)
+
+def drain: Nat → Two → List Nat
+  | Zero, MkTwo first _ => first
+  | Succ n, MkTwo first second => drain n (MkTwo second first)
+
+def swap: Nat → Two → Two
+  | Zero, two => two
+  | Succ n, MkTwo first second => swap n (MkTwo second first)
+
+def main(): {IO} () :=
+  let two := swap 3 (MkTwo [1] [2])
+  IO.print \"${(drain 2 two).length}\"
+";
+    with_stack(STACK, || {
+        let (program, limits) = lowered(source);
+        let round = || {
+            let image = stitchwort_rt::code::compile(&program);
+            let unpacks = image
+                .codes
+                .iter()
+                .flat_map(|c| c.instrs.iter())
+                .filter(|i| matches!(i, Instr::Unpack { .. }))
+                .count();
+            assert!(unpacks >= 2, "nothing here takes a cell apart: {unpacks}");
+            let function = |name: &str| {
+                let found = program.globals.iter().position(|g| g.name.contains(name));
+                u32::try_from(found.unwrap_or_else(|| panic!("no {name}"))).expect("fits")
+            };
+            let (drain, swap) = (function("drain"), function("swap"));
+            let islands = compile(&program, image, Options::default()).expect("compiles");
+            let stack = stack_for(limits.frames as u64, islands.max_frame, &islands.widest)
+                .expect("a stack size");
+            let mut executor = NativeExecutor::new(Box::new(islands), limits, stack.min(STACK));
+            let list = |n: u64| Value::data(1, [Value::Nat(n), Value::Tag(0)]);
+            let mut call = |f: u32, args: Vec<Value>| {
+                let f = executor.global(f).expect("a function").expect("a value");
+                format!("{:?}", executor.call(f, args).expect("runs"))
+            };
+            let two = |extra: u64| {
+                let more = (0..extra).map(|_| Value::text(Text::from("one too many")));
+                Value::data_vec(0, [list(1), list(2)].into_iter().chain(more).collect())
+            };
+            // `drain 0` frees the cell; the others keep it to rebuild in.
+            let cases = [(drain, 0), (drain, 3), (swap, 3)];
+            let wants = cases.map(|(f, n)| call(f, vec![Value::Nat(n), two(0)]));
+            for extra in [0, 1, 9] {
+                let whole = two(extra);
+                for ((f, n), want) in cases.iter().zip(&wants) {
+                    let mut call = |two| call(*f, vec![Value::Nat(*n), two]);
+                    // Unique, then shared with `whole`; twice, to draw on
+                    // whatever the first left on the free list.
+                    for _ in 0..2 {
+                        assert_eq!(&call(two(extra)), want, "{extra} extra");
+                        assert_eq!(&call(whole.clone()), want, "{extra} extra, shared");
+                    }
+                }
+                assert_eq!(format!("{whole:?}"), format!("{:?}", two(extra)));
+            }
+        };
+        // Once first, for whatever is allocated on first use and kept.
+        round();
+        leaves_nothing("cells of another size", round);
+    });
+}

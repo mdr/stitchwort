@@ -2714,7 +2714,7 @@ fn helper_addresses() -> Vec<(&'static str, *const u8)> {
         ("sw_cell_new", abi::sw_cell_new as *const u8),
         ("sw_ctor_reuse", abi::sw_ctor_reuse as *const u8),
         ("sw_unpack", abi::sw_unpack as *const u8),
-        ("sw_empty_cell", abi::sw_empty_cell as *const u8),
+        ("sw_fit_cell", abi::sw_fit_cell as *const u8),
         ("sw_drop_reuse", abi::sw_drop_reuse as *const u8),
         ("sw_prim", abi::sw_prim as *const u8),
         ("sw_prim_owned", abi::sw_prim_owned as *const u8),
@@ -2761,7 +2761,7 @@ struct Helpers {
     cell_new: FuncId,
     ctor_reuse: FuncId,
     unpack: FuncId,
-    empty_cell: FuncId,
+    fit_cell: FuncId,
     drop_reuse: FuncId,
     prim: FuncId,
     prim_owned: FuncId,
@@ -2826,7 +2826,7 @@ impl Helpers {
             cell_new: declare("sw_cell_new", &[I32, I64], &[I64])?,
             ctor_reuse: declare("sw_ctor_reuse", &[I32, p, I64, p, p], &[])?,
             unpack: declare("sw_unpack", &[p, I32, p, I64, I32], &[])?,
-            empty_cell: declare("sw_empty_cell", &[I64, I64], &[])?,
+            fit_cell: declare("sw_fit_cell", &[I64, I64, I64], &[I64])?,
             drop_reuse: declare("sw_drop_reuse", &[p, p], &[])?,
             prim: declare("sw_prim", &[p, I32, p, I64, p], &[])?,
             prim_owned: declare("sw_prim_owned", &[p, I32, p, I64, p, I32], &[])?,
@@ -5506,6 +5506,31 @@ impl Gen<'_, '_> {
         self.b.ins().icmp_imm_u(IntCC::Equal, strong, 1)
     }
 
+    /// The constructor `v`, its cell known to have `named` fields.
+    ///
+    /// The validator ties the cells a program builds to their constructors,
+    /// but nothing ties those the runtime builds (`IO`'s and `Files`'
+    /// replies, the effect runtime's nodes). One of another size would be
+    /// read past its end, or go on the free list for the wrong size and be
+    /// written past its end later. So the size is compared before anything
+    /// is read, and a cell that differs is replaced by one that fits.
+    fn fitted(&mut self, v: Val, named: u32) -> Val {
+        let [w0, cell, n] = v.0;
+        let same = self.b.ins().icmp_imm_u(IntCC::Equal, n, i64::from(named));
+        let differs = self.b.create_block();
+        let fits = self.b.create_block();
+        let fitting = self.b.append_block_param(fits, types::I64);
+        self.b.ins().brif(same, fits, &[cell.into()], differs, &[]);
+        self.b.switch_to_block(differs);
+        self.b.set_cold_block(differs);
+        let want = self.iconst(u64::from(named));
+        let replaced = self.call_helper(self.helpers.fit_cell, &[cell, n, want])[0];
+        self.b.ins().jump(fits, &[replaced.into()]);
+        self.b.switch_to_block(fits);
+        let named = self.iconst(u64::from(named));
+        Val([w0, fitting, named])
+    }
+
     fn unpack(&mut self, pc: usize, src: Reg, fields: Ops, token: Reg) {
         let pairs: Vec<(u32, Reg)> = ops(self.code, fields)
             .chunks(2)
@@ -5554,8 +5579,16 @@ impl Gen<'_, '_> {
             }
             return;
         }
+        // Every field is named, once (`Instr::Unpack`): a cell of as many is
+        // empty once they're moved out, and is freed or kept with no walk.
+        let named = pairs.len() as u32;
+        assert!(
+            pairs.iter().map(|p| p.0).collect::<BTreeSet<_>>() == (0..named).collect(),
+            "internal error: an unpack that doesn't name every field once: {pairs:?}"
+        );
         let v = self.load(Loc::Reg(src));
         self.erase(Loc::Reg(src));
+        let v = self.fitted(v, named);
         let cell = v.0[1];
         let field_at = |i: u32| RC_VALUE_AT + (i as usize * VALUE_SIZE) as i32;
         let unique = self.unique(cell);
@@ -5566,14 +5599,6 @@ impl Gen<'_, '_> {
 
         // Unique: the fields are moved out.
         self.b.switch_to_block(mine);
-        // Every field is named, once (`Instr::Unpack`), so each is read once
-        // and the cell is then empty: freed, it needs no walk over its
-        // fields, nor the ones it gave up erased.
-        assert!(
-            pairs.iter().map(|p| p.0).collect::<BTreeSet<u32>>()
-                == (0..pairs.len() as u32).collect(),
-            "internal error: an unpack that doesn't name every field once: {pairs:?}"
-        );
         for &(i, d) in &pairs {
             let f = self.load(Loc::Mem(cell, field_at(i)));
             if token != NO_REG {
@@ -5589,14 +5614,6 @@ impl Gen<'_, '_> {
         if token == NO_REG {
             self.free_emptied(cell, pairs.len() as u64);
         } else {
-            let n = v.0[2];
-            let partial = self
-                .b
-                .ins()
-                .icmp_imm_u(IntCC::NotEqual, n, pairs.len() as i64);
-            self.when(partial, false, |g| {
-                g.call_helper(g.helpers.empty_cell, &[cell, n]);
-            });
             self.assign(pc, token, v);
         }
         self.b.ins().jump(after, &[]);

@@ -1966,24 +1966,36 @@ pub unsafe extern "C" fn sw_unpack(
     }
 }
 
-/// Empties a unique cell's fields (an `Unpack` that keeps it as a token
-/// and doesn't use every field): what the arm doesn't use is freed now.
+/// For an `Unpack` of `want` fields given a cell of another number, `n`: a
+/// new, unique cell of the first `want`, in its place. The other fields are
+/// dropped, as the machine drops the fields an `Unpack` doesn't take. A cell
+/// with too few fields stops the process: there's no value to go on with.
+///
+/// Only a mistake in the runtime gets here (`n1`'s `fitted` says how), so
+/// it's made simple, not fast.
 ///
 /// # Safety
-/// `cell` is the address word of a unique cell of `n` fields.
+/// `cell` is the payload of a `Value::Data` of `n` fields native code owns,
+/// and gives up for the one returned.
 #[allow(unsafe_code)]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn sw_empty_cell(cell: u64, n: u64) {
-    debug_assert_eq!(
-        counts_at(cell as *const u8),
-        (1, 1),
-        "emptying a cell that isn't unique"
+pub unsafe extern "C" fn sw_fit_cell(cell: u64, n: u64, want: u64) -> u64 {
+    // SAFETY: the caller's contract; the constructor's tag isn't read.
+    let old = unsafe { from_words(u64::from(TAG_DATA), cell, n) };
+    let Value::Data(_, fields) = &old else {
+        unreachable!("a constructor")
+    };
+    assert!(
+        n >= want,
+        "internal error: unpacking {want} fields of a cell of {n}"
     );
-    let fields = (cell + RC_VALUE_AT as u64) as *mut Value;
-    for i in 0..n as usize {
-        // SAFETY: within the cell, which nothing else refers to.
-        unsafe { *fields.add(i) = Value::Erased };
+    let fitted = cell_new(0, want);
+    let at = (fitted + RC_VALUE_AT as u64) as *mut Value;
+    for (i, field) in fields.iter().take(want as usize).enumerate() {
+        // SAFETY: within the new cell's `want` fields, each written once.
+        unsafe { at.add(i).write(field.clone()) };
     }
+    fitted
 }
 
 /// `DropReuse` on registers `src` and `token`.
