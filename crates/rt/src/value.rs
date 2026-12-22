@@ -1035,6 +1035,32 @@ mod tests {
         }
     }
 
+    /// SW-7425: chains of paps of one shared head, each holding the next
+    /// (alone, or with a closure or a cell beside it), are freed without
+    /// recursing, and the head is given up once per pap.
+    #[test]
+    fn pap_chains_are_freed_without_recursing() {
+        let head = Value::Fun(Rc::new(Fun::Global(0)));
+        for beside in [None, Some(false), Some(true)] {
+            let mut f = Value::Fun(Rc::new(Fun::DoneK));
+            for i in 0..1_000_000u64 {
+                let mut args = vec![f];
+                match beside {
+                    None => {}
+                    Some(false) => args.push(Value::Nat(i)),
+                    Some(true) => args.push(Value::data(1, [Value::Nat(i)])),
+                }
+                f = Value::Fun(Rc::new(Fun::Pap {
+                    head: head.clone(),
+                    args: args.into(),
+                }));
+            }
+            drop(f);
+            let Value::Fun(h) = &head else { unreachable!() };
+            assert_eq!(Rc::strong_count(h), 1);
+        }
+    }
+
     /// SW-7425: a pap of up to `INLINE_PAP_ARGS` arguments holds them in its
     /// own allocation, beside its head; one of more holds them in a slice of
     /// their own. The machine's and native code's ways of making one both
