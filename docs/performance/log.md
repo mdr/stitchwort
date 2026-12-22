@@ -8937,10 +8937,14 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   work-list walks 9.70M → 6.83M, values taken off them 30.25M →
   24.47M; closure frees with a child to move out 1.34M → 0.84M, paps
   3.84M → 1.47M.
-- **Instructions** (`instructions.py --runs 3`, `task build:base` of
-  main 21801313b8 against a release build of 065353d0db, both without
-  dev features, base and lane alternated, two rounds; disk and octopus
-  two more rounds of 5 runs, **measured**):
+- **Instructions, first measurement** (`instructions.py --runs 3`,
+  base and lane alternated, two rounds; disk and octopus two more
+  rounds of 5 runs, **measured**). Both sides were *incremental*
+  release builds without dev features: main 21801313b8 by `task
+  build:base`, which keeps the dev shell's
+  `CARGO_PROFILE_RELEASE_INCREMENTAL=true`, and 065353d0db by `cargo
+  build --release -p stitchwort-cli -p stitchwort-standalone` inside
+  `nix develop` with the compiler wrapper unset (so also incremental):
 
   | | main | lane |
   |---|---:|---:|
@@ -8958,11 +8962,39 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   `free_chain` or `free`, whose cell paths are unchanged in source.
   Marking `Fun::take_children` `#[inline(never)]` (so `free`'s loop
   doesn't inline the larger pap and closure arms) left disk at +0.38 /
-  +0.16%, and was dropped. Every benchmark run's output matched
-  `expected.txt`.
+  +0.16%, and was dropped.
+- **Instructions, matched non-incremental builds** (after the Opus
+  review, docs/reviews/SW-7417-review.md, which found `build:base`
+  incremental and traced disk's rise to `free_chain`'s cell loop being
+  merged with the closure loop; **measured**). All three sides built
+  inside `nix develop` with `CARGO_PROFILE_RELEASE_INCREMENTAL=false`
+  exported and no compiler wrapper, `cargo build --release -p
+  stitchwort-cli -p stitchwort-standalone`: main 21801313b8 and the
+  lane at 16c83a6ad3 (runtime as 065353d0db) by `task build:base`
+  under `env CARGO_PROFILE_RELEASE_INCREMENTAL=false`, variant C (the
+  review's suggestion: `free_chain` scans inside each arm through an
+  always-inlined `chain_child`, so the cell arm gets its own loop) by
+  cargo into its own target folder. `instructions.py --runs 3`, base,
+  lane and C alternated, two rounds:
+
+  | | main | lane | C |
+  |---|---:|---:|---:|
+  | expressions | 32.94 / 32.94 G | **−1.12 / −1.06%** | −0.73 / −0.82% |
+  | disk | 31.50 / 31.49 G | **−0.25 / −0.44%** | +0.16 / +0.19% |
+
+  In the build users get, disk doesn't rise at all, and expressions
+  gains about 1.1% (the incremental build's 1.7% was partly its own
+  codegen). C is worse on both, so it was dropped. Every benchmark
+  run's output matched `expected.txt`.
 - **Tests.** `value::tests::chains_capturing_a_shared_value_are_freed_without_recursing`:
   million-link chains of closures (the shared value first or last
   among the captures) and paps (of a head owning nothing, and of one
   owning a cell, so each link takes a work list), each capturing one
   shared value beside the next link, with and without a reference to
   it outside the chain; it is given up once per link.
+  `value::tests::a_kept_value_shared_only_with_what_is_taken_out_is_given_up_first`
+  (the review's): the kept value's only other reference is inside what
+  is taken out, in four shapes (closure through `free_chain` and
+  through the work list, pap of a deep head and of a head that isn't
+  deep); with the give-up moved after the frees in `Fun::drop` it
+  aborts with a stack overflow, as committed it passes.
