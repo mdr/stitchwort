@@ -8904,3 +8904,65 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   as `sw_pap` does: up to one sits inside the `Fun`; doesn't compile on
   main, where a pap's arguments are always boxed) and
   `value::tests::pap_chains_are_freed_without_recursing`.
+
+### SW-7417: closures and paps give up one shared value with themselves (22 Dec 2026)
+
+- **The question.** SW-7407 let a cell keep one shared field in place
+  and give it up with itself, a decrement, instead of pushing it on a
+  work list; SW-7425 did it for a pap's shared head at the root. Do
+  closures and arrays have the same chance?
+- **Counts first** (`call-counts` runtime library with temporary
+  probes, the five native executables of main 21801313b8,
+  **measured**). Arrays: none. Only octopus frees arrays with several
+  deep elements (4,333), and none of them would lose its work list.
+  Closures and paps: only expressions. Of its 3.02M closure frees,
+  837,900 freed at the root with several deep captures took a work
+  list, and for 234,000 of them every deep capture but one was shared.
+  Inside work-list walks, 4.39M shared values were pushed only to be
+  popped and given up: 1.44M closure captures and 2.95M pap arguments
+  (of paps whose head is not shared, so SW-7425's path doesn't apply).
+  The other four benchmarks have fewer than 600 closures and 3 paps
+  each. Estimate before the change: expressions −0.4 to −0.5%.
+- **The change** (`crates/rt/src/value.rs`): `Fun::take_children`
+  keeps a closure's first shared capture in place
+  (`take_owned_from`, as for a cell), and a pap's shared head or else
+  its first shared argument; `Fun::drop` gives the kept value up
+  (`give_up_kept`) before freeing what it took out. `Fun::drop` frees a
+  closure, or a pap whose head is given up or not deep, through
+  `owned_fields`: no work list when at most one deep value is unshared.
+  `free_chain` uses `owned_fields` for closures too, so a chain of
+  closures each capturing a shared value beside the next link has no
+  work list. Arrays are unchanged.
+- **Effect on the walks** (expressions, call counts, **measured**):
+  work-list walks 9.70M → 6.83M, values taken off them 30.25M →
+  24.47M; closure frees with a child to move out 1.34M → 0.84M, paps
+  3.84M → 1.47M.
+- **Instructions** (`instructions.py --runs 3`, `task build:base` of
+  main 21801313b8 against a release build of 065353d0db, both without
+  dev features, base and lane alternated, two rounds; disk and octopus
+  two more rounds of 5 runs, **measured**):
+
+  | | main | lane |
+  |---|---:|---:|
+  | expressions | 33.16 / 33.12 G | **−1.78 / −1.63%** |
+  | scan | 19.26 / 19.25 G | −0.16 / −0.10% |
+  | bridge | 21.42 / 21.42 G | 0.00 / 0.00% |
+  | disk | 31.11 / 31.31 / 31.29 / 31.24 G | +0.96 / +0.06 / +0.42 / +0.54% |
+  | octopus | 9.14 / 9.14 / 9.15 / 9.14 G | −0.55 / −0.55 / −0.66 / −0.55% |
+
+  Expressions gained four times the estimate: the 4.39M pushes cost
+  more than the ~35 instructions each assumed, or the shorter walks
+  saved more. Disk, which frees no closures or paps, rose about 0.4%
+  (its base runs spread 0.6%, so roughly within noise, but the lane's
+  were above every base round); it must come from the shared code of
+  `free_chain` or `free`, whose cell paths are unchanged in source.
+  Marking `Fun::take_children` `#[inline(never)]` (so `free`'s loop
+  doesn't inline the larger pap and closure arms) left disk at +0.38 /
+  +0.16%, and was dropped. Every benchmark run's output matched
+  `expected.txt`.
+- **Tests.** `value::tests::chains_capturing_a_shared_value_are_freed_without_recursing`:
+  million-link chains of closures (the shared value first or last
+  among the captures) and paps (of a head owning nothing, and of one
+  owning a cell, so each link takes a work list), each capturing one
+  shared value beside the next link, with and without a reference to
+  it outside the chain; it is given up once per link.
