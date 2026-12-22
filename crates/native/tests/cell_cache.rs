@@ -587,8 +587,9 @@ fn a_token_is_a_cell_of_its_size_nothing_else_has() {
                 let more = (0..extra).map(|_| Value::text(Text::from("one too many")));
                 Value::data_vec(0, [list(1), list(2)].into_iter().chain(more).collect())
             };
-            for f in functions {
-                let want = call(f, 3, two(0));
+            // One step and more, so that each cell built is seen in a result.
+            for (f, n) in functions.iter().flat_map(|f| [(*f, 1), (*f, 3)]) {
+                let want = call(f, n, two(0));
                 for extra in [0, 1, 9] {
                     // `bothKept` shows the cell it was given, extra fields
                     // and all.
@@ -597,8 +598,8 @@ fn a_token_is_a_cell_of_its_size_nothing_else_has() {
                     }
                     let whole = two(extra);
                     for _ in 0..2 {
-                        assert_eq!(call(f, 3, two(extra)), want, "{extra} extra");
-                        assert_eq!(call(f, 3, whole.clone()), want, "{extra} extra, shared");
+                        assert_eq!(call(f, n, two(extra)), want, "{extra} extra");
+                        assert_eq!(call(f, n, whole.clone()), want, "{extra} extra, shared");
                     }
                     assert_eq!(format!("{whole:?}"), format!("{:?}", two(extra)));
                 }
