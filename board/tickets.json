@@ -68619,17 +68619,19 @@
     {
       "id": 7437,
       "title": "[Sonnet] Elaborator reread_in re-reads a case's goal per branch with the folded read-back; switch it to quote_as_written as SW-7434 did for kernel substitution, if hashes and acceptance allow (SW-7434 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 11:24: lane done: reread_in reads back as written; probe 20.4 s → 10.7 s CPU; no hash/display changes; unit test added (no timing test: too noisy). Fable review started. Follow-ups SW-7439, SW-7440. Model result: Sonnet, worked, 39 min (est. 30).",
+      "body": "22 Dec 11:24: lane done: reread_in reads back as written; probe 20.4 s → 10.7 s CPU; no hash/display changes; unit test added (no timing test: too noisy). Fable review started. Follow-ups SW-7439, SW-7440. Model result: Sonnet, worked, 39 min (est. 30).\n\nFable review docs/reviews/SW-7437-review.md: merge (kernel's own path unchanged; probes byte-identical; 4.6 s → 0.6 s on a two-arm case). Verified on main 313/313.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "ac22fb3bdd 59a2dcc51a 7a41655a13 3efe29da57"
+      ]
     },
     {
       "id": 7438,
