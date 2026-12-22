@@ -2367,7 +2367,7 @@ impl Elaborator {
         let mut declarations = Vec::new();
         let mut ctors = Vec::new();
         let mut writable = |v: &Value, shown: &[usize], ascribable: bool| {
-            let Ok(term) = quote_shown(g, level, v) else {
+            let Ok(term) = pretty::shown(g, level, v) else {
                 return false;
             };
             term.subterms().all(|(t, binders)| match t {
@@ -2447,8 +2447,8 @@ impl Elaborator {
         // back as `Err msg = Err msg`: the left side says it, `(Err msg: Result b Text) = Err msg`.
         let ascribed = match force(g, p.expected.clone()) {
             Ok(Value::Eq(ty, a, b))
-                if (quote_shown(g, level, &a).is_ok_and(|t| loose_ctor(g, &t)))
-                    && (quote_shown(g, level, &b).is_ok_and(|t| loose_ctor(g, &t)))
+                if (pretty::shown(g, level, &a).is_ok_and(|t| loose_ctor(g, &t)))
+                    && (pretty::shown(g, level, &b).is_ok_and(|t| loose_ctor(g, &t)))
                     && computed =>
             {
                 let (ty, a, b) = (show(&ty), show(&a), show(&b));

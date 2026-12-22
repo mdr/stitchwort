@@ -4,7 +4,8 @@
 //! of `loop`'s equations, though no run ever reaches the call. Nor does
 //! generating a definition's equations compute one in a hypothesis's type
 //! (SW-7436), nor does entering an arm of a case on an indexed family compute
-//! one in the goal (SW-7439) or in a hypothesis's type (SW-7440).
+//! one in the goal (SW-7439) or in a hypothesis's type (SW-7440). Nor does
+//! printing an open goal or a type mismatch (SW-7446).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -90,6 +91,48 @@ fn a_huge_number_in_a_hypothesis_is_not_computed_entering_a_family_case_arm() {
 #[test]
 fn a_huge_number_in_an_unreachable_branch_is_not_computed_by_check() {
     checks_within_30_s(SOURCE, "dead-branch");
+}
+
+/// `tower 6 3 % 7` in an open goal's hypothesis and target: the "computes
+/// to" lines and the lemma suggestion read them back computed, 90 s of
+/// multiplying (SW-7446).
+const HOLE: &str = "namespace Probe
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (n: Nat) = | MkBig
+
+def goalHole (b: Big (tower 6 3 % 7)): Big (tower 6 3 % 7) := ?
+";
+
+/// The same call in the two types of a mismatch: its message read them
+/// back computed (SW-7446). What remains is the unifier's own work.
+const MISMATCH: &str = "namespace Probe
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (n: Nat) = | MkBig
+
+def wrong (b: Big (tower 6 3 % 7)): Big (tower 6 3 % 8) := b
+";
+
+#[test]
+fn a_huge_number_in_an_open_goal_is_not_computed_to_print_it() {
+    let (status, stderr) = run_within_30_s(HOLE, "hole");
+    assert!(status.success(), "check failed: {status}: {stderr}");
+    assert!(stderr.contains("⊢ Big (tower 6 3 % 7)"), "{stderr}");
+}
+
+#[test]
+fn a_huge_number_in_a_type_mismatch_is_not_computed_to_print_it() {
+    let (status, stderr) = run_within_30_s(MISMATCH, "mismatch");
+    assert!(!status.success(), "check passed: {stderr}");
+    assert!(stderr.contains("E-TYPE-MISMATCH"), "{stderr}");
+    assert!(stderr.contains("Big (tower 6 3 % 8)"), "{stderr}");
 }
 
 #[test]
