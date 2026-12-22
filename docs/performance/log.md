@@ -216,6 +216,12 @@ in [../proposals/README.md](../proposals/README.md).
   an analysis (`crates/native/src/slots.rs`) finds the slots that might be
   read first, 127 of matcher's 1,416, and only those are marked: within 1%
   of marking none, in instructions.
+- **A read of the step counter is kept from moving** past a call by an empty
+  `asm` after it: clang takes a call to preserve the counter's register, and
+  could give the count from after it (99 for 100 in the
+  [review](../reviews/SW-7469-review.md)'s example). Measured in instructions
+  against the same tree without it: binary-trees 14.17 to 14.44 G (+1.9%),
+  matcher 14.75 G either way. The table above is from before this.
 
 ### SW-7466: the stack pointer moves once in each arm64 entry and exit (22 Dec 2026)
 
