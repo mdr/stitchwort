@@ -1,5 +1,5 @@
 {
-  "next": 7444,
+  "next": 7447,
   "tickets": [
     {
       "id": 47,
@@ -68664,7 +68664,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 12:32: lane done: families::enter reads the goal back as written; head_unknowns uses force_solved; elab 32.9 s → 0.15 s on the probe (kernel still ~37 s); 15 prelude hashes moved. Opus review started. Follow-ups SW-7444, SW-7445, SW-7446. Model result: Opus, worked, 42 min (est. 35).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68717,6 +68717,51 @@
     {
       "id": 7443,
       "title": "[Sonnet] share_closed_data: also lift constructors with Erased fields (records with proof fields; no holes exist when the pass runs, SW-7421 already accepts Erased), with a test; fix the doc's wording on holes (SW-7433 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7444,
+      "title": "[Fable] Kernel computes a huge glued number about 6 times on a family-case probe (~37 s): check_case's goal read-back (SW-7437 F1), conversion in check_app and infer_eq_typed, infer_eq declaring equations, opaque_unfold declaring an unfolding lemma; design a kernel-side read-back/conversion change that keeps calls as written where no answer depends on computing them (spec + soundness set) (SW-7439 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7445,
+      "title": "[Opus] Design question: unify::solve::rename_in writes a call that steps at once as its computed result (folded-calls stage 3), so solving base _ against Big (tower 7 5 % 7) computes the number; keeping the call would change solutions and hashes widely; write up the options (SW-7439 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7446,
+      "title": "[Sonnet] Goal display and mismatch messages compute huge glued numbers: native_runs_shown forces the inner call for a hole's 'computes to' line, and pretty::value_for_message_in → quote_shown_at_most does too; bound or keep as written; also 'computes to Big (152587890625 % 7)' stops partway (SW-7439 finding)",
       "status": "backlog",
       "agent": "",
       "where": "",
