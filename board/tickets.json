@@ -68561,9 +68561,9 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 11:47: lane done: share_closed_data lifts closed constructors in bodies to constants; scan −18.0%, expressions −3.4%, geomean −4.0% instructions (matched non-incremental builds); native step pin 252→254. Opus review started. Model result: Opus, worked, 20 min (est. 40).",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
