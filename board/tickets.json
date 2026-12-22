@@ -68915,14 +68915,14 @@
     {
       "id": 7455,
       "title": "[Opus] Regression: read-backs that keep calls as written refuse (E-RESOURCE, over 2,000,000 parts) a type holding a call that discards an argument sharing 2^40 parts; it checked before SW-7434..7440. On main: a family case with it in the goal or a hypothesis; on lane/SW-7450 also a plain match's goal. Fall back to the folded/unfolded read-back when the as-written one is too large, at every site those tickets changed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Done in aa481031a3 (Opus lane, 22 Dec). `value::quote_as_written_or` reads back as written and, only on the size refusal, by the read-back the site had before: folded for substitution and `reread_in`, unfolded for `families::enter` (new `reread_kept`). The same gap in `quote_or_written`/`quote_folded` (SW-7436: the words allowance cut the first read short) is closed too, which covers `performs_abilities`. Also regressed on main, and fixed: a plain match with the call in a function-typed hypothesis, or in one that mentions the matched variable. Hashes unmoved. Known cost: each write-out that fails takes up to 2 M steps and is repeated per arm (30 arms, one function-typed hypothesis: 2 s before SW-7434, 26 s now, refused on main).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
