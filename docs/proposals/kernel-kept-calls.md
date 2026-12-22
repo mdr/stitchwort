@@ -36,11 +36,11 @@ only be settled by computing (section 3).
 **What it should do.** On the probe (`docs/reviews/repros/SW-7444-goal.sw`,
 `tower 6 3`): kernel time 51 s to about nothing, 11 computations to 0
 (estimated from the measured breakdown: each stage removes sites whose cost
-was measured, but no stage was built, since this is a paper lane). Nothing
-the kernel accepts today is refused: every change replaces a term or a
-route by one the spec already says is equivalent. The kernel's trusted
-read-backs go from three kinds to two, and `matches_at_once` leaves the
-kernel's checking path.
+was measured, but no stage was built, since this is a paper lane). Every
+change replaces a term or a route by one the spec already says is
+equivalent, so only running out of resources can refuse what the kernel
+accepts today; for stage 1 that needed a fallback (section 4). The kernel
+runs `matches_at_once` only in that fallback.
 
 What stays: a proof that really compares `tower 6 3 % 7` with `5` computes
 it. That is the answer depending on the computation.
@@ -238,16 +238,17 @@ three callers are `sort_of` (`check.rs` 1361), `check_case` (1898) and
 `check_num_case` (2245). After it the kernel has two read-backs: `quote`
 for a term that goes into a checked term, `quote_as_written` for a term it
 evaluates or checks again (substitution since SW-7434, a cast's ends at
-1556, and now these). `quote_folded` and with it `matches_at_once` are no
-longer called from `check.rs`.
+1556, and now these). `quote_folded`, and with it `matches_at_once`, is
+called from `check.rs` only where a value as written is too large or
+too costly ("Never narrows", below).
 
 - **Removes** A and B: 3 of `pick`'s 3 computations; `pick`'s 14.0 s kernel
   time to about nothing (estimated: A's and B's costs are measured, the
   result isn't, since nothing was built).
-- **Kernel complexity:** one line, and the trusted read-backs lose a mode.
-  `matches_at_once` (with its work list, about 100 lines of
-  `value.rs` from line 1494) stays in the crate for the elaborator but stops being
-  something a kernel verdict's cost passes through.
+- **Kernel complexity:** one line. The folded read-back and
+  `matches_at_once` (with its work list, about 100 lines of `value.rs` from
+  line 1494) stay on a kernel path, but only as the fallback on size and
+  cost.
 - **Spec text:** `docs/core.md` line 294, the sentence beginning "The
   kernel's read-backs that are only evaluated again or checked": all of
   them keep every call; drop the clause that sets substitution apart. The
@@ -268,10 +269,28 @@ longer called from `check.rs`.
   negative probes through a goal that holds a call that steps at once (a
   wrong arm, a missing possible arm, a false `byComputing`), same refusals
   on both binaries, as SW-7434's and SW-7437's reviews did.
-- **Never narrows (D3688)?** A goal as written is convertible with the goal
-  as forced, so no comparison changes its answer. Resources: forcing is
-  work the new read-back doesn't do; the one shape that costs more is the
-  `d²/2` one above. Checked terms and hashes don't move, since the kernel
+- **Never narrows (D3688)?** Not by itself: this note first said it never
+  does, and the review of SW-7450 (F1) found a program it refuses. A goal as
+  written is convertible with the goal as forced, so no comparison changes
+  its answer, but resources can: a call that steps at once is now written
+  with its arguments, and one its unfolding drops can be too large to write
+  out (`ignore True t`, `t` a tree of 2^40 nodes sharing its parts:
+  `E-RESOURCE`). Or it can be small and take any number of steps to write,
+  since writing a lambda out evaluates its body (`ignore True (u => f30
+  Leaf)`, each `f` applying the one before twice; the second review's N1).
+  And folded can be the costlier without bound too (a huge number beside
+  such a lambda; the third review's T1). So in `quote_kept` the two take
+  turns, each with 20,000 steps and big-number work to match, then four
+  times as much, until one is done (`quote_as_written_or`, SW-7455,
+  SW-7450), and `quote_folded` and `matches_at_once` stay on that path of
+  the kernel. That costs under eight times the cheaper of the two. A
+  definition could still be refused if it is within that factor of the 10
+  billion steps, which at the worst takes some forty read-backs that are
+  costly both ways (a second each) in one declaration. The
+  `d²/2` shape above also costs more (kernel time for a 40-deep match 5.5 ms
+  to 42 ms, SW-7450's review, F2), so a definition already within a factor
+  of about `d/2` of the step limit could still be refused; none is known.
+  Checked terms and hashes don't move, since the kernel
   writes into terms only with `quote` (to confirm with the hash snapshots,
   all three: prelude, examples, projects).
 - **Visible:** a kernel error that shows a goal shows it as written. The
@@ -364,7 +383,8 @@ statement.
    written). Go ahead?** It is the same move as SW-7434, which merged on a
    Fable review with no decision asked, so this may be the orchestrator's
    call by precedent; raised because the brief asks for every spec change.
-   What the kernel accepts doesn't narrow (section 4). **Recommendation:
+   What the kernel accepts doesn't narrow, given the fallback on size and cost
+   (section 4). **Recommendation:
    yes**, with a Fable review and the whole soundness set, as for SW-7434.
 
 2. **Stage 2 lets the untrusted elaborator choose which of two routes
