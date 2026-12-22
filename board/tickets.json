@@ -68554,14 +68554,14 @@
     {
       "id": 7433,
       "title": "[Opus] Measure first: lift closed constructors bound by let inside function bodies to constants (e.g. MkPair(\"do()\", Do) built per call) (SW-7421 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "SW-7433",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 22 Dec): measured first (IR dumps + machine call counts: closed constructors on parsers' failure paths in every day, est. 1-2% of scan). Built opt::share_closed_data, a pass after the direct pass: constructors built from constants alone (directly or via let) become shared constant globals. instructions.py --runs 3, build:base main 20da7c3313 vs lane 73a0578cbc built the same way, two alternated rounds: scan -18.0%, expressions -3.4%, bridge -0.5/-0.7%, disk -0.7%, octopus 0, matcher -0.25%; geomean -4.0%. Tests: new lower::closed_data_built_in_a_body_is_a_constant; 49 light lower:: tests pass (4 snapshots re-recorded, one name check tightened); tick_counts/alloc_trace/reuse pass; nat_shaped step pin 252 -> 254. Perf log entry written. Opus review due (optimiser change).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
       "commits": []
