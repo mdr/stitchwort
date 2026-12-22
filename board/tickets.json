@@ -1,5 +1,5 @@
 {
-  "next": 7447,
+  "next": 7448,
   "tickets": [
     {
       "id": 47,
@@ -68706,17 +68706,19 @@
     {
       "id": 7442,
       "title": "[Opus] Runtime: a constant whose body is closed data is built inline on first use, without a frame, on the machine and native code, so lifting data to constants (SW-7399, SW-7433) no longer adds a step and a frame on first use (SW-7433 review: STITCHWORT_NATIVE_FRAMES edge 53 → 54 on a 51-deep probe)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 12:56: lane done: data constants' first use pushes an uncounted frame on both runners; deep probe 54 → 53 frames; nat_shaped pin 254 → 242; instructions neutral (geomean −0.2%). Opus review started. Model result: Opus, worked, 21 min (est. 45).",
+      "body": "22 Dec 12:56: lane done: data constants' first use pushes an uncounted frame on both runners; deep probe 54 → 53 frames; nat_shaped pin 254 → 242; instructions neutral (geomean −0.2%). Opus review started. Model result: Opus, worked, 21 min (est. 45).\n\nOpus review docs/reviews/SW-7442-review.md: merge (classification sound; native uncounted path lacks the stack backstop for very long data-constant chains → SW-7447). Verified on main 374/374.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "a26abb3fc0 10998200c2 a5b7a644b9 8aea926a35 797eeba6f8"
+      ]
     },
     {
       "id": 7443,
@@ -68771,6 +68773,21 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7447,
+      "title": "[Sonnet] data_constants: mark a constant as data only when its depth in a chain of data constants is at most ~64, so native code's uncounted first-use path (no push_frame stack-pointer backstop) can't reach the guard page on a chain of hundreds of thousands of defs; deterministic on both runners. Also the two doc nits: Image::data 'first use' means the program's own use; drop 'Constants are acyclic' (the fixpoint makes cycles safe) (SW-7442 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
       ],
       "epic": "performance",
       "body": "",
