@@ -68617,14 +68617,14 @@
     {
       "id": 7437,
       "title": "[Sonnet] Elaborator reread_in re-reads a case's goal per branch with the folded read-back; switch it to quote_as_written as SW-7434 did for kernel substitution, if hashes and acceptance allow (SW-7434 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Sonnet: reread_in now reads back as written (core check.rs); unit test rebuild::rereading_a_goal_keeps_glued_calls_that_step_at_once. Probe 20.4 s CPU -> 10.7 s; remainder is elab compare propagation's quote_folded (written_result_with) forcing the call. No hash/goal changes; hash_stability, soundness, goal examples, scan_tests, undo::tests pass.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
