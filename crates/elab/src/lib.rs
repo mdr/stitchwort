@@ -9082,15 +9082,14 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
 }
 
 /// A split's goal, made once for all its branches, each of which substitutes
-/// the matched variable in it. A call stays as written, as it is in the goal
-/// outside the split, so that `tower 5 5 % 7` isn't computed here; where
-/// writing a call out costs more than computing it (it drops an argument too
-/// large as a term), it is computed (`quote_as_written_or`). The branches
-/// share the value, so a call one of them has to compute is computed once,
-/// not once a branch against the declaration's step limit.
+/// the matched variable in it. A call that steps at once is computed here only
+/// if that is cheap: a costly one, such as `tower 5 5 % 7`, stays as written,
+/// as it is outside the split, and what inspects a branch's goal forces it.
+/// The branches share the value, so a call one of them has to compute is
+/// computed once, not once a branch against the declaration's step limit.
 fn branch_goal(cx: &Ctx, goal: &Value) -> Result<Value> {
     let g = cx.g();
-    let term = crate::check::quote_written_or_folded(&g, cx.level(), goal)?;
+    let term = crate::check::quote_folded_if_cheap(&g, cx.level(), goal)?;
     Ok(eval(&g, &cx.env, &term)?)
 }
 

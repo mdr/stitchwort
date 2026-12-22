@@ -123,10 +123,11 @@ fn a_huge_number_in_a_family_case_goal_is_not_computed_by_the_kernel() {
 }
 
 /// `tower 7 5` (5^(16^7)) in the goal of a plain match on a `Bool` and on a
-/// `Nat`: each arm's goal was read back computing the call, and comparing
-/// the arm with it computed the call written there (minutes). The second
-/// arm's error keeps each definition from the kernel, which computes the
-/// call itself (SW-7450), so only the elaborator is timed.
+/// `Nat`, whose arms' goals are read back without computing it. The second
+/// arm's error keeps each definition from the kernel, so only the elaborator
+/// runs. A read-back's limit on big-number work also keeps this number from
+/// being computed: the test guards that the arms check, not the time a
+/// smaller number takes.
 const PLAIN_GOAL: &str = "namespace Probe
 
 def tower: Nat -> Nat -> Nat
