@@ -23,7 +23,8 @@ keep makes the core ten **1.09 times faster, and 1.13 times with clang**
 [measured, every program's output checked]. Its cost is memory, since
 freed cells wait on our list: scan's peak rises by 31%. With the list held to
 16 MB rather than 64, that falls to 8% and nearly all the speed stays (1.08
-times on the ordinary build).
+times on the ordinary build). One 16 MB limit turned out to cost another
+program memory, so it was built with two: see stage 1 in §6.
 
 **Knowing each value's kind from its type is worth less than we hoped.** On the
 core ten it adds another 1.05 times (1.03 with clang). It matters on tree code:
@@ -233,10 +234,23 @@ join it.
   more than 10%.
 - *Cheapest disproof:* run, and it passed. With the list held to 16 MB (letter
   `f` of `kinds.patch` and one constant) the ordinary build is 1.08 times faster
-  and the worst rise is scan's 8% [measured on seven of the ten; the other three
-  free little and are taken from the 64 MB run]. disk's saving falls from 18% to
-  14% of instructions, scan's from 8% to 4%. Not run through clang at 16 MB.
-- *Still to test:* a list a million cells deep.
+  and, of the seven programs run, scan's memory rises most, by 8% [measured].
+  disk's saving falls from 18% to 14% of instructions, scan's from 8% to 4%. Not
+  run through clang at 16 MB.
+- *Corrected (SW-7476):* the other three of the ten weren't run at 16 MB; their
+  figures came from the 64 MB run. That hid binary-trees, whose peak rises 37%
+  (35 to 48 MB) with one 16 MB limit [measured]. Compiled code already puts the
+  cells its matches take apart on this list, and binary-trees uses 33 MB of
+  them again.
+- *Built with two limits:* 64 MB for the cells a match takes apart, and the new
+  routine adds a cell only while the list holds under 16 MB. No program's peak
+  then rises by more than scan's 9% [measured]. disk saves 12% of instructions
+  rather than 14%. A likely cause, not tested: both kinds of cell share one
+  count of bytes, so once compiled code's own cells hold over 16 MB, cells freed
+  in bulk go back to the allocator. Results are in the
+  [performance log](../performance/log.md).
+- A list, a tree, and chains through tuples, closures, arrays and delays, all a
+  million cells deep, are freed on a 128 KB stack (`crates/native/tests/cell_cache.rs`).
 
 **Stage 2: known kinds in the templates.** Cost: medium.
 - Core ten 1.05 and 1.03 more. rbmap -20% and -22%, const-fold -11% and -18%,
