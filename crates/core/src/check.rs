@@ -270,14 +270,14 @@ impl<'g> Ctx<'g> {
     }
 
     /// Every glued call kept as the call, also one that steps at once, or
-    /// [`quote_folded`] where that is too large or too costly to write out
+    /// [`quote_folded`] where that is too large, or much the costlier, to write out
     /// ([`quote_as_written_or`]). Only for a term the kernel evaluates again
     /// or checks, never one put in a checked term (see "Read-backs that keep
     /// calls", by [`substitute`]).
     fn quote_kept(&self, value: &Value) -> Result<Term> {
         let (g, level) = (&self.g, self.level());
         Ok(quote_as_written_or(g, level, value, || {
-            quote_folded(g, level, value)
+            quote_folded(g, level, value).map(Some)
         })?)
     }
 
@@ -3023,11 +3023,11 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
         }
         let level = self.rho.len();
         let term = match self.readback {
-            Readback::AsWrittenOrFolded => {
-                quote_as_written_or(self.g, level, v, || quote_folded(self.g, level, v))?
-            }
+            Readback::AsWrittenOrFolded => quote_as_written_or(self.g, level, v, || {
+                quote_folded(self.g, level, v).map(Some)
+            })?,
             Readback::AsWrittenOrUnfolded => {
-                quote_as_written_or(self.g, level, v, || quote(self.g, level, v))?
+                quote_as_written_or(self.g, level, v, || quote(self.g, level, v).map(Some))?
             }
             Readback::Unfolded => quote(self.g, level, v)?,
         };
@@ -3294,8 +3294,9 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // True (u => f30 Leaf)` can take 2^30 steps to write as a small term. So all
 // four read back as written, and folded (`quote_folded`, which computes a
 // call that steps at once) only where that passes the limit on a term's size
-// or an allowance of steps and big-number work (`quote_as_written_or`,
-// SW-7455, SW-7450). Choosing by size and cost is sound for the reason above:
+// or costs less: the two take turns with growing allowances of steps and
+// big-number work (`quote_as_written_or`, SW-7455, SW-7450). Choosing by
+// size and cost is sound for the reason above:
 // both terms evaluate to values convertible with the one read back, so the
 // goal, the type or the refined context means the same either way.
 //

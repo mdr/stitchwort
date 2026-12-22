@@ -2294,10 +2294,9 @@ fn dropping_a_costly_lambda(p: &mut Prelude) -> Term {
 
 /// A call kept as written is written with the argument it drops, and a
 /// lambda is written by evaluating its body: 2^30 steps here, where
-/// computing the call takes none of them. So a read-back as written has an
-/// allowance of steps, past which the call is computed (SW-7450's second
-/// review, N1 and N2). Without it each of these is refused with E-RESOURCE,
-/// at a limit well over what one attempt that fails takes.
+/// computing the call takes none of them. So the two take turns, with few
+/// steps at first (SW-7450's second review, N1 and N2). Read back as written
+/// only, each of these is refused with E-RESOURCE.
 #[test]
 fn a_call_that_drops_a_costly_lambda_is_not_written_out() {
     let mut p = Prelude::new();
@@ -2344,7 +2343,7 @@ fn a_call_that_drops_a_costly_lambda_is_not_written_out() {
         p.g.machine.budget.restore(saved);
         assert_eq!(got, verdict, "{name}");
         let steps = p.g.machine.budget.total_work() - before;
-        assert!(steps < 10_000_000, "{name}: {steps} steps");
+        assert!(steps < 200_000, "{name}: {steps} steps");
     }
 }
 

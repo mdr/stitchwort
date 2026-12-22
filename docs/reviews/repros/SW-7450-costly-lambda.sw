@@ -7,8 +7,8 @@
 -- is small, so a fallback on size alone never ran, and with 30 levels in
 -- place of 22 the default step limit would be passed. The same type on a
 -- hypothesis took substitution 167,776,716 steps from SW-7434 on (4,564
--- before). Now a read-back as written has an allowance of 2 million steps,
--- and past it the value is read back folded, so this checks.
+-- before). Now the two ways of reading back take turns with few steps at
+-- first, and folded finishes in its first, so this checks.
 
 namespace Probe
 type T = | Leaf | Node (l: T) (r: T)

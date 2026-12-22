@@ -1319,9 +1319,9 @@ pub(crate) fn within_read_work<T, E>(
 /// Anything else that fails, running out of the operation's own work
 /// included, is passed on, and a value too large to write either way keeps
 /// the first error and its note of what was too large. Where the unfolded
-/// read was cut short and the value is too large as written, it is read
-/// unfolded again with no limit on the words: a call may discard what makes
-/// it large (SW-7455).
+/// read was cut short, as written may be too large or the costlier by far, a
+/// call discarding what makes it so: whichever costs less is used
+/// (`quote_as_written_or`, SW-7455, SW-7450).
 pub(crate) fn quote_or_written(
     g: &Ev,
     level: usize,
@@ -1332,11 +1332,9 @@ pub(crate) fn quote_or_written(
         None => {
             let mut written = true;
             let term = quote_as_written_or(g, level, value, || {
-                let read = within_read_steps(g, || quote_unfolded(g, level, value))?;
-                written = read.is_none();
-                // Over the steps again: as written with no allowance, so
-                // that being too large that way is the error.
-                read.map_or_else(|| quote_as_written(g, level, value), Ok)
+                let read = quote_unfolded(g, level, value)?;
+                written = false;
+                Ok(Some(read))
             })?;
             Ok((term, written))
         }
@@ -1391,9 +1389,9 @@ pub(super) const FOLDED_NODES: u64 = 2_000_000;
 /// The node cap alone doesn't bound the memory: what the read forces stays
 /// kept in the value's calls, about 1 KB per node of `(count 2^128).length`
 /// unfolded `Succ` by `Succ` (2.3 GB for one `rewrite`, SW-7013). Only a
-/// value too large that way too is an error, the first one, unless the
-/// words cut the first read short: then it is read folded with no limit on
-/// them, as in [`quote_or_written`]. The elaborator's only.
+/// value too large that way too is an error, the first one. Where the first
+/// read was cut short, whichever way costs less is used, as in
+/// [`quote_or_written`]. The elaborator's only.
 pub(crate) fn quote_folded(
     g: &Ev,
     level: usize,
@@ -1408,13 +1406,10 @@ pub(crate) fn quote_folded(
     let read = within_read_work(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
     let error = match read.map(Option::flatten) {
         Ok(Some(term)) => return Ok(term),
-        // Cut short, by the words perhaps: too large as written, it is read
-        // folded again with no limit on them.
+        // Cut short, or too large: whichever of the two ways costs less.
         Ok(None) => {
             return quote_as_written_or(g, level, value, || {
-                let folded = || quote_folded_at_most(g, level, value, FOLDED_NODES);
-                let read = within_read_steps(g, folded)?.flatten();
-                read.map_or_else(|| quote_as_written(g, level, value), Ok)
+                quote_folded_at_most(g, level, value, FOLDED_NODES)
             });
         }
         Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => e,

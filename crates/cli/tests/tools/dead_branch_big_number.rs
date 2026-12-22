@@ -334,10 +334,10 @@ def f (b: Big ((tower 4 3) % 7) {tree}) (n: Nat): Nat := match n with
 }
 
 /// `ignore True (u => {body})` as a term of type `Nat`, small to write, where
-/// `body` may use `f30`, which applies `{f0}` 2^30 times.
-fn dropping_a_costly_lambda(ty: &str, f0: &str, body: &str) -> String {
+/// `body` may use `f{levels}`, which applies `{f0}` 2^`levels` times.
+fn dropping_a_costly_lambda(levels: usize, ty: &str, f0: &str, body: &str) -> String {
     let mut term = format!("ignore True ((u: Nat) => {body})");
-    for i in (1..=30).rev() {
+    for i in (1..=levels).rev() {
         let f = i - 1;
         term = format!("((f{i}: {ty} -> {ty}) => {term}) ((x: {ty}) => f{f} (f{f} x))");
     }
@@ -350,8 +350,8 @@ fn dropping_a_costly_lambda(ty: &str, f0: &str, body: &str) -> String {
 /// E-RESOURCE after minutes (SW-7450).
 #[test]
 fn a_costly_lambda_a_call_drops_is_not_evaluated_entering_a_branch() {
-    let steps = dropping_a_costly_lambda("Nat", "x", "f30 0");
-    let digits = dropping_a_costly_lambda("Nat", "x * x", "f30 3");
+    let steps = dropping_a_costly_lambda(30, "Nat", "x", "f30 0");
+    let digits = dropping_a_costly_lambda(30, "Nat", "x * x", "f30 3");
     for (name, call) in [("costly-steps", steps), ("costly-digits", digits)] {
         let source = format!(
             "namespace Probe
@@ -409,6 +409,71 @@ def f (h: Nat -> Big 0 {tree}) (k: Nat -> Big 0 ((tower 7 3) % 7)) (e: E): Nat :
     let vars = [("STITCHWORT_NO_EQUATIONS", "1")];
     let (status, stderr) = run_with(&source, "many-arms", &vars);
     assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
+/// A type that holds both a call that drops a costly lambda and a number, so
+/// that neither way of reading it back is free (SW-7450). `tower 7 3` takes
+/// minutes to compute: beside a lambda of 2^18 steps it is left as written,
+/// and so is one beside a lambda of 2^12 steps, though in each of the 30 arms
+/// another hypothesis takes the first turn's steps and more to write. `tower
+/// 5 3` takes milliseconds, and is computed beside a lambda of 2^30 steps,
+/// which would take all the operation has to write.
+#[test]
+fn a_type_costly_to_write_and_to_compute_is_read_back_the_cheaper_way() {
+    let costly = |levels| dropping_a_costly_lambda(levels, "Nat", "x", &format!("f{levels} 0"));
+    let two = "  | True => 0\n  | False => 1\n";
+    let hypothesis = |levels, number| {
+        format!(
+            "(h{levels}: Nat -> Big ({}) ({number} % 7))",
+            costly(levels)
+        )
+    };
+    let arms: String = (0..30).map(|i| format!("  | E{i} => {i}\n")).collect();
+    let data: String = (0..30).map(|i| format!(" | E{i}")).collect();
+    let programs = [
+        (
+            "number-costlier",
+            format!(
+                "def f {} (v: Bool): Nat := match v with\n{two}",
+                hypothesis(18, "tower 7 3")
+            ),
+        ),
+        (
+            "number-costlier-in-arms",
+            format!(
+                "type E ={data}\n\ndef f {} {} (e: E): Nat := match e with\n{arms}",
+                hypothesis(18, "1"),
+                hypothesis(12, "tower 7 3")
+            ),
+        ),
+        (
+            "lambda-costlier",
+            format!(
+                "def f {} (v: Bool): Nat := match v with\n{two}",
+                hypothesis(30, "tower 5 3")
+            ),
+        ),
+    ];
+    for (name, program) in programs {
+        let source = format!(
+            "namespace Probe
+
+def ignore: Bool -> (Nat -> Nat) -> Nat
+  | True, t => 0
+  | False, t => 1
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (j: Nat) (k: Nat) = | MkBig (n: Nat)
+
+{program}"
+        );
+        let vars = [("STITCHWORT_NO_EQUATIONS", "1")];
+        let (status, stderr) = run_with(&source, name, &vars);
+        assert!(status.success(), "{name}: check failed: {status}: {stderr}");
+    }
 }
 
 fn checks_within_30_s(source: &str, name: &str) {

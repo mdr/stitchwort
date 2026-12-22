@@ -5722,28 +5722,81 @@ pub fn quote_as_written(g: &Ev, level: usize, value: &Value) -> Result<Term> {
 /// convertible. So which one is used can decide whether an operation runs
 /// out of resources, never what it answers.
 ///
-/// The first attempt has the limit on a term's size and an allowance of
-/// steps and of big-number work, a smaller one once enough of an operation's
-/// attempts have failed ([`crate::budget::Budget::attempt_written`]).
-/// Only those are reasons to try `otherwise`: the operation running out of
-/// its own steps, or of stack or time, or being cancelled, ends it as ever.
-/// A failed attempt leaves nothing behind but the steps it took, which stay
-/// charged, since they bound the time spent, and the unfoldings of calls it
+/// Neither is always the cheaper, by any factor, and which is can't be told
+/// beforehand. So they take turns, each with a few steps
+/// ([`crate::budget::FIRST_READ_STEPS`]) and as much big-number work as takes
+/// as long, then four times as much each, until one is done. Let `c` be what
+/// the cheaper one takes, in steps or in big-number work counted as steps,
+/// whichever is more. The turns before the last round come to under `4/3 c`
+/// for each of the two, and the as-written read, which goes first, takes
+/// under `4 c` in the last: under `8 c` in all, or one first turn and `c`
+/// where that round is the first. The steps stay charged, since they bound
+/// the time spent.
+///
+/// One that can't write the value at all, its term too large
+/// ([`ResourceError::Size`], or `None` from `otherwise`), is out, and the
+/// other goes on with no limit but the operation's. If both are, the error is
+/// `otherwise`'s. The operation running out of its own steps, in either's
+/// turn, or of stack or time, or being cancelled, ends it as ever.
+///
+/// A turn that fails leaves nothing behind but the unfoldings of calls it
 /// finished computing: its part of a term is dropped, and the notes of what
-/// was too large and where are put back, so an error from `otherwise` is
-/// reported with its own.
+/// was too large and where are put back. Nor is anything kept from one value
+/// to the next, so how a value is read back depends on the value alone
+/// (and on what is already unfolded in it).
 #[track_caller]
 pub fn quote_as_written_or(
     g: &Ev,
     level: usize,
     value: &Value,
-    otherwise: impl FnOnce() -> Result<Term>,
+    mut otherwise: impl FnMut() -> Result<Option<Term>>,
 ) -> Result<Term> {
     let budget = &g.machine.budget;
-    match budget.attempt_written(|| quote_as_written(g, level, value))? {
-        Some(term) => Ok(term),
-        None => otherwise(),
+    let written = || quote_as_written(g, level, value);
+    let too_large = budget.take_too_large();
+    budget.set_too_large(too_large);
+    let ran_out_in = budget.take_ran_out_in();
+    budget.set_ran_out_in(ran_out_in);
+    // A read that can't write the value is `None`, and leaves no note.
+    let unless_too_large = |read: Result<Option<Term>>| match read {
+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
+            budget.set_too_large(too_large);
+            budget.set_ran_out_in(ran_out_in);
+            Ok(None)
+        }
+        read => read,
+    };
+    let mut steps = crate::budget::FIRST_READ_STEPS;
+    loop {
+        let mut out = false;
+        let read = budget.limited_work(steps, || {
+            let read = unless_too_large(written().map(Some))?;
+            out = read.is_none();
+            Ok(read)
+        })?;
+        if let Some(term) = read.flatten() {
+            return Ok(term);
+        }
+        if out {
+            break;
+        }
+        let read = budget.limited_work(steps, || {
+            let read = unless_too_large(otherwise())?;
+            out = read.is_none();
+            Ok(read)
+        })?;
+        if let Some(term) = read.flatten() {
+            return Ok(term);
+        }
+        if out {
+            if let Some(term) = unless_too_large(written().map(Some))? {
+                return Ok(term);
+            }
+            break;
+        }
+        steps = steps.saturating_mul(4);
     }
+    otherwise()?.map_or_else(written, Ok)
 }
 
 /// [`quote_as_written`] for display: a sum stuck on an unknown is written

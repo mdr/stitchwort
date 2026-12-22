@@ -571,7 +571,7 @@ fn a_call_too_large_to_write_out_is_read_back_computed() {
     g.machine.glue.set(false);
 }
 
-/// Only the limit on a term's size makes `quote_as_written_or` try its other
+/// Only a term too large or too costly makes `quote_as_written_or` try its other
 /// read-back: an operation out of steps, or cancelled, has ended.
 #[test]
 fn only_a_term_too_large_is_read_back_another_way() {
@@ -584,7 +584,7 @@ fn only_a_term_too_large_is_read_back_another_way() {
         let mut tried = false;
         let read = quote_as_written_or(&g, LEVEL, &deep, || {
             tried = true;
-            Ok(Term::Refl)
+            Ok(Some(Term::Refl))
         });
         budget.restore(saved);
         (read.map(|_| ()), tried)

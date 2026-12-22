@@ -5,6 +5,10 @@ those of SW-7450-probes.py:
 
 - r3-*: a type costly to write (2.6 M steps) with a huge number in it, under
   a binder so that it is read back whole.
+- r3-fun-lam30-tower6: the same with 2^30 steps to write. Computed, it takes
+  seconds; written out within the operation's own limits it would take the
+  operation's steps, with none left to compute it after. r3-arms30-*: the
+  same with 30 arms, some 60 read-backs that are costly both ways.
 - r4-*: 30 arms; one hypothesis fails its attempt in every arm, another is
   cheap as written (2,600 or 41,000 steps) and holds a huge number.
 - r5-*: 30 arms and three hypotheses whose attempts fail on big-number work.
@@ -34,6 +38,15 @@ for tower in (6, 7):
         f"r3-fun-lam18-tower{tower}",
         f"def pick (h: Nat -> Big2 {lam18} (tower {tower} 3 % 7)) (v: Bool): Nat := match v with\n" + two,
     )
+lam30 = costly(30, "x", "0")
+write(
+    "r3-fun-lam30-tower6",
+    f"def pick (h: Nat -> Big2 {lam30} (tower 6 3 % 7)) (v: Bool): Nat := match v with\n" + two,
+)
+write(
+    "r3-arms30-fun-lam30-tower6",
+    enum + f"def pick (h: Nat -> Big2 {lam30} (tower 6 3 % 7)) (e: E): Nat := match e with\n" + arms,
+)
 for n in (8, 12):
     write(
         f"r4-arms30-fun-lam18-then-fun-lam{n}-tower6",

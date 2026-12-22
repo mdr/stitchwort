@@ -278,12 +278,15 @@ too costly ("Never narrows", below).
   `E-RESOURCE`). Or it can be small and take any number of steps to write,
   since writing a lambda out evaluates its body (`ignore True (u => f30
   Leaf)`, each `f` applying the one before twice; the second review's N1).
-  So `quote_kept` reads back folded, as before, where the goal as written
-  meets the size limit, or an allowance of steps and of big-number work of
-  its own (`quote_as_written_or`, SW-7455, SW-7450), and `quote_folded` and
-  `matches_at_once` stay on that path of the kernel. Failed attempts
-  cost an operation at most about 18 million steps, and 20,000 for each one
-  after that, so a definition that close to the 10 billion could be refused. The
+  And folded can be the costlier without bound too (a huge number beside
+  such a lambda; the third review's T1). So in `quote_kept` the two take
+  turns, each with 20,000 steps and big-number work to match, then four
+  times as much, until one is done (`quote_as_written_or`, SW-7455,
+  SW-7450), and `quote_folded` and `matches_at_once` stay on that path of
+  the kernel. That costs under eight times the cheaper of the two. A
+  definition could still be refused if it is within that factor of the 10
+  billion steps, which takes some forty read-backs that are costly both ways
+  (a second each) in one declaration. The
   `d²/2` shape above also costs more (kernel time for a 40-deep match 5.5 ms
   to 42 ms, SW-7450's review, F2), so a definition already within a factor
   of about `d/2` of the step limit could still be refused; none is known.
