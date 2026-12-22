@@ -68836,9 +68836,9 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "lane/SW-7450",
       "labels": [
         "kind:perf"
       ],
