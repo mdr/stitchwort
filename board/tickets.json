@@ -68386,16 +68386,16 @@
     {
       "id": 7423,
       "title": "[Opus] Measure: prims::eval_owned collects its arguments into a SmallVec and then gathers references into a second one for every non-consuming operation; a path through eval without the second gather (SW-7418 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Closed 22 Dec 09:36, no change: eval_owned's non-consuming branches are unreachable; every caller (machine.rs:707/1413, native_abi.rs:2682, n1.rs:4367 via sw_prim_owned, prims.rs:539) guards with op.consumes(). Checked by the orchestrator. Optional tidy: unreachable! there. Model result: Opus, worked, 1 min (est. 40).",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
@@ -68498,16 +68498,16 @@
     {
       "id": 7430,
       "title": "[DeepSeek] docs/testing.md: say how long machine_native::examples_agree takes at 2 threads (exceeds nextest's 600 s) and how to run it (ignored by default); note rt it's slow sweeps every_example_project_lowers and the_library_lowers_and_its_tests_agree beside the four heavy ones (SW-7420 review friction)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Started 22 Dec 09:35 on DeepSeek, scratch-sw-7430; expected 10 min.",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
