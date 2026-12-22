@@ -1,0 +1,264 @@
+diff --git a/crates/native/src/c_backend.rs b/crates/native/src/c_backend.rs
+index e030cac213..a9427e2dda 100644
+--- a/crates/native/src/c_backend.rs
++++ b/crates/native/src/c_backend.rs
+@@ -1062,3 +1062,233 @@ mod tests {
+         assert!(frames.add(&part, dynamic).is_err());
+     }
+ }
++
++#[cfg(test)]
++#[allow(unsafe_code)]
++mod review_tests {
++    use super::*;
++    use cranelift_codegen::ir::{AbiParam, InstBuilder, MemFlagsData, StackSlotData, StackSlotKind, TrapCode, types::*};
++    use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch};
++    use cranelift_module::default_libcall_names;
++
++    type Make = Box<dyn Fn(&mut FunctionBuilder, Value, Value) -> Value>;
++
++    fn cases() -> Vec<(String, Make)> {
++        let mut all: Vec<(String, Make)> = Vec::new();
++        for ty in [I8, I16, I32, I64] {
++            let cut = move |b: &mut FunctionBuilder, v: Value| if ty == I64 { v } else { b.ins().ireduce(ty, v) };
++            let grow = move |b: &mut FunctionBuilder, v: Value| if ty == I64 { v } else { b.ins().uextend(I64, v) };
++            macro_rules! bin { ($($op:ident),*) => { $(
++                all.push((format!("{} {ty}", stringify!($op)), Box::new(move |b, x, y| {
++                    let (x, y) = (cut(b, x), cut(b, y));
++                    let r = b.ins().$op(x, y);
++                    grow(b, r)
++                })));
++            )* } }
++            bin!(iadd, isub, imul, band, bor, bxor, ishl, ushr, sshr, umin, umax);
++            macro_rules! div { ($($op:ident),*) => { $(
++                all.push((format!("{} {ty}", stringify!($op)), Box::new(move |b, x, y| {
++                    let (x, y) = (cut(b, x), cut(b, y));
++                    let y = b.ins().bor_imm_u(y, 1);
++                    let r = b.ins().$op(x, y);
++                    grow(b, r)
++                })));
++            )* } }
++            div!(udiv, urem);
++            macro_rules! over { ($($op:ident),*) => { $(
++                all.push((format!("{} {ty}", stringify!($op)), Box::new(move |b, x, y| {
++                    let (x, y) = (cut(b, x), cut(b, y));
++                    let (r, o) = b.ins().$op(x, y);
++                    let r = grow(b, r);
++                    let o = b.ins().uextend(I64, o);
++                    let r = b.ins().imul_imm_s(r, 3);
++                    b.ins().iadd(r, o)
++                })));
++            )* } }
++            over!(uadd_overflow, usub_overflow, umul_overflow);
++            for cc in IntCC::all() {
++                all.push((format!("icmp {cc} {ty}"), Box::new(move |b, x, y| {
++                    let (x, y) = (cut(b, x), cut(b, y));
++                    let r = b.ins().icmp(*cc, x, y);
++                    b.ins().uextend(I64, r)
++                })));
++            }
++            all.push((format!("bnot ineg {ty}"), Box::new(move |b, x, y| {
++                let (x, y) = (cut(b, x), cut(b, y));
++                let x = b.ins().bnot(x);
++                let y = b.ins().ineg(y);
++                let (x, y) = (grow(b, x), grow(b, y));
++                let x = b.ins().imul_imm_s(x, 5);
++                b.ins().bxor(x, y)
++            })));
++            if ty != I64 {
++                all.push((format!("sextend {ty}"), Box::new(move |b, x, _| {
++                    let x = cut(b, x);
++                    b.ins().sextend(I64, x)
++                })));
++            }
++            all.push((format!("select brif {ty}"), Box::new(move |b, x, y| {
++                let c = cut(b, x);
++                let s = b.ins().select(c, x, y);
++                let [t, f, end] = [(); 3].map(|()| b.create_block());
++                b.append_block_param(end, I64);
++                b.ins().brif(c, t, &[], f, &[]);
++                b.switch_to_block(t);
++                let p = b.ins().iadd_imm_s(s, -7);
++                b.ins().jump(end, &[p.into()]);
++                b.switch_to_block(f);
++                b.ins().jump(end, &[s.into()]);
++                b.switch_to_block(end);
++                b.block_params(end)[0]
++            })));
++            // A store of each size among other bytes, read back whole.
++            all.push((format!("load store {ty}"), Box::new(move |b, x, y| {
++                let slot = b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, 24, 3));
++                let at = b.ins().stack_addr(I64, slot, 8);
++                let f = MemFlagsData::trusted();
++                let f = MemFlagsData::new().with_notrap_if(f);
++                b.ins().store(f, y, at, -8);
++                b.ins().store(f, y, at, 0);
++                b.ins().store(f, y, at, 8);
++                let v = cut(b, x);
++                b.ins().store(f, v, at, 3);
++                let r = b.ins().load(ty, f, at, 5);
++                let r = grow(b, r);
++                let w = b.ins().load(I64, f, at, 0);
++                let u = b.ins().load(I64, f, at, 8);
++                let w = b.ins().bxor(w, r);
++                let u = b.ins().imul_imm_s(u, 3);
++                b.ins().bxor(w, u)
++            })));
++        }
++        all.push(("narrow loads and stores".into(), Box::new(|b, x, y| {
++            let slot = b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, 16, 3));
++            let at = b.ins().stack_addr(I64, slot, 0);
++            let f = MemFlagsData::new();
++            b.ins().store(f, y, at, 0);
++            b.ins().store(f, y, at, 8);
++            b.ins().istore8(f, x, at, 1);
++            b.ins().istore16(f, x, at, 4);
++            b.ins().istore32(f, x, at, 9);
++            let p = b.ins().uload8(I64, f, at, 1);
++            let q = b.ins().uload16(I64, f, at, 5);
++            let r = b.ins().uload32(f, at, 7);
++            let q = b.ins().bxor(q, r);
++            let s = b.ins().load(I64, f, at, 0);
++            let t = b.ins().load(I64, f, at, 8);
++            let p = b.ins().imul_imm_s(p, 11);
++            let p = b.ins().bxor(p, q);
++            let s = b.ins().bxor(s, t);
++            b.ins().iadd(p, s)
++        })));
++        // A jump that swaps block parameters, in a loop, and a jump table.
++        all.push(("swap loop table".into(), Box::new(|b, x, y| {
++            let [head, body, end] = [(); 3].map(|()| b.create_block());
++            for _ in 0..3 { b.append_block_param(head, I64); }
++            let n = b.ins().band_imm_u(x, 7);
++            b.ins().jump(head, &[x.into(), y.into(), n.into()]);
++            b.switch_to_block(head);
++            let [p, q, n] = [0, 1, 2].map(|i| b.block_params(head)[i]);
++            b.ins().brif(n, body, &[], end, &[]);
++            b.switch_to_block(body);
++            let m = b.ins().iadd_imm_s(n, -1);
++            b.ins().jump(head, &[q.into(), p.into(), m.into()]);
++            b.switch_to_block(end);
++            let mut switch = Switch::new();
++            let arms: Vec<_> = (0..5).map(|i| { let a = b.create_block(); switch.set_entry(i, a); a }).collect();
++            let other = b.create_block();
++            let last = b.create_block();
++            b.append_block_param(last, I64);
++            let k = b.ins().band_imm_u(y, 7);
++            switch.emit(b, k, other);
++            for (i, a) in arms.into_iter().chain([other]).enumerate() {
++                b.switch_to_block(a);
++                let v = b.ins().iadd_imm_s(p, i as i64 * 100);
++                b.ins().jump(last, &[v.into()]);
++            }
++            b.switch_to_block(last);
++            let q = b.ins().imul_imm_s(q, 3);
++            let v = b.block_params(last)[0];
++            let zero = b.ins().iconst(I64, 0);
++            b.ins().trapnz(zero, TrapCode::unwrap_user(1));
++            b.ins().isub(v, q)
++        })));
++        all
++    }
++
++    trait Flags { fn with_notrap_if(self, _: MemFlagsData) -> MemFlagsData; }
++    impl Flags for MemFlagsData { fn with_notrap_if(self, _: MemFlagsData) -> MemFlagsData { self } }
++
++    fn define(module: &mut dyn Module, cases: &[(String, Make)]) -> Vec<FuncId> {
++        let mut ids = Vec::new();
++        for (i, (_, make)) in cases.iter().enumerate() {
++            let mut signature = module.make_signature();
++            signature.params.extend([AbiParam::new(I64); 2]);
++            signature.returns.push(AbiParam::new(I64));
++            let id = module.declare_function(&format!("case{i}"), Linkage::Export, &signature).unwrap();
++            let mut context = module.make_context();
++            context.func.signature = signature;
++            context.func.name = ir::UserFuncName::user(0, i as u32);
++            let mut fbc = FunctionBuilderContext::new();
++            let mut b = FunctionBuilder::new(&mut context.func, &mut fbc);
++            let entry = b.create_block();
++            b.append_block_params_for_function_params(entry);
++            b.switch_to_block(entry);
++            let p = b.block_params(entry).to_vec();
++            let r = make(&mut b, p[0], p[1]);
++            b.ins().return_(&[r]);
++            b.seal_all_blocks();
++            b.finalize(module.target_config());
++            module.define_function(id, &mut context).unwrap();
++            ids.push(id);
++        }
++        ids
++    }
++
++    #[test]
++    fn review_c_means_what_cranelift_means() {
++        let cases = cases();
++        let mut jit = cranelift_jit::JITModule::new(cranelift_jit::JITBuilder::with_isa(
++            crate::n1::host_isa(false).unwrap(), default_libcall_names()));
++        let ids = define(&mut jit, &cases);
++        jit.finalize_definitions().unwrap();
++        let object = ObjectModule::new(cranelift_object::ObjectBuilder::new(
++            crate::n1::host_isa(true).unwrap(), "x", default_libcall_names()).unwrap());
++        let mut c = CModule::new(object);
++        define(&mut c, &cases);
++        let parts = c.parts().unwrap();
++        let build = crate::clang::Build { clang: crate::clang::Clang::find().unwrap(), cache: None, jobs: 2 };
++        let made = build.compile(&parts).unwrap();
++        let dir = std::env::temp_dir().join(format!("sw-review-{}", std::process::id()));
++        std::fs::create_dir_all(&dir).unwrap();
++        let mut cc = std::process::Command::new("cc");
++        cc.args(["-dynamiclib", "-o"]).arg(dir.join("x.dylib"));
++        for (i, o) in made.objects.iter().enumerate() {
++            let p = dir.join(format!("{i}.o"));
++            std::fs::write(&p, o).unwrap();
++            cc.arg(p);
++        }
++        assert!(cc.status().unwrap().success());
++        let path = std::ffi::CString::new(dir.join("x.dylib").to_str().unwrap()).unwrap();
++        let lib = unsafe { libc::dlopen(path.as_ptr(), libc::RTLD_NOW) };
++        assert!(!lib.is_null());
++        let mut words = vec![0u64, 1, 2, 3, 5, 7, 8, 15, 16, 31, 32, 33, 63, 64, 65, 127, 128, 255, 256, 0x7fff, 0x8000,
++            0xffff, 0x7fff_ffff, 0x8000_0000, 0xffff_ffff, 1 << 32, i64::MAX as u64, 1 << 63, u64::MAX, u64::MAX - 1, 0x1234_5678_9abc_def0];
++        let mut s = 88172645463325252u64;
++        for _ in 0..30 { s ^= s << 13; s ^= s >> 7; s ^= s << 17; words.push(s); }
++        let mut wrong = Vec::new();
++        for (i, (name, _)) in cases.iter().enumerate() {
++            let symbol = std::ffi::CString::new(format!("case{i}")).unwrap();
++            let theirs = unsafe { libc::dlsym(lib, symbol.as_ptr()) };
++            assert!(!theirs.is_null());
++            let f: extern "C" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(jit.get_finalized_function(ids[i])) };
++            let g: extern "C" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(theirs) };
++            if let Some((x, y)) = words.iter().flat_map(|&x| words.iter().map(move |&y| (x, y))).find(|&(x, y)| f(x, y) != g(x, y)) {
++                wrong.push(format!("{name}: {x:#x} {y:#x}: {:#x} by Cranelift, {:#x} by clang", f(x, y), g(x, y)));
++            }
++        }
++        let _ = std::fs::remove_dir_all(&dir);
++        eprintln!("{} cases, {} pairs each", cases.len(), words.len() * words.len());
++        assert!(wrong.is_empty(), "{wrong:#?}");
++    }
++}
+diff --git a/crates/native/src/slots.rs b/crates/native/src/slots.rs
+index 32cc47ad0c..7994ab0f81 100644
+--- a/crates/native/src/slots.rs
++++ b/crates/native/src/slots.rs
+@@ -319,4 +319,21 @@ mod tests {
+         assert!(leaks(false));
+         assert!(!leaks(true));
+     }
++
++    /// REVIEW: the slot's address is made in a block laid out after its use.
++    #[test]
++    fn review_an_address_laid_out_after_its_use() {
++        assert!(marked(|b, slot, _, _| {
++            let entry = b.current_block().unwrap();
++            let [middle, late] = [(); 2].map(|()| b.create_block());
++            b.ins().jump(late, &[]);
++            b.insert_block_after(middle, entry);
++            b.switch_to_block(late);
++            let at = b.ins().stack_addr(I64, slot, 0);
++            b.ins().jump(middle, &[]);
++            b.switch_to_block(middle);
++            let next = b.ins().iadd_imm_s(at, 8);
++            b.ins().load(I64, MEMORY, next, 0);
++        }));
++    }
+ }
