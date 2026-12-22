@@ -1,5 +1,5 @@
 {
-  "next": 7484,
+  "next": 7487,
   "tickets": [
     {
       "id": 47,
@@ -69337,7 +69337,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "After SW-7476 this copying is about 3% of disk, not 13%: low priority.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69358,14 +69358,14 @@
     {
       "id": 7482,
       "title": "[Fable] Paper: which library changes let natural-style programs (dijkstra, disk, memory-game) run nearly as fast as Lean's hand-written ports; a staged plan (after SW-7470)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 22:40: D4151 (Matt): yes to the overnight plan. Fable paper started, expected 60 min.",
+      "body": "22 Dec 22:40: D4151 (Matt): yes to the overnight plan. Fable paper started, expected 60 min.\n\n22 Dec 22:58: done. Natural over plain today: memory-game 1.59, disk 1.61, dijkstra 2.14; 42% intermediate lists, 34% records rebuilt in loops. Lean pays much the same for the same style (memory-game 1.60, one change of disk 1.24 against our 1.17). For Matt: D4152 (fusion by proved rules), D4153 (natural against our own plain twin, target 1.2). Stage A is the orchestrator's call. Model result: Fable, worked, 17 min (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69378,6 +69378,51 @@
       "where": "",
       "labels": [
         "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7484,
+      "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7485,
+      "title": "[Opus] Graph.distances: one array of numbers instead of two of Option Nat, 11% of dijkstra (natural-code-fast.md stage C)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7486,
+      "title": "[Sonnet] List.toMap on pairs already in key order takes 1,800 instructions a pair (SW-7482)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",
