@@ -1,5 +1,5 @@
 {
-  "next": 7448,
+  "next": 7449,
   "tickets": [
     {
       "id": 47,
@@ -68681,7 +68681,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 13:17: lane done: families::enter rereads context + goal as written; repro 47 s → 0.85 s (kernel 16.6 s → 1.2 ms); Parse/Runs steps 84.7M → 75.1M; 8 prelude + 1 example hashes moved; W-UNREACHABLE label names hypothesis as written. Opus review started. Follow-up SW-7448. Model result: Opus, worked, 19 min (est. 35).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68790,6 +68790,21 @@
       "where": "",
       "labels": [
         "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7448,
+      "title": "[Opus] Check time: unifying Big (tower 7 3 % 7) with Big (0 + tower 7 3 % 7) computes the tower (unify::structure::forced_rules → force_now → native arithmetic); compare without computing, e.g. simplify 0 + x first or compare glued calls structurally before forcing (SW-7440 finding; low priority)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",
