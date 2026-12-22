@@ -235,6 +235,69 @@ fn doc_says_which_equations_were_not_generated_and_why() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A type that is a call too big to compute, read back as written, may
+/// compute to a computation type: `T (tower 2 3 % 7)` is `Nat → {Fail}
+/// Nat`, which the definitions below take and return. Their equations aren't
+/// generated, as for any definition that performs abilities, and the reason
+/// says the type couldn't be told (SW-7441; it once read as no abilities,
+/// so `h.eq1` was `h 0 = (n => Done n)`). `STITCHWORT_READ_WORDS` lowers the
+/// read-back's word allowance so that a small number cuts it short.
+#[test]
+fn doc_declines_equations_when_a_cut_short_type_may_perform_abilities() {
+    let dir = folder("cut-short");
+    let file = "\
+import Std (Nat, Fail)
+
+def sq (x: Nat): Nat := x * x
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (sq (sq (sq (sq (sq (sq (sq (sq x))))))))
+
+def T (n: Nat): Type := match n with
+  | 4 => Nat -> {Fail} Nat
+  | _ => Nat
+
+def g (x: T (tower 2 3 % 7)): Nat := match x with
+  | f => 0
+
+def h (k: Nat): T (tower 2 3 % 7) := match k with
+  | 0 => n => n
+  | Succ j => n => j
+";
+    std::fs::write(dir.join("a.sw"), file).unwrap();
+    for (name, arms) in [("g", 1), ("h", 2)] {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args([
+                "doc",
+                &format!("Main.{name}"),
+                "a.sw",
+                "--json",
+                "--cache-dir",
+            ])
+            .arg(Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-cache"))
+            .env("STITCHWORT_READ_WORDS", "100")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let out = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(0), "{out}");
+        let report: Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(report["equations"]["total"], 0, "{report}");
+        let skipped = report["equations"]["skipped"].as_array().unwrap();
+        assert_eq!(skipped.len(), arms, "{report}");
+        for s in skipped {
+            let reason = s["reason"].as_str().unwrap();
+            assert!(
+                reason.contains("couldn't be computed far enough to tell whether it performs"),
+                "{reason}"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A library definition's equations are made on demand and listed: the
 /// second arm of `filter` has no hypothesis, so it isn't stuck. Its
 /// `f.induct` is listed first but isn't counted as an equation (SW-1073).

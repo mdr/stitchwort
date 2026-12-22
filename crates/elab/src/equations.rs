@@ -2745,13 +2745,24 @@ impl Elaborator {
             return Ok(());
         }
         let special = special_params(&self.ev(), &binders);
-        if performs_abilities(&self.ev(), &def_ty, &special)? {
-            skip_all(
-                self,
-                "it performs abilities (or is polymorphic in them): its arms are computations, \
-                 not stated by equations in stage 1a",
-            );
-            return Ok(());
+        match performs_abilities(&self.ev(), &def_ty, &special)? {
+            Abilities::None => {}
+            Abilities::Performs => {
+                skip_all(
+                    self,
+                    "it performs abilities (or is polymorphic in them): its arms are \
+                     computations, not stated by equations in stage 1a",
+                );
+                return Ok(());
+            }
+            Abilities::Unknown => {
+                skip_all(
+                    self,
+                    "its type couldn't be computed far enough to tell whether it performs \
+                     abilities",
+                );
+                return Ok(());
+            }
         }
         let tree = Term::peel_lams_rc(&body, tree_params);
         let names = probe_names(&binders);
@@ -6009,6 +6020,33 @@ fn mentions_computation(g: &Ev, t: &Term) -> bool {
     })
 }
 
+/// Whether `t`, a read-back that fell back to calls as written, holds a call
+/// that could compute to a computation type: a definition whose result is a
+/// type (not a proposition), so that computing it, which the read-back
+/// didn't, might give a `Comp`. A call that computes a number can't.
+fn mentions_type_call(g: &Ev, t: &Term) -> bool {
+    t.subterms().any(|(t, _)| {
+        let Term::Def(id) = t else { return false };
+        let mut ty = g.env.def(*id).ty().strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = ty {
+            ty = cod.strip_loc();
+        }
+        matches!(ty, Term::Sort(s) if *s != Sort::Prop)
+    })
+}
+
+/// What [`performs_abilities`] found.
+enum Abilities {
+    /// A parameter's type or the result is a computation.
+    Performs,
+    /// None is.
+    None,
+    /// The read-back of a type fell back to calls as written (it took too
+    /// long or made too large numbers to compute), and a call left in it
+    /// could compute a computation type.
+    Unknown,
+}
+
 /// Whether a definition of type `ty` (taking `binders`) performs abilities:
 /// with its implicit rows `Empty` and its divergences `Total` (`special`),
 /// a parameter's type or its result is still a computation.
@@ -6016,27 +6054,37 @@ fn performs_abilities(
     g: &Ev,
     ty: &Term,
     special: &[Option<Term>],
-) -> stitchwort_core::budget::Result<bool> {
+) -> stitchwort_core::budget::Result<Abilities> {
+    let mut unknown = false;
+    let mut look = |level: usize, v: &Value| -> stitchwort_core::budget::Result<bool> {
+        let (t, as_written) = crate::check::quote_or_written(g, level, v)?;
+        unknown |= as_written && mentions_type_call(g, &t);
+        Ok(mentions_computation(g, &t))
+    };
     let mut v = eval(g, &[], ty)?;
     let mut depth = 0;
     for s in special {
         let Value::Pi(_, _, dom, cod, _) = force(g, v)? else {
-            return Ok(true);
+            return Ok(Abilities::Performs);
         };
         if let Some(t) = s {
             v = cod.apply(g, eval(g, &[], t)?)?;
             continue;
         }
-        if mentions_computation(g, &crate::check::quote_or_written(g, depth, &dom)?.0) {
-            return Ok(true);
+        if look(depth, &dom)? {
+            return Ok(Abilities::Performs);
         }
         v = cod.apply(g, Value::var(depth))?;
         depth += 1;
     }
-    Ok(mentions_computation(
-        g,
-        &crate::check::quote_or_written(g, depth, &v)?.0,
-    ))
+    if look(depth, &v)? {
+        return Ok(Abilities::Performs);
+    }
+    Ok(if unknown {
+        Abilities::Unknown
+    } else {
+        Abilities::None
+    })
 }
 
 /// What each parameter is in the equations, if not a variable: an
