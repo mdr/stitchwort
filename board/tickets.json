@@ -68840,14 +68840,14 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.",
+      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:20: resumed with main merged: quote_kept falls back to quote_folded on the size limit (083701e6af). All six probes-narrow check; pick's kernel time still 0.0 ms; new kernel test fails without the fallback; F3 and the proposal's claim corrected. F2 (the d²/2 step cost) is unchanged.\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
