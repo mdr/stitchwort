@@ -11,6 +11,36 @@ instructions, in G (thousands of millions), which hold under load. **[from the
 study]** is one of the two notes above. **[estimated]** is my own reckoning.
 Probes: [SW-7482-probes](../reviews/SW-7482-probes/README.md).
 
+## Correction, 22 December, after SW-7487: stage B is withdrawn, and D4152 with it
+
+**Fusion by proved rules doesn't reach enough code, so I withdraw it and its
+question. Intermediate lists are not cheap, but no remedy for them should be
+built now.** Stage A, D and the compiled-code stages go first; a list pass
+is looked at again afterwards, with the test in §3a. The rest of this note
+stands, with the changed passages marked.
+
+- **Rules fail their own test.**
+  [SW-7487](../reviews/SW-7487-pipeline-sites.md) read all 416 pipeline
+  sites: a dozen rules wholly fuse 28%, forty 48%, and 8% of the
+  formatter's. My line was half.
+- **An intermediate list costs about 140 instructions an element today**
+  [measured, `list-cost.sh`], with cheap freeing in. Walking a list and
+  adding its numbers costs 93. So a list between two cheap steps doubles
+  the work; between costly steps (a map insert, a parse) it is lost in them.
+- **Reusing the cells doesn't make it cheap.** A list nobody else holds,
+  mapped and summed, costs 127 an element over the fused loop, against 144
+  when the cells can't be reused [measured]. The cost is in writing, reading
+  and testing the cell, not in getting it. That is compiled-code cost, and
+  leaner-native-code's stages will lower it.
+- **One mechanism would reach most sites, and it isn't rules:** the optimiser
+  copying a function that walks a list for the std function that feeds it,
+  the program's own recursion included. Its ceiling is 70% of sites (78% in
+  `aoc/`, 47% in the formatter), against 28% [from the sites file]. It needs
+  no language feature and touches no proof. It is a research-grade pass:
+  §3a.
+- **So no question for Matt.** A pass in the optimiser with results unchanged
+  is the orchestrator's call (D3447).
+
 ## 1. The answer
 
 **No, the gap isn't fundamental, and most of it isn't a gap to Lean at all.**
@@ -30,9 +60,9 @@ of what I measured:
 1. **A loop's record carried as its fields** (the optimiser; no library or
    proof changes). memory-game spends 37% of its instructions building and
    taking apart `Game`, disk 5% on a running pair.
-2. **Fusion by proved rules**: a theorem such as "the least of a filtered list
-   is this fold" marked so the compiler may rewrite run code by it. disk
-   spends 15% on the lists of one search; dijkstra 9% on lists of edges.
+2. **Intermediate lists removed** (withdrawn as "fusion by proved rules": see
+   the correction above and §3a). disk spends 15% on the lists of one search;
+   dijkstra 9% on lists of edges.
 3. **Std's `Graph.distances` doing less**: it keeps two arrays of boxed
    options where one array of numbers will do (11% of dijkstra), and ends by
    building a `Map` of every vertex, at 1,800 instructions an entry, for a
@@ -48,11 +78,11 @@ and 44% of scan [measured]. That work is already under way
 dictionaries passed at run time (5% of dijkstra, nothing on memory-game: the
 specialiser of SW-2135 and SW-6662 already removes them).
 
-| Natural program over its plain twin, instructions | today | after 1 and 2 | and 3 |
+| Natural program over its plain twin, instructions | today | after 1 | and 3 |
 |---|---:|---:|---:|
 | memory-game | 1.59 | 1.0 | |
-| disk | 1.61 | 1.2 to 1.3 | |
-| dijkstra | 2.14 | 1.9 | 1.5 |
+| disk | 1.61 | 1.5 (1.2 to 1.3 with lists removed) | |
+| dijkstra | 2.14 | 2.1 (1.9 with lists removed) | 1.7 (1.5) |
 
 Today's column is measured. The other is today's less the parts each stage
 removes, each part measured by a hand-made variant; a real compiler pass will
@@ -175,7 +205,8 @@ The three gaps total 20.4 G.
 | Proofs | untouched: definitions stay, and each rule is itself a lemma users want (`List.sumByMap` exists already) | every lemma that unfolds `List.map` breaks, or users learn a second type | untouched, but the optimiser is trusted more |
 | Trust added | none: the kernel checks each rule | none | the optimiser's knowledge of std |
 
-I recommend rules with proofs. It is the option only a prover can have, and it
+*Withdrawn (SW-7487, §3a): rules reach 28% of sites.* I recommended rules with
+proofs: the option only a prover can have, and it
 adds no trust. To keep the rule count down, state consumers as `foldLeft` and
 give each producer one rule into `foldLeft` (`map`, `filter`, `filterMap`,
 `withIndex`, a map's or set's `toList`, a range, `replicate`): that is one
@@ -228,6 +259,115 @@ Not verified: whether Koka or Roc fuse list functions (their documentation
 doesn't mention it), and whether Roc's `List.update` keeps the element
 unshared.
 
+## 3a. Intermediate lists again, after the count of sites (SW-7487)
+
+**What a list costs** [measured, `list-cost.sh`: a million numbers, 20 times,
+instructions an element]:
+
+| | fused | with the list | the list costs |
+|---|---:|---:|---:|
+| `xs.map step \|> .sum` against `xs.sumBy step` | 131 | 275 | 144 |
+| two maps, then `sum` | 172 | 440 | 134 each |
+| `xs.filter isEven \|> .sum` (half kept) | 178 | 253 | 150 a kept element |
+| the program's own recursion over `xs.map step` | 132 | 275 | 142 |
+| the same on a list nobody else holds (cells reused) | 268 | 395 | 127 |
+| `table.toList` folded, against `table.foldLeft` | 183 | 459 | 276 an entry |
+| *walking a list and adding, for scale* | *93* | | |
+
+- A cell made, read and freed is about 140 instructions, half as much again
+  as the plainest loop over a list. Lean's lists cost it less in the same
+  proportion as everything else: its disk pays 1.5 G for the search's lists
+  where we pay 4.1 G, 2.7 times, and the plain twins differ by 2.8 [measured,
+  §2].
+- disk's search is 9,000 instructions a file over the fold, for a map of at
+  most nine entries. The list cells are about half of that by the table
+  above [estimated]; the rest is an `Option` and a `Span` made for every
+  entry where the fold makes one for a better entry only.
+
+**The mechanisms, and what each would reach.** Shares are ceilings from
+SW-7487's sites file: a site counts if nothing rules it out.
+
+| | all 416 | in loops, 226 | `aoc/` | `tools/fmt` |
+|---|---:|---:|---:|---:|
+| a dozen proved rules | 28% | 23% | 36% | 8% |
+| every pair of std functions joined (std in a build-and-fold style, or an optimiser that knows std) | 57% | 54% | 68% | 24% |
+| and the program's own walkers copied for their producer | 70% | 69% | 78% | 47% |
+| cells reused, not removed | does not apply: reuse already happens, and saves 17 of 144 | | | |
+
+Out of every mechanism's reach: `reverse`, `sort` or `unique` as the
+producer (about 66 sites, 41 of them the formatter's `trailsBack words.reverse`),
+a consumer that needs the whole list (28), a list used twice (13), effects
+(13).
+
+- **Std in a build-and-fold style, joined by inlining.** GHC's way: its
+  library's list functions are "good producers" and "good consumers" joined
+  by rewrite rules
+  ([user guide](https://downloads.haskell.org/ghc/latest/docs/users_guide/exts/rewrite_rules.html)).
+  The original paper's limits: `zip` fuses with one argument only, and
+  irregular consumers "really need full scale deforestation"
+  ([paper, §9](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/07/deforestation-short-cut.pdf)).
+  It works only on the library's own functions, so it stops at 57%. For us it
+  also means either redefining `List.map` and the rest, which breaks every
+  lemma that unfolds them, or a second definition of each proved equal to
+  the first. Not recommended.
+- **The optimiser copying a walker for its producer.** Our specialiser
+  already copies a function for a known function, dictionary or constant
+  argument (SW-2135, SW-6662, SW-7421). This adds one more kind of known
+  argument, a call of `map`, `filter`, `filterMap`, a range, `withIndex`,
+  `take`, `drop` or `++`: in the copy, the match on the list becomes a step
+  of the producer. `sum`, `any` and `find` are walkers like any other, so
+  an early exit keeps working, and no rule per pair is needed. A map's or
+  set's `toList` (56 sites, disk's search among them) is harder: the
+  producer walks a tree, so only walkers that pass their state forward fit.
+- **What is known of this family.**
+  - Wadler's deforestation joins any composition of functions in "treeless
+    form", first-order and using each variable once; it "does not apply to
+    terms that traverse a data structure twice"
+    ([paper](https://homepages.inf.ed.ac.uk/wadler/papers/deforest/deforest.ps)).
+    GHC's manual lists no such general pass.
+  - GHC's call-pattern specialisation "specializes recursive functions
+    according to their argument 'shapes'"
+    ([user guide](https://downloads.haskell.org/ghc/latest/docs/users_guide/using-optimisation.html)).
+    Its paper reports 10% on average and warns that "failure to fuse can
+    turn a good program into a bad one"
+    ([paper](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/07/spec-constr.pdf)).
+    Neither source says it removes a list between a library function and a
+    program's own recursion.
+  - Supercompilation does remove such lists, and is not something to copy:
+    one report has a "harmonic mean reduction of 70%" of run time but "it
+    might take very long indeed" to finish, and one program allocated
+    18,000 times more
+    ([paper](https://www.microsoft.com/en-us/research/wp-content/uploads/2016/07/supercomp-by-eval.pdf)).
+    Whether it ever shipped in GHC: not verified.
+  - Koka and Lean take the other road, reuse: on a list nobody else holds,
+    `map` "does not allocate any memory"
+    ([Lean's paper, §2](https://arxiv.org/pdf/1908.05647)), "effectively
+    updating the list in-place"
+    ([Koka's, §2.4](https://www.microsoft.com/en-us/research/wp-content/uploads/2020/11/perceus-tr-v4.pdf)).
+    We do the same already.
+  So the narrow form, one known producer into one walker, is established;
+  the general form is known to be fragile or explosive.
+
+**What it would save** [measured by hand in §2, as before]: disk 15% (needs
+the `toList` case) and perhaps 4% more in part 1; dijkstra 9%. These are the
+same figures stage B claimed; only the route differs.
+
+**Recommendation: don't build it now.**
+
+- The cost of a cell is mostly compiled-code cost, which the stages of
+  leaner-native-code attack for every program, not only at pipelines.
+- The gain is concentrated. Two chains make all of disk's and dijkstra's
+  figures. 190 of the 416 sites run once, many over a few dozen items.
+- **The test afterwards:** when leaner-native-code's stage 2 is in, run
+  `list-cost.sh` and the disk ladder again. If a list still costs over 80
+  instructions an element and disk's search step is still over 10%, prototype
+  the walker copy for `map`, `filter` and ranges only (1 Opus lane
+  [estimated]), with a dump of the sites it fuses. Stop if it fuses under a
+  third of SW-7487's 226 loop sites.
+- Until then the cheap remedies are local: `Map.foldLeft` where a map is
+  searched in a loop, and SW-7487's `trailsAtEnd` for the formatter's 41
+  sites.
+
 ## 4. The plan
 
 Gains are instructions on the ordinary build, against today.
@@ -235,11 +375,12 @@ Gains are instructions on the ordinary build, against today.
 | Stage | Gain | Cost | Stop line | Cheapest disproof |
 |---|---|---|---|---|
 | **A. A loop's record carried as its fields** | memory-game −30 to −37% [ceiling measured: the twin]; disk −5% [measured by hand]; others unknown | 1 to 2 Opus lanes [estimated] | memory-game under 20% | Count, in the optimised code of every `aoc/` day's `main`, the loops that build a cell of the type they take apart. Under one day in six: build it only if cheap. A script over `STITCHWORT_DUMP_IR`, an hour. |
-| **B. Fusion by proved rules** | disk −15% [measured: variant d1 is what the rules give]; dijkstra −9% [measured by hand, needs `relaxEdges` stated as a fold]; disk part 1 perhaps −4% more [estimated] | the attribute and rewrite, 2 Opus lanes; a dozen rules, 1 Sonnet lane [estimated] | disk under 10% | Classify the pipeline sites in `aoc/` and `tools/fmt` by producer and consumer. If a dozen producer rules and the fold form reach under half, rules don't scale. Half a day, on paper. |
+| **B. Intermediate lists removed** (was "fusion by proved rules"; withdrawn, §3a) | disk −15%, dijkstra −9% [measured by hand], by a walker copied for its producer | 1 Opus lane for a prototype [estimated] | under a third of the 226 loop sites fused | Not now. After leaner-native-code's stage 2, `list-cost.sh` again: build only if a list still costs over 80 instructions an element and disk's search is still over 10%. |
 | **C. `Graph.distances` does less** | dijkstra −11% (one table of numbers) and up to −11% (a cheaper result) [measured by hand] | the one-table search redoes proofs in Graph/Search.sw, 1 to 2 Opus lanes; a cheaper `toMap`, 1 Sonnet lane [estimated] | the table under 8% | done: `dij-m5.sw`, `dij-m1.sw`, `tomap.sw` |
 | **D. The parser library's data** (under way) | expressions up to −53%, scan up to −44% [ceilings measured: the twins] | handler-removal.md's stage 5 and D4136 | theirs | a ladder like §2's from the specialised twin to the plain one, to rank words, notes and `many`'s lists: one probe lane |
 
-**Order: A, then B's disproof; D carries on beside; C last.** A needs no
+**Order: A; D carries on beside; C last; B waits for the test in §3a** (it
+was "A, then B's disproof": the disproof ran as SW-7487 and B failed it). A needs no
 decision and nothing from users. Its stop line in leaner-native-code was three
 programs at 5%; two are measured here (37% and 5%).
 
@@ -271,13 +412,14 @@ tests left out; `count.sh`; rough, and `tools/fmt` mixes code and proofs):
   from any other. Hence A's disproof on the compiled code.
 - D reaches everything: every AoC day parses, and the formatter is a parser.
 
-**Not tuned to the benchmark.** A and B are general passes, and D is the
+**Not tuned to the benchmark.** A is a general pass, and D is the
 library every program parses with. C is the exception, as said above.
 
 ## 5. What stays slower than Lean
 
 - **Nothing about natural code itself.** Lean has no advantage there to keep.
-  With A and B we would do better on this style than Lean does.
+  With A we would do better on records in loops than Lean does; on lists we
+  would stay level with it in proportion (§3a).
 - **The compiled code under every program.** The plain twins run 2.8 (disk),
   3.0 (dijkstra) and 3.9 (memory-game) times Lean's instructions today
   [measured]. Leaner-native-code's stages and clang bring their cycles to 1.1
@@ -310,17 +452,9 @@ library every program parses with. C is the exception, as said above.
 
 ## 7. Questions for Matt
 
-- **D4152: fusion by proved rules, as a language feature?** [rec: yes, once
-  B's half-day classification passes]
-  - The problem: a pipeline of list functions builds every list in between.
-    That is 15% of disk and 9% of dijkstra, and `aoc/` has about 330 such
-    places.
-  - The change: an attribute on a theorem that says two expressions are equal,
-    letting the compiler use the right side when it compiles the left. Std
-    gets about a dozen; users may add their own. Definitions and existing
-    proofs don't change, and the kernel checks every rule.
-  - What it should do: pipelines over pure functions run as one loop. disk
-    −15% [measured by hand].
+- **D4152 is withdrawn** (22 December, SW-7487): rules reach 28% of sites,
+  under the half this note set as its line. Nothing replaces it: §3a's pass
+  needs no language feature.
 - **D4153: judge natural code against our own plain twin, with a target of
   1.2 times?** [rec: yes]
   - The problem: "times Lean" mixes two things. Lean's ports are plain code,
