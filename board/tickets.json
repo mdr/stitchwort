@@ -68362,7 +68362,9 @@
       "body": "Started 20 Dec 21:42, Opus, measure first, est. 50 min.\n\nMerged 22 Dec; check 487/487 (rt lib+it, native it incl. n4, cli running, standalone, hash_stability). Opus review: merge (docs/reviews/SW-7421-review.md); orchestrator added the self-load guard (a0ff0a028e). Model result: Opus, worked, ~51 min (est. 50).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "a0ff0a028e e2e5a973ef f7385ba878 d78d3927ea b741828560 a0fe194f11"
+      ]
     },
     {
       "id": 7422,
