@@ -179,6 +179,36 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 22 Dec 2026
+
+### SW-7436: read-backs with a fallback count big-number words
+
+**Problem.** `def f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 6 3
+% 7 else u) = u)` (`tower 6 3` = 3^(16^6)) took 19.6 s to check, all in
+writing `f`'s equations (measured, `sample`): `probe_row_in`'s and
+`performs_abilities`' `quote_or_written` read the hypothesis's type back in
+full, computing the number each time (5.7 s and 3.9 s), and the equation's
+type then held the computed remainder where `f`'s type held the call, so the
+kernel's conversion (`compare_lazily`, a number against a call) computed it
+again (6.8 s). Conversion compares two calls of one definition by their
+arguments first, so it never needs the number when both sides keep the call.
+The read-backs' 2 M step cap didn't stop them: a multiplication is one step
+however big its numbers, and this one took 96 steps.
+
+**Change.** `quote_or_written` and `quote_folded` (the read-backs whose
+fallback, calls as written, is convertible) also stop at 2 G words of
+big-number work (`READ_WORDS`, `Budget::limited_words`), counted apart from
+the operation's steps, so no operation runs out that didn't. The unifier's
+`within_read_steps` callers are unchanged. The allowance is sized by time,
+since the word count is schoolbook's bound: squaring up to 3^(2^21) (0.9 G
+words) took about 50 ms a read-back and 1.5 M steps of counting about 70 ms
+(measured), so that read is unchanged and still writes its remainder.
+
+**Result (measured, release, `STITCHWORT_JOBS=2 check --no-cache`).** The
+probe: 19.6 s → 2.3 s. With `tower 7 3`: over 45 s (stopped) → 0.9 s.
+A 2 M-word allowance gave 1.2 s but would have cut read-backs of numbers of
+about 27,000 digits, which take milliseconds; rejected.
+
 ## 19 Dec 2026
 
 ### SW-7333: `refold` looks before it folds, and `same_in` compares outermost nodes first; deriving on 400 constructors elaboration 4.04 s to 3.86 s, same steps and terms; a 100-`let` match chain unchanged
