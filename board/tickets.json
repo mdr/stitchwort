@@ -1,5 +1,5 @@
 {
-  "next": 7490,
+  "next": 7491,
   "tickets": [
     {
       "id": 47,
@@ -69285,14 +69285,14 @@
     {
       "id": 7477,
       "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.",
+      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.\n\n22 Dec 23:15: trial passed (rbmap 17.4% with declared types, 11.5 points of it without any kinds). The part without kinds is built first as SW-7490. The design docs/proposals/known-kinds.md goes to review before building; the probe is kept on branch lane/SW-7477 (not for merging). Model result: Opus, worked, 27 min (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69468,6 +69468,21 @@
       "where": "",
       "labels": [
         "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7490,
+      "title": "[Opus] Native templates, the part that needs no kinds: a two-way switch as compare and branch, reuse tokens trusted, refilled fields not erased first (SW-7477's trial: 4.0% of instructions on average, rbmap 11.5%)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",
