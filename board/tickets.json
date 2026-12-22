@@ -68418,8 +68418,8 @@
     {
       "id": 7425,
       "title": "[Opus] Measure first: a Pap is still two allocations (args in a separate Box<[Value]>); a one-argument pap fits beside its head in Fun's spare room, as SW-7420 did for closures",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Opus",
       "where": "",
       "labels": [
         "kind:perf"
@@ -68427,7 +68427,7 @@
       "epic": "performance",
       "body": "",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
