@@ -1,5 +1,5 @@
 {
-  "next": 7457,
+  "next": 7460,
   "tickets": [
     {
       "id": 47,
@@ -68920,17 +68920,22 @@
     {
       "id": 7455,
       "title": "[Opus] Regression: read-backs that keep calls as written refuse (E-RESOURCE, over 2,000,000 parts) a type holding a call that discards an argument sharing 2^40 parts; it checked before SW-7434..7440. On main: a family case with it in the goal or a hypothesis; on lane/SW-7450 also a plain match's goal. Fall back to the folded/unfolded read-back when the as-written one is too large, at every site those tickets changed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "22 Dec 15:21: lane done (aa481031a3): quote_as_written_or falls back on the size refusal only; also covered plain matches with function-typed or dependent hypotheses. Remaining cost: 30-arm match 2.2 s to 26-51 s on this shape. Fable review started. Model result: Opus, worked, 23 min (est. 30).",
+      "body": "22 Dec 15:21: lane done (aa481031a3): quote_as_written_or falls back on the size refusal only; also covered plain matches with function-typed or dependent hypotheses. Remaining cost: 30-arm match 2.2 s to 26-51 s on this shape. Fable review started. Model result: Opus, worked, 23 min (est. 30).\n\nFable review: sound, merge (docs/reviews/SW-7455-review.md). Verified on main: 264/264 and 39/39, and the six probes check. Orchestrator's call on F1: merged as it is, since the combination hangs exactly as before SW-7434 and the alternative would refuse programs that used to check.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "7791d5ec20",
+        "fc7879f8c7",
+        "aa481031a3",
+        "f5d81b93b5"
+      ]
     },
     {
       "id": 7456,
@@ -68943,6 +68948,45 @@
       ],
       "epic": "performance",
       "body": "Started 22 Dec 15:23, Fable, est. 90 min (stop 135). Matt asked for Fable on this. Covers the timed comparison he was offered as D4143.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7457,
+      "title": "Read-back as written: fall back call by call, so a huge number beside a huge discarded argument neither hangs nor is refused (SW-7455 review F1; design belongs in docs/proposals/kernel-kept-calls.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7458,
+      "title": "Read-back as written: foresee the size refusal (Floor look-ahead, also under binders) or remember 'too large' across a match's arms; a 30-arm match takes 26-51 s against 2.2 s before SW-7434 (SW-7455 review F2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7459,
+      "title": "count k (i => MkBig 0), whose parameter type is a function type holding a hugely shared tree over the matched variable, takes over 100 s to check, also before SW-7434 (SW-7455 review, follow-up 4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
