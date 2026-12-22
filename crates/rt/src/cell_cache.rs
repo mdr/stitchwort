@@ -143,17 +143,21 @@ impl CellCache {
         waiting.give_up(v);
         while let Some((cell, n)) = waiting.pop() {
             let fields = (cell + RC_VALUE_AT as u64) as *mut Value;
+            // For the call counts alone.
+            let mut deep = false;
             for i in 0..n as usize {
                 // SAFETY: one of the `n` live fields of a cell that only
                 // this loop holds. One that owns a reference is moved out,
                 // once; the cell's memory is then never read as a value.
                 unsafe {
                     let field = fields.add(i);
+                    deep |= (*field).is_deep();
                     if (*field).owns() {
                         waiting.give_up(field.read());
                     }
                 }
             }
+            crate::call_counts::hit_free(crate::call_counts::Free::cell(n as usize), deep);
             // SAFETY: the cell came off the list with counts of 1, and its
             // fields are all moved out or own nothing.
             unsafe { self.put(cell, n) };

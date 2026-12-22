@@ -470,7 +470,7 @@ impl Value {
 
     /// Whether it may own other values that dropping it could free.
     #[inline]
-    fn is_deep(&self) -> bool {
+    pub(crate) fn is_deep(&self) -> bool {
         matches!(
             self,
             Value::Data(..) | Value::Fun(_) | Value::Delay(_) | Value::Array(_)

@@ -3595,6 +3595,10 @@ impl Gen<'_, '_> {
     /// going to the run's cell cache. Not under the trace, whose code
     /// doesn't use the cache ([`Gen::caches_cells`]).
     fn release_last(&mut self, v: Val) {
+        if !cell_cache::ENABLED {
+            self.call_helper(self.helpers.drop_words, &v.0);
+            return;
+        }
         let [w0, w1, w2] = v.0;
         self.call_helper(self.helpers.release_words, &[w0, w1, w2, self.ctx]);
     }
@@ -5562,14 +5566,17 @@ impl Gen<'_, '_> {
 
         // Unique: the fields are moved out.
         self.b.switch_to_block(mine);
-        let taken = pairs.iter().map(|p| p.0).collect::<BTreeSet<u32>>().len();
-        // A cell that's freed without a walk over its fields needn't have
-        // the fields it gave up erased; they're erased below only if it's
-        // walked (each field taken once, so no field is read twice).
-        let later = token == NO_REG && taken == pairs.len();
+        // Every field is named, once (`Instr::Unpack`), so each is read once
+        // and the cell is then empty: freed, it needs no walk over its
+        // fields, nor the ones it gave up erased.
+        assert!(
+            pairs.iter().map(|p| p.0).collect::<BTreeSet<u32>>()
+                == (0..pairs.len() as u32).collect(),
+            "internal error: an unpack that doesn't name every field once: {pairs:?}"
+        );
         for &(i, d) in &pairs {
             let f = self.load(Loc::Mem(cell, field_at(i)));
-            if !later {
+            if token != NO_REG {
                 self.erase(Loc::Mem(cell, field_at(i)));
             }
             if d == NO_REG {
@@ -5580,30 +5587,7 @@ impl Gen<'_, '_> {
             }
         }
         if token == NO_REG {
-            // The emptied cell (and whatever fields the arm doesn't use)
-            // freed; with every field taken, there's nothing in it to walk.
-            let n = v.0[2];
-            let all = self.b.ins().icmp_imm_u(IntCC::Equal, n, taken as i64);
-            let emptied = self.b.create_block();
-            let partial = self.b.create_block();
-            let freed = self.b.create_block();
-            self.b.ins().brif(all, emptied, &[], partial, &[]);
-            self.b.switch_to_block(emptied);
-            self.free_emptied(cell, taken as u64);
-            self.b.ins().jump(freed, &[]);
-            self.b.switch_to_block(partial);
-            if later {
-                for &(i, _) in &pairs {
-                    self.erase(Loc::Mem(cell, field_at(i)));
-                }
-            }
-            if self.options.trace_refcounts {
-                self.call_helper(self.helpers.drop_words, &v.0);
-            } else {
-                self.release_last(v);
-            }
-            self.b.ins().jump(freed, &[]);
-            self.b.switch_to_block(freed);
+            self.free_emptied(cell, pairs.len() as u64);
         } else {
             let n = v.0[2];
             let partial = self
