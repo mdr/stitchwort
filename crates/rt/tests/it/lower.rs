@@ -1343,7 +1343,13 @@ import Std (List, Nat)
 
 def step (n: Nat): Nat := n + 1
 
-def main(): {IO} () := IO.print (Nat.toText (List.sum (List.map [1, 2, 3] step)))
+-- The list depends on the input, so the constant fold can't fold the map
+-- away and main still calls it.
+def main(): {IO} () :=
+  let n := match IO.readLine() with
+    | Some line => line.length
+    | None => 0
+  IO.print (Nat.toText (List.sum (List.map (List.range 0 n) step)))
 "#);
     assert!(!ir.contains("Empty"), "a row in the IR:\n{ir}");
     assert!(
