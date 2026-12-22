@@ -68655,14 +68655,14 @@
     {
       "id": 7439,
       "title": "[Opus] Check time: comparing a case arm against its goal forces a glued call that steps at once (compare::propagation_plan → written_result_with → messages::quote_folded), the main remaining cost on SW-7437's Vec probe with goal Big ((tower 6 5) % 7) (10.7 s CPU); read back as written where only the shape is needed (SW-7437 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "SW-7439",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "\n\n\n22 Dec 12:31: lane (Opus) done, commit 13524c414e. Cause on the V-case probe (opaque base, goal Big ((tower 6 5) % 7)): families::enter read the goal back unfolded (check::reread) before the index unifier, so each arm's goal was the computed number; the arm's check then forced the written type's call again in unify forced_rules (twice), and checking::head_unknowns forced the type's argument for the unknown-type note. The brief's propagation_plan → written_result_with path didn't show on any probe tried. Fix: goal reread as written (reread_in, identity env; the unifier only substitutes into it); head_unknowns uses force_solved for arguments. Probe 91.6 s → 37.6 s wall, elab 32.9 s → 0.15 s; the rest is the kernel (check_case/conv/declare_def of equations and opaque unfold). Test dead_branch_big_number::a_huge_number_in_a_family_case_goal_is_not_computed_entering_an_arm: >45 s on main (killed), 1.3 s here; needs both changes. 15 std hashes moved (re-recorded prelude). Findings: kernel forces (F1), meta solutions writing calls that step at once unfolded (solve::rename_in), context reread (SW-7440), goal \"computes to\" display forces.\n\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
