@@ -8945,7 +8945,7 @@ fn check_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
                 names,
                 ctor,
                 params: &split.params,
-                goal_term: &split.goal_term,
+                split_goal: &split.goal,
                 split_start: &split.split_start,
             },
         )?;
@@ -8978,7 +8978,7 @@ struct CaseSplit {
     /// The type split, which a tuple pattern may have switched.
     d: DataId,
     params: stitchwort_core::value::DataArgs,
-    goal_term: Term,
+    goal: Value,
     split_start: (Option<Rc<arm_display::Split>>, Rc<arm_display::Root>),
 }
 
@@ -9068,12 +9068,12 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
                 let term = families::check_case(cx, *x, *d, &params, branches, goal, *span)?;
                 return Ok(CaseStart::Done(Term::Loc(*span, Rc::new(term))));
             }
-            let goal_term = branch_goal_term(cx, goal)?;
+            let split_goal = branch_goal(cx, goal)?;
             let split_start = arm_display::root_of(cx, goal);
             Ok(CaseStart::Split(Box::new(CaseSplit {
                 d: *d,
                 params,
-                goal_term,
+                goal: split_goal,
                 split_start,
             })))
         }
@@ -9081,17 +9081,17 @@ fn case_tree_start(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<CaseStart>
     }
 }
 
-/// A split's goal as a term, which each branch evaluates again with the
-/// matched variable substituted. Every call stays as written, as it is in
-/// the goal outside the split: reading a call that steps at once back
-/// forced would compute `tower 5 5 % 7` here, and nothing needs it
-/// computed, since what inspects a branch's goal forces it first.
-fn branch_goal_term(cx: &Ctx, goal: &Value) -> Result<Term> {
-    Ok(stitchwort_core::value::quote_as_written(
-        &cx.g(),
-        cx.level(),
-        goal,
-    )?)
+/// A split's goal, made once for all its branches, each of which substitutes
+/// the matched variable in it. A call stays as written, as it is in the goal
+/// outside the split, so that `tower 5 5 % 7` isn't computed here; where
+/// writing a call out costs more than computing it (it drops an argument too
+/// large as a term), it is computed (`quote_as_written_or`). The branches
+/// share the value, so a call one of them has to compute is computed once,
+/// not once a branch against the declaration's step limit.
+fn branch_goal(cx: &Ctx, goal: &Value) -> Result<Value> {
+    let g = cx.g();
+    let term = crate::check::quote_written_or_folded(&g, cx.level(), goal)?;
+    Ok(eval(&g, &cx.env, &term)?)
 }
 
 /// What [`enter_branch`] needs to open one constructor's branch of a
@@ -9103,7 +9103,7 @@ struct BranchStart<'a, 'b> {
     names: &'a [Option<Name>],
     ctor: &'b stitchwort_core::globals::Ctor,
     params: &'a [Value],
-    goal_term: &'a Term,
+    split_goal: &'a Value,
     split_start: &'a (Option<Rc<arm_display::Split>>, Rc<arm_display::Root>),
 }
 
@@ -9133,7 +9133,7 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
         names,
         ctor,
         params,
-        goal_term,
+        split_goal,
         split_start,
     } = start;
     let g = cx.g();
@@ -9151,8 +9151,7 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
         .map(|i| Value::var(base + i))
         .collect();
     let value = Value::Ctor(d, c, fields.clone().into());
-    let goal = eval(&g, &cx.env, goal_term)?;
-    let refined = cx.refined(x, &value, &goal)?;
+    let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();
     let saved_values = cx.narrow_refined(refined);
     let mut field_env = params.to_vec();
@@ -9279,7 +9278,7 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
             }
             effects::unpin_goal(cx, goal, *x)?;
             check::unpin_parameter_types(cx, *x)?;
-            let goal_term = branch_goal_term(cx, goal)?;
+            let split_goal = branch_goal(cx, goal)?;
             let split_start = arm_display::root_of(cx, goal);
             let mut out = Vec::new();
             let mut failed = Vec::new();
@@ -9288,8 +9287,7 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
                 // substituted into the goal and the whole context (as the
                 // kernel does).
                 let value = Value::Nat(Rc::new(key.clone()));
-                let goal = eval(&g, &cx.env, &goal_term)?;
-                let refined = cx.refined(*x, &value, &goal)?;
+                let refined = cx.refined(*x, &value, &split_goal)?;
                 let arm_goal = refined.goal.clone();
                 let saved_values = cx.narrow_refined(refined);
                 cx.e.decl.leaf_log.borrow_mut().path.push(arm_index as u32);
@@ -9334,8 +9332,7 @@ fn check_num_case_tree(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> 
                         Head::Var(*x, Apart::new(&g, numbers.into()), ProofMark::Unknown),
                         Spine::new(),
                     );
-                    let goal = eval(&g, &cx.env, &goal_term)?;
-                    let refined = cx.refined(*x, &value, &goal)?;
+                    let refined = cx.refined(*x, &value, &split_goal)?;
                     let default_goal = refined.goal.clone();
                     let saved_values = cx.narrow_refined(refined);
                     let saved_split =

@@ -104,6 +104,21 @@ and profile it alone with `stitchwort run --profile Aoc.Year2020.Day01.runPart1 
 
 `stitchwort build FILE` (or a project folder, or a function's full name) writes an executable that runs `main` and needs neither `stitchwort` nor the source. It links with the system's C compiler (`$CC`, or `cc`). `-o` names the executable. Like `run`, it compiles `main` and everything it reaches to native code, so the executable carries no machine; if some of it can't be compiled, `build` writes the machine's executable instead and says so once on standard error. `--native` fails in that case instead (it never falls back to anything else), and `--machine` asks for the machine's executable.
 
+### Making it faster with clang
+
+`stitchwort build --optimize FILE` makes the executable's machine code with [clang](https://clang.llvm.org) instead of Cranelift. The program runs faster and the build takes longer, so it is for an executable you will run a lot:
+
+```
+$ stitchwort build --optimize primes.sw
+```
+
+It does the same as an ordinary build's: the same output, errors, exit codes and step limit. One thing can differ. clang's functions use less stack, so a program whose frames are too wide for 16 million pending calls (see [Ways to run](#ways-to-run)) may recurse deeper before it stops.
+
+- **You need clang**, a recent one; `gcc` won't do. On a Mac, Xcode's command line tools have it (`xcode-select --install`). `build` uses the `clang` on the `PATH`, or the one the environment variable `STITCHWORT_CLANG` names; linking is still `$CC`'s work. Without a clang that will do, the build stops with an error that says what is missing. It never makes the ordinary executable instead.
+- **Build time.** The code is compiled in parts, several at once (`STITCHWORT_JOBS` says how many, by default up to 8), and the parts are kept in the project's cache, so building an unchanged program again is quick. `--verbose` says which clang it used, with what options, and how many parts it compiled.
+- It goes with `--native`, which it implies: a program that can't be native code is an error. It doesn't go with `--machine`, `--js` or `--pc-map`. `run` doesn't have it.
+- It has been tested on Macs with Apple silicon. Elsewhere it prints a warning that it hasn't been.
+
 ## An exit status
 
 `main` may return an `ExitStatus` instead of `()`, and the program then ends with that number: `stitchwort run` on any runner, built executables and the playground (which shows `exit status 3` below the output when it isn't 0) all do. It is the way for a tool to say more than "worked" and "failed": `stitchwort fmt --check` exits 1 when a file would change and 2 when it can't read one.

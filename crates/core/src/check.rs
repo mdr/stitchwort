@@ -22,8 +22,8 @@ use crate::termination;
 use crate::unify_index::{Constraint, Outcome, Reason, Scope, unify};
 use crate::value::{
     Apart, Closure, DataArgs, Elim, Env, Head, Shared, Spine, Value, Values, apply, conv, eval,
-    eval_shared, force, force_ref, quot_value, quote, quote_as_written, quote_folded, unused,
-    uses_parameter,
+    eval_shared, force, force_ref, quot_value, quote, quote_as_written, quote_as_written_or,
+    quote_folded, unused, uses_parameter,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -269,11 +269,17 @@ impl<'g> Ctx<'g> {
         Ok(quote(&self.g, self.level(), value)?)
     }
 
-    /// [`quote_folded`]: glued calls kept as calls. Only for a term the
-    /// kernel evaluates again or checks, never one put in a checked term
-    /// (see "Read-backs that keep calls", by [`substitute`]).
+    /// Every glued call kept as the call, also one that steps at once, or
+    /// [`quote_folded`] where that is too large to write out or the
+    /// costlier ([`quote_as_written_or`]). Only for a term the kernel
+    /// evaluates again
+    /// or checks, never one put in a checked term (see "Read-backs that keep
+    /// calls", by [`substitute`]).
     fn quote_kept(&self, value: &Value) -> Result<Term> {
-        Ok(quote_folded(&self.g, self.level(), value)?)
+        let (g, level) = (&self.g, self.level());
+        Ok(quote_as_written_or(g, level, value, || {
+            quote_folded(g, level, value).map(Some)
+        })?)
     }
 
     #[inline(never)]
@@ -2303,7 +2309,7 @@ pub fn substitute_in(
 ) -> budget::Result<Vec<Value>> {
     let identity = identity_in(env, x, value);
     let unchanged = Unchanged::new(g, x, known_in(env));
-    let mut rebuild = Rebuild::new(g, &identity, Readback::AsWritten, Some(unchanged));
+    let mut rebuild = Rebuild::new(g, &identity, Readback::AsWrittenOrFolded, Some(unchanged));
     values.iter().map(|v| rebuild.substitute(v)).collect()
 }
 
@@ -2368,7 +2374,7 @@ pub fn refine_in(
 ) -> budget::Result<Refined> {
     let identity = identity_in(env, x, value);
     let unchanged = Unchanged::new(g, x, known_in(env));
-    let mut rebuild = Rebuild::new(g, &identity, Readback::AsWritten, Some(unchanged));
+    let mut rebuild = Rebuild::new(g, &identity, Readback::AsWrittenOrFolded, Some(unchanged));
     // With erasure active, evaluation drops erased fields, so nothing
     // comes back as it was.
     let keeping = !g.machine.erasure.active();
@@ -2516,7 +2522,7 @@ pub fn substitute(
     let mut env: Vec<Value> = (0..level).map(Value::var).collect();
     env[x] = value.clone();
     let unchanged = Unchanged::new(g, x, |l| (l < level).then_some(Apart::NONE));
-    let mut rebuild = Rebuild::new(g, &env, Readback::AsWritten, Some(unchanged));
+    let mut rebuild = Rebuild::new(g, &env, Readback::AsWrittenOrFolded, Some(unchanged));
     values.iter().map(|v| rebuild.substitute(v)).collect()
 }
 
@@ -2535,9 +2541,21 @@ pub fn reread(g: &Ev, level: usize, values: &[Value]) -> budget::Result<Vec<Valu
 /// evaluated again in `env`, computed as [`Rebuild`] does: a case's goal,
 /// made again for each branch. As substitution does, it keeps every glued
 /// call as the call, so a call that steps at once in the goal is not
-/// computed here (SW-7437).
+/// computed here (SW-7437), unless it is too large or too costly to write
+/// out: then it is read back folded.
 pub fn reread_in(g: &Ev, env: &[Value], values: &[Value]) -> budget::Result<Vec<Value>> {
-    let mut rebuild = Rebuild::new(g, env, Readback::AsWritten, None::<Unchanged<NoKnown>>);
+    let readback = Readback::AsWrittenOrFolded;
+    let mut rebuild = Rebuild::new(g, env, readback, None::<Unchanged<NoKnown>>);
+    values.iter().map(|v| rebuild.value(v)).collect()
+}
+
+/// [`reread`], but with every glued call kept as the call where that isn't
+/// too large or too costly to write out: for values the index unifier only substitutes
+/// into, so that a call in them isn't computed (SW-7440).
+pub fn reread_kept(g: &Ev, level: usize, values: &[Value]) -> budget::Result<Vec<Value>> {
+    let identity: Vec<Value> = (0..level).map(Value::var).collect();
+    let readback = Readback::AsWrittenOrUnfolded;
+    let mut rebuild = Rebuild::new(g, &identity, readback, None::<Unchanged<NoKnown>>);
     values.iter().map(|v| rebuild.value(v)).collect()
 }
 
@@ -2548,8 +2566,13 @@ type NoKnown = fn(usize) -> Option<Apart>;
 #[derive(Clone, Copy)]
 pub(crate) enum Readback {
     /// [`quote_as_written`], as substitution reads back: every glued call
-    /// as the call, so nothing is computed (SW-7434).
-    AsWritten,
+    /// as the call, so nothing is computed (SW-7434). A part too large or
+    /// too costly to write out that way is read back by [`quote_folded`], which drops what
+    /// a call that steps at once discards
+    /// ([`quote_as_written_or`], SW-7455).
+    AsWrittenOrFolded,
+    /// The same, with [`quote`] for a part too large or too costly.
+    AsWrittenOrUnfolded,
     /// [`quote`].
     Unfolded,
 }
@@ -2613,6 +2636,10 @@ struct Rebuilt<T> {
 /// a part on its own; for substitution, only if [`Unchanged::check`] turns
 /// it down, else it's kept as it is: what reading it back as written and
 /// evaluating that would make again, the call with its arguments.
+///
+/// "Read back as written" is throughout "unless that is too large or too
+/// costly to write out": such a part is read back computing its calls instead
+/// ([`quote_as_written_or`]), and is a convertible value.
 ///
 /// Substitution reads back as written ([`quote_as_written`]): every glued
 /// call stays the call, so nothing is computed that the context didn't
@@ -2997,7 +3024,12 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
         }
         let level = self.rho.len();
         let term = match self.readback {
-            Readback::AsWritten => quote_as_written(self.g, level, v)?,
+            Readback::AsWrittenOrFolded => quote_as_written_or(self.g, level, v, || {
+                quote_folded(self.g, level, v).map(Some)
+            })?,
+            Readback::AsWrittenOrUnfolded => {
+                quote_as_written_or(self.g, level, v, || quote(self.g, level, v).map(Some))?
+            }
             Readback::Unfolded => quote(self.g, level, v)?,
         };
         let env = self
@@ -3234,10 +3266,10 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // Read-backs that keep calls (D1293, extending D483's arguments-first
 // comparison; docs/proposals/goal-readback.md §6).
 //
-// Four read-backs keep glued calls as calls: a case's goal (`check_case`,
-// `check_num_case`) and a type whose universe is wanted (`sort_of`), with
-// `quote_folded`, and every value refined on entering a branch
-// (`substitute`), with `quote_as_written`.
+// Four read-backs keep glued calls as calls, with `quote_as_written`: a
+// case's goal (`check_case`, `check_num_case`), a type whose universe is
+// wanted (`sort_of`), and every value refined on entering a branch
+// (`substitute`).
 //
 // While a definition's body is checked the kernel evaluates with gluing on
 // (`admit_group`), so `f a` is a `Value::Call` until something looks
@@ -3248,10 +3280,26 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // definition applied to the same arguments, so it unfolds to the same value
 // whenever something looks inside, and `conv` compares it by its unfolding
 // whenever comparing the arguments doesn't already find two calls equal.
-// So no verdict changes, only how much is written out. `quote_folded` still
-// reads back a call that steps at once as its unfolding; substitution keeps
-// even that one, since forcing it can cost without bound while nothing may
-// look at it (a closure's body is read back at every branch: SW-7434).
+// So which of these terms is used changes no verdict but running out of
+// resources. Each keeps even a call that steps at once, since forcing it can
+// cost without bound while nothing may look at it: a closure's body is read
+// back at every branch (SW-7434), and a goal `Big (tower 6 3 % 7)` multiplied
+// out 3^(16^6) once on reading back and once more for each arm it was
+// compared with (SW-7450). The price is that a call kept through nested cases
+// is unfolded afresh, from the top, wherever a leaf looks at it.
+//
+// Neither is always the smaller. The unfolding can be huge (`grow 40 Leaf`),
+// and so can the call: `ignore True t` with `t` a tree of 2^40 nodes sharing
+// its parts is written with `t`, which its unfolding drops. Nor is either
+// always the cheaper: writing a lambda out evaluates its body, so `ignore
+// True (u => f30 Leaf)` can take 2^30 steps to write as a small term. So all
+// four read back as written, and folded (`quote_folded`, which computes a
+// call that steps at once) only where that passes the limit on a term's size
+// or costs less: the two take turns with growing allowances of steps and
+// big-number work (`quote_as_written_or`, SW-7455, SW-7450). Choosing by
+// size and cost is sound for the reason above:
+// both terms evaluate to values convertible with the one read back, so the
+// goal, the type or the refined context means the same either way.
 //
 // Only read-backs whose term is used up here: never one put in a checked
 // term (`Term::Eq`'s type, in `infer`), so checked terms and their hashes

@@ -181,6 +181,93 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7469: `build --optimize`, native code through clang; core ten 1.23 times faster, all 18 programs 1.23, builds of 0.3 to 4 s (22 Dec 2026)
+
+- **What.** `stitchwort build --optimize` writes each function's Cranelift IR
+  as C and lets clang compile it (D4145, D4147; the spike is
+  [SW-7460](../reviews/SW-7460-clang-spike.md)). The ordinary build and `run`
+  are unchanged.
+- **Speed, measured** (Speedwell, load 1.5 to 3.5, least cycles of 5,
+  alternating, against the ordinary build with SW-7466's fix;
+  [probes](../reviews/SW-7469-probes/)):
+
+  | Times faster | cycles | instructions |
+  |---|---:|---:|
+  | core ten | 1.23 | 1.27 |
+  | wide five | 1.23 | 1.32 |
+  | plain six | 1.30 | 1.34 |
+  | all 18 | 1.23 | 1.28 |
+
+  From 1.00 (pidigits, all big-number work) to 1.46 (matcher). Predicted: 1.2
+  on the core ten and 1.3 on the plain six.
+- **Build time, measured, 8 at once.** Making the code of `expressions` takes
+  2.1 s (0.6 by Cranelift), of `matcher`, the largest, 4.1 s (1.2), of small
+  programs about 0.3 s. With every part kept from before, 0.01 to 0.4 s.
+- **The C is split by function** into files of about 10,000 lines. One file
+  takes 11.0 s for `expressions`. With 80,000, 20,000, 10,000 and 5,000 lines
+  clang took 1.7, 1.8, 1.9 and 2.3 s. The program is as fast: within 1% in
+  cycles and instructions on binary-trees, rbmap, dijkstra, matcher and
+  expressions.
+- **Tried and dropped: marking every stack slot as written.** Reading a slot
+  nothing wrote is undefined in C, and an empty `asm` that claims to write it
+  costs no instruction itself, but it kept clang from holding slots in
+  registers: 0.5 to 6% more instructions on eight programs, and about a
+  tenth more cycles on matcher (measured at a load of 8 to 17, so rough). Now
+  an analysis (`crates/native/src/slots.rs`) finds the slots that might be
+  read first, 127 of matcher's 1,416, and only those are marked: within 1%
+  of marking none, in instructions.
+- **A read of the step counter is kept from moving** past a call by an empty
+  `asm` after it: clang takes a call to preserve the counter's register, and
+  could give the count from after it (99 for 100 in the
+  [review](../reviews/SW-7469-review.md)'s example). Measured in instructions
+  against the same tree without it: binary-trees 14.17 to 14.44 G (+1.9%),
+  matcher 14.75 G either way. The table above is from before this.
+
+### SW-7466: the stack pointer moves once in each arm64 entry and exit (22 Dec 2026)
+
+- **Why.** Cranelift 0.136.2 saves registers on arm64 with a chain of
+  pushes, each needing the stack pointer the one before made. SW-7460
+  rewrote them in the object file by a script and took binary-trees from
+  5.30 to 2.88 G cycles
+  ([section 5](../reviews/SW-7460-clang-spike.md)).
+- **What.** `crates/native/src/prologue.rs` makes that rewrite on the
+  finished machine code, before `code_cache::define` defines the function,
+  so `build --native`, `run --native` and `test --native` all have it: one
+  `sub sp`, then stores at offsets, and the same the other way round in the
+  exits. Same registers at the same addresses, same frame, as many
+  instructions. arm64 only. `STITCHWORT_NATIVE_PUSHES=1` turns it off.
+- **Cycles** (**measured**, Speedwell, `/usr/bin/time -l`, least of 5, base
+  and lane alternated, 1-minute load 5.8 to 6.5 as each program started).
+  Base: `task build:base` at c5d8bec816; lane: the same build, no kache, no
+  dev features.
+
+  | | base | lane | faster | instructions, base / lane |
+  |---|---:|---:|---:|---:|
+  | binary-trees | 5.291 G | 2.882 G | **1.84×** | 20.83 / 20.83 G |
+  | const-fold | 3.681 G | 3.475 G | 1.06× | 18.05 / 17.93 G |
+  | matcher | 3.899 G | 3.698 G | 1.05× | 20.86 / 20.77 G |
+  | dijkstra | 2.139 G | 2.042 G | 1.05× | 10.27 / 10.30 G |
+  | spectral-norm | 6.595 G | 6.475 G | 1.02× | 44.34 / 44.34 G |
+
+  Predicted: binary-trees at least 1.7×, none of the others over 1% slower.
+  The rewrite changes no instruction count, so the differences of up to
+  0.7% in the last column aren't from it; what they are from wasn't looked
+  into.
+- **Compile time** (**measured**, the time `build --verbose` gives, least of
+  9, alternated, load 3 to 8): matcher −0.7%, dijkstra +0.1%, binary-trees
+  +0.3%, spectral-norm +1.0%, const-fold +1.5% (under 1 ms on the last
+  three).
+- **Left alone.** In these five programs 77 of 1,002 functions: 57 save only
+  x29 and x30, and 20 are trampolines from the runtime. Also any frame of a
+  page or more, whose stack is probed (none here).
+- **Tests.** `prologue::` in stitchwort-native: a symbolic machine runs every
+  rewritten stretch before and after; entries and exits of 396 shapes
+  compiled by Cranelift must be the known pattern, so an upgrade that
+  changes it fails. SW-7460's `check_sp.py`, which reads a disassembly
+  instead, agrees on all 7,943 stretches of the five programs.
+- **Not tried.** x86-64, where Cranelift already moves the stack pointer
+  once.
+
 ### SW-7442: a constant of closed data takes no step or frame on its first use
 
 - **The problem.** SW-7399, SW-7421 and SW-7433 lift closed values to
@@ -9151,3 +9238,26 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   named after a copy (`Main.go[2].%40`) from a use of the copy; and
   `nat_shaped_types_agree_on_every_runner`'s least step limit went from
   252 to 254 (a constant's first use computes it in a frame of its own).
+
+### 22 Dec 2026: the gap to Lean split by cause (SW-7456)
+
+A measurement, no change to the compiler. Speedwell, the build users get of
+`main` at `aa6e7e59d2`; cycles and instructions from `/usr/bin/time -l`.
+The full account is [docs/proposals/native-gap.md](../proposals/native-gap.md).
+
+- **Where we are.** Core ten 3.15 times Lean by time (3.31 by
+  instructions), wide five 2.21 (2.66); the 18 December figure was 6.06 on
+  Overmind, before effect handlers were compiled away.
+- **The same Cranelift IR, compiled by clang `-O1` instead of Cranelift**
+  (`docs/reviews/SW-7456-probes/clif2c.py`): binary-trees 5.34 G cycles to
+  2.53 G (2.11 times), rbmap 4.39 G to 3.07 G (1.43 times, part of it a
+  lighter helper), const-fold 3.65 G to 2.94 G (1.24 times, with another
+  allocator).
+- **Our design written by hand in C** (three-word values, our cell sizes,
+  limit checks): binary-trees 1.77 G against Lean's 1.78 G; rbmap 1.53 G
+  against Lean's 2.00 G.
+- **Not the cause today:** limit checks off, 0 to 4% on five programs;
+  Lean rebuilt with our cell sizes, +6% and +19%; return-address signing
+  off, nothing.
+- **Twins:** dijkstra written as the Lean port is, 2.19 G to 0.84 G
+  (Lean 0.34 G).

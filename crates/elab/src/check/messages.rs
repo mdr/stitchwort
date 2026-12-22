@@ -1,5 +1,6 @@
 use super::*;
 use stitchwort_core::budget::read_words;
+use stitchwort_core::value::{quote_as_written, quote_as_written_or};
 
 impl<'e> Ctx<'e> {
     pub fn error(
@@ -1317,7 +1318,10 @@ pub(crate) fn within_read_work<T, E>(
 /// convertible term, since a call as written computes to the same value.
 /// Anything else that fails, running out of the operation's own work
 /// included, is passed on, and a value too large to write either way keeps
-/// the first error and its note of what was too large.
+/// the first error and its note of what was too large. Where the unfolded
+/// read was cut short, as written may be too large or the costlier by far, a
+/// call discarding what makes it so: whichever costs less is used
+/// (`quote_as_written_or`, SW-7455, SW-7450).
 pub(crate) fn quote_or_written(
     g: &Ev,
     level: usize,
@@ -1325,10 +1329,15 @@ pub(crate) fn quote_or_written(
 ) -> std::result::Result<(Term, bool), ResourceError> {
     match within_read_work(g, || quote_or_written_by_size(g, level, value))? {
         Some(read) => Ok(read),
-        None => Ok((
-            stitchwort_core::value::quote_as_written(g, level, value)?,
-            true,
-        )),
+        None => {
+            let mut written = true;
+            let term = quote_as_written_or(g, level, value, || {
+                let read = quote_unfolded(g, level, value)?;
+                written = false;
+                Ok(Some(read))
+            })?;
+            Ok((term, written))
+        }
     }
 }
 
@@ -1365,6 +1374,20 @@ pub(super) fn quote_or_written_by_size(
     }
 }
 
+/// `value` as written, or folded as [`quote_folded`] writes it where that
+/// costs less (`quote_as_written_or`): for a term that is only evaluated
+/// again, which needs no call computed.
+pub(crate) fn quote_written_or_folded(
+    g: &Ev,
+    level: usize,
+    value: &Value,
+) -> std::result::Result<Term, ResourceError> {
+    use stitchwort_core::value::quote_folded_at_most;
+    quote_as_written_or(g, level, value, || {
+        quote_folded_at_most(g, level, value, FOLDED_NODES)
+    })
+}
+
 /// The most nodes [`quote_folded`] writes out before writing calls as
 /// written instead: the read-back size limit's default, which also bounds a
 /// read-back outside any operation (printing an open goal), where no limit
@@ -1380,14 +1403,15 @@ pub(super) const FOLDED_NODES: u64 = 2_000_000;
 /// The node cap alone doesn't bound the memory: what the read forces stays
 /// kept in the value's calls, about 1 KB per node of `(count 2^128).length`
 /// unfolded `Succ` by `Succ` (2.3 GB for one `rewrite`, SW-7013). Only a
-/// value too large that way too is an error, the first one. The
-/// elaborator's only: the kernel reads back as it always has.
+/// value too large that way too is an error, the first one. Where the first
+/// read was cut short, whichever way costs less is used, as in
+/// [`quote_or_written`]. The elaborator's only.
 pub(crate) fn quote_folded(
     g: &Ev,
     level: usize,
     value: &Value,
 ) -> std::result::Result<Term, ResourceError> {
-    use stitchwort_core::value::{quote_as_written, quote_folded_at_most};
+    use stitchwort_core::value::quote_folded_at_most;
     let budget = &g.machine.budget;
     // What a later report names as being unfolded, kept as it was if the
     // fallback succeeds.
@@ -1396,8 +1420,13 @@ pub(crate) fn quote_folded(
     let read = within_read_work(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
     let error = match read.map(Option::flatten) {
         Ok(Some(term)) => return Ok(term),
-        Ok(None) => None,
-        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => Some(e),
+        // Cut short, or too large: whichever of the two ways costs less.
+        Ok(None) => {
+            return quote_as_written_or(g, level, value, || {
+                quote_folded_at_most(g, level, value, FOLDED_NODES)
+            });
+        }
+        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => e,
         Err(e) => return Err(e),
     };
     let noted = budget.take_too_large();
@@ -1407,10 +1436,10 @@ pub(crate) fn quote_folded(
             budget.set_ran_out_in(ran_out_in);
             Ok(term)
         }
-        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => {
+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
             budget.set_too_large(noted);
             budget.set_ran_out_in(noted_in);
-            Err(error.unwrap_or(e))
+            Err(error)
         }
         Err(e) => Err(e),
     }

@@ -171,7 +171,7 @@ use stitchwort_rt::natives::{ArrayNative, IntNative, TextNative};
 use stitchwort_rt::shared::Ticks;
 use stitchwort_rt::value::Value;
 
-use crate::code_cache::{self, CodeCache};
+use crate::code_cache::{self, CodeCache, Route};
 
 mod runtime;
 
@@ -819,6 +819,11 @@ pub(crate) fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetI
     set(&mut flags, "enable_probestack", "true")?;
     set(&mut flags, "probestack_strategy", "inline")?;
     set(&mut flags, "probestack_size_log2", "12")?;
+    // Where the blocks start, which the rewrite of entries and exits reads
+    // (`prologue`); the code is the same.
+    if cfg!(target_arch = "aarch64") {
+        set(&mut flags, "machine_code_cfg_info", "true")?;
+    }
     cranelift_native::builder()
         .map_err(|e| format!("this machine isn't supported: {e}"))?
         .finish(settings::Flags::new(flags))
@@ -873,7 +878,7 @@ fn compile_audited(
         dump,
         audit,
         false,
-        cache.as_deref_mut(),
+        Route::Compile(cache.as_deref_mut()),
     )?;
     let counts = match &cache {
         Some(cache) => Functions {
@@ -1147,11 +1152,14 @@ pub(crate) fn emit(
     dump: bool,
     audit: &mut Audit,
     export_trampolines: bool,
-    cache: Option<&mut CodeCache>,
+    route: Route<'_>,
 ) -> Result<Emitted, Vec<String>> {
     let fail = |e: String| vec![format!("native: compiling failed: {e}")];
     // A dump and a pc map read each function's freshly compiled code.
-    let mut cache = if dump || options.pc_map { None } else { cache };
+    let mut route = match route {
+        Route::Compile(_) if dump || options.pc_map => Route::Compile(None),
+        route => route,
+    };
     let frontend_config = module.target_config();
     let pointer = frontend_config.pointer_type();
     let call_conv = module.isa().default_call_conv();
@@ -1455,7 +1463,7 @@ pub(crate) fn emit(
             audit
                 .function(&context.func)
                 .map_err(|e| fail(format!("{name} ({e})")))?;
-            let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
+            let bound = code_cache::define(&mut *module, id, &mut context, route.again())
                 .map_err(|e| fail(format!("{name} ({e:?})")))?;
             if bound > max_frame {
                 (max_frame, widest) = (bound, code);
@@ -1472,14 +1480,17 @@ pub(crate) fn emit(
                 });
             }
             if dump && let Some(c) = context.compiled_code() {
+                // Before `prologue` rewrites the entry and the exits; the
+                // bytes below are after.
                 eprintln!("---- vcode\n{}", c.vcode.as_deref().unwrap_or("?"));
                 // As an assembler's `.byte` line, so that a disassembler can
                 // read the machine code (assemble it, then disassemble that).
-                let bytes: Vec<String> = c
-                    .code_buffer()
-                    .iter()
-                    .map(|b| format!("0x{b:02x}"))
-                    .collect();
+                let code = if crate::prologue::applies(module.isa()) {
+                    crate::prologue::finished(c).0
+                } else {
+                    c.code_buffer().to_vec()
+                };
+                let bytes: Vec<String> = code.iter().map(|b| format!("0x{b:02x}")).collect();
                 eprintln!("---- bytes\n.byte {}", bytes.join(","));
             }
             module.clear_context(&mut context);
@@ -1505,7 +1516,7 @@ pub(crate) fn emit(
             b.finalize(frontend_config);
         }
         audit.function(&context.func).map_err(fail)?;
-        let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
+        let bound = code_cache::define(&mut *module, id, &mut context, route.again())
             .map_err(|e| fail(format!("adapter: {e:?}")))?;
         adapter_frame = adapter_frame.max(bound);
         module.clear_context(&mut context);
@@ -1537,7 +1548,7 @@ pub(crate) fn emit(
             eprintln!("==== apply{n}\n{}", context.func.display());
         }
         audit.function(&context.func).map_err(fail)?;
-        let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
+        let bound = code_cache::define(&mut *module, id, &mut context, route.again())
             .map_err(|e| fail(format!("apply{n}: {e:?}")))?;
         stub_frame = stub_frame.max(bound);
         module.clear_context(&mut context);
@@ -1563,7 +1574,7 @@ pub(crate) fn emit(
             eprintln!("==== rt_text_fold\n{}", context.func.display());
         }
         audit.function(&context.func).map_err(fail)?;
-        fold_frame = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
+        fold_frame = code_cache::define(&mut *module, id, &mut context, route.again())
             .map_err(|e| fail(format!("rt_text_fold: {e:?}")))?;
         module.clear_context(&mut context);
     }
@@ -1597,7 +1608,7 @@ pub(crate) fn emit(
                 eprintln!("==== {name}\n{}", context.func.display());
             }
             audit.function(&context.func).map_err(fail)?;
-            let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
+            let bound = code_cache::define(&mut *module, id, &mut context, route.again())
                 .map_err(|e| fail(format!("{name}: {e:?}")))?;
             runtime_frame = runtime_frame.max(bound);
             module.clear_context(&mut context);
@@ -1716,7 +1727,7 @@ pub(crate) fn emit(
             b.finalize(module.target_config());
         }
         audit.function(&context.func).map_err(fail)?;
-        code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
+        code_cache::define(&mut *module, id, &mut context, route.again())
             .map_err(|e| fail(format!("trampoline: {e:?}")))?;
         module.clear_context(&mut context);
         trampoline_ids.push((kind, id));
@@ -1760,12 +1771,13 @@ pub(crate) fn emit(
             "frames: bodies {max_frame}, adapters {adapter_frame}, apply stubs {stub_frame}, fold {fold_frame}, runtime {runtime_frame}"
         );
     }
-    let effects_frame = if runtime.is_some() {
-        runtime_frame + stub_frame
-    } else {
-        0
-    };
-    let max_frame = max_frame.max(adapter_frame) + stub_frame + fold_frame.max(effects_frame);
+    let max_frame = level_frame(
+        max_frame,
+        adapter_frame,
+        stub_frame,
+        fold_frame,
+        runtime.is_some().then_some(runtime_frame),
+    );
     Ok(Emitted {
         functions,
         adapters,
@@ -1776,6 +1788,20 @@ pub(crate) fn emit(
         widest,
         pc_map,
     })
+}
+
+/// The bound for one level of recursion ([`emit`], at its end), from the
+/// largest frame of each kind of function (`runtime`: with the effect
+/// runtime's bodies).
+pub(crate) fn level_frame(
+    body: usize,
+    adapter: usize,
+    stub: usize,
+    fold: usize,
+    runtime: Option<usize>,
+) -> usize {
+    let effects = runtime.map_or(0, |runtime| runtime + stub);
+    body.max(adapter) + stub + fold.max(effects)
 }
 
 /// A trampoline from the runtime into the code (stage NO4 of

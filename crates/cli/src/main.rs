@@ -1520,6 +1520,12 @@ enum Command {
         /// Build the machine's executable instead of native code
         #[arg(long, conflicts_with_all = ["js", "native"])]
         machine: bool,
+        /// Make the program faster, for a slower build. Needs clang: the one
+        /// on the PATH, or the one `STITCHWORT_CLANG` names. The program
+        /// does the same as without it. Like --native, it never builds the
+        /// machine's executable instead
+        #[arg(long = build::OPTIMIZE, conflicts_with_all = ["js", "machine", "pc_map"])]
+        optimize: bool,
         /// Say on standard error what was compiled, and why anything wasn't
         #[arg(long, conflicts_with_all = ["js", "machine"])]
         verbose: bool,
@@ -2688,6 +2694,7 @@ fn run(mut cli: Cli) -> ExitCode {
             out,
             native,
             machine,
+            optimize,
             verbose,
             count_bodies,
             pc_map,
@@ -2699,7 +2706,12 @@ fn run(mut cli: Cli) -> ExitCode {
             &target,
             out.as_deref(),
             project.as_deref(),
-            if native {
+            if optimize {
+                build::NativeMode::Optimized {
+                    verbose,
+                    jobs: jobs_asked(None),
+                }
+            } else if native {
                 build::NativeMode::Required { verbose }
             } else if machine {
                 build::NativeMode::No

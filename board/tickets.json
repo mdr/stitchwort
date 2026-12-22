@@ -1,5 +1,5 @@
 {
-  "next": 7455,
+  "next": 7481,
   "tickets": [
     {
       "id": 47,
@@ -68840,17 +68840,28 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).",
+      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:04: resumed (Opus) with SW-7455's fallback, est. 25 min.\n\n22 Dec 16:21: fallback added (083701e6af), all six probes check, pick 12.3 s -> 0. Second Fable review started. Model result: Opus, worked, 17 min for the resumed part (est. 25).\n\n22 Dec 16:30: second Fable review: merge after one fix. The fallback misses a discarded lambda that is costly to evaluate; the hypothesis form is already on main since SW-7434 (4,564 to 167.8 M steps at 22 levels; refused at about 28). Fix (a step allowance for the as-written attempt) covers both, in this lane, est. 25 min.\n\n22 Dec 20:14: the allowance is in (1bd9b0e545): 2 M steps and a big-number limit per as-written attempt, then the older read-back. Costly lambdas check in under 0.2 s where main stops; SW-7458's 30-arm shape 9.3 s to 1.3 s. Third Fable review started. Model result: Opus, worked, about 42 min for this part (est. 25), with two pauses and a restart.\n\n22 Dec 20:23: third Fable review: sound, N1/N2 closed, order and cache can't change a verdict; fix T1 first (a value too costly to write that also holds a huge number hangs where main takes 0.8 s), and T2-T4. Back with the lane, est. 25 min.\n\n22 Dec 21:05: redesigned (32b9ed7771): the two read-backs take turns with allowances growing fourfold, no shared count. 0 of 81,635 reads in three std namespaces left the first turn; steps within 0.06% of main. Known edge: about forty read-backs of over a second both ways in one declaration could reach the step limit. Fourth, short Fable review started. Model result: Opus, worked, 27 min (est. 30).\n\nFourth Fable review: merge. Verified on main 288/288 and 44/44, all 21 hash snapshots unmoved, soundness, goal displays. Follow-up F4 filed.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "5bf34ba878",
+        "be3ae43b7b",
+        "32b9ed7771",
+        "93312a2bc7",
+        "1bd9b0e545",
+        "4af9ca1abc",
+        "083701e6af",
+        "ebc1ca34f8",
+        "b5f1c01fac",
+        "6cd3c0e29f"
+      ]
     },
     {
       "id": 7451,
@@ -68862,7 +68873,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68885,6 +68896,368 @@
     {
       "id": 7453,
       "title": "[Sonnet] Bound the remaining quote_shown callers that decide which hypotheses a goal shows (goals.rs ~1106/1152/1197/1268/1276, numbers.rs, rewrite.rs, calc.rs) with a bounded variant that fails as quote_shown does (not falling back to written calls, which changed large-hypothesis-goal); hole probe 6 s → ~2 s expected. Also: Big (tower 1 5 % 7) shows 'computes to Big (152587890625 % 7)' (the % isn't run). docs/reviews/repros/SW-7446-goal-hole.sw (SW-7446 follow-ups)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Reviewed by the orchestrator (display only). Verified on main 48/48; goal server tests 23/23 after updating three stale expectations (two from SW-7434's display change, one never recorded with SW-7373). % not run: not a bug, Nat.mod is an ordinary definition. Model result: Sonnet, worked, 26 min (est. 25).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "fadc7bdadc",
+        "4e93e705c1",
+        "973287fae7",
+        "485603a1ad"
+      ]
+    },
+    {
+      "id": 7454,
+      "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 16:04: started (Sonnet), est. 15 min.\n\nReviewed by the orchestrator; verified on main 14/14, and the shortcut-off comparison on the new example. Model result: Sonnet, worked, 12 min (est. 15).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "bce3f4223c"
+      ]
+    },
+    {
+      "id": 7455,
+      "title": "[Opus] Regression: read-backs that keep calls as written refuse (E-RESOURCE, over 2,000,000 parts) a type holding a call that discards an argument sharing 2^40 parts; it checked before SW-7434..7440. On main: a family case with it in the goal or a hypothesis; on lane/SW-7450 also a plain match's goal. Fall back to the folded/unfolded read-back when the as-written one is too large, at every site those tickets changed",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 15:21: lane done (aa481031a3): quote_as_written_or falls back on the size refusal only; also covered plain matches with function-typed or dependent hypotheses. Remaining cost: 30-arm match 2.2 s to 26-51 s on this shape. Fable review started. Model result: Opus, worked, 23 min (est. 30).\n\nFable review: sound, merge (docs/reviews/SW-7455-review.md). Verified on main: 264/264 and 39/39, and the six probes check. Orchestrator's call on F1: merged as it is, since the combination hangs exactly as before SW-7434 and the alternative would refuse programs that used to check.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "7791d5ec20",
+        "fc7879f8c7",
+        "aa481031a3",
+        "f5d81b93b5"
+      ]
+    },
+    {
+      "id": 7456,
+      "title": "[Fable] [paper + experiments] Why are compiled programs about 6x slower than Lean's: one fundamental design difference, or many small ones? Explain the gap causally, program by program, with controlled experiments, and say what native strategy could close it (Matt, 22 Dec)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Started 22 Dec 15:23, Fable, est. 90 min (stop 135). Matt asked for Fable on this. Covers the timed comparison he was offered as D4143.\n\n22 Dec: done, docs/proposals/native-gap.md. Gap now 3.15x on the core ten (Speedwell). Recommends clang for build --native, stage 1 a flag-gated spike: waits on D4144. Reviewed by the orchestrator: cycles reproduced; the jump table and a speculation barrier ruled out as the cause of the stalls. Later questions held until stage 1 reports: shipping a C compiler (D4145), a two-number speed goal (D4146). Limits stay as they are. Model result: Fable, worked, 38 min (est. 90).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "a064299580",
+        "fc74c7af8a",
+        "7a0c5d382b"
+      ]
+    },
+    {
+      "id": 7457,
+      "title": "Read-back as written: fall back call by call, so a huge number beside a huge discarded argument neither hangs nor is refused (SW-7455 review F1; design belongs in docs/proposals/kernel-kept-calls.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7458,
+      "title": "Read-back as written: foresee the size refusal (Floor look-ahead, also under binders) or remember 'too large' across a match's arms; a 30-arm match takes 26-51 s against 2.2 s before SW-7434 (SW-7455 review F2)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "Done by SW-7450: the 30-arm shape takes about 0.09 s of checking (main took 9.3 s).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7459,
+      "title": "count k (i => MkBig 0), whose parameter type is a function type holding a hugely shared tree over the matched variable, takes over 100 s to check, also before SW-7434 (SW-7455 review, follow-up 4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7460,
+      "title": "[Opus] Native: send build --native's IR through clang behind a flag, spike on all fifteen benchmarks and the twins; predicts plain programs 1.4x faster, stop under 1.25x (native-gap.md stage 1; waits on D4144)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "D4144 (Matt, 22 Dec 2026): yes. Started 22 Dec 16:07, Opus, est. 75 min (stop 110). Whether shipped Stitchwort may depend on a C compiler (D4145) is asked after its numbers.\n\n22 Dec 17:12, final timings (cycles, least of 5, load 4.4-5.8): plain six 1.49x faster with clang -O1, 1.13x with Cranelift's prologues rewritten, clang over the fixed build 1.32x; core ten against Lean 3.03 today, 2.78 fixed, 2.26 clang. Prologue fix is nearly all binary-trees (1.83x). Clang takes 0.7-23 s a program. Report to come.\n\n22 Dec 17:42: corrected timings, replacing the earlier note's (the prologue rewrite had skipped functions). Times faster than today: core ten 1.09 fixed Cranelift, 1.33 clang -O1; plain six 1.14 and 1.50; all 18 1.06 and 1.31; clang over fixed 1.24. Against Lean (today, fixed, clang): core ten 3.00, 2.77, 2.25; plain six 1.80, 1.58, 1.20.\n\nDone as a spike: report and probes merged (eaf33797c3); the emitter stays unmerged on branch lane/SW-7460 (73f375e152, 9785ef2905) until D4145. Reviewed by the orchestrator. Model result: Opus, worked, 97 min (est. 75).\n\nD4145 (Matt, 22 Dec 2026): yes, add the clang build as an option; Cranelift stays the default. Its name is D4147.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "eaf33797c3"
+      ]
+    },
+    {
+      "id": 7461,
+      "title": "Native: inline sw_drop_reuse, a runtime call on every rebuilt node in rbmap and const-fold (native-gap.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Folded into stage 1 of leaner-native-code.md (SW-7470).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7462,
+      "title": "Native: 40-byte (one-field) cells miss the inline cell cache and go through the runtime on every allocation and free; const-fold's leaves (native-gap.md)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "SW-7470: the free list already takes cells of 1 to 8 fields, so there is nothing to build.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7463,
+      "title": "W-ARRAY-COPY fires three times on dijkstra-plain.sw, which returns and matches an (Array, Set) pair, but the run makes no copies (SW-7456)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7464,
+      "title": "Borrow inference: const-fold's eval owns a tree that is used again, so the first walk counts every node; Lean borrows it (SW-7456)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "SW-7470 measured it: 1.8% of const-fold only, so low priority.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7465,
+      "title": "Elaborator: quote_folded's fallback reads folded again under the same READ_STEPS, so a function-typed goal 2^20 levels deep is refused as too large; read it within the operation's own limits (SW-7450 second review; not a regression, the pre-SW-7434 compiler refuses it too)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7466,
+      "title": "Native, arm64: move the stack pointer once in each prologue and epilogue, by rewriting Cranelift's finished code in code_cache::define; binary-trees 1.84x faster, others 0-5% (SW-7460 section 5)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Orchestrator's call (behaviour and instruction counts unchanged, reversible). Started 22 Dec 17:46, Opus, est. 45 min.\n\n22 Dec 19:54: lane done (fc9e2378b0): binary-trees 1.84x faster, const-fold 1.06, matcher and dijkstra 1.05, spectral-norm 1.02; compile time -0.7 to +1.5%. Opus review started. Model result: Opus, worked, 48 min with 14 on hold (est. 45).\n\nOpus review: merge, eleven mutations all caught (docs/reviews/SW-7466-review.md). Its doc and alignment points fixed at merge (4e5f52404b); the hand-raised version is SW-7471, given to SW-7469's lane. Verified on main: native 13/13, cli build and cache tests 35/35 after a stale body count was corrected (SW-7433's hoisted constant), five benchmarks right.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "fc9e2378b0",
+        "cfc2e9ba36",
+        "4e5f52404b"
+      ]
+    },
+    {
+      "id": 7467,
+      "title": "Offer Cranelift upstream the single stack-pointer move in arm64 prologues, as its x86-64 back end does (aarch64/abi.rs gen_clobber_save); ask Matt before posting anything",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7468,
+      "title": "clippy --all-targets fails on crates/native/tests/it/handler_direct.rs:1373 (useless_format, SW-7400)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7469,
+      "title": "[Opus] stitchwort build --optimize: compile through clang for a faster program and a slower build; Cranelift stays the default (D4145, D4147)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.\n\nStarted 22 Dec 19:54, Opus, est. 100 min, on top of lane/SW-7466 while that is reviewed.\n\n22 Dec 20:39: lane done. --optimize over the ordinary build: core ten 1.23x, plain six 1.30x, all 18 1.23x; matcher's code in 4.1 s, small programs 0.3 s. Includes SW-7471. Opus review started. Orchestrator's call: on Linux it builds with an 'untested here' warning until Overmind has run the lane's three commands. Model result: Opus, worked, 43 min (est. 100).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7470,
+      "title": "[Opus] [paper + counts] Leaner native code: why our code runs 2-5x Lean's instructions after handler removal, split by cause on disk, dijkstra, memory-game, const-fold and rbmap, and a staged plan with predictions (native-gap.md stage 3)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Started 22 Dec 19:35, Opus, est. 60 min. Next in the performance stream Matt asked to proceed with (22 Dec).\n\n22 Dec 21:22: study done. Freeing dead cells is 20-26% of disk, dijkstra and const-fold; a short path makes the core ten 1.09x faster (1.13x with clang) at a 64 MB list, 1.08x at 16 MB (seven of ten programs run). Orchestrator's call: build stage 1 at 16 MB (D4148 not needed as a question). Model result: Opus, worked, 80 min (est. 60).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7471,
+      "title": "Native code cache: its build fingerprint doesn't cover crates/native, so a change made after Cranelift's IR would silently reuse old machine code (SW-7466)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7472,
+      "title": "A build option that skips only the native code cache, so timing code generation doesn't recheck the whole project (SW-7466 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7473,
+      "title": "Generating the equations of a many-armed match computes a huge number in its hypotheses, also with 4 arms, over 14 s on main (SW-7450; may belong to kernel-kept-calls stages 2 and 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7474,
+      "title": "Elaborator attempts with small limits that read back a value costing over 20,000 steps to write (families.rs 669, 953) pay the turns' factor as a 'no': trace which do (SW-7450 fourth review, F4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7475,
+      "title": "Ctrl-C during a build leaves its temporary folder, with and without --optimize (SW-7469 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7476,
+      "title": "[Opus] Native: free a dead cell by a short path straight onto the cell free list, held to 16 MB (docs/proposals/leaner-native-code.md, stage 1; takes in SW-7461)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 21:22: starting on Opus, expected 45 min.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7477,
+      "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
       "status": "backlog",
       "agent": "",
       "where": "",
@@ -68898,13 +69271,43 @@
       "commits": []
     },
     {
-      "id": 7454,
-      "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
+      "id": 7478,
+      "title": "[Opus] Native: cheaper Nat number tests, both operands at once; probe on memory-game-plain first, stop under 8% (leaner-native-code.md, stage 3)",
       "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
-        "kind:test"
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7479,
+      "title": "Array.replicate clones every element, 21 instructions each (SW-7470)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7480,
+      "title": "Map.alter changes a value while the map still holds it, so insertIn and removeIn copy the set's path (SW-7470)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",

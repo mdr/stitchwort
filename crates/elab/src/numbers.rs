@@ -1146,7 +1146,7 @@ pub(crate) fn explain_header_default(
         return d;
     }
     let (g, level) = (cx.g(), cx.level());
-    let quote = |v: &Value| stitchwort_core::value::quote_shown(&g, level, v).ok();
+    let quote = |v: &Value| stitchwort_core::value::quote_shown_within_words(&g, level, v);
     let (Some(e), Some(f)) = (quote(expected), quote(found)) else {
         return d;
     };
