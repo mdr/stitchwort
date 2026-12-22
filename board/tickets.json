@@ -68702,14 +68702,14 @@
     {
       "id": 7442,
       "title": "[Opus] Runtime: a constant whose body is closed data is built inline on first use, without a frame, on the machine and native code, so lifting data to constants (SW-7399, SW-7433) no longer adds a step and a frame on first use (SW-7433 review: STITCHWORT_NATIVE_FRAMES edge 53 → 54 on a 51-deep probe)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "SW-7442",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "\n\nLane notes (Opus, 22 Dec 2026): `code::data_constants` / `Image::data` mark constants whose body is literals, constructors and globals that are functions, natives or such constants; their first use takes no step or frame (machine `push_uncounted`; native passes the caller's frame count, no `count_step`). Value still cached. nat_shaped pin 254 -> 242 (all data constants, not only SW-7433's); deep probe runs at 53 native frames again. New test n1::a_constant_of_closed_data_takes_no_step_or_frame. n2b EXITS's `big` now computed by a call (keeps the constant-frame exit covered); error-trace sweeps assert k >= 2. Instructions neutral (geomean about -0.2/-0.3%, per-program moves +-1% from codegen). Perf log entry added.\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
