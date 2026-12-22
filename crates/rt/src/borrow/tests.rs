@@ -546,7 +546,11 @@ fn the_check_rejects_counting_a_lent_value() {
         .code(1, 2);
     assert!(rejected(stored, &[true], &[]).contains("owned position"));
     let reused = B::default()
-        .push(Instr::DropReuse { src: 0, token: 1 })
+        .push(Instr::DropReuse {
+            src: 0,
+            token: 1,
+            size: 1,
+        })
         .push(Instr::Return { src: 1 })
         .code(1, 2);
     assert!(rejected(reused, &[true], &[]).contains("reuse"));

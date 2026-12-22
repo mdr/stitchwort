@@ -1998,17 +1998,18 @@ pub unsafe extern "C" fn sw_fit_cell(cell: u64, n: u64, want: u64) -> u64 {
     fitted
 }
 
-/// `DropReuse` on registers `src` and `token`.
+/// `DropReuse` on registers `src` and `token`: compiled code relies on the
+/// token being empty, or a cell of `size` fields nothing else refers to.
 ///
 /// # Safety
 /// Both point at registers.
 #[allow(unsafe_code)]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn sw_drop_reuse(src: *mut Value, token: *mut Value) {
+pub unsafe extern "C" fn sw_drop_reuse(src: *mut Value, token: *mut Value, size: u64) {
     crate::call_counts::hit(crate::call_counts::Helper::DropReuse);
     // SAFETY: the caller's contract.
     let v = match std::mem::take(unsafe { &mut *src }) {
-        Value::Data(tag, mut cell) if unique(&cell.0) => {
+        Value::Data(tag, mut cell) if cell.len() as u64 == size && unique(&cell.0) => {
             for v in Rc::get_mut(&mut cell.0).expect("unique").iter_mut() {
                 *v = Value::Erased;
             }

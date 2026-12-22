@@ -172,6 +172,7 @@ use stitchwort_rt::shared::Ticks;
 use stitchwort_rt::value::Value;
 
 use crate::code_cache::{self, CodeCache, Route};
+use crate::tokens;
 
 mod runtime;
 
@@ -1316,6 +1317,13 @@ pub(crate) fn emit(
     let helpers =
         Helpers::declare(module, pointer, call_conv, options.count_bodies).map_err(fail)?;
     let numbering = Numbering::of(image);
+    // The copies that take a reuse token, by their code: its size.
+    let copies: BTreeMap<u32, u32> = (program.globals.iter().zip(&image.global_code))
+        .filter_map(|(global, code)| match global.reuse {
+            Reuse::Copy { size, .. } => Some(((*code)?, size)),
+            _ => None,
+        })
+        .collect();
     let mut caches = 0u32;
     let mut context = module.make_context();
     let mut builder_context = FunctionBuilderContext::new();
@@ -1380,6 +1388,15 @@ pub(crate) fn emit(
             maybe_full(body)
         };
         let first = if in_file { first_fills(body) } else { None };
+        let known_tokens = tokens::known(body, copies.get(&code).copied(), &|g| {
+            copies.get(&image.global_code[g as usize]?).copied()
+        })
+        .map_err(|e| {
+            fail(format!(
+                "internal error: {}: {e}",
+                body_name(program, image, code)
+            ))
+        })?;
         let (leaders, entries) = leaders(body, &parts);
         let entry_name = if options.count_bodies {
             Some(define_name(module, &symbols[&code]).map_err(fail)?)
@@ -1437,6 +1454,7 @@ pub(crate) fn emit(
                     fun: StackSlot::from_u32(0),
                     full: &full,
                     first_fills: first.as_deref(),
+                    known_tokens: &known_tokens,
                     blocks: BTreeMap::new(),
                     top: None,
                     trap: Block::from_u32(0),
@@ -2827,7 +2845,7 @@ impl Helpers {
             ctor_reuse: declare("sw_ctor_reuse", &[I32, p, I64, p, p], &[])?,
             unpack: declare("sw_unpack", &[p, I32, p, I64, I32], &[])?,
             fit_cell: declare("sw_fit_cell", &[I64, I64, I64], &[I64])?,
-            drop_reuse: declare("sw_drop_reuse", &[p, p], &[])?,
+            drop_reuse: declare("sw_drop_reuse", &[p, p, I64], &[])?,
             prim: declare("sw_prim", &[p, I32, p, I64, p], &[])?,
             prim_owned: declare("sw_prim_owned", &[p, I32, p, I64, p, I32], &[])?,
             test: declare("sw_test", &[p, I32, p, I64], &[I64])?,
@@ -3006,7 +3024,7 @@ fn leaders(code: &Code, parts: &[(usize, FuncId)]) -> (BTreeSet<usize>, Vec<BTre
 }
 
 /// The instructions an instruction can go to next.
-fn successors(code: &Code, pc: usize) -> Vec<usize> {
+pub(crate) fn successors(code: &Code, pc: usize) -> Vec<usize> {
     match code.instrs[pc] {
         Instr::Jump { target } => vec![target as usize],
         Instr::JumpIfFalse { target, .. } | Instr::Test { target, .. } => {
@@ -3059,7 +3077,7 @@ fn comparison(op: PrimOp) -> Option<(IntCC, u8)> {
     }
 }
 
-fn ops(code: &Code, o: Ops) -> &[Reg] {
+pub(crate) fn ops(code: &Code, o: Ops) -> &[Reg] {
     &code.ops[o.start as usize..(o.start + o.len) as usize]
 }
 
@@ -3177,7 +3195,7 @@ fn transfer(code: &Code, pc: usize, after: &mut impl Holding) {
                 after.fill(token);
             }
         }
-        Instr::DropReuse { src, token } => {
+        Instr::DropReuse { src, token, .. } => {
             after.empty(src);
             after.fill(token);
         }
@@ -3303,6 +3321,8 @@ struct Gen<'a, 'm> {
     full: &'m [Regs],
     /// With a register file, `first_fills`.
     first_fills: Option<&'m [u32]>,
+    /// The `CtorReuse`s whose token is known ([`tokens`]).
+    known_tokens: &'m BTreeSet<usize>,
     /// The block each leader instruction starts.
     blocks: BTreeMap<usize, Block>,
     /// Where the body starts, given its arguments: a self tail call jumps
@@ -4432,6 +4452,19 @@ impl Gen<'_, '_> {
             Instr::Switch { src, table } => {
                 let v = self.load(Loc::Reg(src));
                 let t = self.ctor_tag(v);
+                if let [first, second] = *code.tables[table as usize] {
+                    // Two compares: a jump table costs more. Any other tag
+                    // is an internal error, as below.
+                    let rest = self.b.create_block();
+                    let first = self.block_of(first);
+                    let second = self.block_of(second);
+                    let otherwise = self.trap;
+                    self.b.ins().brif(t, rest, &[], first, &[]);
+                    self.b.switch_to_block(rest);
+                    let is_second = self.b.ins().icmp_imm_u(IntCC::Equal, t, 1);
+                    self.b.ins().brif(is_second, second, &[], otherwise, &[]);
+                    return false;
+                }
                 let mut switch = Switch::new();
                 for (tag, target) in code.tables[table as usize].iter().enumerate() {
                     switch.set_entry(tag as u128, self.block_of(*target));
@@ -4449,7 +4482,7 @@ impl Gen<'_, '_> {
                 self.assign(pc, dst, v);
             }
             Instr::Unpack { src, fields, token } => self.unpack(pc, src, fields, token),
-            Instr::DropReuse { src, token } => {
+            Instr::DropReuse { src, token, size } => {
                 // The helper takes the value from its slot and writes the
                 // token to an empty one; the token register is then assigned
                 // as the machine's `*token = v` assigns it.
@@ -4457,7 +4490,8 @@ impl Gen<'_, '_> {
                 self.erase(Loc::Reg(src));
                 let from = self.spill_value(0, v);
                 let to = self.spill_erased(1);
-                self.call_helper(self.helpers.drop_reuse, &[from, to]);
+                let size = self.iconst(u64::from(size));
+                self.call_helper(self.helpers.drop_reuse, &[from, to, size]);
                 let t = self.load(Loc::Mem(to, 0));
                 self.assign(pc, token, t);
             }
@@ -5657,16 +5691,21 @@ impl Gen<'_, '_> {
             self.assign(pc, dst, v);
             self.b.ins().jump(after, &[]);
             self.b.switch_to_block(test);
-            let data = self.is_tag(t, TAG_DATA);
-            let len = self.b.ins().icmp_imm_u(IntCC::Equal, t.0[2], i64::from(n));
-            let shaped = self.b.ins().band(data, len);
-            let check = self.b.create_block();
-            self.b.ins().brif(shaped, check, &[], slow, &[]);
-            self.b.switch_to_block(check);
-            let unique = self.unique(t.0[1]);
-            let reuse = self.b.create_block();
-            self.b.ins().brif(unique, reuse, &[], slow, &[]);
-            self.b.switch_to_block(reuse);
+            // A token that isn't empty is a unique cell of `n` fields where
+            // that is known (`tokens`).
+            let known = self.known_tokens.contains(&pc);
+            if !known {
+                let data = self.is_tag(t, TAG_DATA);
+                let len = self.b.ins().icmp_imm_u(IntCC::Equal, t.0[2], i64::from(n));
+                let shaped = self.b.ins().band(data, len);
+                let check = self.b.create_block();
+                self.b.ins().brif(shaped, check, &[], slow, &[]);
+                self.b.switch_to_block(check);
+                let unique = self.unique(t.0[1]);
+                let reuse = self.b.create_block();
+                self.b.ins().brif(unique, reuse, &[], slow, &[]);
+                self.b.switch_to_block(reuse);
+            }
             self.erase(Loc::Reg(token));
             let cell = t.0[1];
             for (i, r) in ops(self.code, args).to_vec().into_iter().enumerate() {
@@ -5676,6 +5715,10 @@ impl Gen<'_, '_> {
             let w0 = self.iconst(u64::from(TAG_DATA) | (u64::from(tag) << 32));
             self.assign(pc, dst, Val([w0, cell, t.0[2]]));
             self.b.ins().jump(after, &[]);
+            if known {
+                self.b.switch_to_block(after);
+                return;
+            }
             self.b.set_cold_block(slow);
         } else {
             self.b.ins().jump(slow, &[]);
