@@ -193,6 +193,184 @@ pub fn optimize_twins(p: &mut Program, types: Types, step: TypeId, first: usize,
     p.lambdas = cx.lambdas;
 }
 
+/// Makes each constructor that a function or lambda body builds from
+/// constants alone a constant global, loaded where it was built (SW-7433):
+/// a parser's `("do()", Do)`, or the `Expected "a number"` it fails with,
+/// was built on every call. Through `let`s too: a variable bound to such a
+/// value, or to any global, counts as a constant in a constructor built
+/// from it. Equal values
+/// share one constant (the [`Simp::element_constants`] key), and a constant
+/// the program already has is reused. Returns how many constants it made.
+///
+/// Run after [`crate::direct`], so its twins are covered, and before
+/// [`crate::trmc`] makes cells with holes. Sharing is unobservable: these
+/// values are immutable, a cell is updated in place only when nothing else
+/// holds it and a constant always does, and an array is never built by a
+/// constructor (`%ArrayFromList` is a `Prim`). A field that is `Erased`
+/// keeps the constructor where it is, as a hole of a cell would be
+/// written; entries and constants' bodies run once and are left alone.
+pub fn share_closed_data(p: &mut Program) -> usize {
+    let mut shared = SharedData {
+        made: 0,
+        keys: HashMap::default(),
+        added: Vec::new(),
+        first: p.globals.len(),
+    };
+    for (i, g) in p.globals.iter().enumerate() {
+        if let GlobalKind::Constant { body } = &g.kind
+            && let Expr::Ctor(_, _, fields) = &body.expr
+            && !fields.is_empty()
+            && fields
+                .iter()
+                .all(|f| shared.data(f, &HashMap::default()).is_some())
+        {
+            let key = format!("{:?}", body.expr);
+            shared.keys.entry(key).or_insert(GlobalId(i as u32));
+        }
+    }
+    for i in 0..p.globals.len() {
+        let (name, def) = (p.globals[i].name.clone(), p.globals[i].def);
+        if let GlobalKind::Function { body, .. } = &mut p.globals[i].kind {
+            shared.body(&mut body.expr, &name, def, &mut HashMap::default());
+        }
+    }
+    for l in &mut p.lambdas {
+        if let Some((def, name)) = &l.origin {
+            shared.body(&mut l.body.expr, name, *def, &mut HashMap::default());
+        }
+    }
+    p.globals.append(&mut shared.added);
+    shared.made
+}
+
+/// [`share_closed_data`]'s state.
+struct SharedData {
+    made: usize,
+    /// The constant holding each value, by the value's `Debug` form.
+    keys: HashMap<String, GlobalId>,
+    added: Vec<Global>,
+    /// The id of the first global in `added`.
+    first: usize,
+}
+
+impl SharedData {
+    /// `e` as a field of a shared constant: a literal, a global, a
+    /// constructor of such fields (not `Erased`), or a variable `env`
+    /// binds to a global.
+    fn data(&self, e: &Expr, env: &HashMap<Slot, GlobalId>) -> Option<Expr> {
+        match e {
+            Expr::Lit(_) | Expr::Global(_) => Some(e.clone()),
+            Expr::Local(s) => env.get(s).map(|g| Expr::Global(*g)),
+            Expr::Ctor(t, c, a) => Some(Expr::Ctor(
+                *t,
+                *c,
+                a.iter().map(|x| self.data(x, env)).collect::<Option<_>>()?,
+            )),
+            _ => None,
+        }
+    }
+
+    /// The constant holding `value`, made (named after `name`, of `def`)
+    /// if there is none.
+    fn constant(&mut self, value: Expr, name: &str, def: stitchwort_core::DefId) -> GlobalId {
+        let key = format!("{value:?}");
+        if let Some(g) = self.keys.get(&key) {
+            return *g;
+        }
+        let id = self.first + self.added.len();
+        let g = GlobalId(u32::try_from(id).expect("fits"));
+        self.added.push(Global {
+            name: format!("{name}.%{id}").into(),
+            def,
+            kind: GlobalKind::Constant {
+                body: Body {
+                    frame: 0,
+                    expr: value,
+                },
+            },
+            reuse: crate::ir::Reuse::None,
+        });
+        self.keys.insert(key, g);
+        self.made += 1;
+        g
+    }
+
+    /// Replaces the shareable constructors in `e`, a body named `name`;
+    /// `env` holds the variables in scope bound to shared constants.
+    fn body(
+        &mut self,
+        e: &mut Expr,
+        name: &str,
+        def: stitchwort_core::DefId,
+        env: &mut HashMap<Slot, GlobalId>,
+    ) {
+        if let Expr::Ctor(_, _, fields) = e
+            && !fields.is_empty()
+            && let Some(value) = self.data(e, env)
+        {
+            *e = Expr::Global(self.constant(value, name, def));
+            return;
+        }
+        match e {
+            Expr::Let(s, v, b) => {
+                self.body(v, name, def, env);
+                let before = match **v {
+                    Expr::Global(g) => env.insert(*s, g),
+                    _ => env.remove(s),
+                };
+                self.body(b, name, def, env);
+                match before {
+                    Some(g) => env.insert(*s, g),
+                    None => env.remove(s),
+                };
+            }
+            Expr::Match(x, _, arms) => {
+                self.body(x, name, def, env);
+                for arm in arms {
+                    let saved: Vec<_> = (arm.fields.iter())
+                        .filter_map(|(_, s)| env.remove(s).map(|g| (*s, g)))
+                        .collect();
+                    self.body(&mut arm.body, name, def, env);
+                    env.extend(saved);
+                }
+            }
+            _ => {
+                for x in children_mut(e) {
+                    self.body(x, name, def, env);
+                }
+            }
+        }
+    }
+}
+
+/// The expressions directly inside `e`, to change.
+fn children_mut(e: &mut Expr) -> Vec<&mut Expr> {
+    match e {
+        Expr::Local(_)
+        | Expr::Captured(_)
+        | Expr::Global(_)
+        | Expr::Erased
+        | Expr::Lit(_)
+        | Expr::DoneK
+        | Expr::Unreachable => Vec::new(),
+        Expr::Call(_, a)
+        | Expr::Prim(_, a)
+        | Expr::PartialApp(_, a)
+        | Expr::Closure(_, a)
+        | Expr::Ctor(_, _, a) => a.iter_mut().collect(),
+        Expr::Apply(f, a) => std::iter::once(&mut **f).chain(a.iter_mut()).collect(),
+        Expr::Let(_, v, b) => vec![&mut **v, &mut **b],
+        Expr::Match(x, _, arms) => std::iter::once(&mut **x)
+            .chain(arms.iter_mut().map(|a| &mut a.body))
+            .collect(),
+        Expr::NumSwitch(x, arms, d) => std::iter::once(&mut **x)
+            .chain(arms.iter_mut().map(|(_, b)| b))
+            .chain(std::iter::once(&mut **d))
+            .collect(),
+        Expr::If(c, t, f) => vec![&mut **c, &mut **t, &mut **f],
+    }
+}
+
 impl Cx {
     /// The optimiser's state for `p`, whose globals and lambdas it takes;
     /// `twins` for the run over handler twins: `Direct.Step` and the

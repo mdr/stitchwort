@@ -45,7 +45,7 @@ fn Std.List.range(v0, v1) {2 slots} = Std.List.rangeFrom(%Nat.sub(v1, v0), v0)
 native Std.Text.length = %TextLength/1
 fn Main.step(v0) {1 slots} = %Nat.add(v0, 1)
 fn Main.main(v0) {1 slots} =
-  %EffectBind(Call(L(%readLine(UnitValue)), done-k), λ3(v0) {5 slots} =>
+  %EffectBind(Call(Main.main.%21, done-k), λ3(v0) {5 slots} =>
     match v0: Option {
       None =>
         let v1 = {
@@ -65,7 +65,7 @@ fn Main.main(v0) {1 slots} =
     })
 fn Main.main.%match1(v0) {2 slots} =
   match v0: Option {
-    None => Done(0)
+    None => Main.main.%match1.%22
     Some(value: v1) => Done(%TextLength(v1))
   }
 fn Std.List.map[empty][0](v0) {3 slots} =
@@ -77,6 +77,8 @@ fn Std.List.foldLeft[empty][1](v0, v1) {4 slots} =
     Nil => v1
     Cons(head: v2, tail: v3) => Std.List.foldLeft[empty][1](v3, %Nat.add(v1, v2))
   }
+const Main.main.%21 {0 slots} = L(%readLine(UnitValue))
+const Main.main.%match1.%22 {0 slots} = Done(0)
 fn Std.List.map[empty][cells](v0, v1, v2, v3) {8 slots} =
   match v0: List {
     Nil => %HoleFill(v2, v3, Nil)

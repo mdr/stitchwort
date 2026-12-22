@@ -50,5 +50,6 @@ fn Main.chars(v0, v1) {3 slots} =
     }
   })
 fn Main.texts(v0, v1) {2 slots} = %TextEqual(v0, v1)
-fn Main.main(v0) {1 slots} = Done(UnitValue)
+fn Main.main(v0) {1 slots} = Main.main.%16
+const Main.main.%16 {0 slots} = Done(UnitValue)
 entry {0 slots} = %Effect.lift(Done(UnitValue))
