@@ -6,7 +6,7 @@
 //! `Hash`: the stencil, which Cranelift's own incremental cache keys by,
 //! with the name, the base source location and the external names), of
 //! the code generator's settings (the target and every flag), and of whether
-//! and by which version [`crate::prologue`] rewrote the code. The IR is a
+//! [`crate::prologue`] rewrote the code. The IR is a
 //! function of the program alone (the code holds no host address: stage S4
 //! of docs/proposals/standalone-executables.md, and [`crate::n1::listing`]'s
 //! test), and the finished code is a function of the IR and the settings,
@@ -41,8 +41,8 @@
 //! cache, read whole at the start and written whole, through a temporary
 //! file and a rename, when a run compiled something new. It starts with the
 //! build ([`CodeCache::open`]'s `build`: the compiler's fingerprint, which
-//! covers `Cargo.lock` and so Cranelift's version, but not this crate's
-//! source); a file of another build
+//! covers `Cargo.lock` and so Cranelift's version, with [`crate::FINGERPRINT`]
+//! for this crate's source); a file of another build
 //! is ignored and replaced. The entries a run used are written first, then
 //! the others (with any another run wrote meanwhile) while the file stays
 //! under [`CAP`], so a cache shared by several programs keeps them all up
@@ -111,6 +111,10 @@ impl CodeCache {
     /// The cache in the file `path`, for the build `build`: empty if the
     /// file is missing, unreadable, or another build's.
     pub fn open(path: PathBuf, build: &str) -> CodeCache {
+        CodeCache::open_exactly(path, &format!("{build}-{}", crate::FINGERPRINT))
+    }
+
+    fn open_exactly(path: PathBuf, build: &str) -> CodeCache {
         let entries = std::fs::read(&path)
             .ok()
             .and_then(|bytes| decode(&bytes, build))
@@ -211,8 +215,26 @@ impl Entry {
     }
 }
 
+/// Where [`define`] gets a function's machine code.
+pub(crate) enum Route<'a> {
+    /// From Cranelift, through the cache if there is one.
+    Compile(Option<&'a mut CodeCache>),
+    /// From a C compiler, later: the module (`c_backend::CModule`) only
+    /// keeps the IR, and the frame bounds are 0 until it has run.
+    Keep,
+}
+
+impl Route<'_> {
+    pub(crate) fn again(&mut self) -> Route<'_> {
+        match self {
+            Route::Compile(cache) => Route::Compile(cache.as_deref_mut()),
+            Route::Keep => Route::Keep,
+        }
+    }
+}
+
 /// Defines function `id` of `module` from `context`'s IR, as
-/// `Module::define_function` does, but with its code from `cache` where the
+/// `Module::define_function` does, but with its code from `route`'s cache where the
 /// cache has it, and kept there where it hasn't; and gives its frame bound
 /// (`frames::frame_bound`). On arm64 the code is first rewritten
 /// ([`prologue`]), which `context`'s compiled code doesn't show. Code from
@@ -221,8 +243,12 @@ pub(crate) fn define(
     module: &mut dyn Module,
     id: FuncId,
     context: &mut Context,
-    mut cache: Option<&mut CodeCache>,
+    route: Route<'_>,
 ) -> Result<usize, Box<ModuleError>> {
+    let Route::Compile(mut cache) = route else {
+        module.define_function(id, context)?;
+        return Ok(0);
+    };
     let rewrites = prologue::applies(module.isa());
     if cache.is_none() && !rewrites {
         module.define_function(id, context)?;
@@ -287,7 +313,7 @@ fn key(module: &dyn Module, context: &Context, rewrites: bool) -> Key {
     for value in isa.isa_flags() {
         value.to_string().hash(&mut bytes);
     }
-    rewrites.then_some(prologue::VERSION).hash(&mut bytes);
+    rewrites.hash(&mut bytes);
     let func = &context.func;
     func.name.hash(&mut bytes);
     func.stencil.hash(&mut bytes);
@@ -472,6 +498,23 @@ mod tests {
             decode(&bytes[..bytes.len() - 1], "build-a").is_none(),
             "cut short"
         );
+    }
+
+    /// The driver's fingerprint doesn't cover this crate, whose source
+    /// decides the code as well (SW-7471).
+    #[test]
+    fn code_another_version_of_this_crate_made_is_not_used() {
+        let dir = std::env::temp_dir().join(format!("sw-code-source-{}", std::process::id()));
+        let path = dir.join("native-code");
+        let mut other = CodeCache::open_exactly(path.clone(), "build-a-another");
+        other.insert([1; 32], entry());
+        other.save().expect("saves");
+        assert!(CodeCache::open(path.clone(), "build-a").entries.is_empty());
+        let mut own = CodeCache::open(path.clone(), "build-a");
+        own.insert([2; 32], entry());
+        own.save().expect("saves");
+        assert_eq!(CodeCache::open(path, "build-a").entries.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

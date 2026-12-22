@@ -25,7 +25,7 @@ use crate::pty;
 /// The runtime library to link with: `STITCHWORT_RUNTIME`, or the newest
 /// `libstitchwort_standalone*.a` beside this test binary (in `deps/`) built
 /// from the runtime sources this build has.
-fn runtime_library() -> PathBuf {
+pub(super) fn runtime_library() -> PathBuf {
     if let Some(path) = std::env::var_os("STITCHWORT_RUNTIME") {
         return path.into();
     }
@@ -59,7 +59,7 @@ fn holds_marker(path: &Path) -> bool {
 
 /// Whether there's a C compiler to link with; if not, says the test is
 /// skipped.
-fn have_cc() -> bool {
+pub(super) fn have_cc() -> bool {
     let cc = std::env::var_os("CC")
         .filter(|cc| !cc.is_empty())
         .unwrap_or_else(|| "cc".into());
@@ -79,10 +79,10 @@ fn have_cc() -> bool {
 /// instead of being checked from source by each build and run (about 10 s of
 /// CPU each). Keys hold the sources by content, so sharing is safe; the
 /// first writers fill it, concurrently, which the cache allows.
-const CACHE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/build-tests-cache");
+pub(super) const CACHE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/build-tests-cache");
 
 /// A fresh folder for one test.
-fn work_dir(name: &str) -> PathBuf {
+pub(super) fn work_dir(name: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("build-tests")
         .join(name);
@@ -92,12 +92,17 @@ fn work_dir(name: &str) -> PathBuf {
 }
 
 /// `stitchwort ARGS` in `dir`, linking with the test build's library.
-fn stitchwort(dir: &Path, args: &[&str], input: &[u8]) -> Output {
+pub(super) fn stitchwort(dir: &Path, args: &[&str], input: &[u8]) -> Output {
     stitchwort_with_env(dir, args, input, &[])
 }
 
 /// [`stitchwort`] with more environment variables set.
-fn stitchwort_with_env(dir: &Path, args: &[&str], input: &[u8], env: &[(&str, &str)]) -> Output {
+pub(super) fn stitchwort_with_env(
+    dir: &Path,
+    args: &[&str],
+    input: &[u8],
+    env: &[(&str, &str)],
+) -> Output {
     let mut command = match args.split_first() {
         Some((subcommand, flags)) => crate::common::cli_with(subcommand, flags),
         None => crate::common::cli_plain("--help"),
@@ -109,7 +114,7 @@ fn stitchwort_with_env(dir: &Path, args: &[&str], input: &[u8], env: &[(&str, &s
     run_with_input(command, input)
 }
 
-fn run_with_input(mut command: Command, input: &[u8]) -> Output {
+pub(super) fn run_with_input(mut command: Command, input: &[u8]) -> Output {
     use std::io::Write;
     let mut child = command
         .stdin(Stdio::piped())
@@ -122,7 +127,7 @@ fn run_with_input(mut command: Command, input: &[u8]) -> Output {
     child.wait_with_output().expect("wait for the command")
 }
 
-fn text(bytes: &[u8]) -> String {
+pub(super) fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
@@ -172,7 +177,7 @@ fn without_lints(stderr: &str) -> String {
 
 /// The executable `exe` on `input`, in its own folder, where `stitchwort`
 /// runs too.
-fn run_executable(exe: &Path, input: &[u8]) -> Output {
+pub(super) fn run_executable(exe: &Path, input: &[u8]) -> Output {
     let mut command = Command::new(exe);
     command.current_dir(exe.parent().expect("in a folder"));
     run_with_input(command, input)
@@ -200,7 +205,7 @@ fn same_as_run(dir: &Path, name: &str, source: &str, inputs: &[&[u8]]) -> (PathB
 
 /// Reads lines until the end, then all that's left is nothing: `readLine`,
 /// `readAll` and `print`, as `run` does them.
-const ECHO: &str = r#"import Std (IO, Nat, Text)
+pub(super) const ECHO: &str = r#"import Std (IO, Nat, Text)
 
 def echoLine: Option Text → (() → {IO, Partial | e} ()) → {IO, Partial | e} ()
   | None, more =>
@@ -1028,7 +1033,7 @@ fn the_terminal_is_put_back_after_q_and_after_ctrl_c() {
 
 /// A file of bench/native.
 #[cfg(feature = "native")]
-fn native_bench(name: &str) -> String {
+pub(super) fn native_bench(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../bench/native")
         .join(name);

@@ -1,5 +1,5 @@
 {
-  "next": 7481,
+  "next": 7482,
   "tickets": [
     {
       "id": 47,
@@ -68866,14 +68866,14 @@
     {
       "id": 7451,
       "title": "[Sonnet] Elaborating a plain Bool/Nat match whose goal mentions a huge call still computes it ~3 times (421/552 ms at tower 5 5 vs 0.3 ms for the family case); sample and fix as SW-7439/7440 did. Probe in docs/proposals/kernel-kept-calls.md §6 (SW-7444 F1)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).",
+      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69144,17 +69144,28 @@
     {
       "id": 7469,
       "title": "[Opus] stitchwort build --optimize: compile through clang for a faster program and a slower build; Cranelift stays the default (D4145, D4147)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.\n\nStarted 22 Dec 19:54, Opus, est. 100 min, on top of lane/SW-7466 while that is reviewed.\n\n22 Dec 20:39: lane done. --optimize over the ordinary build: core ten 1.23x, plain six 1.30x, all 18 1.23x; matcher's code in 4.1 s, small programs 0.3 s. Includes SW-7471. Opus review started. Orchestrator's call: on Linux it builds with an 'untested here' warning until Overmind has run the lane's three commands. Model result: Opus, worked, 43 min (est. 100).",
+      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.\n\nStarted 22 Dec 19:54, Opus, est. 100 min, on top of lane/SW-7466 while that is reviewed.\n\n22 Dec 20:39: lane done. --optimize over the ordinary build: core ten 1.23x, plain six 1.30x, all 18 1.23x; matcher's code in 4.1 s, small programs 0.3 s. Includes SW-7471. Opus review started. Orchestrator's call: on Linux it builds with an 'untested here' warning until Overmind has run the lane's three commands. Model result: Opus, worked, 43 min (est. 100).\n\n22 Dec 21:37: merged and verified on main, 84/84 and 3/3 with none skipped; one program built by hand with nixpkgs' and Apple's clang and with Cranelift, same output. The barrier after step-count reads costs binary-trees 1.9% (accepted: it prevents a possible wrong count). Still to run on Overmind (x86-64 Linux): the three commands in the lane's report: optimize:: with nix shell nixpkgs#clang; stitchwort-native --lib slots:: clang:: c_backend::; bench.py build. Then set clang::TESTED_HERE there and update the guide.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "a106f1367a",
+        "7825b0f199",
+        "f381a8245c",
+        "be32f43273",
+        "efc5bbafff",
+        "69d3d9c21a",
+        "5fdb77ab9b",
+        "0c6bc333cc",
+        "a5e2b42cab",
+        "4944f6da3f"
+      ]
     },
     {
       "id": 7470,
@@ -69174,17 +69185,20 @@
     {
       "id": 7471,
       "title": "Native code cache: its build fingerprint doesn't cover crates/native, so a change made after Cranelift's IR would silently reuse old machine code (SW-7466)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Done in SW-7469: both native caches are keyed by a hash of crates/native's source.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "a5e2b42cab",
+        "4944f6da3f"
+      ]
     },
     {
       "id": 7472,
@@ -69250,7 +69264,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 21:22: starting on Opus, expected 45 min.\n\n22 Dec: stopped at the brief's memory line, 11 min in; not finished. The short path is built (CellCache::release, dd0f2975b5) with tests of each kind of value, sharing, weak references and depth, all passing. Core ten 1.07 times faster in cycles (least of 2, machine loaded), disk -14.3% instructions. But binary-trees' peak goes from 35 to 48 MB (+37%). The cause is the 16 MB limit, not the short path: with 64 MB it stays at 35, while scan then rises 31%. Compiled code's own push of taken-apart cells shares the limit, and binary-trees relied on the 64 MB there. Left: a decision on the limit, planted faults, SW-7461 (inline sw_drop_reuse), final timing, performance log, clippy.\n\n22 Dec 21:41: two limits built (64 MB for native code's own push, 16 MB for the new routine) and counted on all twelve. Memory is right: scan +8.6% is the worst, binary-trees unchanged. Stopped at the second line: disk saves 10.6% of instructions, under the 12% asked for (14.3% with 16 MB for both). Core ten 1.06 times faster in cycles (least of 2, machine loaded), -6.0% instructions. Waiting for a decision; steps 2 to 7 of the plan not started.",
+      "body": "22 Dec 21:22: starting on Opus, expected 45 min.\n\n22 Dec: stopped at the brief's memory line, 11 min in; not finished. The short path is built (CellCache::release, dd0f2975b5) with tests of each kind of value, sharing, weak references and depth, all passing. Core ten 1.07 times faster in cycles (least of 2, machine loaded), disk -14.3% instructions. But binary-trees' peak goes from 35 to 48 MB (+37%). The cause is the 16 MB limit, not the short path: with 64 MB it stays at 35, while scan then rises 31%. Compiled code's own push of taken-apart cells shares the limit, and binary-trees relied on the 64 MB there. Left: a decision on the limit, planted faults, SW-7461 (inline sw_drop_reuse), final timing, performance log, clippy.\n\n22 Dec 21:41: two limits built (64 MB for native code's own push, 16 MB for the new routine) and counted on all twelve. Memory is right: scan +8.6% is the worst, binary-trees unchanged. Stopped at the second line: disk saves 10.6% of instructions, under the 12% asked for (14.3% with 16 MB for both). Core ten 1.06 times faster in cycles (least of 2, machine loaded), -6.0% instructions. Waiting for a decision; steps 2 to 7 of the plan not started.\n\n22 Dec 21:37: first version 1.07x on the core ten, but one 16 MB limit raised binary-trees' peak 35 to 48 MB. Orchestrator's call: two thresholds, 64 MB for native code's own push and 16 MB for the new routine.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69309,6 +69323,19 @@
       "labels": [
         "kind:perf"
       ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7481,
+      "title": "Run build --optimize's tests on x86-64 Linux (Overmind), then set clang::TESTED_HERE and update the guide's last bullet (SW-7469)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",

@@ -12,6 +12,10 @@ in alternating order, at a load of 3.2 to 6.1.
 rbmap-ck comes from a run of its own, 11 times at a load of 5, because one of its
 figures in the main run was noisy.
 
+It shipped as `build --optimize` (SW-7469). `STITCHWORT_NATIVE_C`, below, was
+the spike's switch and is gone, so `SW-7460-probes/bench.py` needs the branch's
+commit 9785ef2905.
+
 ## 1. The answer
 
 **Yes, it holds.** From the same IR, on the same runtime, clang `-O1` makes
