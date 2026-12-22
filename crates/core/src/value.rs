@@ -5780,6 +5780,25 @@ pub fn quote_shown(g: &Ev, level: usize, value: &Value) -> Result<Term> {
     Ok(quote_as(g, level, value, Readback::Shown, None, None)?.expect("no cap"))
 }
 
+/// [`quote_shown`], or `None` where it fails or needs more than
+/// [`crate::budget::read_words`] words of big-number work, for a caller
+/// whose own handling of a failed read only changes what is displayed:
+/// a goal with `tower 6 3 % 7` in a hypothesis took seconds to order its
+/// hypotheses (SW-7453). Nothing is written as a call instead, which would
+/// hide what the value mentions.
+#[track_caller]
+pub fn quote_shown_within_words(g: &Ev, level: usize, value: &Value) -> Option<Term> {
+    let _entry =
+        crate::open_counts::entry("quote_shown_within_words", std::panic::Location::caller());
+    let read = || quote_as(g, level, value, Readback::Shown, None, None);
+    g.machine
+        .budget
+        .limited_words(crate::budget::read_words(), read)
+        .ok()
+        .flatten()
+        .flatten()
+}
+
 /// [`quote_shown`], or `None` if reading it back visits more than `cap`
 /// nodes: for a note in a message (SW-2600).
 #[track_caller]
