@@ -68632,17 +68632,19 @@
     {
       "id": 7438,
       "title": "[DeepSeek] dev/build-base builds incrementally (inherits CARGO_PROFILE_RELEASE_INCREMENTAL=true from the dev shell; 175 rt codegen units vs 16), not the distributed build its doc and the Taskfile promise (~3% more instructions); export CARGO_PROFILE_RELEASE_INCREMENTAL=false in it and say in bench docs which mode each build path uses (SW-7417 review)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Done by the orchestrator (one-line env fix): e971d31173. Baselines measured before 22 Dec 10:59 compared an incremental base against a non-incremental lane where the lane built in a worktree.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "e971d31173"
+      ]
     }
   ]
 }
