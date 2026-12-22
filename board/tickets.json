@@ -69088,14 +69088,14 @@
     {
       "id": 7466,
       "title": "Native, arm64: move the stack pointer once in each prologue and epilogue, by rewriting Cranelift's finished code in code_cache::define; binary-trees 1.84x faster, others 0-5% (SW-7460 section 5)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Orchestrator's call (behaviour and instruction counts unchanged, reversible). Started 22 Dec 17:46, Opus, est. 45 min.",
+      "body": "Orchestrator's call (behaviour and instruction counts unchanged, reversible). Started 22 Dec 17:46, Opus, est. 45 min.\n\nLane (Opus, 22 Dec): done on lane/SW-7466. binary-trees 1.84x faster (5.29 to 2.88 G cycles), matcher 1.05x, dijkstra 1.05x, const-fold 1.06x, spectral-norm 1.02x; compile time -0.7% to +1.5%. 925 of 1,002 functions in those programs rewritten; the rest save nothing (57) or are trampolines (20). Entry in docs/performance/log.md.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
