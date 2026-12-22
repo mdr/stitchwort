@@ -1,5 +1,5 @@
 {
-  "next": 7474,
+  "next": 7476,
   "tickets": [
     {
       "id": 47,
@@ -68840,17 +68840,28 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:04: resumed (Opus) with SW-7455's fallback, est. 25 min.\n\n22 Dec 16:21: fallback added (083701e6af), all six probes check, pick 12.3 s -> 0. Second Fable review started. Model result: Opus, worked, 17 min for the resumed part (est. 25).\n\n22 Dec 16:30: second Fable review: merge after one fix. The fallback misses a discarded lambda that is costly to evaluate; the hypothesis form is already on main since SW-7434 (4,564 to 167.8 M steps at 22 levels; refused at about 28). Fix (a step allowance for the as-written attempt) covers both, in this lane, est. 25 min.\n\n22 Dec 20:14: the allowance is in (1bd9b0e545): 2 M steps and a big-number limit per as-written attempt, then the older read-back. Costly lambdas check in under 0.2 s where main stops; SW-7458's 30-arm shape 9.3 s to 1.3 s. Third Fable review started. Model result: Opus, worked, about 42 min for this part (est. 25), with two pauses and a restart.\n\n22 Dec 20:23: third Fable review: sound, N1/N2 closed, order and cache can't change a verdict; fix T1 first (a value too costly to write that also holds a huge number hangs where main takes 0.8 s), and T2-T4. Back with the lane, est. 25 min.\n\n22 Dec 21:05: redesigned (32b9ed7771): the two read-backs take turns with allowances growing fourfold, no shared count. 0 of 81,635 reads in three std namespaces left the first turn; steps within 0.06% of main. Known edge: about forty read-backs of over a second both ways in one declaration could reach the step limit. Fourth, short Fable review started. Model result: Opus, worked, 27 min (est. 30).",
+      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:04: resumed (Opus) with SW-7455's fallback, est. 25 min.\n\n22 Dec 16:21: fallback added (083701e6af), all six probes check, pick 12.3 s -> 0. Second Fable review started. Model result: Opus, worked, 17 min for the resumed part (est. 25).\n\n22 Dec 16:30: second Fable review: merge after one fix. The fallback misses a discarded lambda that is costly to evaluate; the hypothesis form is already on main since SW-7434 (4,564 to 167.8 M steps at 22 levels; refused at about 28). Fix (a step allowance for the as-written attempt) covers both, in this lane, est. 25 min.\n\n22 Dec 20:14: the allowance is in (1bd9b0e545): 2 M steps and a big-number limit per as-written attempt, then the older read-back. Costly lambdas check in under 0.2 s where main stops; SW-7458's 30-arm shape 9.3 s to 1.3 s. Third Fable review started. Model result: Opus, worked, about 42 min for this part (est. 25), with two pauses and a restart.\n\n22 Dec 20:23: third Fable review: sound, N1/N2 closed, order and cache can't change a verdict; fix T1 first (a value too costly to write that also holds a huge number hangs where main takes 0.8 s), and T2-T4. Back with the lane, est. 25 min.\n\n22 Dec 21:05: redesigned (32b9ed7771): the two read-backs take turns with allowances growing fourfold, no shared count. 0 of 81,635 reads in three std namespaces left the first turn; steps within 0.06% of main. Known edge: about forty read-backs of over a second both ways in one declaration could reach the step limit. Fourth, short Fable review started. Model result: Opus, worked, 27 min (est. 30).\n\nFourth Fable review: merge. Verified on main 288/288 and 44/44, all 21 hash snapshots unmoved, soundness, goal displays. Follow-up F4 filed.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "5bf34ba878",
+        "be3ae43b7b",
+        "32b9ed7771",
+        "93312a2bc7",
+        "1bd9b0e545",
+        "4af9ca1abc",
+        "083701e6af",
+        "ebc1ca34f8",
+        "b5f1c01fac",
+        "6cd3c0e29f"
+      ]
     },
     {
       "id": 7451,
@@ -68974,12 +68985,12 @@
     {
       "id": 7458,
       "title": "Read-back as written: foresee the size refusal (Floor look-ahead, also under binders) or remember 'too large' across a match's arms; a 30-arm match takes 26-51 s against 2.2 s before SW-7434 (SW-7455 review F2)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "Done by SW-7450: the 30-arm shape takes about 0.09 s of checking (main took 9.3 s).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69195,6 +69206,34 @@
       "agent": "",
       "where": "",
       "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7474,
+      "title": "Elaborator attempts with small limits that read back a value costing over 20,000 steps to write (families.rs 669, 953) pay the turns' factor as a 'no': trace which do (SW-7450 fourth review, F4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7475,
+      "title": "Ctrl-C during a build leaves its temporary folder, with and without --optimize (SW-7469 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
