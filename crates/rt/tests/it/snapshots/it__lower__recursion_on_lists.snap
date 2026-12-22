@@ -1,5 +1,6 @@
 ---
 source: crates/rt/tests/it/lower.rs
+assertion_line: 390
 expression: "ir(r#\"\nimport Std (Nat, Text, Int)\ndef total: List Nat -> Nat\n  | [] => 0\n  | [x, ..rest] => x + total rest\n\ndef double: List Nat -> List Nat\n  | [] => []\n  | [x, ..rest] => Cons (x * 2) (double rest)\n\ndef main(): {IO} () := IO.print (Nat.toText (total (double [1, 2, 3])))\n\"#)"
 ---
 native Std.Nat.add = %Nat.add/2
@@ -12,8 +13,15 @@ fn Main.double(v0) {3 slots} =
   let v2 = Main.double[cells](v0, v1, 0)
   %HoleTake(v1)
 fn Main.main(v0) {2 slots} =
-  let v1 = %NatToText(Main.total(Main.double(Cons(1, Cons(2, Cons(3, Nil))))))
+  let v1 = %NatToText(Main.total(Main.double.%7))
   Call(L(%print(v1)), done-k)
+const Main.double.%7 {0 slots} = Cons(2, Main.double.%8)
+const Main.double.%8 {0 slots} = Cons(4, Main.double.%9)
+const Main.double.%9 {0 slots} = Cons(6, Nil)
+const Main.double.%10 {0 slots} = Nil
+const Main.total.%11 {0 slots} = erased
+const Main.total.%12 {0 slots} = erased
+const Main.total.%13 {0 slots} = erased
 fn Main.total[sum](v0, v1) {4 slots} =
   match v0: List {
     Nil => v1
@@ -29,6 +37,6 @@ fn Main.double[cells](v0, v1, v2) {7 slots} =
   }
 entry {1 slots} =
   %Effect.lift({
-    let v0 = %NatToText(Main.total(Main.double(Cons(1, Cons(2, Cons(3, Nil))))))
+    let v0 = %NatToText(Main.total(Main.double.%7))
     Call(L(%print(v0)), done-k)
   })
