@@ -68702,9 +68702,9 @@
     {
       "id": 7442,
       "title": "[Opus] Runtime: a constant whose body is closed data is built inline on first use, without a frame, on the machine and native code, so lifting data to constants (SW-7399, SW-7433) no longer adds a step and a frame on first use (SW-7433 review: STITCHWORT_NATIVE_FRAMES edge 53 → 54 on a 51-deep probe)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-7442",
       "labels": [
         "kind:perf"
       ],
