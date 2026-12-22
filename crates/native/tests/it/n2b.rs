@@ -195,7 +195,7 @@ fn same_trace_under(program: &Program, limits: Limits, what: &str) {
 /// the call, `depth` deep: wide frames with many live values. (The call's
 /// result goes through `Nat.max`: a sum with the call as a term would be a
 /// loop, `stitchwort_rt::sums`.)
-fn wide_recursion(width: usize, depth: u64) -> String {
+pub(crate) fn wide_recursion(width: usize, depth: u64) -> String {
     let names: Vec<String> = (0..width).map(|i| format!("a{i}")).collect();
     let pattern = names.join(", ");
     let shifted: Vec<String> = names
@@ -341,7 +341,7 @@ fn a_stack_too_small_for_the_limit_stops_cleanly_at_the_stack_check() {
 
 /// A program for each calling shape of a tail call: `{N}` is the number of
 /// iterations. Each prints a number that depends on every iteration.
-fn tail_shapes() -> Vec<(&'static str, &'static str)> {
+pub(crate) fn tail_shapes() -> Vec<(&'static str, &'static str)> {
     vec![
         (
             "direct",
