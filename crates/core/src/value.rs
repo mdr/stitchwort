@@ -7171,6 +7171,18 @@ fn conv_step(
             None => return Ok(Step::Recurse(Recursion::Calls)),
         }
     }
+    // `0 + x` or `x + 0` against something else: `x` in its place, before
+    // the sum is forced, which would compute `x` (R1, R3).
+    if from == Stage::Calls {
+        if let Some(x) = crate::nat_add::zero_summand(g, a) {
+            work.push(ConvTask::Values(level, x, take(b)));
+            return Ok(Step::Answer(true));
+        }
+        if let Some(x) = crate::nat_add::zero_summand(g, b) {
+            work.push(ConvTask::Values(level, take(a), x));
+            return Ok(Step::Answer(true));
+        }
+    }
     // Dictionaries left folded by name: the same one applied to equal
     // arguments is equal; otherwise they're compared unfolded. (Like a
     // partially applied definition below, this recurses once per level of
