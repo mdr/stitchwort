@@ -68539,16 +68539,16 @@
     {
       "id": 7432,
       "title": "[Opus] Measure first: chain folding across calls: a call on a value a fold just produced (e.g. total of a folded list) isn't folded because the result isn't a known shape to the next call (SW-7421 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Closed 22 Dec 12:59, no change: measured below the bar (under 0.05% anywhere; no benchmark has the pattern; IR + run --machine --profile over 6 benchmarks and 6 AoC days). Literal Nat starting values and constant-global lists aren't known arguments; revisit only if a hot case turns up. Model result: Opus, worked, 4 min (est. 40).",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
