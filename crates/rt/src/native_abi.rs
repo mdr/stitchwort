@@ -2923,9 +2923,7 @@ pub unsafe extern "C" fn sw_pap(
 ) {
     crate::call_counts::hit(crate::call_counts::Helper::Pap);
     // SAFETY: the caller's contract.
-    let held: Box<[Value]> = (0..n as usize)
-        .map(|i| unsafe { args.add(i).read() })
-        .collect();
+    let held = unsafe { crate::value::PapArgs::read_from(args, n as usize) };
     let run = unsafe { &mut *(*context).run };
     let head = function_value(run, g);
     unsafe { out.write(Value::Fun(new_fun(Fun::Pap { head, args: held }))) };

@@ -94,7 +94,7 @@ pub enum Fun {
     Closure { lambda: u32, captures: Captures },
     /// `head` (a `Global` or a `Closure`) with some of its arguments, fewer
     /// than it takes.
-    Pap { head: Value, args: Box<[Value]> },
+    Pap { head: Value, args: PapArgs },
     /// `y => Done y`.
     DoneK,
     /// A resumption of the effect runtime ([`crate::effect`]): if the flag
@@ -132,42 +132,55 @@ pub enum Fun {
 // closure and pap bigger too.
 const _: () = assert!(std::mem::size_of::<Fun>() <= 64);
 const _: () = assert!(std::mem::size_of::<Captures>() == 56);
+// A pap's head beside its arguments fills the same 56 bytes.
+const _: () = assert!(std::mem::size_of::<PapArgs>() == 32);
 
 /// How many captured values a closure holds in its own allocation; one with
 /// more holds them in a boxed slice of their own.
 pub const INLINE_CAPTURES: usize = 2;
 
+/// How many arguments a partial application holds in its own allocation,
+/// beside its head; one with more holds them in a boxed slice of their own.
+pub const INLINE_PAP_ARGS: usize = 1;
+
 /// A closure's captured values. Up to [`INLINE_CAPTURES`] of them are kept
 /// inline, in the room [`Fun`]'s larger variants already give every `Fun`,
 /// so a closure of that many is one allocation, not two (SW-7420); more are
-/// in a boxed slice. `repr(C)`, for native code (`native_abi`): the inline
-/// values, or the slice's address and length, come first. A lambda's body
-/// knows which from the lambda's capture count, the same for every closure
-/// of it (`Program::validate`): with few it reads them at a fixed offset,
-/// with more through the address there.
+/// in a boxed slice. Native code reads them at a fixed offset or through
+/// the slice's address (see [`Held`]). A lambda's body knows which from the
+/// lambda's capture count, the same for every closure of it
+/// (`Program::validate`).
+pub type Captures = Held<INLINE_CAPTURES>;
+
+/// A partial application's arguments: up to [`INLINE_PAP_ARGS`] inline, so
+/// that a pap of that many is one allocation, as for [`Captures`]
+/// (SW-7425); more are in a boxed slice. Only the runtime reads them.
+pub type PapArgs = Held<INLINE_PAP_ARGS>;
+
+/// Values a `Fun` holds: up to `N` of them inline, more in a boxed slice.
+/// `repr(C)`, for native code (`native_abi`): the inline values, or the
+/// slice's address and length, come first, then the count.
 #[repr(C)]
-pub struct Captures {
-    at: CaptureStore,
+pub struct Held<const N: usize> {
+    at: HeldStore<N>,
     len: usize,
 }
 
 #[repr(C)]
-union CaptureStore {
-    /// While `len <= INLINE_CAPTURES`: the first `len` are initialised.
-    inline: std::mem::ManuallyDrop<[std::mem::MaybeUninit<Value>; INLINE_CAPTURES]>,
-    /// While `len > INLINE_CAPTURES`: `len` values.
+union HeldStore<const N: usize> {
+    /// While `len <= N`: the first `len` are initialised.
+    inline: std::mem::ManuallyDrop<[std::mem::MaybeUninit<Value>; N]>,
+    /// While `len > N`: `len` values.
     boxed: std::mem::ManuallyDrop<Box<[Value]>>,
 }
 
 #[allow(unsafe_code)]
-impl Captures {
-    /// No captures.
-    pub const fn none() -> Captures {
-        Captures {
-            at: CaptureStore {
-                inline: std::mem::ManuallyDrop::new(
-                    [const { std::mem::MaybeUninit::uninit() }; INLINE_CAPTURES],
-                ),
+impl<const N: usize> Held<N> {
+    /// No values.
+    pub const fn none() -> Held<N> {
+        Held {
+            at: HeldStore {
+                inline: std::mem::ManuallyDrop::new([const { std::mem::MaybeUninit::uninit() }; N]),
             },
             len: 0,
         }
@@ -175,9 +188,9 @@ impl Captures {
 
     /// The values `next` gives, `len` of them.
     #[inline]
-    fn build(len: usize, mut next: impl FnMut() -> Value) -> Captures {
-        if len <= INLINE_CAPTURES {
-            let mut c = Captures::none();
+    fn build(len: usize, mut next: impl FnMut() -> Value) -> Held<N> {
+        if len <= N {
+            let mut c = Held::none();
             // SAFETY: `c` is inline; slots below `c.len` are initialised,
             // and `len` is raised only after each is written.
             let slots = unsafe { &mut c.at.inline };
@@ -188,8 +201,8 @@ impl Captures {
             c
         } else {
             let boxed: Box<[Value]> = (0..len).map(|_| next()).collect();
-            Captures {
-                at: CaptureStore {
+            Held {
+                at: HeldStore {
                     boxed: std::mem::ManuallyDrop::new(boxed),
                 },
                 len,
@@ -202,9 +215,9 @@ impl Captures {
     /// # Safety
     /// `args` points at `n` initialised values the caller gives up.
     #[inline]
-    pub unsafe fn read_from(args: *const Value, n: usize) -> Captures {
+    pub unsafe fn read_from(args: *const Value, n: usize) -> Held<N> {
         let mut i = 0;
-        Captures::build(n, || {
+        Held::build(n, || {
             // SAFETY: the caller's contract; each is read once.
             let v = unsafe { args.add(i).read() };
             i += 1;
@@ -212,32 +225,39 @@ impl Captures {
         })
     }
 
+    /// The values `values` gives, which says truly how many it has.
+    #[inline]
+    pub fn from_exact(mut values: impl ExactSizeIterator<Item = Value>) -> Held<N> {
+        Held::build(values.len(), || {
+            values.next().expect("as many as its length")
+        })
+    }
+
     #[inline(always)]
     fn is_inline(&self) -> bool {
-        self.len <= INLINE_CAPTURES
+        self.len <= N
     }
 }
 
-impl From<Vec<Value>> for Captures {
+impl<const N: usize> From<Vec<Value>> for Held<N> {
     #[inline]
-    fn from(values: Vec<Value>) -> Captures {
+    fn from(values: Vec<Value>) -> Held<N> {
         let len = values.len();
-        if len > INLINE_CAPTURES {
+        if len > N {
             // The vector's buffer becomes the slice: no second allocation
             // and copy (the machine's `Closure` passes a fresh vector).
-            return Captures {
-                at: CaptureStore {
+            return Held {
+                at: HeldStore {
                     boxed: std::mem::ManuallyDrop::new(values.into_boxed_slice()),
                 },
                 len,
             };
         }
-        let mut values = values.into_iter();
-        Captures::build(len, || values.next().expect("as many as its length"))
+        Held::from_exact(values.into_iter())
     }
 }
 
-impl std::ops::Deref for Captures {
+impl<const N: usize> std::ops::Deref for Held<N> {
     type Target = [Value];
     #[inline(always)]
     #[allow(unsafe_code)]
@@ -254,7 +274,7 @@ impl std::ops::Deref for Captures {
     }
 }
 
-impl std::ops::DerefMut for Captures {
+impl<const N: usize> std::ops::DerefMut for Held<N> {
     #[inline(always)]
     #[allow(unsafe_code)]
     fn deref_mut(&mut self) -> &mut [Value] {
@@ -272,7 +292,7 @@ impl std::ops::DerefMut for Captures {
     }
 }
 
-impl Drop for Captures {
+impl<const N: usize> Drop for Held<N> {
     #[inline]
     #[allow(unsafe_code)]
     fn drop(&mut self) {
@@ -287,7 +307,7 @@ impl Drop for Captures {
     }
 }
 
-impl std::fmt::Debug for Captures {
+impl<const N: usize> std::fmt::Debug for Held<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_list().entries(self.iter()).finish()
     }
@@ -995,6 +1015,76 @@ mod tests {
                 }
                 drop(f);
             }
+        }
+    }
+
+    /// SW-7425: a pap of up to `INLINE_PAP_ARGS` arguments holds them in its
+    /// own allocation, beside its head; one of more holds them in a slice of
+    /// their own. The machine's and native code's ways of making one both
+    /// get there.
+    #[test]
+    fn few_pap_arguments_are_in_the_pap() {
+        let inside = |f: &Rc<Fun>| {
+            let Fun::Pap { args, .. } = &**f else {
+                unreachable!()
+            };
+            let start = Rc::as_ptr(f) as usize;
+            let at = args.as_ptr() as usize;
+            (
+                start < at && at < start + std::mem::size_of::<Fun>(),
+                args.len(),
+            )
+        };
+        let text = Value::text(Text::from("held"));
+        let head = || Value::Fun(Rc::new(Fun::Global(3)));
+        for n in 0..=INLINE_PAP_ARGS + 2 {
+            let values: Vec<Value> = (0..n).map(|_| text.clone()).collect();
+            let made = [
+                Rc::new(Fun::Pap {
+                    head: head(),
+                    args: values.clone().into(),
+                }),
+                Rc::new(Fun::Pap {
+                    head: head(),
+                    args: PapArgs::from_exact(values.clone().into_iter()),
+                }),
+                Rc::new(Fun::Pap {
+                    head: head(),
+                    args: moved_out(values.clone()),
+                }),
+            ];
+            for f in &made {
+                assert_eq!(inside(f), (n <= INLINE_PAP_ARGS, n), "{n}");
+                let Fun::Pap { args, head } = &**f else {
+                    unreachable!()
+                };
+                assert!(matches!(head, Value::Fun(g) if matches!(**g, Fun::Global(3))));
+                assert!(
+                    args.iter()
+                        .all(|v| matches!(v, Value::Text(t) if t.to_string() == "held"))
+                );
+            }
+            drop(made);
+            drop(values);
+        }
+        // Every copy given to a pap was dropped with it.
+        let Value::Text(t) = &text else {
+            unreachable!()
+        };
+        assert_eq!(t.references(), 1);
+    }
+
+    /// The values of `values`, moved out as native code's `sw_pap` moves
+    /// its arguments.
+    #[allow(unsafe_code)]
+    fn moved_out(mut values: Vec<Value>) -> PapArgs {
+        let n = values.len();
+        // SAFETY: the vector forgets its values once they are read, so each
+        // is moved once.
+        unsafe {
+            let held = PapArgs::read_from(values.as_ptr(), n);
+            values.set_len(0);
+            held
         }
     }
 
