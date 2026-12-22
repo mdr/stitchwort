@@ -68740,14 +68740,14 @@
     {
       "id": 7444,
       "title": "[Fable] Kernel computes a huge glued number about 6 times on a family-case probe (~37 s): check_case's goal read-back (SW-7437 F1), conversion in check_app and infer_eq_typed, infer_eq declaring equations, opaque_unfold declaring an unfolding lemma; design a kernel-side read-back/conversion change that keeps calls as written where no answer depends on computing them (spec + soundness set) (SW-7439 finding)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 22 Dec 13:21 as a Fable paper lane (design note docs/proposals/kernel-kept-calls.md); expected 45 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
