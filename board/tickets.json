@@ -1,5 +1,5 @@
 {
-  "next": 7491,
+  "next": 7492,
   "tickets": [
     {
       "id": 47,
@@ -69440,7 +69440,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 23:13: a dozen rules fully fuse 118 of 416 sites (28%), 40 rules 48%: under stage B's line of half, so fusion by proved rules isn't recommended (D4152). Fable is revising stage B with these counts. Model result: Sonnet, worked, 12 min (est. 35).",
+      "body": "22 Dec 23:13: a dozen rules fully fuse 118 of 416 sites (28%), 40 rules 48%: under stage B's line of half, so fusion by proved rules isn't recommended (D4152). Fable is revising stage B with these counts. Model result: Sonnet, worked, 12 min (est. 35).\n\n22 Dec 23:17: Fable's revision: D4152 withdrawn. An intermediate list costs about 140 instructions an element today; copying list walkers for the function feeding them could reach up to 70% of sites, to be looked at again after SW-7490 and SW-7477.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69479,6 +69479,21 @@
       "id": 7490,
       "title": "[Opus] Native templates, the part that needs no kinds: a two-way switch as compare and branch, reuse tokens trusted, refilled fields not erased first (SW-7477's trial: 4.0% of instructions on average, rbmap 11.5%)",
       "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7491,
+      "title": "[Opus] Optimiser: copy a function that walks a list for the std function feeding it (ceiling 70% of 416 sites); first rerun list-cost.sh and the disk ladder after SW-7490/7477: only if a list still costs over 80 instructions an element (natural-code-fast.md 3a)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
