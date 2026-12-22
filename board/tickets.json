@@ -1,5 +1,5 @@
 {
-  "next": 7473,
+  "next": 7474,
   "tickets": [
     {
       "id": 47,
@@ -68840,14 +68840,14 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:04: resumed (Opus) with SW-7455's fallback, est. 25 min.\n\n22 Dec 16:21: fallback added (083701e6af), all six probes check, pick 12.3 s -> 0. Second Fable review started. Model result: Opus, worked, 17 min for the resumed part (est. 25).\n\n22 Dec 16:30: second Fable review: merge after one fix. The fallback misses a discarded lambda that is costly to evaluate; the hypothesis form is already on main since SW-7434 (4,564 to 167.8 M steps at 22 levels; refused at about 28). Fix (a step allowance for the as-written attempt) covers both, in this lane, est. 25 min.\n\n22 Dec 20:14: the allowance is in (1bd9b0e545): 2 M steps and a big-number limit per as-written attempt, then the older read-back. Costly lambdas check in under 0.2 s where main stops; SW-7458's 30-arm shape 9.3 s to 1.3 s. Third Fable review started. Model result: Opus, worked, about 42 min for this part (est. 25), with two pauses and a restart.",
+      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:04: resumed (Opus) with SW-7455's fallback, est. 25 min.\n\n22 Dec 16:21: fallback added (083701e6af), all six probes check, pick 12.3 s -> 0. Second Fable review started. Model result: Opus, worked, 17 min for the resumed part (est. 25).\n\n22 Dec 16:30: second Fable review: merge after one fix. The fallback misses a discarded lambda that is costly to evaluate; the hypothesis form is already on main since SW-7434 (4,564 to 167.8 M steps at 22 levels; refused at about 28). Fix (a step allowance for the as-written attempt) covers both, in this lane, est. 25 min.\n\n22 Dec 20:14: the allowance is in (1bd9b0e545): 2 M steps and a big-number limit per as-written attempt, then the older read-back. Costly lambdas check in under 0.2 s where main stops; SW-7458's 30-arm shape 9.3 s to 1.3 s. Third Fable review started. Model result: Opus, worked, about 42 min for this part (est. 25), with two pauses and a restart.\n\n22 Dec 20:23: third Fable review: sound, N1/N2 closed, order and cache can't change a verdict; fix T1 first (a value too costly to write that also holds a huge number hangs where main takes 0.8 s), and T2-T4. Back with the lane, est. 25 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69178,6 +69178,19 @@
     {
       "id": 7472,
       "title": "A build option that skips only the native code cache, so timing code generation doesn't recheck the whole project (SW-7466 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7473,
+      "title": "Generating the equations of a many-armed match computes a huge number in its hypotheses, also with 4 arms, over 14 s on main (SW-7450; may belong to kernel-kept-calls stages 2 and 3)",
       "status": "backlog",
       "agent": "",
       "where": "",
