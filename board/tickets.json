@@ -1,5 +1,5 @@
 {
-  "next": 7471,
+  "next": 7473,
   "tickets": [
     {
       "id": 47,
@@ -69088,14 +69088,14 @@
     {
       "id": 7466,
       "title": "Native, arm64: move the stack pointer once in each prologue and epilogue, by rewriting Cranelift's finished code in code_cache::define; binary-trees 1.84x faster, others 0-5% (SW-7460 section 5)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Orchestrator's call (behaviour and instruction counts unchanged, reversible). Started 22 Dec 17:46, Opus, est. 45 min.",
+      "body": "Orchestrator's call (behaviour and instruction counts unchanged, reversible). Started 22 Dec 17:46, Opus, est. 45 min.\n\n22 Dec 19:54: lane done (fc9e2378b0): binary-trees 1.84x faster, const-fold 1.06, matcher and dijkstra 1.05, spectral-norm 1.02; compile time -0.7 to +1.5%. Opus review started. Model result: Opus, worked, 48 min with 14 on hold (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69129,14 +69129,14 @@
     {
       "id": 7469,
       "title": "[Opus] stitchwort build --optimize: compile through clang for a faster program and a slower build; Cranelift stays the default (D4145, D4147)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.",
+      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.\n\nStarted 22 Dec 19:54, Opus, est. 100 min, on top of lane/SW-7466 while that is reviewed.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69152,6 +69152,34 @@
       ],
       "epic": "performance",
       "body": "Started 22 Dec 19:35, Opus, est. 60 min. Next in the performance stream Matt asked to proceed with (22 Dec).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7471,
+      "title": "Native code cache: its build fingerprint doesn't cover crates/native, so a change made after Cranelift's IR would silently reuse old machine code (SW-7466)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7472,
+      "title": "A build option that skips only the native code cache, so timing code generation doesn't recheck the whole project (SW-7466 friction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
