@@ -1,5 +1,5 @@
 {
-  "next": 7482,
+  "next": 7483,
   "tickets": [
     {
       "id": 47,
@@ -69338,6 +69338,21 @@
       "labels": [],
       "epic": "performance",
       "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7482,
+      "title": "[Fable] Paper: which library changes let natural-style programs (dijkstra, disk, memory-game) run nearly as fast as Lean's hand-written ports; a staged plan (after SW-7470)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 22:40: D4151 (Matt): yes to the overnight plan. Fable paper started, expected 60 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
