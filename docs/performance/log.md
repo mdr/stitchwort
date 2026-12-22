@@ -8875,7 +8875,7 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   native offset or `probe_layout` check changes. The machine's pap
   (`from_exact` of its registers' drain), `sw_pap` and `entry` build one
   with no second allocation; the slow apply's under-application still
-  goes through its argument vector (none on these benchmarks). Second:
+  goes through its argument vector (none on expressions). Second:
   a pap whose head is shared (a global's or a twin's function value)
   gives the head up first, a decrement, then frees its arguments as a
   closure's drop does, without a work list when at most one is deep.
@@ -8902,5 +8902,5 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
 - **Tests.** `value::tests::few_pap_arguments_are_in_the_pap` (zero to
   three arguments, made from a vector, an iterator and moved from memory
   as `sw_pap` does: up to one sits inside the `Fun`; doesn't compile on
-  main, and with `INLINE_PAP_ARGS` 0 fails at one argument) and
+  main, where a pap's arguments are always boxed) and
   `value::tests::pap_chains_are_freed_without_recursing`.
