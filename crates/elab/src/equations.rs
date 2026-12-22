@@ -6059,7 +6059,6 @@ fn performs_abilities(
     let mut look = |level: usize, v: &Value| -> stitchwort_core::budget::Result<bool> {
         let (t, as_written) = crate::check::quote_or_written(g, level, v)?;
         unknown |= as_written && mentions_type_call(g, &t);
-        unknown |= as_written && mentions_type_call(g, &t);
         Ok(mentions_computation(g, &t))
     };
     let mut v = eval(g, &[], ty)?;

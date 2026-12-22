@@ -1303,6 +1303,18 @@ pub(crate) fn within_read_steps<T, E>(
 /// a read-back; 1.5 M steps of counting, 70 ms).
 pub(crate) const READ_WORDS: u64 = 2_000_000_000;
 
+/// [`READ_WORDS`], or the count `STITCHWORT_READ_WORDS` names: a test of what
+/// happens to a read that is cut short needn't do 2 G words of work.
+fn read_words() -> u64 {
+    static WORDS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *WORDS.get_or_init(|| {
+        std::env::var("STITCHWORT_READ_WORDS")
+            .ok()
+            .and_then(|w| w.parse().ok())
+            .unwrap_or(READ_WORDS)
+    })
+}
+
 /// [`within_read_steps`], doing at most [`READ_WORDS`] words of big-number
 /// work too: `None` where it would do more. For a read-back only: its
 /// fallback is a convertible term, so a read cut short changes how a term
@@ -1314,7 +1326,7 @@ pub(crate) fn within_read_work<T, E>(
     let budget = &g.machine.budget;
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
-    let read = within_read_steps(g, || budget.limited_words(READ_WORDS, read))?.flatten();
+    let read = within_read_steps(g, || budget.limited_words(read_words(), read))?.flatten();
     if read.is_none() {
         budget.set_ran_out_in(ran_out_in);
     }

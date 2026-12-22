@@ -236,12 +236,12 @@ fn doc_says_which_equations_were_not_generated_and_why() {
 }
 
 /// A type that is a call too big to compute, read back as written, may
-/// compute to a computation type: `T (tower 3 3 % 7)` is `Nat → {Fail}
+/// compute to a computation type: `T (tower 2 3 % 7)` is `Nat → {Fail}
 /// Nat`, which the definitions below take and return. Their equations aren't
 /// generated, as for any definition that performs abilities, and the reason
 /// says the type couldn't be told (SW-7441; it once read as no abilities,
-/// so `h.eq1` was `h 0 = (n => Done n)`). About half a minute each: the
-/// number must take more than the read-back's 2 G words of work.
+/// so `h.eq1` was `h 0 = (n => Done n)`). `STITCHWORT_READ_WORDS` lowers the
+/// read-back's word allowance so that a small number cuts it short.
 #[test]
 fn doc_declines_equations_when_a_cut_short_type_may_perform_abilities() {
     let dir = folder("cut-short");
@@ -258,17 +258,31 @@ def T (n: Nat): Type := match n with
   | 4 => Nat -> {Fail} Nat
   | _ => Nat
 
-def g (x: T (tower 3 3 % 7)): Nat := match x with
+def g (x: T (tower 2 3 % 7)): Nat := match x with
   | f => 0
 
-def h (k: Nat): T (tower 3 3 % 7) := match k with
+def h (k: Nat): T (tower 2 3 % 7) := match k with
   | 0 => n => n
   | Succ j => n => j
 ";
     std::fs::write(dir.join("a.sw"), file).unwrap();
     for (name, arms) in [("g", 1), ("h", 2)] {
-        let (code, out, err) = run("doc", &dir, &[&format!("Main.{name}"), "a.sw", "--json"]);
-        assert_eq!(code, 0, "{out}\n{err}");
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args([
+                "doc",
+                &format!("Main.{name}"),
+                "a.sw",
+                "--json",
+                "--cache-dir",
+            ])
+            .arg(Path::new(env!("CARGO_TARGET_TMPDIR")).join("search-cache"))
+            .env("STITCHWORT_READ_WORDS", "100")
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let out = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(0), "{out}");
         let report: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(report["equations"]["total"], 0, "{report}");
         let skipped = report["equations"]["skipped"].as_array().unwrap();
