@@ -1,5 +1,5 @@
 {
-  "next": 7483,
+  "next": 7484,
   "tickets": [
     {
       "id": 47,
@@ -69257,6 +69257,34 @@
     {
       "id": 7476,
       "title": "[Opus] Native: free a dead cell by a short path straight onto the cell free list, held to 16 MB (docs/proposals/leaner-native-code.md, stage 1; takes in SW-7461)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 21:22: starting on Opus, expected 45 min.\n\n22 Dec 21:37: first version 1.07x on the core ten, but one 16 MB limit raised binary-trees' peak 35 to 48 MB. Orchestrator's call: two thresholds, 64 MB for native code's own push and 16 MB for the new routine.\n\n22 Dec 22:28: final timing (least of 5, quiet): core ten 1.07x, 1.08x through clang; worst peak memory +8.6% (scan). Opus review: merge, four low findings being fixed on the branch first. Model result: Opus, worked, about 55 min in three rounds (est. 45).\n\n22 Dec 22:46: merged and verified on main (105, 132 and 43 tests). A last round put a size compare before every unpack (disk +0.8% instructions, still 11.6% under main before); it also stops a cell with too few fields being read past its end.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": [
+        "21c311c4f8",
+        "1b02f93b77",
+        "0c1935387f",
+        "374818264d",
+        "71f7787e8f",
+        "4afe1ec70b",
+        "d04e8349f7",
+        "53d7bbab1c",
+        "a9f9c821c3",
+        "264abe995b",
+        "dd0f2975b5",
+        "626fdfea99"
+      ]
+    },
+    {
+      "id": 7477,
+      "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
       "status": "doing",
       "agent": "",
       "where": "",
@@ -69264,22 +69292,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 21:22: starting on Opus, expected 45 min.\n\n22 Dec 21:37: first version 1.07x on the core ten, but one 16 MB limit raised binary-trees' peak 35 to 48 MB. Orchestrator's call: two thresholds, 64 MB for native code's own push and 16 MB for the new routine.\n\n22 Dec 22:28: final timing (least of 5, quiet): core ten 1.07x, 1.08x through clang; worst peak memory +8.6% (scan). Opus review: merge, four low findings being fixed on the branch first. Model result: Opus, worked, about 55 min in three rounds (est. 45).",
-      "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
-    },
-    {
-      "id": 7477,
-      "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
-      "labels": [
-        "kind:perf"
-      ],
-      "epic": "performance",
-      "body": "",
+      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69353,6 +69366,21 @@
       ],
       "epic": "performance",
       "body": "22 Dec 22:40: D4151 (Matt): yes to the overnight plan. Fable paper started, expected 60 min.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7483,
+      "title": "[Sonnet] Tie the constructor cells the runtime builds (IO and Files replies, effect nodes) to their types' field counts with a test: Field and Peek read them with no size check (SW-7476)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
