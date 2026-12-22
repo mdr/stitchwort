@@ -1,5 +1,5 @@
 {
-  "next": 7493,
+  "next": 7494,
   "tickets": [
     {
       "id": 47,
@@ -69125,12 +69125,12 @@
     {
       "id": 7467,
       "title": "Offer Cranelift upstream the single stack-pointer move in arm64 prologues, as its x86-64 back end does (aarch64/abi.rs gen_clobber_save); ask Matt before posting anything",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 23:32: bytecodealliance/wasmtime pull request 15767 (20 Dec, in review) does most of our change, so nothing to offer. Nothing was posted. See docs/reviews/SW-7467-cranelift-offer.md. Model result: Sonnet, worked, 3 min (est. 20).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69521,6 +69521,19 @@
       "labels": [
         "kind:perf"
       ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7493,
+      "title": "At the next Cranelift upgrade: retire or cut down crates/native/src/prologue.rs if wasmtime 15767 merged (it still moves sp twice; measure on binary-trees), and allow for x29 reloaded into a temporary register before tail calls (SW-7467)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
