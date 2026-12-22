@@ -69133,14 +69133,14 @@
     {
       "id": 7469,
       "title": "[Opus] stitchwort build --optimize: compile through clang for a faster program and a slower build; Cranelift stays the default (D4145, D4147)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.\n\nStarted 22 Dec 19:54, Opus, est. 100 min, on top of lane/SW-7466 while that is reviewed.",
+      "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.\n\nStarted 22 Dec 19:54, Opus, est. 100 min, on top of lane/SW-7466 while that is reviewed.\n\nLane, 22 Dec 20:38: done in 42 min (expected 100). `build --optimize` makes native code with clang: core ten 1.23 times faster, all 18 programs 1.23, code generation 0.3 to 4.1 s. Works with nixpkgs' clang 21 and Apple's 21; Linux is untested and warns. Also does SW-7471: both caches of machine code are keyed by a hash of crates/native's source. Figures: docs/performance/log.md.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
