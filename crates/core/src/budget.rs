@@ -624,7 +624,9 @@ pub struct Budget {
     /// fails with [`ResourceError::Cancelled`], until [`Budget::reset`].
     cancelled: Cell<bool>,
     /// Whether an operation on a big number costs a step per machine word
-    /// it works through ([`Budget::number_words`]).
+    /// it works through ([`Budget::number_words`]). On by default, so a
+    /// check can't spend minutes multiplying out a number that only a branch
+    /// it can't rule out would use (SW-7434).
     number_words: Cell<bool>,
     /// A wall-clock deadline for the operations running, if the host set one
     /// ([`Budget::set_deadline`]), read every [`POLL`] steps like the
@@ -669,7 +671,7 @@ impl Default for Budget {
             cancel: RefCell::new(None),
             watching: Cell::new(false),
             cancelled: Cell::new(false),
-            number_words: Cell::new(false),
+            number_words: Cell::new(true),
             deadline: Cell::new(None),
             timed_out: Cell::new(false),
             work_cap: Cell::new(None),
