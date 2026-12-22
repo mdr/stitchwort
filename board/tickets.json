@@ -1,5 +1,5 @@
 {
-  "next": 7466,
+  "next": 7469,
   "tickets": [
     {
       "id": 47,
@@ -69000,17 +69000,19 @@
     {
       "id": 7460,
       "title": "[Opus] Native: send build --native's IR through clang behind a flag, spike on all fifteen benchmarks and the twins; predicts plain programs 1.4x faster, stop under 1.25x (native-gap.md stage 1; waits on D4144)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "D4144 (Matt, 22 Dec 2026): yes. Started 22 Dec 16:07, Opus, est. 75 min (stop 110). Whether shipped Stitchwort may depend on a C compiler (D4145) is asked after its numbers.\n\n22 Dec 17:12, final timings (cycles, least of 5, load 4.4-5.8): plain six 1.49x faster with clang -O1, 1.13x with Cranelift's prologues rewritten, clang over the fixed build 1.32x; core ten against Lean 3.03 today, 2.78 fixed, 2.26 clang. Prologue fix is nearly all binary-trees (1.83x). Clang takes 0.7-23 s a program. Report to come.\n\n22 Dec 17:42: corrected timings, replacing the earlier note's (the prologue rewrite had skipped functions). Times faster than today: core ten 1.09 fixed Cranelift, 1.33 clang -O1; plain six 1.14 and 1.50; all 18 1.06 and 1.31; clang over fixed 1.24. Against Lean (today, fixed, clang): core ten 3.00, 2.77, 2.25; plain six 1.80, 1.58, 1.20.",
+      "body": "D4144 (Matt, 22 Dec 2026): yes. Started 22 Dec 16:07, Opus, est. 75 min (stop 110). Whether shipped Stitchwort may depend on a C compiler (D4145) is asked after its numbers.\n\n22 Dec 17:12, final timings (cycles, least of 5, load 4.4-5.8): plain six 1.49x faster with clang -O1, 1.13x with Cranelift's prologues rewritten, clang over the fixed build 1.32x; core ten against Lean 3.03 today, 2.78 fixed, 2.26 clang. Prologue fix is nearly all binary-trees (1.83x). Clang takes 0.7-23 s a program. Report to come.\n\n22 Dec 17:42: corrected timings, replacing the earlier note's (the prologue rewrite had skipped functions). Times faster than today: core ten 1.09 fixed Cranelift, 1.33 clang -O1; plain six 1.14 and 1.50; all 18 1.06 and 1.31; clang over fixed 1.24. Against Lean (today, fixed, clang): core ten 3.00, 2.77, 2.25; plain six 1.80, 1.58, 1.20.\n\nDone as a spike: report and probes merged (eaf33797c3); the emitter stays unmerged on branch lane/SW-7460 (73f375e152, 9785ef2905) until D4145. Reviewed by the orchestrator. Model result: Opus, worked, 97 min (est. 75).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "eaf33797c3"
+      ]
     },
     {
       "id": 7461,
@@ -69073,6 +69075,47 @@
     {
       "id": 7465,
       "title": "Elaborator: quote_folded's fallback reads folded again under the same READ_STEPS, so a function-typed goal 2^20 levels deep is refused as too large; read it within the operation's own limits (SW-7450 second review; not a regression, the pre-SW-7434 compiler refuses it too)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7466,
+      "title": "Native, arm64: move the stack pointer once in each prologue and epilogue, by rewriting Cranelift's finished code in code_cache::define; binary-trees 1.84x faster, others 0-5% (SW-7460 section 5)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Orchestrator's call (behaviour and instruction counts unchanged, reversible). Started 22 Dec 17:46, Opus, est. 45 min.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7467,
+      "title": "Offer Cranelift upstream the single stack-pointer move in arm64 prologues, as its x86-64 back end does (aarch64/abi.rs gen_clobber_save); ask Matt before posting anything",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7468,
+      "title": "clippy --all-targets fails on crates/native/tests/it/handler_direct.rs:1373 (useless_format, SW-7400)",
       "status": "backlog",
       "agent": "",
       "where": "",
