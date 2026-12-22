@@ -68685,14 +68685,14 @@
     {
       "id": 7441,
       "title": "[Sonnet] performs_abilities: when its read-back falls back to a call as written (word cap from SW-7436 or step cap) and that call computes a type, skip the equations with an honest reason instead of deciding 'no abilities' (probes g/h with T (tower 6 3 % 7) in docs/reviews/SW-7436-review.md generate eq1 = (n => Done n) where main declines); also recheck auto's mentions_match and similar look-for-a-shape checks on cut-short read-backs (SW-7436 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec: fixed in 681e980b30: performs_abilities returns Performs/None/Unknown; Unknown (fallback read still holds a type-valued call) skips equations with 'its type couldn't be computed far enough to tell whether it performs abilities'. Test doc_declines_equations_when_a_cut_short_type_may_perform_abilities (43 s; fails on old binary). mentions_match left: message note only.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
