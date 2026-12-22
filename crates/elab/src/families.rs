@@ -943,14 +943,14 @@ fn enter(
     // SW-7440): the unifier only substitutes into them, asks of a context
     // value only whether it is still its own variable (as written or
     // unfolded, a variable reads back as itself), and finds a type's
-    // variables by reading it back unfolded itself (`occurs`).
+    // variables by reading it back unfolded itself (`occurs`). A value too
+    // large to write out as written is read back unfolded.
     let parts = [params, indices, &result];
     let mut solved = kernel::reread(&g, level, &parts.concat())?.into_iter();
     let mut take = |n: usize| solved.by_ref().take(n).collect::<Vec<_>>();
     let (params, indices, result) = (take(params.len()), take(indices.len()), take(result.len()));
-    let identity: Vec<Value> = (0..level).map(Value::var).collect();
     let parts = [&cx.env[..], &cx.types, &[goal]].concat();
-    let mut written = kernel::reread_in(&g, &identity, &parts)?.into_iter();
+    let mut written = kernel::reread_kept(&g, level, &parts)?.into_iter();
     let env: Vec<Value> = written.by_ref().take(cx.env.len()).collect();
     let types: Vec<Value> = written.by_ref().take(cx.types.len()).collect();
     let extra: Vec<Value> = written.collect();
