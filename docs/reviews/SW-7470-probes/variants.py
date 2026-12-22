@@ -3,7 +3,8 @@
 
 Builds each program with the SW-7470 template edits LETTERS name (kinds.rs in
 kinds.patch; "-" for none), checks it prints expected.txt and prints its least
-instructions of two runs (/usr/bin/time -l), in thousands of millions."""
+instructions and cycles of RUNS (2) runs (/usr/bin/time -l), in thousands of
+millions, and its peak memory."""
 import os, re, subprocess, sys, tomllib
 from pathlib import Path
 ROOT = Path("/Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-7470"); OUT = Path(os.environ.get("OUT", ".")).resolve()
@@ -23,11 +24,12 @@ for name in names:
         p = subprocess.run(["nice", "-n", "19", sw, "build", "--native", target, *where, "-o", str(exe)], env=env, capture_output=True, text=True, cwd=ROOT)
         if p.returncode: row.append("BUILD " + p.stderr[-300:]); continue
         least = None
-        for _ in range(2):
+        for _ in range(int(os.environ.get('RUNS', 2))):
             r = subprocess.run(["nice", "-n", "19", "/usr/bin/time", "-l", exe, *e.get("args", [])], stdin=open(source, "rb"), capture_output=True)
             if r.stdout != want: least = "WRONG"; print(r.stdout[:200], r.stderr[:300]); break
             n = float(re.search(rb"(\d+)\s+instructions retired", r.stderr)[1]) / 1e9
             c = float(re.search(rb"(\d+)\s+cycles elapsed", r.stderr)[1]) / 1e9
-            least = min(least, (n, c)) if least else (n, c)
-        row.append(least if isinstance(least, str) else f"{least[0]:.2f}/{least[1]:.2f}"); exe.unlink()
+            m = int(re.search(rb"(\d+)\s+maximum resident", r.stderr)[1]) >> 20
+            least = tuple(map(min, least, (n, c, m))) if least else (n, c, m)
+        row.append(least if isinstance(least, str) else f"{least[0]:.2f}/{least[1]:.2f}/{least[2]}M"); exe.unlink()
     print(f"{name:14}", *[f"{s}:{v}" for s, v in zip(sets, row)], flush=True)
