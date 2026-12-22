@@ -397,6 +397,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_CHECK_OPERATIONS` | Checks that every path reaching a guard has opened an operation (SW-4861). Only in test builds and `test-bypass` builds (`stitchwort-core/test-bypass`; `task build` passes `--features stitchwort-cli/dev`, and tests enable it). | switch | `check` | |
 | `STITCHWORT_CHECK_REBUILDS` | Makes lowering check rebuilt fields everywhere, not only inside `checking_rebuilds`. | switch | `run`, `build` | |
 | `STITCHWORT_CHECK_TEST_LEVELS` | Turns on the test-only check that the two values of `meet_in_evaluation` are below the test's first level. Needs `stitchwort-core/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | switch | tests | |
+| `STITCHWORT_CLANG` | The clang `build --optimize` makes native code with: one program, without options (default: `clang` on the `PATH`). Not `$CC`, which `build` links with and which may be gcc. To try other options, name a script that adds them. | program | `build --optimize` | |
 | `STITCHWORT_DEBUG_FORCE_UNGLUED` | Precedes every folded read-back with an unfolded one with gluing off; its result is thrown away. | switch | `check` | |
 | `STITCHWORT_DECIDE_BOTH` | `decide` also decides from the unfolded proposition, to compare. | switch | `check` | |
 | `STITCHWORT_DIFFERENTIAL_DEPTH` | Overrides the comparison depth the differential test's stack allows. | count | tests | |
@@ -433,7 +434,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_GUARD` | Build-time: the stack guard size in bytes for the web crate (empty is the default). | bytes | web build | [Stack](#stack) |
 | `STITCHWORT_GUIDE_CHAPTER` | Limits the guide quoting test to chapters whose file name contains this text (`task guide:one CHAPTER=…`). | text | tests | [Snapshots](#snapshots-and-generated-text) |
 | `STITCHWORT_GUIDE_UPDATE` | Rewrites the guide's checked example output instead of failing. | non-empty | tests | [Snapshots](#snapshots-and-generated-text) |
-| `STITCHWORT_JOBS` | How many workers `check` uses when `--jobs` isn't given (default `auto`, D3742). | count or `auto` | `check` | [Running tests in a lane](#running-tests-in-a-lane) |
+| `STITCHWORT_JOBS` | How many workers `check` uses when `--jobs` isn't given (default `auto`, D3742), and how many clangs `build --optimize` runs at once. | count or `auto` | `check`, `build --optimize` | [Running tests in a lane](#running-tests-in-a-lane) |
 | `STITCHWORT_JOBS_SEED` | Seeds the order the parallel check takes its files in, to reproduce a run. | count | `check` | |
 | `STITCHWORT_KERNEL_DEBUG` | Prints each refusal the kernel makes, as it happens. | switch | `check` | [Kernel debug switch](#kernel-debug-switch) |
 | `STITCHWORT_KERNEL_FINGERPRINT` | Not set by hand: the kernel's fingerprint, for carrying cache entries over. | build-time | `check` | |
@@ -448,6 +449,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_MEM_PEAK_FILE` | The file `dev/memguard` writes a step's peak memory to. | path | tiers | [Tier reports](#tier-reports) |
 | `STITCHWORT_MEM_REPORT` | `1` makes `dev/memguard` report the peak. | `1` | tiers | [Memory](#memory) |
 | `STITCHWORT_NATIVE_DUMP` | Dumps the native code generator's output. | switch | `run`, `build` | |
+| `STITCHWORT_NATIVE_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the native crate's source into the binary; part of the keys of kept machine code. | build-time | `run`, `build`, `test` | |
 | `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. | count | `run` | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_NATIVE_PARTS` | Compiles every body in parts of this many instructions, so tests exercise large-body code. | count | `run` | |
 | `STITCHWORT_NATIVE_PC_MAP` | A file the native test writes its pc map to. | path | tests | |

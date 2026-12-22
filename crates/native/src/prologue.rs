@@ -40,11 +40,6 @@
 use cranelift_codegen::CompiledCode;
 use cranelift_codegen::isa::TargetIsa;
 
-/// The rewrite's version, part of the code cache's key: the compiler's
-/// fingerprint doesn't cover this crate. Raise it with any change to what
-/// [`finished`] writes.
-pub(crate) const VERSION: u8 = 1;
-
 /// The switch that leaves Cranelift's pushes as they are, to compare speed
 /// or rule the rewrite out of a bug.
 const PUSHES: &str = "STITCHWORT_NATIVE_PUSHES";

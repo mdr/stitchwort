@@ -16,6 +16,8 @@ mod float;
 mod float_paths;
 #[cfg(unix)]
 mod keys_mode;
+#[cfg(feature = "native")]
+mod optimize;
 mod partial_handlers;
 mod run;
 mod run_js;

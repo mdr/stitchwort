@@ -8,7 +8,8 @@
 //!   compiled to machine code, which `stitchwort run --native` runs.
 //! - Stage S5 of standalone-executables.md (`aot`): the same code in an
 //!   object file, which `stitchwort build --native` links into an
-//!   executable.
+//!   executable. With `--optimize` clang makes the machine code instead, from
+//!   the same IR written as C (`c_backend`, `clang`).
 //!
 //! Cranelift is optional where it matters: the `stitchwort` binary takes this
 //! crate only with its `native` feature, and the WebAssembly playground never
@@ -18,8 +19,15 @@
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+/// A hash of this crate's source: part of what code kept between builds is
+/// kept under (`code_cache`, `clang`), with what the driver's fingerprint
+/// covers.
+pub const FINGERPRINT: &str = env!("STITCHWORT_NATIVE_FINGERPRINT");
+
 pub mod aot;
+pub mod c_backend;
 pub mod checks;
+pub mod clang;
 pub mod code_cache;
 pub mod frames;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -27,4 +35,5 @@ pub mod map_jit;
 pub mod n1;
 mod pc_map_file;
 pub mod prologue;
+mod slots;
 pub mod spike;
