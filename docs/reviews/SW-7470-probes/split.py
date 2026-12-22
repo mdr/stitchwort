@@ -45,8 +45,9 @@ def kind(pc):
     return "arith/addr"
 d = json.load(open(trace)); slide = d["slide"]
 bysym, bypart, byop, bykind, rtk, byinstr = Counter(), Counter(), Counter(), Counter(), Counter(), defaultdict(Counter)
-n = 0; cache = {}; unk = Counter()
+n = 0; cache = {}; unk = Counter(); callers = Counter()
 for w in d["windows"]:
+    last = "(before the window)"
     for raw in w:
         pc = raw - slide; n += 1
         if pc not in cache:
@@ -54,6 +55,8 @@ for w in d["windows"]:
         s, off, t, k = cache[pc]
         bysym[short(s) if s else "system library"] += 1
         native = s in bodies
+        if native: last = f"{s} {t[0]} {bodies[s]['instrs'][t[0]]}" if t and t[0] is not None else s
+        else: callers[last] += 1
         (bykind if native else rtk)[k] += 1
         if t:
             i, part = t; ins = bodies[s]["instrs"][i] if i is not None else "-"
@@ -75,6 +78,7 @@ if "--walk" in sys.argv:
 print(f"{exe}: {n} traced instructions stand for {total} G")
 print("\nby symbol"); [print(" ", g(c), s) for s, c in bysym.most_common(int(opt("--top", 22)))]
 nat = sum(bypart.values()); print(f"\ncompiled bodies {g(nat)}; the runtime and system {g(n-nat)}")
+print("\nthe runtime, by the compiled code that called it"); [print(" ", g(c), s) for s, c in callers.most_common(int(opt("--callers", 12)))]
 print("\ncompiled code by part"); [print(" ", g(c), s) for s, c in bypart.most_common()]
 print("\ncompiled code by bytecode instruction"); [print(" ", g(c), *s) for s, c in byop.most_common(int(opt("--ops", 24)))]
 print("\ncompiled code by machine instruction"); [print(" ", g(c), s) for s, c in bykind.most_common()]

@@ -1,0 +1,1057 @@
+diff --git a/crates/native/src/kinds.rs b/crates/native/src/kinds.rs
+new file mode 100644
+index 0000000000..b456906399
+--- /dev/null
++++ b/crates/native/src/kinds.rs
+@@ -0,0 +1,503 @@
++//! SW-7470, a throwaway: what kinds of value each register can hold, worked
++//! out from the bytecode of the whole program, to measure what templates that
++//! know kinds would save. NOT SOUND in general: what the runtime and natives
++//! build is only roughly accounted for (`made_elsewhere`).
++//!
++//! `STITCHWORT_KINDS`, read when a program is built, has a letter for each
++//! edit: k (skip reference counting for kinds that hold none), n (take every
++//! `Nat` to be small: a ceiling), s (a two-way `Switch` is a compare), r (a
++//! known reuse token isn't re-checked), e (a field moved out of a cell that
++//! is refilled isn't erased first), c (no limit checks).
++
++use std::collections::BTreeMap;
++use stitchwort_core::native::Native;
++use stitchwort_rt::code::{Code, Image, Instr, MOVE, NO_REG, Ops, Reg};
++use stitchwort_rt::ir::{GlobalKind, HoleOp, PrimOp, Program};
++use stitchwort_rt::native_abi::*;
++use stitchwort_rt::natives::{ArrayNative, IntNative};
++use stitchwort_rt::value::{Fun, Value};
++
++pub type Mask = u16;
++pub const ALL: Mask = 0x0fff;
++pub const OWNING: Mask = OWNING_TAGS as Mask;
++const fn bit(t: u8) -> Mask {
++    1 << t
++}
++const NATS: Mask = bit(TAG_NAT) | bit(TAG_BIG_NAT);
++const INTS: Mask = bit(TAG_INT) | bit(TAG_BIG_INT);
++const CELLS: Mask = bit(TAG_TAG) | bit(TAG_DATA);
++
++pub fn on(letter: char) -> bool {
++    use std::sync::OnceLock;
++    static SET: OnceLock<String> = OnceLock::new();
++    SET.get_or_init(|| std::env::var("STITCHWORT_KINDS").unwrap_or_default())
++        .contains(letter)
++}
++
++/// A reuse token's cell: none seen, one number of fields, or not known.
++#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
++pub enum Tok {
++    #[default]
++    None,
++    Of(u32),
++    Any,
++}
++impl Tok {
++    fn join(self, o: Tok) -> Tok {
++        match (self, o) {
++            (Tok::None, x) | (x, Tok::None) => x,
++            (a, b) if a == b => a,
++            _ => Tok::Any,
++        }
++    }
++}
++
++#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
++pub struct Reach {
++    pub mask: Mask,
++    /// The constructor, plus 1, if a switch settled it; 0 for unknown.
++    ctor: u32,
++    /// The type, plus 1; 0 if no cell was seen, `ANY` if it isn't known.
++    ty: u32,
++    pub tok: Tok,
++}
++const ANY: u32 = u32::MAX;
++impl Reach {
++    fn of(mask: Mask) -> Reach {
++        let cell = mask & bit(TAG_DATA) != 0;
++        Reach { mask, ctor: 0, ty: if cell { ANY } else { 0 }, tok: if cell { Tok::Any } else { Tok::None } }
++    }
++    fn join(self, o: Reach) -> Reach {
++        if self.mask == 0 {
++            return o;
++        }
++        if o.mask == 0 {
++            return self;
++        }
++        Reach {
++            mask: self.mask | o.mask,
++            ctor: if self.ctor == o.ctor { self.ctor } else { 0 },
++            ty: if self.ty == 0 { o.ty } else if o.ty == 0 || o.ty == self.ty { self.ty } else { ANY },
++            tok: self.tok.join(o.tok),
++        }
++    }
++}
++
++#[derive(Default, Clone)]
++pub struct BodyKinds {
++    /// Before each instruction, each register.
++    pub before: Vec<Vec<Reach>>,
++}
++
++pub struct Kinds {
++    params: Vec<Vec<Reach>>,
++    results: Vec<Reach>,
++    /// What fills a cell's hole.
++    filled: Reach,
++    /// By type (plus 1) and constructor.
++    fields: BTreeMap<(u32, u32), Vec<Reach>>,
++    pub elements: Reach,
++    pub bodies: Vec<BodyKinds>,
++    changed: bool,
++}
++
++fn ops(code: &Code, o: Ops) -> &[Reg] {
++    &code.ops[o.start as usize..(o.start + o.len) as usize]
++}
++
++fn value_mask(v: &Value) -> Mask {
++    match v {
++        Value::Erased => bit(TAG_ERASED),
++        Value::Nat(_) => bit(TAG_NAT),
++        Value::BigNat(_) => bit(TAG_BIG_NAT),
++        Value::Int(_) => bit(TAG_INT),
++        Value::BigInt(_) => bit(TAG_BIG_INT),
++        Value::Text(_) => bit(TAG_TEXT),
++        Value::Float(_) => bit(TAG_FLOAT),
++        Value::Tag(_) => bit(TAG_TAG),
++        Value::Data(..) => bit(TAG_DATA),
++        Value::Fun(_) => bit(TAG_FUN),
++        Value::Delay(_) => bit(TAG_DELAY),
++        Value::Array(_) => bit(TAG_ARRAY),
++    }
++}
++
++impl Kinds {
++    pub fn of(program: &Program, image: &Image) -> Kinds {
++        let mut k = Kinds {
++            params: image.codes.iter().map(|c| vec![Reach::default(); c.params as usize]).collect(),
++            results: vec![Reach::default(); image.codes.len()],
++            filled: Reach::default(),
++            fields: BTreeMap::new(),
++            elements: Reach::default(),
++            bodies: vec![BodyKinds::default(); image.codes.len()],
++            changed: true,
++        };
++        let any = |k: &mut Kinds, code: u32| {
++            for p in &mut k.params[code as usize] {
++                *p = Reach::of(ALL);
++            }
++        };
++        any(&mut k, image.entry_code);
++        for &l in &image.lambda_code {
++            any(&mut k, l);
++        }
++        // Functions used as values, and everything about effects: any kind.
++        let used = |k: &mut Kinds, g: u32| {
++            if matches!(program.globals[g as usize].kind, GlobalKind::Function { .. })
++                && let Some(code) = image.global_code[g as usize]
++            {
++                for p in &mut k.params[code as usize] {
++                    *p = Reach::of(ALL);
++                }
++            }
++        };
++        fn pool(k: &mut Kinds, v: &Value, used: &dyn Fn(&mut Kinds, u32)) {
++            match v {
++                Value::Data(_, fs) => fs.iter().for_each(|f| pool(k, f, used)),
++                Value::Array(_) => k.elements = Reach::of(ALL),
++                Value::Fun(f) => {
++                    if let Fun::Global(g) = &**f {
++                        used(k, *g);
++                    }
++                }
++                _ => {}
++            }
++        }
++        for v in &image.pool {
++            pool(&mut k, v, &used);
++        }
++        for c in &image.codes {
++            for i in &c.instrs {
++                match i {
++                    Instr::Pap { g, .. } | Instr::Global { g, .. } => used(&mut k, *g),
++                    _ => {}
++                }
++            }
++        }
++        while k.changed {
++            k.changed = false;
++            for c in 0..image.codes.len() {
++                k.body(program, image, c);
++            }
++        }
++        k
++    }
++
++    fn cell(&mut self, ty: u32, tag: u32, fields: &[Reach]) {
++        let filled = self.filled;
++        let at = self
++            .fields
++            .entry((ty, tag))
++            .or_insert_with(|| vec![Reach::default(); fields.len()]);
++        for (a, f) in at.iter_mut().zip(fields) {
++            // A hole is filled later.
++            let mut f = Reach { ctor: 0, tok: Tok::None, ..*f };
++            if f.mask & bit(TAG_ERASED) != 0 {
++                f = f.join(Reach { ctor: 0, tok: Tok::None, ..filled });
++            }
++            if on('n') {
++                f.mask &= !bit(TAG_BIG_NAT);
++            }
++            let new = Reach { ctor: 0, tok: Tok::None, ..a.join(f) };
++            if new != *a {
++                *a = new;
++                self.changed = true;
++            }
++        }
++    }
++
++    /// Field `i` of the cell `r` holds.
++    fn field(&self, r: Reach, i: u32) -> Reach {
++        if r.ty == ANY {
++            return Reach::of(ALL);
++        }
++        let mut m = Reach::default();
++        for ((ty, tag), fs) in &self.fields {
++            if *ty == r.ty && (r.ctor == 0 || *tag == r.ctor - 1) && (i as usize) < fs.len() {
++                m = m.join(fs[i as usize]);
++            }
++        }
++        m
++    }
++
++    fn element(&mut self, v: Reach) {
++        let new = self.elements.join(Reach { ctor: 0, tok: Tok::None, ..v });
++        if new != self.elements {
++            self.elements = new;
++            self.changed = true;
++        }
++    }
++
++    pub fn show(&self, image: &Image, c: usize, name: &str) {
++        eprintln!("== kinds {name}");
++        for (i, st) in image.codes[c].instrs.iter().zip(&self.bodies[c].before) {
++            let regs: Vec<String> = st
++                .iter()
++                .enumerate()
++                .filter(|(_, r)| r.mask != 0)
++                .map(|(j, r)| format!("r{j}:{:x}/{}", r.mask, if r.ty == ANY { -1 } else { r.ty as i64 }))
++                .collect();
++            eprintln!("{i:?}  {}", regs.join(" "));
++        }
++    }
++
++    fn arg(&mut self, code: u32, j: usize, r: Reach) {
++        let p = &mut self.params[code as usize][j];
++        let new = p.join(Reach { ctor: 0, ..r });
++        if new != *p {
++            *p = new;
++            self.changed = true;
++        }
++    }
++
++    fn result(&mut self, code: usize, m: Reach) {
++        let new = self.results[code].join(Reach { ctor: 0, tok: Tok::Any, ..m });
++        if new != self.results[code] {
++            self.results[code] = new;
++            self.changed = true;
++        }
++    }
++
++    /// The kinds an `Unpack`'s fields have, in the order of its pairs.
++    pub fn unpacked(&self, code: &Code, src: Reach, fields: Ops) -> Vec<Mask> {
++        let o = ops(code, fields);
++        o.chunks(2).map(|p| self.field(src, p[0]).mask).collect()
++    }
++
++    pub fn peeked(&self, src: Reach, i: u32) -> Mask {
++        self.field(src, i).mask
++    }
++
++    fn body(&mut self, program: &Program, image: &Image, c: usize) {
++        let code = &image.codes[c];
++        let n = code.instrs.len();
++        if n == 0 {
++            return;
++        }
++        let regs = code.regs as usize;
++        let mut st = vec![vec![Reach::default(); regs]; n];
++        // An unwritten register is empty.
++        for r in &mut st[0][code.params as usize..] {
++            *r = Reach::of(bit(TAG_ERASED));
++        }
++        st[0][..code.params as usize].clone_from_slice(&self.params[c]);
++        let clean = |m: Mask| if on('n') { m & !bit(TAG_BIG_NAT) } else { m };
++        for pc in 0..n {
++            let mut s = st[pc].clone();
++            let get = |s: &Vec<Reach>, r: Reg| s[(r & !MOVE) as usize];
++            let set = |s: &mut Vec<Reach>, r: Reg, m: Mask| s[r as usize] = Reach::of(clean(m));
++            let put = |s: &mut Vec<Reach>, r: Reg, v: Reach| {
++                s[r as usize] = Reach { mask: clean(v.mask), ..v }
++            };
++            let mut to: Vec<usize> = vec![pc + 1];
++            match code.instrs[pc] {
++                Instr::Move { dst, src } | Instr::Take { dst, src } | Instr::Lend { dst, src } => {
++                    s[dst as usize] = get(&s, src)
++                }
++                Instr::Const { dst, k } => set(&mut s, dst, value_mask(&image.pool[k as usize])),
++                Instr::Global { dst, g } => {
++                    let m = match program.globals[g as usize].kind {
++                        GlobalKind::Constant { .. } => image.global_code[g as usize]
++                            .map_or(Reach::of(ALL), |c| self.results[c as usize]),
++                        _ => Reach::of(bit(TAG_FUN)),
++                    };
++                    put(&mut s, dst, m)
++                }
++                Instr::Captured { dst, .. } | Instr::Apply { dst, .. } => set(&mut s, dst, ALL),
++                Instr::StaticClosure { dst, .. }
++                | Instr::Closure { dst, .. }
++                | Instr::Pap { dst, .. } => set(&mut s, dst, bit(TAG_FUN)),
++                Instr::Call { dst, g, args } => {
++                    let callee = image.global_code[g as usize].expect("code");
++                    for (j, r) in ops(code, args).iter().enumerate() {
++                        self.arg(callee, j, get(&s, *r));
++                    }
++                    let m = self.results[callee as usize];
++                    put(&mut s, dst, m)
++                }
++                Instr::TailCall { g, args } => {
++                    let callee = image.global_code[g as usize].expect("code");
++                    for (j, r) in ops(code, args).iter().enumerate() {
++                        self.arg(callee, j, get(&s, *r));
++                    }
++                    let m = self.results[callee as usize];
++                    self.result(c, m);
++                    to.clear();
++                }
++                Instr::TailApply { .. } | Instr::TailPrim { .. } => {
++                    self.result(c, Reach::of(ALL));
++                    to.clear();
++                }
++                Instr::Return { src } => {
++                    let m = get(&s, src);
++                    self.result(c, m);
++                    to.clear();
++                }
++                Instr::Unreachable => to.clear(),
++                Instr::Ctor { dst, tag, args } | Instr::CtorReuse { dst, tag, args, .. } => {
++                    let (ty, tag) = (tag >> 12, tag & 0xfff);
++                    let ms: Vec<Reach> = ops(code, args).iter().map(|r| get(&s, *r)).collect();
++                    self.cell(ty, tag, &ms);
++                    put(&mut s, dst, Reach { mask: bit(TAG_DATA), ctor: tag + 1, ty, tok: Tok::Any });
++                }
++                Instr::Field { dst, src, i } | Instr::Peek { dst, src, i } => {
++                    let m = self.field(get(&s, src), i);
++                    put(&mut s, dst, m)
++                }
++                Instr::Unpack { src, fields, token } => {
++                    let from = get(&s, src);
++                    for p in ops(code, fields).chunks(2) {
++                        if p[1] != NO_REG {
++                            let m = self.field(from, p[0]);
++                            put(&mut s, p[1], m);
++                        }
++                    }
++                    if token != NO_REG {
++                        s[token as usize] = Reach {
++                            mask: bit(TAG_DATA) | bit(TAG_ERASED),
++                            ctor: 0,
++                            ty: ANY,
++                            tok: Tok::Of(fields.len / 2),
++                        };
++                    }
++                }
++                Instr::DropReuse { token, .. } => {
++                    set(&mut s, token, bit(TAG_DATA) | bit(TAG_ERASED));
++                }
++                Instr::NatPred { dst, .. }
++                | Instr::IntOfNat { dst, .. }
++                | Instr::IntNegSucc { dst, .. } => set(&mut s, dst, NATS),
++                Instr::TextChars { dst, .. } => set(&mut s, dst, CELLS),
++                Instr::Prim { dst, op, args } => {
++                    let o: Vec<Reach> = ops(code, args).iter().map(|r| get(&s, *r)).collect();
++                    let m = match op {
++                        PrimOp::Nat(Native::Leq | Native::EqNat)
++                        | PrimOp::IntEqual
++                        | PrimOp::TextEqual
++                        | PrimOp::Tick => bit(TAG_TAG),
++                        PrimOp::Nat(_) => NATS,
++                        PrimOp::Int(i) => match i {
++                            IntNative::NatToInt
++                            | IntNative::IntNeg
++                            | IntNative::IntAdd
++                            | IntNative::IntSub
++                            | IntNative::IntMul => INTS,
++                            IntNative::IntLeq | IntNative::IntLess => bit(TAG_TAG),
++                            _ => ALL,
++                        },
++                        PrimOp::Array(a) => match a {
++                            ArrayNative::Set | ArrayNative::Push | ArrayNative::Replicate => {
++                                self.element(o.last().copied().unwrap_or(Reach::of(ALL)));
++                                bit(TAG_ARRAY)
++                            }
++                            ArrayNative::FromList => {
++                                let v = if o[0].ty == ANY {
++                                    Reach::of(ALL)
++                                } else {
++                                    self.field(Reach { ctor: program.shapes.cons + 1, ..o[0] }, 0)
++                                };
++                                self.element(v);
++                                bit(TAG_ARRAY)
++                            }
++                            ArrayNative::Size => NATS,
++                            _ => ALL,
++                        },
++                        PrimOp::Hole(HoleOp::New) => bit(TAG_DATA),
++                        PrimOp::Hole(HoleOp::Fill) => {
++                            let new = self.filled.join(Reach { ctor: 0, tok: Tok::None, ..o[2] });
++                            if new != self.filled {
++                                self.filled = new;
++                                self.changed = true;
++                            }
++                            bit(TAG_ERASED)
++                        }
++                        PrimOp::Hole(HoleOp::Take) => ALL,
++                        _ => ALL,
++                    };
++                    set(&mut s, dst, m);
++                    if op == PrimOp::Array(ArrayNative::GetOr) {
++                        let v = self.elements.join(o[2]);
++                        put(&mut s, dst, v);
++                    }
++                    if op == PrimOp::Hole(HoleOp::Take) {
++                        let v = self.filled;
++                        put(&mut s, dst, v);
++                    }
++                }
++                Instr::NatCase { zero, .. } => to.push(zero as usize),
++                Instr::IntCase { neg, .. } => to.push(neg as usize),
++                Instr::JumpIfFalse { target, .. } | Instr::Test { target, .. } => {
++                    to.push(target as usize)
++                }
++                Instr::Jump { target } => to = vec![target as usize],
++                Instr::NumSwitch { table, .. } => {
++                    let t = &code.num_tables[table as usize];
++                    to = t.small.iter().map(|x| x.1 as usize)
++                        .chain(t.big.iter().map(|x| x.1 as usize))
++                        .chain([t.default as usize])
++                        .collect();
++                }
++                Instr::Switch { src, table } => {
++                    to.clear();
++                    let t = &code.tables[table as usize];
++                    let from = get(&s, src);
++                    for (tag, target) in t.iter().enumerate() {
++                        let mut a = s.clone();
++                        // An arm that takes the cell apart has one; one for
++                        // a constructor no cell was made of has none.
++                        let made = from.ty == ANY
++                            || program.types[from.ty.saturating_sub(1) as usize].ctors.get(tag).is_none_or(|c| !c.fields.is_empty())
++                            || from.ty == 0;
++                        let only_one = t.iter().filter(|x| *x == target).count() == 1;
++                        let r = &mut a[(src & !MOVE) as usize];
++                        *r = from;
++                        if only_one {
++                            r.ctor = tag as u32 + 1;
++                        }
++                        if !made {
++                            r.mask &= !bit(TAG_DATA);
++                        }
++                        let into = &mut st[*target as usize];
++                        for (x, y) in into.iter_mut().zip(&a) {
++                            *x = x.join(*y);
++                        }
++                    }
++                }
++                Instr::Drop { .. } | Instr::Forget { .. } | Instr::Own { .. } => {}
++            }
++            for t in to {
++                if t < n {
++                    for (x, y) in st[t].iter_mut().zip(&s) {
++                        *x = x.join(*y);
++                    }
++                }
++            }
++        }
++        self.bodies[c].before = st;
++    }
++}
++
++/// Whether the token an `Unpack` at `pc` leaves is refilled on every path
++/// before anything else could look at it.
++pub fn refilled(code: &Code, pc: usize, token: Reg) -> bool {
++    let mut work = vec![pc + 1];
++    let mut seen = std::collections::BTreeSet::new();
++    while let Some(at) = work.pop() {
++        if !seen.insert(at) {
++            continue;
++        }
++        let takes = |o: Ops| ops(code, o).iter().any(|r| r & !MOVE == token);
++        match code.instrs[at] {
++            Instr::CtorReuse { token: t, .. } if t == token => continue,
++            Instr::Drop { reg } if reg == token => return false,
++            Instr::TailCall { .. } | Instr::Return { .. } | Instr::TailApply { .. }
++            | Instr::TailPrim { .. } => return false,
++            Instr::Call { args, .. } if takes(args) => return false,
++            Instr::Unreachable => continue,
++            _ => {}
++        }
++        work.extend(crate::n1::successors(code, at));
++    }
++    true
++}
+diff --git a/crates/native/src/lib.rs b/crates/native/src/lib.rs
+index 9d0296634f..f2434a179f 100644
+--- a/crates/native/src/lib.rs
++++ b/crates/native/src/lib.rs
+@@ -24,6 +24,7 @@ pub mod code_cache;
+ pub mod frames;
+ #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+ pub mod map_jit;
++mod kinds;
+ pub mod n1;
+ mod pc_map_file;
+ pub mod spike;
+diff --git a/crates/native/src/n1.rs b/crates/native/src/n1.rs
+index 198f564d1e..789e4398ba 100644
+--- a/crates/native/src/n1.rs
++++ b/crates/native/src/n1.rs
+@@ -1309,6 +1309,14 @@ pub(crate) fn emit(
+         Helpers::declare(module, pointer, call_conv, options.count_bodies).map_err(fail)?;
+     let numbering = Numbering::of(image);
+     let mut caches = 0u32;
++    let kinds = crate::kinds::Kinds::of(program, image);
++    if let Ok(want) = std::env::var("STITCHWORT_KINDS_SHOW") {
++        for (c, name) in &symbols {
++            if name.contains(&want) {
++                kinds.show(image, *c as usize, name);
++            }
++        }
++    }
+     let mut context = module.make_context();
+     let mut builder_context = FunctionBuilderContext::new();
+     let mut max_frame = 0;
+@@ -1437,6 +1445,9 @@ pub(crate) fn emit(
+                     env: None,
+                     entry_name: if part == 0 { entry_name } else { None },
+                     slot: 0,
++                    kinds: &kinds,
++                    pc: 0,
++                    hints: BTreeMap::new(),
+                 };
+                 generator.body();
+                 generator.b.seal_all_blocks();
+@@ -2977,7 +2988,7 @@ fn leaders(code: &Code, parts: &[(usize, FuncId)]) -> (BTreeSet<usize>, Vec<BTre
+ }
+ 
+ /// The instructions an instruction can go to next.
+-fn successors(code: &Code, pc: usize) -> Vec<usize> {
++pub(crate) fn successors(code: &Code, pc: usize) -> Vec<usize> {
+     match code.instrs[pc] {
+         Instr::Jump { target } => vec![target as usize],
+         Instr::JumpIfFalse { target, .. } | Instr::Test { target, .. } => {
+@@ -3296,6 +3307,9 @@ struct Gen<'a, 'm> {
+     /// Under `Options::pc_map`, the instruction being compiled, as
+     /// [`Part::at`] numbers it.
+     slot: u32,
++    kinds: &'m crate::kinds::Kinds,
++    pc: usize,
++    hints: BTreeMap<IrValue, crate::kinds::Mask>,
+ }
+ 
+ /// A reference from `func` to the data `id`, by its full address.
+@@ -3418,6 +3432,10 @@ impl Gen<'_, '_> {
+     }
+ 
+     fn load(&mut self, loc: Loc) -> Val {
++        let reach = match loc {
++            Loc::Reg(r) => Some(self.reach(r)),
++            _ => None,
++        };
+         let loc = self.in_file(loc);
+         let mut w = [IrValue::from_u32(0); 3];
+         for (i, word) in w.iter_mut().enumerate() {
+@@ -3430,9 +3448,46 @@ impl Gen<'_, '_> {
+                 }
+             };
+         }
++        self.hints.insert(w[0], reach.map_or(crate::kinds::ALL, |r| r.mask));
+         Val(w)
+     }
+ 
++    fn reach(&self, r: Reg) -> crate::kinds::Reach {
++        self.kinds.bodies[self.code_index as usize].before[self.pc][(r & !MOVE) as usize]
++    }
++
++    /// The kinds `v` may have.
++    fn hint(&self, v: Val) -> crate::kinds::Mask {
++        // A register file's registers may be empty where the analysis
++        // doesn't say so.
++        if self.in_file {
++            return crate::kinds::ALL;
++        }
++        match self.hints.get(&v.0[0]) {
++            Some(0) | None => crate::kinds::ALL,
++            Some(m) => *m,
++        }
++    }
++
++    fn surely(&self, v: Val, tag: u8) -> bool {
++        crate::kinds::on('n') && self.hint(v) == 1 << tag
++    }
++
++    /// Goes on to `yes` if `a` and `b` have `tag`, otherwise to `no`.
++    fn both_are(&mut self, vals: &[Val], tag: u8, yes: Block, no: Block) {
++        let unsure: Vec<Val> = vals.iter().copied().filter(|v| !self.surely(*v, tag)).collect();
++        let Some((first, rest)) = unsure.split_first() else {
++            self.b.ins().jump(yes, &[]);
++            return;
++        };
++        let mut all = self.is_tag(*first, tag);
++        for v in rest {
++            let n = self.is_tag(*v, tag);
++            all = self.b.ins().band(all, n);
++        }
++        self.b.ins().brif(all, yes, &[], no, &[]);
++    }
++
+     fn store(&mut self, loc: Loc, v: Val) {
+         let loc = self.in_file(loc);
+         for (i, word) in v.0.iter().enumerate() {
+@@ -3466,6 +3521,9 @@ impl Gen<'_, '_> {
+     }
+ 
+     fn is_tag(&mut self, v: Val, tag: u8) -> IrValue {
++        if self.surely(v, tag) {
++            return self.b.ins().iconst(types::I8, 1);
++        }
+         let t = self.tag(v);
+         self.b.ins().icmp_imm_u(IntCC::Equal, t, i64::from(tag))
+     }
+@@ -3478,6 +3536,9 @@ impl Gen<'_, '_> {
+ 
+     /// 1 if the value holds a reference.
+     fn owns(&mut self, v: Val) -> IrValue {
++        if crate::kinds::on('k') && self.hint(v) & !crate::kinds::OWNING == 0 {
++            return self.b.ins().iconst(types::I64, 1);
++        }
+         let t = self.tag(v);
+         let mask = self.iconst(OWNING_TAGS);
+         let bit = self.b.ins().ushr(mask, t);
+@@ -3513,13 +3574,38 @@ impl Gen<'_, '_> {
+         self.b.switch_to_block(after);
+     }
+ 
++    fn when_or_always(&mut self, always: bool, cond: IrValue, then: impl FnOnce(&mut Self)) {
++        if always {
++            then(self);
++        } else {
++            self.when(cond, false, then);
++        }
++    }
++
+     /// A copy of the value at `loc`: its words, with its count taken.
+     fn clone_from(&mut self, loc: Loc) -> Val {
+         let v = self.load(loc);
++        self.count_up(v);
++        v
++    }
++
++    /// `v`, just loaded from a cell's field, whose kinds are `mask`.
++    fn clone_field(&mut self, loc: Loc, mask: crate::kinds::Mask) -> Val {
++        let v = self.load(loc);
++        self.hints.insert(v.0[0], mask);
++        self.count_up(v);
++        v
++    }
++
++    fn count_up(&mut self, v: Val) {
++        if crate::kinds::on('k') && self.hint(v) & crate::kinds::OWNING == 0 {
++            return;
++        }
+         self.tagged(Part::Inc, |g| {
+             let owns = g.owns(v);
+             let trace = g.options.trace_refcounts;
+-            g.when(owns, false, |g| {
++            let sure = crate::kinds::on('k') && g.hint(v) & !crate::kinds::OWNING == 0;
++            g.when_or_always(sure, owns, |g| {
+                 if trace {
+                     g.call_helper(g.helpers.inc, &v.0);
+                 } else {
+@@ -3529,7 +3615,6 @@ impl Gen<'_, '_> {
+                 }
+             });
+         });
+-        v
+     }
+ 
+     /// Drops a value native code holds.
+@@ -3538,9 +3623,13 @@ impl Gen<'_, '_> {
+     }
+ 
+     fn drop_value_untagged(&mut self, v: Val) {
++        if crate::kinds::on('k') && self.hint(v) & crate::kinds::OWNING == 0 {
++            return;
++        }
+         let owns = self.owns(v);
+         let trace = self.options.trace_refcounts;
+-        self.when(owns, false, |g| {
++        let sure = crate::kinds::on('k') && self.hint(v) & !crate::kinds::OWNING == 0;
++        self.when_or_always(sure, owns, |g| {
+             if trace {
+                 g.call_helper(g.helpers.drop_words, &v.0);
+                 return;
+@@ -3566,6 +3655,9 @@ impl Gen<'_, '_> {
+     fn assign(&mut self, pc: usize, r: Reg, v: Val) {
+         if self.may_hold(pc, r) {
+             let old = self.load(Loc::Reg(r));
++            // Its value may have been moved out: never surely a cell.
++            let hint = self.hint(old) | 1; // ERASED
++            self.hints.insert(old.0[0], hint);
+             self.store(Loc::Reg(r), v);
+             self.drop_value(old);
+         } else {
+@@ -3798,6 +3890,9 @@ impl Gen<'_, '_> {
+ 
+     /// [`Gen::count_step`], with `extra` as for [`Gen::exit_with`].
+     fn count_step_with(&mut self, live: &Regs, extra: &[Val], tail: &[Reg]) {
++        if crate::kinds::on('c') {
++            return;
++        }
+         // The steps left are in the pinned register: none left means this
+         // step is one over the limit.
+         self.tagged(Part::Check, |g| {
+@@ -3823,6 +3918,9 @@ impl Gen<'_, '_> {
+ 
+     fn push_frame_untagged(&mut self, live: &Regs, extra: &[Val]) -> IrValue {
+         let frames = self.frames;
++        if crate::kinds::on('c') {
++            return self.b.ins().iadd_imm_s(frames, 1);
++        }
+         let limit = self.ctx_load(Context::FRAME_LIMIT_AT);
+         let over = self
+             .b
+@@ -3845,6 +3943,9 @@ impl Gen<'_, '_> {
+     }
+ 
+     fn call_result_untagged(&mut self, live: &Regs, r: &[IrValue]) -> Val {
++        if crate::kinds::on('c') {
++            return Val([r[0], r[1], r[2]]);
++        }
+         let error = self.ctx_load(Context::ERROR_AT);
+         let done = self.b.create_block();
+         for _ in 0..3 {
+@@ -4071,6 +4172,7 @@ impl Gen<'_, '_> {
+                 self.slot = pc as u32 + 1;
+                 self.b.set_srcloc(Part::Work.at(self.slot));
+             }
++            self.pc = pc;
+             open = self.instr(pc);
+         }
+         if open {
+@@ -4390,6 +4492,18 @@ impl Gen<'_, '_> {
+             }
+             Instr::Switch { src, table } => {
+                 let v = self.load(Loc::Reg(src));
++                let targets = &code.tables[table as usize];
++                if crate::kinds::on('s') && (1..=2).contains(&targets.len()) {
++                    let first = self.block_of(targets[0]);
++                    if targets.len() == 1 {
++                        self.b.ins().jump(first, &[]);
++                    } else {
++                        let second = self.block_of(targets[1]);
++                        let t = self.b.ins().ushr_imm_u(v.0[0], 32);
++                        self.b.ins().brif(t, second, &[], first, &[]);
++                    }
++                    return false;
++                }
+                 let t = self.ctor_tag(v);
+                 let mut switch = Switch::new();
+                 for (tag, target) in code.tables[table as usize].iter().enumerate() {
+@@ -4401,10 +4515,11 @@ impl Gen<'_, '_> {
+             }
+             Instr::Field { dst, src, i } => {
+                 let cell = self.load(Loc::Reg(src)).0[1];
+-                let v = self.clone_from(Loc::Mem(
+-                    cell,
+-                    RC_VALUE_AT + (i as usize * VALUE_SIZE) as i32,
+-                ));
++                let mask = self.kinds.peeked(self.reach(src), i);
++                let v = self.clone_field(
++                    Loc::Mem(cell, RC_VALUE_AT + (i as usize * VALUE_SIZE) as i32),
++                    mask,
++                );
+                 self.assign(pc, dst, v);
+             }
+             Instr::Unpack { src, fields, token } => self.unpack(pc, src, fields, token),
+@@ -4440,7 +4555,11 @@ impl Gen<'_, '_> {
+                 let v = self.load(Loc::Reg(src));
+                 let nat = self.is_tag(v, TAG_NAT);
+                 let is_zero = self.b.ins().icmp_imm_u(IntCC::Equal, v.0[1], 0);
+-                let both = self.b.ins().band(nat, is_zero);
++                let both = if self.surely(v, TAG_NAT) {
++                    is_zero
++                } else {
++                    self.b.ins().band(nat, is_zero)
++                };
+                 let zero = self.block_of(zero);
+                 let next = self.block_of(pc as u32 + 1);
+                 self.b.ins().brif(both, zero, &[], next, &[]);
+@@ -4452,7 +4571,11 @@ impl Gen<'_, '_> {
+                 let small = self.b.create_block();
+                 let big = self.b.create_block();
+                 let after = self.b.create_block();
+-                self.b.ins().brif(nat, small, &[], big, &[]);
++                if self.surely(v, TAG_NAT) {
++                    self.b.ins().jump(small, &[]);
++                } else {
++                    self.b.ins().brif(nat, small, &[], big, &[]);
++                }
+                 self.b.switch_to_block(small);
+                 let n = self.b.ins().iadd_imm_s(v.0[1], -1);
+                 let n = self.nat(n);
+@@ -5184,13 +5307,8 @@ impl Gen<'_, '_> {
+             self.b.set_cold_block(slow);
+         } else if fast {
+             let loaded: Vec<Val> = o.iter().map(|r| self.load(Loc::Reg(*r))).collect();
+-            let mut both = self.is_tag(loaded[0], TAG_NAT);
+-            for v in &loaded[1..] {
+-                let n = self.is_tag(*v, TAG_NAT);
+-                both = self.b.ins().band(both, n);
+-            }
+             let small = self.b.create_block();
+-            self.b.ins().brif(both, small, &[], slow, &[]);
++            self.both_are(&loaded, TAG_NAT, small, slow);
+             self.b.switch_to_block(small);
+             let z = if division {
+                 // `divFuel fuel n d`, as `prims::div_fuel` computes it on
+@@ -5338,11 +5456,8 @@ impl Gen<'_, '_> {
+         if let (Some((cc, tag)), [a, b]) = (cc, o) {
+             let a = self.load(Loc::Reg(*a));
+             let b = self.load(Loc::Reg(*b));
+-            let na = self.is_tag(a, tag);
+-            let nb = self.is_tag(b, tag);
+-            let both = self.b.ins().band(na, nb);
+             let small = self.b.create_block();
+-            self.b.ins().brif(both, small, &[], slow, &[]);
++            self.both_are(&[a, b], tag, small, slow);
+             self.b.switch_to_block(small);
+             let holds = self.b.ins().icmp(cc, a.0[1], b.0[1]);
+             self.b.ins().jump(after, &[holds.into()]);
+@@ -5366,11 +5481,16 @@ impl Gen<'_, '_> {
+     /// the address, in the block this leaves the generator in. Otherwise
+     /// the code goes to `slow`.
+     fn array_slot(&mut self, array: Val, index: Val, slow: Block) -> IrValue {
+-        let is_array = self.is_tag(array, TAG_ARRAY);
+-        let is_nat = self.is_tag(index, TAG_NAT);
+-        let both = self.b.ins().band(is_array, is_nat);
+         let tagged = self.b.create_block();
+-        self.b.ins().brif(both, tagged, &[], slow, &[]);
++        let array_known = crate::kinds::on('k') && self.hint(array) == 1 << TAG_ARRAY;
++        if array_known {
++            self.both_are(&[index], TAG_NAT, tagged, slow);
++        } else {
++            let is_array = self.is_tag(array, TAG_ARRAY);
++            let is_nat = self.is_tag(index, TAG_NAT);
++            let both = self.b.ins().band(is_array, is_nat);
++            self.b.ins().brif(both, tagged, &[], slow, &[]);
++        }
+         self.b.switch_to_block(tagged);
+         // Only now is the word at byte 8 known to be an `Rc`'s address.
+         let len = self
+@@ -5397,7 +5517,7 @@ impl Gen<'_, '_> {
+         let array = self.load(Loc::Reg(o[0]));
+         let index = self.load(Loc::Reg(o[1]));
+         let slot = self.array_slot(array, index, slow);
+-        let v = self.clone_from(Loc::Mem(slot, 0));
++        let v = self.clone_field(Loc::Mem(slot, 0), self.kinds.elements.mask);
+         self.assign(pc, dst, v);
+     }
+ 
+@@ -5418,6 +5538,7 @@ impl Gen<'_, '_> {
+         self.b.ins().brif(unique, mine, &[], slow, &[]);
+         self.b.switch_to_block(mine);
+         let old = self.load(Loc::Mem(slot, 0));
++        self.hints.insert(old.0[0], self.kinds.elements.mask);
+         self.store(Loc::Mem(slot, 0), values[2]);
+         self.drop_value(old);
+         self.assign(pc, dst, values[0]);
+@@ -5431,11 +5552,8 @@ impl Gen<'_, '_> {
+     fn compare(&mut self, pc: usize, dst: Reg, cc: IntCC, tag: u8, o: &[Reg], slow: Block) {
+         let a = self.load(Loc::Reg(o[0]));
+         let b = self.load(Loc::Reg(o[1]));
+-        let na = self.is_tag(a, tag);
+-        let nb = self.is_tag(b, tag);
+-        let both = self.b.ins().band(na, nb);
+         let small = self.b.create_block();
+-        self.b.ins().brif(both, small, &[], slow, &[]);
++        self.both_are(&[a, b], tag, small, slow);
+         self.b.switch_to_block(small);
+         let holds = self.b.ins().icmp(cc, a.0[1], b.0[1]);
+         let shapes = self.program.shapes;
+@@ -5513,7 +5631,13 @@ impl Gen<'_, '_> {
+             }
+             return;
+         }
++        let masks = self.kinds.unpacked(self.code, self.reach(src), fields);
++        let refill = crate::kinds::on('e')
++            && token != NO_REG
++            && self.file.is_none()
++            && crate::kinds::refilled(self.code, pc, token);
+         let v = self.load(Loc::Reg(src));
++        self.hints.insert(v.0[0], 1 << TAG_DATA);
+         self.erase(Loc::Reg(src));
+         let cell = v.0[1];
+         let field_at = |i: u32| RC_VALUE_AT + (i as usize * VALUE_SIZE) as i32;
+@@ -5530,9 +5654,10 @@ impl Gen<'_, '_> {
+         // the fields it gave up erased; they're erased below only if it's
+         // walked (each field taken once, so no field is read twice).
+         let later = token == NO_REG && taken == pairs.len();
+-        for &(i, d) in &pairs {
++        for (&(i, d), &mask) in pairs.iter().zip(&masks) {
+             let f = self.load(Loc::Mem(cell, field_at(i)));
+-            if !later {
++            self.hints.insert(f.0[0], mask);
++            if !later && !refill {
+                 self.erase(Loc::Mem(cell, field_at(i)));
+             }
+             if d == NO_REG {
+@@ -5565,24 +5690,26 @@ impl Gen<'_, '_> {
+             self.b.switch_to_block(freed);
+         } else {
+             let n = v.0[2];
+-            let partial = self
+-                .b
+-                .ins()
+-                .icmp_imm_u(IntCC::NotEqual, n, pairs.len() as i64);
+-            self.when(partial, false, |g| {
+-                g.call_helper(g.helpers.empty_cell, &[cell, n]);
+-            });
++            if !crate::kinds::on('r') {
++                let partial = self
++                    .b
++                    .ins()
++                    .icmp_imm_u(IntCC::NotEqual, n, pairs.len() as i64);
++                self.when(partial, false, |g| {
++                    g.call_helper(g.helpers.empty_cell, &[cell, n]);
++                });
++            }
+             self.assign(pc, token, v);
+         }
+         self.b.ins().jump(after, &[]);
+ 
+         // Shared: the fields are copied and the cell left alone.
+         self.b.switch_to_block(shared);
+-        for &(i, d) in &pairs {
++        for (&(i, d), &mask) in pairs.iter().zip(&masks) {
+             if d == NO_REG {
+                 continue;
+             }
+-            let f = self.clone_from(Loc::Mem(cell, field_at(i)));
++            let f = self.clone_field(Loc::Mem(cell, field_at(i)), mask);
+             self.assign(pc, d, f);
+         }
+         if token != NO_REG {
+@@ -5615,15 +5742,21 @@ impl Gen<'_, '_> {
+             self.assign(pc, dst, v);
+             self.b.ins().jump(after, &[]);
+             self.b.switch_to_block(test);
++            let known = crate::kinds::on('r')
++                && self.reach(token).tok == crate::kinds::Tok::Of(n);
+             let data = self.is_tag(t, TAG_DATA);
+             let len = self.b.ins().icmp_imm_u(IntCC::Equal, t.0[2], i64::from(n));
+             let shaped = self.b.ins().band(data, len);
+-            let check = self.b.create_block();
+-            self.b.ins().brif(shaped, check, &[], slow, &[]);
+-            self.b.switch_to_block(check);
+-            let unique = self.unique(t.0[1]);
+             let reuse = self.b.create_block();
+-            self.b.ins().brif(unique, reuse, &[], slow, &[]);
++            if known {
++                self.b.ins().jump(reuse, &[]);
++            } else {
++                let check = self.b.create_block();
++                self.b.ins().brif(shaped, check, &[], slow, &[]);
++                self.b.switch_to_block(check);
++                let unique = self.unique(t.0[1]);
++                self.b.ins().brif(unique, reuse, &[], slow, &[]);
++            }
+             self.b.switch_to_block(reuse);
+             self.erase(Loc::Reg(token));
+             let cell = t.0[1];
+diff --git a/crates/rt/src/code.rs b/crates/rt/src/code.rs
+index f00104193e..bb84c6265f 100644
+--- a/crates/rt/src/code.rs
++++ b/crates/rt/src/code.rs
+@@ -1110,8 +1110,8 @@ impl<'a> Compiler<'a> {
+                     self.later.push(Later::Ctor(n));
+                     let args = self.operand_ops(fields, live, true);
+                     self.later.pop();
+-                    #[cfg(not(feature = "value-census"))]
+-                    let _ = t;
++                    // SW-7470: the type, for crates/native/src/kinds.rs.
++                    let c = &(*c | (t.0 + 1) << 12);
+                     // The census wants to know which fields are enums.
+                     #[cfg(feature = "value-census")]
+                     let c = &crate::value_census::tag_with_enum_fields(
+diff --git a/crates/rt/src/opt.rs b/crates/rt/src/opt.rs
+index 259c802d89..1a9576edbf 100644
+--- a/crates/rt/src/opt.rs
++++ b/crates/rt/src/opt.rs
+@@ -1873,6 +1873,36 @@ impl Simp<'_> {
+         let body = simp_body(self);
+         self.env.remove(&slot);
+         let mut value = value;
++        // SW-7470, probe: `let r = C(e, …); match r …` names `e` first, so
++        // that `r` is known to be `C` of trivial fields and the match takes
++        // its arm.
++        if std::env::var("STITCHWORT_KINDS").is_ok_and(|k| k.contains('m'))
++            && self.fuel > 0
++            && let Expr::Ctor(t, _, fields) = &value
++            && Some(*t) != self.cx.types.comp
++            && !fields.iter().all(trivial)
++            && matches!(&body, Expr::Match(x, MatchKind::Data(_), _) if matches!(**x, Expr::Local(s) if s == slot))
++        {
++            self.fuel -= 1;
++            let Expr::Ctor(t, c, fields) = value else {
++                unreachable!("matched above")
++            };
++            let mut lets = Vec::new();
++            let fields = fields
++                .into_iter()
++                .map(|f| {
++                    if trivial(&f) {
++                        f
++                    } else {
++                        let n = self.fresh();
++                        lets.push((n, f));
++                        Expr::Local(n)
++                    }
++                })
++                .collect();
++            let value = Expr::Ctor(t, c, fields);
++            return self.let_all(lets, slot, value, Box::new(move |s| s.simp(body)));
++        }
+         // A call whose result, one of a few constructors, is taken apart at
+         // once: inlined, so that case of case below meets each constructor
+         // with its arm.
+diff --git a/crates/rt/src/value_census.rs b/crates/rt/src/value_census.rs
+index aba5bec1c7..920ead0058 100644
+--- a/crates/rt/src/value_census.rs
++++ b/crates/rt/src/value_census.rs
+@@ -68,7 +68,7 @@ pub fn split_tag(tag: u32) -> (u32, u8) {
+     #[cfg(feature = "value-census")]
+     return (tag & 0x00ff_ffff, (tag >> 24) as u8);
+     #[cfg(not(feature = "value-census"))]
+-    (tag, 0)
++    (tag & 0xfff, 0)
+ }
+ 
+ /// `tag` with the enum-typed fields among the first eight as a mask in its top byte.
