@@ -126,6 +126,26 @@ type Big (n: Nat) = | MkBig
 def goalHole (b: Big (tower 6 3 % 7)): Big (tower 6 3 % 7) := ?
 ";
 
+/// `tower 7 3 % 7` (3^(16^7)) in an open goal's hypothesis: ordering the
+/// goal's hypotheses read each type back whole (SW-7453).
+const HOLE_ORDER: &str = "namespace Probe
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (n: Nat) = | MkBig
+
+def goalHole (b: Big (tower 7 3 % 7)): Big (tower 7 3 % 7) := ?
+";
+
+#[test]
+fn a_huge_number_is_not_computed_to_order_a_goals_hypotheses() {
+    let (status, stderr) = run_within_30_s(HOLE_ORDER, "hole-order");
+    assert!(status.success(), "check failed: {status}: {stderr}");
+    assert!(stderr.contains("b: Big (tower 7 3 % 7)"), "{stderr}");
+}
+
 /// The same call in the two types of a mismatch: its message read them
 /// back computed (SW-7446). What remains is the unifier's own work.
 const MISMATCH: &str = "namespace Probe

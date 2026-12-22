@@ -1864,7 +1864,7 @@ fn replace_occurrences(
 /// against, so what later rules match and the hashes don't change.
 fn shown_after(cx: &Ctx, before: &Value, equation: &Equation, after: &Value) -> Option<Value> {
     let g = cx.g();
-    let shown = stitchwort_core::value::quote_shown(&g, cx.level(), before).ok()?;
+    let shown = stitchwort_core::value::quote_shown_within_words(&g, cx.level(), before)?;
     let lhs = cx.quote_unfolded(&equation.lhs).ok()?;
     let rhs = cx.quote_unfolded(&equation.rhs).ok()?;
     let replaced = replace_with(
@@ -4197,7 +4197,7 @@ fn equal_in_folded_goal(
     remaining: &mut u64,
 ) -> Result<Option<Term>> {
     let g = cx.g();
-    let Ok(shown) = stitchwort_core::value::quote_shown(&g, cx.level(), goal) else {
+    let Some(shown) = stitchwort_core::value::quote_shown_within_words(&g, cx.level(), goal) else {
         return Ok(None);
     };
     let found = g

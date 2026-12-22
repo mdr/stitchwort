@@ -24,7 +24,7 @@ use stitchwort_core::globals::HashKey;
 use stitchwort_core::globals::State;
 use stitchwort_core::pretty::{Declaration, NameScope};
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Head, force, quote_shown};
+use stitchwort_core::value::{Head, force, quote_shown_within_words};
 use stitchwort_core::{Ev, Icit, Name, Sort, Term, Value, pretty};
 use stitchwort_syntax::{Diagnostic, FileId, GoalData, Hypothesis, Span, computes_to_shown};
 
@@ -1103,7 +1103,7 @@ fn known_char_proof(cx: &Ctx, ty: &Value) -> bool {
     let (Term::Def(is_scalar), _) = test.spine() else {
         return false;
     };
-    let Ok(quoted) = quote_shown(&g, cx.level(), ty) else {
+    let Some(quoted) = quote_shown_within_words(&g, cx.level(), ty) else {
         return false;
     };
     let Term::Eq(_, lhs, rhs) = quoted.strip_loc() else {
@@ -1149,10 +1149,7 @@ fn drop_superseded(
         values.extend(e.value.as_ref());
     }
     for v in values {
-        match quote_shown(&g, level, v)
-            .ok()
-            .and_then(|t| levels_in(&t, level))
-        {
+        match quote_shown_within_words(&g, level, v).and_then(|t| levels_in(&t, level)) {
             Some(levels) => mentioned.extend(levels),
             None => return 0,
         }
@@ -1194,9 +1191,7 @@ fn drop_split_leftovers(
         return;
     }
     let read = |v: &Value| -> Option<Vec<usize>> {
-        quote_shown(&g, level, v)
-            .ok()
-            .and_then(|t| levels_in(&t, level))
+        quote_shown_within_words(&g, level, v).and_then(|t| levels_in(&t, level))
     };
     let mut mentioned = match read(expected) {
         Some(l) => l,
@@ -1265,17 +1260,15 @@ fn dependency_order(g: &Ev, level: usize, context: Vec<Entry>) -> Vec<Entry> {
     let known: Vec<usize> = context.iter().map(|e| e.level).collect();
     let mut needs: Vec<Vec<usize>> = Vec::with_capacity(context.len());
     for e in &context {
-        let mut need = match quote_shown(g, level, &e.ty)
-            .ok()
+        let mut need = match quote_shown_within_words(g, level, &e.ty)
             .and_then(|term| levels_in(&term, level))
         {
             Some(levels) => levels,
             None => return context,
         };
         if let Some(value) = &e.value {
-            let Some(levels) = quote_shown(g, level, value)
-                .ok()
-                .and_then(|term| levels_in(&term, level))
+            let Some(levels) =
+                quote_shown_within_words(g, level, value).and_then(|term| levels_in(&term, level))
             else {
                 return context;
             };
