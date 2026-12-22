@@ -557,18 +557,18 @@ pub(crate) fn take_from(values: &mut [Value], out: &mut WorkList) {
     }
 }
 
-/// [`take_from`] for the fields of a cell, or the captures of a closure,
-/// about to be freed, except that the first deep field that is
-/// [shared](Value::is_shared) stays where it is, to be given up with the
-/// cell: that is only a decrement, as long as the cell goes before anything
-/// taken out of it is freed (the walks drop a value before its children;
-/// `Fields::drop` and `Fun::drop` call [`give_up_shared`] first), since its
-/// other references are then all outside the cell. Only one may stay: two
-/// fields holding the same value would free it inside the cell's drop,
-/// nested, so the second goes to the work list as before. This is what lets
-/// a list of shared items (a `List Char`, whose characters are shared
-/// cells) take [`free_chain`]'s path, with no work list, and saves a walk a
-/// push and a pop per closure capturing a shared value (SW-7417).
+/// [`take_from`] for the fields of a cell (or the captures of a closure, or
+/// the arguments of a pap) about to be freed, except that the first deep
+/// field that is [shared](Value::is_shared) stays where it is, to be given
+/// up with the cell: that is only a decrement, as long as the cell goes
+/// before anything taken out of it is freed (the walks drop a value before
+/// its children; `Fields::drop` and `Fun::drop` call [`give_up_shared`]
+/// first), since its other references are then all outside the cell. Only
+/// one may stay: two fields holding the same value would free it inside the
+/// cell's drop, nested, so the second goes to the work list as before.
+/// This is what lets a list of shared items (a `List Char`, whose
+/// characters are shared cells) take [`free_chain`]'s path, with no work
+/// list (SW-7417 for closures and paps).
 fn take_owned_from(values: &mut [Value], out: &mut WorkList) {
     let mut kept_shared = false;
     for v in values {
