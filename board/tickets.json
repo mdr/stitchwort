@@ -1,5 +1,5 @@
 {
-  "next": 7454,
+  "next": 7455,
   "tickets": [
     {
       "id": 47,
@@ -68808,17 +68808,19 @@
     {
       "id": 7448,
       "title": "[Opus] Check time: unifying Big (tower 7 3 % 7) with Big (0 + tower 7 3 % 7) computes the tower (unify::structure::forced_rules → force_now → native arithmetic); compare without computing, e.g. simplify 0 + x first or compare glued calls structurally before forcing (SW-7440 finding; low priority)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 13:46: lane done: nat_add::zero_summand used by unifier (unforced_rules) and kernel conv_step before forcing; repro >100 s → 1.1 s; hashes unchanged; nat_add_rule resource test switched from +0 to +1. Kernel change → Fable review started. Model result: Opus, worked, 24 min (est. 30).",
+      "body": "22 Dec 13:46: lane done: nat_add::zero_summand used by unifier (unforced_rules) and kernel conv_step before forcing; repro >100 s → 1.1 s; hashes unchanged; nat_add_rule resource test switched from +0 to +1. Kernel change → Fable review started. Model result: Opus, worked, 24 min (est. 30).\n\nFable review docs/reviews/SW-7448-review.md: merge, no fixes (sound: R1/R3; nothing narrowed; off with shortcuts). Merge conflict with SW-7440/7446 tests resolved. Verified on main 116/116. Follow-ups SW-7454.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "3183a8d8a1 d8c1fb7b52 3eb65ee243 3761708949 22de829885"
+      ]
     },
     {
       "id": 7449,
@@ -68888,6 +68890,21 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7454,
+      "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test"
       ],
       "epic": "performance",
       "body": "",
