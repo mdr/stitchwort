@@ -68885,14 +68885,14 @@
     {
       "id": 7453,
       "title": "[Sonnet] Bound the remaining quote_shown callers that decide which hypotheses a goal shows (goals.rs ~1106/1152/1197/1268/1276, numbers.rs, rewrite.rs, calc.rs) with a bounded variant that fails as quote_shown does (not falling back to written calls, which changed large-hypothesis-goal); hole probe 6 s → ~2 s expected. Also: Big (tower 1 5 % 7) shows 'computes to Big (152587890625 % 7)' (the % isn't run). docs/reviews/repros/SW-7446-goal-hole.sw (SW-7446 follow-ups)",
-      "status": "doing",
-      "agent": "",
-      "where": "",
+      "status": "review",
+      "agent": "Sonnet",
+      "where": "lane/SW-7453",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Done (commit 4e93e705c1): the cost was dependency_order's quote_shown. All goals.rs filters, numbers.rs, rewrite.rs (shown_after, equal_in_folded_goal) and calc.rs after_term are display only, and now use value::quote_shown_within_words (READ_WORDS). Probe 6.2 s -> 1.5 s user; tower 7 3 hole over 60 s -> 2 s. 99 goal examples' check --index output identical before and after. Not done: '% 7' staying in 'computes to' is the normal rule: Nat.mod is an ordinary definition (core/Division.sw), not a native, so its call is kept as written (literal '152587890625 % 7' is too). Pre-existing failures on main's binary too: goal_at_shows_a_taken_out_proof_as_written, goal_examples_in_the_index (match-unnamed-fields), lemmas_check_as_the_same_goal (same, plus SW-7373's unrecorded example).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
