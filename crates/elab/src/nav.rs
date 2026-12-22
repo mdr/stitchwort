@@ -3030,7 +3030,7 @@ fn not_unfolded(g: &Ev, names: &[Name], ty: &Term) -> Option<String> {
 
 /// [`not_unfolded`] for a local's or expression's type, a value.
 fn value_not_unfolded(g: &Ev, names: &[Name], value: &Value) -> Option<String> {
-    let ty = stitchwort_core::value::quote_shown(g, names.len(), value).ok()?;
+    let ty = pretty::shown(g, names.len(), value).ok()?;
     not_unfolded(g, names, &ty)
 }
 

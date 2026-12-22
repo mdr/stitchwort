@@ -1,4 +1,5 @@
 use super::*;
+use stitchwort_core::budget::read_words;
 
 impl<'e> Ctx<'e> {
     pub fn error(
@@ -609,7 +610,7 @@ impl<'e> Ctx<'e> {
     ) -> Option<pretty::Difference> {
         let g = self.g();
         let level = self.level();
-        let quote = |v: &Value| stitchwort_core::value::quote_shown(&g, level, v).ok();
+        let quote = |v: &Value| pretty::shown(&g, level, v).ok();
         let names = self.shown_names(false);
         let differ = |x: &Term, y: &Term| {
             pretty::first_difference_in(&g, self.e, &names, x, y)
@@ -641,7 +642,7 @@ impl<'e> Ctx<'e> {
         full_bool: bool,
     ) -> Option<String> {
         let g = self.g();
-        let quote = |v| stitchwort_core::value::quote_shown(&g, self.level(), v).ok();
+        let quote = |v| pretty::shown(&g, self.level(), v).ok();
         let e = match written {
             Some(t) => t.clone(),
             None => quote(expected)?,
@@ -1292,30 +1293,7 @@ pub(crate) fn within_read_steps<T, E>(
     Ok(read)
 }
 
-/// The most words of big-number work ([`stitchwort_core::native::number_words`])
-/// a read-back with a fallback that computes nothing may do
-/// ([`within_read_work`]). Steps alone don't bound its time: each
-/// multiplication is one step, however large its numbers, so `tower 6 3 %
-/// 7` (3^(16^6) mod 7) in a hypothesis took seconds per read-back in 96
-/// steps (SW-7436). About the time [`READ_STEPS`] steps take: the count is
-/// schoolbook's bound, while the numbers multiply faster, so a word costs
-/// far less than a step (squaring up to 3^(2^21), 0.9 G words, took 50 ms
-/// a read-back; 1.5 M steps of counting, 70 ms).
-pub(crate) const READ_WORDS: u64 = 2_000_000_000;
-
-/// [`READ_WORDS`], or the count `STITCHWORT_READ_WORDS` names: a test of what
-/// happens to a read that is cut short needn't do 2 G words of work.
-fn read_words() -> u64 {
-    static WORDS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *WORDS.get_or_init(|| {
-        std::env::var("STITCHWORT_READ_WORDS")
-            .ok()
-            .and_then(|w| w.parse().ok())
-            .unwrap_or(READ_WORDS)
-    })
-}
-
-/// [`within_read_steps`], doing at most [`READ_WORDS`] words of big-number
+/// [`within_read_steps`], doing at most `READ_WORDS` words of big-number
 /// work too: `None` where it would do more. For a read-back only: its
 /// fallback is a convertible term, so a read cut short changes how a term
 /// is written, never whether something checks.
@@ -1334,7 +1312,7 @@ pub(crate) fn within_read_work<T, E>(
 }
 
 /// `value` read back unfolded, or as written if that is too large or takes
-/// more than [`READ_STEPS`] steps or [`READ_WORDS`] words to compute (then
+/// more than [`READ_STEPS`] steps or `READ_WORDS` words to compute (then
 /// with `true`): a
 /// convertible term, since a call as written computes to the same value.
 /// Anything else that fails, running out of the operation's own work
@@ -1396,7 +1374,7 @@ pub(super) const FOLDED_NODES: u64 = 2_000_000;
 /// `value::quote_folded`, or, where a call that steps at once computes a
 /// value too large to write out (`grow 30 (Leaf x)` in a hypothesis that
 /// is only along for the ride) or takes more than [`READ_STEPS`] steps or
-/// [`READ_WORDS`] words to, every call written as the call (`value::quote_as_written`): a
+/// `READ_WORDS` words to, every call written as the call (`value::quote_as_written`): a
 /// convertible term, so a `rewrite`, a `match` or an open goal that merely
 /// carries such a hypothesis doesn't run out, or fill the memory (SW-4091).
 /// The node cap alone doesn't bound the memory: what the read forces stays
