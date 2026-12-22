@@ -84,6 +84,7 @@ fn nat_shaped_types_agree_on_every_runner() {
             frames: n as usize,
             ..limits
         });
-        assert_eq!((steps, frames), (252, 11));
+        // Each constant counts a step when first computed (SW-7433: 252 to 254).
+        assert_eq!((steps, frames), (254, 11));
     });
 }

@@ -8998,3 +8998,67 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   through the work list, pap of a deep head and of a head that isn't
   deep); with the give-up moved after the frees in `Fun::drop` it
   aborts with a stack overflow, as committed it passes.
+
+### SW-7433: constructors built from constants alone are constants (22 Dec 2026)
+
+- **The problem.** SW-7421's review saw closed constructor values bound by
+  `let` inside function bodies (`MkPair("do()", Do)` in scan's
+  `instruction` lambda) built on every call. SW-7399 and SW-7421 make
+  constants only where the specialiser copies or folds a call.
+- **Measured before building** (`STITCHWORT_DUMP_IR='*'` of the five
+  benchmarks' days, and `run --machine --profile` call counts on scan's
+  real input). Every day's functions build such values, mostly on a
+  parser's failure paths: `Expected("a number")`, `Message("expected a
+  digit")`, `Literal(")")`, `Literals(...)`, `Done(None)`,
+  `L(%stop(UnitValue))`, and `instruction`'s pair. On scan's real input
+  `instruction`'s handled twin runs 9,573 times (its pair once per call,
+  `Literals` and the `%stop` request on each of its 8,845 misses) and
+  `Parse.text`'s twin 10,259 (a `Literal` note per failed try). Estimated
+  at 1-2% of scan's instructions, above the 0.5% bar.
+- **The change** (`crates/rt/src/opt.rs`, `share_closed_data`, run in
+  `lower.rs` after the direct pass and before pruning and TRMC). In every
+  function and lambda body, a constructor with fields whose fields are
+  literals, globals, constructors of these, or variables bound by a `let`
+  to a global, becomes a load of a constant global. Equal values share one
+  constant, keyed by the value's `Debug` form as SW-7399's
+  `data_constants` are, and an existing constant of the same value (such
+  as SW-7421's `["do()", "don't()"]`) is reused. Left alone: a field that
+  is `Erased` (a cell's hole), `DoneK` (so a request's `Call(..,
+  done-k)` is still built), closures and partial applications, the entry
+  and constants' own bodies. Sharing can't be seen: the values are
+  immutable, a cell is updated in place only when nothing else holds it,
+  and a constant always does; arrays are never constructors. Constants
+  made: scan 10 → 40, expressions 11 → 42, bridge 7 → 23, disk 7 → 25,
+  octopus 9 → 21 (`const` lines in the dumps).
+- **Instructions** (**measured**, `instructions.py --runs 3`, medians,
+  base and lane alternated, two rounds). Base: main 20da7c3313 by `task
+  build:base` (its own target folder, no kache,
+  `CARGO_PROFILE_RELEASE_INCREMENTAL=false cargo build --release -p
+  stitchwort-cli -p stitchwort-standalone`). Lane: 73a0578cbc built the
+  same way in the worktree (`CARGO_BUILD_RUSTC_WRAPPER=`,
+  `CARGO_PROFILE_RELEASE_INCREMENTAL=false`, `CARGO_TARGET_DIR=target/lanebench`,
+  same cargo command, no dev features).
+
+  | | base (round 1 / 2) | lane vs base, round 1 / 2 |
+  |---|---:|---:|
+  | scan | 19.20 / 19.22 G | **−17.99 / −17.99%** |
+  | expressions | 32.57 / 32.57 G | **−3.44 / −3.42%** |
+  | bridge | 21.42 / 21.41 G | −0.66 / −0.45% |
+  | disk | 31.40 / 31.35 G | −0.71 / −0.68% |
+  | octopus | 9.09 / 9.09 G | −0.02 / +0.02% |
+  | matcher | 20.95 / 20.96 G | −0.23 / −0.27% |
+
+  Geomean −4.07 / −4.03%. Every run's output matched `expected.txt`.
+  Far more than estimated on scan: a note's value is kept in the parse
+  state and dropped later, so a fresh `Literal` or `Literals` cost its
+  allocation and its free; a constant costs a reference count each way.
+- **Tests.** `lower::closed_data_built_in_a_body_is_a_constant` (a loop
+  consing `Some p` with `p := ("do()", On)`, `Some ("don't()", Off)` and
+  `Some (Nat.toText j, On)`: the first two are constants, the third is
+  built; on main all three are built). Four IR snapshots changed the
+  same way (`a_pure_use_of_map_has_no_row_dispatch`,
+  `an_effectful_main_with_io`, `comparisons`, `text_and_int_natives`);
+  `a_record_passed_on_is_not_rebuilt_in_a_loop` now tells a constant
+  named after a copy (`Main.go[2].%40`) from a use of the copy; and
+  `nat_shaped_types_agree_on_every_runner`'s least step limit went from
+  252 to 254 (a constant's first use computes it in a frame of its own).
