@@ -68435,8 +68435,8 @@
     {
       "id": 7426,
       "title": "[Sonnet] A false equation by computing after 20 doubling lets (let t{k} := g t{k-1} t{k-1}; t20 = 0) fails with E-RESOURCE 'too large to write out' instead of a mismatch message; show the mismatch with the sides cut (SW-7366 probe; folded lets D4139 would fix it properly)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:bug"
@@ -68444,7 +68444,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
