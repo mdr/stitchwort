@@ -68617,8 +68617,8 @@
     {
       "id": 7437,
       "title": "[Sonnet] Elaborator reread_in re-reads a case's goal per branch with the folded read-back; switch it to quote_as_written as SW-7434 did for kernel substitution, if hashes and acceptance allow (SW-7434 finding)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf"
