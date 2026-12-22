@@ -192,27 +192,30 @@ in [../proposals/README.md](../proposals/README.md).
   cells. Cells still to be emptied are chained through their own count words,
   so depth takes no stack. Closures, arrays, texts and big numbers go to their
   own drops, as before. The interpreter and traced code are unchanged.
-- **Measured** (Speedwell, `dev/compare-compilers`, least of 2, alternating,
-  load 6 to 11, so the cycles are rough; base: `task build:base` at
-  0da92f100a; peak memory in MB):
+- **Measured** (Speedwell, `dev/compare-compilers`, least of 5, alternating,
+  load 2 to 3.5; base: `task build:base` at 0da92f100a; peak memory in MB, on
+  the ordinary build). Clang is `build --optimize`, both sides.
 
-  | | instructions, G | change | cycles, times faster | peak |
-  |---|---:|---:|---:|---:|
-  | pidigits | 13.34 / 13.34 | 0.0% | 1.00 | 6 / 6 |
-  | binary-trees | 20.82 / 20.89 | +0.3% | 1.00 | 35 / 35 |
-  | memory-game | 12.77 / 12.83 | +0.5% | not trusted | 690 / 690 |
-  | dijkstra | 10.26 / 9.33 | -9.1% | 1.13 | 108 / 112 |
-  | octopus | 9.05 / 8.43 | -6.9% | 1.08 | 4 / 4 |
-  | disk | 31.01 / 27.29 | -12.0% | 1.10 | 957 / 957 |
-  | expressions | 31.33 / 28.16 | -10.1% | 1.08 | 419 / 420 |
-  | scan | 15.66 / 14.76 | -5.7% | 1.07 | 251 / 273 |
-  | matcher | 20.85 / 19.14 | -8.2% | 1.12 | 40 / 40 |
-  | bridge | 21.22 / 18.83 | -11.3% | 1.13 | 357 / 360 |
-  | const-fold | 18.03 / 16.48 | -8.6% | 1.13 | 480 / 465 |
-  | rbmap | 23.26 / 23.27 | 0.0% | 1.00 | 309 / 309 |
+  | | instructions, G | change | times faster | peak | clang: instructions | clang: times faster |
+  |---|---:|---:|---:|---:|---:|---:|
+  | pidigits | 13.34 / 13.34 | 0.0% | 1.00 | 6 / 6 | 0.0% | 1.00 |
+  | binary-trees | 20.83 / 20.89 | +0.3% | 0.99 | 35 / 35 | +0.9% | 1.00 |
+  | memory-game | 12.78 / 12.84 | +0.5% | 1.00 | 690 / 690 | +1.0% | 0.99 |
+  | dijkstra | 10.26 / 9.33 | -9.1% | 1.10 | 108 / 112 | -11.0% | 1.13 |
+  | octopus | 9.05 / 8.43 | -6.9% | 1.08 | 4 / 4 | -9.9% | 1.13 |
+  | disk | 31.02 / 27.29 | -12.0% | 1.10 | 957 / 957 | -14.8% | 1.12 |
+  | expressions | 31.41 / 28.17 | -10.3% | 1.09 | 419 / 420 | -11.5% | 1.09 |
+  | scan | 15.68 / 14.77 | -5.8% | 1.08 | 251 / 273 | -6.8% | 1.05 |
+  | matcher | 20.86 / 19.15 | -8.2% | 1.12 | 40 / 40 | -11.4% | 1.15 |
+  | bridge | 21.24 / 18.85 | -11.3% | 1.13 | 357 / 360 | -14.3% | 1.16 |
+  | **core ten** | | **-6.4%** | **1.07** | | **-8.0%** | **1.08** |
+  | const-fold | 18.05 / 16.50 | -8.6% | 1.12 | 480 / 465 | -9.3% | 1.20 |
+  | rbmap | 23.27 / 23.28 | 0.0% | 1.00 | 309 / 309 | +0.2% | 1.03 |
 
-  Through clang (`build --optimize`), disk runs 14.8% fewer instructions and
-  const-fold 9.3%.
+  Predicted: 1.08, and more than that through clang (1.13 with a 64 MB list).
+  Times faster is in cycles; memory-game's move by more than its change here.
+- **Clang over the ordinary build** is now 1.25 on the core ten in cycles, 1.28
+  in instructions; at the base, 1.23 and 1.26 (measured in the same two runs).
 - **Two limits on the list, not one.** 64 MB for cells a match takes apart, as
   before, and the new routine adds a cell only while the list holds under
   16 MB. One limit of 16 MB raised binary-trees' peak from 35 to 48 MB; one of
@@ -226,7 +229,7 @@ in [../proposals/README.md](../proposals/README.md).
 - **Not done: `sw_drop_reuse` inline (SW-7461).** Counted: 4.9 million calls in
   expressions, 4.5 in scan, 1.1 in disk, under 0.3 in the other seven. At 100
   instructions a call (SW-7470's samples give 50 to 90) the whole routine is
-  about 0.6% of the core ten, and inlining would save only part of it.
+  about 0.55% of the core ten, and inlining would save only part of it.
 - **Tests.** `crates/native/tests/cell_cache.rs`: every kind of value, alone, in
   a cell and shared; weak references; a full list; a million cells deep on a
   128 KB stack. They count live bytes and check the list against its room. Five
