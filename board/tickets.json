@@ -68687,17 +68687,19 @@
     {
       "id": 7441,
       "title": "[Sonnet] performs_abilities: when its read-back falls back to a call as written (word cap from SW-7436 or step cap) and that call computes a type, skip the equations with an honest reason instead of deciding 'no abilities' (probes g/h with T (tower 6 3 % 7) in docs/reviews/SW-7436-review.md generate eq1 = (n => Done n) where main declines); also recheck auto's mentions_match and similar look-for-a-shape checks on cut-short read-backs (SW-7436 review)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Fixes after orchestrator review: duplicate line, hash_stability unchanged (21/21), SW-7436 number case keeps f.eq1/eq2, test 43 s → 3.7 s via STITCHWORT_READ_WORDS (documented). Verified on main 75/75. Model result: Sonnet, needed fixes (slow test, duplicate line, unchecked hashes), 29+47 min (est. 25).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "ab38ee4850 2d456cb213 681e980b30 0d2ef53f4a"
+      ]
     },
     {
       "id": 7442,
