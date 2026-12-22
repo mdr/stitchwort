@@ -68885,7 +68885,7 @@
     {
       "id": 7453,
       "title": "[Sonnet] Bound the remaining quote_shown callers that decide which hypotheses a goal shows (goals.rs ~1106/1152/1197/1268/1276, numbers.rs, rewrite.rs, calc.rs) with a bounded variant that fails as quote_shown does (not falling back to written calls, which changed large-hypothesis-goal); hole probe 6 s → ~2 s expected. Also: Big (tower 1 5 % 7) shows 'computes to Big (152587890625 % 7)' (the % isn't run). docs/reviews/repros/SW-7446-goal-hole.sw (SW-7446 follow-ups)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
