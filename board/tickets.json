@@ -68418,14 +68418,14 @@
     {
       "id": 7425,
       "title": "[Opus] Measure first: a Pap is still two allocations (args in a separate Box<[Value]>); a one-argument pap fits beside its head in Fun's spare room, as SW-7420 did for closures",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 22 Dec 09:38-10:05): census: paps only in expressions (5.31M, ~8% of allocations; 3.33M one-arg, 1.98M two-arg), 3 each elsewhere. Built: Captures generalised to Held<N>; Pap args are PapArgs = Held<1> inline beside the head (Fun stays 64); a pap with a shared head drops it first and frees its args as a closure does. Instructions (build:base, alternated): expressions -2.14/-2.29%, others within +-0.2%; pap probe -20.0%, peak memory -16%. Native code doesn't read pap args, so no native/probe_layout change. Perf log entry added. Tests: rt lib value/native_abi/handlers/census/call_counts, rt it partial/pap/closure, native it partial/pap/layout/closure, standalone: all pass.",
       "created": "2026-12-20",
       "updated": "2026-12-22",
       "commits": []
