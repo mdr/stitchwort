@@ -762,3 +762,217 @@ Tests, by reading (not rerun: the machine was asked to be quiet):
 1. Before merge, or Matt's decision: T1.
 2. With it: T2, T3 (with a unit test for each), T4's sentences.
 3. Ticket: equation generation computing the number in the many-arms test.
+
+# Fourth review: the two read-backs take turns
+
+Fable, 22 Dec 2026, 21:12. Branch `lane/SW-7450` at `eba87e99d6`; the new
+code commit is `32b9ed7771`, with `be3ae43b7b`'s wording. Read against
+`main` (`git diff main...lane/SW-7450`), and measured on the lane's binary
+of 21:04 and the main checkout's of 20:03.
+
+## Verdict
+
+**Merge.** Sound, T1 is fixed, and T2 and T3 have no subject left (no count
+is kept from one value to the next). I found nothing that is wrong, and
+nothing worse than `main` beyond the edge the lane names, which is a
+factor on steps and is described about rightly. Four follow-ups, all small
+(F1 to F4); none is Matt's.
+
+| Probe | `main` | branch |
+|---|---|---|
+| `r3-fun-lam18-tower7` (T1, first shape) | 0.8 s | 1.6 s (third review: not finished in 30 s) |
+| `r4-arms30-fun-lam18-then-fun-lam12-tower6` (T1, second shape) | 4.6 s | 1.5 s |
+| `r5-arms30-digits30-3hyps` (T2) | does not finish | 1.5 s (was 8.8 s) |
+| `r2-arms30-lam18` | 4.2 s | 1.1 s |
+| `lam22-hyp` | 3.8 s | 0.5 s |
+| `lam30-hyp`, `tree-hyp`, `arms30-fun-and-tower` | not run this time (third review: `lam30-hyp` does not finish) | 0.5 s, 0.5 s, 1.2 s |
+| `r3-fun-lam30-tower6` (costly both ways) | not finished in 25 s, over 1,000 M steps | checked, 30.3 s, 436,905,701 steps |
+| `arms30-one-type` (SW-7455's: too large as written, a tower beside it) | not finished in 25 s | not finished in 25 s |
+| std `List/Sort.sw`, 1,031 declarations | checked; top declarations' steps sum 2,800,960 | checked; 2,801,671 |
+
+`r3-fun-lam30-tower6` shows the bound at work: 436.9 M is four read-backs
+of 109.2 M each, which is the as-written turns of rounds 0 to 6
+(20,000 × (4^7 − 1) / 3), the folded read finishing in round 6 on its
+big-number work. The std file shows that ordinary read-backs finish in the
+first turn (largest 179 nodes), so real code pays nothing; the few
+declarations whose steps moved by a fraction of a percent, either way, are
+stage 1's goals read back as written, not the turns.
+
+## 1. Each turn's result, and what a cut-off turn leaves
+
+Right. `quote_as_written_or` (`value.rs` 5769-5799) returns only a term
+one of the two reads returned whole: from a turn (`read.flatten()`), from
+the as-written read run without a cap once the other is out, or from the
+last line. Each is a term for the value, as before, and the caller sees a
+term or an error (`check.rs` 279-283, 3027-3032).
+
+A cut-off turn, now of either read:
+
+- Its error is taken back only as its own: `limited` (`budget.rs`
+  1306-1337) on `cap < outer`, `exhausted == Work` and `work > cap`;
+  `limited_words` (1414-1443) on its own flag. The words running out inside
+  the steps' `limited` leaves `work <= cap`, so `limited` passes it on and
+  `limited_words`, which is inside it in `limited_work` (1344-1361), has
+  already taken it back; the steps running out leaves the words' flag
+  unset, passes through `limited_words`, and is taken back by `limited`.
+  A deadline, cancellation, stack or frames is never `Work` over the cap
+  and ends the operation.
+- A size error counts as "out" only with nothing exhausted (5757), so a
+  size error met while a turn was running out is a cut-off turn, not an
+  "out". The look-ahead (`foresees_running_out`, 6278) ends a read by
+  spending past the cap, so it is `Work`, never a false "out".
+- What stays: unfoldings of calls a turn finished forcing
+  (`Unfolding::set`, 383-389, whole or not at all), which are the calls'
+  values whoever asks, and the steps. The notes `too_large` and
+  `ran_out_in` are put back (5757-5760; `limited_work` 1357-1359). The
+  folded read solves nothing and compares nothing, so retrying it is as
+  safe as retrying the as-written one was in the third review.
+- `otherwise` is now `FnMut` and run several times. The kernel's three are
+  pure reads. The elaborator's sets `written = false` only after its read
+  succeeded (`messages.rs` 1334-1338), which is then the term returned.
+
+## 2. The bound, and where growth stops
+
+The claim holds, words and steps together, with `c` the cheaper read's
+cost as the comment defines it. A read finishes in the first round whose
+allowance is at least its cost, both of its measures being under the
+round's. So with round `k` the last, `A_k >= c > A_k / 4`: as-written
+turns through round `k` are under `4/3 A_k < 16/3 c`, the other's before
+it under `1/3 A_k < 4/3 c`, and its last turn `c`: under `7.67 c`. Where
+as written is the cheaper it is under `3.67 c`, which is the factor over
+`main`.
+
+One side failing on size late keeps the bound. As written out in round
+`k` after `s` steps, the other then run whole (5799): turns under
+`4/3 A_k + 1/3 A_k`, with `A_k < 4 s` and, the other not having finished
+before, `c > A_k / 4`; under `8 c` again. The other out first: as written
+is run whole (5791-5793), the same sum. Where both are out, the
+last line runs `otherwise` once more, and for the elaborator's (which
+answers `None`) the as-written read a third time: wasted work on an error
+path, bounded by the size limit. The comment's "the error is
+`otherwise`'s" is true of the kernel's callers; with the elaborator's
+`None` it is the as-written one (F3).
+
+Growth stops at the operation's limits correctly. `cap` is the smaller of
+the turn's and what is left (`budget.rs` 1316), and only `cap < outer` is
+taken back, so once four times the last allowance passes what the
+operation has left, the turn is the operation's and running out is final.
+`steps` saturates (5797), and the words are computed in 128 bits
+(1350-1352). The same holds inside an elaborator `limited` or attempt: the
+enclosing one's limit is `outer`, and its own "no" follows.
+
+Two things worth knowing, neither worse than `main`:
+
+- In that last turn as written goes first, so an operation with `R` steps
+  left ends where as written needs more than `R` and folded would have
+  fitted. `main` ends there too (it reads as written without a cap).
+- The words have no operation-wide limit, so a value costly in big-number
+  work both ways is retried with four times the words for ever, as
+  `main`'s single read runs for ever on it (`arms30-one-type` above is the
+  nearest probe: neither finishes).
+
+## 3. "What is already unfolded in it"
+
+Nothing new in kind. A read's cost has always depended on which calls
+already hold an unfolding that fits (`Kept::fits`, `value.rs` 361-372), so
+on what the same worker checked before and on a warm cache skipping
+declarations. New is that the *choice* of read depends on it too, where on
+`main` only the size as written chose (and that depends on the value
+alone). The choice changes no kernel verdict (section 1), and the bound
+holds in whatever state the value is in, with the cheaper read's cost
+taken in that state. More unfolded only makes both reads cheaper, so a
+cold, single check is the worst case, and it is the one the bound is
+stated for. No kernel read-back goes into a checked term, so no hash can
+move by this route.
+
+The elaborator is the one place the choice reaches a term: `quote_or_written`
+goes into elaborated terms (`cases.rs` 2667, `facts.rs` 539, and others).
+On `main` its last arm was always as written unless too large; now it is
+the unfolded read where that finishes in an earlier round. That arm is
+reached only after a read cut at 2 M steps or the words, which already
+depended on what was unfolded, so this too is not new in kind. It can move
+the hash of a declaration that reaches the arm with a value taking over
+20,000 steps to write; the verifier's three hash snapshots would show one
+(F2). The first, cut read leaves its finished unfoldings, so the retry of
+the unfolded read is often the cheap one.
+
+## 4. Against `main` and the pre-SW-7434 compiler
+
+- **Refused where `main` accepts:** only by steps, by the factor above. An
+  operation whose read-backs past the first turn cost `main` over about
+  2.7 billion steps (10 billion / 3.67), or whose cheaper reads come to
+  1.3 billion (10 billion / 7.67). At the 49 M steps a second measured for
+  `lam22-hyp` on `main` that is 26 to 55 s of read-back in one
+  declaration, in however many values: sixteen at 1.7 s each (just past
+  round 6's allowance, the worst case of the factor) or one at half a
+  minute. `docs/core.md`'s "many values ... at the worst some forty taking
+  a second each" is the right size, and wrong only in saying it takes
+  many (F1). I know no other edge: the size limit is unchanged, and stack
+  and frames are reached by the same reads as on `main`, as written first.
+- **Unbounded where `main` is not:** nothing. Every path is within eight
+  times `main`'s read or is `main`'s own fallback.
+- **Refused where the pre-SW-7434 compiler accepted:** the same factor (it
+  read folded only), and the two notes under section 2. Slower than it
+  without bound: nothing left that I can construct; T1's shapes are the
+  table's first two rows.
+- **Elaborator attempts with small limits** pay the same factor, as a "no"
+  for an attempt. I did not trace which reach `reread_in` or
+  `reread_kept` (`families.rs` 669, 953) with a value over 20,000 steps to
+  write (F4).
+
+## 5. The elaborator change
+
+Right, and it widens. On `main`, a value too large as written whose
+unfolded read was cut at 2 M steps was retried once under the same 2 M and
+then refused as too large (`quote_or_written`'s closure). Now the unfolded
+read (and `quote_folded_at_most` in `quote_or_written_by_size`,
+`messages.rs` 1410-1414) goes on within the operation's limits, as the
+kernel's has since SW-7455, so some of those are accepted. The price is a
+slow failure: a refusal that took `main` 2 M steps can take what the
+operation has left, 10 billion at most. That is bounded in steps like any
+other elaboration. In words it is not, but `main`'s retry had no limit on
+the words either ("read unfolded again with no limit on the words"), so
+that is not new. Despite the file's name these reads make terms during
+elaboration, inside an operation; an operation that has already run out
+fails at once in `limited` (`budget.rs` 1312-1314). Not measured.
+
+## 6. T4 and the documents
+
+T4's subject (elaboration and kernel check sharing the count of failed
+steps) is gone with the count; the step limit they share is as before.
+`docs/core.md`, `check.rs` 3266-3302, `value.rs` 5710-5746 and the
+proposal's section 4 say what the code does. The parenthesis "(and on what
+is already unfolded in it)" is accurate and needed. Three wordings to
+tighten, F1 and F3 below, and in `docs/core.md` "or for a value
+`quote_folded` reads in the first round, 20,000 steps more": more exactly
+"at most one first turn (20,000 steps and its big-number work, about half
+a millisecond) more".
+
+The tests, by reading: `budget.rs`'s two unit tests cover the steps, the
+words, the operation's own limit and nesting; the kernel's
+`a_call_that_drops_a_costly_lambda_is_not_written_out` now reads as the
+turns. None was rerun.
+
+## Follow-ups
+
+- **F1 (wording, `docs/core.md` and the proposal).** Say the edge by its
+  total, not a count of values: "an operation whose read-backs, the cheaper
+  way, come to over an eighth of its steps (about half a minute in one
+  declaration)".
+- **F2 (verifier).** Run all three hash snapshots for this batch: the
+  elaborator's last arm can now choose the unfolded term (section 3).
+- **F3 (comment, `value.rs` 5737-5739; small).** "If both are, the error
+  is `otherwise`'s, or the as-written read's where `otherwise` answers
+  `None`"; and the last line could reuse the "out" already found instead
+  of running each read again.
+- **F4 (ticket, low).** Which elaborator attempts read back a value over
+  20,000 steps to write under a small limit (section 4).
+
+## Not checked
+
+- The pre-SW-7434 compiler (not rebuilt), any test rerun, the soundness
+  set, hash snapshots, clippy.
+- Section 5's slow failure, and F4.
+- Frames or stack reached by one read and not the other (the third
+  review's open item, unchanged).
+- Real code beyond one std file.
