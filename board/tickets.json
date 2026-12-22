@@ -68905,14 +68905,14 @@
     {
       "id": 7454,
       "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
-      "status": "doing",
-      "agent": "",
+      "status": "review",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:test"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Done: examples/reject/zero-summand-unequal.sw (the zero-summand rule reached, shown by a temporary print: 8, 8 and 5 calls in its three definitions), and the family form test in dead_branch_big_number.rs (it times out with the rule disabled). The review's 0 + sec n candidate with sec opaque never reaches the rule (an opaque call isn't glued, so evaluation reduces the sum), so the opaque case is 0 + twice (sealed n).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
