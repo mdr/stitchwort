@@ -1530,11 +1530,9 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                 }
                 Instr::Closure { dst, lambda, args } => {
                     crate::apply_sites::hit_site(top_code, pc - 1);
-                    let captures = args!(args);
-                    reg!(dst) = Value::Fun(new_fun(Fun::Closure {
-                        lambda,
-                        captures: captures.into(),
-                    }));
+                    let captures =
+                        crate::value::Captures::from_exact(ops!(args).iter().map(|r| get!(*r)));
+                    reg!(dst) = Value::Fun(new_fun(Fun::Closure { lambda, captures }));
                 }
                 Instr::StaticClosure { dst, lambda } => {
                     let slot = &mut st.statics[lambda as usize];
