@@ -68770,8 +68770,8 @@
     {
       "id": 7446,
       "title": "[Sonnet] Goal display and mismatch messages compute huge glued numbers: native_runs_shown forces the inner call for a hole's 'computes to' line, and pretty::value_for_message_in → quote_shown_at_most does too; bound or keep as written; also 'computes to Big (152587890625 % 7)' stops partway (SW-7439 finding)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf"
