@@ -1,3 +1,6 @@
+-- 2020 day 15 with one change: a turn is one match on the game, with no helper
+-- that is handed the whole record. The record itself stays. (SW-7470)
+--
 --| Advent of Code 2020, day 15: the elves' memory game. The players first
 --| read out the starting numbers (the input, one line separated by commas),
 --| one a turn. Then each turn considers the number spoken last: if that was

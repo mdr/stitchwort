@@ -1,9 +1,9 @@
 diff --git a/crates/native/src/kinds.rs b/crates/native/src/kinds.rs
 new file mode 100644
-index 0000000000..b456906399
+index 0000000000..b80bf17858
 --- /dev/null
 +++ b/crates/native/src/kinds.rs
-@@ -0,0 +1,503 @@
+@@ -0,0 +1,507 @@
 +//! SW-7470, a throwaway: what kinds of value each register can hold, worked
 +//! out from the bytecode of the whole program, to measure what templates that
 +//! know kinds would save. NOT SOUND in general: what the runtime and natives
@@ -69,6 +69,10 @@ index 0000000000..b456906399
 +}
 +const ANY: u32 = u32::MAX;
 +impl Reach {
++    /// The one constructor a cell was made with, if known.
++    pub fn ctor(self) -> Option<u32> {
++        (self.ctor > 0).then(|| self.ctor - 1)
++    }
 +    fn of(mask: Mask) -> Reach {
 +        let cell = mask & bit(TAG_DATA) != 0;
 +        Reach { mask, ctor: 0, ty: if cell { ANY } else { 0 }, tok: if cell { Tok::Any } else { Tok::None } }
@@ -520,7 +524,7 @@ index 9d0296634f..f2434a179f 100644
  mod pc_map_file;
  pub mod spike;
 diff --git a/crates/native/src/n1.rs b/crates/native/src/n1.rs
-index 198f564d1e..789e4398ba 100644
+index 198f564d1e..bda88df5a1 100644
 --- a/crates/native/src/n1.rs
 +++ b/crates/native/src/n1.rs
 @@ -1309,6 +1309,14 @@ pub(crate) fn emit(
@@ -548,7 +552,31 @@ index 198f564d1e..789e4398ba 100644
                  };
                  generator.body();
                  generator.b.seal_all_blocks();
-@@ -2977,7 +2988,7 @@ fn leaders(code: &Code, parts: &[(usize, FuncId)]) -> (BTreeSet<usize>, Vec<BTre
+@@ -2704,6 +2715,7 @@ fn helper_addresses() -> Vec<(&'static str, *const u8)> {
+         ("sw_int_negative", abi::sw_int_negative as *const u8),
+         ("sw_unary", abi::sw_unary as *const u8),
+         ("sw_cell_free", abi::sw_cell_free as *const u8),
++        ("sw_free_cells", abi::sw_free_cells as *const u8),
+         ("sw_cell_cache_full", abi::sw_cell_cache_full as *const u8),
+         ("sw_bind", abi::sw_bind as *const u8),
+         ("sw_text_last", abi::sw_text_last as *const u8),
+@@ -2750,6 +2762,7 @@ struct Helpers {
+     int_negative: FuncId,
+     unary: FuncId,
+     cell_free: FuncId,
++    free_cells: FuncId,
+     cell_cache_full: FuncId,
+     bind: FuncId,
+     text_last: FuncId,
+@@ -2814,6 +2827,7 @@ impl Helpers {
+             int_negative: declare("sw_int_negative", &[p], &[I64])?,
+             unary: declare("sw_unary", &[p, I32, p, p], &[])?,
+             cell_free: declare("sw_cell_free", &[I64, I64], &[])?,
++            free_cells: declare("sw_free_cells", &[p, I64, I64, I64], &[])?,
+             cell_cache_full: declare("sw_cell_cache_full", &[p, I64, I64], &[])?,
+             bind: declare("sw_bind", &[p, p, p, p], &[I64])?,
+             text_last: declare("sw_text_last", &[p, p, I64, p], &[I64])?,
+@@ -2977,7 +2991,7 @@ fn leaders(code: &Code, parts: &[(usize, FuncId)]) -> (BTreeSet<usize>, Vec<BTre
  }
  
  /// The instructions an instruction can go to next.
@@ -557,7 +585,7 @@ index 198f564d1e..789e4398ba 100644
      match code.instrs[pc] {
          Instr::Jump { target } => vec![target as usize],
          Instr::JumpIfFalse { target, .. } | Instr::Test { target, .. } => {
-@@ -3296,6 +3307,9 @@ struct Gen<'a, 'm> {
+@@ -3296,6 +3310,9 @@ struct Gen<'a, 'm> {
      /// Under `Options::pc_map`, the instruction being compiled, as
      /// [`Part::at`] numbers it.
      slot: u32,
@@ -567,7 +595,7 @@ index 198f564d1e..789e4398ba 100644
  }
  
  /// A reference from `func` to the data `id`, by its full address.
-@@ -3418,6 +3432,10 @@ impl Gen<'_, '_> {
+@@ -3418,6 +3435,10 @@ impl Gen<'_, '_> {
      }
  
      fn load(&mut self, loc: Loc) -> Val {
@@ -578,14 +606,55 @@ index 198f564d1e..789e4398ba 100644
          let loc = self.in_file(loc);
          let mut w = [IrValue::from_u32(0); 3];
          for (i, word) in w.iter_mut().enumerate() {
-@@ -3430,9 +3448,46 @@ impl Gen<'_, '_> {
+@@ -3430,7 +3451,84 @@ impl Gen<'_, '_> {
                  }
              };
          }
+-        Val(w)
 +        self.hints.insert(w[0], reach.map_or(crate::kinds::ALL, |r| r.mask));
-         Val(w)
-     }
- 
++        match reach {
++            Some(r) if !self.in_file => self.narrow(Val(w), r.mask, r.ctor()),
++            _ => Val(w),
++        }
++    }
++
++    /// `v` with each word its kind settles made a constant, so that it need
++    /// not be kept, loaded or passed on: a number has only its payload, a
++    /// constructor without fields only its tag, a cell of one constructor
++    /// only its address.
++    fn narrow(&mut self, v: Val, mask: crate::kinds::Mask, ctor: Option<u32>) -> Val {
++        if !crate::kinds::on('w') {
++            return v;
++        }
++        let [w0, w1, w2] = v.0;
++        let v = if mask == 1 << TAG_NAT {
++            let (tag, zero) = (self.iconst(u64::from(TAG_NAT)), self.iconst(0));
++            Val([tag, w1, zero])
++        } else if mask == 1 << TAG_TAG {
++            let zero = self.iconst(0);
++            Val([w0, zero, zero])
++        } else if let (true, Some(c)) = (mask == 1 << TAG_DATA, ctor) {
++            let tag = self.iconst(u64::from(TAG_DATA) | u64::from(c) << 32);
++            Val([tag, w1, w2])
++        } else {
++            v
++        };
++        self.hints.insert(v.0[0], mask);
++        v
++    }
++
++    /// A register's value as it is, moved out or not.
++    fn load_whole(&mut self, r: Reg) -> Val {
++        let reg = self.in_file(Loc::Reg(r));
++        let Loc::Reg(_) = reg else {
++            return self.load(Loc::Reg(r));
++        };
++        let words = self.vars[r as usize].map(|w| self.b.use_var(w));
++        let mask = self.reach(r).mask;
++        self.hints.insert(words[0], mask);
++        Val(words)
++    }
++
 +    fn reach(&self, r: Reg) -> crate::kinds::Reach {
 +        self.kinds.bodies[self.code_index as usize].before[self.pc][(r & !MOVE) as usize]
 +    }
@@ -620,12 +689,10 @@ index 198f564d1e..789e4398ba 100644
 +            all = self.b.ins().band(all, n);
 +        }
 +        self.b.ins().brif(all, yes, &[], no, &[]);
-+    }
-+
+     }
+ 
      fn store(&mut self, loc: Loc, v: Val) {
-         let loc = self.in_file(loc);
-         for (i, word) in v.0.iter().enumerate() {
-@@ -3466,6 +3521,9 @@ impl Gen<'_, '_> {
+@@ -3466,6 +3564,9 @@ impl Gen<'_, '_> {
      }
  
      fn is_tag(&mut self, v: Val, tag: u8) -> IrValue {
@@ -635,7 +702,7 @@ index 198f564d1e..789e4398ba 100644
          let t = self.tag(v);
          self.b.ins().icmp_imm_u(IntCC::Equal, t, i64::from(tag))
      }
-@@ -3478,6 +3536,9 @@ impl Gen<'_, '_> {
+@@ -3478,6 +3579,9 @@ impl Gen<'_, '_> {
  
      /// 1 if the value holds a reference.
      fn owns(&mut self, v: Val) -> IrValue {
@@ -645,7 +712,7 @@ index 198f564d1e..789e4398ba 100644
          let t = self.tag(v);
          let mask = self.iconst(OWNING_TAGS);
          let bit = self.b.ins().ushr(mask, t);
-@@ -3513,13 +3574,38 @@ impl Gen<'_, '_> {
+@@ -3513,13 +3617,39 @@ impl Gen<'_, '_> {
          self.b.switch_to_block(after);
      }
  
@@ -668,6 +735,7 @@ index 198f564d1e..789e4398ba 100644
 +    fn clone_field(&mut self, loc: Loc, mask: crate::kinds::Mask) -> Val {
 +        let v = self.load(loc);
 +        self.hints.insert(v.0[0], mask);
++        let v = self.narrow(v, mask, None);
 +        self.count_up(v);
 +        v
 +    }
@@ -685,7 +753,7 @@ index 198f564d1e..789e4398ba 100644
                  if trace {
                      g.call_helper(g.helpers.inc, &v.0);
                  } else {
-@@ -3529,7 +3615,6 @@ impl Gen<'_, '_> {
+@@ -3529,7 +3659,6 @@ impl Gen<'_, '_> {
                  }
              });
          });
@@ -693,7 +761,7 @@ index 198f564d1e..789e4398ba 100644
      }
  
      /// Drops a value native code holds.
-@@ -3538,9 +3623,13 @@ impl Gen<'_, '_> {
+@@ -3538,9 +3667,13 @@ impl Gen<'_, '_> {
      }
  
      fn drop_value_untagged(&mut self, v: Val) {
@@ -708,17 +776,33 @@ index 198f564d1e..789e4398ba 100644
              if trace {
                  g.call_helper(g.helpers.drop_words, &v.0);
                  return;
-@@ -3566,6 +3655,9 @@ impl Gen<'_, '_> {
+@@ -3552,7 +3685,12 @@ impl Gen<'_, '_> {
+             let after = g.b.create_block();
+             g.b.ins().brif(last, free, &[], keep, &[]);
+             g.b.switch_to_block(free);
+-            g.call_helper(g.helpers.drop_words, &v.0);
++            if crate::kinds::on('f') {
++                let ctx = g.ctx;
++                g.call_helper(g.helpers.free_cells, &[ctx, v.0[0], v.0[1], v.0[2]]);
++            } else {
++                g.call_helper(g.helpers.drop_words, &v.0);
++            }
+             g.b.ins().jump(after, &[]);
+             g.b.switch_to_block(keep);
+             let fewer = g.b.ins().iadd_imm_s(strong, -1);
+@@ -3565,7 +3703,10 @@ impl Gen<'_, '_> {
+     /// `reg = v`: the old value (if the register may hold one) dropped.
      fn assign(&mut self, pc: usize, r: Reg, v: Val) {
          if self.may_hold(pc, r) {
-             let old = self.load(Loc::Reg(r));
+-            let old = self.load(Loc::Reg(r));
++            let old = self.load_whole(r);
 +            // Its value may have been moved out: never surely a cell.
 +            let hint = self.hint(old) | 1; // ERASED
 +            self.hints.insert(old.0[0], hint);
              self.store(Loc::Reg(r), v);
              self.drop_value(old);
          } else {
-@@ -3798,6 +3890,9 @@ impl Gen<'_, '_> {
+@@ -3798,6 +3939,9 @@ impl Gen<'_, '_> {
  
      /// [`Gen::count_step`], with `extra` as for [`Gen::exit_with`].
      fn count_step_with(&mut self, live: &Regs, extra: &[Val], tail: &[Reg]) {
@@ -728,7 +812,7 @@ index 198f564d1e..789e4398ba 100644
          // The steps left are in the pinned register: none left means this
          // step is one over the limit.
          self.tagged(Part::Check, |g| {
-@@ -3823,6 +3918,9 @@ impl Gen<'_, '_> {
+@@ -3823,6 +3967,9 @@ impl Gen<'_, '_> {
  
      fn push_frame_untagged(&mut self, live: &Regs, extra: &[Val]) -> IrValue {
          let frames = self.frames;
@@ -738,7 +822,7 @@ index 198f564d1e..789e4398ba 100644
          let limit = self.ctx_load(Context::FRAME_LIMIT_AT);
          let over = self
              .b
-@@ -3845,6 +3943,9 @@ impl Gen<'_, '_> {
+@@ -3845,6 +3992,9 @@ impl Gen<'_, '_> {
      }
  
      fn call_result_untagged(&mut self, live: &Regs, r: &[IrValue]) -> Val {
@@ -748,7 +832,7 @@ index 198f564d1e..789e4398ba 100644
          let error = self.ctx_load(Context::ERROR_AT);
          let done = self.b.create_block();
          for _ in 0..3 {
-@@ -4071,6 +4172,7 @@ impl Gen<'_, '_> {
+@@ -4071,6 +4221,7 @@ impl Gen<'_, '_> {
                  self.slot = pc as u32 + 1;
                  self.b.set_srcloc(Part::Work.at(self.slot));
              }
@@ -756,7 +840,7 @@ index 198f564d1e..789e4398ba 100644
              open = self.instr(pc);
          }
          if open {
-@@ -4390,6 +4492,18 @@ impl Gen<'_, '_> {
+@@ -4390,6 +4541,18 @@ impl Gen<'_, '_> {
              }
              Instr::Switch { src, table } => {
                  let v = self.load(Loc::Reg(src));
@@ -775,7 +859,7 @@ index 198f564d1e..789e4398ba 100644
                  let t = self.ctor_tag(v);
                  let mut switch = Switch::new();
                  for (tag, target) in code.tables[table as usize].iter().enumerate() {
-@@ -4401,10 +4515,11 @@ impl Gen<'_, '_> {
+@@ -4401,10 +4564,11 @@ impl Gen<'_, '_> {
              }
              Instr::Field { dst, src, i } => {
                  let cell = self.load(Loc::Reg(src)).0[1];
@@ -791,7 +875,7 @@ index 198f564d1e..789e4398ba 100644
                  self.assign(pc, dst, v);
              }
              Instr::Unpack { src, fields, token } => self.unpack(pc, src, fields, token),
-@@ -4440,7 +4555,11 @@ impl Gen<'_, '_> {
+@@ -4440,7 +4604,11 @@ impl Gen<'_, '_> {
                  let v = self.load(Loc::Reg(src));
                  let nat = self.is_tag(v, TAG_NAT);
                  let is_zero = self.b.ins().icmp_imm_u(IntCC::Equal, v.0[1], 0);
@@ -804,7 +888,7 @@ index 198f564d1e..789e4398ba 100644
                  let zero = self.block_of(zero);
                  let next = self.block_of(pc as u32 + 1);
                  self.b.ins().brif(both, zero, &[], next, &[]);
-@@ -4452,7 +4571,11 @@ impl Gen<'_, '_> {
+@@ -4452,7 +4620,11 @@ impl Gen<'_, '_> {
                  let small = self.b.create_block();
                  let big = self.b.create_block();
                  let after = self.b.create_block();
@@ -817,7 +901,7 @@ index 198f564d1e..789e4398ba 100644
                  self.b.switch_to_block(small);
                  let n = self.b.ins().iadd_imm_s(v.0[1], -1);
                  let n = self.nat(n);
-@@ -5184,13 +5307,8 @@ impl Gen<'_, '_> {
+@@ -5184,13 +5356,8 @@ impl Gen<'_, '_> {
              self.b.set_cold_block(slow);
          } else if fast {
              let loaded: Vec<Val> = o.iter().map(|r| self.load(Loc::Reg(*r))).collect();
@@ -832,7 +916,7 @@ index 198f564d1e..789e4398ba 100644
              self.b.switch_to_block(small);
              let z = if division {
                  // `divFuel fuel n d`, as `prims::div_fuel` computes it on
-@@ -5338,11 +5456,8 @@ impl Gen<'_, '_> {
+@@ -5338,11 +5505,8 @@ impl Gen<'_, '_> {
          if let (Some((cc, tag)), [a, b]) = (cc, o) {
              let a = self.load(Loc::Reg(*a));
              let b = self.load(Loc::Reg(*b));
@@ -845,7 +929,7 @@ index 198f564d1e..789e4398ba 100644
              self.b.switch_to_block(small);
              let holds = self.b.ins().icmp(cc, a.0[1], b.0[1]);
              self.b.ins().jump(after, &[holds.into()]);
-@@ -5366,11 +5481,16 @@ impl Gen<'_, '_> {
+@@ -5366,11 +5530,16 @@ impl Gen<'_, '_> {
      /// the address, in the block this leaves the generator in. Otherwise
      /// the code goes to `slow`.
      fn array_slot(&mut self, array: Val, index: Val, slow: Block) -> IrValue {
@@ -866,7 +950,7 @@ index 198f564d1e..789e4398ba 100644
          self.b.switch_to_block(tagged);
          // Only now is the word at byte 8 known to be an `Rc`'s address.
          let len = self
-@@ -5397,7 +5517,7 @@ impl Gen<'_, '_> {
+@@ -5397,7 +5566,7 @@ impl Gen<'_, '_> {
          let array = self.load(Loc::Reg(o[0]));
          let index = self.load(Loc::Reg(o[1]));
          let slot = self.array_slot(array, index, slow);
@@ -875,7 +959,7 @@ index 198f564d1e..789e4398ba 100644
          self.assign(pc, dst, v);
      }
  
-@@ -5418,6 +5538,7 @@ impl Gen<'_, '_> {
+@@ -5418,6 +5587,7 @@ impl Gen<'_, '_> {
          self.b.ins().brif(unique, mine, &[], slow, &[]);
          self.b.switch_to_block(mine);
          let old = self.load(Loc::Mem(slot, 0));
@@ -883,7 +967,7 @@ index 198f564d1e..789e4398ba 100644
          self.store(Loc::Mem(slot, 0), values[2]);
          self.drop_value(old);
          self.assign(pc, dst, values[0]);
-@@ -5431,11 +5552,8 @@ impl Gen<'_, '_> {
+@@ -5431,11 +5601,8 @@ impl Gen<'_, '_> {
      fn compare(&mut self, pc: usize, dst: Reg, cc: IntCC, tag: u8, o: &[Reg], slow: Block) {
          let a = self.load(Loc::Reg(o[0]));
          let b = self.load(Loc::Reg(o[1]));
@@ -896,7 +980,7 @@ index 198f564d1e..789e4398ba 100644
          self.b.switch_to_block(small);
          let holds = self.b.ins().icmp(cc, a.0[1], b.0[1]);
          let shapes = self.program.shapes;
-@@ -5513,7 +5631,13 @@ impl Gen<'_, '_> {
+@@ -5513,7 +5680,13 @@ impl Gen<'_, '_> {
              }
              return;
          }
@@ -910,7 +994,7 @@ index 198f564d1e..789e4398ba 100644
          self.erase(Loc::Reg(src));
          let cell = v.0[1];
          let field_at = |i: u32| RC_VALUE_AT + (i as usize * VALUE_SIZE) as i32;
-@@ -5530,9 +5654,10 @@ impl Gen<'_, '_> {
+@@ -5530,9 +5703,11 @@ impl Gen<'_, '_> {
          // the fields it gave up erased; they're erased below only if it's
          // walked (each field taken once, so no field is read twice).
          let later = token == NO_REG && taken == pairs.len();
@@ -919,11 +1003,12 @@ index 198f564d1e..789e4398ba 100644
              let f = self.load(Loc::Mem(cell, field_at(i)));
 -            if !later {
 +            self.hints.insert(f.0[0], mask);
++            let f = self.narrow(f, mask, None);
 +            if !later && !refill {
                  self.erase(Loc::Mem(cell, field_at(i)));
              }
              if d == NO_REG {
-@@ -5565,24 +5690,26 @@ impl Gen<'_, '_> {
+@@ -5565,24 +5740,26 @@ impl Gen<'_, '_> {
              self.b.switch_to_block(freed);
          } else {
              let n = v.0[2];
@@ -959,7 +1044,7 @@ index 198f564d1e..789e4398ba 100644
              self.assign(pc, d, f);
          }
          if token != NO_REG {
-@@ -5615,15 +5742,21 @@ impl Gen<'_, '_> {
+@@ -5615,15 +5792,21 @@ impl Gen<'_, '_> {
              self.assign(pc, dst, v);
              self.b.ins().jump(after, &[]);
              self.b.switch_to_block(test);
@@ -1001,6 +1086,76 @@ index f00104193e..bb84c6265f 100644
                      // The census wants to know which fields are enums.
                      #[cfg(feature = "value-census")]
                      let c = &crate::value_census::tag_with_enum_fields(
+diff --git a/crates/rt/src/native_abi.rs b/crates/rt/src/native_abi.rs
+index fc7ee9f34f..fdad1948d7 100644
+--- a/crates/rt/src/native_abi.rs
++++ b/crates/rt/src/native_abi.rs
+@@ -1851,6 +1851,65 @@ pub unsafe extern "C" fn sw_cell_cache_full(context: *mut Context, cell: u64, n:
+     unsafe { (*context).cells.full(cell, n) };
+ }
+ 
++/// SW-7470, probe: frees a value whose last reference native code gives up,
++/// with what it alone owns. Cells wait in a list threaded through their
++/// strong-count words, their field counts in their weak ones, and go to the
++/// run's cell cache while it has room.
++///
++/// # Safety
++/// The words are a live value native code owns, `context` the running one.
++#[allow(unsafe_code)]
++#[cfg_attr(not(test), unsafe(no_mangle))]
++pub unsafe extern "C" fn sw_free_cells(context: *mut Context, w0: u64, w1: u64, w2: u64) {
++    use crate::cell_cache::{ARITIES, block_bytes};
++    let word = |cell: u64, at: i32| (cell as i64 + i64::from(at)) as *mut u64;
++    // SAFETY: the caller's contract; every cell in the list is unique.
++    unsafe {
++        if w0 as u8 != 8 || *word(w1, WEAK_AT) != 1 {
++            return drop(from_words(w0, w1, w2));
++        }
++        let cells = &mut (*context).cells;
++        *word(w1, STRONG_AT) = 0;
++        *word(w1, WEAK_AT) = w2;
++        let mut pending = w1;
++        while pending != 0 {
++            let cell = pending;
++            pending = *word(cell, STRONG_AT);
++            let n = *word(cell, WEAK_AT);
++            for i in 0..n {
++                let field = word(cell, RC_VALUE_AT as i32 + 24 * i as i32);
++                let tag = *field as u8;
++                if 0xf34_u64 >> tag & 1 == 0 {
++                    continue;
++                }
++                let at = *field.add(1);
++                if tag == 8 && *word(at, WEAK_AT) == 1 {
++                    let strong = *word(at, STRONG_AT);
++                    if strong == 1 {
++                        *word(at, STRONG_AT) = pending;
++                        *word(at, WEAK_AT) = *field.add(2);
++                        pending = at;
++                    } else {
++                        *word(at, STRONG_AT) = strong - 1;
++                    }
++                } else {
++                    drop(from_words(*field, at, *field.add(2)));
++                }
++            }
++            *word(cell, WEAK_AT) = 1;
++            if n <= ARITIES && cells.room >= block_bytes(n) {
++                let head = &mut cells.heads[n as usize - 1];
++                *word(cell, STRONG_AT) = *head;
++                *head = cell;
++                cells.room -= block_bytes(n);
++            } else {
++                *word(cell, STRONG_AT) = 1;
++                free_emptied(cell, n);
++            }
++        }
++    }
++}
++
+ /// `CtorReuse`, with the `n` field values at `fields` (moved): the cell
+ /// held by `token` refilled, if it's unique and has `n` fields, otherwise a
+ /// new one; the token is used up. Put in `out` (uninitialised).
 diff --git a/crates/rt/src/opt.rs b/crates/rt/src/opt.rs
 index 259c802d89..1a9576edbf 100644
 --- a/crates/rt/src/opt.rs
