@@ -50,7 +50,7 @@ def load(path):
         out.append((cache[s], w))
     return out
 
-MEM = re.compile(r"^(_?mi_|__rust|__rustc|_platform_mem|madvise|sw_drop_words|sw_drop_deferred|sw_inc$|.*drop_glue|.*::free$|.*::free_emptied|.*free_block|.*take_children|.*drop_slow|.*as core::ops::drop::Drop>::drop|.*RawVec|.*into_boxed_slice|.*Value as core::clone::Clone>::clone|.*Rc<.*>>::clone|.*CellCache|.*alloc::alloc|.*Vec<.*>>::push|.*value::take_from|.*Vec<stitchwort_rt::value::Value>>)")
+MEM = re.compile(r"^(_?mi_|__rust|__rustc|_platform_mem|madvise|sw_drop_words|sw_release_words|sw_drop_deferred|sw_inc$|.*drop_glue|.*::free$|.*::free_emptied|.*free_block|.*take_children|.*drop_slow|.*as core::ops::drop::Drop>::drop|.*RawVec|.*into_boxed_slice|.*Value as core::clone::Clone>::clone|.*Rc<.*>>::clone|.*CellCache|.*alloc::alloc|.*Vec<.*>>::push|.*value::take_from|.*Vec<stitchwort_rt::value::Value>>)")
 def is_mem(n): return bool(MEM.match(n))
 
 def work_kind(frames):

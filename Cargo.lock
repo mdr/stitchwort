@@ -1395,6 +1395,7 @@ dependencies = [
  "cranelift-native",
  "cranelift-object",
  "libc",
+ "num-bigint",
  "object",
  "stitchwort-core",
  "stitchwort-dev-features",

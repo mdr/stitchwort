@@ -36,6 +36,7 @@ pub(crate) enum Helper {
     CellNew,
     CtorReuse,
     DropWords,
+    ReleaseWords,
     CellFree,
     CellCacheFull,
     Unpack,
@@ -62,6 +63,7 @@ const HELPER_NAMES: [&str; HELPERS] = [
     "sw_cell_new",
     "sw_ctor_reuse",
     "sw_drop_words",
+    "sw_release_words",
     "sw_cell_free",
     "sw_cell_cache_full",
     "sw_unpack",
@@ -658,7 +660,7 @@ pub fn report() -> Vec<String> {
         let frees: u64 = enabled::FREE_COUNTS.iter().map(|c| c.load(Relaxed)).sum();
         let walked: u64 = enabled::FREE_WALKED.iter().map(|c| c.load(Relaxed)).sum();
         lines.push(format!(
-            "frees by kind (drops of the last reference, through Rust's Drop; {frees} in all, {walked} with a child to move out):"
+            "frees by kind (drops of the last reference, through Rust's Drop or the cell cache's release; {frees} in all, {walked} with a child to move out):"
         ));
         for (i, name) in FREE_NAMES.iter().enumerate() {
             let n = enabled::FREE_COUNTS[i].load(Relaxed);
