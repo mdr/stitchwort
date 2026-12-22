@@ -1,5 +1,5 @@
 {
-  "next": 7460,
+  "next": 7465,
   "tickets": [
     {
       "id": 47,
@@ -68840,14 +68840,14 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.",
+      "body": "22 Dec 14:01: lane done (b5f1c01fac): quote_kept → quote_as_written; probe pick kernel 17.9 s → 0.0 ms; no hashes moved; kernel_read_backs_keep_calls control now Ok (accepts more), new E-REFL case and dead_branch test. Fable review not started: Matt restarting the orchestrator. Model result: Opus, worked, 13 min (est. 30).\n\n22 Dec 14:55: Fable review ebc1ca34f8: sound, but narrows (F1: a plain match whose goal has a call discarding a hugely shared argument is E-RESOURCE). Not merged; waits for the fallback in SW-7455.\n\n22 Dec 16:04: resumed (Opus) with SW-7455's fallback, est. 25 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68912,7 +68912,7 @@
         "kind:test"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 16:04: started (Sonnet), est. 15 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68940,17 +68940,21 @@
     {
       "id": 7456,
       "title": "[Fable] [paper + experiments] Why are compiled programs about 6x slower than Lean's: one fundamental design difference, or many small ones? Explain the gap causally, program by program, with controlled experiments, and say what native strategy could close it (Matt, 22 Dec)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 22 Dec 15:23, Fable, est. 90 min (stop 135). Matt asked for Fable on this. Covers the timed comparison he was offered as D4143.",
+      "body": "Started 22 Dec 15:23, Fable, est. 90 min (stop 135). Matt asked for Fable on this. Covers the timed comparison he was offered as D4143.\n\n22 Dec: done, docs/proposals/native-gap.md. Gap now 3.15x on the core ten (Speedwell). Recommends clang for build --native, stage 1 a flag-gated spike: waits on D4144. Reviewed by the orchestrator: cycles reproduced; the jump table and a speculation barrier ruled out as the cause of the stalls. Later questions held until stage 1 reports: shipping a C compiler (D4145), a two-number speed goal (D4146). Limits stay as they are. Model result: Fable, worked, 38 min (est. 90).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "a064299580",
+        "fc74c7af8a",
+        "7a0c5d382b"
+      ]
     },
     {
       "id": 7457,
@@ -68985,6 +68989,79 @@
       "agent": "",
       "where": "",
       "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7460,
+      "title": "[Opus] Native: send build --native's IR through clang behind a flag, spike on all fifteen benchmarks and the twins; predicts plain programs 1.4x faster, stop under 1.25x (native-gap.md stage 1; waits on D4144)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7461,
+      "title": "Native: inline sw_drop_reuse, a runtime call on every rebuilt node in rbmap and const-fold (native-gap.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7462,
+      "title": "Native: 40-byte (one-field) cells miss the inline cell cache and go through the runtime on every allocation and free; const-fold's leaves (native-gap.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7463,
+      "title": "W-ARRAY-COPY fires three times on dijkstra-plain.sw, which returns and matches an (Array, Set) pair, but the run makes no copies (SW-7456)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7464,
+      "title": "Borrow inference: const-fold's eval owns a tree that is used again, so the first walk counts every node; Lean borrows it (SW-7456)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
