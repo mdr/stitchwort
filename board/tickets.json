@@ -68836,14 +68836,14 @@
     {
       "id": 7450,
       "title": "[Opus] Kernel kept calls stage 1: quote_kept calls quote_as_written (callers check_case, check_num_case, sort_of), so check_case no longer multiplies out a huge call in the goal; docs/core.md line 294 sentence; Fable review + whole soundness set. Removes all of the probe's pick time (14 s est.). docs/proposals/kernel-kept-calls.md (SW-7444)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "lane/SW-7450",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "\nProgress (Opus, 22 Dec 13:48-14:01): `quote_kept` now `quote_as_written` (b5f1c01fac). Probe SW-7444-goal.sw, STITCHWORT_JOBS=1, release+dev features: Probe.pick kernel 17,851.5 ms / 2,144 steps -> 0.0 ms / 910 steps; equations 3,072 steps both (stages 2-3). Callers: check_case/check_num_case goal only evaluated again (unify extra: substituted only; substitute_in; arm's expected type, forced by consumers); sort_of's term only check_type'd. docs/core.md line 294 sentence rewritten; check.rs comment block. Tests: core it kernel::kept_calls*/kernel_read_backs_keep_calls (control updated: `mix 40 s` now checks within budget), rebuild::, glue::, indexed/shared_case/case_other_type/universe_levels, check::tests:: lib; soundness set; dead_branch_big_number:: (new kernel test, fails on old binary at 35 s); hash_stability 21/21 unchanged. To review (Fable).\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
