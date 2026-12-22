@@ -8853,3 +8853,54 @@ answers equal. Neutral on both, so kept as the principled rule. Finding 5
   `a_pure_use_of_map_has_no_row_dispatch`, `recursion_on_lists`), and
   `nat_shaped_types_agree_on_every_runner`'s least step limit went from
   258 to 252.
+
+### SW-7425: a pap keeps one argument inline (22 Dec 2026)
+
+- **The question.** SW-7420 left a `Pap` as two allocations, the `Fun`
+  and a `Box<[Value]>` of its arguments. Would a pap of few arguments
+  inside its `Fun` pay, as closures of few captures did?
+- **Census first** (`value-census` runtime library, the five native
+  executables of main bc5923d982, **measured**): paps are only in
+  expressions, 5,314,323 of them (about 8% of its 65M allocations) with
+  7,298,645 arguments; the other four make 3 each. Of expressions'
+  paps, 3.33M have one argument and 1.98M two (from the census's byte
+  totals before and after the change); none more. `sw_pap` makes 1.47M,
+  the rest are `direct::handlers::entry`'s twin paps (`DirectEntry`).
+- **The change** (`crates/rt`): `Captures` becomes `Held<N>`, the same
+  `repr(C)` union of `N` inline values or a boxed slice, then the count;
+  `Captures` is `Held<2>` (56 bytes) and a pap's `args` a `PapArgs`,
+  `Held<1>` (32 bytes, beside its 24-byte head: `Fun` stays 64). Two
+  arguments inline would need 80 bytes. Native code never reads a pap's
+  arguments (`sw_apply_prepare` and the slow apply do, in Rust), so no
+  native offset or `probe_layout` check changes. The machine's pap
+  (`from_exact` of its registers' drain), `sw_pap` and `entry` build one
+  with no second allocation; the slow apply's under-application still
+  goes through its argument vector (none on expressions). Second:
+  a pap whose head is shared (a global's or a twin's function value)
+  gives the head up first, a decrement, then frees its arguments as a
+  closure's drop does, without a work list when at most one is deep.
+- **Prediction** (before measuring the second part): expressions −1 to
+  −2%, the others flat.
+- **Instructions** (`instructions.py --runs 3`, `task build:base` builds,
+  base and lane runs alternated, two rounds, **measured**):
+
+  | | main | inline only (a6c54db168) | both (eb8ed2ebab) |
+  |---|---:|---:|---:|
+  | expressions | 33.86 G | −0.23 to −0.29% (5 runs) | **−2.14 / −2.29%** |
+  | scan | 19.27 G | | −0.14 / −0.18% |
+  | bridge | 21.42 G | | +0.01 / −0.10% |
+  | disk | 31.23 G | | +0.21 / +0.03% |
+  | octopus | 9.14 G | | −0.02 / +0.05% |
+
+  A first base run gave expressions 34.45 G and bridge 21.69 G, 1-2%
+  above every later run of the same binary; alternating rounds settled
+  it. A probe (20 rounds of a list of 100,000 one-argument paps
+  `add3 k`, each applied to `1 2`), `/usr/bin/time -l`, two runs each:
+  2.527 G → 2.328 G (−7.9%) inline only, 2.023 G (**−20.0%**) both; peak
+  memory 19.5 MB → 16.3 MB (−16%). Every benchmark run's output matched
+  `expected.txt`.
+- **Tests.** `value::tests::few_pap_arguments_are_in_the_pap` (zero to
+  three arguments, made from a vector, an iterator and moved from memory
+  as `sw_pap` does: up to one sits inside the `Fun`; doesn't compile on
+  main, where a pap's arguments are always boxed) and
+  `value::tests::pap_chains_are_freed_without_recursing`.

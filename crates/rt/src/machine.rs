@@ -664,7 +664,7 @@ impl State {
         if total < arity {
             let pap = Fun::Pap {
                 head: head.clone(),
-                args: self.regs.drain(at..).collect(),
+                args: crate::value::PapArgs::from_exact(self.regs.drain(at..)),
             };
             return Ok(Some((Value::Fun(new_fun(pap)), ret)));
         }

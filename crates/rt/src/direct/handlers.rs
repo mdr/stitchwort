@@ -122,7 +122,7 @@ use crate::ir::{
     Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, LambdaId, Lit, MatchKind, PrimOp,
     Program, Reuse, Slot, TypeId, TypeInfo,
 };
-use crate::value::{Fun, Value};
+use crate::value::{Fun, PapArgs, Value};
 use crate::value_census::new_fun;
 
 /// The marker in a handler twin's name: `Std.Parse.many[handled]`.
@@ -457,7 +457,7 @@ pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
         } else {
             Value::Fun(new_fun(Fun::Pap {
                 head: twin,
-                args: captures.into(),
+                args: PapArgs::from_exact(captures.iter().cloned()),
             }))
         })
     };

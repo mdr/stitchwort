@@ -240,14 +240,14 @@ fn fun_index(f: &Fun) -> (usize, u64) {
 fn fun_sizes(f: &Fun) -> [u64; 4] {
     let (i, k) = fun_index(f);
     let mut s = enum_sizes(size_of::<Fun>(), FUN_V);
-    // More than a few captures are a second allocation today (`Captures`);
-    // A has them all in the closure.
+    // More than a few captures or pap arguments are a second allocation
+    // today (`Held`); A has them all in the closure or pap.
+    let inline = match i {
+        2 => crate::value::INLINE_PAP_ARGS,
+        _ => crate::value::INLINE_CAPTURES,
+    };
     let boxed = |per| {
-        if k > crate::value::INLINE_CAPTURES as u64 {
-            per * k
-        } else {
-            0
-        }
+        if k > inline as u64 { per * k } else { 0 }
     };
     s[0] += boxed(24);
     s[1] += boxed(24);
