@@ -68866,7 +68866,7 @@
     {
       "id": 7451,
       "title": "[Sonnet] Elaborating a plain Bool/Nat match whose goal mentions a huge call still computes it ~3 times (421/552 ms at tower 5 5 vs 0.3 ms for the family case); sample and fix as SW-7439/7440 did. Probe in docs/proposals/kernel-kept-calls.md §6 (SW-7444 F1)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
