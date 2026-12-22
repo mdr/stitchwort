@@ -68565,7 +68565,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "Cause: kernel read-back (Probe.loop equations, enter_branch -> substitute_in -> quote_folded -> force) multiplied out tower 6 3 (66 s kernel time, num_bigint mul). Fix: Budget number_words on by default, so the work budget charges big multiplications and read-back gives up. tower 5 run 1.7 s -> 0.15 s, tower 6 57 s -> 0.05 s. Test tools::dead_branch_big_number.",
+      "body": "Cause: kernel read-back (Probe.loop equations, enter_branch -> substitute_in -> quote_folded -> force) multiplied out tower 6 3 (66 s kernel time, num_bigint mul). Fix: Budget number_words on by default, so the work budget charges big multiplications and read-back gives up. tower 5 run 1.7 s -> 0.15 s, tower 6 57 s -> 0.05 s. Test tools::dead_branch_big_number.\nSecond pass (Opus, 22 Dec): the number_words default was reverted (it narrowed what checks). Cause: Rebuild's read-back for substitution was quote_folded, which forces a glued call that steps at once; under a closure (a Pi in a hypothesis's type) `acc + tower 6 3 % 7` is such a call, forced at each branch. Fix: substitution (substitute, substitute_in, refine_in) reads back with quote_as_written, keeping every call; convertible, and reads back folded as the same terms. docs/core.md updated. Measured: tower 5 kernel 971 ms -> 7 ms; tower 6 >30 s (timeout) -> 0.65 s total. Hashes: 4 prelude decls changed; 4 large-hypothesis examples gain an equation. Tests: tools dead_branch, soundness set, hash_stability (re-recorded), core it rebuild/glue/indexed/unify_index/shared_case/kernel (181), match_split_cost: all pass.\n",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
