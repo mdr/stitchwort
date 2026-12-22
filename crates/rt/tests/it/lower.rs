@@ -789,6 +789,33 @@ fn a_call_on_a_literal_list_is_a_constant() {
     assert!(!body.contains("MkPair("), "{ir}");
 }
 
+/// A constructor a loop builds from constants alone, directly or through a
+/// `let`, is a constant loaded on each turn, not built (SW-7433); one with
+/// a variable field is still built.
+#[test]
+fn closed_data_built_in_a_body_is_a_constant() {
+    let ir = ir_pruned(&with_k(
+        "type Kind = | On | Off\n\
+         def loop (k: Nat) (acc: List (Option (Text, Kind))): List (Option (Text, Kind)) := match k with\n\
+         \x20 | 0 => acc\n\
+         \x20 | Succ j =>\n\
+         \x20   let p := (\"do()\", On)\n\
+         \x20   loop j [Some p, Some (\"don't()\", Off), Some (Nat.toText j, On), ..acc]",
+        "(loop k []).length",
+    ));
+    let body = function(&ir, "Main.loop")
+        .split("\nconst ")
+        .next()
+        .expect("a body");
+    assert!(!body.contains("MkPair(\""), "{ir}");
+    assert!(
+        !body.contains("Some(v"),
+        "a shared pair's `Some` is shared too: {ir}"
+    );
+    assert!(body.contains("MkPair(%NatToText"), "{ir}");
+    assert!(ir.contains("= Some(Main.loop.%"), "{ir}");
+}
+
 /// A call whose value would be larger than `FOLD_SIZE` stays a call:
 /// `octupled` of seven numbers is a list of 56, kept for the whole run if
 /// it were a constant. `doubled`'s 14 is folded (SW-7421).
@@ -997,11 +1024,14 @@ fn a_record_passed_on_is_not_rebuilt_in_a_loop() {
         ),
         "run [1, 2, k, 50, 4]",
     ));
-    // (A copy refused stays in the program, uncalled.)
+    // (A copy refused stays in the program, uncalled. A constant named
+    // after a copy, `Main.go[2].%40`, isn't a use of it.)
     for f in ir.split("\nfn ").filter(|f| !f.starts_with("Main.go")) {
-        let copied = f
-            .match_indices("Main.go[")
-            .any(|(at, _)| f[at + 8..].starts_with(|c: char| c.is_ascii_digit()));
+        let copied = f.match_indices("Main.go[").any(|(at, _)| {
+            let rest = &f[at + 8..];
+            let digits = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(0);
+            digits > 0 && !rest[digits..].starts_with("].%")
+        });
         assert!(!copied, "{f}");
     }
 }

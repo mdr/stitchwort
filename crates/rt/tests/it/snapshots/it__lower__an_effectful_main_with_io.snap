@@ -9,24 +9,26 @@ fn Main.greet(v0) {2 slots} =
   let v1 = %TextAppend("hello ", v0)
   Call(L(%print(v1)), done-k)
 fn Main.main(v0) {1 slots} =
-  %EffectBind(Call(L(%readLine(UnitValue)), done-k), λ0(v0) {3 slots} =>
+  %EffectBind(Call(Main.main.%6, done-k), λ0(v0) {3 slots} =>
     match v0: Option {
-      None => Call(L(%print("nobody")), done-k)
+      None => Call(Main.main.%match1.%7, done-k)
       Some(value: v1) =>
         let v2 = %TextAppend("hello ", v1)
         Call(L(%print(v2)), done-k)
     })
 fn Main.main.%match1(v0) {3 slots} =
   match v0: Option {
-    None => Call(L(%print("nobody")), done-k)
+    None => Call(Main.main.%match1.%7, done-k)
     Some(value: v1) =>
       let v2 = %TextAppend("hello ", v1)
       Call(L(%print(v2)), done-k)
   }
+const Main.main.%6 {0 slots} = L(%readLine(UnitValue))
+const Main.main.%match1.%7 {0 slots} = L(%print("nobody"))
 entry {0 slots} =
   %Effect.lift(%EffectBind(Call(L(%readLine(UnitValue)), done-k), λ0(v0) {3 slots} =>
     match v0: Option {
-      None => Call(L(%print("nobody")), done-k)
+      None => Call(Main.main.%match1.%7, done-k)
       Some(value: v1) =>
         let v2 = %TextAppend("hello ", v1)
         Call(L(%print(v2)), done-k)
