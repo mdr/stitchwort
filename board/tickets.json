@@ -68418,17 +68418,19 @@
     {
       "id": 7425,
       "title": "[Opus] Measure first: a Pap is still two allocations (args in a separate Box<[Value]>); a one-argument pap fits beside its head in Fun's spare room, as SW-7420 did for closures",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 10:03: lane done (expressions −2.2% instructions, others flat); Opus review started. Model result: Opus, 24 min (est. 45).",
+      "body": "22 Dec 10:03: lane done (expressions −2.2% instructions, others flat); Opus review started. Model result: Opus, 24 min (est. 45).\n\nReview: docs/reviews/SW-7425-review.md (merge, no fixes). Verified on main 217/217. Model result: Opus, worked, 24 min (est. 45).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "16f61bf43d 23f8e8ae09 abe4f3c806 f2514e2cde eb8ed2ebab a6c54db168 c4279f8ab4"
+      ]
     },
     {
       "id": 7426,
