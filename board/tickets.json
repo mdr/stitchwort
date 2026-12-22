@@ -68435,17 +68435,19 @@
     {
       "id": 7426,
       "title": "[Sonnet] A false equation by computing after 20 doubling lets (let t{k} := g t{k-1} t{k-1}; t20 = 0) fails with E-RESOURCE 'too large to write out' instead of a mismatch message; show the mismatch with the sides cut (SW-7366 probe; folded lets D4139 would fix it properly)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "22 Dec 10:26: lane done: same_unglued leaves a too-large side to unification; false byComputing on t20 now E-REFL with the computed value; example reject/refl-false-on-huge-let-chain. Reviewed by the orchestrator; waiting for the SW-7434 verifier to merge. Model result: Sonnet, worked, 9 min (est. 30).",
+      "body": "22 Dec 10:26: lane done: same_unglued leaves a too-large side to unification; false byComputing on t20 now E-REFL with the computed value; example reject/refl-false-on-huge-let-chain. Reviewed by the orchestrator; waiting for the SW-7434 verifier to merge. Model result: Sonnet, worked, 9 min (est. 30).\n\nVerified on main with SW-7434 (example kinds incl. reject, elab scan/undo, clippy clean). Model result: Sonnet, worked, 9 min (est. 30).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "9d17de8519 2498ab44b6 fe05232c36"
+      ]
     },
     {
       "id": 7427,
@@ -68572,10 +68574,13 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).\n\n22 Dec 10:15: second pass (Opus) done: budget change reverted; kernel substitution reads back with quote_as_written; tower 6 check 0.65 s; 4 prelude hashes + 4 example equations gained. Fable review started. Follow-ups filed: SW-7436 (17 s variant via equations quote/conv), SW-7437 (reread_in). Model result (second pass): Opus, worked, 23 min (est. 45).\n\nFable review: docs/reviews/SW-7434-review.md (merge; no soundness issue, no narrowing; nested-match .read messages may show the outer test). Verified on main 151/151 (example kinds, hash_stability, core lib, elab scan/undo, new tools test). Model result (second pass): Opus, worked, 23 min (est. 45).",
+      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).\n\n22 Dec 10:15: second pass (Opus) done: budget change reverted; kernel substitution reads back with quote_as_written; tower 6 check 0.65 s; 4 prelude hashes + 4 example equations gained. Fable review started. Follow-ups filed: SW-7436 (17 s variant via equations quote/conv), SW-7437 (reread_in). Model result (second pass): Opus, worked, 23 min (est. 45).\n\nFable review: docs/reviews/SW-7434-review.md (merge; no soundness issue, no narrowing; nested-match .read messages may show the outer test). Verified on main 151/151 (example kinds, hash_stability, core lib, elab scan/undo, new tools test). Model result (second pass): Opus, worked, 23 min (est. 45).\n\nMerge actually landed 22 Dec 10:39 (7c3e880f73; the first attempt was refused by the clean-tree guard and the first verifier ran without it). Reverified with SW-7426: 151/152, goal snapshot match-unnamed-fields re-recorded (377f2dad89, shows the hypothesis as written), then 1/1.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "e656432e65 7f6e32db7c d2905f45ce 4b62648940 8806747918 249db51ebb b0e81406cc",
+        "377f2dad89"
+      ]
     },
     {
       "id": 7435,
