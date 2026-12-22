@@ -68674,14 +68674,14 @@
     {
       "id": 7440,
       "title": "[Opus] Check time: check::reread (the unfolded read-back in families::enter) rereads context hypotheses such as p: pred (tower 6 3 % 7) fully unfolded and forces the call (didn't finish in 100 s); as-written treatment if the index unifier allows (SW-7437 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "lane/SW-7440",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Lane (Opus, 22 Dec): families::enter now rereads only params/indices/result unfolded; context and goal as written (reread_in). Repro docs/reviews/repros/SW-7440-context.sw: 47 s -> 0.85 s (tower 6 3); test dead_branch_big_number::a_huge_number_in_a_hypothesis_is_not_computed_entering_a_family_case_arm (tower 7 3; main's binary killed at 35 s). Hashes: 8 prelude decls + nested-data-induction re-recorded (kept calls). Parse/Runs.sw 84.7M -> 75.1M steps. Commit c08abb984d.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
