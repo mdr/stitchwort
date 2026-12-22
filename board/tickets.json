@@ -68655,9 +68655,9 @@
     {
       "id": 7439,
       "title": "[Opus] Check time: comparing a case arm against its goal forces a glued call that steps at once (compare::propagation_plan → written_result_with → messages::quote_folded), the main remaining cost on SW-7437's Vec probe with goal Big ((tower 6 5) % 7) (10.7 s CPU); read back as written where only the shape is needed (SW-7437 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-7439",
       "labels": [
         "kind:perf"
       ],
