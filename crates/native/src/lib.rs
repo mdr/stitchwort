@@ -26,4 +26,5 @@ pub mod frames;
 pub mod map_jit;
 pub mod n1;
 mod pc_map_file;
+pub mod prologue;
 pub mod spike;
