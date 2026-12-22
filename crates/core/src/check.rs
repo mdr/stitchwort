@@ -2531,11 +2531,13 @@ pub fn reread(g: &Ev, level: usize, values: &[Value]) -> budget::Result<Vec<Valu
     values.iter().map(|v| rebuild.value(v)).collect()
 }
 
-/// Each of `values` read back folded ([`quote_folded`]) and evaluated
-/// again in `env`, computed as [`Rebuild`] does: a case's goal, made again
-/// for each branch.
+/// Each of `values` read back as written ([`quote_as_written`]) and
+/// evaluated again in `env`, computed as [`Rebuild`] does: a case's goal,
+/// made again for each branch. As substitution does, it keeps every glued
+/// call as the call, so a call that steps at once in the goal is not
+/// computed here (SW-7437).
 pub fn reread_in(g: &Ev, env: &[Value], values: &[Value]) -> budget::Result<Vec<Value>> {
-    let mut rebuild = Rebuild::new(g, env, Readback::Folded, None::<Unchanged<NoKnown>>);
+    let mut rebuild = Rebuild::new(g, env, Readback::AsWritten, None::<Unchanged<NoKnown>>);
     values.iter().map(|v| rebuild.value(v)).collect()
 }
 
@@ -2548,8 +2550,6 @@ pub(crate) enum Readback {
     /// [`quote_as_written`], as substitution reads back: every glued call
     /// as the call, so nothing is computed (SW-7434).
     AsWritten,
-    /// [`quote_folded`], as [`reread_in`] reads back.
-    Folded,
     /// [`quote`].
     Unfolded,
 }
@@ -2565,7 +2565,7 @@ struct Rebuilt<T> {
 }
 
 /// `eval(ρ, quote(v))` for values `v` with `ρ.len()` variables in scope
-/// (`quote_as_written`, `quote_folded` or `quote`, by [`Readback`]), as
+/// (`quote_as_written` or `quote`, by [`Readback`]), as
 /// [`substitute`], [`reread_in`] and [`reread`] compute it, built node by node where evaluating the readback
 /// would rebuild the node from its parts (SW-2481).
 ///
@@ -2998,7 +2998,6 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
         let level = self.rho.len();
         let term = match self.readback {
             Readback::AsWritten => quote_as_written(self.g, level, v)?,
-            Readback::Folded => quote_folded(self.g, level, v)?,
             Readback::Unfolded => quote(self.g, level, v)?,
         };
         let env = self
