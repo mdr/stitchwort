@@ -270,8 +270,9 @@ impl<'g> Ctx<'g> {
     }
 
     /// Every glued call kept as the call, also one that steps at once, or
-    /// [`quote_folded`] where that is too large, or much the costlier, to write out
-    /// ([`quote_as_written_or`]). Only for a term the kernel evaluates again
+    /// [`quote_folded`] where that is too large to write out or the
+    /// costlier ([`quote_as_written_or`]). Only for a term the kernel
+    /// evaluates again
     /// or checks, never one put in a checked term (see "Read-backs that keep
     /// calls", by [`substitute`]).
     fn quote_kept(&self, value: &Value) -> Result<Term> {

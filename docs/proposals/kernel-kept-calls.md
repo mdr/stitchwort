@@ -285,8 +285,8 @@ too costly ("Never narrows", below).
   SW-7450), and `quote_folded` and `matches_at_once` stay on that path of
   the kernel. That costs under eight times the cheaper of the two. A
   definition could still be refused if it is within that factor of the 10
-  billion steps, which takes some forty read-backs that are costly both ways
-  (a second each) in one declaration. The
+  billion steps, which at the worst takes some forty read-backs that are
+  costly both ways (a second each) in one declaration. The
   `d²/2` shape above also costs more (kernel time for a 40-deep match 5.5 ms
   to 42 ms, SW-7450's review, F2), so a definition already within a factor
   of about `d/2` of the step limit could still be refused; none is known.
