@@ -68657,17 +68657,19 @@
     {
       "id": 7439,
       "title": "[Opus] Check time: comparing a case arm against its goal forces a glued call that steps at once (compare::propagation_plan → written_result_with → messages::quote_folded), the main remaining cost on SW-7437's Vec probe with goal Big ((tower 6 5) % 7) (10.7 s CPU); read back as written where only the shape is needed (SW-7437 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 12:32: lane done: families::enter reads the goal back as written; head_unknowns uses force_solved; elab 32.9 s → 0.15 s on the probe (kernel still ~37 s); 15 prelude hashes moved. Opus review started. Follow-ups SW-7444, SW-7445, SW-7446. Model result: Opus, worked, 42 min (est. 35).",
+      "body": "22 Dec 12:32: lane done: families::enter reads the goal back as written; head_unknowns uses force_solved; elab 32.9 s → 0.15 s on the probe (kernel still ~37 s); 15 prelude hashes moved. Opus review started. Follow-ups SW-7444, SW-7445, SW-7446. Model result: Opus, worked, 42 min (est. 35).\n\nOpus review docs/reviews/SW-7439-review.md: merge (19 probes identical; moved hashes are kept calls; steps flat or lower). Verified on main 169/169 incl. all example kinds and hash_stability (projects too).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "222c8f044c 966561b005 13524c414e 3830eb704a"
+      ]
     },
     {
       "id": 7440,
