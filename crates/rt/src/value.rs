@@ -869,6 +869,23 @@ impl Drop for Fun {
                 Deep::Many => {}
             }
         }
+        if let Fun::Pap { head, args } = self
+            && head.is_shared()
+        {
+            // Giving up the head is only a decrement: its other references
+            // are elsewhere, so nothing is freed here.
+            drop(std::mem::take(head));
+            match deep_fields(args) {
+                Deep::None => {
+                    return crate::call_counts::hit_free(crate::call_counts::Free::Pap, false);
+                }
+                Deep::One(at) => {
+                    crate::call_counts::hit_free(crate::call_counts::Free::Pap, true);
+                    return free_chain(std::mem::take(&mut args[at]));
+                }
+                Deep::Many => {}
+            }
+        }
         let mut pending = WorkList::new();
         self.take_children(&mut pending);
         crate::call_counts::hit_free(self.free_kind(), !pending.is_empty());
