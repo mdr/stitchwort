@@ -64,7 +64,10 @@ export STITCHWORT_GIT_COMMIT="$short"
 cd "$tree"
 
 bin="$tree/target/release/stitchwort"
-CARGO_TARGET_DIR="$tree/target" cargo build --release -p stitchwort-cli -p stitchwort-standalone >&2
+# The dev shell turns on incremental release builds (flake.nix), which split
+# the runtime into many more codegen units and run about 3% more instructions;
+# the build users get is not incremental (SW-7438).
+CARGO_PROFILE_RELEASE_INCREMENTAL=false CARGO_TARGET_DIR="$tree/target" cargo build --release -p stitchwort-cli -p stitchwort-standalone >&2
 [ -x "$bin" ] || { echo "build-base: no binary at $bin" >&2; exit 1; }
 if [ "$dev" = 1 ]; then
   CARGO_TARGET_DIR="$tree/target-dev" cargo build --release -p stitchwort-cli -p stitchwort-standalone \
