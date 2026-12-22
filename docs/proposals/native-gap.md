@@ -236,8 +236,8 @@ the path for one node our code:
 - tests the kind of both operands of each addition from the stack (eleven
   instructions for one such test), then tests each of three numbers again
   to see whether it needs freeing;
-- dispatches a two-way `match` through a jump table with a speculation
-  barrier;
+- dispatches a two-way `match` through a jump table (an indirect jump; not
+  itself a cost, see below);
 - counts a step, tests the frame limit and the stack pointer before each
   call, and an error flag after it.
 
@@ -246,6 +246,17 @@ and they share one cause: the native compiler is, by design, "an executor
 for the machine compiler's decisions, not an optimiser"
 (`crates/native/src/n1.rs`, module comment), in front of a code generator
 built for quick compiles.
+
+**Checked in review (orchestrator, 22 December) [measured].** clang's version
+of binary-trees runs only 14% fewer instructions in under half the cycles,
+so ours mostly waits. One instruction causing the wait would have been a
+far cheaper fix than a new back end, so two suspects were tested on the
+built executable. There is no speculation barrier (`csdb`) in it. Patching
+`check`'s jump table into a compare and branch gives the same answer in the
+same cycles (5.32 G and 5.32 G, five runs each, load 3 to 4). What the
+wait is remains open; values stored to the stack and loaded straight back
+are the next suspect (105 `stur` and 93 `ldur`/`ldp` in `check`), not
+tested.
 
 ## 3. Verdict on the three options
 
