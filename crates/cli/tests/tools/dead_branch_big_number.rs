@@ -3,7 +3,8 @@
 //! which took the kernel 57 s to multiply out while reading back the goal
 //! of `loop`'s equations, though no run ever reaches the call. Nor does
 //! generating a definition's equations compute one in a hypothesis's type
-//! (SW-7436).
+//! (SW-7436), nor does entering an arm of a case on an indexed family compute
+//! one in the goal (SW-7439).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -34,9 +35,41 @@ def f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 7 3 % 7 else u) = u)
   | Succ j => j
 ";
 
+/// `tower 7 5` (5^(16^7)) in the goal of a case on an indexed family:
+/// entering the `N` arm read the goal back unfolded, multiplying the number
+/// out (minutes), and checking the arm against it did again. The `C` arm's
+/// error keeps the definition from the kernel, which still reads a case's
+/// goal back computed (SW-7437's review, F1), so only the elaborator is
+/// timed.
+const FAMILY_GOAL: &str = "namespace Probe
+
+type V (a: Type): Nat → Type =
+  | N: V a 0
+  | C (x: a) (xs: V a n): V a (Succ n)
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def base (k: Nat): Big k := MkBig 0
+
+def pick (m: Nat) (v: V Nat m): Big ((tower 7 5) % 7) := match v with
+  | N => base ((tower 7 5) % 7)
+  | C x xs => nosuch
+";
+
 #[test]
 fn a_huge_number_in_an_unreachable_branch_is_not_computed_by_check() {
     checks_within_30_s(SOURCE, "dead-branch");
+}
+
+#[test]
+fn a_huge_number_in_a_family_case_goal_is_not_computed_entering_an_arm() {
+    let (status, stderr) = run_within_30_s(FAMILY_GOAL, "family-goal");
+    assert!(!status.success(), "check passed: {stderr}");
+    assert!(stderr.contains("E-UNKNOWN-NAME"), "{stderr}");
 }
 
 #[test]
@@ -45,6 +78,13 @@ fn a_huge_number_in_a_hypothesis_is_not_computed_for_its_equations() {
 }
 
 fn checks_within_30_s(source: &str, name: &str) {
+    let (status, stderr) = run_within_30_s(source, name);
+    assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
+/// Checks `source`, killing the check if it takes over 30 s (a failure: it
+/// computed the huge number); its exit status and error output.
+fn run_within_30_s(source: &str, name: &str) -> (std::process::ExitStatus, String) {
     let dir = std::env::temp_dir().join(format!("stitchwort-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let path = dir.join("probe.sw");
@@ -55,7 +95,7 @@ fn checks_within_30_s(source: &str, name: &str) {
         .arg(dir.join("cache"))
         .arg(&path)
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(std::fs::File::create(dir.join("stderr")).expect("create stderr file"))
         .spawn()
         .expect("run stitchwort");
     let start = Instant::now();
@@ -70,7 +110,8 @@ fn checks_within_30_s(source: &str, name: &str) {
         }
         std::thread::sleep(Duration::from_millis(50));
     };
+    let stderr = std::fs::read_to_string(dir.join("stderr")).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
     let status = status.expect("check took over 30 s: it computed the huge number");
-    assert!(status.success(), "check failed: {status}");
+    (status, stderr)
 }
