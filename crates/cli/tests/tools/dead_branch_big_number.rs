@@ -109,6 +109,32 @@ def g (b: Big (0 + (tower 7 3) % 7)): Nat := use b
 def h (b: Big ((tower 7 3) % 7 + 0)): Nat := use b
 ";
 
+/// The same comparison where the zero comes from the case: in the `N` arm
+/// the index `m` is `0`, so `b`'s type is `Big (0 + tower 7 3 % 7)`.
+const ZERO_SUMMAND_FAMILY: &str = "namespace Probe
+
+type V (a: Type): Nat → Type =
+  | N: V a 0
+  | C (x: a) (xs: V a n): V a (Succ n)
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def use (b: Big ((tower 7 3) % 7)): Nat := 0
+
+def pick (m: Nat) (b: Big (m + (tower 7 3) % 7)) (v: V Nat m): Nat := match v with
+  | N => use b
+  | C x xs => 1
+";
+
+#[test]
+fn a_huge_number_plus_a_zero_index_is_not_computed_in_a_family_case_arm() {
+    checks_within_30_s(ZERO_SUMMAND_FAMILY, "zero-summand-family");
+}
+
 #[test]
 fn a_huge_number_in_an_unreachable_branch_is_not_computed_by_check() {
     checks_within_30_s(SOURCE, "dead-branch");
