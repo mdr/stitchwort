@@ -1,0 +1,417 @@
+file:line	producer	consumer	chain	calls	pure	loop	dozen	why_not
+aoc/src/Aoc/Common/Elimination.sw:56	map	own:eliminate	map > own:eliminate	2	yes	once	no	own function
+aoc/src/Aoc/Common/Grid.sw:110	gridCells	map	gridCells > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Common/Grid.sw:213	map	toArray	map > toArray	2	yes	once	yes	
+aoc/src/Aoc/Common/Grid.sw:220	map	toArray	map > toArray	2	yes	once	yes	
+aoc/src/Aoc/Common/Grid.sw:249	withIndex	find	withIndex > find	2	yes	once	yes	
+aoc/src/Aoc/Common/Life.sw:14	toList	toBag	toList > flatMap > toBag	3	yes	loop	yes	
+aoc/src/Aoc/Common/Linear.sw:87	toList	own:pivotOf	toList > own:pivotOf	2	yes	loop	no	own function
+aoc/src/Aoc/Common/Linear.sw:103	sortOn	own:reduce	sortOn > own:reduce	2	yes	once	no	own function
+aoc/src/Aoc/Common/Point.sw:55	range	map	range > map	2	yes	once	yes	
+aoc/src/Aoc/Common/PrefixSums.sw:29	map	own:table	map > own:table	2	yes	once	no	own function
+aoc/src/Aoc/Common/PrefixSums.sw:29	padRight	own:runningSums	padRight > own:runningSums	2	yes	loop	no	own function
+aoc/src/Aoc/Common/PrefixSums.sw:30	map	byPosition	map > byPosition	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Common/Solver.sw:160	toList	all	toList > all	2	yes	once	yes	
+aoc/src/Aoc/Common/Solver.sw:229	filterMap	toMap	filterMap > toMap	2	yes	loop	yes	
+aoc/src/Aoc/Common/Solver.sw:365	toList	foldLeft	toList > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Common/Solver.sw:485	flatMap	unique	flatMap > unique	2	yes	once	yes	
+aoc/src/Aoc/Common/Solver.sw:494	toList	toSet	toList > toSet	2	yes	loop	yes	
+aoc/src/Aoc/Common/Solver.sw:506	flatMap	unique	flatMap > unique	2	yes	once	yes	
+aoc/src/Aoc/Common/Solver.sw:515	map	own:Linear.solve	map > own:Linear.solve	2	yes	loop	no	own function
+aoc/src/Aoc/Common/Solver.sw:516	toList	map	toList > map	2	yes	loop	yes	
+aoc/src/Aoc/Common/Solver.sw:517	take	map	take > map	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Common/Solver.sw:566	withIndex	(let used twice)	withIndex > comprehension > withIndex > sortOn > map > (used twice)	5	yes	once	no	used twice
+aoc/src/Aoc/Common/Solver.sw:574	withIndex	foldLeft	withIndex > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Common/Solver.sw:595	toList	foldLeft	toList > withIndex > foldLeft	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Common/Solver.sw:668	toList	own:settled	toList > own:settled	2	yes	once	no	own function
+aoc/src/Aoc/Common/Solver.sw:695	reverse	append	reverse > append	2	yes	loop	no	producer is sort/unique/reverse
+aoc/src/Aoc/Common/Solver.sw:705	toList	minBy	toList > filter > minBy	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2018/Day01/Day01.sw:34	scanLeft	(let used twice)	scanLeft > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2018/Day01/Day01.sw:72	map	toSet	map > toSet	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day01/Day01.sw:81	scanLeft	map	scanLeft > take > withIndex > map	4	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2018/Day02/Day02.sw:22	toList	toBag	toList > toBag	2	yes	loop	yes	
+aoc/src/Aoc/Year2018/Day02/Day02.sw:22	entries	contains	entries > map > contains	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2018/Day02/Day02.sw:30	unique	own:groupByMulti	unique > own:groupByMulti	2	yes	once	no	own function
+aoc/src/Aoc/Year2018/Day02/Day02.sw:36	range	map	range > map	2	yes	loop	yes	
+aoc/src/Aoc/Year2018/Day02/Day02.sw:40	toList	set	toList > map > set	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2018/Day02/Day02.sw:48	comprehension	fromListWith	comprehension > fromListWith	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day03/Day03.sw:38	entries	count	entries > count	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2018/Day03/Day03.sw:48	flatMap	toBag	flatMap > toBag	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day03/Fabric.sw:19	map	foldLeft	map > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day03/Fabric.sw:20	map	foldLeft	map > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day03/Fabric.sw:24	flatMap	foldLeft	flatMap > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day03/Quadtree.sw:90	map	foldLeft	map > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day04/Day04.sw:75	sort	(let used twice)	sort > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2018/Day04/Day04.sw:121	filter	groupBy	filter > groupBy	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2018/Day04/Day04.sw:123	toList	maxAllBy	toList > maxAllBy	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day04/Day04.sw:131	flatMap	toBag	flatMap > toBag	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day04/Day04.sw:137	comprehension	toBag	comprehension > toBag	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day05/Day05.sw:20	chars	map	chars > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2018/Day05/Day05.sw:58	map	minimum	map > unique > map > minimum	4	yes	once	part	consumer needs the whole list
+aoc/src/Aoc/Year2018/Day06/Day06.sw:38	map	(let used twice)	map > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2018/Day06/Day06.sw:39	filterMap	toSet	filterMap > toSet	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day06/Day06.sw:40	filterMap	toBag	filterMap > toBag	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day06/Day06.sw:41	filter	maximumOf	filter > maximumOf	2	yes	once	yes	
+aoc/src/Aoc/Year2018/Day06/Day06.sw:66	map	(let used twice)	map > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2018/Day06/Day06.sw:67	map	sumBy	map > sumBy	2	yes	once	yes	
+aoc/src/Aoc/Year2020/Day02/Day02.sw:44	toList	count	toList > count	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day02/Day02.sw:51	toList	get	toList > get	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day03/Day03.sw:43	range	count	range > takeWhile > count	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day04/Day04.sw:51	map	pick	map > pick	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day05/Day05.sw:36	append	fromBits	append > fromBits	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day05/Day05.sw:52	map	own:gap	map > sort > own:gap	3	yes	once	no	own function
+aoc/src/Aoc/Year2020/Day06/Day06.sw:50	map	unionAll	map > unionAll	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day06/Day06.sw:53	map	intersectAll	map > intersectAll	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day07/Day07.sw:78	flatMap	groupBy	flatMap > groupBy	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day07/Day07.sw:88	map	fromNeighbours	map > fromNeighbours	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day07/Day07.sw:93	edges	reachable	edges > map > reachable	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day08/Day08.sw:55	map	pick	map > pick	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day08/Day08.sw:97	range	toSet	range > toSet	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day08/Day08.sw:122	withIndex	findMap	withIndex > findMap	2	yes	once	yes	
+aoc/src/Aoc/Year2020/Day10/Day10.sw:42	zipWithNext	map	zipWithNext > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day10/Day10.sw:45	sort	append	sort > append	2	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2020/Day10/Day10.sw:63	takeWhile	sumBy	takeWhile > sumBy	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day10/Day10.sw:75	sort	own:onwardFrom	sort > own:onwardFrom	2	yes	once	no	own function
+aoc/src/Aoc/Year2020/Day12/Day12.sw:48	map	pick	map > pick	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day13/Day13.sw:55	withIndex	filterMap	withIndex > filterMap	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day13/Day13.sw:83	range	find	range > find	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day13/Day13.sw:85	range	find	range > find	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day14/Day14.sw:48	map	fromBits	map > fromBits	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day14/Day14.sw:51	map	fromBits	map > fromBits	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day14/Day14.sw:65	map	(let used twice)	map > append > (used twice)	2	yes	loop	part	used twice
+aoc/src/Aoc/Year2020/Day14/Day14.sw:78	map	pick	map > pick	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day14/Day14.sw:102	values	sum	values > sum	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day16/Day16.sw:92	flatMap	sum	flatMap > filter > sum	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2020/Day16/Day16.sw:119	zip	productBy	zip > filter > productBy	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2020/Day17/Day17.sw:56	filter	map	filter > map	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day17/Day17.sw:62	replicate	append	replicate > append	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day17/Day17.sw:70	map	toSet	map > toSet	2	yes	once	yes	
+aoc/src/Aoc/Year2020/Day19/Day19.sw:132	map	maximum	map > maximum	2	yes	loop	yes	
+aoc/src/Aoc/Year2020/Day20/Day20.sw:41	reverse	transpose	reverse > transpose	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day20/Day20.sw:66	drop	map	drop > init > map	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day20/Day20.sw:66	drop	init	drop > init	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day20/Day20.sw:70	reverse	eq	reverse > eq	2	yes	loop	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2020/Day20/Day20.sw:126	filter	find	filter > flatMap > find	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2020/Day20/Day20.sw:170	map	map	map > transpose > map	3	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day20/Day20.sw:180	toList	map	toList > map	2	yes	once	yes	
+aoc/src/Aoc/Year2020/Day20/Day20.sw:186	withIndex	comprehension	withIndex > comprehension	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day20/Day20.sw:186	withIndex	comprehension	withIndex > comprehension	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2020/Day20/Day20.sw:205	flatMap	toSet	flatMap > toSet	2	yes	once	yes	
+aoc/src/Aoc/Year2020/Day21/Day21.sw:70	flatMap	sortOn	flatMap > unique > sortOn	3	yes	once	part	consumer needs the whole list
+aoc/src/Aoc/Year2020/Day21/Day21.sw:87	flatMap	unique	flatMap > unique	2	yes	once	yes	
+aoc/src/Aoc/Year2020/Day21/Day21.sw:94	map	own:assign	map > own:assign	2	yes	once	no	own function
+aoc/src/Aoc/Year2020/Day21/Day21.sw:98	map	joinWith	map > joinWith	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day01/Day01.sw:41	drop	count	drop > zip > count	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day02/Day02.sw:72	scanLeft	sum	scanLeft > zipWith > sum	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day03/Day03.sw:39	withIndex	find	withIndex > find	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day03/Day03.sw:52	map	map	map > transpose > map	3	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2021/Day03/Day03.sw:62	filterMap	own:mostCommon	filterMap > own:mostCommon	2	yes	loop	no	own function
+aoc/src/Aoc/Year2021/Day03/Day03.sw:63	filterMap	own:rating	filterMap > own:rating	2	yes	loop	no	own function
+aoc/src/Aoc/Year2021/Day04/Day04.sw:46	withIndex	find	withIndex > find	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day04/Day04.sw:53	transpose	append	transpose > append	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day04/Day04.sw:66	map	foldLeft	map > foldLeft	2	yes	loop	yes	
+aoc/src/Aoc/Year2021/Day04/Day04.sw:72	filter	sum	filter > sum	2	yes	loop	yes	
+aoc/src/Aoc/Year2021/Day04/Day04.sw:77	map	(let used twice)	map > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2021/Day04/Day04.sw:79	filter	comprehension	filter > comprehension	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day05/Day05.sw:57	withIndex	find	withIndex > find	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day05/Day05.sw:60	flatMap	toBag	flatMap > toBag	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day05/Day05.sw:63	filter	own:overlaps	filter > own:overlaps	2	yes	once	no	own function
+aoc/src/Aoc/Year2021/Day06/Day06.sw:39	withIndex	find	withIndex > find	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day07/Day07.sw:52	range	minimumOf	range > minimumOf	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day08/Day08.sw:140	map	eq	map > sort > eq	3	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2021/Day08/Day08.sw:141	map	eq	map > sort > eq	3	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2021/Day08/Day08.sw:142	append	all	append > all	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day09/Day09.sw:82	sort	product	sort > take > product	3	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2021/Day10/Day10.sw:56	map	pick	map > pick	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2021/Day10/Day10.sw:103	sort	get	sort > get	2	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2021/Day10/Day10.sw:105	filterMap	own:middle	filterMap > own:middle	2	yes	once	no	own function
+aoc/src/Aoc/Year2021/Day11/Day11.sw:43	map	Grid.of	map > Grid.of	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2021/Day12/Day12.sw:95	flatMap	unique	flatMap > unique	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day12/Day12.sw:98	flatMap	unique	flatMap > unique	2	yes	loop	yes	
+aoc/src/Aoc/Year2021/Day12/Day12.sw:133	map	concat	map > concat	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day13/Day13.sw:95	map	unique	map > unique	2	yes	loop	no	consumer needs the whole list
+aoc/src/Aoc/Year2021/Day13/Day13.sw:101	take	own:foldAll	take > own:foldAll	2	yes	once	no	own function
+aoc/src/Aoc/Year2021/Day13/Day13.sw:109	range	map	range > map	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day13/Day13.sw:109	range	map	range > map	2	yes	loop	yes	
+aoc/src/Aoc/Year2021/Day13/Day13.sw:116	map	joinWith	map > joinWith	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day14/Day14.sw:68	map	own:firstRepeated	map > own:firstRepeated	2	yes	once	no	own function
+aoc/src/Aoc/Year2021/Day14/Day14.sw:78	map	toMap	map > toMap	2	yes	once	yes	
+aoc/src/Aoc/Year2021/Day14/Day14.sw:93	map	own:addAll	map > own:addAll	2	yes	once	no	own function
+aoc/src/Aoc/Year2021/Day14/Day14.sw:97	toList	own:addAll	toList > comprehension > own:addAll	3	yes	loop	part	own function
+aoc/src/Aoc/Year2021/Day14/Day14.sw:103	toList	sumBy	toList > sumBy	2	yes	loop	yes	
+aoc/src/Aoc/Year2021/Day14/Day14.sw:114	keys	(let used twice)	keys > map > append > unique > map > filter > (used twice)	6	yes	once	part	used twice
+aoc/src/Aoc/Year2021/Day17/Day17.sw:101	range	flatMap	range > flatMap	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day17/Day17.sw:101	range	map	range > map	2	yes	loop	yes	
+aoc/src/Aoc/Year2021/Day18/Day18.sw:104	withIndex	comprehension	withIndex > comprehension	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day18/Day18.sw:104	withIndex	comprehension	withIndex > comprehension	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2021/Day18/Day18.sw:121	lines	map	lines > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day01/Day01.sw:37	sort	sum	sort > zipWith > sum	3	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2024/Day01/Day01.sw:37	sort	zipWith	sort > zipWith	2	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2024/Day04/Day04.sw:43	drop	own:countXmas	drop > own:countXmas	2	yes	loop	no	own function
+aoc/src/Aoc/Year2024/Day04/Day04.sw:49	drop	own:countXmas	drop > own:countXmas	2	yes	loop	no	own function
+aoc/src/Aoc/Year2024/Day04/Day04.sw:55	drop	sum	drop > zipWith4 > sum	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day04/Day04.sw:65	drop	count	drop > zipWith3 > zipWith > count	4	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day04/Day04.sw:66	drop	zipWith3	drop > zipWith3	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day04/Day04.sw:72	drop	sum	drop > zipWith3 > sum	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day05/Day05.sw:48	map	toSet	map > toSet	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day05/Day05.sw:68	filter	sumBy	filter > sumBy	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day05/Day05.sw:72	filter	sumBy	filter > map > sumBy	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2024/Day06/Day06.sw:46	withIndex	map	withIndex > map > gridCells > map	4	no	once	no	effects
+aoc/src/Aoc/Year2024/Day06/Day06.sw:58	toList	map	toList > map	2	no	loop	no	effects
+aoc/src/Aoc/Year2024/Day07/Day07.sw:59	reverse	own:canMake	reverse > own:canMake	2	yes	loop	no	own function
+aoc/src/Aoc/Year2024/Day07/Day07.sw:63	filter	sumBy	filter > sumBy	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day08/Day08.sw:34	toList	map	toList > map	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day08/Day08.sw:36	withIndex	flatMap	withIndex > flatMap	2	no	once	no	effects
+aoc/src/Aoc/Year2024/Day08/Day08.sw:40	withIndex	filterMap	withIndex > filterMap	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day08/Day08.sw:50	filter	comprehension	filter > comprehension	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day08/Day08.sw:54	filter	toSet	filter > toSet	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day08/Day08.sw:84	range	flatMap	range > flatMap	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day08/Day08.sw:86	flatMap	own:locations	flatMap > own:locations	2	yes	once	no	own function
+aoc/src/Aoc/Year2024/Day08/Day08.sw:88	flatMap	own:locations	flatMap > own:locations	2	yes	once	no	own function
+aoc/src/Aoc/Year2024/Day09/Day09.sw:59	replicate	append	replicate > append	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day09/Day09.sw:59	replicate	append	replicate > append	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day09/Day09.sw:82	reverse	own:fillFront	reverse > own:fillFront	2	yes	once	no	own function
+aoc/src/Aoc/Year2024/Day09/Day09.sw:135	toList	minBy	toList > filterMap > minBy	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2024/Day09/Day09.sw:155	reverse	mapAccumLeft	reverse > mapAccumLeft	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2024/Day10/Day10.sw:67	unique	length	unique > length	2	yes	loop	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2024/Day11/Day11.sw:44	values	sum	values > sum	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day12/Day12.sw:29	toList	map	toList > map	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day12/Day12.sw:31	withIndex	map	withIndex > map	2	no	once	no	effects
+aoc/src/Aoc/Year2024/Day12/Day12.sw:36	gridCells	toMap	gridCells > map > toMap	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2024/Day12/Day12.sw:54	filterMap	filter	filterMap > filter	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day12/Day12.sw:82	components	map	components > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day13/Day13.sw:77	range	minimum	range > flatMap > minimum	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2024/Day13/Day13.sw:78	range	map	range > filter > map	3	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day13/Day13.sw:111	range	minimum	range > filterMap > append > minimum	4	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day13/Day13.sw:114	range	append	range > filterMap > append	3	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day14/Day14.sw:36	withIndex	map	withIndex > map	2	no	once	no	effects
+aoc/src/Aoc/Year2024/Day14/Day14.sw:100	filterMap	(let used twice)	filterMap > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2024/Day14/Day14.sw:111	range	find	range > find	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day15/Day15.sw:92	toList	sumBy	toList > sumBy	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day15/Day15.sw:106	toList	toSet	toList > flatMap > toSet	3	yes	once	yes	
+aoc/src/Aoc/Year2024/Day15/Day15.sw:133	toList	any	toList > any	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day15/Day15.sw:134	toList	toSet	toList > flatMap > toSet	3	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day16/Day16.sw:48	toList	comprehension	toList > comprehension	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day16/Day16.sw:70	map	append	map > append	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day16/Day16.sw:74	map	append	map > append	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day16/Day16.sw:185	map	distances	map > distances	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2024/Day16/Day16.sw:189	filterMap	minimum	filterMap > minimum	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day16/Day16.sw:194	toList	toSet	toList > filter > map > toSet	4	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2024/Day17/Day17.sw:148	map	joinWith	map > joinWith	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day17/Day17.sw:166	comprehension	filter	comprehension > filter	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day17/Day17.sw:171	filter	minimum	filter > minimum	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day18/Day18.sw:54	take	toSet	take > toSet	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day20/Day20.sw:42	toList	own:cells	toList > map > own:cells	3	yes	once	part	own function
+aoc/src/Aoc/Year2024/Day20/Day20.sw:108	range	flatMap	range > flatMap	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day20/Day20.sw:111	range	map	range > map	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day20/Day20.sw:132	toList	sumBy	toList > sumBy	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day21/Day21.sw:168	zipWithNext	sumBy	zipWithNext > sumBy	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day21/Day21.sw:172	map	append	map > append	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day22/Day22.sw:51	take	map	take > map	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day22/Day22.sw:60	tails	foldLeft	tails > filterMap > foldLeft	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2024/Day22/Day22.sw:69	values	foldLeft	values > foldLeft	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day23/Day23.sw:40	toList	joinWith	toList > map > sort > joinWith	4	yes	once	part	consumer needs the whole list
+aoc/src/Aoc/Year2024/Day23/Day23.sw:73	toList	comprehension	toList > comprehension	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day23/Day23.sw:74	toList	comprehension	toList > comprehension	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day23/Day23.sw:79	toList	toSet	toList > flatMap > toSet	3	yes	once	yes	
+aoc/src/Aoc/Year2024/Day24/Day24.sw:114	map	append	map > append	2	yes	once	yes	
+aoc/src/Aoc/Year2024/Day24/Day24.sw:114	flatMap	append	flatMap > append	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day24/Day24.sw:128	range	allSome	range > map > allSome	3	yes	once	yes	
+aoc/src/Aoc/Year2024/Day24/Day24.sw:239	map	isDistinct	map > isDistinct	2	yes	loop	yes	
+aoc/src/Aoc/Year2024/Day24/Day24.sw:253	pairs	append	pairs > append	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2024/Day24/Day24.sw:268	flatMap	joinWith	flatMap > sort > joinWith	3	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2025/Day01/Day01.sw:40	scanLeft	count	scanLeft > tail > count	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day01/Day01.sw:44	scanLeft	sum	scanLeft > zipWith > sum	3	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day02/Day02.sw:49	range	sumBy	range > sumBy	2	yes	loop	yes	
+aoc/src/Aoc/Year2025/Day02/Day02.sw:70	range	sumBy	range > sumBy	2	yes	once	yes	
+aoc/src/Aoc/Year2025/Day03/Day03.sw:38	map	fromDigits	map > fromDigits	2	yes	loop	yes	
+aoc/src/Aoc/Year2025/Day04/Day04.sw:56	withIndex	findMap	withIndex > findMap	2	yes	once	yes	
+aoc/src/Aoc/Year2025/Day04/Day04.sw:57	toList	findMap	toList > withIndex > findMap	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2025/Day04/Day04.sw:67	toList	map	toList > map	2	yes	loop	yes	
+aoc/src/Aoc/Year2025/Day04/Day04.sw:92	around	zipWith	around > zipWith	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day05/Day05.sw:52	sort	reverse	sort > foldLeft > reverse	3	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2025/Day06/Day06.sw:50	map	splitBy	map > transposeFill > splitBy	3	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2025/Day06/Day06.sw:57	init	map	init > map	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day06/Day06.sw:58	init	own:parseNumber	init > own:parseNumber	2	yes	loop	no	own function
+aoc/src/Aoc/Year2025/Day06/Day06.sw:66	filterMap	fromDigits	filterMap > fromDigits	2	yes	loop	yes	
+aoc/src/Aoc/Year2025/Day06/Day06.sw:107	init	findMap	init > withIndex > findMap	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2025/Day06/Day06.sw:115	toList	findMap	toList > withIndex > findMap	3	yes	loop	part	another pair rule needed
+aoc/src/Aoc/Year2025/Day06/Day06.sw:122	map	findMap	map > transposeFill > withIndex > splitBy > findMap	5	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2025/Day07/Day07.sw:71	drop	map	drop > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day07/Day07.sw:74	withIndex	findMap	withIndex > findMap	2	yes	once	yes	
+aoc/src/Aoc/Year2025/Day07/Day07.sw:75	toList	findIndex	toList > findIndex	2	yes	loop	yes	
+aoc/src/Aoc/Year2025/Day07/Day07.sw:84	toList	own:flagsOf	toList > own:flagsOf	2	yes	loop	no	own function
+aoc/src/Aoc/Year2025/Day07/Day07.sw:103	zipWith	count	zipWith > count	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day07/Day07.sw:108	zipWith	zipWith3	zipWith > zipWith3	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day08/Day08.sw:75	withIndex	sort	withIndex > pairs > map > sort	4	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2025/Day08/Day08.sw:92	range	toMap	range > map > toMap	3	yes	once	yes	
+aoc/src/Aoc/Year2025/Day08/Day08.sw:117	range	toBag	range > map > toBag	3	yes	once	yes	
+aoc/src/Aoc/Year2025/Day08/Day08.sw:117	entries	map	entries > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day08/Day08.sw:122	take	foldLeft	take > foldLeft	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day08/Day08.sw:123	sortBy	product	sortBy > take > product	3	yes	once	no	producer is sort/unique/reverse
+aoc/src/Aoc/Year2025/Day09/Day09.sw:60	pairs	own:largest	pairs > map > map > own:largest	4	yes	once	no	own function
+aoc/src/Aoc/Year2025/Day09/Day09.sw:67	drop	map	drop > append > zip > map	4	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day09/Day09.sw:67	take	append	take > append	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2025/Day09/Day09.sw:96	map	dedupAdjacent	map > append > sort > dedupAdjacent	4	yes	once	part	consumer needs the whole list
+aoc/src/Aoc/Year2025/Day09/Day09.sw:105	map	own:keyLines	map > own:keyLines	2	yes	once	no	own function
+aoc/src/Aoc/Year2025/Day09/Day09.sw:106	map	own:keyLines	map > own:keyLines	2	yes	once	no	own function
+aoc/src/Aoc/Year2025/Day09/Day09.sw:113	filter	own:outsideRow	filter > own:outsideRow	2	yes	loop	no	own function
+aoc/src/Aoc/Year2025/Day09/Day09.sw:151	map	own:largest	map > pairs > map > filter > map > own:largest	6	yes	once	no	own function
+aoc/src/Aoc/Year2026/Day01/Day01.sw:13	lines	map	lines > map	2	no	once	no	effects
+aoc/src/Aoc/Year2026/Day02/Day02.sw:15	chars	map	chars > map	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day03/Day03.sw:28	pairs	count	pairs > count	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day04/Day04.sw:16	lines	nonEmpty	lines > map > nonEmpty	3	no	once	no	effects
+aoc/src/Aoc/Year2026/Day04/Day04.sw:19	chars	nonEmpty	chars > map > nonEmpty	3	no	loop	no	effects
+aoc/src/Aoc/Year2026/Day04/Day04.sw:55	range	find	range > find	2	yes	once	yes	
+aoc/src/Aoc/Year2026/Day04/Periodicity/Periodicity.sw:38	map	own:atRoots	map > own:atRoots	2	yes	loop	no	own function
+aoc/src/Aoc/Year2026/Day04/Periodicity/Periodicity.sw:47	toList	map	toList > take > map	3	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day04/Periodicity/Periodicity.sw:51	map	fromList	map > map > fromList	3	yes	once	part	another pair rule needed
+aoc/src/Aoc/Year2026/Day04/Periodicity/Periodicity.sw:52	stepRange	all	stepRange > all	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day04/Periodicity/Periodicity.sw:53	range	find	range > find	2	yes	once	yes	
+aoc/src/Aoc/Year2026/Day04/Periodicity/Transform.sw:15	range	foldLeft	range > foldLeft	2	yes	loop	yes	
+aoc/src/Aoc/Year2026/Day04/Periodicity/Transform.sw:20	range	foldLeft	range > foldLeft	2	yes	loop	yes	
+aoc/src/Aoc/Year2026/Day04/Periodicity/Transform.sw:27	range	foldLeft	range > foldLeft	2	yes	once	yes	
+aoc/src/Aoc/Year2026/Day05/Day05.sw:38	digits	fromDigits	digits > replace > fromDigits	3	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day05/Day05.sw:55	range	restrictTo	range > restrictTo	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day05/Day05.sw:55	reachable	sum	reachable > sum	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day06/Day06.sw:19	lines	nonEmpty	lines > map > nonEmpty	3	no	once	no	effects
+aoc/src/Aoc/Year2026/Day06/Day06.sw:30	toList	map	toList > map	2	yes	loop	yes	
+aoc/src/Aoc/Year2026/Day06/Day06.sw:34	flatMap	fromEdges	flatMap > fromEdges	2	yes	once	no	consumer needs the whole list
+aoc/src/Aoc/Year2026/Day06/Day06.sw:40	toList	filter	toList > filter	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day06/Day06.sw:46	toList	findMap	toList > findMap	2	yes	once	yes	
+aoc/src/Aoc/Year2026/Day06/Day06.sw:68	toList	map	toList > map	2	yes	once	yes	
+aoc/src/Aoc/Year2026/Day06/Day06.sw:82	filter	only	filter > only	2	yes	loop	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day06/Day06.sw:119	filterMap	toSet	filterMap > toSet	2	yes	loop	yes	
+aoc/src/Aoc/Year2026/Day06/Day06.sw:187	map	(let used twice)	map > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2026/Day06/Day06.sw:189	filterMap	only	filterMap > only	2	yes	once	no	another pair rule needed
+aoc/src/Aoc/Year2026/Day07/Day07.sw:59	map	(let used twice)	map > (used twice)	1	yes	once	no	used twice
+aoc/src/Aoc/Year2026/Day07/Day07.sw:61	flatMap	toSet	flatMap > toSet	2	yes	once	yes	
+aoc/src/Aoc/Year2026/Day07/Day07.sw:67	withIndex	forEach	withIndex > forEach	2	no	once	no	effects
+aoc/src/Aoc/Year2026/Day08/Day08.sw:56	range	fromList	range > map > fromList	3	yes	once	yes	
+aoc/src/Aoc/Year2026/Day09/Day09.sw:97	toList	all	toList > all	2	yes	loop	yes	
+aoc/src/Aoc/Year2026/Day10/Day10.sw:41	splitOn	map	splitOn > map	2	no	once	no	effects
+aoc/src/Aoc/Year2026/Day10/Day10.sw:51	filterMap	minimum	filterMap > minimum	2	yes	loop	yes	
+games/rogue/src/Rogue/Level.sw:71	range	map	range > map	2	yes	once	yes	
+games/rogue/src/Rogue/Level.sw:71	range	map	range > map	2	yes	loop	yes	
+games/rogue/src/Rogue/Render.sw:12	map	fromList	map > fromList	2	yes	loop	yes	
+games/rogue/src/Rogue/Render.sw:23	filterMap	append	filterMap > append	2	yes	loop	no	another pair rule needed
+games/rogue/src/Rogue/Render.sw:23	filterMap	append	filterMap > append	2	yes	loop	no	another pair rule needed
+games/rogue/src/Rogue/Render.sw:37	take	append	take > map > append	3	yes	loop	part	another pair rule needed
+games/rogue/src/Rogue/Render.sw:37	drop	append	drop > append	2	yes	loop	no	another pair rule needed
+games/rogue/src/Rogue/Render.sw:39	toList	fromList	toList > concatMap > fromList	3	yes	loop	no	another pair rule needed
+games/rogue/src/Rogue/Turn.sw:37	map	filter	map > filter	2	yes	once	no	another pair rule needed
+games/rogue/src/Rogue/Turn.sw:84	filter	join	filter > join	2	yes	once	no	another pair rule needed
+tools/fmt/src/Fmt/DocDump.sw:64	toList	isEmpty	toList > isEmpty	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/DocDump.sw:81	toList	own:unescapeLoop	toList > own:unescapeLoop	2	yes	loop	no	own function
+tools/fmt/src/Fmt/DocDump.sw:90	toList	fromList	toList > concatMap > fromList	3	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/DocDump.sw:148	drop	own:first	drop > own:first	2	yes	loop	no	own function
+tools/fmt/src/Fmt/DocDump.sw:163	reverse	own:build	reverse > own:build	2	yes	loop	no	own function
+tools/fmt/src/Fmt/DocDump.sw:255	lines	own:firstDifference	lines > own:firstDifference	2	yes	loop	no	own function
+tools/fmt/src/Fmt/DocDump.sw:255	lines	own:firstDifference	lines > own:firstDifference	2	yes	loop	no	own function
+tools/fmt/src/Fmt/DocDump.sw:263	lines	own:groupDeclarations	lines > filter > own:groupDeclarations	3	yes	once	no	own function
+tools/fmt/src/Fmt/Meaning.sw:121	map	flatMap	map > flatMap	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Meaning.sw:177	map	own:splitParams	map > own:splitParams	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Meaning.sw:199	map	append	map > append	2	yes	loop	yes	
+tools/fmt/src/Fmt/Passes.sw:338	append	any	append > any	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Predicates.sw:67	map	append	map > append	2	yes	loop	yes	
+tools/fmt/src/Fmt/Predicates.sw:70	reverse	own:homedBack	reverse > own:homedBack	2	yes	once	no	own function
+tools/fmt/src/Fmt/Rules.sw:310	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:320	filter	length	filter > length	2	yes	loop	yes	
+tools/fmt/src/Fmt/Rules.sw:455	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:466	reverse	headOr	reverse > headOr	2	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:483	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:498	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:502	drop	any	drop > any	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:521	append	own:trailsBack	append > reverse > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:543	reverse	own:trailsBack	reverse > drop > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:619	reverse	own:trailsBack	reverse > drop > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:747	take	own:commentBetween	take > own:commentBetween	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:765	take	own:spaced	take > own:spaced	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:767	drop	concatMap	drop > concatMap	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:871	reverse	own:trailsBack	reverse > append > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:871	reverse	append	reverse > append	2	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:879	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:884	reverse	any	reverse > drop > any	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:887	reverse	any	reverse > drop > any	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:935	reverse	any	reverse > drop > any	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:938	reverse	any	reverse > drop > any	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:954	reverse	headOr	reverse > dropWhile > headOr	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:965	reverse	(let used twice)	reverse > (used twice)	1	yes	loop	no	used twice
+tools/fmt/src/Fmt/Rules.sw:966	takeWhile	(let used twice)	takeWhile > (used twice)	1	yes	loop	no	used twice
+tools/fmt/src/Fmt/Rules.sw:967	drop	any	drop > any	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:979	zip	own:headerRuns	zip > own:headerRuns	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:991	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1003	reverse	own:balancedFill	reverse > own:balancedFill	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1005	reverse	own:balancedFill	reverse > own:balancedFill	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1022	map	own:allSome	map > own:allSome	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1027	reverse	headOr	reverse > headOr	2	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:1054	filter	append	filter > map > append	3	yes	loop	part	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:1087	splitOn	last	splitOn > last	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:1087	toList	headOr	toList > headOr	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:1163	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1189	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1192	reverse	own:trailsBack	reverse > drop > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1215	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1243	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1315	append	own:trailsBack	append > reverse > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1344	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1357	append	own:trailsBack	append > reverse > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1358	append	own:trailsBack	append > reverse > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1375	append	own:trailsBack	append > reverse > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1390	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1420	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1447	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1481	take	own:spaced	take > own:spaced	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1482	take	own:patternsWords	take > own:patternsWords	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1485	drop	concatMap	drop > concatMap	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Rules.sw:1505	reverse	own:trailsBack	reverse > drop > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1508	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1508	filter	length	filter > length	2	yes	loop	yes	
+tools/fmt/src/Fmt/Rules.sw:1645	reverse	own:trailsBack	reverse > drop > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1646	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1646	filter	length	filter > length	2	yes	loop	yes	
+tools/fmt/src/Fmt/Rules.sw:1727	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1727	filter	length	filter > length	2	yes	loop	yes	
+tools/fmt/src/Fmt/Rules.sw:1738	append	own:trailsBack	append > reverse > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1762	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1794	reverse	own:trailsBack	reverse > append > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1794	reverse	append	reverse > append	2	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:1802	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1804	reverse	any	reverse > drop > any	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:1807	reverse	any	reverse > drop > any	3	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Rules.sw:1811	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1857	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1870	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1896	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1899	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1909	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1909	filter	length	filter > length	2	yes	loop	yes	
+tools/fmt/src/Fmt/Rules.sw:1910	reverse	own:trailsBack	reverse > drop > own:trailsBack	3	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1930	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Rules.sw:1972	reverse	own:trailsBack	reverse > own:trailsBack	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Slice1.sw:106	toList	own:nameText1	toList > own:nameText1	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Slice1.sw:107	toList	own:nameText1	toList > own:nameText1	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Slice1.sw:108	toList	own:numberText1	toList > own:numberText1	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Slice1.sw:109	toList	own:floatText1	toList > own:floatText1	2	yes	loop	no	own function
+tools/fmt/src/Fmt/Slice1.sw:273	reverse	concat	reverse > concat	2	yes	once	no	producer is sort/unique/reverse
+tools/fmt/src/Fmt/Slice3.sw:54	map	append	map > append	2	yes	loop	yes	
+tools/fmt/src/Fmt/Slice4a.sw:70	toList	headOr	toList > headOr	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Fmt/Twin.sw:205	lines	own:firstDifference	lines > own:firstDifference	2	yes	once	no	own function
+tools/fmt/src/Fmt/Twin.sw:206	lines	own:firstDifference	lines > own:firstDifference	2	yes	once	no	own function
+tools/fmt/src/Fmt/Twin.sw:206	lines	own:firstDifference	lines > own:firstDifference	2	yes	once	no	own function
+tools/fmt/src/Fmt/Twin.sw:207	lines	own:firstDifference	lines > own:firstDifference	2	yes	once	no	own function
+tools/fmt/src/Fmt/Twin.sw:252	lines	forEach	lines > filter > map > forEach	4	no	once	no	effects
+tools/fmt/src/Fmt/Twin.sw:265	map	all	map > all	2	no	once	no	effects
+tools/fmt/src/Syntax/Decl.sw:231	flatMap	concat	flatMap > concat	2	yes	once	no	another pair rule needed
+tools/fmt/src/Syntax/DeclParser.sw:239	map	joinWith	map > joinWith	2	yes	once	no	another pair rule needed
+tools/fmt/src/Syntax/DeclParser.sw:288	take	own:bareTaken	take > own:bareTaken	2	yes	loop	no	own function
+tools/fmt/src/Syntax/DeclParser.sw:1221	reverse	joinWith	reverse > joinWith	2	yes	once	no	producer is sort/unique/reverse
+tools/fmt/src/Syntax/DeclParser.sw:1222	reverse	joinWith	reverse > joinWith	2	yes	once	no	producer is sort/unique/reverse
+tools/fmt/src/Syntax/Dump.sw:13	map	joinWith	map > joinWith	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Syntax/Dump.sw:24	map	concat	map > concat	2	yes	once	no	another pair rule needed
+tools/fmt/src/Syntax/Dump.sw:32	toList	concat	toList > map > concat	3	yes	loop	part	another pair rule needed
+tools/fmt/src/Syntax/Lexer.sw:345	reverse	append	reverse > append	2	yes	loop	no	producer is sort/unique/reverse
+tools/fmt/src/Syntax/Lowering.sw:123	map	flatMap	map > flatMap	2	yes	loop	no	another pair rule needed
+tools/fmt/src/Syntax/Lowering.sw:134	map	find	map > find	2	yes	loop	yes	
+tools/fmt/src/Syntax/Parser.sw:48	split	reverse	split > reverse	2	yes	loop	no	consumer needs the whole list
+tools/fmt/src/Syntax/Settle.sw:274	toList	fromList	toList > reverse > dropWhile > reverse > fromList	5	yes	loop	no	consumer needs the whole list
