@@ -181,6 +181,58 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7476: a dead cell goes straight to the free list; core ten 1.07 times faster (22 Dec 2026)
+
+- **Why.** Compiled code dropped a value's last reference through Rust's
+  general drop, 155 to 205 instructions a cell, then asked the allocator for
+  the next one ([leaner-native-code.md](../proposals/leaner-native-code.md),
+  stage 1).
+- **What.** It calls `sw_release_words` instead (`CellCache::release`), which
+  empties cells one after another and puts each on the run's list of free
+  cells. Cells still to be emptied are chained through their own count words,
+  so depth takes no stack. Closures, arrays, texts and big numbers go to their
+  own drops, as before. The interpreter and traced code are unchanged.
+- **Measured** (Speedwell, `dev/compare-compilers`, least of 2, alternating,
+  load 6 to 11, so the cycles are rough; base: `task build:base` at
+  0da92f100a; peak memory in MB):
+
+  | | instructions, G | change | cycles, times faster | peak |
+  |---|---:|---:|---:|---:|
+  | pidigits | 13.34 / 13.34 | 0.0% | 1.00 | 6 / 6 |
+  | binary-trees | 20.82 / 20.89 | +0.3% | 1.00 | 35 / 35 |
+  | memory-game | 12.77 / 12.83 | +0.5% | not trusted | 690 / 690 |
+  | dijkstra | 10.26 / 9.33 | -9.1% | 1.13 | 108 / 112 |
+  | octopus | 9.05 / 8.43 | -6.9% | 1.08 | 4 / 4 |
+  | disk | 31.01 / 27.29 | -12.0% | 1.10 | 957 / 957 |
+  | expressions | 31.33 / 28.16 | -10.1% | 1.08 | 419 / 420 |
+  | scan | 15.66 / 14.76 | -5.7% | 1.07 | 251 / 273 |
+  | matcher | 20.85 / 19.14 | -8.2% | 1.12 | 40 / 40 |
+  | bridge | 21.22 / 18.83 | -11.3% | 1.13 | 357 / 360 |
+  | const-fold | 18.03 / 16.48 | -8.6% | 1.13 | 480 / 465 |
+  | rbmap | 23.26 / 23.27 | 0.0% | 1.00 | 309 / 309 |
+
+  Through clang (`build --optimize`), disk runs 14.8% fewer instructions and
+  const-fold 9.3%.
+- **Two limits on the list, not one.** 64 MB for cells a match takes apart, as
+  before, and the new routine adds a cell only while the list holds under
+  16 MB. One limit of 16 MB raised binary-trees' peak from 35 to 48 MB; one of
+  64 MB raised scan's from 251 to 329. The price: with one 16 MB limit disk
+  saved 14.3%.
+- **The order of a call's arguments mattered.** With the context first,
+  rbmap ran 1.3% more instructions, though it never makes the call: the
+  value's words moved along one register and other code was allocated around
+  that. With the context last it is level. memory-game, which never makes the
+  call either, keeps 0.5%; not looked into further.
+- **Not done: `sw_drop_reuse` inline (SW-7461).** Counted: 4.9 million calls in
+  expressions, 4.5 in scan, 1.1 in disk, under 0.3 in the other seven. At 100
+  instructions a call (SW-7470's samples give 50 to 90) the whole routine is
+  about 0.6% of the core ten, and inlining would save only part of it.
+- **Tests.** `crates/native/tests/cell_cache.rs`: every kind of value, alone, in
+  a cell and shared; weak references; a full list; a million cells deep on a
+  128 KB stack. They count live bytes and check the list against its room. Five
+  planted faults were each caught: a field not released, a shared cell freed, a
+  count not lowered, a cell listed twice, the room not updated.
+
 ### SW-7469: `build --optimize`, native code through clang; core ten 1.23 times faster, all 18 programs 1.23, builds of 0.3 to 4 s (22 Dec 2026)
 
 - **What.** `stitchwort build --optimize` writes each function's Cranelift IR
