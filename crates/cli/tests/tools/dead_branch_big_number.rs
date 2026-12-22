@@ -6,7 +6,9 @@
 //! (SW-7436), nor does entering an arm of a case on an indexed family compute
 //! one in the goal (SW-7439) or in a hypothesis's type (SW-7440). Nor does
 //! printing an open goal or a type mismatch (SW-7446), nor comparing `0 +
-//! x` with `x` compute `x` (SW-7448).
+//! x` with `x` compute `x` (SW-7448). Where not computing a call would write
+//! out an argument the call drops, too large as a term, it is computed after
+//! all (SW-7455).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -191,6 +193,85 @@ fn a_huge_number_plus_zero_is_not_computed_to_compare_it() {
     checks_within_30_s(ZERO_SUMMAND, "zero-summand");
 }
 
+/// `ignore True t` as a term of type `Nat`, `t` a tree of 2^40 nodes made of
+/// 40 that share their parts, over the leaf `leaf`: small as a value, too
+/// large to write out unless the call is computed, which drops `t`.
+fn dropping_a_huge_tree(leaf: &str) -> String {
+    let mut term = "ignore True v40".to_owned();
+    for i in (1..40).rev() {
+        term = format!("(v{} => {term}) (Node v{i} v{i})", i + 1);
+    }
+    format!("((v1 => {term}) (Node {leaf} {leaf}))")
+}
+
+const DROPPING: &str = "namespace Probe
+
+type V (a: Type): Nat → Type =
+  | N: V a 0
+  | C (x: a) (xs: V a n): V a (Succ n)
+
+type T = | Leaf | Num (n: Nat) | Node (l: T) (r: T)
+
+def ignore: Bool -> T -> Nat
+  | True, t => 0
+  | False, t => 1
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (j: Nat) (k: Nat) = | MkBig (n: Nat)
+";
+
+/// The goal and a hypothesis of a case on an indexed family, and in a plain
+/// match a hypothesis that is a function type, which is read back whole, and
+/// one that mentions the matched variable.
+#[test]
+fn a_huge_argument_a_call_drops_is_not_written_out_entering_a_branch() {
+    let (tree, mentions) = (
+        dropping_a_huge_tree("Leaf"),
+        dropping_a_huge_tree("(Num n)"),
+    );
+    let source = format!(
+        "{DROPPING}
+def familyGoal (m: Nat) (v: V Nat m): Big 0 {tree} := match v with
+  | N => MkBig 0
+  | C x xs => MkBig 1
+
+def familyHypothesis (m: Nat) (b: Big 0 {tree}) (v: V Nat m): Nat := match v with
+  | N => 0
+  | C x xs => 1
+
+def functionHypothesis (b: Nat -> Big 0 {tree}) (v: Bool): Nat := match v with
+  | True => 0
+  | False => 1
+
+def mentionsMatched (n: Nat) (b: Big 0 {mentions}): Nat := match n with
+  | 0 => 0
+  | Succ k => k
+"
+    );
+    checks_within_30_s(&source, "dropped-argument");
+}
+
+/// Beside a call whose number takes more words of work than a read-back is
+/// allowed (here 100), so that the read-back first falls back to the calls
+/// as written.
+#[test]
+fn a_huge_argument_a_call_drops_is_not_written_out_beside_a_large_number() {
+    let tree = dropping_a_huge_tree("Leaf");
+    let source = format!(
+        "{DROPPING}
+def f (b: Big ((tower 4 3) % 7) {tree}) (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ k => k
+"
+    );
+    let vars = [("STITCHWORT_READ_WORDS", "100")];
+    let (status, stderr) = run_with(&source, "dropped-beside-number", &vars);
+    assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
 fn checks_within_30_s(source: &str, name: &str) {
     let (status, stderr) = run_within_30_s(source, name);
     assert!(status.success(), "check failed: {status}: {stderr}");
@@ -199,6 +280,11 @@ fn checks_within_30_s(source: &str, name: &str) {
 /// Checks `source`, killing the check if it takes over 30 s (a failure: it
 /// computed the huge number); its exit status and error output.
 fn run_within_30_s(source: &str, name: &str) -> (std::process::ExitStatus, String) {
+    run_with(source, name, &[])
+}
+
+/// [`run_within_30_s`] with the environment variables `vars` set.
+fn run_with(source: &str, name: &str, vars: &[(&str, &str)]) -> (std::process::ExitStatus, String) {
     let dir = std::env::temp_dir().join(format!("stitchwort-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let path = dir.join("probe.sw");
@@ -208,6 +294,7 @@ fn run_within_30_s(source: &str, name: &str) -> (std::process::ExitStatus, Strin
         .arg("--cache-dir")
         .arg(dir.join("cache"))
         .arg(&path)
+        .envs(vars.iter().copied())
         .stdout(Stdio::null())
         .stderr(std::fs::File::create(dir.join("stderr")).expect("create stderr file"))
         .spawn()

@@ -3,11 +3,14 @@
 //! again (SW-2481). These pin that to what the readback and evaluation make.
 
 use crate::common::*;
-use stitchwort_core::check::{refine_in, reread, reread_in, substitute};
-use stitchwort_core::value::{
-    Head, Spine, Value, apply, apply_icit, eval, quote, quote_as_written, quote_folded,
+use stitchwort_core::check::{
+    refine_in, reread, reread_in, reread_kept, substitute, substitute_in,
 };
-use stitchwort_core::{DefId, Ev, Icit, Kernel, Limits, Term};
+use stitchwort_core::value::{
+    Head, Spine, Value, apply, apply_icit, eval, quote, quote_as_written, quote_as_written_or,
+    quote_folded,
+};
+use stitchwort_core::{DefId, Ev, Icit, Kernel, Limits, ResourceError, Term};
 
 const LEVEL: usize = 4;
 /// The variable substituted for, at level 1: de Bruijn index 2 at `LEVEL`.
@@ -468,4 +471,143 @@ fn foreseen_read_back_running_out_ends_as_reading_would() {
             "the same end, steps and notes"
         );
     }
+}
+
+/// `ignore 0 t = 0`, `ignore (Succ _) t = 1`: a call that steps at once and
+/// drops `t`.
+fn define_ignore(p: &mut Prelude) -> DefId {
+    let nat = p.nat;
+    let nat_ty = p.nat_ty();
+    let ty = arrow(nat_ty.clone(), arrow(nat_ty.clone(), nat_ty));
+    let ignore = declare(&mut p.g, "ignore", ty);
+    let arms = vec![(vec![], p.num(0)), (vec!["m"], p.num(1))];
+    let body = lam("n", lam("t", case(1, nat, arms)));
+    stitchwort_core::check::define_def(&mut p.g, ignore, &body).expect("ignore");
+    ignore
+}
+
+/// Values holding `ignore 0 t`, where `t` is 40 spines as stored and 2^40
+/// nodes as a term: the call itself, one in an equation, and one in a
+/// function type, whose closure is read back whole.
+fn calls_dropping_a_huge_argument(p: &Prelude, ignore: DefId) -> Vec<Value> {
+    let g = &p.g;
+    let mut env: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    env[2] = shared_spines(g, 40);
+    let call = |t: Term| app(Term::Def(ignore), [p.num(0), t]);
+    let nat = || Some(p.nat_ty());
+    [
+        call(at(2)),
+        eq(nat(), call(at(2)), at(X)),
+        pi("u", p.nat_ty(), eq(nat(), call(v(LEVEL - 2)), v(0))),
+    ]
+    .iter()
+    .map(|t| eval(&g.ev(), &env, t).unwrap())
+    .collect()
+}
+
+/// A call too large to write out, for an argument it drops, is computed
+/// instead when the kernel refines a context, and when the elaborator reads
+/// one again for a case on an indexed family (SW-7455).
+#[test]
+fn a_call_too_large_to_write_out_is_read_back_computed() {
+    let mut p = Prelude::new();
+    let ignore = define_ignore(&mut p);
+    let g = &p.g;
+    g.machine.glue.set(true);
+    let values = calls_dropping_a_huge_argument(&p, ignore);
+    let identity: Vec<Value> = (0..LEVEL).map(Value::var).collect();
+    let succ = eval(&g.ev(), &identity, &p.succ(at(3))).unwrap();
+    let saved = g.machine.budget.start(Limits {
+        size: 10_000,
+        ..Limits::default()
+    });
+    let ev = g.ev();
+    for v in &values {
+        let written = quote_as_written(&ev, LEVEL, v);
+        assert!(matches!(written, Err(ResourceError::Size(10_000))));
+    }
+    g.machine.budget.take_too_large();
+    let refined = refine_in(&ev, &identity, &values, X, &succ, &values[2], |_| false);
+    let mut refined = refined.unwrap();
+    refined.types.push(refined.goal);
+    let results = [
+        (
+            "substitute",
+            &succ,
+            substitute(&ev, LEVEL, X, &succ, &values),
+        ),
+        (
+            "substitute_in",
+            &succ,
+            substitute_in(&ev, &identity, X, &succ, &values),
+        ),
+        ("refine_in", &succ, Ok(refined.types)),
+        (
+            "reread_in",
+            &identity[X],
+            reread_in(&ev, &identity, &values),
+        ),
+        (
+            "reread_kept",
+            &identity[X],
+            reread_kept(&ev, LEVEL, &values),
+        ),
+    ];
+    for (what, value, got) in results {
+        let got = got.unwrap_or_else(|e| panic!("{what}: {e}"));
+        for (v, got) in values.iter().zip(&got) {
+            assert_eq!(
+                format!("{:?}", quote_folded(&ev, LEVEL, got).unwrap()),
+                format!(
+                    "{:?}",
+                    quote_folded(&ev, LEVEL, &expected(g, value, v)).unwrap()
+                ),
+                "{what}"
+            );
+        }
+    }
+    assert_eq!(g.machine.budget.take_too_large(), None, "no note is left");
+    g.machine.budget.restore(saved);
+    g.machine.glue.set(false);
+}
+
+/// Only the limit on a term's size makes `quote_as_written_or` try its other
+/// read-back: an operation out of steps, or cancelled, has ended.
+#[test]
+fn only_a_term_too_large_is_read_back_another_way() {
+    let p = Prelude::new();
+    let g = p.g.ev();
+    let budget = &p.g.machine.budget;
+    let deep = shared_spines(&p.g, 40);
+    let read = |limits: Limits| {
+        let saved = budget.start(limits);
+        let mut tried = false;
+        let read = quote_as_written_or(&g, LEVEL, &deep, || {
+            tried = true;
+            Ok(Term::Refl)
+        });
+        budget.restore(saved);
+        (read.map(|_| ()), tried)
+    };
+    let small = Limits {
+        size: 10_000,
+        ..Limits::default()
+    };
+    assert_eq!(read(small), (Ok(()), true));
+    // Out of steps in the middle, and foreseen to be.
+    for size in [Limits::default().size, 10_000] {
+        let limits = Limits {
+            work: 6_000,
+            size,
+            ..Limits::default()
+        };
+        assert_eq!(read(limits), (Err(ResourceError::Work), false));
+    }
+    let flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    budget.set_cancel_flag(flag);
+    budget.watch_cancel(true);
+    assert_eq!(
+        read(Limits::default()),
+        (Err(ResourceError::Cancelled), false)
+    );
 }

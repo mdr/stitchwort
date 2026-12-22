@@ -1,5 +1,6 @@
 use super::*;
 use stitchwort_core::budget::read_words;
+use stitchwort_core::value::{quote_as_written, quote_as_written_or};
 
 impl<'e> Ctx<'e> {
     pub fn error(
@@ -1317,7 +1318,10 @@ pub(crate) fn within_read_work<T, E>(
 /// convertible term, since a call as written computes to the same value.
 /// Anything else that fails, running out of the operation's own work
 /// included, is passed on, and a value too large to write either way keeps
-/// the first error and its note of what was too large.
+/// the first error and its note of what was too large. Where the unfolded
+/// read was cut short and the value is too large as written, it is read
+/// unfolded again with no limit on the words: a call may discard what makes
+/// it large (SW-7455).
 pub(crate) fn quote_or_written(
     g: &Ev,
     level: usize,
@@ -1325,10 +1329,17 @@ pub(crate) fn quote_or_written(
 ) -> std::result::Result<(Term, bool), ResourceError> {
     match within_read_work(g, || quote_or_written_by_size(g, level, value))? {
         Some(read) => Ok(read),
-        None => Ok((
-            stitchwort_core::value::quote_as_written(g, level, value)?,
-            true,
-        )),
+        None => {
+            let mut written = true;
+            let term = quote_as_written_or(g, level, value, || {
+                written = false;
+                let read = within_read_steps(g, || quote_unfolded(g, level, value))?;
+                // Over the steps again: the value as written is what is too
+                // large, so that is the error.
+                read.map_or_else(|| quote_as_written(g, level, value), Ok)
+            })?;
+            Ok((term, written))
+        }
     }
 }
 
@@ -1380,14 +1391,15 @@ pub(super) const FOLDED_NODES: u64 = 2_000_000;
 /// The node cap alone doesn't bound the memory: what the read forces stays
 /// kept in the value's calls, about 1 KB per node of `(count 2^128).length`
 /// unfolded `Succ` by `Succ` (2.3 GB for one `rewrite`, SW-7013). Only a
-/// value too large that way too is an error, the first one. The
-/// elaborator's only: the kernel reads back as it always has.
+/// value too large that way too is an error, the first one, unless the
+/// words cut the first read short: then it is read folded with no limit on
+/// them, as in [`quote_or_written`]. The elaborator's only.
 pub(crate) fn quote_folded(
     g: &Ev,
     level: usize,
     value: &Value,
 ) -> std::result::Result<Term, ResourceError> {
-    use stitchwort_core::value::{quote_as_written, quote_folded_at_most};
+    use stitchwort_core::value::quote_folded_at_most;
     let budget = &g.machine.budget;
     // What a later report names as being unfolded, kept as it was if the
     // fallback succeeds.
@@ -1396,8 +1408,16 @@ pub(crate) fn quote_folded(
     let read = within_read_work(g, || quote_folded_at_most(g, level, value, FOLDED_NODES));
     let error = match read.map(Option::flatten) {
         Ok(Some(term)) => return Ok(term),
-        Ok(None) => None,
-        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => Some(e),
+        // Cut short, by the words perhaps: too large as written, it is read
+        // folded again with no limit on them.
+        Ok(None) => {
+            return quote_as_written_or(g, level, value, || {
+                let folded = || quote_folded_at_most(g, level, value, FOLDED_NODES);
+                let read = within_read_steps(g, folded)?.flatten();
+                read.map_or_else(|| quote_as_written(g, level, value), Ok)
+            });
+        }
+        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => e,
         Err(e) => return Err(e),
     };
     let noted = budget.take_too_large();
@@ -1407,10 +1427,10 @@ pub(crate) fn quote_folded(
             budget.set_ran_out_in(ran_out_in);
             Ok(term)
         }
-        Err(e @ ResourceError::Size(_)) if budget.exhausted().is_none() => {
+        Err(ResourceError::Size(_)) if budget.exhausted().is_none() => {
             budget.set_too_large(noted);
             budget.set_ran_out_in(noted_in);
-            Err(error.unwrap_or(e))
+            Err(error)
         }
         Err(e) => Err(e),
     }
