@@ -68885,17 +68885,22 @@
     {
       "id": 7453,
       "title": "[Sonnet] Bound the remaining quote_shown callers that decide which hypotheses a goal shows (goals.rs ~1106/1152/1197/1268/1276, numbers.rs, rewrite.rs, calc.rs) with a bounded variant that fails as quote_shown does (not falling back to written calls, which changed large-hypothesis-goal); hole probe 6 s → ~2 s expected. Also: Big (tower 1 5 % 7) shows 'computes to Big (152587890625 % 7)' (the % isn't run). docs/reviews/repros/SW-7446-goal-hole.sw (SW-7446 follow-ups)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Reviewed by the orchestrator (display only). Verified on main 48/48; goal server tests 23/23 after updating three stale expectations (two from SW-7434's display change, one never recorded with SW-7373). % not run: not a bug, Nat.mod is an ordinary definition. Model result: Sonnet, worked, 26 min (est. 25).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "fadc7bdadc",
+        "4e93e705c1",
+        "973287fae7",
+        "485603a1ad"
+      ]
     },
     {
       "id": 7454,
@@ -68915,14 +68920,14 @@
     {
       "id": 7455,
       "title": "[Opus] Regression: read-backs that keep calls as written refuse (E-RESOURCE, over 2,000,000 parts) a type holding a call that discards an argument sharing 2^40 parts; it checked before SW-7434..7440. On main: a family case with it in the goal or a hypothesis; on lane/SW-7450 also a plain match's goal. Fall back to the folded/unfolded read-back when the as-written one is too large, at every site those tickets changed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 15:21: lane done (aa481031a3): quote_as_written_or falls back on the size refusal only; also covered plain matches with function-typed or dependent hypotheses. Remaining cost: 30-arm match 2.2 s to 26-51 s on this shape. Fable review started. Model result: Opus, worked, 23 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
