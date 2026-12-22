@@ -11,7 +11,7 @@ sw, names, sets = sys.argv[1], sys.argv[2].split(","), sys.argv[3].split(",")
 extra = dict(a.split("=") for a in sys.argv[4:])
 table = tomllib.loads((ROOT / "bench/compare/programs.toml").read_text())
 for name in names:
-    base = re.sub("-plain.*", "", name) if name not in table else name
+    base = max((k for k in table if name.startswith(k) and (k != name or name not in extra)), key=len)
     e = table[name if name in table else base]; target = extra.get(name, e["stitchwort"])
     if target.endswith(".sw"): target = str(ROOT / target)
     source = OUT / f"{base}.in" if "source" in e else ROOT / e["input"] if "input" in e else "/dev/null"
