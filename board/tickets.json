@@ -68287,9 +68287,9 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Started 22 Dec 10:22 on Opus; expected 40 min; confirm the path matters before any baseline.",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
@@ -68442,9 +68442,9 @@
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "22 Dec 10:26: lane done: same_unglued leaves a too-large side to unification; false byComputing on t20 now E-REFL with the computed value; example reject/refl-false-on-huge-let-chain. Reviewed by the orchestrator; waiting for the SW-7434 verifier to merge. Model result: Sonnet, worked, 9 min (est. 30).",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
@@ -68565,14 +68565,14 @@
     {
       "id": 7434,
       "title": "[Sonnet] Compile time: a huge-number call in a branch that never runs (tower 6 3) makes stitchwort run take 57 s on main; find which stage before the optimiser's fold evaluates it and bound it (repro in docs/reviews/SW-7421-review.md)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).\n\n22 Dec 10:15: second pass (Opus) done: budget change reverted; kernel substitution reads back with quote_as_written; tower 6 check 0.65 s; 4 prelude hashes + 4 example equations gained. Fable review started. Follow-ups filed: SW-7436 (17 s variant via equations quote/conv), SW-7437 (reread_in). Model result (second pass): Opus, worked, 23 min (est. 45).",
+      "body": "22 Dec 09:51: Sonnet pass found the cause (kernel read-back after enter_branch normalises tower 6 3 via quote_folded/force_now; 66.6 s in Probe.loop equations) and fixed it by number_words on by default, 57 s → 0.05 s. Rejected by the orchestrator: global per-word step charge narrows what the kernel accepts (D3688). Second pass on Opus: fix the read-back instead, keep the test; Fable review after. Model result (first pass): Sonnet, needed fixes (approach narrowed acceptance), 15 min (est. 30).\n\n22 Dec 10:15: second pass (Opus) done: budget change reverted; kernel substitution reads back with quote_as_written; tower 6 check 0.65 s; 4 prelude hashes + 4 example equations gained. Fable review started. Follow-ups filed: SW-7436 (17 s variant via equations quote/conv), SW-7437 (reread_in). Model result (second pass): Opus, worked, 23 min (est. 45).\n\nFable review: docs/reviews/SW-7434-review.md (merge; no soundness issue, no narrowing; nested-match .read messages may show the outer test). Verified on main 151/151 (example kinds, hash_stability, core lib, elab scan/undo, new tools test). Model result (second pass): Opus, worked, 23 min (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
