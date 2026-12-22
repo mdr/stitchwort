@@ -68813,7 +68813,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 13:46: lane done: nat_add::zero_summand used by unifier (unforced_rules) and kernel conv_step before forcing; repro >100 s → 1.1 s; hashes unchanged; nat_add_rule resource test switched from +0 to +1. Kernel change → Fable review started. Model result: Opus, worked, 24 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
