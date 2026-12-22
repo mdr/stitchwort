@@ -69322,7 +69322,7 @@
     {
       "id": 7479,
       "title": "Array.replicate clones every element, 21 instructions each (SW-7470)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69425,14 +69425,14 @@
     {
       "id": 7486,
       "title": "[Sonnet] List.toMap on pairs already in key order takes 1,800 instructions a pair (SW-7482)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 23:54: started with SW-7479, expected 45 min.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69485,14 +69485,14 @@
     {
       "id": 7490,
       "title": "[Opus] Native templates, the part that needs no kinds: a two-way switch as compare and branch, reuse tokens trusted, refilled fields not erased first (SW-7477's trial: 4.0% of instructions on average, rbmap 11.5%)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 23:54: built and timed: core ten 1.02x (-2.2% instructions), rbmap 1.05x (-7.7%), through clang 1.01x and 1.00x. Not erasing refilled fields left out (0.1% more, the one risky state). Opus review running. Model result: Opus, worked, 38 min (est. 50).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
