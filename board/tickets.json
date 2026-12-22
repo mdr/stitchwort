@@ -1,5 +1,5 @@
 {
-  "next": 7470,
+  "next": 7471,
   "tickets": [
     {
       "id": 47,
@@ -69137,6 +69137,21 @@
       ],
       "epic": "performance",
       "body": "D4147 (Matt, 22 Dec 2026): yes, --optimize, named so for now. Starts after SW-7466 (the prologue fix) lands, since both change crates/native. Brief written. Est. 100 min, Opus.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7470,
+      "title": "[Opus] [paper + counts] Leaner native code: why our code runs 2-5x Lean's instructions after handler removal, split by cause on disk, dijkstra, memory-game, const-fold and rbmap, and a staged plan with predictions (native-gap.md stage 3)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Started 22 Dec 19:35, Opus, est. 60 min. Next in the performance stream Matt asked to proceed with (22 Dec).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
