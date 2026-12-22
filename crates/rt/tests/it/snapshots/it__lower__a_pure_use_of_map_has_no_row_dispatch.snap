@@ -1,9 +1,9 @@
 ---
 source: crates/rt/tests/it/lower.rs
-assertion_line: 1347
 expression: ir
 ---
 native Std.Nat.add = %Nat.add/2
+native Std.Nat.sub = %Nat.sub/2
 native Std.Nat.toText = %NatToText/1
 native Std.Effect.bind = %EffectBind/2
 native Std.Effect.lift = %Effect.lift/1
@@ -37,22 +37,45 @@ fn Std.List.sum(v0, v1) {4 slots} =
   match v0: Add (record) {
     %mk(zero: v2, add: v3) => Std.List.foldLeft[empty](v1, v2, v3)
   }
+fn Std.List.rangeFrom(v0, v1) {4 slots} =
+  let v2 = %HoleNew()
+  let v3 = Std.List.rangeFrom[cells](v0, v1, v2, 0)
+  %HoleTake(v2)
+fn Std.List.range(v0, v1) {2 slots} = Std.List.rangeFrom(%Nat.sub(v1, v0), v0)
+native Std.Text.length = %TextLength/1
 fn Main.step(v0) {1 slots} = %Nat.add(v0, 1)
-fn Main.main(v0) {3 slots} =
-  let v1 = Std.List.foldLeft[empty][4](0)
-  let v2 = %NatToText(v1)
-  Call(L(%print(v2)), done-k)
-const Std.List.map[empty].%14 {0 slots} = Cons(2, Std.List.map[empty].%15)
-const Std.List.map[empty].%15 {0 slots} = Cons(3, Std.List.map[empty].%16)
-const Std.List.map[empty].%16 {0 slots} = Cons(4, Nil)
-const Std.List.map[empty].%17 {0 slots} = Nil
-fn Std.List.foldLeft[empty][4](v0) {1 slots} = Std.List.foldLeft[empty][5](%Nat.add(v0, 2))
-fn Std.List.foldLeft[empty][5](v0) {1 slots} = Std.List.foldLeft[empty][6](%Nat.add(v0, 3))
-fn Std.List.foldLeft[empty][6](v0) {1 slots} = Std.List.foldLeft[empty][7](Nil, %Nat.add(v0, 4))
-fn Std.List.foldLeft[empty][7](v0, v1) {4 slots} =
+fn Main.main(v0) {1 slots} =
+  %EffectBind(Call(L(%readLine(UnitValue)), done-k), λ3(v0) {5 slots} =>
+    match v0: Option {
+      None =>
+        let v1 = {
+          let v1 = Std.List.map[empty][0](Std.List.rangeFrom(0, 0))
+          Std.List.foldLeft[empty][1](v1, 0)
+        }
+        let v2 = %NatToText(v1)
+        Call(L(%print(v2)), done-k)
+      Some(value: v1) =>
+        let v2 = %TextLength(v1)
+        let v3 = {
+          let v3 = Std.List.map[empty][0](Std.List.rangeFrom(%Nat.sub(v2, 0), 0))
+          Std.List.foldLeft[empty][1](v3, 0)
+        }
+        let v4 = %NatToText(v3)
+        Call(L(%print(v4)), done-k)
+    })
+fn Main.main.%match1(v0) {2 slots} =
+  match v0: Option {
+    None => Done(0)
+    Some(value: v1) => Done(%TextLength(v1))
+  }
+fn Std.List.map[empty][0](v0) {3 slots} =
+  let v1 = %HoleNew()
+  let v2 = Std.List.map[empty][0][cells](v0, v1, 0)
+  %HoleTake(v1)
+fn Std.List.foldLeft[empty][1](v0, v1) {4 slots} =
   match v0: List {
     Nil => v1
-    Cons(head: v2, tail: v3) => Std.List.foldLeft[empty][7](v3, %Nat.add(v1, v2))
+    Cons(head: v2, tail: v3) => Std.List.foldLeft[empty][1](v3, %Nat.add(v1, v2))
   }
 fn Std.List.map[empty][cells](v0, v1, v2, v3) {8 slots} =
   match v0: List {
@@ -62,9 +85,38 @@ fn Std.List.map[empty][cells](v0, v1, v2, v3) {8 slots} =
       let v7 = %HoleFill(v2, v3, v6)
       Std.List.map[empty][cells](v5, v1, v6, 1)
   }
-entry {2 slots} =
-  %Effect.lift({
-    let v0 = Std.List.foldLeft[empty][7](Nil, 9)
-    let v1 = %NatToText(v0)
-    Call(L(%print(v1)), done-k)
-  })
+fn Std.List.rangeFrom[cells](v0, v1, v2, v3) {7 slots} =
+  match v0: Nat {
+    Zero => %HoleFill(v2, v3, Nil)
+    Succ(pred: v4) =>
+      let v5 = Cons(v1, erased)
+      let v6 = %HoleFill(v2, v3, v5)
+      Std.List.rangeFrom[cells](v4, %Nat.add(v1, 1), v5, 1)
+  }
+fn Std.List.map[empty][0][cells](v0, v1, v2) {7 slots} =
+  match v0: List {
+    Nil => %HoleFill(v1, v2, Nil)
+    Cons(head: v3, tail: v4) =>
+      let v5 = Cons(%Nat.add(v3, 1), erased)
+      let v6 = %HoleFill(v1, v2, v5)
+      Std.List.map[empty][0][cells](v4, v5, 1)
+  }
+entry {0 slots} =
+  %Effect.lift(%EffectBind(Call(L(%readLine(UnitValue)), done-k), λ3(v0) {5 slots} =>
+    match v0: Option {
+      None =>
+        let v1 = {
+          let v1 = Std.List.map[empty][0](Std.List.rangeFrom(0, 0))
+          Std.List.foldLeft[empty][1](v1, 0)
+        }
+        let v2 = %NatToText(v1)
+        Call(L(%print(v2)), done-k)
+      Some(value: v1) =>
+        let v2 = %TextLength(v1)
+        let v3 = {
+          let v3 = Std.List.map[empty][0](Std.List.rangeFrom(%Nat.sub(v2, 0), 0))
+          Std.List.foldLeft[empty][1](v3, 0)
+        }
+        let v4 = %NatToText(v3)
+        Call(L(%print(v4)), done-k)
+    }))
