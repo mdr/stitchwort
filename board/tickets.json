@@ -68721,8 +68721,8 @@
     {
       "id": 7443,
       "title": "[Sonnet] share_closed_data: also lift constructors with Erased fields (records with proof fields; no holes exist when the pass runs, SW-7421 already accepts Erased), with a test; fix the doc's wording on holes (SW-7433 review)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": "",
       "labels": [
         "kind:perf"
