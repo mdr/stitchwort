@@ -1,5 +1,5 @@
 {
-  "next": 7476,
+  "next": 7481,
   "tickets": [
     {
       "id": 47,
@@ -69035,7 +69035,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Folded into stage 1 of leaner-native-code.md (SW-7470).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69043,14 +69043,14 @@
     {
       "id": 7462,
       "title": "Native: 40-byte (one-field) cells miss the inline cell cache and go through the runtime on every allocation and free; const-fold's leaves (native-gap.md)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7470: the free list already takes cells of 1 to 8 fields, so there is nothing to build.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69078,7 +69078,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "SW-7470 measured it: 1.8% of const-fold only, so low priority.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69159,14 +69159,14 @@
     {
       "id": 7470,
       "title": "[Opus] [paper + counts] Leaner native code: why our code runs 2-5x Lean's instructions after handler removal, split by cause on disk, dijkstra, memory-game, const-fold and rbmap, and a staged plan with predictions (native-gap.md stage 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Started 22 Dec 19:35, Opus, est. 60 min. Next in the performance stream Matt asked to proceed with (22 Dec).",
+      "body": "Started 22 Dec 19:35, Opus, est. 60 min. Next in the performance stream Matt asked to proceed with (22 Dec).\n\n22 Dec 21:22: study done. Freeing dead cells is 20-26% of disk, dijkstra and const-fold; a short path makes the core ten 1.09x faster (1.13x with clang) at a 64 MB list, 1.08x at 16 MB (seven of ten programs run). Orchestrator's call: build stage 1 at 16 MB (D4148 not needed as a question). Model result: Opus, worked, 80 min (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69233,6 +69233,81 @@
       "where": "",
       "labels": [
         "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7476,
+      "title": "[Opus] Native: free a dead cell by a short path straight onto the cell free list, held to 16 MB (docs/proposals/leaner-native-code.md, stage 1; takes in SW-7461)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 21:22: starting on Opus, expected 45 min.",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7477,
+      "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7478,
+      "title": "[Opus] Native: cheaper Nat number tests, both operands at once; probe on memory-game-plain first, stop under 8% (leaner-native-code.md, stage 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7479,
+      "title": "Array.replicate clones every element, 21 instructions each (SW-7470)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7480,
+      "title": "Map.alter changes a value while the map still holds it, so insertIn and removeIn copy the set's path (SW-7470)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
       ],
       "epic": "performance",
       "body": "",
