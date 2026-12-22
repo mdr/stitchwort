@@ -2798,7 +2798,7 @@ impl Helpers {
         };
         Ok(Helpers {
             drop_words: declare("sw_drop_words", &[I64, I64, I64], &[])?,
-            release_words: declare("sw_release_words", &[p, I64, I64, I64], &[])?,
+            release_words: declare("sw_release_words", &[I64, I64, I64, p], &[])?,
             inc: declare("sw_inc", &[I64, I64, I64], &[])?,
             unwind: declare("sw_unwind", &[p, p, I64, I64, I64], &[])?,
             release: declare("sw_release_up", &[p, I64], &[])?,
@@ -3578,7 +3578,7 @@ impl Gen<'_, '_> {
     /// doesn't use the cache ([`Gen::caches_cells`]).
     fn release_last(&mut self, v: Val) {
         let [w0, w1, w2] = v.0;
-        self.call_helper(self.helpers.release_words, &[self.ctx, w0, w1, w2]);
+        self.call_helper(self.helpers.release_words, &[w0, w1, w2, self.ctx]);
     }
 
     /// `reg = v`: the old value (if the register may hold one) dropped.

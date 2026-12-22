@@ -1607,11 +1607,16 @@ pub unsafe extern "C" fn sw_drop_words(w0: u64, w1: u64, w2: u64) {
 /// gives up, putting the cells that frees in the run's cell cache
 /// ([`CellCache::release`]).
 ///
+/// The context comes last, so that the value's words go in the registers
+/// [`sw_drop_words`] takes them in: with it first, rbmap ran 1.3% more
+/// instructions without ever making this call, from the registers chosen
+/// around it.
+///
 /// # Safety
 /// As [`sw_drop_words`]'s, with `context` the context native code was given.
 #[allow(unsafe_code)]
 #[cfg_attr(not(test), unsafe(no_mangle))]
-pub unsafe extern "C" fn sw_release_words(context: *mut Context, w0: u64, w1: u64, w2: u64) {
+pub unsafe extern "C" fn sw_release_words(w0: u64, w1: u64, w2: u64, context: *mut Context) {
     crate::call_counts::hit(crate::call_counts::Helper::ReleaseWords);
     // SAFETY: the caller's contract.
     let v = unsafe { from_words(w0, w1, w2) };
