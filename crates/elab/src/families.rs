@@ -934,18 +934,26 @@ fn enter(
         .map(|r| eval(&g, &field_env, r))
         .collect::<std::result::Result<Vec<_>, _>>()?;
     // The unifier compares with the kernel's conversion, which doesn't look
-    // inside solved metavariables: they're substituted first, all in one
-    // call, so what the values share is done once. The goal is only
-    // substituted into, never compared, so it is read back as written: a
-    // call in it that steps at once stays the call, where reading it back
-    // unfolded would compute it (`Big (tower 6 5 % 7)`, SW-7439).
-    let parts = [&cx.env[..], &cx.types, params, indices, &result];
+    // inside solved metavariables: they're substituted first, each group in
+    // one call, so what its values share is done once. Only the parameters
+    // and the indices are compared and taken apart, so only they are read
+    // back unfolded. The context and the goal are read back as written,
+    // so a call in them that steps at once stays the call, where reading it
+    // back unfolded would compute it (`b: Big (tower 6 3 % 7)`, SW-7439,
+    // SW-7440): the unifier only substitutes into them, asks of a context
+    // value only whether it is still its own variable (as written or
+    // unfolded, a variable reads back as itself), and finds a type's
+    // variables by reading it back unfolded itself (`occurs`).
+    let parts = [params, indices, &result];
     let mut solved = kernel::reread(&g, level, &parts.concat())?.into_iter();
     let mut take = |n: usize| solved.by_ref().take(n).collect::<Vec<_>>();
-    let (env, types) = (take(cx.env.len()), take(cx.types.len()));
     let (params, indices, result) = (take(params.len()), take(indices.len()), take(result.len()));
     let identity: Vec<Value> = (0..level).map(Value::var).collect();
-    let extra = kernel::reread_in(&g, &identity, &[goal])?;
+    let parts = [&cx.env[..], &cx.types, &[goal]].concat();
+    let mut written = kernel::reread_in(&g, &identity, &parts)?.into_iter();
+    let env: Vec<Value> = written.by_ref().take(cx.env.len()).collect();
+    let types: Vec<Value> = written.by_ref().take(cx.types.len()).collect();
+    let extra: Vec<Value> = written.collect();
     let mut scope = Scope {
         env,
         types,

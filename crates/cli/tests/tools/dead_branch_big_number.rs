@@ -4,7 +4,7 @@
 //! of `loop`'s equations, though no run ever reaches the call. Nor does
 //! generating a definition's equations compute one in a hypothesis's type
 //! (SW-7436), nor does entering an arm of a case on an indexed family compute
-//! one in the goal (SW-7439).
+//! one in the goal (SW-7439) or in a hypothesis's type (SW-7440).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -59,6 +59,33 @@ def pick (m: Nat) (v: V Nat m): Big ((tower 7 5) % 7) := match v with
   | N => base ((tower 7 5) % 7)
   | C x xs => nosuch
 ";
+
+/// `tower 7 3` (3^(16^7)) in the type of a hypothesis in scope at a case
+/// on an indexed family: entering each arm read the whole context back
+/// unfolded, multiplying the number out (`tower 6 3` took 47 s, most of it
+/// generating `size`'s equations, and the kernel again on terms holding
+/// the result).
+const FAMILY_CONTEXT: &str = "namespace Probe
+
+type V (a: Type): Nat → Type =
+  | N: V a 0
+  | C (x: a) (xs: V a n): V a (Succ n)
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def size (m: Nat) (b: Big ((tower 7 3) % 7)) (v: V Nat m): Nat := match v with
+  | N => 0
+  | C x xs => 1
+";
+
+#[test]
+fn a_huge_number_in_a_hypothesis_is_not_computed_entering_a_family_case_arm() {
+    checks_within_30_s(FAMILY_CONTEXT, "family-context");
+}
 
 #[test]
 fn a_huge_number_in_an_unreachable_branch_is_not_computed_by_check() {
