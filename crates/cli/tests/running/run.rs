@@ -1081,6 +1081,46 @@ fn a_second_native_run_compiles_nothing() {
     );
 }
 
+/// SW-7466: code whose entries and exits are rewritten (arm64,
+/// `stitchwort_native::prologue`) and code left as Cranelift wrote it
+/// are apart in the cache: switching compiles everything again, both are
+/// then warm, and the program runs the same.
+#[test]
+fn native_code_with_and_without_the_rewrite_are_apart_in_the_cache() {
+    if !cfg!(all(feature = "native", target_arch = "aarch64")) {
+        return;
+    }
+    let path = source_file(
+        "native-cache-pushes.sw",
+        "import Std (IO, List, Nat)\n\
+         def total: List Nat -> Nat\n  | [] => 0\n  | [x, ..xs] => x * x + total xs\n\
+         def main () : {IO} () := IO.print (Nat.toText (total (List.range 0 10)))\n",
+    );
+    // A cache of its own, cold: see the test above.
+    let cache = concat!(env!("CARGO_TARGET_TMPDIR"), "/run-tests-cache-pushes");
+    let _ = std::fs::remove_file(Path::new(cache).join("native-code"));
+    let warm = |pushes: &str| {
+        let output = common::cli_with("run", &["--native", "--verbose"])
+            .env("STITCHWORT_NATIVE_PUSHES", pushes)
+            .args(["--cache-dir", cache])
+            .arg(&path)
+            .output()
+            .expect("run stitchwort");
+        assert!(output.status.success(), "{}", stderr(&output));
+        assert_eq!(stdout(&output), "285\n", "pushes: {pushes}");
+        let notes = stderr(&output).to_string();
+        assert!(notes.contains(" from the cache"), "{notes}");
+        if notes.contains("; 0 functions compiled, ") {
+            return true;
+        }
+        assert!(notes.contains(" compiled, 0 from the cache"), "{notes}");
+        false
+    };
+    assert!(!warm("0") && warm("0"), "rewritten");
+    assert!(!warm("1") && warm("1"), "as Cranelift wrote it");
+    assert!(warm("0"), "rewritten again");
+}
+
 /// A program that spends a few tenths of a second in `Prof.spin`.
 const SPIN: &str = "namespace Prof\n\
     def step (n: Nat) (acc: Nat): Nat := (acc * 31 + n) % 1000003\n\

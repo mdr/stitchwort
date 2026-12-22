@@ -181,6 +181,51 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7466: the stack pointer moves once in each arm64 entry and exit (22 Dec 2026)
+
+- **Why.** Cranelift 0.136.2 saves registers on arm64 with a chain of
+  pushes, each needing the stack pointer the one before made. SW-7460
+  rewrote them in the object file by a script and took binary-trees from
+  5.30 to 2.88 G cycles
+  ([section 5](../reviews/SW-7460-clang-spike.md)).
+- **What.** `crates/native/src/prologue.rs` makes that rewrite on the
+  finished machine code, before `code_cache::define` defines the function,
+  so `build --native`, `run --native` and `test --native` all have it: one
+  `sub sp`, then stores at offsets, and the same the other way round in the
+  exits. Same registers at the same addresses, same frame, as many
+  instructions. arm64 only. `STITCHWORT_NATIVE_PUSHES=1` turns it off.
+- **Cycles** (**measured**, Speedwell, `/usr/bin/time -l`, least of 5, base
+  and lane alternated, 1-minute load 5.8 to 6.5 as each program started).
+  Base: `task build:base` at c5d8bec816; lane: the same build, no kache, no
+  dev features.
+
+  | | base | lane | faster | instructions, base / lane |
+  |---|---:|---:|---:|---:|
+  | binary-trees | 5.291 G | 2.882 G | **1.84×** | 20.83 / 20.83 G |
+  | const-fold | 3.681 G | 3.475 G | 1.06× | 18.05 / 17.93 G |
+  | matcher | 3.899 G | 3.698 G | 1.05× | 20.86 / 20.77 G |
+  | dijkstra | 2.139 G | 2.042 G | 1.05× | 10.27 / 10.30 G |
+  | spectral-norm | 6.595 G | 6.475 G | 1.02× | 44.34 / 44.34 G |
+
+  Predicted: binary-trees at least 1.7×, none of the others over 1% slower.
+  The rewrite changes no instruction count, so the differences of up to
+  0.7% in the last column aren't from it; what they are from wasn't looked
+  into.
+- **Compile time** (**measured**, the time `build --verbose` gives, least of
+  9, alternated, load 3 to 8): matcher −0.7%, dijkstra +0.1%, binary-trees
+  +0.3%, spectral-norm +1.0%, const-fold +1.5% (under 1 ms on the last
+  three).
+- **Left alone.** In these five programs 77 of 1,002 functions: 57 save only
+  x29 and x30, and 20 are trampolines from the runtime. Also any frame of a
+  page or more, whose stack is probed (none here).
+- **Tests.** `prologue::` in stitchwort-native: a symbolic machine runs every
+  rewritten stretch before and after; entries and exits of 396 shapes
+  compiled by Cranelift must be the known pattern, so an upgrade that
+  changes it fails. SW-7460's `check_sp.py`, which reads a disassembly
+  instead, agrees on all 7,943 stretches of the five programs.
+- **Not tried.** x86-64, where Cranelift already moves the stack pointer
+  once.
+
 ### SW-7442: a constant of closed data takes no step or frame on its first use
 
 - **The problem.** SW-7399, SW-7421 and SW-7433 lift closed values to

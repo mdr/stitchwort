@@ -451,6 +451,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. | count | `run` | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_NATIVE_PARTS` | Compiles every body in parts of this many instructions, so tests exercise large-body code. | count | `run` | |
 | `STITCHWORT_NATIVE_PC_MAP` | A file the native test writes its pc map to. | path | tests | |
+| `STITCHWORT_NATIVE_PUSHES` | Leaves the register saves as Cranelift writes them, a chain of pushes, instead of moving the stack pointer once (arm64, `crates/native/src/prologue.rs`): to compare speed, or to rule the rewrite out of a bug. | switch | `run`, `build`, `test --native` | |
 | `STITCHWORT_NATIVE_SIZES` | Writes each native body's size, and whether it has a register file, to stderr. | set | `run` | |
 | `STITCHWORT_NESTING_CHILD` | Marks the child process of the nesting test. | set | tests | |
 | `STITCHWORT_NO_EQUATIONS` | Leaves out the equations a definition records, so its own time shows in `--timings`. | switch | `check` | [Measuring a probe](#measuring-a-probe) |
