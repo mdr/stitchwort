@@ -23,6 +23,8 @@ const WIDE: usize = 12;
 /// for, and data they read.
 #[derive(Clone, Copy)]
 struct Bodies {
+    /// Takes one word, and more steps the larger it is.
+    step: FuncId,
     /// Takes [`WIDE`] words, each of which matters by its place.
     wide: FuncId,
     /// Tail-calls `wide` with its own words in reverse, by name and through a
@@ -31,7 +33,7 @@ struct Bodies {
     reversed_by_pointer: FuncId,
     /// Takes two words and tail-calls `wide`.
     widened: FuncId,
-    /// Gives the step counter from before and after a call that takes a step.
+    /// Gives the step counter from before and after a call that takes steps.
     counted: FuncId,
     data: DataId,
 }
@@ -39,12 +41,14 @@ struct Bodies {
 /// A case's function being built, and the bodies as it names them.
 struct Case<'a, 'b> {
     b: &'a mut FunctionBuilder<'b>,
+    step: FuncRef,
     wide: FuncRef,
     reversed: FuncRef,
     reversed_by_pointer: FuncRef,
     widened: FuncRef,
     counted: FuncRef,
     wide_signature: SigRef,
+    narrow_signature: SigRef,
     data: GlobalValue,
 }
 
@@ -90,10 +94,23 @@ fn define_bodies(module: &mut dyn Module) -> Bodies {
         ["wide", "reversed", "reversed_by_pointer"].map(|name| declare(name, WIDE));
     let widened = declare("widened", 2);
     let counted = declare("counted", 1);
-    define(module, step, body_signature(1), |_, b, p| {
+    // Calls itself twice, so that clang can't inline it and see the counter
+    // change.
+    define(module, step, body_signature(1), |module, b, p| {
         let left = b.ins().get_pinned_reg(I64);
         let left = b.ins().iadd_imm_s(left, -1);
         b.ins().set_pinned_reg(left);
+        let [more, end] = [(); 2].map(|()| b.create_block());
+        b.ins().brif(p[0], more, &[], end, &[]);
+        b.switch_to_block(more);
+        let fewer = b.ins().iadd_imm_s(p[0], -1);
+        let callee = module.declare_func_in_func(step, b.func);
+        let first = b.ins().call(callee, &[fewer]);
+        let first = b.inst_results(first)[0];
+        let second = b.ins().call(callee, &[fewer]);
+        let second = b.inst_results(second)[1];
+        b.ins().return_(&[first, second, p[0]]);
+        b.switch_to_block(end);
         b.ins().return_(&[p[0], p[0], p[0]]);
     });
     define(module, wide, body_signature(WIDE), |_, b, p| {
@@ -127,7 +144,8 @@ fn define_bodies(module: &mut dyn Module) -> Bodies {
     define(module, counted, body_signature(1), |module, b, p| {
         let before = b.ins().get_pinned_reg(I64);
         let callee = module.declare_func_in_func(step, b.func);
-        b.ins().call(callee, &[p[0]]);
+        let depth = b.ins().band_imm_u(p[0], 3);
+        b.ins().call(callee, &[depth]);
         let after = b.ins().get_pinned_reg(I64);
         b.ins().return_(&[before, after, p[0]]);
     });
@@ -139,6 +157,7 @@ fn define_bodies(module: &mut dyn Module) -> Bodies {
     description.set_align(8);
     module.define_data(data, &description).expect("defines");
     Bodies {
+        step,
         wide,
         reversed,
         reversed_by_pointer,
@@ -376,7 +395,12 @@ fn cases() -> Vec<(String, Make)> {
             let b = &mut *c.b;
             let hosts = b.ins().get_pinned_reg(I64);
             b.ins().set_pinned_reg(x);
-            let call = b.ins().call(c.counted, &[y]);
+            let y = b.ins().band_imm_u(y, 7);
+            // One of two bodies, so that clang doesn't inline it here, where
+            // the counter is written.
+            let [counted, step] = [c.counted, c.step].map(|f| b.ins().func_addr(I64, f));
+            let body = b.ins().select(y, counted, step);
+            let call = b.ins().call_indirect(c.narrow_signature, body, &[y]);
             let mut words = b.inst_results(call).to_vec();
             words.push(b.ins().get_pinned_reg(I64));
             b.ins().set_pinned_reg(hosts);
@@ -431,7 +455,8 @@ fn define_cases(module: &mut dyn Module, cases: &[(String, Make)]) -> Vec<FuncId
             .expect("declares");
         define(module, id, signature.clone(), |module, b, p| {
             let mut named = |id| module.declare_func_in_func(id, b.func);
-            let [wide, reversed, reversed_by_pointer, widened, counted] = [
+            let [step, wide, reversed, reversed_by_pointer, widened, counted] = [
+                bodies.step,
                 bodies.wide,
                 bodies.reversed,
                 bodies.reversed_by_pointer,
@@ -440,15 +465,18 @@ fn define_cases(module: &mut dyn Module, cases: &[(String, Make)]) -> Vec<FuncId
             ]
             .map(&mut named);
             let data = module.declare_data_in_func(bodies.data, b.func);
-            let wide_signature = b.import_signature(body_signature(WIDE));
+            let [wide_signature, narrow_signature] =
+                [WIDE, 1].map(|words| b.import_signature(body_signature(words)));
             let mut case = Case {
                 b,
+                step,
                 wide,
                 reversed,
                 reversed_by_pointer,
                 widened,
                 counted,
                 wide_signature,
+                narrow_signature,
                 data,
             };
             let result = make(&mut case, p[0], p[1]);
