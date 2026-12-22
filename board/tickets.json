@@ -68905,17 +68905,19 @@
     {
       "id": 7454,
       "title": "[Sonnet] SW-7448 follow-ups: (1) a reject/soundness example putting a glued 0 + f n or f n + 0 against something unequal, so the shortcuts-off differential exercises zero_summand (candidates in the review: f n + 0 = 0 + f (Succ n); 0 + f n = f m + 0; 0 + sec n = Succ n with sec opaque); (2) the family form as a test in dead_branch_big_number.rs: b: Big (m + tower 7 3 % 7) used at m := 0 in a family case arm (SW-7448 review)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:test"
       ],
       "epic": "performance",
-      "body": "22 Dec 16:04: started (Sonnet), est. 15 min.",
+      "body": "22 Dec 16:04: started (Sonnet), est. 15 min.\n\nReviewed by the orchestrator; verified on main 14/14, and the shortcut-off comparison on the new example. Model result: Sonnet, worked, 12 min (est. 15).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "bce3f4223c"
+      ]
     },
     {
       "id": 7455,
