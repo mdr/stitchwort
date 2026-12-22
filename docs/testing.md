@@ -591,6 +591,10 @@ A bring-up tool for native compilation (`docs/proposals/native-compilation.md`, 
 - **Not traced** yet: closures, partial applications, delays, texts and big numbers. Only constructor cells (`Fields`).
 - **Checks.** Every `alloc` must have a `free` by the end of a run, including one that ends in an escaped `Fail`.
 
+## AddressSanitizer
+
+For a change to the runtime's unsafe code, run its tests under AddressSanitizer (first used in the [SW-7476 review](reviews/SW-7476-review.md)): `RUSTC_BOOTSTRAP=1 RUSTFLAGS=-Zsanitizer=address CARGO_TARGET_DIR=SCRATCH/asan cargo test --release --target aarch64-apple-darwin -p stitchwort-native --test cell_cache`. The build takes about 4 minutes, in the background, and that binary runs in about 31 s. It sees Rust code only, not generated code, nor a use of a cell on the free list, whose memory is still allocated.
+
 ## Browser tests
 
 **Timing a load.** `web/tests/load-timing.mjs` (`task web:load-timing -- …`) is a measurement, not a test: it opens a day link in headless Chrome, against the deployed site by default (`--url http://127.0.0.1:8000/` for `web/serve.sh`), and prints when each stage a visitor sees was reached (the page, the code in colour, the compiler, the library, the first diagnostics, a hover, the status), which requests went to the network, and what the language server's first check spent its time on. `--net 10mbit` throttles every target through the DevTools protocol; `--profile DIR --visits N` keeps Chrome's profile, so later visits and later runs are revisits; `--stages` prints how each stage is detected. The header of the script lists the rest. Results and how to read them: `docs/reviews/SW-5688-playground-load-measurements.md`.
