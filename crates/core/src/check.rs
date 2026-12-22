@@ -2303,7 +2303,7 @@ pub fn substitute_in(
 ) -> budget::Result<Vec<Value>> {
     let identity = identity_in(env, x, value);
     let unchanged = Unchanged::new(g, x, known_in(env));
-    let mut rebuild = Rebuild::new(g, &identity, Readback::Folded, Some(unchanged));
+    let mut rebuild = Rebuild::new(g, &identity, Readback::AsWritten, Some(unchanged));
     values.iter().map(|v| rebuild.substitute(v)).collect()
 }
 
@@ -2368,7 +2368,7 @@ pub fn refine_in(
 ) -> budget::Result<Refined> {
     let identity = identity_in(env, x, value);
     let unchanged = Unchanged::new(g, x, known_in(env));
-    let mut rebuild = Rebuild::new(g, &identity, Readback::Folded, Some(unchanged));
+    let mut rebuild = Rebuild::new(g, &identity, Readback::AsWritten, Some(unchanged));
     // With erasure active, evaluation drops erased fields, so nothing
     // comes back as it was.
     let keeping = !g.machine.erasure.active();
@@ -2516,7 +2516,7 @@ pub fn substitute(
     let mut env: Vec<Value> = (0..level).map(Value::var).collect();
     env[x] = value.clone();
     let unchanged = Unchanged::new(g, x, |l| (l < level).then_some(Apart::NONE));
-    let mut rebuild = Rebuild::new(g, &env, Readback::Folded, Some(unchanged));
+    let mut rebuild = Rebuild::new(g, &env, Readback::AsWritten, Some(unchanged));
     values.iter().map(|v| rebuild.substitute(v)).collect()
 }
 
@@ -2545,7 +2545,10 @@ type NoKnown = fn(usize) -> Option<Apart>;
 /// Which read-back a [`Rebuild`] stands for.
 #[derive(Clone, Copy)]
 pub(crate) enum Readback {
-    /// [`quote_folded`], as substitution reads back.
+    /// [`quote_as_written`], as substitution reads back: every glued call
+    /// as the call, so nothing is computed (SW-7434).
+    AsWritten,
+    /// [`quote_folded`], as [`reread_in`] reads back.
     Folded,
     /// [`quote`].
     Unfolded,
@@ -2562,8 +2565,8 @@ struct Rebuilt<T> {
 }
 
 /// `eval(ρ, quote(v))` for values `v` with `ρ.len()` variables in scope
-/// (`quote_folded`, or `quote`, by [`Readback`]), as [`substitute`] and
-/// [`reread`] compute it, built node by node where evaluating the readback
+/// (`quote_as_written`, `quote_folded` or `quote`, by [`Readback`]), as
+/// [`substitute`], [`reread_in`] and [`reread`] compute it, built node by node where evaluating the readback
 /// would rebuild the node from its parts (SW-2481).
 ///
 /// A deep match refines the context at every step, and the values in it
@@ -2577,8 +2580,8 @@ struct Rebuilt<T> {
 /// substitution, however many values share them, and a part that comes out
 /// the same is kept as it is, still shared.
 ///
-/// The result is the same value, node for node, as `eval(ρ, quote(v))`
-/// (with the one exception below), since only these nodes are built
+/// The result is the same value, node for node, as `eval(ρ, quote(v))`,
+/// since only these nodes are built
 /// directly, each as the readback and evaluation would build it:
 ///
 /// - a variable with no eliminations: readback gives `Var`, evaluation
@@ -2608,13 +2611,20 @@ struct Rebuilt<T> {
 /// other than a variable's or unsolved metavariable's applications; a
 /// closure, a call, a solved metavariable, a compact list) is read back and evaluated as before, as
 /// a part on its own; for substitution, only if [`Unchanged::check`] turns
-/// it down, else it's kept as it is. That's the one way the result can
-/// differ from `eval(ρ, quote_folded(v))`, and it's the difference
-/// [`Unchanged`] already allows for a whole value: a glued call that steps
-/// at once, kept rather than unfolded, inside a value that changes. It
-/// reads back folded as the same term and forces to the same value; only
-/// display (`quote_shown`) can tell. Keeping it is what saves the work (a
-/// `List.replicate 160000 0` in scope isn't written out at every branch).
+/// it down, else it's kept as it is: what reading it back as written and
+/// evaluating that would make again, the call with its arguments.
+///
+/// Substitution reads back as written ([`quote_as_written`]): every glued
+/// call stays the call, so nothing is computed that the context didn't
+/// already compute. Read back folded, a call that steps at once is forced,
+/// and inside a closure (a hypothesis's type, a goal under a binder) every
+/// such call is forced each time the context is refined, though nothing
+/// may ever look at it: `if k == 1000 then f (tower 6 3 % 7) else …`
+/// multiplied out 3^(16^6) at each branch (SW-7434). The call means its
+/// unfolding, so the result is convertible with the folded readback's;
+/// it differs only where a call that steps at once is kept, which reads
+/// back folded ([`quote_folded`], so in every elaborated term) as the same
+/// term, and which only display (`quote_shown`) can tell apart.
 ///
 /// For substitution, it also works out, in the same pass, whether
 /// [`Unchanged::check`] would accept each value: [`Unchanged`] looks
@@ -2679,7 +2689,7 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
     }
 
     /// What substitution makes of `v`: `v` itself if [`Unchanged::check`]
-    /// accepts it, else `eval(ρ, quote_folded(v))`.
+    /// accepts it, else `eval(ρ, quote_as_written(v))`.
     fn substitute(&mut self, v: &Value) -> budget::Result<Value> {
         Ok(self.substitute_same(v)?.0)
     }
@@ -2983,6 +2993,7 @@ impl<'g, 'r, K: Fn(usize) -> Option<Apart>> Rebuild<'g, 'r, K> {
         }
         let level = self.rho.len();
         let term = match self.readback {
+            Readback::AsWritten => quote_as_written(self.g, level, v)?,
             Readback::Folded => quote_folded(self.g, level, v)?,
             Readback::Unfolded => quote(self.g, level, v)?,
         };
@@ -3037,7 +3048,7 @@ fn fields_key(fields: &Values) -> *const () {
 /// and evaluating them again cost time and memory in proportion to the
 /// whole context at every branch.
 ///
-/// Substitution evaluates `quote_folded(v)` in an environment `ρ` that maps
+/// Substitution evaluates `quote_as_written(v)` in an environment `ρ` that maps
 /// `x` to the constructor value and every other variable `l` to itself, as
 /// `Var(l, known(l))`. A value `v` is returned as it is when
 /// [`Unchanged::check`] finds, looking through its constructors,
@@ -3059,8 +3070,7 @@ fn fields_key(fields: &Values) -> *const () {
 ///   again rather than unfolding it;
 /// - it has no closure ([`Value::Pi`], [`Value::Lam`]): reading one back
 ///   evaluates its body, and evaluating that readback makes it the new
-///   body, so a call in it that steps at once is stored unfolded (`quote`
-///   reads back the same term, but `quote_shown` doesn't);
+///   body, in place of the term and environment it had;
 /// - it has no `Zero` or `Succ` of a number as a [`Value::Ctor`], which
 ///   evaluation would make a [`Value::Nat`] or [`Value::NatAdd`]
 ///   ([`crate::native::ctor`]): a case on a `Nat` puts one in the
@@ -3078,18 +3088,11 @@ fn fields_key(fields: &Values) -> *const () {
 /// the same *value*, not just a convertible one, so that nothing the
 /// elaborator builds from a refined context (terms, and so hashes, and
 /// diagnostics) changes: with them, `ρ` gives back every variable of `v` as
-/// it is, and evaluating `v`'s readback rebuilds `v` node by node, with one
-/// exception. A glued call that steps at once
-/// ([`crate::value::matches_at_once`]: `List.replicate 160000 'a'`) is read
-/// back as its unfolding, so evaluated again it's that unfolding, not the
-/// call. Kept as the call, it still reads back folded ([`quote_folded`], so
-/// in every elaborated term) as the same term, and forced it unfolds to the
-/// same value; only display can tell (`quote_shown` writes such a call as
-/// its one step), which then writes it as it is outside the branch rather
-/// than as its whole result. Keeping it is what saves the work: written
-/// out, such a call is its whole result. The check is conservative: a value
-/// it can't vouch for (a function type, say) is substituted into as
-/// before.
+/// it is, and evaluating `v`'s readback rebuilds `v` node by node: a glued
+/// call, even one that steps at once ([`crate::value::matches_at_once`]:
+/// `List.replicate 160000 'a'`), is read back as written, so evaluated again
+/// it's the call. The check is conservative: a value it can't vouch for (a
+/// function type, say) is substituted into as before.
 ///
 /// Shared sequences (constructor fields, spines) found clean by a value
 /// that is itself clean are looked at once per substitution, however many
@@ -3228,9 +3231,10 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // Read-backs that keep calls (D1293, extending D483's arguments-first
 // comparison; docs/proposals/goal-readback.md §6).
 //
-// Four read-backs keep glued calls as calls (`quote_folded`): a case's goal
-// (`check_case`, `check_num_case`), a type whose universe is wanted
-// (`sort_of`), and every value refined on entering a branch (`substitute`).
+// Four read-backs keep glued calls as calls: a case's goal (`check_case`,
+// `check_num_case`) and a type whose universe is wanted (`sort_of`), with
+// `quote_folded`, and every value refined on entering a branch
+// (`substitute`), with `quote_as_written`.
 //
 // While a definition's body is checked the kernel evaluates with gluing on
 // (`admit_group`), so `f a` is a `Value::Call` until something looks
@@ -3241,8 +3245,10 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // definition applied to the same arguments, so it unfolds to the same value
 // whenever something looks inside, and `conv` compares it by its unfolding
 // whenever comparing the arguments doesn't already find two calls equal.
-// So no verdict changes, only how much is written out. A call that steps at
-// once is still read back unfolded (`quote_folded`).
+// So no verdict changes, only how much is written out. `quote_folded` still
+// reads back a call that steps at once as its unfolding; substitution keeps
+// even that one, since forcing it can cost without bound while nothing may
+// look at it (a closure's body is read back at every branch: SW-7434).
 //
 // Only read-backs whose term is used up here: never one put in a checked
 // term (`Term::Eq`'s type, in `infer`), so checked terms and their hashes
