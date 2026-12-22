@@ -68674,9 +68674,9 @@
     {
       "id": 7440,
       "title": "[Opus] Check time: check::reread (the unfolded read-back in families::enter) rereads context hypotheses such as p: pred (tower 6 3 % 7) fully unfolded and forces the call (didn't finish in 100 s); as-written treatment if the index unifier allows (SW-7437 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "lane/SW-7440",
       "labels": [
         "kind:perf"
       ],
