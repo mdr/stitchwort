@@ -1,5 +1,5 @@
 {
-  "next": 7439,
+  "next": 7441,
   "tickets": [
     {
       "id": 47,
@@ -68626,7 +68626,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 11:24: lane done: reread_in reads back as written; probe 20.4 s → 10.7 s CPU; no hash/display changes; unit test added (no timing test: too noisy). Fable review started. Follow-ups SW-7439, SW-7440. Model result: Sonnet, worked, 39 min (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -68647,6 +68647,36 @@
       "commits": [
         "e971d31173"
       ]
+    },
+    {
+      "id": 7439,
+      "title": "[Opus] Check time: comparing a case arm against its goal forces a glued call that steps at once (compare::propagation_plan → written_result_with → messages::quote_folded), the main remaining cost on SW-7437's Vec probe with goal Big ((tower 6 5) % 7) (10.7 s CPU); read back as written where only the shape is needed (SW-7437 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7440,
+      "title": "[Opus] Check time: check::reread (the unfolded read-back in families::enter) rereads context hypotheses such as p: pred (tower 6 3 % 7) fully unfolded and forces the call (didn't finish in 100 s); as-written treatment if the index unifier allows (SW-7437 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
     }
   ]
 }
