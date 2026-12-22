@@ -68554,16 +68554,16 @@
     {
       "id": 7433,
       "title": "[Opus] Measure first: lift closed constructors bound by let inside function bodies to constants (e.g. MkPair(\"do()\", Do) built per call) (SW-7421 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-7433",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
       "body": "",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
