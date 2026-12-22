@@ -84,7 +84,9 @@ fn nat_shaped_types_agree_on_every_runner() {
             frames: n as usize,
             ..limits
         });
-        // Each constant counts a step when first computed (SW-7433: 252 to 254).
-        assert_eq!((steps, frames), (254, 11));
+        // A constant of closed data (`Main.digits`, the shared lists and
+        // characters) is built on its first use without a step or frame,
+        // as in place (SW-7442: 254 to 242).
+        assert_eq!((steps, frames), (242, 11));
     });
 }

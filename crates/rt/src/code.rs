@@ -324,6 +324,10 @@ pub struct Image {
     /// The code of each copy taking a reuse token ([`crate::reuse`]), to
     /// its original's: the depth note counts their frames together.
     pub folds: HashMap<u32, u32>,
+    /// Which globals are constants of closed data ([`data_constants`]):
+    /// their first use builds the value as if it stood at the use, taking
+    /// no step and no frame of the limits.
+    pub data: Vec<bool>,
 }
 
 /// The pool's first entries.
@@ -417,6 +421,7 @@ pub fn compile(program: &Program) -> Image {
         entry_code,
         pool: pool.values,
         folds,
+        data: data_constants(program),
     };
     crate::borrow::apply(program, &mut image);
     // What borrowing added to a body ([`Compiler::compile`]).
@@ -428,6 +433,46 @@ pub fn compile(program: &Program) -> Image {
     #[cfg(feature = "apply-sites")]
     record_apply_sites(&image);
     image
+}
+
+/// Which globals are constants whose body is closed data: literals,
+/// constructors of such, and globals that are functions, natives or such
+/// constants. Building one runs no call, effect or check of the limits, so
+/// the runners build it on its first use as they would build the same
+/// expression in place: in a frame of its own that counts no step and no
+/// frame (the value is still kept, so later uses share it). Every other
+/// constant, such as one computed by a call, is entered as a call is.
+pub fn data_constants(program: &Program) -> Vec<bool> {
+    use crate::ir::GlobalKind;
+    fn data(e: &Expr, program: &Program, known: &[bool]) -> bool {
+        match e {
+            Expr::Lit(_) | Expr::Erased | Expr::DoneK => true,
+            Expr::Global(g) => match program.globals[g.0 as usize].kind {
+                GlobalKind::Constant { .. } => known[g.0 as usize],
+                GlobalKind::Function { .. } | GlobalKind::Native(_) => true,
+            },
+            Expr::Ctor(_, _, fields) => fields.iter().all(|f| data(f, program, known)),
+            _ => false,
+        }
+    }
+    let mut known = vec![false; program.globals.len()];
+    // Constants are acyclic, and mostly refer to earlier ones, so this
+    // settles in a pass or two.
+    loop {
+        let mut changed = false;
+        for (i, global) in program.globals.iter().enumerate() {
+            if !known[i]
+                && let GlobalKind::Constant { body } = &global.kind
+                && data(&body.expr, program, &known)
+            {
+                known[i] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            return known;
+        }
+    }
 }
 
 /// Matches the sites [`crate::apply_sites::note`] noted while compiling
