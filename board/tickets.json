@@ -68558,14 +68558,14 @@
     {
       "id": 7434,
       "title": "[Sonnet] Compile time: a huge-number call in a branch that never runs (tower 6 3) makes stitchwort run take 57 s on main; find which stage before the optimiser's fold evaluates it and bound it (repro in docs/reviews/SW-7421-review.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Cause: kernel read-back (Probe.loop equations, enter_branch -> substitute_in -> quote_folded -> force) multiplied out tower 6 3 (66 s kernel time, num_bigint mul). Fix: Budget number_words on by default, so the work budget charges big multiplications and read-back gives up. tower 5 run 1.7 s -> 0.15 s, tower 6 57 s -> 0.05 s. Test tools::dead_branch_big_number.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
