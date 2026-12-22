@@ -2197,8 +2197,9 @@ fn kernel_read_backs_keep_calls() {
         steps_16 < 2 * steps_8,
         "a read-back unfolded `big`: {steps_8} steps, then {steps_16}"
     );
-    // The control: `mix 40 s` steps at once (by its case on 40), so it's
-    // read back unfolded, which the budget doesn't allow.
+    // `mix 40 s` steps at once (by its case on 40), and is kept as the
+    // call too, also within the budget: unfolded, it is 2^40 nodes
+    // (SW-7450; read back folded, it was refused with E-RESOURCE).
     let mut p = Prelude::new();
     let mix = define_mix(&mut p, "mix");
     let mix_of = |t: Term| app(Term::Def(mix), [p.num(40), t]);
@@ -2208,10 +2209,142 @@ fn kernel_read_backs_keep_calls() {
         pi("s", p.nat_ty(), eq(None, mix_of(v(0)), mix_of(v(0)))),
     );
     let body = lam("n", lam("s", on_nat(&p, 1, Term::Refl, Term::Refl)));
-    assert_eq!(
-        define_small(&mut p, "control", goal, body),
-        Err("E-RESOURCE")
+    assert_eq!(define_small(&mut p, "stepsAtOnce", goal, body), Ok(()));
+}
+
+/// A goal that holds a call too large to write out, for an argument it
+/// drops, still checks: `drop 0 t` is `0`, and `t`, 40 rounds of doubling
+/// `s`, is 2^40 nodes as a term and 40 as a value, sharing its parts. Read
+/// back as written alone, the goal was refused with E-RESOURCE (SW-7450's
+/// review, F1). A false goal of the same shape is still refused.
+#[test]
+fn a_goal_whose_call_drops_a_huge_argument_still_checks() {
+    let mut p = Prelude::new();
+    // So that number cases check.
+    stitchwort_core::native::register_nat(&mut p.g, p.nat).expect("Nat");
+    let nat_ty = p.nat_ty();
+    let two = arrow(nat_ty.clone(), arrow(nat_ty.clone(), nat_ty.clone()));
+    let first_only = case(1, p.nat, vec![(vec![], p.num(0)), (vec!["m"], p.num(1))]);
+    let body = lam("n", lam("t", first_only));
+    let drop = define(&mut p.g, "drop", two, body).expect("drop");
+    // `(t => t + t) (… s)`: an applied lambda, so it is computed at once,
+    // where a definition's call would be kept, and small as a term.
+    let double = Term::Ann(
+        Rc::new(lam("t", p.plus(v(0), v(0)))),
+        Rc::new(arrow(nat_ty.clone(), nat_ty)),
     );
+    let tree = (0..40).fold(v(0), |t, _| app(double.clone(), [t]));
+    let dropped = app(Term::Def(drop), [p.num(0), tree]);
+    let goal = |p: &Prelude, rhs: usize| {
+        pi(
+            "n",
+            p.nat_ty(),
+            pi("s", p.nat_ty(), eq(None, dropped.clone(), p.num(rhs))),
+        )
+    };
+    let by_case = |p: &Prelude| lam("n", lam("s", on_nat(p, 1, Term::Refl, Term::Refl)));
+    let by_number = lam(
+        "n",
+        lam(
+            "s",
+            Term::NumCase(
+                1,
+                Rc::new([stitchwort_core::term::NumArm {
+                    value: Rc::new(3u32.into()),
+                    body: Rc::new(Term::Refl),
+                }]),
+                Rc::new(Term::Refl),
+            ),
+        ),
+    );
+    for (name, rhs, body, verdict) in [
+        ("byCase", 0, by_case(&p), Ok(())),
+        ("byNumber", 0, by_number, Ok(())),
+        ("wrong", 1, by_case(&p), Err("E-REFL")),
+    ] {
+        let ty = goal(&p, rhs);
+        assert_eq!(
+            define(&mut p.g, name, ty, body).map(|_| ()),
+            verdict,
+            "{name}"
+        );
+    }
+}
+
+/// `drop 0 (u => f 0)`, with `f` applying the identity 2^30 times: `0` once
+/// computed, and small as a term, but writing the lambda out evaluates its
+/// body.
+fn dropping_a_costly_lambda(p: &mut Prelude) -> Term {
+    let nat_ty = p.nat_ty();
+    let endo = || arrow(nat_ty.clone(), nat_ty.clone());
+    let first_only = case(1, p.nat, vec![(vec![], p.num(0)), (vec!["m"], p.num(1))]);
+    let ty = arrow(nat_ty.clone(), arrow(endo(), nat_ty.clone()));
+    let body = lam("n", lam("t", first_only));
+    let drop = define(&mut p.g, "drop", ty, body).expect("drop");
+    let dropped = app(Term::Def(drop), [p.num(0), lam("u", app(v(1), [p.num(0)]))]);
+    // `(f => … (f' => …) (x => f (f x)) …) (x => x)`.
+    let bind = |body: Term, f: Term| {
+        let ty = Rc::new(arrow(endo(), nat_ty.clone()));
+        app(Term::Ann(Rc::new(lam("f", body)), ty), [f])
+    };
+    let twice = || lam("x", app(v(1), [app(v(1), [v(0)])]));
+    let term = (0..30).fold(dropped, |body, _| bind(body, twice()));
+    bind(term, lam("x", v(0)))
+}
+
+/// A call kept as written is written with the argument it drops, and a
+/// lambda is written by evaluating its body: 2^30 steps here, where
+/// computing the call takes none of them. So the two take turns, with few
+/// steps at first (SW-7450's second review, N1 and N2). Read back as written
+/// only, each of these is refused with E-RESOURCE.
+#[test]
+fn a_call_that_drops_a_costly_lambda_is_not_written_out() {
+    let mut p = Prelude::new();
+    let holds = data(&mut p.g, "Holds", vec![], Sort::Prop);
+    stitchwort_core::check::define_ctors(&mut p.g, holds, vec![ctor("Yes", vec![])])
+        .expect("Holds");
+    let costly = dropping_a_costly_lambda(&mut p);
+    let is = |p: &Prelude, rhs: usize| eq(None, costly.clone(), p.num(rhs));
+    let by_case = |p: &Prelude| lam("n", on_nat(p, 0, Term::Refl, Term::Refl));
+    let programs = [
+        ("goal", pi("n", p.nat_ty(), is(&p, 0)), by_case(&p), Ok(())),
+        (
+            "hypothesis",
+            pi("n", p.nat_ty(), pi("h", is(&p, 0), p.nat_ty())),
+            lam("n", lam("h", on_nat(&p, 1, p.num(0), v(0)))),
+            Ok(()),
+        ),
+        // A case on a proof asks for the sort of its goal, which is written
+        // out for that where it is a function type (`sort_of`).
+        (
+            "sort",
+            pi(
+                "h",
+                Term::Data(holds, vec![]),
+                pi("u", p.nat_ty(), is(&p, 0)),
+            ),
+            lam("h", case(0, holds, vec![(vec![], lam("u", Term::Refl))])),
+            Ok(()),
+        ),
+        (
+            "wrong",
+            pi("n", p.nat_ty(), is(&p, 1)),
+            by_case(&p),
+            Err("E-REFL"),
+        ),
+    ];
+    for (name, ty, body, verdict) in programs {
+        let before = p.g.machine.budget.total_work();
+        let saved = p.g.machine.budget.start(Limits {
+            work: 50_000_000,
+            ..Limits::default()
+        });
+        let got = define(&mut p.g, name, ty, body).map(|_| ());
+        p.g.machine.budget.restore(saved);
+        assert_eq!(got, verdict, "{name}");
+        let steps = p.g.machine.budget.total_work() - before;
+        assert!(steps < 200_000, "{name}: {steps} steps");
+    }
 }
 
 #[test]
@@ -2289,6 +2422,22 @@ fn kept_calls_still_refuse_false_goals() {
     );
     let body = lam("n", on_nat(&p, 0, Term::Refl, Term::Refl));
     assert_eq!(define_small(&mut p, "wrongBig", goal, body), Err("E-REFL"));
+    // `(n s: Nat) -> mix 2 s = mix 3 s`, by a case on `n`: both calls step
+    // at once and are kept as written in the goal, and their unfoldings
+    // (`4s` and `8s` as sums of `s`) differ.
+    let mix = define_mix(&mut p, "mix");
+    let mix_of = |r: Term, s: Term| app(Term::Def(mix), [r, s]);
+    let goal = pi(
+        "n",
+        p.nat_ty(),
+        pi(
+            "s",
+            p.nat_ty(),
+            eq(None, mix_of(p.num(2), v(0)), mix_of(p.num(3), v(0))),
+        ),
+    );
+    let body = lam("n", lam("s", on_nat(&p, 1, Term::Refl, Term::Refl)));
+    assert_eq!(define_small(&mut p, "wrongMix", goal, body), Err("E-REFL"));
 }
 
 /// The erased placeholder reads back as the elision `…`, alone, applied and

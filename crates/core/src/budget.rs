@@ -793,6 +793,17 @@ pub fn read_words() -> u64 {
     })
 }
 
+/// The steps [`crate::value::quote_as_written_or`] first gives each of its two
+/// read-backs, with [`Budget::limited_work`]'s words of big-number work to
+/// match; four times as many in each later round. Enough for an ordinary type
+/// to be written in the first round, and few enough (under half a
+/// millisecond) that failing it in every arm of a match costs little.
+pub const FIRST_READ_STEPS: u64 = 20_000;
+
+/// The steps that take about as long as [`READ_WORDS`] words of big-number
+/// work.
+const STEPS_LIKE_READ_WORDS: u64 = 2_000_000;
+
 impl Budget {
     /// Whether an operation is running: a guard outside one can't fire.
     pub fn is_running(&self) -> bool {
@@ -1317,11 +1328,36 @@ impl Budget {
             *remaining = 0;
             return Ok(None);
         }
-        if self.exhausted.get().is_none() {
-            self.limit.set(outer);
-            self.arm();
-        }
+        // Also where something ran out: a caller further out may take that
+        // back (`limited_words`), and carries on with its own limit.
+        self.limit.set(outer);
+        self.arm();
         result.map(Some)
+    }
+
+    /// Runs `f` within `steps` steps and as much big-number work as takes
+    /// about as long ([`read_words`] for 2 million steps): [`Budget::limited`]
+    /// and [`Budget::limited_words`] together, `Ok(None)` where it needs more
+    /// of either. The steps taken stay charged. Where the operation has no
+    /// more than `steps` left, running out of them is the operation's, an
+    /// error as usual. Where `f` ran out in is noted only for that one.
+    pub fn limited_work<T, E>(
+        &self,
+        steps: u64,
+        f: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<Option<T>, E> {
+        let ran_out_in = self.ran_out_in.get();
+        let words =
+            u128::from(read_words()) * u128::from(steps) / u128::from(STEPS_LIKE_READ_WORDS);
+        let words = u64::try_from(words).unwrap_or(u64::MAX).max(1);
+        let mut left = steps;
+        let read = self
+            .limited(&mut left, || self.limited_words(words, f))?
+            .flatten();
+        if read.is_none() {
+            self.ran_out_in.set(ran_out_in);
+        }
+        Ok(read)
     }
 
     /// Turns on or off whether a native operation on big numbers (past a
@@ -2150,5 +2186,50 @@ mod tests {
             Err(ResourceError::Work)
         );
         assert_eq!(b.exhausted(), Some(ResourceError::Work));
+    }
+
+    /// Going over the steps or the words of a limited part is that part's to
+    /// take back; the operation having fewer steps left isn't.
+    #[test]
+    fn work_limited_in_steps_and_words_gives_up_on_its_own_limits_only() {
+        let b = Budget::default();
+        let _op = b.operation(Limits::default());
+        assert_eq!(b.limited_work(100, || steps(&b, 10)), Ok(Some(())));
+        assert_eq!(b.limited_work(100, || steps(&b, 200)), Ok(None));
+        assert_eq!(b.work.get(), 10 + 101, "charged");
+        // Words for 100 steps: a twenty-thousandth of `read_words`.
+        let words = |share: u64| b.limited_work(100, || b.number_words(|| read_words() / share));
+        assert_eq!(words(20_000), Ok(Some(())));
+        assert_eq!(words(10_000), Ok(None));
+        assert_eq!(
+            (b.exhausted(), b.limit.get()),
+            (None, Limits::default().work)
+        );
+        let _op = b.operation(Limits {
+            work: 50,
+            ..Limits::default()
+        });
+        assert_eq!(
+            b.limited_work(100, || steps(&b, 200)),
+            Err(ResourceError::Work)
+        );
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
+    }
+
+    /// Inside a part limited to fewer steps or words, going over is that
+    /// part's to take back, and the operation gets its own step limit back.
+    #[test]
+    fn limited_work_nests_in_a_limited_part() {
+        let b = Budget::default();
+        let _op = b.operation(Limits::default());
+        let limit = b.limit.get();
+        let mut few = 100;
+        let read = b.limited(&mut few, || b.limited_work(1_000, || steps(&b, 200)));
+        assert_eq!(read, Ok(None));
+        assert_eq!((b.exhausted(), b.limit.get()), (None, limit));
+        let read = b.limited_words(10, || b.limited_work(1_000, || b.number_words(|| 20)));
+        assert_eq!(read, Ok(None));
+        assert_eq!((b.exhausted(), b.limit.get()), (None, limit));
+        assert_eq!(steps(&b, 3_000), Ok(()));
     }
 }
