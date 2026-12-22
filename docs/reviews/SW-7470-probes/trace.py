@@ -33,7 +33,7 @@ def recv(timeout=None):
 def send(x): s.sendall(b"$" + x.encode() + b"#%02x" % (sum(x.encode()) & 255))
 def ask(x): send(x); return recv(10)
 s.sendall(b"+"); ask("QStartNoAckMode"); s.sendall(b"+")
-images = lambda: json.loads(ask('jGetLoadedDynamicLibrariesInfos:{"fetch_all_solibs":true}').replace("}]", "}") if False else unescape(ask('jGetLoadedDynamicLibrariesInfos:{"fetch_all_solibs":true}')))
+
 def unescape(t): return re.sub(r"\}(.)", lambda m: chr(ord(m[1]) ^ 0x20), t, flags=re.S)
 def pc_of(r):
     m = re.search(r";20:([0-9a-f]{16})", r)
