@@ -68498,17 +68498,19 @@
     {
       "id": 7430,
       "title": "[DeepSeek] docs/testing.md: say how long machine_native::examples_agree takes at 2 threads (exceeds nextest's 600 s) and how to run it (ignored by default); note rt it's slow sweeps every_example_project_lowers and the_library_lowers_and_its_tests_agree beside the four heavy ones (SW-7420 review friction)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "dev-loop-speed",
-      "body": "Started 22 Dec 09:35 on DeepSeek, scratch-sw-7430; expected 10 min.",
+      "body": "Started 22 Dec 09:35 on DeepSeek, scratch-sw-7430; expected 10 min.\n\nModel result: DeepSeek, worked, 3 min (est. 10).",
       "created": "2026-12-20",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "b439513fa4"
+      ]
     },
     {
       "id": 7431,
