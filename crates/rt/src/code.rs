@@ -325,8 +325,9 @@ pub struct Image {
     /// its original's: the depth note counts their frames together.
     pub folds: HashMap<u32, u32>,
     /// Which globals are constants of closed data ([`data_constants`]):
-    /// their first use builds the value as if it stood at the use, taking
-    /// no step and no frame of the limits.
+    /// their first use by the program (a constant the host evaluates as the
+    /// root still counts) builds the value as if it stood at the use,
+    /// taking no step and no frame of the limits.
     pub data: Vec<bool>,
 }
 
@@ -435,42 +436,58 @@ pub fn compile(program: &Program) -> Image {
     image
 }
 
+/// The longest chain of data constants, each built from the one before,
+/// that is still built uncounted. Building a constant's first use runs
+/// the constants it refers to on the stack, and an uncounted first use
+/// skips the native code's stack backstop, so an unbounded chain (a
+/// generated program of hundreds of thousands) would reach the guard page
+/// instead of running out cleanly. A deeper constant keeps its counted
+/// frame, which carries the backstop.
+pub const DATA_CHAIN_DEPTH: u32 = 64;
+
 /// Which globals are constants whose body is closed data: literals,
 /// constructors of such, and globals that are functions, natives or such
-/// constants. Building one runs no call, effect or check of the limits, so
-/// the runners build it on its first use as they would build the same
-/// expression in place: in a frame of its own that counts no step and no
-/// frame (the value is still kept, so later uses share it). Every other
-/// constant, such as one computed by a call, is entered as a call is.
+/// constants, no more than [`DATA_CHAIN_DEPTH`] deep. Building one runs no
+/// call, effect or check of the limits, so the runners build it on its
+/// first use as they would build the same expression in place: in a frame
+/// of its own that counts no step and no frame (the value is still kept, so
+/// later uses share it). Every other constant, such as one computed by a
+/// call, is entered as a call is.
 pub fn data_constants(program: &Program) -> Vec<bool> {
     use crate::ir::GlobalKind;
-    fn data(e: &Expr, program: &Program, known: &[bool]) -> bool {
+    /// The depth of `e` as data (the constants it refers to, counted along
+    /// the longest chain), or `None` if it isn't data.
+    fn depth(e: &Expr, program: &Program, known: &[Option<u32>]) -> Option<u32> {
         match e {
-            Expr::Lit(_) | Expr::Erased | Expr::DoneK => true,
+            Expr::Lit(_) | Expr::Erased | Expr::DoneK => Some(0),
             Expr::Global(g) => match program.globals[g.0 as usize].kind {
                 GlobalKind::Constant { .. } => known[g.0 as usize],
-                GlobalKind::Function { .. } | GlobalKind::Native(_) => true,
+                GlobalKind::Function { .. } | GlobalKind::Native(_) => Some(0),
             },
-            Expr::Ctor(_, _, fields) => fields.iter().all(|f| data(f, program, known)),
-            _ => false,
+            Expr::Ctor(_, _, fields) => fields
+                .iter()
+                .try_fold(0, |d, f| Some(d.max(depth(f, program, known)?))),
+            _ => None,
         }
     }
-    let mut known = vec![false; program.globals.len()];
-    // Constants are acyclic, and mostly refer to earlier ones, so this
+    // The fixpoint starts from nothing known, so a constant on a cycle is
+    // never marked; otherwise constants mostly refer to earlier ones and it
     // settles in a pass or two.
+    let mut known: Vec<Option<u32>> = vec![None; program.globals.len()];
     loop {
         let mut changed = false;
         for (i, global) in program.globals.iter().enumerate() {
-            if !known[i]
+            if known[i].is_none()
                 && let GlobalKind::Constant { body } = &global.kind
-                && data(&body.expr, program, &known)
+                && let Some(d) = depth(&body.expr, program, &known)
+                && d < DATA_CHAIN_DEPTH
             {
-                known[i] = true;
+                known[i] = Some(d + 1);
                 changed = true;
             }
         }
         if !changed {
-            return known;
+            return known.iter().map(Option::is_some).collect();
         }
     }
 }
@@ -1504,5 +1521,101 @@ impl<'a> Compiler<'a> {
             Instr::IntCase { neg, .. } => *neg = target,
             other => unreachable!("patching {other:?}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{Body, FileShapes, Global, GlobalKind, MainRow, Reuse, Shapes, TypeId};
+    use stitchwort_core::DefId;
+
+    fn constant(expr: Expr) -> Global {
+        Global {
+            name: "c".into(),
+            def: DefId(0),
+            kind: GlobalKind::Constant {
+                body: Body { frame: 0, expr },
+            },
+            reuse: Reuse::None,
+        }
+    }
+
+    fn program(globals: Vec<Global>) -> Program {
+        let zero = 0;
+        Program {
+            globals,
+            lambdas: Vec::new(),
+            types: Vec::new(),
+            entry: Body {
+                frame: 0,
+                expr: Expr::Unreachable,
+            },
+            main_row: MainRow::IO,
+            shapes: Shapes {
+                false_: zero,
+                true_: zero,
+                none: zero,
+                some: zero,
+                nil: zero,
+                cons: zero,
+                pair: zero,
+                char_: zero,
+                unit: zero,
+                done: zero,
+                call: zero,
+                bind_node: zero,
+                row_empty: zero,
+                left: zero,
+                right: zero,
+                recur: zero,
+                sig_map: zero,
+                print: zero,
+                read_line: zero,
+                read_all: zero,
+                console: zero,
+                keys_mode: zero,
+                read_bytes: zero,
+                write: zero,
+                random_seed: zero,
+                args: zero,
+                print_error: zero,
+                console_record: zero,
+                stop: zero,
+                files: FileShapes::NONE,
+            },
+        }
+    }
+
+    /// A chain `c0 := [erased]`, `c(i) := [erased, ..c(i-1)]` is data for
+    /// its first `DATA_CHAIN_DEPTH` constants and counted beyond; a cycle
+    /// is never data (SW-7447).
+    #[test]
+    fn a_chain_of_data_constants_is_data_only_to_a_bounded_depth() {
+        let len = DATA_CHAIN_DEPTH as usize + 36;
+        let mut globals = vec![constant(Expr::Ctor(TypeId(0), 0, vec![Expr::Erased]))];
+        for i in 1..len {
+            globals.push(constant(Expr::Ctor(
+                TypeId(0),
+                0,
+                vec![Expr::Erased, Expr::Global(GlobalId(i as u32 - 1))],
+            )));
+        }
+        // Two constants that refer to each other.
+        globals.push(constant(Expr::Ctor(
+            TypeId(0),
+            0,
+            vec![Expr::Global(GlobalId(len as u32 + 1))],
+        )));
+        globals.push(constant(Expr::Ctor(
+            TypeId(0),
+            0,
+            vec![Expr::Global(GlobalId(len as u32))],
+        )));
+        let data = data_constants(&program(globals));
+        let bound = DATA_CHAIN_DEPTH as usize;
+        assert!(data[..bound].iter().all(|d| *d), "the first are data");
+        assert!(data[bound..len].iter().all(|d| !*d), "the deepest count");
+        assert!(!data[len] && !data[len + 1], "a cycle is not data");
     }
 }
