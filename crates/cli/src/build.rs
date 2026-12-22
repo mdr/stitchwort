@@ -168,6 +168,7 @@ pub fn build_executable(
         return ExitCode::FAILURE;
     }
     // Before the program is checked, which may take a while.
+    #[cfg_attr(not(feature = "native"), allow(unused_mut))]
     let mut optimizer = match native {
         NativeMode::Optimized { jobs, .. } => match optimizer(jobs) {
             Ok(optimizer) => Some(optimizer),

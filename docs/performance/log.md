@@ -181,6 +181,42 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7469: `build --optimize`, native code through clang; core ten 1.23 times faster, all 18 programs 1.23, builds of 0.3 to 4 s (22 Dec 2026)
+
+- **What.** `stitchwort build --optimize` writes each function's Cranelift IR
+  as C and lets clang compile it (D4145, D4147; the spike is
+  [SW-7460](../reviews/SW-7460-clang-spike.md)). The ordinary build and `run`
+  are unchanged.
+- **Speed, measured** (Speedwell, load 1.5 to 3.5, least cycles of 5,
+  alternating, against the ordinary build with SW-7466's fix;
+  [probes](../reviews/SW-7469-probes/)):
+
+  | Times faster | cycles | instructions |
+  |---|---:|---:|
+  | core ten | 1.23 | 1.27 |
+  | wide five | 1.23 | 1.32 |
+  | plain six | 1.30 | 1.34 |
+  | all 18 | 1.23 | 1.28 |
+
+  From 1.00 (pidigits, all big-number work) to 1.46 (matcher). Predicted: 1.2
+  on the core ten and 1.3 on the plain six.
+- **Build time, measured, 8 at once.** Making the code of `expressions` takes
+  2.1 s (0.6 by Cranelift), of `matcher`, the largest, 4.1 s (1.2), of small
+  programs about 0.3 s. With every part kept from before, 0.01 to 0.4 s.
+- **The C is split by function** into files of about 10,000 lines. One file
+  takes 11.0 s for `expressions`. With 80,000, 20,000, 10,000 and 5,000 lines
+  clang took 1.7, 1.8, 1.9 and 2.3 s. The program is as fast: within 1% in
+  cycles and instructions on binary-trees, rbmap, dijkstra, matcher and
+  expressions.
+- **Tried and dropped: marking every stack slot as written.** Reading a slot
+  nothing wrote is undefined in C, and an empty `asm` that claims to write it
+  costs no instruction itself, but it kept clang from holding slots in
+  registers: 0.5 to 6% more instructions on eight programs, and about a
+  tenth more cycles on matcher (measured at a load of 8 to 17, so rough). Now
+  an analysis (`crates/native/src/slots.rs`) finds the slots that might be
+  read first, 127 of matcher's 1,416, and only those are marked: within 1%
+  of marking none, in instructions.
+
 ### SW-7466: the stack pointer moves once in each arm64 entry and exit (22 Dec 2026)
 
 - **Why.** Cranelift 0.136.2 saves registers on arm64 with a chain of

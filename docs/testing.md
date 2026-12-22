@@ -449,6 +449,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_MEM_PEAK_FILE` | The file `dev/memguard` writes a step's peak memory to. | path | tiers | [Tier reports](#tier-reports) |
 | `STITCHWORT_MEM_REPORT` | `1` makes `dev/memguard` report the peak. | `1` | tiers | [Memory](#memory) |
 | `STITCHWORT_NATIVE_DUMP` | Dumps the native code generator's output. | switch | `run`, `build` | |
+| `STITCHWORT_NATIVE_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the native crate's source into the binary; part of the keys of kept machine code. | build-time | `run`, `build`, `test` | |
 | `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. | count | `run` | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_NATIVE_PARTS` | Compiles every body in parts of this many instructions, so tests exercise large-body code. | count | `run` | |
 | `STITCHWORT_NATIVE_PC_MAP` | A file the native test writes its pc map to. | path | tests | |
