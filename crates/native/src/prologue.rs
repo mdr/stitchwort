@@ -28,9 +28,10 @@
 //! address) is never read as code. Anything else is left as it is, which is
 //! always right: each stretch means the same before and after, whatever was
 //! done to the others. So these are left alone: a frame of a page or more,
-//! whose stack is probed first; one that saves vector registers; and the
-//! trampolines from the runtime, few and seldom run, which sign their return
-//! address with the stack pointer, a form [`BEFORE`] leaves out.
+//! whose stack is probed first; one that saves vector registers; and, on
+//! macOS, the trampolines from the runtime, few and seldom run, which sign
+//! their return address with the stack pointer, a form [`BEFORE`] leaves out.
+//! (Elsewhere Cranelift signs nothing, so they are rewritten too.)
 //!
 //! `tests/it/prologue.rs` runs every rewritten stretch of real programs on a
 //! symbolic machine, before and after, and fails if Cranelift's pattern

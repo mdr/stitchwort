@@ -46,6 +46,7 @@ impl Machine {
             let to = self.sp + if word >> 24 == 0x91 { by } else { -by };
             if first == SP {
                 self.sp = to;
+                self.check_aligned(word);
             } else {
                 self.registers.insert(first, (SP, to));
             }
@@ -85,6 +86,13 @@ impl Machine {
         if post {
             self.sp += offset;
         }
+        self.check_aligned(word);
+    }
+
+    /// Arm64 faults on a load or store by a stack pointer that isn't a
+    /// multiple of 16.
+    fn check_aligned(&self, word: u32) {
+        assert_eq!(self.sp % 16, 0, "{word:#010x} leaves sp unaligned");
     }
 }
 
