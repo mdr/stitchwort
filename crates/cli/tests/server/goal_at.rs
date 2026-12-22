@@ -182,7 +182,7 @@ theorem withTerm ∀ (f: Nat → Option Nat) (h: ∀ (k: Nat) => f k ≠ None) (
     let (code, out, err) = goal(&dir, &["--at", "t.sw:6:15"]);
     assert_eq!(code, 0, "{out}{err}");
     assert!(
-        out.contains("⊢ Some (h n byComputing).absurd = None"),
+        out.contains("⊢ Some (Option.get None (h n)) = None"),
         "{out}"
     );
     assert!(!out.contains("proof byComputing"), "{out}");
@@ -191,7 +191,7 @@ theorem withTerm ∀ (f: Nat → Option Nat) (h: ∀ (k: Nat) => f k ≠ None) (
     let answer: Value = serde_json::from_str(&out).unwrap();
     assert_eq!(
         answer["context"]["target"],
-        "Some (h n byComputing).absurd = None"
+        "Some (Option.get None (h n)) = None"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
