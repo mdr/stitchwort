@@ -1,14 +1,23 @@
 //! The run's cell cache (`stitchwort_rt::cell_cache`) leaves nothing
 //! behind: a native run that caches cells and then ends, normally, out of
-//! steps, out of frames or by a failure, frees every byte it allocated.
-//! Its own binary, for the counting allocator.
+//! steps, out of frames or by a failure, frees every byte it allocated;
+//! and `CellCache::release`, which native code drops values with, frees each
+//! kind of value once and at any depth. Its own binary, for the counting
+//! allocator.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::collections::BTreeSet;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::{Mutex, MutexGuard};
 
+use num_bigint::{BigInt, BigUint};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_native::n1::{Options, compile, stack_for};
+use stitchwort_rt::cell_cache::{ARITIES, CAP, CellCache, block_bytes};
 use stitchwort_rt::host::{NoTerminal, RunError};
+use stitchwort_rt::text::Text;
+use stitchwort_rt::value::{Delay, Fields, Fun, Value};
 use stitchwort_rt::{Limits, Program, cell_cache, lower_main, run_main_native};
 
 /// Counts the bytes live as it passes every request to the system
@@ -34,10 +43,17 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static GLOBAL: Counting = Counting;
 
+/// Held by a test while it reads [`LIVE`], which every thread moves.
+fn alone() -> MutexGuard<'static, ()> {
+    static ALONE: Mutex<()> = Mutex::new(());
+    ALONE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 const STACK: usize = 1024 * 1024 * 1024;
 
-/// Builds and walks 200 trees of 511 nodes, so the cache fills and is
-/// drawn on, then ends as `ending` says.
+/// Builds 200 trees of 511 nodes and walks each, once whole and once down
+/// one side, which drops the rest unlooked at: so the cache is filled both
+/// ways and drawn on. Then ends as `ending` says.
 fn source(ending: &str) -> String {
     format!(
         "import Std (Fail, IO, Nat)
@@ -52,9 +68,13 @@ def Tree.check: Tree → Nat
   | Leaf => 0
   | Node left right => 1 + left.check + right.check
 
+def Tree.height: Tree → Nat
+  | Leaf => 0
+  | Node left _ => 1 + left.height
+
 def checks: Nat → Nat → Nat → Nat
   | Zero, depth, total => total
-  | Succ rest, depth, total => checks rest depth (total + (Tree.make depth).check)
+  | Succ rest, depth, total => checks rest depth (total + (Tree.make depth).check + (Tree.make depth).height)
 
 def count: Nat → Nat
   | Zero => 0
@@ -109,6 +129,7 @@ fn run(program: &Program, limits: Limits) -> Result<(), String> {
 
 #[test]
 fn a_run_frees_its_cached_cells_however_it_ends() {
+    let _alone = alone();
     with_stack(STACK, || {
         let done = lowered(&source("IO.print \"done\""));
         let failed = lowered(&source("Fail.fail \"stop\""));
@@ -155,4 +176,260 @@ fn a_run_frees_its_cached_cells_however_it_ends() {
             }
         }
     });
+}
+
+// ------------------------------------------------ dropping through the cache
+
+/// The number of kinds of value ([`kind`]).
+const KINDS: usize = 12;
+
+/// `v`'s kind. A new kind of value doesn't compile until it's here, and then
+/// [`samples`] must have one.
+fn kind(v: &Value) -> usize {
+    match v {
+        Value::Erased => 0,
+        Value::Nat(_) => 1,
+        Value::BigNat(_) => 2,
+        Value::Int(_) => 3,
+        Value::BigInt(_) => 4,
+        Value::Text(_) => 5,
+        Value::Float(_) => 6,
+        Value::Tag(_) => 7,
+        Value::Data(..) => 8,
+        Value::Fun(_) => 9,
+        Value::Delay(_) => 10,
+        Value::Array(_) => 11,
+    }
+}
+
+fn big() -> BigUint {
+    BigUint::from(u64::MAX) * 1_000_003u32
+}
+
+fn closure(captures: Vec<Value>) -> Value {
+    Value::Fun(Rc::new(Fun::Closure {
+        lambda: 3,
+        captures: captures.into(),
+    }))
+}
+
+fn pap(args: Vec<Value>) -> Value {
+    Value::Fun(Rc::new(Fun::Pap {
+        head: closure(vec![Value::nat(big())]),
+        args: args.into(),
+    }))
+}
+
+/// New values of every kind, each sharing nothing.
+fn samples() -> Vec<Value> {
+    let text = || Value::text(Text::from("a text of its own"));
+    let samples = vec![
+        Value::Erased,
+        Value::Nat(u64::MAX),
+        Value::nat(big()),
+        Value::Int(-1),
+        Value::int(-BigInt::from(big())),
+        text(),
+        Value::float(1.5),
+        Value::Tag(9),
+        Value::data(1, [text()]),
+        Value::data(1, [Value::Nat(1), text(), Value::data(2, [text()])]),
+        // As many fields as the cache takes, and one more.
+        Value::data_vec(1, (0..ARITIES).map(|_| text()).collect()),
+        Value::data_vec(1, (0..=ARITIES).map(|_| text()).collect()),
+        Value::Fun(Rc::new(Fun::Global(4))),
+        // Captures and arguments held inline, and in a slice of their own.
+        closure(vec![Value::data(1, [text()])]),
+        closure((0..5).map(|_| Value::data(1, [text()])).collect()),
+        pap(vec![Value::data(1, [text()])]),
+        pap((0..5).map(|_| Value::data(1, [text()])).collect()),
+        Value::Delay(Rc::new(Delay::Bind(Value::data(1, [text()]), text()))),
+        Value::array(vec![]),
+        Value::array(vec![text(), Value::data(1, [text()])]),
+    ];
+    let kinds: BTreeSet<usize> = samples.iter().map(kind).collect();
+    assert_eq!(kinds.len(), KINDS, "a kind of value has no sample");
+    samples
+}
+
+/// The cached cells: each one's address and number of fields. They're
+/// distinct, and their bytes and the cache's room make up its capacity.
+fn cached(cache: &CellCache) -> Vec<(u64, u64)> {
+    let mut cells = Vec::new();
+    for (head, n) in cache.heads.iter().zip(1..) {
+        let mut cell = *head;
+        while cell != 0 {
+            cells.push((cell, n));
+            // SAFETY: a cached block, whose first word is the next's address.
+            #[allow(unsafe_code)]
+            let next = unsafe { (cell as *const u64).read() };
+            cell = next;
+        }
+    }
+    let addresses: BTreeSet<u64> = cells.iter().map(|c| c.0).collect();
+    assert_eq!(addresses.len(), cells.len(), "a cell cached twice");
+    let bytes: u64 = cells.iter().map(|c| block_bytes(c.1)).sum();
+    assert_eq!(cache.room + bytes, CAP, "the room is wrong");
+    cells
+}
+
+/// Runs `body` and checks it frees every byte it allocates, once.
+fn leaves_nothing(what: &str, body: impl FnOnce()) {
+    let before = LIVE.load(Ordering::Relaxed);
+    body();
+    let after = LIVE.load(Ordering::Relaxed);
+    assert_eq!(after - before, 0, "{what}: bytes left behind");
+}
+
+#[test]
+fn release_frees_each_kind_of_value_once() {
+    let _alone = alone();
+    // For whatever is allocated on first use and kept.
+    drop(format!("{:?}", samples()));
+    for i in 0..samples().len() {
+        let sample = || samples().swap_remove(i);
+        let what = format!("{:?}", sample());
+        leaves_nothing(&format!("{what} alone"), || {
+            CellCache::default().release(sample());
+        });
+        leaves_nothing(&format!("{what} in a cell"), || {
+            let mut cache = CellCache::default();
+            cache.release(Value::data(0, [Value::Nat(1), sample(), Value::Nat(2)]));
+            assert!(cached(&cache).iter().any(|c| c.1 == 3), "{what}");
+        });
+        leaves_nothing(&format!("{what} in a cell, shared"), || {
+            let mut cache = CellCache::default();
+            let kept = sample();
+            // Twice in one cell too, so two of three references go.
+            cache.release(Value::data(0, [kept.clone(), Value::Nat(1), kept.clone()]));
+            assert_eq!(cached(&cache).len(), 1, "{what}: only the outer cell");
+            assert_eq!(format!("{kept:?}"), what);
+            // The last reference is `kept`: a count left too high leaks.
+            cache.release(kept);
+        });
+    }
+}
+
+/// Everything unique goes to the cache, a cell before its fields and the
+/// last field first, as a plain drop frees them; so the first field's cell
+/// is the next one taken.
+#[test]
+fn release_caches_every_cell_in_the_order_of_a_drop() {
+    let _alone = alone();
+    let address = |v: &Value| match v {
+        Value::Data(_, cell) => cell.as_ptr() as u64 - 16,
+        _ => unreachable!("a cell"),
+    };
+    let (a, b) = (
+        Value::data(1, [Value::Nat(1)]),
+        Value::data(1, [Value::Nat(2)]),
+    );
+    let want = vec![(address(&a), 1), (address(&b), 1)];
+    let mut cache = CellCache::default();
+    cache.release(Value::data(0, [a, b]));
+    let cells = cached(&cache);
+    assert_eq!(cells[..2], want);
+    assert_eq!(cells.len(), 3);
+}
+
+/// With no room, cells are freed at once and the cache is left as it was.
+#[test]
+fn release_with_no_room_frees() {
+    let _alone = alone();
+    leaves_nothing("no room", || {
+        let mut cache = CellCache::default();
+        cache.room = block_bytes(2) - 1;
+        let before = LIVE.load(Ordering::Relaxed);
+        cache.release(Value::data(
+            0,
+            [Value::data(1, [Value::Nat(1)]), Value::Nat(2)],
+        ));
+        // The inner cell of one field fits, the outer of two doesn't.
+        assert_eq!(cache.heads[1], 0);
+        assert_ne!(cache.heads[0], 0);
+        assert_eq!(cache.room, block_bytes(2) - 1 - block_bytes(1));
+        let live = LIVE.load(Ordering::Relaxed) - before;
+        assert_eq!(live, block_bytes(1) as isize);
+    });
+}
+
+/// The runtime makes no weak references; a cell that has one is still
+/// given up properly, and never cached while the reference can see it.
+#[test]
+fn release_respects_a_weak_reference() {
+    let _alone = alone();
+    leaves_nothing("weak references", || {
+        let mut cache = CellCache::default();
+        let inner = Value::data(1, [Value::nat(big())]);
+        let Value::Data(_, Fields(cell)) = &inner else {
+            unreachable!("a cell")
+        };
+        let weak = Rc::downgrade(cell);
+        cache.release(Value::data(0, [inner.clone(), Value::Nat(1)]));
+        assert_eq!(weak.strong_count(), 1);
+        cache.release(Value::data(0, [inner, Value::Nat(1)]));
+        assert!(weak.upgrade().is_none());
+        assert!(cached(&cache).iter().all(|c| c.1 == 2));
+    });
+}
+
+/// Deep values are freed on a small stack: a million cells through each
+/// kind of value that can hold another.
+#[test]
+fn release_does_not_recurse() {
+    const DEPTH: u64 = 1_000_000;
+    let _alone = alone();
+    type Wrap = fn(u64, Value) -> Value;
+    let list: Wrap = |i, rest| Value::data(1, [Value::Nat(i), rest]);
+    let leaf = || Value::data(1, [Value::Nat(0), Value::Tag(0)]);
+    let cases: [(&str, Wrap); 7] = [
+        ("a list", list),
+        ("a tree", |i, rest| {
+            let leaf = Value::data(1, [Value::Nat(0), Value::Tag(0)]);
+            if i % 2 == 0 {
+                Value::data(2, [leaf, Value::Nat(i), rest])
+            } else {
+                Value::data(2, [rest, Value::Nat(i), leaf])
+            }
+        }),
+        ("tuples in lists", |i, rest| {
+            Value::data(1, [Value::data(0, [Value::Nat(i), rest]), Value::Tag(0)])
+        }),
+        ("closures", |i, rest| {
+            Value::data(1, [Value::Nat(i), closure(vec![rest])])
+        }),
+        ("partial applications", |i, rest| {
+            Value::data(1, [Value::Nat(i), pap(vec![rest])])
+        }),
+        ("arrays", |i, rest| {
+            Value::data(1, [Value::Nat(i), Value::array(vec![rest])])
+        }),
+        ("delays", |i, rest| {
+            Value::data(1, [Value::Nat(i), Value::Delay(Rc::new(Delay::Now(rest)))])
+        }),
+    ];
+    // Small beside a million of anything; the thread itself is started
+    // once first, for what that keeps.
+    let run = |name: &'static str, wrap: Wrap, depth: u64| {
+        std::thread::Builder::new()
+            .stack_size(128 * 1024)
+            .spawn(move || {
+                leaves_nothing(name, || {
+                    let deep = (0..depth).fold(leaf(), |rest, i| wrap(i, rest));
+                    CellCache::default().release(deep);
+                });
+            })
+            .expect("a thread")
+            .join()
+            .unwrap_or_else(|_| panic!("{name}"));
+    };
+    for (name, wrap) in cases {
+        run(name, wrap, DEPTH);
+    }
+    // Each cell holds the next twice: shared, so walked once each.
+    run(
+        "doubled links",
+        |_, rest| Value::data(1, [rest.clone(), rest]),
+        DEPTH,
+    );
 }

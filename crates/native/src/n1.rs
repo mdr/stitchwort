@@ -2686,6 +2686,7 @@ fn emit_text_fold(
 fn helper_addresses() -> Vec<(&'static str, *const u8)> {
     vec![
         ("sw_drop_words", abi::sw_drop_words as *const u8),
+        ("sw_release_words", abi::sw_release_words as *const u8),
         ("sw_inc", abi::sw_inc as *const u8),
         ("sw_unwind", abi::sw_unwind as *const u8),
         ("sw_release_up", abi::sw_release_up as *const u8),
@@ -2732,6 +2733,7 @@ fn helper_addresses() -> Vec<(&'static str, *const u8)> {
 /// The helpers, declared in the module.
 struct Helpers {
     drop_words: FuncId,
+    release_words: FuncId,
     inc: FuncId,
     unwind: FuncId,
     release: FuncId,
@@ -2796,6 +2798,7 @@ impl Helpers {
         };
         Ok(Helpers {
             drop_words: declare("sw_drop_words", &[I64, I64, I64], &[])?,
+            release_words: declare("sw_release_words", &[p, I64, I64, I64], &[])?,
             inc: declare("sw_inc", &[I64, I64, I64], &[])?,
             unwind: declare("sw_unwind", &[p, p, I64, I64, I64], &[])?,
             release: declare("sw_release_up", &[p, I64], &[])?,
@@ -3560,7 +3563,7 @@ impl Gen<'_, '_> {
             let after = g.b.create_block();
             g.b.ins().brif(last, free, &[], keep, &[]);
             g.b.switch_to_block(free);
-            g.call_helper(g.helpers.drop_words, &v.0);
+            g.release_last(v);
             g.b.ins().jump(after, &[]);
             g.b.switch_to_block(keep);
             let fewer = g.b.ins().iadd_imm_s(strong, -1);
@@ -3568,6 +3571,14 @@ impl Gen<'_, '_> {
             g.b.ins().jump(after, &[]);
             g.b.switch_to_block(after);
         });
+    }
+
+    /// Drops a value native code holds the last reference to, its cells
+    /// going to the run's cell cache. Not under the trace, whose code
+    /// doesn't use the cache ([`Gen::caches_cells`]).
+    fn release_last(&mut self, v: Val) {
+        let [w0, w1, w2] = v.0;
+        self.call_helper(self.helpers.release_words, &[self.ctx, w0, w1, w2]);
     }
 
     /// `reg = v`: the old value (if the register may hold one) dropped.
@@ -5568,7 +5579,11 @@ impl Gen<'_, '_> {
                     self.erase(Loc::Mem(cell, field_at(i)));
                 }
             }
-            self.call_helper(self.helpers.drop_words, &v.0);
+            if self.options.trace_refcounts {
+                self.call_helper(self.helpers.drop_words, &v.0);
+            } else {
+                self.release_last(v);
+            }
             self.b.ins().jump(freed, &[]);
             self.b.switch_to_block(freed);
         } else {

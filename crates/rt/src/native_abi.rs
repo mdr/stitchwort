@@ -1603,6 +1603,26 @@ pub unsafe extern "C" fn sw_drop_words(w0: u64, w1: u64, w2: u64) {
     drop(unsafe { from_words(w0, w1, w2) });
 }
 
+/// Drops the value held in three words, whose last reference native code
+/// gives up, putting the cells that frees in the run's cell cache
+/// ([`CellCache::release`]).
+///
+/// # Safety
+/// As [`sw_drop_words`]'s, with `context` the context native code was given.
+#[allow(unsafe_code)]
+#[cfg_attr(not(test), unsafe(no_mangle))]
+pub unsafe extern "C" fn sw_release_words(context: *mut Context, w0: u64, w1: u64, w2: u64) {
+    crate::call_counts::hit(crate::call_counts::Helper::ReleaseWords);
+    // SAFETY: the caller's contract.
+    let v = unsafe { from_words(w0, w1, w2) };
+    if crate::alloc_trace::recording() || crate::value_census::SEES_EVERY_CELL {
+        return drop(v);
+    }
+    // SAFETY: the caller's contract; dropping a value runs no native code,
+    // so nothing else uses the context meanwhile.
+    unsafe { (*context).cells.release(v) };
+}
+
 /// Takes a reference to the value held in three words, as `clone` does
 /// (for the trace: native code copies the words).
 ///

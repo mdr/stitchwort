@@ -3,8 +3,10 @@
 //! option C; a trial, SW-2363).
 //!
 //! A cached block is the allocation of an `Rc<[Value]>` of 1 to
-//! [`ARITIES`] fields that native code's `Unpack` emptied while it was
-//! unique (strong and weak counts 1), and so would otherwise have freed.
+//! [`ARITIES`] fields that was emptied while it was unique (strong and
+//! weak counts 1), and so would otherwise have been freed: by native code's
+//! `Unpack`, or by [`CellCache::release`], which native code calls to drop
+//! a value's last reference.
 //! It is never deallocated while cached, so when it's taken again it's an
 //! allocation of exactly the layout an `Rc<[Value]>` of that many fields
 //! frees, as [`sw_cell_new`](crate::native_abi::sw_cell_new)'s are, and any
@@ -32,10 +34,11 @@
 //! sees every allocation and free; the same in a `value-census` build, so
 //! the census does.
 
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::native_abi::{RC_VALUE_AT, STRONG_AT, WEAK_AT};
-use crate::value::Value;
+use crate::value::{Fields, Value};
 
 /// Whether native code uses the cache: the one switch. Off, the generated
 /// code is as it was before the cache, and the lists stay empty.
@@ -46,7 +49,13 @@ pub const ARITIES: u64 = 8;
 
 /// The most bytes the cache holds, so the blocks it keeps from the
 /// allocator are bounded.
-pub const CAP: u64 = 64 << 20;
+///
+/// Cells whose last reference goes wait here too ([`CellCache::release`]),
+/// so a program that frees a big structure at once fills it, and only cells
+/// of the same size use them again. At 64 MB that raised one benchmark's
+/// peak memory by 31%, at 16 MB by 8%, for nearly the same speed
+/// (docs/proposals/leaner-native-code.md, section 6).
+pub const CAP: u64 = 16 << 20;
 
 /// The size of a cell of `n` fields' allocation: what the cache counts
 /// against [`CAP`].
@@ -108,6 +117,127 @@ impl CellCache {
         // SAFETY: the caller's contract.
         unsafe { crate::native_abi::free_emptied(cell, n) };
     }
+
+    /// Drops `v`, putting its cell and every cell it alone owns in the
+    /// cache (or, with no room or more than [`ARITIES`] fields, freeing
+    /// them). What dropping it does otherwise, in the same order: a cell
+    /// before its fields, the last field first.
+    ///
+    /// Depth costs no stack and no memory: cells still to be emptied wait
+    /// in a list threaded through themselves ([`Waiting`]). Any other kind
+    /// of value goes to its own `Drop`, which frees what is under it,
+    /// cells included, with a work list and never comes back here.
+    ///
+    /// Records nothing, so not for use while a trace or census must see
+    /// every free ([`CellCache::lend`]).
+    #[allow(unsafe_code)]
+    pub fn release(&mut self, v: Value) {
+        let mut waiting = Waiting(0);
+        waiting.give_up(v);
+        while let Some((cell, n)) = waiting.pop() {
+            let fields = (cell + RC_VALUE_AT as u64) as *mut Value;
+            for i in 0..n as usize {
+                // SAFETY: one of the `n` live fields of a cell that only
+                // this loop holds. One that owns a reference is moved out,
+                // once; the cell's memory is then never read as a value.
+                unsafe {
+                    let field = fields.add(i);
+                    if (*field).owns() {
+                        waiting.give_up(field.read());
+                    }
+                }
+            }
+            // SAFETY: the cell came off the list with counts of 1, and its
+            // fields are all moved out or own nothing.
+            unsafe { self.put(cell, n) };
+        }
+    }
+
+    /// Caches the emptied cell of `n` fields at `cell`, or frees it if it
+    /// is too big or there's no room: native code's own push, for the
+    /// runtime.
+    ///
+    /// # Safety
+    /// As [`CellCache::full`]'s, for any `n`.
+    #[allow(unsafe_code)]
+    #[inline(always)]
+    unsafe fn put(&mut self, cell: u64, n: u64) {
+        let bytes = block_bytes(n);
+        // SAFETY: the caller's contract; the strong count is the link.
+        unsafe {
+            match self.heads.get_mut((n as usize).wrapping_sub(1)) {
+                Some(head) if self.room >= bytes => {
+                    count(cell, STRONG_AT).write(*head);
+                    *head = cell;
+                    self.room -= bytes;
+                }
+                _ => crate::native_abi::free_emptied(cell, n),
+            }
+        }
+    }
+}
+
+/// Dead cells whose fields [`CellCache::release`] hasn't given up yet: the
+/// address of the first, or 0. Each is held by nothing else, so its counts
+/// are free to use: the strong count's word has the next cell's address,
+/// the weak count's the number of fields.
+struct Waiting(u64);
+
+#[allow(unsafe_code)]
+impl Waiting {
+    /// Gives up one reference: a cell's last puts it in the list.
+    #[inline(always)]
+    fn give_up(&mut self, v: Value) {
+        match v {
+            // No `Weak` is ever made to a cell ([`WEAK_AT`]). Were there
+            // one, the cell's memory would be its too, so it isn't taken.
+            Value::Data(_, Fields(ref cell)) if Rc::weak_count(cell) == 0 => {
+                let fields = Rc::as_ptr(cell);
+                if Rc::strong_count(cell) == 1 {
+                    let at = fields.cast::<u8>() as u64 - RC_VALUE_AT as u64;
+                    let n = cell.len() as u64;
+                    std::mem::forget(v);
+                    // SAFETY: the last reference was `v`'s, now forgotten,
+                    // so the cell is the list's alone.
+                    unsafe {
+                        count(at, STRONG_AT).write(self.0);
+                        count(at, WEAK_AT).write(n);
+                    }
+                    self.0 = at;
+                } else {
+                    std::mem::forget(v);
+                    // SAFETY: `v`'s reference, forgotten and so still
+                    // counted; others remain.
+                    unsafe { Rc::decrement_strong_count(fields) };
+                }
+            }
+            v => drop(v),
+        }
+    }
+
+    /// Takes the first cell, its counts 1 again, and its number of fields.
+    #[inline(always)]
+    fn pop(&mut self) -> Option<(u64, u64)> {
+        let cell = self.0;
+        if cell == 0 {
+            return None;
+        }
+        // SAFETY: a cell in the list, whose count words are as `give_up`
+        // left them.
+        unsafe {
+            self.0 = count(cell, STRONG_AT).read();
+            let n = count(cell, WEAK_AT).read();
+            count(cell, STRONG_AT).write(1);
+            count(cell, WEAK_AT).write(1);
+            Some((cell, n))
+        }
+    }
+}
+
+/// The count word at `at` ([`STRONG_AT`], [`WEAK_AT`]) of the cell at `cell`.
+#[inline(always)]
+fn count(cell: u64, at: i32) -> *mut u64 {
+    (cell + at as u64) as *mut u64
 }
 
 /// The next block in the list after the cached `block`.

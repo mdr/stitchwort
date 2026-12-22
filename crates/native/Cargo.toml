@@ -33,6 +33,8 @@ stitchwort-dev-features.workspace = true
 # The N1 tests check and lower programs from source, and compare allocation
 # traces.
 stitchwort-driver.workspace = true
+# Big values, for `CellCache::release` to free (tests/cell_cache.rs).
+num-bigint.workspace = true
 # `tests/it/differential.rs`, shared with `stitchwort-rt`'s tests.
 stitchwort-elab.workspace = true
 stitchwort-rt.workspace = true
