@@ -206,9 +206,11 @@ pub fn optimize_twins(p: &mut Program, types: Types, step: TypeId, first: usize,
 /// [`crate::trmc`] makes cells with holes. Sharing is unobservable: these
 /// values are immutable, a cell is updated in place only when nothing else
 /// holds it and a constant always does, and an array is never built by a
-/// constructor (`%ArrayFromList` is a `Prim`). A field that is `Erased`
-/// keeps the constructor where it is, as a hole of a cell would be
-/// written; entries and constants' bodies run once and are left alone.
+/// constructor (`%ArrayFromList` is a `Prim`). An `Erased` field (a proof)
+/// is data like any other. TRMC's holes are `Erased` too, but it only
+/// makes them in a constructor with a call in a field, which is not closed
+/// data, so no constant holds one. Entries and constants' bodies run once
+/// and are left alone.
 pub fn share_closed_data(p: &mut Program) -> usize {
     let mut shared = SharedData {
         made: 0,
@@ -255,11 +257,11 @@ struct SharedData {
 
 impl SharedData {
     /// `e` as a field of a shared constant: a literal, a global, a
-    /// constructor of such fields (not `Erased`), or a variable `env`
-    /// binds to a global.
+    /// constructor of such fields, `Erased` or a variable `env` binds to a
+    /// global.
     fn data(&self, e: &Expr, env: &HashMap<Slot, GlobalId>) -> Option<Expr> {
         match e {
-            Expr::Lit(_) | Expr::Global(_) => Some(e.clone()),
+            Expr::Lit(_) | Expr::Global(_) | Expr::Erased => Some(e.clone()),
             Expr::Local(s) => env.get(s).map(|g| Expr::Global(*g)),
             Expr::Ctor(t, c, a) => Some(Expr::Ctor(
                 *t,
@@ -4808,4 +4810,111 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
         return Expr::Lit(Lit::Chars(t.clone()));
     }
     Expr::Prim(op, args)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{FileShapes, MainRow, Reuse, Shapes, TypeId};
+    use stitchwort_core::DefId;
+
+    fn function(name: &str, expr: Expr) -> Global {
+        Global {
+            name: name.into(),
+            def: DefId(0),
+            kind: GlobalKind::Function {
+                params: 1,
+                body: Body { frame: 1, expr },
+            },
+            reuse: Reuse::None,
+        }
+    }
+
+    fn program(globals: Vec<Global>) -> Program {
+        Program {
+            globals,
+            lambdas: Vec::new(),
+            types: Vec::new(),
+            entry: Body {
+                frame: 0,
+                expr: Expr::Unreachable,
+            },
+            main_row: MainRow::IO,
+            shapes: Shapes {
+                false_: 0,
+                true_: 0,
+                none: 0,
+                some: 0,
+                nil: 0,
+                cons: 0,
+                pair: 0,
+                char_: 0,
+                unit: 0,
+                done: 0,
+                call: 0,
+                bind_node: 0,
+                row_empty: 0,
+                left: 0,
+                right: 0,
+                recur: 0,
+                sig_map: 0,
+                print: 0,
+                read_line: 0,
+                read_all: 0,
+                console: 0,
+                keys_mode: 0,
+                read_bytes: 0,
+                write: 0,
+                random_seed: 0,
+                args: 0,
+                print_error: 0,
+                console_record: 0,
+                stop: 0,
+                files: FileShapes::NONE,
+            },
+        }
+    }
+
+    fn body(p: &Program, i: usize) -> &Expr {
+        match &p.globals[i].kind {
+            GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => &body.expr,
+            GlobalKind::Native(_) => panic!("a native"),
+        }
+    }
+
+    /// A constructor with an `Erased` field and nothing else open is
+    /// shared; one with a call in a field is not closed, so it stays built
+    /// for [`crate::trmc`] to give a hole, which it also writes as `Erased`
+    /// (SW-7443).
+    #[test]
+    fn erased_fields_are_shared_but_a_turns_hole_stays_built() {
+        let erased = || vec![Expr::Erased, Expr::Lit(Lit::Nat(4u32.into()))];
+        let with_call = || {
+            vec![
+                Expr::Local(0),
+                Expr::Call(GlobalId(1), vec![Expr::Local(0)]),
+            ]
+        };
+        let mut p = program(vec![
+            function("closed", Expr::Ctor(TypeId(0), 1, erased())),
+            function("build", Expr::Ctor(TypeId(0), 1, with_call())),
+        ]);
+        assert_eq!(share_closed_data(&mut p), 1);
+        assert!(matches!(body(&p, 0), Expr::Global(_)), "{:?}", body(&p, 0));
+        assert_eq!(
+            format!("{:?}", body(&p, 1)),
+            format!("{:?}", Expr::Ctor(TypeId(0), 1, with_call()))
+        );
+        let Some(Global {
+            kind: GlobalKind::Constant { body },
+            ..
+        }) = p.globals.last()
+        else {
+            panic!("a constant")
+        };
+        assert_eq!(
+            format!("{:?}", body.expr),
+            format!("{:?}", Expr::Ctor(TypeId(0), 1, erased()))
+        );
+    }
 }
