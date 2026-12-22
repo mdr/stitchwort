@@ -1,5 +1,5 @@
 {
-  "next": 7449,
+  "next": 7450,
   "tickets": [
     {
       "id": 47,
@@ -68674,17 +68674,19 @@
     {
       "id": 7440,
       "title": "[Opus] Check time: check::reread (the unfolded read-back in families::enter) rereads context hypotheses such as p: pred (tower 6 3 % 7) fully unfolded and forces the call (didn't finish in 100 s); as-written treatment if the index unifier allows (SW-7437 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 13:17: lane done: families::enter rereads context + goal as written; repro 47 s → 0.85 s (kernel 16.6 s → 1.2 ms); Parse/Runs steps 84.7M → 75.1M; 8 prelude + 1 example hashes moved; W-UNREACHABLE label names hypothesis as written. Opus review started. Follow-up SW-7448. Model result: Opus, worked, 19 min (est. 35).",
+      "body": "22 Dec 13:17: lane done: families::enter rereads context + goal as written; repro 47 s → 0.85 s (kernel 16.6 s → 1.2 ms); Parse/Runs steps 84.7M → 75.1M; 8 prelude + 1 example hashes moved; W-UNREACHABLE label names hypothesis as written. Opus review started. Follow-up SW-7448. Model result: Opus, worked, 19 min (est. 35).\n\nOpus review docs/reviews/SW-7440-review.md: merge, no narrowing (9 probes, 203 examples byte-identical, soundness set passes). Verified on main 47/47 (hash_stability incl. projects, soundness/goal/reject examples, dead_branch_big_number, elab scan/undo). Follow-up SW-7449.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "cd4679e13a 185f3be3c6 c08abb984d e56675f011"
+      ]
     },
     {
       "id": 7441,
@@ -68807,6 +68809,21 @@
       "where": "",
       "labels": [
         "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7449,
+      "title": "[Sonnet] Diagnostics: print a constructor chain on a variable like Succ (Succ (Succ n✝)) as n✝ + 3 (seen in W-UNREACHABLE labels after SW-7440; comes from how the arm's constructor prints) (SW-7440 review, low)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:polish"
       ],
       "epic": "performance",
       "body": "",
