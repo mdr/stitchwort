@@ -92,7 +92,7 @@ pub struct CModule {
 /// namespace, `n1::emit`'s kinds, and its id).
 pub struct Part {
     pub text: String,
-    lines: BTreeMap<usize, (u32, FuncId)>,
+    pub(crate) lines: BTreeMap<usize, (u32, FuncId)>,
 }
 
 /// The largest frame of each kind of function `n1::emit` makes.
@@ -755,6 +755,11 @@ impl Writer<'_> {
                 }
                 set(self.out, format!("{a} {op} {b}"));
             }
+            InstructionData::Load { flags, .. } | InstructionData::Store { flags, .. }
+                if big_endian(func, flags) =>
+            {
+                return unknown();
+            }
             InstructionData::Load { opcode, offset, .. } => {
                 let to = self.type_of(results[0]);
                 let from = match opcode {
@@ -788,7 +793,10 @@ impl Writer<'_> {
                     format!("(u64)ss{} + {offset}", stack_slot.as_u32()),
                 );
             }
-            InstructionData::UnaryGlobalValue { global_value, .. } => {
+            InstructionData::UnaryGlobalValue {
+                opcode: Opcode::SymbolValue,
+                global_value,
+            } => {
                 let GlobalValueData::Symbol { name, offset, .. } =
                     &func.global_values[global_value]
                 else {
@@ -806,7 +814,16 @@ impl Writer<'_> {
                 set(self.out, format!("(u64)f{}", callee.as_u32()));
             }
             InstructionData::NullAry { opcode } => match opcode {
-                Opcode::GetPinnedReg => set(self.out, "sw_pinned".to_string()),
+                // clang takes a call to keep x21, and so might leave what was
+                // read in it across a call of a body, which counts steps
+                // there. The empty `asm` makes it a value of its own.
+                Opcode::GetPinnedReg => {
+                    let v = results[0].as_u32();
+                    let _ = writeln!(
+                        self.out,
+                        "  v{v} = sw_pinned; __asm__(\"\" : \"+r\"(v{v}));"
+                    );
+                }
                 Opcode::GetStackPointer => set(self.out, "sw_sp".to_string()),
                 Opcode::Nop => {}
                 _ => return unknown(),
@@ -905,19 +922,27 @@ impl Writer<'_> {
     }
 }
 
+/// Whether a load or store asks for big-endian bytes, which the C doesn't say.
+fn big_endian(func: &ir::Function, flags: ir::MemFlags) -> bool {
+    func.dfg.mem_flags[flags].explicit_endianness() == Some(ir::Endianness::Big)
+}
+
 // ------------------------------------------------------------- the frames
 
 impl Frames {
     /// Adds the frames in clang's report on `part`: lines
     /// `file:line:name<tab>bytes<tab>kind`. A function may have several lines
-    /// (clang may make copies of it).
+    /// (clang may make copies of it), and has at least one, since the limit on
+    /// recursion rests on it.
     pub(crate) fn add(&mut self, part: &Part, usage: &str) -> Result<(), String> {
+        let mut missing: BTreeSet<usize> = part.lines.keys().copied().collect();
         for report in usage.lines() {
             let parsed = (|| {
                 let (place, rest) = report.split_once('\t')?;
                 let (bytes, kind) = rest.split_once('\t')?;
                 let line = place.split(':').nth(1)?.parse::<usize>().ok()?;
                 let function = part.lines.get(&line)?;
+                missing.remove(&line);
                 let bytes = bytes.parse::<usize>().ok()? + OUTSIDE_FRAME;
                 (kind == "static").then_some((*function, bytes))
             })();
@@ -940,7 +965,15 @@ impl Frames {
             };
             *largest = (*largest).max(bytes);
         }
-        Ok(())
+        if missing.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "the C compiler didn't report the frames of {} of {} functions (-fstack-usage)",
+                missing.len(),
+                part.lines.len()
+            ))
+        }
     }
 }
 
@@ -1023,6 +1056,9 @@ impl Module for CModule {
 }
 
 #[cfg(test)]
+mod meaning;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1058,7 +1094,16 @@ mod tests {
             (320 + OUTSIDE_FRAME, Some(id(2)))
         );
         assert_eq!((frames.stub, frames.adapter), (48 + OUTSIDE_FRAME, 0));
-        let dynamic = "code.c:10:_Main.a\t96\tdynamic\n";
-        assert!(frames.add(&part, dynamic).is_err());
+        assert!(
+            frames
+                .add(&part, &usage.replace("static", "dynamic"))
+                .is_err()
+        );
+        let partial: Vec<&str> = usage.lines().take(3).collect();
+        let said = frames
+            .add(&part, &partial.join("\n"))
+            .expect_err("one is missing");
+        assert!(said.contains("frames of 1 of 3 functions"), "{said}");
+        assert!(frames.add(&part, "").is_err(), "an empty report");
     }
 }

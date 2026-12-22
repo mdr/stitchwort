@@ -163,7 +163,8 @@ impl Clang {
                 &[],
             ));
         }
-        if !dir.0.join("probe.su").is_file() {
+        let usage = std::fs::read_to_string(dir.0.join("probe.su"));
+        if !usage.is_ok_and(|usage| usage.contains("probe_busy")) {
             return Err(unfit("it doesn't report stack sizes (-fstack-usage)", &[]));
         }
         let version = said
@@ -400,6 +401,12 @@ impl Build {
                             && let Some(&i) = wanted.get(next.fetch_add(1, Ordering::Relaxed))
                         {
                             let result = self.one(&dir, i, &parts[i]);
+                            // At once, so that it's kept whatever becomes of
+                            // the others. One that can't be is only compiled
+                            // again.
+                            if let (Ok(made), Some(path)) = (&result, kept(&parts[i])) {
+                                let _ = write(&path, made);
+                            }
                             failed.fetch_or(result.is_err(), Ordering::Relaxed);
                             results.lock().expect("no panic").push((i, result));
                         }
@@ -407,12 +414,7 @@ impl Build {
                 }
             });
             for (i, result) in results.into_inner().expect("no panic") {
-                let result = result?;
-                if let Some(path) = kept(&parts[i]) {
-                    // One that can't be kept is only compiled again.
-                    let _ = write(&path, &result);
-                }
-                made[i] = Some(result);
+                made[i] = Some(result?);
             }
             if let Some(cache) = &self.cache {
                 prune(cache, CAP);
@@ -452,10 +454,13 @@ impl Build {
                 said.join("\n")
             ));
         }
-        Ok(Made {
+        let made = Made {
             object: std::fs::read(dir.0.join(object)).map_err(failed)?,
             usage: std::fs::read_to_string(dir.0.join(usage)).map_err(failed)?,
-        })
+        };
+        // Before it is kept.
+        Frames::default().add(part, &made.usage)?;
+        Ok(made)
     }
 
     /// The name of the file that keeps `part`.
@@ -563,6 +568,30 @@ mod tests {
         assert!(read(&path).is_none(), "changed");
         std::fs::write(&path, &bytes[..20]).expect("written");
         assert!(read(&path).is_none(), "cut short");
+    }
+
+    #[test]
+    fn a_part_is_kept_though_another_fails() {
+        let Ok(clang) = Clang::find() else {
+            eprintln!("skipped: no clang to use");
+            return;
+        };
+        let dir = Scratch::new().expect("a folder");
+        let cache = dir.0.join("cache");
+        let build = Build {
+            clang,
+            cache: Some(cache.clone()),
+            jobs: 1,
+        };
+        // The longer is compiled first.
+        let part = |text: &str| Part {
+            text: text.to_string(),
+            lines: [(1, (0, cranelift_module::FuncId::from_u32(0)))].into(),
+        };
+        let good = part("int longer_than_the_other(int a) { return a; }\n");
+        let said = build.compile(&[part("int f( {\n"), good]).err();
+        assert!(said.is_some_and(|said| said.contains("error")));
+        assert_eq!(std::fs::read_dir(&cache).expect("made").count(), 1);
     }
 
     #[test]

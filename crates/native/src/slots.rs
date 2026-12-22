@@ -94,9 +94,9 @@ struct Slots<'a> {
 }
 
 impl Slots<'_> {
-    /// `stack_addr`s, and those with a constant added. A value is defined
-    /// before its uses in the layout, or isn't found, which is safe: then the
-    /// address it was made from went somewhere unknown.
+    /// `stack_addr`s, and those with a constant added. One made from an
+    /// address laid out after it isn't found; `step` then takes that address
+    /// to have gone somewhere unknown.
     fn find_addresses(&mut self) {
         let dfg = &self.func.dfg;
         for block in self.func.layout.blocks() {
@@ -215,7 +215,8 @@ impl Slots<'_> {
                     }
                 }
             }
-            _ if self.moved(inst).is_some() => {}
+            // Followed, unless its base was laid out after it.
+            _ if (dfg.inst_results(inst).iter()).any(|r| self.addresses.contains_key(r)) => {}
             _ => loose.extend(dfg.inst_values(inst)),
         }
         if mark {
@@ -318,5 +319,22 @@ mod tests {
         };
         assert!(leaks(false));
         assert!(!leaks(true));
+    }
+
+    /// The blocks aren't laid out in the order they run in.
+    #[test]
+    fn an_address_made_from_one_laid_out_later_is_not_followed() {
+        assert!(marked(|b, slot, _, _| {
+            let entry = b.current_block().expect("in the entry");
+            let [middle, late] = [(); 2].map(|()| b.create_block());
+            b.ins().jump(late, &[]);
+            b.insert_block_after(middle, entry);
+            b.switch_to_block(late);
+            let at = b.ins().stack_addr(I64, slot, 0);
+            b.ins().jump(middle, &[]);
+            b.switch_to_block(middle);
+            let next = b.ins().iadd_imm_s(at, 8);
+            b.ins().load(I64, MEMORY, next, 0);
+        }));
     }
 }
