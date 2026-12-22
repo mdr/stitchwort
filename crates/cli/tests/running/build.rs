@@ -1261,7 +1261,8 @@ fn verbose_says_what_was_compiled() {
     assert_eq!(said.lines().count(), 1, "{said}");
     assert!(!native_trampolines(&dir.join("micro_call")).is_empty());
 
-    // A function that performs effects.
+    // A function that performs effects. The fourth body is a constant, the
+    // operation that prints "go".
     let said = build_verbose(
         "countdown.sw",
         "import Std (IO, Nat)\n\n\
@@ -1273,7 +1274,7 @@ fn verbose_says_what_was_compiled() {
          def main(): {IO} () := countdown 2\n",
     );
     assert!(
-        said.starts_with("native: compiled 3 of the 3 bodies `main` reaches (frames of at most "),
+        said.starts_with("native: compiled 4 of the 4 bodies `main` reaches (frames of at most "),
         "{said}"
     );
     assert!(!native_trampolines(&dir.join("countdown")).is_empty());
