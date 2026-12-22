@@ -20,8 +20,10 @@ routine that spends 155 to 205 instructions on each cell, then ask the memory
 allocator for a new one. Freeing is 20 to 26% of disk, dijkstra and const-fold.
 A 60-line routine that puts the dead cell straight on the free list we already
 keep makes the core ten **1.09 times faster, and 1.13 times with clang**
-[measured, every program's output checked]. It has one cost to settle: scan's
-peak memory rises by 31%, because freed cells wait on our list.
+[measured, every program's output checked]. Its cost is memory, since
+freed cells wait on our list: scan's peak rises by 31%. With the list held to
+16 MB rather than 64, that falls to 8% and nearly all the speed stays (1.08
+times on the ordinary build).
 
 **Knowing each value's kind from its type is worth less than we hoped.** On the
 core ten it adds another 1.05 times (1.03 with clang). It matters on tree code:
@@ -42,14 +44,13 @@ disk and memory-game 1.5 to 1.6 times fewer.
 
 The first two rows are **[measured]** in one session, against Lean's cycles in
 SW-7460's table. The last two apply the gains **[measured]** in an earlier
-session. Stage 2's figure uses more knowledge than types alone give (§5). So clang and the first two stages
-together end near **1.9 times Lean**, and no change to the compiled code that I
+session. Stage 2's figure uses more knowledge than types alone give (§5). So
+clang and the first two stages together end near **1.9 times Lean**, and no change to the compiled code that I
 could find gets the core ten below about 1.75. The rest is in the programs and
 in the size of our values.
 
-**Recommendation:** build stage 1 now, with a limit on the memory it holds, then
-stage 2. Test stages 3 and 4 with
-the cheap probes in §6 before committing to them.
+**Recommendation:** build stage 1 now, with the list held to 16 MB, then stage 2.
+Test stages 3 and 4 with the cheap probes in §6 before committing to them.
 
 ## 2. The split, by program
 
@@ -164,7 +165,8 @@ memory: waiting cells are chained through their own dead count words.
 - *Memory:* the list may hold 64 MB, and a cell on it serves only cells of its
   own size. Peak memory, ordinary build [measured]: scan 251 to 329 MB,
   expressions 418 to 457, dijkstra 108 to 111, bridge 356 to 362, the other
-  eight programs unchanged or lower.
+  eight programs unchanged or lower. With the list held to 16 MB: scan 251 to
+  271, dijkstra 108 to 111, no other rise in the eight programs run.
 - It also makes the `Map.alter` copying above nearly harmless.
 
 **Use known kinds** (the templates in `n1.rs`). A value that can't hold a
@@ -227,11 +229,14 @@ ten, instructions for single programs.
 join it.
 - Core ten 1.09 and 1.13 times faster. disk -18% and -24%, const-fold -12% and
   -14%, dijkstra -9% and -13%, memory-game and rbmap within 1%.
-- *Stop line:* under 1.06 on the core ten once no program's peak memory rises by
-  more than 10%. The probe fails that on scan, so the list needs a smaller cap
-  or a cap for each cell size.
-- *Cheapest disproof:* rerun letter `f` of `kinds.patch` with the cap at 16 MB:
-  one constant. If the speed goes with the memory, stop and rethink.
+- *Stop line:* under 1.06 on the core ten with no program's peak memory up by
+  more than 10%.
+- *Cheapest disproof:* run, and it passed. With the list held to 16 MB (letter
+  `f` of `kinds.patch` and one constant) the ordinary build is 1.08 times faster
+  and the worst rise is scan's 8% [measured on seven of the ten; the other three
+  free little and are taken from the 64 MB run]. disk's saving falls from 18% to
+  14% of instructions, scan's from 8% to 4%. Not run through clang at 16 MB.
+- *Still to test:* a list a million cells deep.
 
 **Stage 2: known kinds in the templates.** Cost: medium.
 - Core ten 1.05 and 1.03 more. rbmap -20% and -22%, const-fold -11% and -18%,
@@ -292,7 +297,8 @@ clang [stages 1 and 2 measured, 3 estimated, 4 left out].
     fifth to a quarter of three of the five programs.
   - The change: one runtime routine that puts it back on our own free list.
   - What it should do: core ten 1.09 times faster, 1.13 with clang
-    [measured], for up to 64 MB more memory held, less if a smaller cap works.
+    [measured]; 1.08 on the ordinary build with the list held to 16 MB, which
+    keeps the memory rise under 10%.
 - **D4149: then stage 2, using only what declared types say?** [rec: yes, if
   its half-day test keeps at least 10% on rbmap]
   - The problem: compiled code asks what kind a value is when the type settles
