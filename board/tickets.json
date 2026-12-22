@@ -68713,7 +68713,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 12:56: lane done: data constants' first use pushes an uncounted frame on both runners; deep probe 54 → 53 frames; nat_shaped pin 254 → 242; instructions neutral (geomean −0.2%). Opus review started. Model result: Opus, worked, 21 min (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
