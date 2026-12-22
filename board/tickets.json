@@ -68280,16 +68280,16 @@
     {
       "id": 7417,
       "title": "[Opus] Runtime: closures and arrays could keep one shared field and give it up with themselves, as cells do since SW-7407 (measure first)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "worktree SW-7417",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
       "body": "",
       "created": "2026-12-20",
-      "updated": "2026-12-20",
+      "updated": "2026-12-22",
       "commits": []
     },
     {
