@@ -581,6 +581,26 @@ impl State {
         Ok(())
     }
 
+    /// Pushes a frame for constant code `code` of closed data
+    /// ([`crate::code::data_constants`]), counting no step and no frame:
+    /// its value is built as if in place, and nothing in it checks the
+    /// limits.
+    fn push_uncounted(&mut self, image: &Image, code: u32, ret: Ret) {
+        let base = self.regs.len();
+        grow_regs(
+            &mut self.regs,
+            base + image.codes[code as usize].regs as usize,
+        );
+        self.frames.push(Frame {
+            code,
+            pc: 0,
+            base: u32::try_from(base).expect("registers fit"),
+            env: None,
+            ret,
+        });
+        self.profile_entered(image, false);
+    }
+
     /// Replaces the top frame by one for `code`, with the arguments in
     /// `scratch`.
     fn replace(&mut self, image: &Image, code: u32, env: Option<Rc<Fun>>) -> Result<()> {
@@ -1281,7 +1301,12 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                         save!();
                         let code = image.global_code[g as usize].expect("a constant has code");
                         let to = u32::try_from(base + dst as usize).expect("registers fit");
-                        st.push(image, code, 0, None, Ret::Const { g, to })?;
+                        let ret = Ret::Const { g, to };
+                        if image.data[g as usize] {
+                            st.push_uncounted(image, code, ret);
+                        } else {
+                            st.push(image, code, 0, None, ret)?;
+                        }
                         continue 'outer;
                     }
                     let v = st.function_value(program, g);

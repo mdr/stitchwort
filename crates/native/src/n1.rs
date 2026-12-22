@@ -4684,12 +4684,18 @@ impl Gen<'_, '_> {
         self.assign(pc, dst, v);
         self.b.ins().jump(after, &[]);
 
-        // The first use: computed as the machine computes it, in a frame.
+        // The first use: computed as the machine computes it, in a frame;
+        // for closed data, one that counts no step or frame, as the value
+        // would be built in place (`Image::data`).
         self.b.switch_to_block(compute);
         self.b.set_cold_block(compute);
         let live = self.live(pc);
-        self.count_step(&live, &[]);
-        let frames = self.push_frame(&live);
+        let frames = if self.image.data[g as usize] {
+            self.frames
+        } else {
+            self.count_step(&live, &[]);
+            self.push_frame(&live)
+        };
         let code = self.image.global_code[g as usize].expect("a constant has code");
         let f = self.func_ref(self.functions[&code]);
         let call = self.tagged(Part::Call, |g| g.b.ins().call(f, &[g.ctx, frames]));

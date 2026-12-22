@@ -552,10 +552,12 @@ fn tail_calls_of_every_shape_agree_with_the_machine() {
 // ----------------------------------------------------------- error traces
 
 /// The program of N2a's error-exit sweep: values live across direct calls,
-/// `Apply`, a constant's first computation and tail calls.
+/// `Apply`, a constant's first computation and tail calls. `big` is
+/// computed by a call, so its first use enters a frame (a constant of
+/// closed data would be built in place).
 const EXITS: &str = r#"import Std (IO, List)
 
-def big: Nat := 18446744073709551616 + 5
+def big: Nat := count 40 18446744073709551616
 
 def total: List Nat → Nat
   | [] => 0
@@ -608,7 +610,9 @@ fn sweep_error_traces(name: &str, source: &str) {
                 }
                 k += 1;
             }
-            assert!(k > 2, "{name}, {what}: {k}");
+            // At least two error exits swept: a tail loop under `main`
+            // needs only two frames.
+            assert!(k >= 2, "{name}, {what}: {k}");
         }
     });
 }

@@ -552,6 +552,43 @@ def main(): {IO} () :=
     });
 }
 
+/// A constant of closed data (here `Some (1, On)`, lifted from the base
+/// case) is built on its first use as if in place: the least step and
+/// frame limits are those of the same recursion building its result from
+/// a variable, which is no constant (SW-7442).
+#[test]
+fn a_constant_of_closed_data_takes_no_step_or_frame() {
+    let program = |base: &str| {
+        format!(
+            r#"import Std (IO)
+
+type Light = | On | Off
+
+def depth (n: Nat): Option (Pair Nat Light) :=
+  match n with
+    | 0 => {base}
+    | Succ k =>
+      match depth k with
+        | Some (a, l) => Some (a + 1, l)
+        | None => None
+
+def main(): {{IO}} () :=
+  match depth 20 with
+    | Some (a, _) => IO.print "${{a}}"
+    | None => IO.print "none"
+"#
+        )
+    };
+    with_stack(STACK, || {
+        let (constant, limits) = lowered(&program("Some (1, On)"));
+        let (built, _) = lowered(&program("Some (n + 1, On)"));
+        assert_eq!(
+            every_limit_agrees(&constant, limits),
+            every_limit_agrees(&built, limits)
+        );
+    });
+}
+
 /// Values live across calls of every kind (a direct call, a function value
 /// applied, a constant computed the first time, tail calls), in registers
 /// that native code keeps in machine registers (stage N2a). For every step
