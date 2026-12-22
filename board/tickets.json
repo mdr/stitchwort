@@ -1,5 +1,5 @@
 {
-  "next": 7452,
+  "next": 7454,
   "tickets": [
     {
       "id": 47,
@@ -68851,6 +68851,36 @@
     {
       "id": 7451,
       "title": "[Sonnet] Elaborating a plain Bool/Nat match whose goal mentions a huge call still computes it ~3 times (421/552 ms at tower 5 5 vs 0.3 ms for the family case); sample and fix as SW-7439/7440 did. Probe in docs/proposals/kernel-kept-calls.md §6 (SW-7444 F1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7452,
+      "title": "[Opus] A type mismatch whose types mention tower 6 3 % 7 still takes ~9 s: unify::structure::forced_rules runs the natives to compare; find a comparison that doesn't compute (as SW-7448 did for 0 + x); then shorten dead_branch_big_number's a_huge_number_in_a_type_mismatch test (9.5 s). Probe docs/reviews/repros/SW-7446-mismatch.sw (SW-7446 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7453,
+      "title": "[Sonnet] Bound the remaining quote_shown callers that decide which hypotheses a goal shows (goals.rs ~1106/1152/1197/1268/1276, numbers.rs, rewrite.rs, calc.rs) with a bounded variant that fails as quote_shown does (not falling back to written calls, which changed large-hypothesis-goal); hole probe 6 s → ~2 s expected. Also: Big (tower 1 5 % 7) shows 'computes to Big (152587890625 % 7)' (the % isn't run). docs/reviews/repros/SW-7446-goal-hole.sw (SW-7446 follow-ups)",
       "status": "backlog",
       "agent": "",
       "where": "",
