@@ -49,3 +49,9 @@ then `nix develop .#compare -c lake build disk_natural memory_game_natural`.
 | scan | 15.35 | mechanical 12.24, specialised 10.18 | 3.39 | 6.57 | |
 
 `tomap.sw`: 0.78 G, of which 0.33 G builds the list.
+
+**What an intermediate list costs** (SW-7487). `list-cost.sh` builds
+`list-cost.sw` and prints each variant's instructions an element, set-up taken
+off: walk 92.6, sumBy 131.4, map-sum 275.3, map-map-fused 171.6, map-map-sum
+439.6, filter-fused 177.9, filter-sum 253.4, own-fused 132.4, own 274.7,
+fresh-fused 268.4, fresh-map-sum 395.0, map-fold 183.3, tolist-fold 459.3.
