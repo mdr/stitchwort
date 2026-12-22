@@ -22,8 +22,7 @@ use crate::termination;
 use crate::unify_index::{Constraint, Outcome, Reason, Scope, unify};
 use crate::value::{
     Apart, Closure, DataArgs, Elim, Env, Head, Shared, Spine, Value, Values, apply, conv, eval,
-    eval_shared, force, force_ref, quot_value, quote, quote_as_written, quote_folded, unused,
-    uses_parameter,
+    eval_shared, force, force_ref, quot_value, quote, quote_as_written, unused, uses_parameter,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -269,11 +268,12 @@ impl<'g> Ctx<'g> {
         Ok(quote(&self.g, self.level(), value)?)
     }
 
-    /// [`quote_folded`]: glued calls kept as calls. Only for a term the
-    /// kernel evaluates again or checks, never one put in a checked term
-    /// (see "Read-backs that keep calls", by [`substitute`]).
+    /// [`quote_as_written`]: every glued call kept as the call, also one
+    /// that steps at once. Only for a term the kernel evaluates again or
+    /// checks, never one put in a checked term (see "Read-backs that keep
+    /// calls", by [`substitute`]).
     fn quote_kept(&self, value: &Value) -> Result<Term> {
-        Ok(quote_folded(&self.g, self.level(), value)?)
+        Ok(quote_as_written(&self.g, self.level(), value)?)
     }
 
     #[inline(never)]
@@ -2623,7 +2623,7 @@ struct Rebuilt<T> {
 /// multiplied out 3^(16^6) at each branch (SW-7434). The call means its
 /// unfolding, so the result is convertible with the folded readback's;
 /// it differs only where a call that steps at once is kept. Read back
-/// folded ([`quote_folded`]) that is the same term, but whatever in the
+/// folded ([`crate::value::quote_folded`]) that is the same term, but whatever in the
 /// elaborator reads a refined value as written ([`quote_as_written`]) sees
 /// the call where it saw the unfolding: `.read` on `Int.leq (NegSucc m)
 /// (NegSucc (Succ n)) = False` reads the `Int` test, not the `Nat` one it
@@ -3234,10 +3234,10 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // Read-backs that keep calls (D1293, extending D483's arguments-first
 // comparison; docs/proposals/goal-readback.md §6).
 //
-// Four read-backs keep glued calls as calls: a case's goal (`check_case`,
-// `check_num_case`) and a type whose universe is wanted (`sort_of`), with
-// `quote_folded`, and every value refined on entering a branch
-// (`substitute`), with `quote_as_written`.
+// Four read-backs keep glued calls as calls, with `quote_as_written`: a
+// case's goal (`check_case`, `check_num_case`), a type whose universe is
+// wanted (`sort_of`), and every value refined on entering a branch
+// (`substitute`).
 //
 // While a definition's body is checked the kernel evaluates with gluing on
 // (`admit_group`), so `f a` is a `Value::Call` until something looks
@@ -3248,10 +3248,12 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 // definition applied to the same arguments, so it unfolds to the same value
 // whenever something looks inside, and `conv` compares it by its unfolding
 // whenever comparing the arguments doesn't already find two calls equal.
-// So no verdict changes, only how much is written out. `quote_folded` still
-// reads back a call that steps at once as its unfolding; substitution keeps
-// even that one, since forcing it can cost without bound while nothing may
-// look at it (a closure's body is read back at every branch: SW-7434).
+// So no verdict changes, only how much is written out. Each keeps even a
+// call that steps at once, since forcing it can cost without bound while
+// nothing may look at it: a closure's body is read back at every branch
+// (SW-7434), and a goal `Big (tower 6 3 % 7)` multiplied out 3^(16^6) once
+// on reading back and once more for each arm it was compared with
+// (SW-7450).
 //
 // Only read-backs whose term is used up here: never one put in a checked
 // term (`Term::Eq`'s type, in `infer`), so checked terms and their hashes

@@ -4,7 +4,8 @@
 //! of `loop`'s equations, though no run ever reaches the call. Nor does
 //! generating a definition's equations compute one in a hypothesis's type
 //! (SW-7436), nor does entering an arm of a case on an indexed family compute
-//! one in the goal (SW-7439) or in a hypothesis's type (SW-7440).
+//! one in the goal (SW-7439) or in a hypothesis's type (SW-7440), nor does
+//! the kernel compute one in a case's goal (SW-7450).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -38,9 +39,8 @@ def f (k: Nat) (h: ∀ (u: Nat) => (if k == 1000 then tower 7 3 % 7 else u) = u)
 /// `tower 7 5` (5^(16^7)) in the goal of a case on an indexed family:
 /// entering the `N` arm read the goal back unfolded, multiplying the number
 /// out (minutes), and checking the arm against it did again. The `C` arm's
-/// error keeps the definition from the kernel, which still reads a case's
-/// goal back computed (SW-7437's review, F1), so only the elaborator is
-/// timed.
+/// error keeps the definition from the kernel, so only the elaborator is
+/// timed; [`FAMILY_GOAL_KERNEL`] times the kernel.
 const FAMILY_GOAL: &str = "namespace Probe
 
 type V (a: Type): Nat → Type =
@@ -82,6 +82,41 @@ def size (m: Nat) (b: Big ((tower 7 3) % 7)) (v: V Nat m): Nat := match v with
   | C x xs => 1
 ";
 
+/// [`FAMILY_GOAL`] with a `C` arm that checks, so the kernel sees `pick`:
+/// it read the case's goal back with `tower 7 5 % 7` computed, and then
+/// computed it again for each arm, to compare the arm's call with the
+/// number (`tower 6 3` took 14 s). Its equations still compute it
+/// (docs/proposals/kernel-kept-calls.md, stages 2 and 3), so the test
+/// leaves them out.
+const FAMILY_GOAL_KERNEL: &str = "namespace Probe
+
+type V (a: Type): Nat → Type =
+  | N: V a 0
+  | C (x: a) (xs: V a n): V a (Succ n)
+
+def tower: Nat -> Nat -> Nat
+  | 0, x => x
+  | Succ k, x => tower k (x * x * x * x * x * x * x * x * x * x * x * x * x * x * x * x)
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def base (k: Nat): Big k := MkBig 0
+
+def pick (m: Nat) (v: V Nat m): Big ((tower 7 5) % 7) := match v with
+  | N => base ((tower 7 5) % 7)
+  | C x xs => base ((tower 7 5) % 7)
+";
+
+#[test]
+fn a_huge_number_in_a_family_case_goal_is_not_computed_by_the_kernel() {
+    let (status, stderr) = run_within_30_s_with(
+        FAMILY_GOAL_KERNEL,
+        "family-goal-kernel",
+        &[("STITCHWORT_NO_EQUATIONS", "1")],
+    );
+    assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
 #[test]
 fn a_huge_number_in_a_hypothesis_is_not_computed_entering_a_family_case_arm() {
     checks_within_30_s(FAMILY_CONTEXT, "family-context");
@@ -112,6 +147,15 @@ fn checks_within_30_s(source: &str, name: &str) {
 /// Checks `source`, killing the check if it takes over 30 s (a failure: it
 /// computed the huge number); its exit status and error output.
 fn run_within_30_s(source: &str, name: &str) -> (std::process::ExitStatus, String) {
+    run_within_30_s_with(source, name, &[])
+}
+
+/// [`run_within_30_s`] with the environment variables `env` set.
+fn run_within_30_s_with(
+    source: &str,
+    name: &str,
+    env: &[(&str, &str)],
+) -> (std::process::ExitStatus, String) {
     let dir = std::env::temp_dir().join(format!("stitchwort-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create temp dir");
     let path = dir.join("probe.sw");
@@ -121,6 +165,7 @@ fn run_within_30_s(source: &str, name: &str) -> (std::process::ExitStatus, Strin
         .arg("--cache-dir")
         .arg(dir.join("cache"))
         .arg(&path)
+        .envs(env.iter().copied())
         .stdout(Stdio::null())
         .stderr(std::fs::File::create(dir.join("stderr")).expect("create stderr file"))
         .spawn()

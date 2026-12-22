@@ -2197,8 +2197,9 @@ fn kernel_read_backs_keep_calls() {
         steps_16 < 2 * steps_8,
         "a read-back unfolded `big`: {steps_8} steps, then {steps_16}"
     );
-    // The control: `mix 40 s` steps at once (by its case on 40), so it's
-    // read back unfolded, which the budget doesn't allow.
+    // `mix 40 s` steps at once (by its case on 40), and is kept as the
+    // call too, also within the budget: unfolded, it is 2^40 nodes
+    // (SW-7450; read back folded, it was refused with E-RESOURCE).
     let mut p = Prelude::new();
     let mix = define_mix(&mut p, "mix");
     let mix_of = |t: Term| app(Term::Def(mix), [p.num(40), t]);
@@ -2208,10 +2209,7 @@ fn kernel_read_backs_keep_calls() {
         pi("s", p.nat_ty(), eq(None, mix_of(v(0)), mix_of(v(0)))),
     );
     let body = lam("n", lam("s", on_nat(&p, 1, Term::Refl, Term::Refl)));
-    assert_eq!(
-        define_small(&mut p, "control", goal, body),
-        Err("E-RESOURCE")
-    );
+    assert_eq!(define_small(&mut p, "stepsAtOnce", goal, body), Ok(()));
 }
 
 #[test]
@@ -2289,6 +2287,22 @@ fn kept_calls_still_refuse_false_goals() {
     );
     let body = lam("n", on_nat(&p, 0, Term::Refl, Term::Refl));
     assert_eq!(define_small(&mut p, "wrongBig", goal, body), Err("E-REFL"));
+    // `(n s: Nat) -> mix 2 s = mix 3 s`, by a case on `n`: both calls step
+    // at once and are kept as written in the goal, and their unfoldings
+    // (`4s` and `8s` as sums of `s`) differ.
+    let mix = define_mix(&mut p, "mix");
+    let mix_of = |r: Term, s: Term| app(Term::Def(mix), [r, s]);
+    let goal = pi(
+        "n",
+        p.nat_ty(),
+        pi(
+            "s",
+            p.nat_ty(),
+            eq(None, mix_of(p.num(2), v(0)), mix_of(p.num(3), v(0))),
+        ),
+    );
+    let body = lam("n", lam("s", on_nat(&p, 1, Term::Refl, Term::Refl)));
+    assert_eq!(define_small(&mut p, "wrongMix", goal, body), Err("E-REFL"));
 }
 
 /// The erased placeholder reads back as the elision `…`, alone, applied and
