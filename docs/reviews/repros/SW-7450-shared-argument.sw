@@ -1,8 +1,9 @@
 -- SW-7450 review, F1: the goal holds `ignore True t`, which steps at once to
 -- `0`, where `t` is a tree of 2^40 nodes that shares its parts. Read back
--- folded, the kernel forced the call and dropped `t` (checked, 0.2 ms); read
--- back as written it writes `t` out and is refused with E-RESOURCE (size).
--- With 16 levels instead of 40 both check: 0.1 ms against 34 ms.
+-- folded, the kernel forces the call and drops `t` (0.2 ms); read back as
+-- written it writes `t` out, over the limit on a term's size. SW-7450's
+-- first version refused this with E-RESOURCE; now the kernel reads such a
+-- goal back folded instead, so it checks.
 
 namespace Probe
 

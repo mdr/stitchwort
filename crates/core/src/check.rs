@@ -270,7 +270,7 @@ impl<'g> Ctx<'g> {
     }
 
     /// Every glued call kept as the call, also one that steps at once, or
-    /// [`quote_folded`] where that is too large to write out
+    /// [`quote_folded`] where that is too large or too costly to write out
     /// ([`quote_as_written_or`]). Only for a term the kernel evaluates again
     /// or checks, never one put in a checked term (see "Read-backs that keep
     /// calls", by [`substitute`]).
@@ -2540,8 +2540,8 @@ pub fn reread(g: &Ev, level: usize, values: &[Value]) -> budget::Result<Vec<Valu
 /// evaluated again in `env`, computed as [`Rebuild`] does: a case's goal,
 /// made again for each branch. As substitution does, it keeps every glued
 /// call as the call, so a call that steps at once in the goal is not
-/// computed here (SW-7437), unless it is too large to write out: then it is
-/// read back folded.
+/// computed here (SW-7437), unless it is too large or too costly to write
+/// out: then it is read back folded.
 pub fn reread_in(g: &Ev, env: &[Value], values: &[Value]) -> budget::Result<Vec<Value>> {
     let readback = Readback::AsWrittenOrFolded;
     let mut rebuild = Rebuild::new(g, env, readback, None::<Unchanged<NoKnown>>);
@@ -2549,7 +2549,7 @@ pub fn reread_in(g: &Ev, env: &[Value], values: &[Value]) -> budget::Result<Vec<
 }
 
 /// [`reread`], but with every glued call kept as the call where that isn't
-/// too large to write out: for values the index unifier only substitutes
+/// too large or too costly to write out: for values the index unifier only substitutes
 /// into, so that a call in them isn't computed (SW-7440).
 pub fn reread_kept(g: &Ev, level: usize, values: &[Value]) -> budget::Result<Vec<Value>> {
     let identity: Vec<Value> = (0..level).map(Value::var).collect();
@@ -2565,12 +2565,12 @@ type NoKnown = fn(usize) -> Option<Apart>;
 #[derive(Clone, Copy)]
 pub(crate) enum Readback {
     /// [`quote_as_written`], as substitution reads back: every glued call
-    /// as the call, so nothing is computed (SW-7434). A part too large to
-    /// write out that way is read back by [`quote_folded`], which drops what
+    /// as the call, so nothing is computed (SW-7434). A part too large or
+    /// too costly to write out that way is read back by [`quote_folded`], which drops what
     /// a call that steps at once discards
     /// ([`quote_as_written_or`], SW-7455).
     AsWrittenOrFolded,
-    /// The same, with [`quote`] for a part too large to write out.
+    /// The same, with [`quote`] for a part too large or too costly.
     AsWrittenOrUnfolded,
     /// [`quote`].
     Unfolded,
@@ -2636,8 +2636,8 @@ struct Rebuilt<T> {
 /// it down, else it's kept as it is: what reading it back as written and
 /// evaluating that would make again, the call with its arguments.
 ///
-/// "Read back as written" is throughout "unless that is too large to write
-/// out": such a part is read back computing its calls instead
+/// "Read back as written" is throughout "unless that is too large or too
+/// costly to write out": such a part is read back computing its calls instead
 /// ([`quote_as_written_or`]), and is a convertible value.
 ///
 /// Substitution reads back as written ([`quote_as_written`]): every glued
@@ -3289,12 +3289,15 @@ impl<'g, K: Fn(usize) -> Option<Apart>> Unchanged<'g, K> {
 //
 // Neither is always the smaller. The unfolding can be huge (`grow 40 Leaf`),
 // and so can the call: `ignore True t` with `t` a tree of 2^40 nodes sharing
-// its parts is written with `t`, which its unfolding drops. So all four read
-// back as written, and folded (`quote_folded`, which computes a call that
-// steps at once) only where that meets the limit on a term's size
-// (`quote_as_written_or`, SW-7455). Choosing by size is sound for the reason
-// above: both terms evaluate to values convertible with the one read back, so
-// the goal, the type or the refined context means the same either way.
+// its parts is written with `t`, which its unfolding drops. Nor is either
+// always the cheaper: writing a lambda out evaluates its body, so `ignore
+// True (u => f30 Leaf)` can take 2^30 steps to write as a small term. So all
+// four read back as written, and folded (`quote_folded`, which computes a
+// call that steps at once) only where that passes the limit on a term's size
+// or an allowance of steps and big-number work (`quote_as_written_or`,
+// SW-7455, SW-7450). Choosing by size and cost is sound for the reason above:
+// both terms evaluate to values convertible with the one read back, so the
+// goal, the type or the refined context means the same either way.
 //
 // Only read-backs whose term is used up here: never one put in a checked
 // term (`Term::Eq`'s type, in `infer`), so checked terms and their hashes

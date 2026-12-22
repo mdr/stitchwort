@@ -239,15 +239,16 @@ three callers are `sort_of` (`check.rs` 1361), `check_case` (1898) and
 for a term that goes into a checked term, `quote_as_written` for a term it
 evaluates or checks again (substitution since SW-7434, a cast's ends at
 1556, and now these). `quote_folded`, and with it `matches_at_once`, is
-called from `check.rs` only where a value as written is too large ("Never
-narrows", below).
+called from `check.rs` only where a value as written is too large or
+too costly ("Never narrows", below).
 
 - **Removes** A and B: 3 of `pick`'s 3 computations; `pick`'s 14.0 s kernel
   time to about nothing (estimated: A's and B's costs are measured, the
   result isn't, since nothing was built).
 - **Kernel complexity:** one line. The folded read-back and
   `matches_at_once` (with its work list, about 100 lines of `value.rs` from
-  line 1494) stay on a kernel path, but only as the fallback on size.
+  line 1494) stay on a kernel path, but only as the fallback on size and
+  cost.
 - **Spec text:** `docs/core.md` line 294, the sentence beginning "The
   kernel's read-backs that are only evaluated again or checked": all of
   them keep every call; drop the clause that sets substitution apart. The
@@ -274,9 +275,15 @@ narrows", below).
   its answer, but resources can: a call that steps at once is now written
   with its arguments, and one its unfolding drops can be too large to write
   out (`ignore True t`, `t` a tree of 2^40 nodes sharing its parts:
-  `E-RESOURCE`). So `quote_kept` reads back folded, as before, where the
-  goal as written meets the size limit (`quote_as_written_or`, SW-7455), and
-  `quote_folded` and `matches_at_once` stay on that path of the kernel. The
+  `E-RESOURCE`). Or it can be small and take any number of steps to write,
+  since writing a lambda out evaluates its body (`ignore True (u => f30
+  Leaf)`, each `f` applying the one before twice; the second review's N1).
+  So `quote_kept` reads back folded, as before, where the goal as written
+  meets the size limit, or an allowance of steps and of big-number work of
+  its own (`quote_as_written_or`, SW-7455, SW-7450), and `quote_folded` and
+  `matches_at_once` stay on that path of the kernel. Failed attempts
+  cost an operation at most about 18 million steps, and 20,000 for each one
+  after that, so a definition that close to the 10 billion could be refused. The
   `d²/2` shape above also costs more (kernel time for a 40-deep match 5.5 ms
   to 42 ms, SW-7450's review, F2), so a definition already within a factor
   of about `d/2` of the step limit could still be refused; none is known.
@@ -373,7 +380,7 @@ statement.
    written). Go ahead?** It is the same move as SW-7434, which merged on a
    Fable review with no decision asked, so this may be the orchestrator's
    call by precedent; raised because the brief asks for every spec change.
-   What the kernel accepts doesn't narrow, given the fallback on size
+   What the kernel accepts doesn't narrow, given the fallback on size and cost
    (section 4). **Recommendation:
    yes**, with a Fable review and the whole soundness set, as for SW-7434.
 

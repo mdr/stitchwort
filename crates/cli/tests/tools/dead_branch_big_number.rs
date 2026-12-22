@@ -333,6 +333,84 @@ def f (b: Big ((tower 4 3) % 7) {tree}) (n: Nat): Nat := match n with
     assert!(status.success(), "check failed: {status}: {stderr}");
 }
 
+/// `ignore True (u => {body})` as a term of type `Nat`, small to write, where
+/// `body` may use `f30`, which applies `{f0}` 2^30 times.
+fn dropping_a_costly_lambda(ty: &str, f0: &str, body: &str) -> String {
+    let mut term = format!("ignore True ((u: Nat) => {body})");
+    for i in (1..=30).rev() {
+        let f = i - 1;
+        term = format!("((f{i}: {ty} -> {ty}) => {term}) ((x: {ty}) => f{f} (f{f} x))");
+    }
+    format!("(((f0: {ty} -> {ty}) => {term}) ((x: {ty}) => {f0}))")
+}
+
+/// A call that drops a lambda whose body is costly to evaluate, 2^30 steps
+/// or squaring 3 that many times, in a goal and in a hypothesis: kept as the
+/// call, it was written out with the lambda, evaluating it, and refused with
+/// E-RESOURCE after minutes (SW-7450).
+#[test]
+fn a_costly_lambda_a_call_drops_is_not_evaluated_entering_a_branch() {
+    let steps = dropping_a_costly_lambda("Nat", "x", "f30 0");
+    let digits = dropping_a_costly_lambda("Nat", "x * x", "f30 3");
+    for (name, call) in [("costly-steps", steps), ("costly-digits", digits)] {
+        let source = format!(
+            "namespace Probe
+
+type V (a: Type): Nat → Type =
+  | N: V a 0
+  | C (x: a) (xs: V a n): V a (Succ n)
+
+def ignore: Bool -> (Nat -> Nat) -> Nat
+  | True, t => 0
+  | False, t => 1
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def goal (v: Bool): Big {call} := match v with
+  | True => MkBig 0
+  | False => MkBig 1
+
+def hypothesis (h: Big {call}) (v: Bool): Nat := match v with
+  | True => 0
+  | False => 1
+
+def familyGoal (m: Nat) (v: V Nat m): Big {call} := match v with
+  | N => MkBig 0
+  | C x xs => MkBig 1
+
+def familyHypothesis (m: Nat) (h: Big {call}) (v: V Nat m): Nat := match v with
+  | N => 0
+  | C x xs => 1
+"
+        );
+        checks_within_30_s(&source, name);
+    }
+}
+
+/// Many arms, each reading back a hypothesis too large as written, and one
+/// that holds a huge number, which stays the call however many of the first
+/// have been read back computed (SW-7450). Generating the equations of such
+/// a match does compute the number, so the test leaves them out.
+#[test]
+fn a_huge_number_is_not_computed_after_many_read_backs_too_large() {
+    let tree = dropping_a_huge_tree("Leaf");
+    let (mut data, mut arms) = (String::new(), String::new());
+    for i in 0..20 {
+        data += &format!(" | E{i}");
+        arms += &format!("  | E{i} => {i}\n");
+    }
+    let source = format!(
+        "{DROPPING}
+type E ={data}
+
+def f (h: Nat -> Big 0 {tree}) (k: Nat -> Big 0 ((tower 7 3) % 7)) (e: E): Nat := match e with
+{arms}"
+    );
+    let vars = [("STITCHWORT_NO_EQUATIONS", "1")];
+    let (status, stderr) = run_with(&source, "many-arms", &vars);
+    assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
 fn checks_within_30_s(source: &str, name: &str) {
     let (status, stderr) = run_within_30_s(source, name);
     assert!(status.success(), "check failed: {status}: {stderr}");

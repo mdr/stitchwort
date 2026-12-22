@@ -633,6 +633,9 @@ pub struct Budget {
     /// Whether `read_words` ran out, stopping the operation until
     /// [`Budget::limited_words`] takes the stop back.
     read_words_out: Cell<bool>,
+    /// The steps the operation has spent on read-backs as written that
+    /// failed ([`Budget::attempt_written`]).
+    failed_written: Cell<u64>,
     /// A wall-clock deadline for the operations running, if the host set one
     /// ([`Budget::set_deadline`]), read every [`POLL`] steps like the
     /// cancellation flag.
@@ -679,6 +682,7 @@ impl Default for Budget {
             number_words: Cell::new(false),
             read_words: Cell::new(None),
             read_words_out: Cell::new(false),
+            failed_written: Cell::new(0),
             deadline: Cell::new(None),
             timed_out: Cell::new(false),
             work_cap: Cell::new(None),
@@ -722,6 +726,7 @@ pub struct Saved {
     limits: Option<Limits>,
     exhausted: Option<ResourceError>,
     out_of_stack: bool,
+    failed_written: u64,
 }
 
 /// A type that owns a [`Budget`] and knows what limits its own work runs with.
@@ -792,6 +797,25 @@ pub fn read_words() -> u64 {
             .unwrap_or(READ_WORDS)
     })
 }
+
+/// The most steps [`crate::value::quote_as_written_or`] gives its first
+/// attempt, a read-back that computes no call. Such a read still evaluates
+/// the bodies of the lambdas it writes out, without bound: `ignore True (u
+/// => f30 Leaf)`, each `f` applying the one before twice, is 2^30 steps
+/// where computing the call drops the lambda (SW-7450). As many steps as a
+/// term may have nodes, since each node takes one.
+pub const WRITTEN_STEPS: u64 = 2_000_000;
+
+/// The steps one operation may spend on attempts that fail
+/// ([`WRITTEN_STEPS`] each at most) before each later one gets only
+/// [`LATER_WRITTEN_STEPS`]: a match reads every hypothesis back in every
+/// arm, and each could fail (SW-7458).
+pub const FAILED_WRITTEN_STEPS: u64 = 8 * WRITTEN_STEPS;
+
+/// What an attempt gets once [`FAILED_WRITTEN_STEPS`] are spent. Not
+/// nothing: another value may hold a huge number (`tower 6 3 % 7`), a few
+/// nodes as written, that the other read-back would compute in every arm.
+pub const LATER_WRITTEN_STEPS: u64 = 20_000;
 
 impl Budget {
     /// Whether an operation is running: a guard outside one can't fire.
@@ -1015,6 +1039,7 @@ impl Budget {
             limits: self.limits.replace(Some(limits)),
             exhausted: self.exhausted.replace(None),
             out_of_stack: self.out_of_stack.replace(false),
+            failed_written: self.failed_written.replace(0),
         };
         self.entered.set(usize::MAX);
         self.entered_user.set(usize::MAX);
@@ -1067,6 +1092,7 @@ impl Budget {
         self.frame_limit.set(saved.frame_limit);
         self.limits.set(saved.limits);
         self.out_of_stack.set(saved.out_of_stack);
+        self.failed_written.set(saved.failed_written);
         let exhausted = if self.cancelled.get() {
             Some(ResourceError::Cancelled)
         } else {
@@ -1317,11 +1343,49 @@ impl Budget {
             *remaining = 0;
             return Ok(None);
         }
-        if self.exhausted.get().is_none() {
-            self.limit.set(outer);
-            self.arm();
-        }
+        // Also where something ran out: a caller further out may take that
+        // back (`limited_words`), and carries on with its own limit.
+        self.limit.set(outer);
+        self.arm();
         result.map(Some)
+    }
+
+    /// Runs `read`, a read-back of a value as written, within
+    /// [`WRITTEN_STEPS`] steps ([`LATER_WRITTEN_STEPS`] once the operation
+    /// has spent [`FAILED_WRITTEN_STEPS`] on attempts that failed) and
+    /// [`read_words`] words of big-number work of its own: `Ok(None)` where
+    /// it needs more, or its term is too large ([`ResourceError::Size`]),
+    /// for the caller to read the value back another way. The steps taken
+    /// stay charged. Running out of the operation's own steps (where
+    /// it has fewer left than the attempt may take), of stack or of time,
+    /// and being cancelled, are errors as usual.
+    ///
+    /// What the attempt noted for a report of running out is put back as it
+    /// was if it fails.
+    pub fn attempt_written<T>(&self, read: impl FnOnce() -> Result<T>) -> Result<Option<T>> {
+        // Outside an operation nothing would reset the count.
+        let counted = self.is_running();
+        let (too_large, ran_out_in) = (self.too_large.get(), self.ran_out_in.get());
+        let before = self.work.get();
+        let mut steps = if self.failed_written.get() < FAILED_WRITTEN_STEPS {
+            WRITTEN_STEPS
+        } else {
+            LATER_WRITTEN_STEPS
+        };
+        let read = self.limited(&mut steps, || self.limited_words(read_words(), read));
+        let read = match read {
+            Err(ResourceError::Size(_)) if self.exhausted.get().is_none() => None,
+            read => read?.flatten(),
+        };
+        if read.is_none() {
+            self.too_large.set(too_large);
+            self.ran_out_in.set(ran_out_in);
+            if counted {
+                let spent = self.work.get().saturating_sub(before);
+                self.failed_written.set(self.failed_written.get() + spent);
+            }
+        }
+        Ok(read)
     }
 
     /// Turns on or off whether a native operation on big numbers (past a
@@ -2150,5 +2214,75 @@ mod tests {
             Err(ResourceError::Work)
         );
         assert_eq!(b.exhausted(), Some(ResourceError::Work));
+    }
+
+    /// An attempt to read a value back as written that goes over its own
+    /// allowance hands over to another read-back; one that finds the
+    /// operation out of steps doesn't, though it had allowance left.
+    #[test]
+    fn an_attempt_as_written_gives_up_on_its_own_allowance_only() {
+        let b = Budget::default();
+        let over = WRITTEN_STEPS as u32 + 1;
+        let _op = b.operation(Limits::default());
+        assert_eq!(b.attempt_written(|| steps(&b, 10)), Ok(Some(())));
+        assert_eq!(b.attempt_written(|| steps(&b, over)), Ok(None));
+        assert_eq!(b.exhausted(), None);
+        assert_eq!(b.work.get(), 10 + u64::from(over), "charged");
+        assert_eq!(b.limit.get(), Limits::default().work);
+        let size = || Err::<(), _>(ResourceError::Size(7));
+        assert_eq!(b.attempt_written(size), Ok(None));
+        let _op = b.operation(Limits {
+            work: WRITTEN_STEPS / 2,
+            ..Limits::default()
+        });
+        let read = b.attempt_written(|| steps(&b, over));
+        assert_eq!(read, Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
+    }
+
+    /// Inside a part limited to fewer steps, going over is that part's to
+    /// take back; inside one limited in words of big-number work, running
+    /// out of those is, and the operation gets its own step limit back.
+    #[test]
+    fn an_attempt_as_written_nests_in_a_limited_part() {
+        let b = Budget::default();
+        let _op = b.operation(Limits::default());
+        let limit = b.limit.get();
+        let mut few = 100;
+        let read = b.limited(&mut few, || b.attempt_written(|| steps(&b, 200)));
+        assert_eq!(read, Ok(None));
+        assert_eq!((b.exhausted(), b.limit.get()), (None, limit));
+        let read = b.limited_words(10, || b.attempt_written(|| b.number_words(|| 20)));
+        assert_eq!(read, Ok(None));
+        assert_eq!((b.exhausted(), b.limit.get()), (None, limit));
+        assert_eq!(steps(&b, 3_000_000), Ok(()));
+    }
+
+    /// Once enough attempts have failed, an operation's later ones get a
+    /// smaller allowance; an operation started inside it has its own count,
+    /// and leaves the outer one's as it was.
+    #[test]
+    fn attempts_as_written_get_less_once_enough_have_failed() {
+        let b = Budget::default();
+        // What twenty attempts that fail take.
+        let failing = || {
+            let before = b.work.get();
+            for _ in 0..20 {
+                let read = b.attempt_written(|| steps(&b, WRITTEN_STEPS as u32 + 1));
+                assert_eq!(read, Ok(None));
+            }
+            b.work.get() - before
+        };
+        let more = LATER_WRITTEN_STEPS as u32 + 1;
+        let expected = 8 * (WRITTEN_STEPS + 1) + 12 * u64::from(more);
+        let _op = b.operation(Limits::default());
+        assert_eq!(failing(), expected);
+        {
+            let _inner = b.operation(Limits::default());
+            assert_eq!(b.attempt_written(|| steps(&b, more)), Ok(Some(())));
+            assert_eq!(failing(), expected);
+        }
+        assert_eq!(b.attempt_written(|| steps(&b, more)), Ok(None));
+        assert_eq!(b.attempt_written(|| steps(&b, 1_000)), Ok(Some(())));
     }
 }

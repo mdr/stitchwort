@@ -1332,10 +1332,10 @@ pub(crate) fn quote_or_written(
         None => {
             let mut written = true;
             let term = quote_as_written_or(g, level, value, || {
-                written = false;
                 let read = within_read_steps(g, || quote_unfolded(g, level, value))?;
-                // Over the steps again: the value as written is what is too
-                // large, so that is the error.
+                written = read.is_none();
+                // Over the steps again: as written with no allowance, so
+                // that being too large that way is the error.
                 read.map_or_else(|| quote_as_written(g, level, value), Ok)
             })?;
             Ok((term, written))

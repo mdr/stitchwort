@@ -4,11 +4,11 @@
 -- twice). Read back folded, the kernel forces the call and never enters the
 -- lambda (4,206 steps for `pick`); read back as written it writes the
 -- lambda out, which evaluates its body (41,947,264 steps, 855 ms). The term
--- is small, so the fallback on size never runs. With
--- STITCHWORT_WORK_LIMIT=10000000 this checks before SW-7450 and is
--- E-RESOURCE after; with 30 levels in place of 22 the default limit is
--- passed (extrapolated, not run). Put the type on a hypothesis instead and
--- substitution does the same since SW-7434 (4,564 steps to 167,776,716).
+-- is small, so a fallback on size alone never ran, and with 30 levels in
+-- place of 22 the default step limit would be passed. The same type on a
+-- hypothesis took substitution 167,776,716 steps from SW-7434 on (4,564
+-- before). Now a read-back as written has an allowance of 2 million steps,
+-- and past it the value is read back folded, so this checks.
 
 namespace Probe
 type T = | Leaf | Node (l: T) (r: T)

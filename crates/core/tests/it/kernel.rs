@@ -2271,6 +2271,83 @@ fn a_goal_whose_call_drops_a_huge_argument_still_checks() {
     }
 }
 
+/// `drop 0 (u => f 0)`, with `f` applying the identity 2^30 times: `0` once
+/// computed, and small as a term, but writing the lambda out evaluates its
+/// body.
+fn dropping_a_costly_lambda(p: &mut Prelude) -> Term {
+    let nat_ty = p.nat_ty();
+    let endo = || arrow(nat_ty.clone(), nat_ty.clone());
+    let first_only = case(1, p.nat, vec![(vec![], p.num(0)), (vec!["m"], p.num(1))]);
+    let ty = arrow(nat_ty.clone(), arrow(endo(), nat_ty.clone()));
+    let body = lam("n", lam("t", first_only));
+    let drop = define(&mut p.g, "drop", ty, body).expect("drop");
+    let dropped = app(Term::Def(drop), [p.num(0), lam("u", app(v(1), [p.num(0)]))]);
+    // `(f => … (f' => …) (x => f (f x)) …) (x => x)`.
+    let bind = |body: Term, f: Term| {
+        let ty = Rc::new(arrow(endo(), nat_ty.clone()));
+        app(Term::Ann(Rc::new(lam("f", body)), ty), [f])
+    };
+    let twice = || lam("x", app(v(1), [app(v(1), [v(0)])]));
+    let term = (0..30).fold(dropped, |body, _| bind(body, twice()));
+    bind(term, lam("x", v(0)))
+}
+
+/// A call kept as written is written with the argument it drops, and a
+/// lambda is written by evaluating its body: 2^30 steps here, where
+/// computing the call takes none of them. So a read-back as written has an
+/// allowance of steps, past which the call is computed (SW-7450's second
+/// review, N1 and N2). Without it each of these is refused with E-RESOURCE,
+/// at a limit well over what one attempt that fails takes.
+#[test]
+fn a_call_that_drops_a_costly_lambda_is_not_written_out() {
+    let mut p = Prelude::new();
+    let holds = data(&mut p.g, "Holds", vec![], Sort::Prop);
+    stitchwort_core::check::define_ctors(&mut p.g, holds, vec![ctor("Yes", vec![])])
+        .expect("Holds");
+    let costly = dropping_a_costly_lambda(&mut p);
+    let is = |p: &Prelude, rhs: usize| eq(None, costly.clone(), p.num(rhs));
+    let by_case = |p: &Prelude| lam("n", on_nat(p, 0, Term::Refl, Term::Refl));
+    let programs = [
+        ("goal", pi("n", p.nat_ty(), is(&p, 0)), by_case(&p), Ok(())),
+        (
+            "hypothesis",
+            pi("n", p.nat_ty(), pi("h", is(&p, 0), p.nat_ty())),
+            lam("n", lam("h", on_nat(&p, 1, p.num(0), v(0)))),
+            Ok(()),
+        ),
+        // A case on a proof asks for the sort of its goal, which is written
+        // out for that where it is a function type (`sort_of`).
+        (
+            "sort",
+            pi(
+                "h",
+                Term::Data(holds, vec![]),
+                pi("u", p.nat_ty(), is(&p, 0)),
+            ),
+            lam("h", case(0, holds, vec![(vec![], lam("u", Term::Refl))])),
+            Ok(()),
+        ),
+        (
+            "wrong",
+            pi("n", p.nat_ty(), is(&p, 1)),
+            by_case(&p),
+            Err("E-REFL"),
+        ),
+    ];
+    for (name, ty, body, verdict) in programs {
+        let before = p.g.machine.budget.total_work();
+        let saved = p.g.machine.budget.start(Limits {
+            work: 50_000_000,
+            ..Limits::default()
+        });
+        let got = define(&mut p.g, name, ty, body).map(|_| ());
+        p.g.machine.budget.restore(saved);
+        assert_eq!(got, verdict, "{name}");
+        let steps = p.g.machine.budget.total_work() - before;
+        assert!(steps < 10_000_000, "{name}: {steps} steps");
+    }
+}
+
 #[test]
 fn kept_calls_with_different_arguments_are_still_compared_by_unfolding() {
     let mut p = Prelude::new();
