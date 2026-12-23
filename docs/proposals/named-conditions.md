@@ -274,7 +274,11 @@ the stuck one is tried: the nearest alone, then each earlier one alone, then
 all together ("an earlier side, `i < xs.length`, would settle it"; "what the
 sides before it say, together, would settle it"). There the note prints no
 condition to copy, which would leave a side out
-(`examples/reject/named-condition-earlier-side-needed.sw`).
+(`examples/reject/named-condition-earlier-side-needed.sw`). In a statement,
+"state each side as a hypothesis of its own" is offered only where every
+side on the way is joined by `∧`; with an `∨` among them the note offers the
+implication alone, since separate hypotheses would say that every side holds
+(`examples/reject/statement-side-under-or-needs-earlier.sw`).
 
 - **`if` with several conditions, guards, recursion:** all already work
   unnamed, the branch knowing each conjunct (**[run]** `unnamed-branch.sw`,

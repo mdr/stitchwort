@@ -1520,7 +1520,7 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
                      …`: each side then knows the ones before it), or test one side at a time, \
                      each in an `if` of its own, which keeps the names"
                 ),
-                false => SEPARATE_HYPOTHESES.to_string(),
+                false => statement_note(&beside).to_string(),
             };
             return Ok(Some((label, note)));
         }
@@ -1562,9 +1562,24 @@ fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> 
     Ok(None)
 }
 
-/// The note for a statement of several sides, one of which needs another.
+/// The note for a statement of several sides, all joined by `∧`, one of
+/// which needs another.
 const SEPARATE_HYPOTHESES: &str =
     "state each side as a hypothesis of its own, `(h: …) (k: …)`, or as `… → …`";
+
+/// The same where one of the sides is joined by an `∨`: hypotheses of their
+/// own would say that every side holds.
+const AS_IMPLICATION: &str = "state what this side needs as its premise, `… → …`: the sides of an \
+                              `∨` can't be hypotheses of their own, which would say that each holds";
+
+/// The note for a statement (not a named condition) one of whose sides
+/// needs a side before it.
+fn statement_note(beside: &Beside) -> &'static str {
+    match beside.and && beside.outer.iter().all(|(_, and)| *and) {
+        true => SEPARATE_HYPOTHESES,
+        false => AS_IMPLICATION,
+    }
+}
 
 /// [`how_to_write`] where the side just before the goal's (`nearest`, as
 /// the goal's side would know it) doesn't settle it, and the condition has
@@ -1608,7 +1623,7 @@ fn earlier_sides(
                  before it), or test one side at a time, each in an `if` of its own, which keeps \
                  the names"
             .to_string(),
-        false => SEPARATE_HYPOTHESES.to_string(),
+        false => statement_note(beside).to_string(),
     };
     Ok(Some((label, note)))
 }

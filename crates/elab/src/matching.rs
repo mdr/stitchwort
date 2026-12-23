@@ -6198,9 +6198,16 @@ impl Generalise<'_> {
         Some((|| {
             let mut out = head.clone();
             for (k, (a, icit)) in args.iter().enumerate() {
-                let a = match self.kept_call(g, tr, a, under).filter(|_| k == 2) {
-                    Some(decision) => decision?,
-                    None => self.inside(k != 5).apply_under(g, a, under)?,
+                // Only the decision, and where its record can't be built
+                // the decision is generalised as the other arguments are.
+                let kept = match k {
+                    2 => self.kept_call(g, tr, a, under),
+                    _ => None,
+                };
+                let a = match kept {
+                    Some(Ok(decision)) => decision,
+                    Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+                    Some(Err(_)) | None => self.inside(k != 5).apply_under(g, a, under)?,
                 };
                 out = Term::App(Rc::new(out), Rc::new(a), *icit);
             }
@@ -6215,16 +6222,25 @@ impl Generalise<'_> {
     /// and its proofs, as they are, carried along the test's equation
     /// `d.holds[s] = d.holds[X]`, made from the scrutinee's. So it still
     /// decides the `if`'s proposition, which keeps the scrutinee.
+    ///
+    /// `None` with two scrutinees inside the decision: the proofs would
+    /// have to be carried along both equations at once, and along one the
+    /// record's test (every scrutinee replaced) isn't the equation's right
+    /// side. The decision is then generalised as usual.
     fn kept_call(&self, g: &Ev, tr: &Transport, d: &Term, under: usize) -> Option<Result<Term>> {
         if matches!(d.strip_loc(), Term::Ctor(..)) {
             return None;
         }
-        let (i, level) = self.exprs.iter().enumerate().find_map(|(i, e)| {
-            let level = (*tr.equations.get(i)?)?;
+        let mut inside = self.exprs.iter().enumerate().filter_map(|(i, e)| {
             let e = (*e)?;
-            let inside = d.subterms().any(|(t, u)| same_shifted(e, t, under + u, 0));
-            inside.then_some((i, level))
-        })?;
+            (d.subterms())
+                .any(|(t, u)| same_shifted(e, t, under + u, 0))
+                .then_some(i)
+        });
+        let (i, None) = (inside.next()?, inside.next()) else {
+            return None;
+        };
+        let level = (*tr.equations.get(i)?)?;
         Some((|| {
             let e = self.exprs[i].expect("found above");
             let field = |k| Term::Proj(tr.carry.decidable, k, Rc::new(d.clone()));
