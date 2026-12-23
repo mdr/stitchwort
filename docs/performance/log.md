@@ -181,6 +181,57 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7644: a large loop keeps its registers in variables (23 Dec 2026)
+
+- **Why.** Native code keeps a body of more than 128 registers or 512
+  instructions in a register file on the heap, compiled in parts, so that a
+  long list literal compiles quickly in a small frame. A loop over the limit
+  allocated and freed the file on every turn. Since SW-7627 leaves no call to
+  split a loop, 18 steps of an `Option` chain or 40 `(a ∧ b)` parts reach it.
+  Every jump in the table is where the loop crossed a limit
+  (`STITCHWORT_NATIVE_SIZES`).
+- **What.** (`n1.rs`, `registers_kept`, `runs_once`) A large body that nothing
+  it calls leads back to, and that applies no function, keeps its registers in
+  variables. Its frame is wide (15 to 20 KB at 80 to 100 helpers), but at most
+  one is pending, so it takes its room from the helpers' 8 MiB and doesn't
+  count towards the widest frame: no program's recursion gets shallower. In
+  such a body an operation on numbers has no error exit, as only a run that
+  counts numbers' words can stop there, and only tests run native code so
+  (`Options::number_words`; other code refuses such a run).
+- **Measured** (G instructions, whole program; the same answers on all three):
+
+  | Program | Before SW-7627 | After it | Now |
+  |---|---:|---:|---:|
+  | `Option` chain, 16 steps | 0.081 | 0.084 | 0.084 |
+  | 20 steps | 0.092 | 0.244 | 0.098 |
+  | 24 steps | 0.240 | 0.278 | 0.112 |
+  | 80 steps | 0.763 | 1.228 | 0.600 |
+  | 48 `unless (a \|\| b) (u => ...)` | 0.148 | 0.352 | 0.090 |
+  | 100 | 0.356 | 0.905 | 0.350 |
+  | 400 | 1.542 | 4.283 | 4.283 |
+  | 24 `when2` | 0.097 | 0.143 | 0.040 |
+  | 80 `step (pick c x)` | 0.747 | 0.985 | 0.496 |
+  | 100 `app (x => ...) n` | 0.457 | 0.560 | 0.197 |
+  | 24 `(a ∧ b)` parts | 14.570 | 1.604 | 1.604 |
+  | 48 | 41.884 | 19.989 | 2.900 |
+  | 96 | 66.524 | 40.008 | 5.504 |
+
+  SW-7627's own rows are unchanged, and so are the programs of `bench/compare`
+  (all within 0.5%, even on average).
+- **Cost: compiling.** Each call's exits write out the registers live there. 100
+  `unless` take 1.15 s and 567 MB to build where they took 0.09 s and 284 MB,
+  80 steps of the chain 0.82 s; 24 steps and 96 parts take no longer than
+  before. A budget on registers times exits (`LOOP_UNWOUND`) stops there.
+- **Not done: no exits for numbers in any body.** Smaller code, and 24 of 31
+  programs ran fewer instructions (memory-game 3.1%), but countdown-plain ran
+  5.1% more and SW-7627's `∨` rows 7% more, by register allocation alone.
+- **Not done: one shared exit a call.** The built programs were 6 to 10%
+  smaller, but took 1.1 to 1.7 times as long to compile.
+- **Left.** A nest past the budget (400 `unless`, 400 `app`), and a large body
+  that applies a function or can be reached from what it calls, still have a
+  register file. Those need a file that isn't allocated on every turn, or exits
+  that don't write out every register.
+
 ### SW-7627: a named condition of many parts makes no closure, and a test under a `let` makes no `Bool` (23 Dec 2026)
 
 - **Why.** Since SW-7547 the right side of `∧` and `∨` in `if h:` is a lambda.
@@ -243,13 +294,9 @@ in [../proposals/README.md](../proposals/README.md).
   test now stops at the first difference, so a tail's two fields are read in
   different branches: each read takes the pair apart again (`match v7 { MkPair(fst)
   => fst }` as an operand), where the eager form took it apart once.
-- **Left: big conditions in native code.** 24 `(a ∧ b)` parts take 1.59 G and 48
-  take 23.2 G (4.2 and 38.5 G before SW-7547): the profile shows the frame's
-  registers allocated and freed on each turn.
-  Nests of a program's own helpers reach it too, and now sooner, since no call
-  is left over to split the loop: 48 `unless (a || b) (u => ...)` take 0.353 G
-  where they took 0.148 G, and 20 steps of an `Option` chain 0.244 G where they
-  took 0.092 G. Below about 16 to 20 they are as fast or faster.
+- **Big conditions in native code** were left here: 48 `(a ∧ b)` parts and
+  nests of 20 or more helpers ran several times slower than half as many.
+  SW-7644, above, is that.
 - **Left: very deep nests build slowly.** 1,600 helpers applied inside each
   other build in 22 s and 726 MB, where they took 4 s and 221 MB; at 800 it is
   4 s against 2 s.

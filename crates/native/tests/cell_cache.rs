@@ -110,6 +110,7 @@ fn run(program: &Program, limits: Limits) -> Result<(), String> {
         trace_refcounts: false,
         count_bodies: false,
         pc_map: false,
+        number_words: false,
     };
     let image = stitchwort_rt::code::compile(program);
     let islands = compile(program, image, options).expect("compiles");

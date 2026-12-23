@@ -342,6 +342,7 @@ mod programs {
             trace_refcounts: false,
             count_bodies: false,
             pc_map: false,
+            number_words: false,
         };
         let limits = stitchwort_rt::Limits::from_core(Default::default());
         let compiled =

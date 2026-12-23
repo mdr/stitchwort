@@ -107,6 +107,10 @@
 //! old value only if an instruction before it may have filled the register
 //! (`first_fills`).
 //!
+//! A large body that nothing it calls leads back to ([`runs_once`]) is kept
+//! in variables all the same, up to a larger size, if its exits are few: its
+//! wide frame is never one of many (SW-7644).
+//!
 //! **Counting** (D1253). A call counts a step and checks the frame limit
 //! before it, then a frame is pending until it returns; a tail call counts
 //! a step; a constant computed for the first time is a call. These are the
@@ -196,6 +200,13 @@ pub struct Options {
     /// The code is the same as without the option: only Cranelift's
     /// source locations are set.
     pub pc_map: bool,
+    /// The code may be run with [`stitchwort_rt::Limits::number_words`] on:
+    /// each operation on numbers can then run out of steps, so it needs an
+    /// error exit. Off, a large body kept in variables has none there
+    /// (`Kept::VariablesOnce`), and such a run is refused
+    /// (`Crossing::counting_words`). Only the tests run native code so: the
+    /// counterexample search, which counts them, runs the machine.
+    pub number_words: bool,
 }
 
 /// What a stretch of a body's machine code does for its instruction, in a
@@ -764,6 +775,7 @@ pub fn compile_cached(
     // crossing private, so both outlive it.
     #[allow(unsafe_code)]
     let crossing = unsafe { abi::Crossing::new(code, tables, outline) };
+    let crossing = crossing.counting_words(options.number_words);
     Ok(Islands {
         crossing,
         _module: module,
@@ -1330,6 +1342,9 @@ pub(crate) fn emit(
     let mut context = module.make_context();
     let mut builder_context = FunctionBuilderContext::new();
     let mut max_frame = 0;
+    // The registers and frames of the large bodies kept in variables.
+    let mut once_registers = 0;
+    let mut once_frames = 0;
     let mut widest = image.entry_code;
     let mut pc_map = options.pc_map.then(Vec::new);
     // With `STITCHWORT_NATIVE_PARTS=n`, every body has a register file and
@@ -1354,7 +1369,15 @@ pub(crate) fn emit(
         // register file's error exits would drop: its registers are
         // variables whatever its size (`borrow::MAX_REGS` keeps it small).
         let lends = body.borrowed.iter().any(|b| *b);
-        let in_file = keeps_register_file(body, variable_registers, part_instrs);
+        let kept = registers_kept(
+            image,
+            code,
+            (variable_registers, part_instrs),
+            options.number_words,
+            &mut once_registers,
+        );
+        let once = kept == Kept::VariablesOnce;
+        let in_file = kept == Kept::File;
         if sizes {
             eprintln!(
                 "size: {} regs={} instrs={} file={in_file} lends={lends}",
@@ -1444,6 +1467,7 @@ pub(crate) fn emit(
                     vars: Vec::new(),
                     file: None,
                     in_file,
+                    number_exits: options.number_words || !once,
                     parts: &parts,
                     range: start..end,
                     stubs: BTreeMap::new(),
@@ -1485,7 +1509,11 @@ pub(crate) fn emit(
                 .map_err(|e| fail(format!("{name} ({e})")))?;
             let bound = code_cache::define(&mut *module, id, &mut context, route.again())
                 .map_err(|e| fail(format!("{name} ({e:?})")))?;
-            if bound > max_frame {
+            // A large body in variables ([`runs_once`]) is pending once at
+            // most, so there's room for its frame beside the counted ones.
+            if once && once_frames + bound <= abi::ONCE_ROOM {
+                once_frames += bound;
+            } else if bound > max_frame {
                 (max_frame, widest) = (bound, code);
             }
             if let Some(compiled) = context.compiled_code()
@@ -2891,14 +2919,121 @@ impl Helpers {
 
 // ------------------------------------------------- registers maybe holding
 
-/// Whether a body's registers live in a register file on the heap (see
-/// "Large bodies" above) instead of in Cranelift variables. A body with
-/// borrowed parameters holds lent values, which a register file's error
-/// exits would drop: its registers are variables whatever its size
-/// (`borrow::MAX_REGS` keeps it small).
-fn keeps_register_file(body: &Code, variable_registers: u32, part_instrs: usize) -> bool {
-    let lends = body.borrowed.iter().any(|b| *b);
-    !lends && (body.regs > variable_registers || body.instrs.len() > part_instrs)
+/// Where a body keeps its registers (see "Large bodies" above).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kept {
+    /// In Cranelift variables.
+    Variables,
+    /// In variables, in a large body that [`runs_once`]: the loop of a long
+    /// condition or of a deep nest of small helpers, which would run several
+    /// times slower with a register file allocated on every turn.
+    VariablesOnce,
+    /// In a register file on the heap.
+    File,
+}
+
+/// Where body `code` keeps its registers, given the most `(registers,
+/// instructions)` of a body that isn't large, and the registers of the large
+/// bodies kept in variables so far, which it adds to. A body with borrowed
+/// parameters holds lent values, which a register file's error exits would
+/// drop: its registers are variables whatever its size (`borrow::MAX_REGS`
+/// keeps it small). With no registers allowed (`STITCHWORT_NATIVE_PARTS`),
+/// every other body has a file.
+fn registers_kept(
+    image: &Image,
+    code: u32,
+    (variable_registers, part_instrs): (u32, usize),
+    number_words: bool,
+    once_registers: &mut u32,
+) -> Kept {
+    let body = &image.codes[code as usize];
+    let large = body.regs > variable_registers || body.instrs.len() > part_instrs;
+    if !large || body.borrowed.iter().any(|b| *b) {
+        return Kept::Variables;
+    }
+    let all = *once_registers + body.regs;
+    if variable_registers == 0 || all > ONCE_ALL_REGISTERS || !runs_once(image, code, number_words)
+    {
+        return Kept::File;
+    }
+    *once_registers = all;
+    Kept::VariablesOnce
+}
+
+/// Whether body `code`, of a large body, can be kept in variables: it is
+/// [`pending_once`], and small enough to compile in one function.
+///
+/// Its error exits hand over every register that may hold a value, as in a
+/// smaller body; [`ONCE_UNWOUND`] bounds how many that is in all, and
+/// [`LOOP_UNWOUND`] if the body is a loop.
+fn runs_once(image: &Image, code: u32, number_words: bool) -> bool {
+    let body = &image.codes[code as usize];
+    if body.regs > ONCE_REGISTERS || body.instrs.len() > ONCE_INSTRS || !pending_once(image, code) {
+        return false;
+    }
+    let full = maybe_full(body);
+    let unwound: usize = (body.instrs.iter().zip(&full))
+        .map(|(instr, full)| {
+            let exits = match instr {
+                // Out of steps, out of frames, and the callee's error.
+                Instr::Call { .. } | Instr::Global { .. } => 3,
+                Instr::TailCall { .. } => 1,
+                Instr::Prim { op, .. } | Instr::TailPrim { op, .. } | Instr::Test { op, .. } => {
+                    usize::from(abi::charges_steps(*op, number_words))
+                }
+                _ => 0,
+            };
+            exits * full.len()
+        })
+        .sum();
+    let loops = body.instrs.iter().any(|instr| {
+        matches!(instr, Instr::TailCall { g, .. } if image.global_code[*g as usize] == Some(code))
+    });
+    unwound <= if loops { LOOP_UNWOUND } else { ONCE_UNWOUND }
+}
+
+/// Whether body `code` can have at most one frame pending: nothing it calls
+/// leads back to it, and it applies no function, which could. So its width
+/// doesn't count towards the widest frame, which decides how deep a program
+/// may recurse: the stack keeps room for the few bodies like it
+/// ([`abi::ONCE_ROOM`]). A tail call must be to a body of as many parameters
+/// at most: with more, it would grow the frame the callee runs in.
+fn pending_once(image: &Image, code: u32) -> bool {
+    let own = &image.codes[code as usize];
+    let mut seen = BTreeSet::new();
+    let mut todo = vec![code];
+    while let Some(at) = todo.pop() {
+        for instr in &image.codes[at as usize].instrs {
+            let g = match instr {
+                Instr::Apply { .. } | Instr::TailApply { .. } => return false,
+                Instr::Prim { op, .. } | Instr::TailPrim { op, .. }
+                    if matches!(op, PrimOp::Effect(_) | PrimOp::Text(TextNative::TextFold)) =>
+                {
+                    return false;
+                }
+                Instr::Call { g, .. } | Instr::TailCall { g, .. } | Instr::Global { g, .. } => *g,
+                _ => continue,
+            };
+            let Some(callee) = image.global_code[g as usize] else {
+                return false;
+            };
+            if at == code && matches!(instr, Instr::TailCall { .. }) {
+                if callee == code {
+                    continue;
+                }
+                if image.codes[callee as usize].params > own.params {
+                    return false;
+                }
+            }
+            if callee == code {
+                return false;
+            }
+            if seen.insert(callee) {
+                todo.push(callee);
+            }
+        }
+    }
+    true
 }
 
 /// A body that keeps its registers in a heap register file, and so runs
@@ -2919,12 +3054,14 @@ pub fn large_bodies(program: &Program, image: &Image) -> Vec<LargeBody> {
         return Vec::new();
     };
     let symbols = body_symbols(program, image);
+    let mut once_registers = 0;
     let mut out: Vec<LargeBody> = plan
         .bodies
         .iter()
         .filter_map(|&code| {
             let body = &image.codes[code as usize];
-            if !keeps_register_file(body, VARIABLE_REGISTERS, PART_INSTRS) {
+            let limits = (VARIABLE_REGISTERS, PART_INSTRS);
+            if registers_kept(image, code, limits, false, &mut once_registers) != Kept::File {
                 return None;
             }
             Some(LargeBody {
@@ -2954,6 +3091,24 @@ const VARIABLE_REGISTERS: u32 = 128;
 /// one with a register file) is compiled in parts of this many, which pass
 /// the frame on by tail calls. Real bodies have at most about 170.
 const PART_INSTRS: usize = 512;
+
+/// The most registers a large body that [`runs_once`] keeps in variables.
+const ONCE_REGISTERS: u32 = 1536;
+
+/// The most registers all such bodies of a program have, so that their frames
+/// fit in [`abi::ONCE_ROOM`]: a frame takes under 100 bytes a register.
+const ONCE_ALL_REGISTERS: u32 = 8192;
+
+/// The most instructions such a body has.
+const ONCE_INSTRS: usize = 8192;
+
+/// The most registers its error exits hand over, all told: code and compile
+/// time grow with this. About what a list literal of 100 calls has.
+const ONCE_UNWOUND: usize = 16 * 1024;
+
+/// [`ONCE_UNWOUND`] for a loop, which would allocate a register file on every
+/// turn. A body near this takes about a second to compile.
+const LOOP_UNWOUND: usize = 80 * 1024;
 
 /// A set of registers.
 #[derive(Clone, PartialEq, Eq)]
@@ -3344,6 +3499,14 @@ struct Gen<'a, 'm> {
     file: Option<IrValue>,
     /// Whether the body has a register file (`file`, once made).
     in_file: bool,
+    /// Whether an operation on numbers has an error exit, for running out of
+    /// steps: only a run that counts numbers' words can take it
+    /// (`Options::number_words`). Left out where exits cost most, in a large
+    /// body kept in variables. Leaving it out of every body makes them
+    /// smaller but moves Cranelift's register allocation about: of 31
+    /// benchmark programs, 24 ran fewer instructions (3.1% at most) but two
+    /// ran over 1% more (1.4% and 5.1%).
+    number_exits: bool,
     /// The body's parts: where each starts, and its function (the first is
     /// the body's own). One part unless the body has a register file.
     parts: &'m [(usize, FuncId)],
@@ -5343,7 +5506,7 @@ impl Gen<'_, '_> {
         let array = self.pointer_array(&o);
         let n = self.iconst(o.len() as u64);
         let out = self.spill_erased(o.len());
-        if abi::charges_steps(prim_op) {
+        if abi::charges_steps(prim_op, self.number_exits) {
             // The helper charges the steps of a result sized by an
             // argument, or of big numbers' words when they count, and sets
             // the error if they run out.
@@ -5620,7 +5783,7 @@ impl Gen<'_, '_> {
             self.b.ins().jump(slow, &[]);
         }
         self.b.switch_to_block(slow);
-        let charges = abi::charges_steps(op);
+        let charges = abi::charges_steps(op, self.number_exits);
         let op = self.i32const(self.numbering.op(op));
         let array = self.pointer_array(o);
         let n = self.iconst(o.len() as u64);

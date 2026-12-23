@@ -433,6 +433,7 @@ fn effect_examples_agree(check_rebuilds: bool) {
                             trace_refcounts: trace,
                             count_bodies: false,
                             pc_map: false,
+                            number_words: false,
                         };
                         let image = code::compile(&program);
                         let islands = compile(&program, image, options)

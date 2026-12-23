@@ -771,6 +771,7 @@ fn bodies_count_their_entries_when_asked() {
             trace_refcounts: false,
             count_bodies: true,
             pc_map: false,
+            number_words: false,
         };
         // The name's address (a data symbol) and the count call are in the
         // code only when asked for.
