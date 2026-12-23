@@ -433,6 +433,7 @@ impl Cx {
             lifted: HashMap::default(),
             open_copies: HashMap::default(),
             early: HashSet::default(),
+            simplified: HashSet::default(),
             worse: HashSet::default(),
             nested: 0,
             twins: twins.is_some(),
@@ -509,6 +510,8 @@ struct Cx {
     open_copies: HashMap<usize, Rc<OpenCopy>>,
     /// Globals simplified as they were made, which the drain skips.
     early: HashSet<usize>,
+    /// The functions whose bodies this run has simplified.
+    simplified: HashSet<usize>,
     /// Copies left unused because they cost more than the original
     /// ([`Simp::specialise`]).
     worse: HashSet<usize>,
@@ -800,6 +803,7 @@ impl Cx {
             native => native,
         };
         self.globals[i].kind = kind;
+        self.simplified.insert(i);
         self.busy = None;
     }
 
@@ -3078,6 +3082,15 @@ impl Simp<'_> {
         None
     }
 
+    /// Whether the copy `id`, given `own`, costs at most `limit`.
+    fn within(&self, id: GlobalId, own: &Own, limit: Limit) -> bool {
+        let GlobalKind::Function { body, .. } = &self.cx.globals[id.0 as usize].kind else {
+            return true;
+        };
+        cost_of(&body.expr).within(limit.cost)
+            && own.builds(&self.cx.lambdas, &body.expr) <= limit.own
+    }
+
     /// [`Simp::specialise`] for the `known` arguments of `args`, each with
     /// its position, shape and open values.
     fn copy_for(
@@ -3135,13 +3148,13 @@ impl Simp<'_> {
                 if !plain && self.cx.nested >= EARLY_DEPTH {
                     return None;
                 }
-                let mut limit = cost_of(&body.expr);
+                let mut shapes = Cost::default();
                 let mut own = Own::default();
                 for (_, shape, _) in known {
-                    self.shape_cost(shape, &mut limit);
+                    self.shape_cost(shape, &mut shapes);
                     own.add(shape);
                 }
-                let own_before = own.builds(&self.cx.lambdas, &body.expr);
+                let mut limit = Limit::of(&body.expr, shapes, &own, &self.cx.lambdas);
                 let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
                 let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
                 let cost = size(&body.expr);
@@ -3284,12 +3297,25 @@ impl Simp<'_> {
                     // given (more often than the original did): one built
                     // per round would pass the count above whenever the
                     // functions' own bodies build something.
-                    if !plain
-                        && let GlobalKind::Function { body, .. } =
-                            &self.cx.globals[id.0 as usize].kind
-                        && (!cost_of(&body.expr).within(limit)
-                            || own.builds(&self.cx.lambdas, &body.expr) > own_before)
-                    {
+                    if !plain && !self.within(id, &own, limit) {
+                        // The copy is simplified and the original may not
+                        // be yet: a `decreasing` definition comes before its
+                        // step, whose applies are still in the functions it
+                        // calls. Then the copy is held to what the original
+                        // costs once it is simplified too.
+                        if !self.cx.twins && !self.cx.simplified.contains(&i) {
+                            let busy = self.cx.busy;
+                            self.cx.nested += 1;
+                            self.cx.global(i);
+                            self.cx.nested -= 1;
+                            self.cx.busy = busy;
+                            self.cx.early.insert(i);
+                            if let GlobalKind::Function { body, .. } = &self.cx.globals[i].kind {
+                                limit = Limit::of(&body.expr, shapes, &own, &self.cx.lambdas);
+                            }
+                        }
+                    }
+                    if !plain && !self.within(id, &own, limit) {
                         self.cx.worse.insert(id.0 as usize);
                         return None;
                     }
@@ -4672,6 +4698,26 @@ impl Own {
             todo.extend(children(e));
         }
         count
+    }
+}
+
+/// The most a copy may cost: what the original `body` does and what the
+/// functions put in it do (`shapes`), and how many of those functions and
+/// records the original builds itself.
+#[derive(Clone, Copy)]
+struct Limit {
+    cost: Cost,
+    own: usize,
+}
+
+impl Limit {
+    fn of(body: &Expr, shapes: Cost, own: &Own, lambdas: &[Lambda]) -> Limit {
+        let mut cost = cost_of(body);
+        cost.add(shapes);
+        Limit {
+            cost,
+            own: own.builds(lambdas, body),
+        }
     }
 }
 
