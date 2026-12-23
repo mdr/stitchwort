@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: lines
+---
+Main.plusZero daeeb998216ac3a107f2aee3a2eb6315351554b218ff6f629459bba6d30ce264
+Main.noProofWritten 35a693cd143dc61a5f238d4a5b862d8c26aff185e9621272257917447c5851d5
