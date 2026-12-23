@@ -1797,13 +1797,42 @@ def Map.Tree.joinBuilt (buildRight: List (k, v) → (Map.Tree k v, List (k, v)))
 
 --| A tree of the first `size` entries of `entries` (all of them if there are
 --| fewer), half on each side of each node, and the entries after them: O(size).
+--| It is `Map.Tree.joinBuilt` of the two halves ([`Map.Tree.buildStep`]).
 -- `fuel` keeps the recursion structural; it is never less than `size`, so it
 -- never runs out.
+-- `joinBuilt` is written out, and a node of one key is made directly: a
+-- closure for the right half and two calls for a leaf's empty subtrees are a
+-- third of the cost of building a map from a sorted list.
 def Map.Tree.buildFuel: (fuel: Nat) → (size: Nat) → (entries: List (k, v)) → (Map.Tree k v, List (k, v))
   | Zero, _, entries => (Tip, entries)
   | Succ _, Zero, entries => (Tip, entries)
+  | Succ _, Succ Zero, [(key, value), ..rest] => (Bin 1 Tip key value Tip, rest)
   | Succ fuel, Succ m, entries =>
-    Map.Tree.joinBuilt (rest => Map.Tree.buildFuel fuel (m - m / 2) rest) (Map.Tree.buildFuel fuel (m / 2) entries)
+    match Map.Tree.buildFuel fuel (m / 2) entries with
+      | (l, []) => (l, [])
+      | (l, [(key, value), ..rest]) =>
+        match Map.Tree.buildFuel fuel (m - m / 2) rest with
+          | (r, after) => (Map.Tree.bin l key value r, after)
+
+--| A tree of no keys takes no entries, whatever the fuel.
+theorem Map.Tree.buildNone ∀ (fuel: Nat) (xs: List (k, v)): Map.Tree.buildFuel fuel 0 xs = (Tip, xs) := match fuel with
+  | Zero => byComputing
+  | Succ _ => byComputing
+
+--| A node's two halves joined: what `buildFuel` writes out.
+theorem Map.Tree.buildStep ∀ (fuel m: Nat) (xs: List (k, v)):
+    Map.Tree.buildFuel (Succ fuel) (Succ m) xs
+      = Map.Tree.joinBuilt (rest => Map.Tree.buildFuel fuel (m - m / 2) rest) (Map.Tree.buildFuel fuel (m / 2) xs) :=
+  match m, xs with
+    | Zero, [(key, value), ..rest] =>
+      rewrite Map.Tree.buildNone fuel [(key, value), ..rest], Map.Tree.buildNone fuel rest
+    | Zero, [] => rewrite Map.Tree.buildNone fuel ([]: List (k, v))
+    | Succ n, xs =>
+      match found: Map.Tree.buildFuel fuel (Succ n / 2) xs with
+        | (l, []) => byComputing
+        | (l, [(key, value), ..rest]) =>
+          match other: Map.Tree.buildFuel fuel (Succ n - Succ n / 2) rest with
+            | (r, after) => byComputing
 
 --| The tree's entries, followed by those left over, are the entries.
 theorem Map.Tree.joinBuiltOnto ∀ (buildRight: List (k, v) → (Map.Tree k v, List (k, v)))
@@ -1821,12 +1850,13 @@ theorem Map.Tree.buildOnto ∀ (fuel n: Nat) (xs: List (k, v)):
     | Zero, n => byComputing
     | Succ fuel, Zero => byComputing
     | Succ fuel, Succ m =>
-      Map.Tree.joinBuiltOnto
-        (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
-        (rest => Map.Tree.buildOnto fuel (m - m / 2) rest)
-        (Map.Tree.buildFuel fuel (m / 2) xs)
-        xs
-        (Map.Tree.buildOnto fuel (m / 2) xs)
+      rewrite Map.Tree.buildStep fuel m xs then
+        Map.Tree.joinBuiltOnto
+          (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
+          (rest => Map.Tree.buildOnto fuel (m - m / 2) rest)
+          (Map.Tree.buildFuel fuel (m / 2) xs)
+          xs
+          (Map.Tree.buildOnto fuel (m / 2) xs)
 
 theorem Map.Tree.joinBuiltSized ∀ (buildRight: List (k, v) → (Map.Tree k v, List (k, v)))
     (h: ∀ (rest: List (k, v)) => Map.Tree.Sized (buildRight rest).fst) (left: (Map.Tree k v, List (k, v)))
@@ -1841,11 +1871,12 @@ theorem Map.Tree.buildSized ∀ (fuel n: Nat) (xs: List (k, v)): Map.Tree.Sized 
     | Zero, n => Trivial
     | Succ fuel, Zero => Trivial
     | Succ fuel, Succ m =>
-      Map.Tree.joinBuiltSized
-        (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
-        (rest => Map.Tree.buildSized fuel (m - m / 2) rest)
-        (Map.Tree.buildFuel fuel (m / 2) xs)
-        (Map.Tree.buildSized fuel (m / 2) xs)
+      rewrite Map.Tree.buildStep fuel m xs then
+        Map.Tree.joinBuiltSized
+          (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
+          (rest => Map.Tree.buildSized fuel (m - m / 2) rest)
+          (Map.Tree.buildFuel fuel (m / 2) xs)
+          (Map.Tree.buildSized fuel (m / 2) xs)
 
 --| Keys in order: the tree's keys are above `lo` and below the first key
 --| left over, and the entries left over stay above `lo`.
@@ -1881,12 +1912,13 @@ theorem Map.Tree.buildWithin ∀ (ord: Ord k) (fuel n: Nat) (lo: Option k) (xs: 
     | Zero, n => Both Trivial asc
     | Succ fuel, Zero => Both Trivial asc
     | Succ fuel, Succ m =>
-      Map.Tree.joinBuiltWithin ord
-        (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
-        (lo2 rest asc2 => Map.Tree.buildWithin ord fuel (m - m / 2) lo2 rest asc2)
-        (Map.Tree.buildFuel fuel (m / 2) xs)
-        lo
-        (Map.Tree.buildWithin ord fuel (m / 2) lo xs asc)
+      rewrite Map.Tree.buildStep fuel m xs then
+        Map.Tree.joinBuiltWithin ord
+          (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
+          (lo2 rest asc2 => Map.Tree.buildWithin ord fuel (m - m / 2) lo2 rest asc2)
+          (Map.Tree.buildFuel fuel (m / 2) xs)
+          lo
+          (Map.Tree.buildWithin ord fuel (m / 2) lo xs asc)
 
 --| With enough fuel, what's left over is what `drop` leaves.
 theorem Map.Tree.joinBuiltRest ∀ (buildRight: List (k, v) → (Map.Tree k v, List (k, v))) (r: Nat)
@@ -1904,18 +1936,21 @@ theorem Map.Tree.buildRest ∀ (fuel n: Nat) (xs: List (k, v))
   match fuel, n with
     | Zero | Succ _, Zero => byComputing
     | Succ fuel, Succ m =>
-      Eq.trans
-        (Map.Tree.joinBuiltRest
-          (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
-          (m - m / 2)
-          (rest => Map.Tree.buildRest fuel (m - m / 2) rest (Nat.leTrans (m - m / 2) m fuel (Nat.subLe m (m / 2)) h))
-          (Map.Tree.buildFuel fuel (m / 2) xs)
-          (m / 2)
-          xs
-          (Map.Tree.buildRest fuel (m / 2) xs (Nat.leTrans (m / 2) m fuel (Map.Tree.halfLe m) h)))
-        (Eq.cong
-          (n => List.drop xs n)
-          (Eq.trans (Nat.addSucc (m / 2) (m - m / 2)) (Eq.cong Succ (Nat.addSubCancel (m / 2) m (Map.Tree.halfLe m)))))
+      rewrite Map.Tree.buildStep fuel m xs then
+        Eq.trans
+          (Map.Tree.joinBuiltRest
+            (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
+            (m - m / 2)
+            (rest => Map.Tree.buildRest fuel (m - m / 2) rest (Nat.leTrans (m - m / 2) m fuel (Nat.subLe m (m / 2)) h))
+            (Map.Tree.buildFuel fuel (m / 2) xs)
+            (m / 2)
+            xs
+            (Map.Tree.buildRest fuel (m / 2) xs (Nat.leTrans (m / 2) m fuel (Map.Tree.halfLe m) h)))
+          (Eq.cong
+            (n => List.drop xs n)
+            (Eq.trans
+              (Nat.addSucc (m / 2) (m - m / 2))
+              (Eq.cong Succ (Nat.addSubCancel (m / 2) m (Map.Tree.halfLe m)))))
 
 theorem Map.Tree.withinNoneHigh ∀ (ord: Ord k) (lo: Option k) (t: Map.Tree k v) (hi: Option k)
     (w: Map.Tree.Within ord lo hi t):
@@ -1997,7 +2032,7 @@ theorem Map.Tree.buildBalanced ∀ (fuel n: Nat) (xs: List (k, v))
           left.right
           (rewrite rest then arithmetic)
           (Both arithmetic arithmetic)
-      Both joined.left (arithmetic [joined.right])
+      rewrite Map.Tree.buildStep fuel m xs then Both joined.left (arithmetic [joined.right])
 
 --| The raw map of a sorted list's entries, O(n). The entries are counted once: the count is both the number of keys
 --| and the fuel the tree is built with.

@@ -2459,6 +2459,15 @@ test "map: toList holds what get finds" :=
 test "map: keys and values" := Map.keys Map.example == [1, 2, 3] ∧ Map.values Map.example == ["a", "b", "c"]
 test "map: fromList, later wins" := Map.toList (Map.fromList [(1, 1), (1, 2)]) == [(1, 2)]
 test "map: List.toMap" := [(3, "c"), (1, "a"), (2, "b"), (1, "z")].toMap == Map.fromList [(1, "z"), (2, "b"), (3, "c")]
+test "map: toMap of keys sorted, reversed, shuffled and repeated" :=
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 33].all (n =>
+    let sorted := [for i in 0 ..< n => (i, i * 2)]
+    let shuffled := [for i in 0 ..< n => (i * 13 % n, i * 13 % n * 2)]
+    let repeated := [for i in 0 ..< n, j in 0 ..< 2 => (i, i * 2 + j)]
+    sorted.toMap.toList == sorted
+      && sorted.reverse.toMap.toList == sorted
+      && shuffled.toMap.toList == sorted
+      && repeated.toMap.toList == [for i in 0 ..< n => (i, i * 2 + 1)])
 test "map: foldLeft" := Map.foldLeft Map.example 0 (acc key t => acc + key) == 6
 test "map: sumBy" :=
   Map.sumBy Map.example (key text => key * text.length) == 6
