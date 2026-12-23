@@ -28,6 +28,19 @@ def Expr.value: Expr → Int
 test "evaluate" := (Add (Num 2) (Mul (Num 3) (Neg (Num 4)))).value == -10
 -- end recursive
 
+-- begin environment
+type Binding =
+  | Bound (value: Int)
+  | Function (body: Expr) (env: Map.Tree Text Binding)
+
+def Binding.lookup (env: Map.Tree Text Binding) (name: Text): Option Binding := Map.Tree.get name env
+
+def applyEnv: Map.Tree Text Binding := Map.Tree.insert "x" (Bound 1) Map.Tree.empty
+
+test "a function holds its environment" :=
+  Binding.lookup (Map.Tree.insert "f" (Function (Num 2) applyEnv) applyEnv) "f" == Some (Function (Num 2) applyEnv)
+-- end environment
+
 -- begin record
 type Person = { name: Text, age: Nat }
 

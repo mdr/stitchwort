@@ -41,6 +41,22 @@ def Expr.value: Expr → Int
 test "evaluate" := (Add (Num 2) (Mul (Num 3) (Neg (Num 4)))).value == -10
 ```
 
+A type can't hold itself in a `Map`, as an interpreter's closure would hold its environment (`env: Map Text Binding`): the compiler refuses it (`E-POSITIVITY`). Use `Map.Tree`, the search tree a `Map` is made of, with the same key and value types. It has `Map.Tree.empty`, `Map.Tree.insert`, `Map.Tree.get` and `Map.Tree.remove`, each taking the tree last. Unlike a `Map`, two trees with the same entries can have different shapes, which `==` tells apart.
+
+<!-- snippet: data.sw#environment -->
+```stitchwort
+type Binding =
+  | Bound (value: Int)
+  | Function (body: Expr) (env: Map.Tree Text Binding)
+
+def Binding.lookup (env: Map.Tree Text Binding) (name: Text): Option Binding := Map.Tree.get name env
+
+def applyEnv: Map.Tree Text Binding := Map.Tree.insert "x" (Bound 1) Map.Tree.empty
+
+test "a function holds its environment" :=
+  Binding.lookup (Map.Tree.insert "f" (Function (Num 2) applyEnv) applyEnv) "f" == Some (Function (Num 2) applyEnv)
+```
+
 ## Every case must be handled
 
 The arms of a function, and the alternatives of a `match`, must cover every possible value. Leave one out and the program doesn't check:

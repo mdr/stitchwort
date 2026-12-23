@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-POSITIVITY] Error: `Value` is used inside a quotient type
+   ╭─[ reject/map-of-itself.sw:7:52 ]
+   │
+ 7 │ type Value = | Number (value: Nat) | Closure (env: Map Text Value)
+   │                                                    ───────┬──────  
+   │                                                           ╰──────── field `env` has `Value` inside `Map Text Value [ord := Text.instOrd]`, which is built on a quotient type
+   │ 
+   │ Note 1: data types can't be recursive through a quotient yet
+   │ 
+   │ Note 2: `Map.Tree`, the search tree a `Map` is made of, can hold `Value`: write the field as `(env: Map.Tree Text Value)`, and use `Map.Tree.empty`, `Map.Tree.insert` and `Map.Tree.get` on it
+───╯
