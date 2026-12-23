@@ -69799,13 +69799,13 @@
     {
       "id": 7507,
       "title": "The depth message still shows the optimiser's marks [sum] and [cells] in a function's name",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7484's review; older than that pass. source_name in crates/rt/src/shared.rs.",
+      "body": "From SW-7484's review; older than that pass. source_name in crates/rt/src/shared.rs.\n\n23 Dec 08:05: fixed in 0ba1fc987b (with SW-7529).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70130,13 +70130,13 @@
     {
       "id": 7529,
       "title": "Names of compiled copies reach the user: 'copied in Main.step[reuse]' in the array-copy note and --profile",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "On main today for [reuse]; SW-7518 would add [lend]. shared::source_name could drop both. From SW-7518's review. Goes with SW-7507.\n\n23 Dec 07:42: Sonnet lane with SW-7507 started, expected 25 min.",
+      "body": "On main today for [reuse]; SW-7518 would add [lend]. shared::source_name could drop both. From SW-7518's review. Goes with SW-7507.\n\n23 Dec 07:42: Sonnet lane with SW-7507 started, expected 25 min.\n\n23 Dec 08:05: fixed in 0ba1fc987b (with SW-7507): one shared::user_name; copies of one function add up. Profiles keep the [handled] mark on purpose. Not mended: derived instance names such as T.%instOrd.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
