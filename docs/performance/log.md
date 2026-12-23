@@ -181,6 +181,29 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7567: the derived `Show` of a type held in lists of itself is linear in a list's length (23 Dec 2026)
+
+- **Why.** `T.%m1%items` (`derive_show.rs`), left over from SW-7523, appended
+  each element's text to the text of the elements after it.
+- **What.** As `Show.itemsAfter`: it answers characters, ending in `]`, and
+  `T.%m1%show` makes one text of them. The text printed is the same.
+- **Measured** (Speedwell, `run`, warm cache, wall seconds, load not
+  controlled), one node with many children:
+
+| children | before | after |
+|---|---|---|
+| 5,000 | 0.32 | 0.09 |
+| 10,000 | 1.02 | 0.10 |
+| 20,000 | 3.83 | 0.11 |
+| 40,000 | 15.03 | 0.14 |
+
+- **Cost.** A deep chain of one-child lists (`Node [Node [..]]`) takes about
+  twice as long as before: 0.34 to 0.67 s at 2,000 deep, 1.14 to 2.48 s at
+  4,000. Each level now turns its child's text into a list of characters
+  rather than copying the text whole.
+- **Left:** depth is quadratic, before and after: each level copies its
+  child's text.
+
 ### SW-7523: showing a list takes time linear in its text, not quadratic (23 Dec 2026)
 
 - **Why.** Two generated programs stopped at the depth limit on the machine

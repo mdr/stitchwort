@@ -222,6 +222,31 @@ def main(): {IO} () := IO.print "${List.replicate 4000 2}"
     assert_eq!(out, format!("[{}]\n", vec!["2"; 4000].join(", ")));
 }
 
+/// The `Show` derived for a type held in lists of itself prints such a list
+/// in steps in proportion to its text too (SW-7567).
+#[test]
+fn a_derived_show_of_many_children_takes_linear_steps() {
+    let source = r#"
+import Std (IO, List, Nat, Text)
+
+type Tree = | Node (label: Nat) (children: List Tree)
+
+def main(): {IO} () := IO.print "${Tree.Node 1 (List.replicate 4000 (Tree.Node 2 []))}"
+"#;
+    let (out, result) = on_the_machine(
+        source,
+        Limits {
+            steps: 500_000,
+            frames: 10_000,
+            native_frames: 10_000,
+            number_words: true,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    let children = vec!["Node 2 []"; 4000].join(", ");
+    assert_eq!(out, format!("Node 1 [{children}]\n"));
+}
+
 /// A loop in tail position runs in constant space, however long.
 #[test]
 fn tail_calls_dont_grow_the_stack() {
