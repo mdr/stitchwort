@@ -184,11 +184,15 @@ enum Position {
 /// The explicit parameters of the type-former `head` (a data type, an
 /// ability, or a definition whose result is a type): for each, whether it's
 /// a type, and for a definition's, its name (a data type's parameters are
-/// given by position). `None` if `head` isn't one.
+/// given by position). `None` if `head` isn't one. `is_type` says a type is
+/// expected where `head` is applied: there a `new` type's name, which is
+/// its constructor's too, means the type, as it does when the signature is
+/// elaborated (`Elaborator::named`).
 fn type_former(
     e: &Elaborator,
     head: &Expr,
     bound: &[String],
+    is_type: bool,
 ) -> Option<Vec<(Option<String>, Option<bool>)>> {
     let Expr::Var(name) = head else {
         return None;
@@ -197,7 +201,14 @@ fn type_former(
         return None;
     }
     let is_sort = |ty: &Term| matches!(ty.strip_loc(), Term::Sort(_));
-    let data = match e.named(&name.text)? {
+    if is_type {
+        e.decl.type_names.borrow_mut().push(name.text.clone());
+    }
+    let named = e.named(&name.text);
+    if is_type {
+        e.decl.type_names.borrow_mut().pop();
+    }
+    let data = match named? {
         (Global::Data(d), _) => e.kernel.data(*d),
         // An ability's parameters are those of its operations' type.
         (Global::Ability(a), _) => e.kernel.data(e.tables.abilities[*a].op_data),
@@ -342,7 +353,7 @@ fn walk_at(
                 head = f;
             }
             args.reverse();
-            let params = type_former(e, head, bound);
+            let params = type_former(e, head, bound, is_type);
             // An unknown capitalised head (`NonEmptyList a`, not imported)
             // is most likely a type: its arguments count as types, so the
             // signature's error is the head's unknown name, not one at a
