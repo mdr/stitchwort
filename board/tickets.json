@@ -1,5 +1,5 @@
 {
-  "next": 7737,
+  "next": 7740,
   "tickets": [
     {
       "id": 47,
@@ -73041,7 +73041,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 6; one connection at a time at first. With a soak of a few million requests.",
+      "body": "docs/proposals/first-service.md step 6; one connection at a time at first. With a soak of a few million requests.\n\nRead by the orchestrator (6ce4b9bcd1): the loop is right, 12 of 12 tests and quotes-today's 6 rerun and pass. Two fixes under way: the 500 line prints the path percent-encoded; a staged close after each answer (Net.finish, asked of SW-7709) so a client with bytes still unread gets its answer. Orchestrator's calls: it listens on this machine only unless told otherwise; the clock and printing are given as functions. Waits for SW-7709 to merge; prelude hashes recorded then.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73381,7 +73381,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.",
+      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.\n\nSW-7710 hit it too: a named route list whose handlers perform an ability has no type today, and first-service.md §0's Http.Routes {Throw ApiError} doesn't parse.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73404,14 +73404,14 @@
     {
       "id": 7735,
       "title": "The HTTP reader reads the head again on each piece that arrives, and copies the buffer: keep its place",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "From SW-7708, bounded by the limits. Wants the law that more bytes never change an answer other than More; http.md 2.5 (a), (c).",
+      "body": "From SW-7708, bounded by the limits. Wants the law that more bytes never change an answer other than More; http.md 2.5 (a), (c).\n\nThe hostile review measured it (docs/reviews/SW-7734-http-reader.md, W1): 96 KB sent as one-byte chunks, one a write, holds a core for 55 s, and time grows four to six fold per doubling. So this is a way to stop a service, not a nicety: raised to now. Also a closed state after a request that asks to close, and the review's fuzz check as a small test.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73419,14 +73419,60 @@
     {
       "id": 7736,
       "title": "http://host?x=1 with no slash loses its query; Bytes.appendAssoc and appendEmpty move beside the length laws",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "microservice",
       "body": "From SW-7708.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7737,
+      "title": "A record of functions takes its ability row from its first field: { elapsed = Timer.elapsed, say = Emit.emit } against a type with a row parameter is a mismatch until each field is written as a lambda",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7710 (Http.Serve.Host). The same family as SW-5435, which fixed it for call arguments, and SW-5448.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7738,
+      "title": "Http client under the same Net.real as a server: Net would be in the row twice; settle when the client is designed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7710's report. Not now: the client is ordered later.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7739,
+      "title": "HTTP reader and printer: the hostile review's small fixes (absolute-form authority and host, Host checked, toBytes without defaults, CONNECT, 205, token names, line separators, bare CR, underscore framing names, repeated single-valued headers)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "From docs/reviews/SW-7734-http-reader.md, W2 to W8 and its question 2. Orchestrator's calls, following D4179 (strict): a target host that differs from Host is 400; a repeated authorization, content-type, cookie or other single-valued header is 400. The spelling of paths (//admin, /admin/, /%61dmin) waits for D4185.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
