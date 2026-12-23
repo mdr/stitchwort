@@ -182,8 +182,9 @@ and `matcher` is `P/P` although ours looks rules up in a `Map` and Lean's in a
 original ten, `wide` is the programs added to catch over-fitting to them
 (SW-2450, docs/reviews/SW-2450-benchmark-breadth.md), and `general` is the
 second comparison set (docs/proposals/lean-benchmarks.md §4). A **twin** is a
-program named another plus `-plain`, `-mechanical`, `-specialised` or `-hash`
-(the same program of ours against a Lean one on a hash map); it is in none of the means below, except where the like-for-like mean takes it.
+program named another plus `-plain`, `-mechanical`, `-specialised`, `-hash`
+or `-array` (the same program of ours against a Lean one on a hash map, or on
+arrays where ours uses lists); it is in none of the means below, except where the like-for-like mean takes it.
 
 After the tables, `compare.py` (and `cycles.py`) prints:
 

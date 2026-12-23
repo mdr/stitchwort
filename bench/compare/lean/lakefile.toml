@@ -110,6 +110,10 @@ name = "pipeline"
 root = "Compare.Pipeline"
 
 [[lean_exe]]
+name = "pipeline_array"
+root = "Compare.PipelineArray"
+
+[[lean_exe]]
 name = "validate"
 root = "Compare.Validate"
 

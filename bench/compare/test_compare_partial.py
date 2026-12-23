@@ -134,10 +134,10 @@ class PartialResults(unittest.TestCase):
         self.assertIn("| core P/P | 2.00x (1 programs) |", md)
         self.assertIn("Mixed, listed and in no style mean: beta (E/P).", md)
 
-    def test_a_hash_map_row_is_in_no_mean(self):
-        ratios = {"k": {"lean": 2.0}, "k-hash": {"lean": 8.0}}
-        sets = {"k": "general", "k-hash": "general"}
-        styles = {"k": "L/L", "k-hash": "L/L"}
+    def test_a_row_on_another_structure_is_in_no_mean(self):
+        ratios = {"k": {"lean": 2.0}, "k-hash": {"lean": 8.0}, "k-array": {"lean": 8.0}}
+        sets = dict.fromkeys(ratios, "general")
+        styles = dict.fromkeys(ratios, "L/L")
         text = compare.geomean_lines(ratios, sets, styles)
         self.assertIn("| general | - | 2.00x (1 programs) |", text)
         self.assertIn("| general L/L | 2.00x (1 programs) |", text)

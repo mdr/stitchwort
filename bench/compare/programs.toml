@@ -330,6 +330,16 @@ style = "L/L"
 args = ["2000000"]
 stitchwort = "bench/compare/pipeline/main.sw"
 
+# The same program of ours against a Lean one on arrays throughout, what a Lean
+# programmer would likely write for this many numbers. Lists against arrays
+# differ in kind, so this is a second row, which its `-array` name keeps out of
+# the means.
+[pipeline-array]
+set = "general"
+style = "L/L"
+args = ["2000000"]
+stitchwort = "bench/compare/pipeline/main.sw"
+
 # 20,000,000 records, one in ten invalid, each checked by code that fails three
 # calls down, caught per record: `Fail` against `Except`.
 [validate]
