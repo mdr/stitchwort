@@ -1,5 +1,5 @@
 {
-  "next": 7664,
+  "next": 7667,
   "tickets": [
     {
       "id": 47,
@@ -71069,17 +71069,21 @@
     {
       "id": 7582,
       "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\n23 Dec 17:50: built, Fable, 70 min (est. 60): 194 instructions a step (16,232 before, 184 predicted); a catch each step 523 (29,783). 200 random programs agree on four routes; the 34 bench/compare programs' code is unchanged, interp included (a catch with no state handler isn't covered). Larger than the design said: a handler around partial code has a different form. Depth: a recursion that isn't a tail call holds real frames, so the machine stops past 2 million deep where it would have taken hours; accepted by the orchestrator as the same trade as D4112. Opus review started.\n\n23 Dec 18:26: Opus review: merge. 213 random programs and 43 by hand agree; the step limit stops the same call on 13 programs; nothing that finished now stops. Five ordinary ways of writing the loop still miss the pass (log and tickets). Merged, verifier running.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\n23 Dec 17:50: built, Fable, 70 min (est. 60): 194 instructions a step (16,232 before, 184 predicted); a catch each step 523 (29,783). 200 random programs agree on four routes; the 34 bench/compare programs' code is unchanged, interp included (a catch with no state handler isn't covered). Larger than the design said: a handler around partial code has a different form. Depth: a recursion that isn't a tail call holds real frames, so the machine stops past 2 million deep where it would have taken hours; accepted by the orchestrator as the same trade as D4112. Opus review started.\n\n23 Dec 18:26: Opus review: merge. 213 random programs and 43 by hand agree; the step limit stops the same call on 13 programs; nothing that finished now stops. Five ordinary ways of writing the loop still miss the pass (log and tickets). Merged, verifier running.\n\n23 Dec 18:32: verifier passed (158 native, 154 rt, 14 clang, 30 counterexample, wasm). Model result: Fable, worked, 70 min (est. 60); reviewed by Opus, 36 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "7b0adca0bd",
+        "bc84755503",
+        "bcf3767cc7"
+      ]
     },
     {
       "id": 7583,
@@ -72099,7 +72103,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.\n\n23 Dec 18:25: built, Opus, 34 min (est. 25): rewrite repeatedly [h] on a huge call finishes in 1 to 3 s at about 200 MB; 25 forced probes and 8 at the real limit give identical terms. Two shapes left (p98, p99): a copy of the left side only in what the goal computes to needs a search a layer at a time. Short Fable review started.",
+      "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.\n\n23 Dec 18:25: built, Opus, 34 min (est. 25): rewrite repeatedly [h] on a huge call finishes in 1 to 3 s at about 200 MB; 25 forced probes and 8 at the real limit give identical terms. Two shapes left (p98, p99): a copy of the left side only in what the goal computes to needs a search a layer at a time. Short Fable review started.\n\n23 Dec 18:31: short Fable review: merge. 50 probes identical at the real limit; at the forced limit three rewrites check that main refuses (looking as written first finds a copy that the computed goal has folded away): in the accepting direction, and the kernel checks the term. Merges after SW-7582's checks.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72276,6 +72280,48 @@
       ],
       "epic": "performance",
       "body": "Findings 3 to 8 of docs/reviews/SW-7582-review.md, with one computation given to two sites, the REQUEST name shared by nested groups (safe today; drop rules whose to is REQUEST), a case of request nothing reaches, and declined sites keyed by their code alone.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7664,
+      "title": "stitchwort run --js leaves node running when stitchwort itself is killed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "A review's script timed out and killed stitchwort; its node child ran on for 31 minutes at a full core and 1.9 GB, with no parent (23 Dec 2026). Have node exit when its pipe closes or its parent goes. Until then, scripts that time out run --js must kill the whole process tree.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7665,
+      "title": "rewrite j runs out of memory where j is about something else and the goal also states a huge computation",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Finding 1 of docs/reviews/SW-7651-review.md; there after SW-7616 too, which only covered rules about the huge call: theorem u17 ∀ (n a: Nat) (j: a * 1 = 3): past 40 3 n + a * 1 = past 40 3 n + 3 := rewrite j, with past from crates/driver/tests/library/huge_call.rs. The trace stops after 'the motive gives the goal back': perhaps the hidden-copy check unfolding the motive with no bound (a guess). rewrite h, j checks and rewrite j, h doesn't. A rule that never applies should give its warning, not hang (u8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7666,
+      "title": "L-REWRITE-UNUSED may be wrong: a rewrite repeatedly that checks warns that a rule never applied (r42 in docs/reviews/SW-7651-probes)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7651's review; the same on main before it. Check first whether the proof closes without the rule.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
