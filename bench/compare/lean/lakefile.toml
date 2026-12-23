@@ -112,3 +112,7 @@ root = "Compare.Pipeline"
 [[lean_exe]]
 name = "validate"
 root = "Compare.Validate"
+
+[[lean_exe]]
+name = "stream_take"
+root = "Compare.StreamTake"
