@@ -346,7 +346,7 @@ impl SharedData {
 }
 
 /// The expressions directly inside `e`, to change.
-fn children_mut(e: &mut Expr) -> Vec<&mut Expr> {
+pub(crate) fn children_mut(e: &mut Expr) -> Vec<&mut Expr> {
     match e {
         Expr::Local(_)
         | Expr::Captured(_)
@@ -4445,7 +4445,7 @@ fn chain_cells(e: &Expr) -> usize {
 
 /// Whether `e` is `Nat` arithmetic on trivial values (`n + 1`, a count's
 /// next value): it calls nothing, so no recursion hides in it.
-fn arithmetic(e: &Expr) -> bool {
+pub(crate) fn arithmetic(e: &Expr) -> bool {
     match e {
         Expr::Prim(PrimOp::Nat(_), a) => a.iter().all(|x| trivial(x) || arithmetic(x)),
         _ => false,
@@ -4747,7 +4747,7 @@ fn passed_on(e: &Expr, p: Slot) -> bool {
 }
 
 /// The expressions directly inside `e`.
-fn children(e: &Expr) -> Box<dyn Iterator<Item = &Expr> + '_> {
+pub(crate) fn children(e: &Expr) -> Box<dyn Iterator<Item = &Expr> + '_> {
     match e {
         Expr::Local(_)
         | Expr::Captured(_)

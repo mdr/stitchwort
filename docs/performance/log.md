@@ -244,6 +244,50 @@ in [../proposals/README.md](../proposals/README.md).
 - **Not built:** under that bound it reaches at most 66 of 226 loop sites.
   [walker-copies.md](../proposals/walker-copies.md);
   [probes](../reviews/SW-7491-probes/README.md).
+### SW-7484: a loop's record carried as its fields; memory-game -39% (23 Dec 2026)
+
+- **Why.** A loop that keeps its state in a record takes it apart and builds it
+  again every turn. memory-game spent about a third of its instructions on that
+  ([natural-code-fast.md](../proposals/natural-code-fast.md), stage A).
+- **What.** `crates/rt/src/loop_records.rs`: a self-recursive tail loop gets a
+  copy that takes the record's fields, up to 8, and so does a helper that only
+  takes the record apart. The rules and what they refuse are in
+  [loop-records.md](../proposals/loop-records.md).
+- **Counted first.** 15 of 89 AoC days have such a loop, but few are hot.
+- **Measured** (Speedwell, the same compiler with the pass off and on, least of
+  5 interleaved runs, the days other than 2021 day 17 least of 2; load 1.7 to
+  2.6). Clang is `build --optimize`.
+
+  | | instructions | change | cycles | clang: instructions | change | cycles |
+  |---|---:|---:|---:|---:|---:|---:|
+  | memory-game | 12.41 / 7.52 G | -39.4% | -13.7% | 9.24 / 4.82 G | -47.9% | -15.8% |
+  | disk | 27.23 / 25.88 G | -5.0% | -2.6% | 21.65 / 20.36 G | -5.9% | -2.5% |
+  | the other eight of the core ten, const-fold, rbmap | | 0.0% | -0.3 to +0.3% | | 0.0% | -0.1 to +0.2% |
+  | 2018 day 6 | 10.37 / 9.74 G | -6.1% | -6.9% | | | |
+  | 2024 day 9 | 0.482 / 0.467 G | -3.1% | -3.2% | | | |
+  | 2021 day 17 | 0.711 / 0.708 G | -0.5% | +0.2% | 0.609 / 0.613 G | +0.7% | -1.0% |
+
+  2020 day 12, 2025 day 6 and 2026 days 6, 7, 9 and 10: -0.5 to 0.0% in
+  instructions. 2020 day 12 took 3.4% more cycles, of 11 million: too short a
+  run to tell. Peak memory is unchanged everywhere.
+- **After the review's fixes and with `main` merged in** (one run each):
+  memory-game 12.55 / 7.59 G, disk 26.41 / 25.07 G, off and on.
+- **No edge from many parameters.** Copies with 9 to 16 parameters in all took
+  fewer cycles than the record in all 48 pairs measured, so SW-7491's dear
+  helper of 13 sets no bound here (loop-records.md, "How many parameters").
+- **Size and compile time.** The formatter, the largest program: 32 bytes more in
+  88 MB; lowering 0.48 to 0.52 s without, 0.52 to 0.54 s with (two builds each).
+- **Steps, frames and cells made** never rise; steps fall by one a turn where a
+  helper is written in the loop. `loop_records::` in `crates/native/tests/it`
+  compares them with the pass off, under every limit, against the reference.
+- **Two traps.** (1) The copy builds a record where it ends, so `reuse` passed it
+  each list cell it had just emptied, round every turn: disk gained 0.7% until
+  the loop's own turns stopped taking them. (2) Writing a helper in the loop
+  probably loses its borrowed parameters (inferred): 2021 day 17 ran 14% more. A helper that takes a
+  field's fields apart is now called.
+- **Predicted and wrong:** 2021 day 17, 7 to 21%, from the count of cells.
+- **Not done:** loops that aren't tail calls (about 19% by hand), records in
+  records, results as fields, two records in one loop.
 
 ### SW-7490: a two-way match is two compares, and a known reuse token isn't tested again; core ten 2.2% fewer instructions, rbmap 7.7% (22 Dec 2026)
 

@@ -441,6 +441,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_LINTS` | Lints run; `0` turns them off. Part of every cache entry's key. | on unless `0` | `check` | |
 | `STITCHWORT_LINTS_CHILD` | Marks the child processes of `the_lints_switch_is_part_of_the_key`. | set | tests | |
 | `STITCHWORT_LOAD_PROOFS` | `0` loads without proofs, to measure a load. | on unless `0` | `check` | |
+| `STITCHWORT_LOOP_RECORDS` | The pass that carries a loop's record as its fields (docs/proposals/loop-records.md); `0` turns it off. | on unless `0` | `run`, `build` | |
 | `STITCHWORT_LSP_TRACE` | The language server writes what the checker does, and how long it takes, to stderr. | switch | `lsp` | |
 | `STITCHWORT_MAIN_CHECKOUT` | The main checkout `dev/fmt-meaning-oracle` compares against. | path | script | |
 | `STITCHWORT_MATCH_METRICS` | Prints the outcome of each `match` as-written attempt. | set | `check` | |

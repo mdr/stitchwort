@@ -1,6 +1,8 @@
 # A loop's record carried as its fields (SW-7484)
 
-22 December 2026, Opus. A design; nothing here is built. It is stage A of
+22 December 2026, Opus. The smallest first version (section 7) is built
+(23 December 2026); section 8 says how it differs from the design and what it
+gives. It is stage A of
 [natural-code-fast.md](natural-code-fast.md), whose section "Stage A's count"
 says where such loops are. **[measured]** is instructions on Speedwell with
 `main` at `fa5197f6dc`, the ordinary build, least of two runs, output checked.
@@ -144,3 +146,90 @@ Sections 2 and 3, no nesting, no results, self-recursion only.
 narrowly: 15 days where the line is 14.8, and disk at 5.2% where it is 5%. The
 case is memory-game, and that keeping a loop's state in a record would cost
 almost nothing, not a broad speed-up.
+
+## 8. As built (23 December 2026)
+
+`crates/rt/src/loop_records.rs`, with `STITCHWORT_LOOP_RECORDS=0` to turn it off.
+
+### How wide
+
+Loops of 20 million turns, by hand, instructions a turn, record / fields
+[measured; `wide.py` and `wide2.py` in the probes]:
+
+| | 3 fields | 5 | 8 | 3, clang | 5 | 8 |
+|---|---:|---:|---:|---:|---:|---:|
+| one field changes | 112 / 50 | 139 / 51 | 176 / 51 | 59 / 31 | 73 / 31 | 104 / 31 |
+| every field changes | 117 / 66 | 148 / 78 | 187 / 96 | 66 / 40 | 80 / 45 | 110 / 52 |
+| one changes, one turn in 16 | 127 / 114 | 129 / 114 | 131 / 113 | 75 / 70 | 76 / 70 | 78 / 70 |
+| all passed to a called helper, twice a turn | 646 / 601 | 672 / 613 | 713 / 633 | 436 / 435 | 442 / 443 | 464 / 451 |
+
+Fields never cost more on the ordinary build, and at most 1.2% more through clang
+(the helper with 2 fields). So the bound is 8, the widest measured, and there was
+no width at which to refuse.
+
+### How many parameters
+
+SW-7491 found a helper of 13 parameters some 60 cycles a turn dearer than one of 11.
+The bound of 8 is on the record's fields, so a copy can have more parameters than
+that in all. Loops and called helpers whose copy has 9 to 16, cycles a turn, record /
+fields [measured, least of 3 rounds on a quiet machine; `params.py` in the probes]:
+
+| the copy's parameters | 9 | 11 | 12 | 13 | 16 |
+|---|---:|---:|---:|---:|---:|
+| loop, 3 fields | 24 / 14 | 27 / 18 | 30 / 20 | 30 / 22 | 37 / 27 |
+| loop, 8 fields | 32 / 7 | 36 / 9 | 38 / 11 | 41 / 12 | 46 / 17 |
+| helper called twice a turn, 3 fields | 79 / 74 | 83 / 78 | 84 / 80 | 86 / 82 | 91 / 87 |
+| the same, 8 fields | 78 / 55 | 93 / 72 | 95 / 72 | 96 / 74 | 100 / 78 |
+| the same, 3 fields, adding up every number | 102 / 98 | 120 / 115 | 205 / 190 | 219 / 204 | 263 / 248 |
+
+The copy wins at every width, so there is no bound on the total. The last row does
+jump by 80 cycles, but at the same program with the pass on and off, where the helper
+has 12 and 10 parameters: it comes with the ninth number added up, not with a number of
+parameters. Why, I didn't look into. Above 16 nothing was measured. The widest copy
+in memory-game, disk and the days of section 7 has 6.
+
+### Changes to the design
+
+- **Only tail calls.** Section 2 allowed any call of itself. The first turn stays
+  in the original (next point), so a loop that isn't a tail call would take one
+  frame more. Such loops would save about 19% by hand; they are left alone.
+- **No match at the entry.** A call with a record built elsewhere calls the
+  original, whose first turn takes it apart and goes on in the copy. A loop of no
+  turns then builds nothing it didn't before. So does a call with a record of
+  constants, which is shared for the whole run.
+- **"Rebuilt only on some paths"** is carried where the other paths pass the record
+  on unchanged, which gained too (the table's third row), and refused where one
+  gets it from anywhere else.
+- **A helper is inlined unless it takes apart a record inside a record.** 2021-17's
+  `past` inlined made the program run 14% more [measured]. The likely reason, from
+  reading the code and not checked further: in its own body such a field is
+  borrowed, in the loop's it is counted on every read.
+- **Reuse tokens.** The copy builds a record at its end, so `reuse` handed it the
+  emptied cell of every list element it walked, which left disk with 0.7% of its 5%.
+  The copy's own next turn now takes only the token the loop was entered with
+  (`Compiler::claim_for_call`).
+
+### Results
+
+Instructions, pass off / on, the same compiler [measured: least of 5 interleaved
+runs on a quiet machine; the days other than 2021-17 least of 2]:
+
+| | ordinary build | | `--optimize` | |
+|---|---:|---:|---:|---:|
+| memory-game (cycles −14%, −16%) | 12.41 / 7.52 G | −39.4% | 9.24 / 4.82 G | −47.9% |
+| disk (cycles −3%, −2%) | 27.23 / 25.88 G | −5.0% | 21.65 / 20.36 G | −5.9% |
+| the other eight of the core ten, const-fold, rbmap | | 0.0% | | 0.0% |
+| 2018-06 | 10.37 / 9.74 G | −6.1% | | |
+| 2024-09 | 0.482 / 0.467 G | −3.1% | | |
+| 2021-17 | 0.711 / 0.708 G | −0.5% | 0.609 / 0.613 G | +0.7% |
+| 2020-12, 2025-06, 2026-06, 2026-07, 2026-09, 2026-10 | | −0.5 to 0.0% | | |
+
+- **2021-17 was estimated at 7 to 21% and gives 0.5%.** The estimate priced each
+  cell at memory-game's 132 instructions. In the optimised code its two inner records
+  are still built every turn, and `past` and `fallen` are still called, with one
+  argument more. That these eat the gain is likely, not measured.
+- **memory-game** is at 61% of its former instructions; the hand-written plain twin
+  was at 63%, on the `main` of section 1.
+- **Code size and compile time:** the formatter, the largest program, grows by 32
+  bytes in 88 MB; lowering took 0.48 to 0.52 s without the pass and 0.52 to 0.54 s
+  with it, two builds each.
