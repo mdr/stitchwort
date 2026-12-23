@@ -1,5 +1,5 @@
 {
-  "next": 7689,
+  "next": 7690,
   "tickets": [
     {
       "id": 47,
@@ -71834,7 +71834,7 @@
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.\n\n23 Dec 19:40: Net needs, from docs/proposals/postgres.md section 9: a time limit on receive, an explicit close, and starting TLS on an open connection. From service-crypto.md: later, the server certificate's hash.",
+      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.\n\n23 Dec 19:40: Net needs, from docs/proposals/postgres.md section 9: a time limit on receive, an explicit close, and starting TLS on an open connection. From service-crypto.md: later, the server certificate's hash.\n\n23 Dec 19:48: from docs/proposals/scopes.md: handles need a sweep that closes what a program, later a request, left open, with a log line; a transaction as a handle rolls back when closed without a commit.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72470,17 +72470,19 @@
     {
       "id": 7675,
       "title": "Paper: tidying up whatever happens: a scope that closes when its code returns, fails, is dropped or is resumed twice",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/parking-experiment.md: a before/body/after scope is skipped by a handled Throw today, and by a dropped request; a request resumed twice commits twice. Evidence in parking/scopes.sw.",
+      "body": "docs/proposals/parking-experiment.md: a before/body/after scope is skipped by a handled Throw today, and by a dropped request; a request resumed twice commits twice. Evidence in parking/scopes.sw.\n\n23 Dec 19:48: merged; 19 sample tests pass (run by the orchestrator). Recommends the smallest start: closing in std, the host's handle table as the owner with a sweep for what's left open, nothing new in the language. The orchestrator takes that for now, as it closes nothing off. Model result: Fable, worked, 9 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "4df232605c"
+      ]
     },
     {
       "id": 7676,
@@ -72672,6 +72674,21 @@
       ],
       "epic": "microservice",
       "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7689,
+      "title": "std: closing, a scope that runs its closing step when the body returns or fails",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/scopes.md, option A; the sample is scopes/closing.sw. Its doc must say what it can't see: a handler for another ability that drops the body.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
