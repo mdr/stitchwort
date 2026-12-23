@@ -1,0 +1,15 @@
+[package]
+name="big"
+version="0.1.0"
+edition="2021"
+resolver="3"
+rust-version="1.99"
+[dependencies]
+num-bigint="=0.5.1"
+num-integer="0.1"
+num-traits="0.2"
+malachite-nz=">=0.4"
+malachite-base=">=0.4"
+dashu-int="0.6"
+[profile.release]
+debug=1
