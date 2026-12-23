@@ -1,5 +1,5 @@
 {
-  "next": 7697,
+  "next": 7700,
   "tickets": [
     {
       "id": 47,
@@ -72612,17 +72612,19 @@
     {
       "id": 7684,
       "title": "Paper: text in the source that the compiler checks against a type: SQL with holes, addresses, others",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Both docs/proposals/postgres.md (question 1: statements as literals whose holes become parameters) and routing.md (candidate C: an address as checked text) want it.",
+      "body": "Both docs/proposals/postgres.md (question 1: statements as literals whose holes become parameters) and routing.md (candidate C: an address as checked text) want it.\n\n23 Dec 19:56: samples rerun by the orchestrator. A text literal checked by its type, as a numeral is; today an [auto] proof already refuses a spliced text, unless the program sets out to get round it. The orchestrator's call: stage 0 (two fixes to auto) goes on the list; the feature waits until the SQL library needs it, and so do its three questions. Model result: Fable, worked, 8 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "acb60c810d"
+      ]
     },
     {
       "id": 7685,
@@ -72704,8 +72706,8 @@
     {
       "id": 7690,
       "title": "if h: i < xs.length && xs.getLt i == x (and ||) is refused, though the unnamed if works: each side is checked on its own",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
@@ -72799,6 +72801,50 @@
       ],
       "epic": "microservice",
       "body": "docs/proposals/running-a-service.md stage C; after connections and Service.loop exist (host-abilities.md stages 3 and 4).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7697,
+      "title": "auto doesn't compute a sealed function on a closed value outside its home, though byComputing does; and E-AUTO-FALSE hides what was computed",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/checked-text.md stage 0, findings 1, 2 and 4; reproducers in checked-text/today. Must not make anything sealed visible that byComputing doesn't already show.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7698,
+      "title": "E-AUTO-STUCK on a text with a variable in it prints the check's insides; say 'this text has postcode in it'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "docs/proposals/checked-text.md finding 3.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7699,
+      "title": "Paper: the first service end to end: do tonight's papers fit together, and what is the least to build",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "Reads all the microservice papers and what has been built; finds contradictions, gaps and what can be cut.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
