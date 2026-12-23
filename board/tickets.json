@@ -38377,7 +38377,7 @@
     {
       "id": 5618,
       "title": "stitchwort eval FILE EXPR in aoc/: after the first eval, later ones say there's no namespace for one that check and test accept, even with --no-project-cache",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -38385,7 +38385,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.\n\n23 Dec 09:57: Sonnet couldn't reproduce it on today's main (many days, files, names, with and without the cache; tried in SW-7475's lane). The ticket has no failing command. Closed; reopen with the command if it comes back.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
       "commits": []
