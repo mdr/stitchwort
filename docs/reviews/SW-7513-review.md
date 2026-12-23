@@ -158,3 +158,128 @@ Native, one run each, not in a quiet window (main / branch):
 - `determined_fields_are_rebuilt` was re-recorded after the merge. Against main
   it drops an unread size (`Nat.sub(v0, 1)`) and passes `erased` for two unread
   arguments, as the lane's version did.
+
+# Second look: the mended rules (SW-7513)
+
+23 Dec 2026, Opus. Branch at af1e89e69e, against main at fcec6d40bb. The
+compiler was built from that commit with two switches added, one turning off
+each of the two guards the lane left without a test.
+
+## Verdict
+
+**Merge.** Both findings of the first look are mended, and nothing tried gave
+a wrong result. One small follow-up: finding A, a build that can take
+exponential time on constants few would write.
+
+## Findings
+
+### A. Medium, unlikely: `only_builds` can take exponential time
+
+It walks a constant's value through the constants that value reads, every time
+it meets one. With `t1 := Node t0 t0`, `t2 := Node t1 t1` and so on, and
+`(tN, n)` given to a parameter never read, the work doubles with each N:
+
+| N | main, G instructions | branch |
+|---|---:|---:|
+| 21 | 0.42 | 0.64 |
+| 24 | 0.45 | 2.27 |
+| 27 | 0.42 | 14.9 (1.1 s) |
+
+By that rate N = 34 takes minutes. Stopping after `FOLD_SIZE` nodes, as `plain_data` and
+`data_size` do, mends it; the answer is then "keep it", which is safe.
+
+### B. Low: one step more in one generated program
+
+`lo.py` seed 359 takes 75 steps where main takes 74. A fold is reached by a
+call where main has it in line. Not traced further. It is 1 of 400 new
+programs, and 374 of them take fewer steps.
+
+### C. Low: a comment undercounts
+
+`give_back` says nothing calls the copy. A copy made from it can: if the body's
+own recursive call passes something else, it calls the first copy, by the
+`None` arm of `Simp::call`, which doesn't `take_again`. Found by reading. The
+harm is one copy uncounted, within the "twice as many" the comment allows.
+
+### D. Low: `expressions-mechanical` runs 1.6% more instructions
+
+7.696 to 7.824 G instructions and 1.733 to 1.771 G cycles (+2.2%; medians of
+three, not in a quiet window), on 2020 day 18's input 60 times over. The steps
+are the same (70,090 on the input's first 40 lines), so the difference is
+below them; not traced. `expressions` itself, in the core ten, is the lane's to
+report.
+
+## The guards
+
+**`left_out` is needed, and now has a test.** Without it a program crashes:
+`internal error: expected a Nat, got Erased`. `run c p xs := walk (i j => i +
+c) dbl p xs 0`, where `walk` computes `p * 3 + 1` for a function that ignores
+it. The copy for the closure reads no `p`, so it is left out. Eight loops deep,
+at `EARLY_DEPTH`, `c` turns out to be 5; the rebuilt call then gets only the
+copy for `dbl`, which does compute `p * 3 + 1`.
+`specialised::a_call_is_not_rebuilt_from_an_argument_left_out` runs depths 7 to
+10. It fails with that error when the second half of the guard (the parameters
+kept) is off, and passes with it.
+
+**The first half (captured values left out) is undecided.** Two families of
+programs written for it, up to 11 loops deep, never reached it. By reading, a
+recursive copy passes its captured values on, which counts as reading them, and
+at that depth only a recursive function gets the partial copy. A refusal for
+another reason could still lead there, so keep it.
+
+**`copying` can't give a wrong answer.** It only decides whether a copy is
+tried. Of 823 generated and hand-made programs none reached it. Of the programs
+in `bench/compare` built from a `main.sw`, only `expressions-mechanical` did,
+and there it earns its place: without it the executable is 50 kB larger, with
+0.9% more instructions and about 2% more cycles (finding D's runs). No test was
+added; one could count that program's functions.
+
+## Giving a place back
+
+By reading:
+
+- **Twice?** No. `given_back` admits a copy once, and only a copy made by this
+  same call is offered.
+- **For one still called?** Only as in finding C. A later call that finds it in
+  the cache either gets a copy of it again or takes the place back.
+- **Without end?** No. A place given back is followed by a copy that counts, or
+  is taken again. The one exception is a second copy found in the cache, and
+  then the first copy is new, from a shape not seen before.
+- **Worst growth.** A function can have 64 copies of each kind that count, and
+  as many again given back: 128 and at most 256, where main has 64. Those not
+  called are pruned. The size budget still holds for the ones that count.
+
+Measured, with N folds ordered by a pair and then a plain loop:
+
+| N | listing bytes, main / branch | build, G instructions | late loop copied, main / branch |
+|---|---:|---:|---|
+| 60 | 3,655 / 25,894 | 1.05 / 1.09 | yes / yes |
+| 100 | 5,145 / 41,728 | 1.36 / 1.41 | no / yes |
+| 130 | 43,305 / 64,192 | 1.62 / 1.69 | no / no |
+| 200 | 132,345 / 157,152 | 2.21 / 2.30 | no / no |
+
+So past 128 such folds the late loop loses its copy, as it does on main past 64.
+
+## Constants that do work
+
+Right in every case tried. The work is kept for a partial application of a
+computed value, one of a constant that computes, a function after a `let`, a
+constant that is another's name, a pair, a list or a record holding one, and a
+division by zero; it is dropped only for plain data. A constant that performs
+an ability (one resumed, one that stops, as a failure does) is performed
+before the call, so the answers match main's. As on main, a bare unread
+constant and an unread `let` are still dropped with their work.
+
+## New programs
+
+400 from a new generator, `lo.py`: folds, written-out loops and `decreasing`
+loops given functions that ignore some arguments, through wrappers called with
+constants. Output equals main's in all, on the machine. The earlier programs
+rerun (24 and 48 by hand, 351 generated) agree too, none with more steps.
+
+## Not checked
+
+- Native code, frames, cells and limits on the 400 new programs: only output
+  and steps on the machine. The new test compares native with the machine.
+- Real programs' growth and all timings, which the lane measured.
+- `Std.Fail` itself: a stopping ability of the program's own stood in for it.
