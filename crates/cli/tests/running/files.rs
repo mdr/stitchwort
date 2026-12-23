@@ -151,8 +151,8 @@ def script(): {{Files}} (List Text) :=
 
 def start: Disk := Disk.fromList [{}]
 
-def main(): {{Files, IO}} () :=
-  let lines := if IO.args() == ["model"] then (Files.simulate start script).snd else script()
+def main(): {{IO}} () :=
+  let lines := if IO.args() == ["model"] then (Files.simulate start script).snd else Files.onDisk script
   lines.forEach IO.print
 "#,
         PATHS
@@ -244,13 +244,13 @@ def say (result: Result a FileError): {IO} () := match result with
   | Ok x => IO.print "ok"
   | Err error => IO.printError "${error}"
 
-def main(): {Files, IO} () :=
+def main(): {IO} () := Files.onDisk (() =>
   say (Files.read "missing.txt".toPath)
   say (Files.read "folder".toPath)
   say (Files.list "plain.txt".toPath)
   say (Files.read "plain.txt/inside".toPath)
   say (Files.read "bytes.bin".toPath)
-  say (Files.write ("plain.txt".toPath, "replaced"))
+  say (Files.write ("plain.txt".toPath, "replaced")))
 "#,
     )
     .expect("write the program");
@@ -271,6 +271,130 @@ def main(): {Files, IO} () :=
     );
 }
 
+/// Every kind of error a file operation gives reads the same on each
+/// runner, from inside `Files.onDisk`, in a program that also prints: the
+/// words are those the runners gave when they performed `Files` themselves
+/// (recorded from that build), the host's own for the last.
+#[cfg(unix)]
+#[test]
+fn file_errors_read_the_same_on_each_runner() {
+    use std::os::unix::fs::PermissionsExt;
+    let source = work_dir("kinds-source").join("kinds.sw");
+    std::fs::write(
+        &source,
+        r#"import Std (Entry, FileError, FileInfo, Files, IO, List, Nat, Path, Result, Text)
+
+def say (label: Text) (result: Result a FileError): {IO} () := match result with
+  | Ok x => IO.print "${label}: ok"
+  | Err error => IO.print "${label}: ${error}"
+
+def nul: Path := { parts = ["a\u{0}b"], absolute = False }
+
+def main(): {IO} () := Files.onDisk (() =>
+  say "read missing" (Files.read "missing.txt".toPath)
+  say "read folder" (Files.read "folder".toPath)
+  say "read under file" (Files.read "plain.txt/inside".toPath)
+  say "read not text" (Files.read "bytes.bin".toPath)
+  say "read locked" (Files.read "locked.txt".toPath)
+  say "read nul" (Files.read nul)
+  say "read by hand" (Files.read { parts = ["folder/", "", ".", "in.txt"], absolute = False })
+  say "read start" (Files.read "".toPath)
+  say "write folder" (Files.write ("folder".toPath, "x"))
+  say "write no folder" (Files.write ("nowhere/x.txt".toPath, "x"))
+  say "write read-only" (Files.write ("readonly.txt".toPath, "x"))
+  say "write in locked folder" (Files.write ("lockedfolder/x.txt".toPath, "x"))
+  say "write nul" (Files.write (nul, "x"))
+  say "list file" (Files.list "plain.txt".toPath)
+  say "list missing" (Files.list "nope".toPath)
+  say "list locked" (Files.list "nolist".toPath)
+  say "info missing" (Files.info "nope".toPath)
+  say "info dangling" (Files.info "dangling".toPath)
+  say "info nul" (Files.info nul)
+  IO.print "${(Files.info "plain.txt".toPath).map (.size) |> .getOrElse 0}"
+  IO.print "${(Files.list "folder".toPath).map (found => found.map (.name)) |> .getOrElse []}")
+"#,
+    )
+    .expect("write the program");
+    let mut runners: Vec<&[&str]> = vec![&[], &["--reference"]];
+    if cfg!(feature = "native") {
+        runners.push(&["--native"]);
+    }
+    for flags in runners {
+        let dir = work_dir("kinds");
+        let mode = |name: &str, mode: u32| {
+            std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(mode))
+                .expect("set the permissions");
+        };
+        std::fs::write(dir.join("plain.txt"), "plain\n").expect("write");
+        std::fs::write(dir.join("bytes.bin"), [0x66, 0xff]).expect("write");
+        std::fs::write(dir.join("locked.txt"), "secret").expect("write");
+        std::fs::write(dir.join("readonly.txt"), "ro").expect("write");
+        for folder in ["folder", "lockedfolder", "nolist"] {
+            std::fs::create_dir(dir.join(folder)).expect("make the folder");
+        }
+        std::fs::write(dir.join("folder/in.txt"), "in").expect("write");
+        std::os::unix::fs::symlink("gone", dir.join("dangling")).expect("link");
+        mode("locked.txt", 0o000);
+        mode("readonly.txt", 0o444);
+        mode("lockedfolder", 0o555);
+        mode("nolist", 0o000);
+        let ran = run(&dir, flags, &source, &[]);
+        // So the folder can be removed by the next run of the test.
+        mode("lockedfolder", 0o755);
+        mode("nolist", 0o755);
+        assert!(ran.status.success(), "{flags:?}: {}", text(&ran.stderr));
+        assert_eq!(
+            text(&ran.stdout),
+            "read missing: missing.txt: no such file or folder\n\
+             read folder: folder: is a folder, not a file\n\
+             read under file: plain.txt/inside: is a file, not a folder\n\
+             read not text: bytes.bin: isn't UTF-8 text\n\
+             read locked: locked.txt: not permitted\n\
+             read nul: a\0b: file name contained an unexpected NUL byte\n\
+             read by hand: ok\n\
+             read start: .: is a folder, not a file\n\
+             write folder: folder: is a folder, not a file\n\
+             write no folder: nowhere/x.txt: no such file or folder\n\
+             write read-only: readonly.txt: not permitted\n\
+             write in locked folder: lockedfolder/x.txt: not permitted\n\
+             write nul: a\0b: file name contained an unexpected NUL byte\n\
+             list file: plain.txt: is a file, not a folder\n\
+             list missing: nope: no such file or folder\n\
+             list locked: nolist: not permitted\n\
+             info missing: nope: no such file or folder\n\
+             info dangling: dangling: no such file or folder\n\
+             info nul: a\0b: file name contained an unexpected NUL byte\n\
+             6\n\
+             [\"in.txt\"]\n",
+            "{flags:?}"
+        );
+    }
+}
+
+/// `main` can't have `Files` in its own row: the error says what to write.
+#[test]
+fn a_main_with_files_in_its_row_is_told_to_wrap_its_body() {
+    let dir = work_dir("row");
+    let source = dir.join("row.sw");
+    std::fs::write(
+        &source,
+        "import Std (Files, IO, Path, Result)\n\n\
+         def main(): {Files, IO} () := IO.print \"${(Files.read \"a\".toPath).isOk}\"\n",
+    )
+    .expect("write the program");
+    for flags in [&[][..], &["--reference"], &["--js"]] {
+        let ran = run(&dir, flags, &source, &[]);
+        let errors = text(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(1), "{flags:?}: {errors}");
+        assert!(
+            errors.contains("[E-MAIN-TYPE]")
+                && errors.contains("wrap its body in `Files.onDisk`")
+                && !errors.contains("for example"),
+            "{flags:?}: {errors}"
+        );
+    }
+}
+
 /// The program the invariant test checks: `main` overwrites its own source
 /// and writes a marker file, and a test runs the same code, handled by
 /// `Files.simulate`.
@@ -281,7 +405,7 @@ def vandalise(): {Files} () :=
   Files.write ("marker.txt".toPath, "here")
   ()
 
-def main(): {Files, IO} () := vandalise()
+def main(): {IO} () := Files.onDisk vandalise
 
 test "vandalise writes the marker on a pretend disk" :=
   (Files.simulate Disk.empty vandalise).fst.read "marker.txt".toPath == Ok "here"
@@ -322,7 +446,8 @@ fn checking_and_testing_never_touch_files() {
     assert!(dir.join("marker.txt").exists());
 }
 
-/// `--js` can't perform `Files` yet: refused before anything runs.
+/// `--js` can't perform the disk's host operations yet: a program that
+/// reaches `Files.onDisk` is refused before anything runs.
 #[test]
 fn files_under_js_is_refused() {
     let dir = work_dir("js");
@@ -338,8 +463,9 @@ fn files_under_js_is_refused() {
     assert_eq!(std::fs::read_to_string(&source).expect("read"), VANDAL);
 }
 
-/// A `main` with every ability the runner performs: `Files` and `IO`, then
-/// `Fail` from inside a `Partial` loop. Each operation must reach its own
+/// A `main` with every ability that reaches the runner: `Files` through
+/// `Files.onDisk` and `IO`, then `Fail` from inside a `Partial` loop, which
+/// passes out through the handler. Each operation must reach its own
 /// ability through the row's layout (`MainRow::layout`).
 pub const EVERY_ABILITY: &str = r#"import Std (Fail, FileError, Files, IO, Nat, Path, Result, Text)
 import Std.Fail (fail)
@@ -350,11 +476,11 @@ def countdown (n: Nat): {Files, IO, Fail, Partial} () :=
     Files.write ("count.txt".toPath, "${n}")
     countdown (n - 1)
 
-def main(): {Files, IO, Fail, Partial} () :=
+def main(): {IO, Fail, Partial} () := Files.onDisk (() =>
   Files.write ("start.txt".toPath, "go")
   IO.print (Files.read "start.txt".toPath |> .getOrElse "?")
   IO.printError "counting"
-  countdown 3
+  countdown 3)
 "#;
 
 #[test]

@@ -1536,7 +1536,6 @@ mod borrowed_operand_tests {
 #[cfg(test)]
 mod text_chars_tests {
     use super::*;
-    use crate::ir::FileShapes;
 
     fn shapes() -> Shapes {
         Shapes {
@@ -1574,7 +1573,6 @@ mod text_chars_tests {
             wire_items: 0,
             console_record: 0,
             stop: 0,
-            files: FileShapes::NONE,
         }
     }
 

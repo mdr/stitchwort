@@ -71,6 +71,29 @@ pub const TABLE: &[Operation] = &[
             "(name) => (typeof name === \"string\" && typeof process.env[name] === \"string\" ? process.env[name] : null)",
         ),
     },
+    // The disk, for `Files.onDisk`: the answers' shapes are in
+    // [`crate::files`]. Node has no bodies for them yet, so `run --js`
+    // refuses a program that reads or writes files.
+    Operation {
+        name: "file.read",
+        native: |_, argument| crate::files::read_operation(argument),
+        js: None,
+    },
+    Operation {
+        name: "file.write",
+        native: |_, argument| crate::files::write_operation(argument),
+        js: None,
+    },
+    Operation {
+        name: "file.list",
+        native: |_, argument| crate::files::list_operation(argument),
+        js: None,
+    },
+    Operation {
+        name: "file.info",
+        native: |_, argument| crate::files::info_operation(argument),
+        js: None,
+    },
     // For tests only: the argument as it arrived, so that each runner's
     // reading and building of a `Host.Wire` can be compared. It must do
     // nothing but return its argument.

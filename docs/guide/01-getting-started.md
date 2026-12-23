@@ -178,7 +178,7 @@ stitchwort run Shop.Report.main        # a function, by its full name (any name,
 stitchwort fmt                         # format every source file
 ```
 
-`run` and `build` take any function whose type is `() → ()` with abilities among `IO`, `Fail`, `Files` and `Partial`, whatever its name; `main` is only the one a file's `run` looks for. Running a function checks only its namespace and what it depends on. That's why tests and proofs usually live in namespaces of their own (`Shop.Tests`, `Aoc.Year2025.Day01.Proofs`): `stitchwort run` doesn't have to check them.
+`run` and `build` take any function whose type is `() → ()` with abilities among `IO`, `Fail` and `Partial`, whatever its name; `main` is only the one a file's `run` looks for. Running a function checks only its namespace and what it depends on. That's why tests and proofs usually live in namespaces of their own (`Shop.Tests`, `Aoc.Year2025.Day01.Proofs`): `stitchwort run` doesn't have to check them.
 
 ## The playground
 

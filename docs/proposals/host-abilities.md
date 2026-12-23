@@ -561,6 +561,70 @@ Sizes are lane-hours, **[guess]**, already scaled to how lanes have run.
 
 Stage 1 is worth doing if everything after it were refused.
 
+**Stage 2 as built (SW-7632, D4173).** `Files.onDisk (prog: () → {Files, IO |
+e} a): {IO | e} a` is a handler in std (`std/Files/Files.sw`, about 60
+lines) over four rows of the host table, `file.read`, `file.write`,
+`file.list` and `file.info`, whose Rust bodies are the calls the runners
+made before (`crates/rt/src/files.rs`). `perform_files` in both runners,
+`MainRow`'s flag, the runtime's seventeen `Files` shapes and the registry's
+nineteen `Files` entries are gone, and a `main` with `Files` in its row
+gets `E-MAIN-TYPE` with a note saying to wrap its body in `Files.onDisk`.
+
+- **What crosses.** A path is one `Words`, `path.normal.show`, which the
+  host reads as it read a path's parts. An answer is `Items [Number 0,
+  …payload]` for success, `Items [Number kind]` for an error that carries
+  only the path (1 to 5, in `FileError`'s order) and `Items [Number 6, Words
+  message]` for `OtherError`; the wrapper puts the operation's own path into
+  the error, so the host never echoes one. A listing is `Items` of `Items
+  [Words name, Number kind]`. Anything else, including the `Absent` that
+  `IO.simulate` answers, is `OtherError path "there is no disk here"`.
+- **Messages.** A probe of 36 operations (each error kind for each
+  operation, a path with NUL, one built by hand, links, a device, a name too
+  long) printed the same bytes before and after on the machine, the
+  reference runner, `run --native` and a built executable **[run]**. A full
+  disk wasn't tried: macOS has no `/dev/full`.
+- **Where this differs from §5.3's table.** The playground still answers
+  each operation with a `FileError` ("operation not supported on this
+  platform", from the Rust standard library's stub), because the rows exist
+  there too; it doesn't stop the run. `E-JS-FILES` stays, raised before
+  anything runs for a program that reaches `Files.onDisk`: the rows have no
+  JavaScript bodies yet, and without the check the first read would stop a
+  program half way with stage 1's "this runner can't perform `file.read`".
+- **Speed.** The self-hosted formatter, built natively, over all 5,465
+  `.sw` files of the repository (19.7 MB) in batch mode, three runs each,
+  alternating, on a machine at load 100: 14.2 s of processor time before
+  (13.5 to 14.6) and 14.5 s after (14.1 to 14.8); the same output, byte for
+  byte **[run]**. The difference is inside the runs' spread, so the stop
+  rule didn't fire. A written text is copied once more than before (into the
+  `Wire`); a read one is still moved.
+
+**What the bytes type needs here, once** (for `IO.readBytes`, a `Files`
+read as `Bytes`, and stage 3's sockets; whichever lane comes first adds
+it). `Words` is checked UTF-8 on both sides, so bytes can't ride in it, and
+`Items` of `Number` costs a list cell and a number a byte.
+
+1. A fifth constructor, `Host.Wire.Bytes (bytes: Bytes)`. `Host.Wire` is
+   declared in `std/core/IO.sw`, so `Bytes` must be in the core before it
+   (SW-7669 moves the two types there).
+2. Rust: `Wire::Bytes(Vec<u8>)`; the registry's `WireBytes`; the shape
+   `wire_bytes` and its cell (`crates/rt/src/cells.rs`, with the count in
+   `tests/it/cells.rs`).
+3. The three conversions, each one more arm: `wire_of` and `wire_value` in
+   `crates/rt/src/run.rs`, `Session::wire_of` and `Shapes::wire_value` in
+   `crates/driver/src/run.rs`, and `fromWire` and `toWire` in the JavaScript
+   runner (a `Uint8Array`). The answer should move its buffer into the
+   value, as `Words` does; an argument is copied unless the runtime's bytes
+   value can give up a buffer it alone holds.
+4. A round trip of bytes through `wire.echo` on every runner
+   (`crates/cli/tests/running/host.rs`), including bytes that aren't UTF-8
+   and an empty one; the prelude's hash snapshot.
+
+Then a file read as bytes is a row `file.readBytes` with this stage's
+answer shape (`Items [Number 0, Bytes …]`, the same error numbers, never 5),
+and `file.read` can stay as it is, or become that row with the UTF-8 check
+in std. Sockets need the variant for what they send and receive, and
+`HostState` for their handles, which is §4.3 and not `Wire`'s business.
+
 ## 6. The questions that are Matt's
 
 1. **Should `Files` leave `main`'s row?** *The problem:* under D4166 a clock

@@ -10,9 +10,8 @@ use stitchwort_rt::lower_main;
 
 const STACK: usize = 256 * 1024 * 1024;
 
-/// A program that loads `Files` and `Fail`, so every shape is found.
-const PROGRAM: &str = "namespace CellsTest\n\nimport Std (Fail, FileError, Files, Path)\n\n\
-    def read (path: Path): {Files} (Result Text FileError) := Files.read path\n\n\
+/// A program that loads `Fail`, so every shape is found.
+const PROGRAM: &str = "namespace CellsTest\n\nimport Std (Fail)\n\n\
     def main (): {IO} () :=\n  IO.print \"\"\n";
 
 #[test]
@@ -66,7 +65,7 @@ fn every_shape_matches_its_declaration() {
 /// from and add it here.
 const DIRECT: &[(&str, usize)] = &[
     // The builders.
-    ("rt/src/cells.rs", 17),
+    ("rt/src/cells.rs", 11),
     // Two cells made again from another's fields (a pending list's, a
     // forwarded operation's) and a renamed operation's `L`s and `R`s.
     ("rt/src/effect.rs", 3),

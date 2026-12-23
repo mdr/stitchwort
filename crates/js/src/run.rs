@@ -146,6 +146,18 @@ pub fn generate_program_with(
     for &id in &used {
         let info = codegen.try_info(id)?;
         let def = g.def(id);
+        // Node has no bodies for the disk's host operations yet, so say so
+        // before anything runs, where the first read would otherwise stop
+        // a program half way.
+        if matches!(&**def.name(), "Files.onDisk" | "Std.Files.onDisk") {
+            return Err(Diagnostic::error(
+                "E-JS-FILES",
+                "a program that uses `Files.onDisk` can't run under `--js` yet",
+            )
+            .with_note(
+                "run it without `--js`: `stitchwort run` and built executables read and write files",
+            ));
+        }
         if let Some(prim) = g.env.builtins().primitive(id) {
             let runtime = info.mask.iter().filter(|erased| !**erased).count();
             if info.convention != Convention::Erased && runtime != runtime_arity(prim) {
