@@ -1,5 +1,5 @@
 {
-  "next": 7605,
+  "next": 7606,
   "tickets": [
     {
       "id": 47,
@@ -16265,7 +16265,7 @@
     {
       "id": 3382,
       "title": "[Opus paper] A general way for libraries to derive code from a type's shape (macros? a derived description of a record's fields?), so things like Args' record form, JSON encoders or config readers are ordinary library code, not compiler special cases. Backlog per D3614",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -16273,7 +16273,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.",
       "created": "2026-11-15",
       "updated": "2026-12-23",
       "commits": []
@@ -71379,6 +71379,20 @@
       ],
       "epic": "performance",
       "body": "From SW-7569: the Option is a loop parameter; needs a copy of the loop that takes the array and the index, without holding the array twice. Also there: Map.get and List.get would need one lookup that gives the value or jumps.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7605,
+      "title": "A general way for a library to declare an ability the host performs (clock, network, database, environment): the design (paper)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
