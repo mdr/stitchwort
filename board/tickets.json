@@ -1,5 +1,5 @@
 {
-  "next": 7518,
+  "next": 7521,
   "tickets": [
     {
       "id": 47,
@@ -69802,14 +69802,14 @@
     {
       "id": 7508,
       "title": "[Opus] Reuse copies only where every path fills the token or passes it on, and a copy jumps to itself with an empty token",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.",
+      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.\n\n23 Dec 04:28: built with another rule than briefed (the count showed option 3 loses the gains): a cell is kept for whatever can still fill it, a call too, and a function gets a copy only if more than half its exits use the cell. Cycles: core ten -3.3%, rbmap -4.6%, scan-mechanical -2.8%, const-fold -1.4%, 2025 day 9 +0.6%. Opus review started, expected 45 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69839,7 +69839,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.",
+      "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.\n\n23 Dec 04:28: came back under a rule SW-7508 rejected (+58% cycles, +0.6% instructions), so it can be reproduced from that lane's log.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69944,6 +69944,50 @@
         "kind:improvement"
       ],
       "body": "Every optimiser review writes one by hand (SW-7484, SW-7490, SW-7500). Build on dev/fuzz-loop-records.py; the generator of SW-7500's review made 280 programs. Also give dev/quiet ask a queue.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7518,
+      "title": "[Opus] Borrowing: one caller that hands its own reference stops every caller from lending theirs (2025 day 9: 15%)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7519,
+      "title": "Reuse planning: skip functions never called directly (most of a 4.8% rise in the formatter's build instructions)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7508.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7520,
+      "title": "[Sonnet] run --machine: print cells made new and cells reused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7508: counting them took two patched builds.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
