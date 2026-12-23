@@ -70581,14 +70581,14 @@
     {
       "id": 7554,
       "title": "Lean benchmarks 4: logsum, pipeline, validate and stream-take in both languages",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 items 9-12.",
+      "body": "§4 items 9-12.\n\nStage 4 written: logsum, pipeline, validate (+ validate-plain), stream-take, each in Stitchwort and Lean, set general. Answers match a Python oracle. First look (1 run, no quiet window, cycles ours/Lean): logsum 3.6x, pipeline 0.98x, validate 2.2x, validate-plain 0.77x, stream-take 6.8x. stream-take is labelled L/L, with the differences (no Stream.filter; a cell per value) in its programs.toml comment, for the orchestrator to confirm.\nModel result: Sonnet 5.6, worked, 13 min (est. 20)",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
