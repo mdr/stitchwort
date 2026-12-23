@@ -41486,12 +41486,12 @@
     {
       "id": 5836,
       "title": "VS Code: the ▶ Run lens above main fails for any file in a project (E-FILE-MODE): runMain (editors/vscode/runs.js:80-90) always runs the file alone from its folder; run <namespace>.main from the project root as the test lenses do (runner.js:272-280); add 'Run with input file…' (file picker, piped to stdin)",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "SW-5836",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.\n\n15:18 3 Dec: Sonnet build lane, est. 30 min.\n\n15:18: not started after all: Matt travelling, no new lanes (3 Dec). Next build slot when he's back.",
+      "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.\n\n15:18 3 Dec: Sonnet build lane, est. 30 min.\n\n15:18: not started after all: Matt travelling, no new lanes (3 Dec). Next build slot when he's back.\n\n23 Dec 08:00: Sonnet lane started, expected 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
@@ -69666,7 +69666,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
