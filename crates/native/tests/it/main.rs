@@ -28,6 +28,7 @@ mod relocatable;
 mod reuse;
 mod roots;
 mod s6;
+mod sink;
 mod small_numbers;
 mod specialised;
 mod spike;

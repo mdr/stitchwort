@@ -5133,7 +5133,7 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::ir::{FileShapes, MainRow, Reuse, Shapes, TypeId};
     use stitchwort_core::DefId;
@@ -5150,7 +5150,7 @@ mod tests {
         }
     }
 
-    fn program(globals: Vec<Global>) -> Program {
+    pub(crate) fn program(globals: Vec<Global>) -> Program {
         Program {
             globals,
             lambdas: Vec::new(),
