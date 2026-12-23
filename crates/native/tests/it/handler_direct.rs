@@ -3066,3 +3066,260 @@ def main(): {{IO}} () :=
         assert_eq!(folds(program.display_named("*retry*[handled]*")), 1);
     });
 }
+
+// Stage 3: a handler around code that may not finish (SW-7582,
+// docs/proposals/open-row-handlers.md §8)
+
+/// Whether function `name`, or something lifted out of it, has a twin that
+/// ticks: it runs under a handler around partial code.
+fn has_ticking_twin(program: &Program, name: &str) -> bool {
+    use stitchwort_rt::direct::handlers::MARK;
+    let name = format!(".{name}");
+    (program.globals.iter()).any(|g| {
+        g.name.contains(&name) && g.name.contains(MARK) && stitchwort_rt::direct::is_twin(&g.name)
+    })
+}
+
+/// `source`'s functions `names` have ticking twins, and `left` have none.
+fn ticking(source: &str, names: &[&str], left: &[&str]) {
+    let source = source.to_string();
+    let own = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+    let (names, left) = (own(names), own(left));
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        for name in names {
+            assert!(has_ticking_twin(&program, &name), "{name} has no twin");
+        }
+        for name in left {
+            assert!(!has_ticking_twin(&program, &name), "{name} has a twin");
+        }
+    });
+}
+
+const PARTIAL_LOOPS: &str = r#"
+def modulus: Nat := 1009
+
+-- 1. `modify`; `get` and `put` through a helper that isn't partial.
+def spin (i n: Nat): {State Nat, Partial} () :=
+  if i == n then () else (State.modify (acc => (acc + i * i) % modulus); spin (i + 1) n)
+
+def add (i: Nat): {State Nat} () :=
+  let acc := State.get ()
+  State.put ((acc + i * 3) % modulus)
+
+def viaGet (i n: Nat): {State Nat, Partial} Nat :=
+  if i == n then State.get () * 2
+  else
+    add i
+    viaGet (i + 1) n
+
+-- 2. Not a tail call, and two functions that call each other.
+def down: Nat → {State Nat, Partial} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n + 1)
+    let below := down m
+    State.modify (n => n + 1000)
+    below + 1
+
+def ping: Nat → {State (List Nat), Partial} Nat
+  | Zero => 0
+  | Succ m =>
+    State.modify (seen => [m, ..seen])
+    pong m + 1
+
+def pong: Nat → {State (List Nat), Partial} Nat
+  | Zero => 100
+  | Succ m =>
+    State.modify (seen => [m * 10, ..seen])
+    ping m
+
+-- 3. `forEach` inside each step.
+def each (i n: Nat): {State Nat, Partial} () :=
+  if i == n then ()
+  else
+    [i, i + 1].forEach (j => State.modify (acc => (acc + j) % modulus))
+    each (i + 1) n
+
+-- 4. A state-like ability of the program's own.
+def counted (i n: Nat): {Counter, Partial} Nat :=
+  if i == n then Counter.look () else (let _ := Counter.bump i; counted (i + 1) n)
+
+def spun (n: Nat): {Partial} Nat := State.exec 0 (() => spin 0 n)
+
+def got (n: Nat): {Partial} Pair Nat Nat := State.run 5 (() => viaGet 0 n)
+
+def deep (n: Nat): {Partial} Pair Nat Nat := State.run 0 (() => down n)
+
+def played (n: Nat): {Partial} Pair (List Nat) Nat := State.run [] (() => ping n)
+
+def eachOf (n: Nat): {Partial} Nat := State.exec 0 (() => each 0 n)
+
+def own (n: Nat): {Partial} Pair Nat Nat := Counter.over 3 (() => counted 0 n)
+
+def main(): {IO, Partial} () :=
+  IO.print "${spun 50} ${got 7} ${deep 4}"
+  IO.print "${played 5} ${eachOf 6} ${own 6}"
+"#;
+
+/// Loops that may not finish under std's `State` and under a state-like
+/// ability of the program's own run as plain code that ticks (SW-7582):
+/// through `modify`, through `get` and `put` in a helper that isn't
+/// partial, in a recursion that isn't a tail call, in two functions that
+/// call each other, and with `forEach` in each step.
+#[test]
+fn loops_that_may_not_finish_under_a_state_agree() {
+    let source = format!("{OWN}{PARTIAL_LOOPS}");
+    agrees(
+        &source,
+        "65 (68, 136) (4004, 8)\n([0, 10, 2, 30, 4], 103) 36 (18, 18)\n",
+        None,
+    );
+    ticking(
+        &source,
+        &["spin", "viaGet", "down", "ping", "each", "counted"],
+        &[],
+    );
+}
+
+const PARTIAL_CATCHES: &str = r#"
+def saidN (r: Result Nat Nat): Text := match r with
+  | Ok n => "ok ${n}"
+  | Err e => "quit ${e}"
+
+-- 1. A catch each step of a loop that may not finish.
+def one (i: Nat): {State Nat, Fail} Nat :=
+  State.modify (n => n + 1)
+  Fail.ensure (i % 3 ≠ 0) "no ${i}"
+  State.modify (n => n + 10)
+  i * 2
+
+def steps (i n: Nat) (seen: List (Result Nat Text)): {State Nat, Partial} (List (Result Nat Text)) :=
+  if i == n then seen
+  else
+    let r := Fail.toResult (() => one i)
+    steps (i + 1) n [r, ..seen]
+
+def stepped (n: Nat): {Partial} Text :=
+  let (s, rs) := State.run 0 (() => steps 0 n [])
+  "${s} ${rs.map said}"
+
+def ownOne (i: Nat): {Counter, Quit} Nat :=
+  let _ := Counter.bump 1
+  if i % 3 = 0 then Empty.absurd (Quit.quit i) else ()
+  let _ := Counter.bump 10
+  i * 2
+
+def ownSteps (i n: Nat) (seen: List (Result Nat Nat)): {Counter, Partial} (List (Result Nat Nat)) :=
+  if i == n then seen
+  else
+    let r := Quit.caught (() => ownOne i)
+    ownSteps (i + 1) n [r, ..seen]
+
+def ownStepped (n: Nat): {Partial} Text :=
+  let (s, rs) := Counter.over 0 (() => ownSteps 0 n [])
+  "${s} ${rs.map saidN}"
+
+-- 2. The whole recursion under one catch.
+def under: Nat → {State Nat, Fail, Partial} Nat
+  | Zero => Fail.fail "bottom ${State.get ()}"
+  | Succ m =>
+    State.modify (n => n + 1)
+    if m == 100 then 7 else under m
+
+def caughtUnder (n: Nat): {Partial} Text :=
+  let (s, r) := State.run 0 (() => Fail.toResult (() => under n))
+  "${s} ${said r}"
+
+-- 3. The recursive call inside the catch, a catch a level.
+def within: Nat → {State Nat, Partial} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    let r := Fail.toResult (() =>
+      State.modify (n => n + 1)
+      Fail.ensure (m % 4 ≠ 2) "at ${m}"
+      within m)
+    match r with
+      | Ok v => v + 1
+      | Err _ => State.get () * 1000
+
+def caughtWithin (n: Nat): {Partial} Pair Nat Nat := State.run 0 (() => within n)
+
+def main(): {IO, Partial} () :=
+  IO.print (stepped 7)
+  IO.print (ownStepped 7)
+  IO.print "${caughtUnder 4}; ${caughtUnder 101}"
+  IO.print "${caughtWithin 2}; ${caughtWithin 9}"
+"#;
+
+/// The same with a catch each step, std's and the program's own, and with
+/// the whole recursion under one catch: the catch is a match on the direct
+/// code's result, as in code that finishes (SW-7581). A recursive call
+/// inside the catch is left to the runner.
+#[test]
+fn a_loop_that_may_not_finish_and_catches_each_step_agrees() {
+    let source = format!("{OWN}{PARTIAL_CATCHES}");
+    agrees(
+        &source,
+        "47 [\"err no 6\", \"ok 10\", \"ok 8\", \"err no 3\", \"ok 4\", \"ok 2\", \"err no 0\"]\n\
+         47 [\"quit 6\", \"ok 10\", \"ok 8\", \"quit 3\", \"ok 4\", \"ok 2\", \"quit 0\"]\n\
+         4 err bottom 4; 1 ok 7\n\
+         (2, 4); (3, 3002)\n",
+        None,
+    );
+    ticking(&source, &["steps", "ownSteps", "under"], &["within"]);
+}
+
+const PARTIAL_LEFT: &str = r#"
+-- 1. A function value applied under the handler.
+def twice (f: Nat → {State Nat, Partial} Nat) (n: Nat): {State Nat, Partial} Nat := f (f n)
+
+def grow (n: Nat): {State Nat, Partial} Nat :=
+  if n > 1000 then n else (State.modify (s => s + n); grow (n * 2 + 1))
+
+def viaValue (n: Nat): {Partial} Pair Nat Nat := State.run 0 (() => twice grow n)
+
+-- 2. Another ability's operations under the handler.
+def noisy (i n: Nat): {State Nat, IO, Partial} () :=
+  if i == n then ()
+  else
+    IO.print "step ${i} ${State.get ()}"
+    State.modify (s => s + i)
+    noisy (i + 1) n
+
+-- 3. A failure that leaves the handler.
+def failing (i: Nat): {State Nat, Fail, Partial} Nat :=
+  State.modify (s => s + 1)
+  if i == 0 then Fail.fail "zero at ${State.get ()}" else if i > 50 then i else failing (i - 1)
+
+def outside (n: Nat): {Partial} Text := said (Fail.toResult (() => State.exec 0 (() => failing n)))
+
+-- 4. A loop that changes nothing, and a state run in a loop that may not finish.
+def idle (i n: Nat): {State Nat, Partial} Nat := if i == n then i else idle (i + 1) n
+
+def runs (i n acc: Nat): {Partial} Nat :=
+  if i == n then acc else runs (i + 1) n (acc + State.exec i (() => State.modify (s => s * 2)))
+
+def main(): {IO, Partial} () :=
+  IO.print "${viaValue 3}"
+  IO.print "${State.exec 1 (() => noisy 0 3)}"
+  IO.print "${outside 3}; ${outside 60}"
+  IO.print "${State.run 4 (() => idle 0 5)} ${runs 0 5 0}"
+"#;
+
+/// A handler around partial code is rewritten only when everything under
+/// it is plain code, since nothing can run the rest from inside a twin.
+/// Left as they were, and agreeing: another ability's operations under the
+/// handler, and a failure that leaves it. A function value under it that is
+/// known where it is applied is plain code all the same.
+#[test]
+fn partial_code_that_is_not_all_direct_keeps_todays_path() {
+    let source = format!("{OWN}{PARTIAL_LEFT}");
+    agrees(
+        &source,
+        "(1012, 1023)\nstep 0 1\nstep 1 1\nstep 2 2\n4\n\
+         err zero at 4; ok 1\n(4, 5) 20\n",
+        None,
+    );
+    ticking(&source, &["grow", "idle"], &["noisy", "failing"]);
+}

@@ -2289,6 +2289,10 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
     })
 }
 
+/// The name [`T::view_tied`] gives a recursion request in a view's rules,
+/// in place of a side of `Plus`.
+const REQUEST: u32 = u32::MAX;
+
 /// `e` without the `let`s of values that only name or build something (a
 /// variable, a constant, a closure, a constructor of those) and that
 /// nothing reads: what the optimiser would remove from a twin it ran over,
@@ -2923,12 +2927,18 @@ impl T<'_, '_> {
     fn view_tied(&mut self, body: GlobalId) -> Option<usize> {
         let right = self.cx.program.shapes.right;
         let here = self.twins.views[self.conv].clone();
-        let rules = (here.rules.iter())
+        let mut rules: Vec<Rule> = (here.rules.iter())
             .map(|r| Rule {
                 from: [&[right][..], &r.from[..]].concat(),
                 to: r.to.clone(),
             })
             .collect();
+        // A request keeps a name no operation has, through the maps and
+        // catches inside the body, where [`T::request`] reads it.
+        rules.push(Rule {
+            from: vec![self.cx.program.shapes.left],
+            to: vec![REQUEST],
+        });
         let tie = Tie {
             body,
             catches: here.catches.len(),
@@ -3100,10 +3110,11 @@ impl T<'_, '_> {
         let view = &self.twins.views[self.conv];
         let (tie, rec) = (view.tie?, self.cx.rec?);
         let (plus, step, shapes) = (self.cx.plus, self.cx.step, self.cx.program.shapes);
-        // Under the catches inside the `pfix`, a request is another
-        // ability's operation: an `R` for each.
+        // Under each catch inside the `pfix`, a request is another
+        // ability's operation: an `R` more.
         let inside = view.catches.len() - tie.catches;
-        let mut op = op;
+        let named = maps::rename_operation(plus, &view.rules, op)?;
+        let mut op = &named;
         for _ in 0..inside {
             match op {
                 Expr::Ctor(t, side, f) if *t == plus && *side == shapes.right && f.len() == 1 => {
@@ -3112,13 +3123,13 @@ impl T<'_, '_> {
                 _ => return None,
             }
         }
-        let Expr::Ctor(t, side, f) = op else {
+        let Expr::Ctor(t, REQUEST, f) = op else {
             return None;
         };
         let [Expr::Ctor(r, recur, request)] = &f[..] else {
             return None;
         };
-        if *t != plus || *side != shapes.left || *r != rec || *recur != shapes.recur {
+        if *t != plus || *r != rec || *recur != shapes.recur {
             return None;
         }
         let request = request.first()?;
@@ -3792,7 +3803,7 @@ impl T<'_, '_> {
             let [inner] = &inner[..] else {
                 return None;
             };
-            if *t != self.cx.plus {
+            if *t != self.cx.plus || *side == REQUEST {
                 return None;
             }
             if *side == program.shapes.left {
@@ -3839,6 +3850,11 @@ impl T<'_, '_> {
             && let Expr::Local(v) = **x
             && matches!(known.get(&v), Some(Expr::Ctor(..)))
         {
+            return None;
+        }
+        // Around partial code, an operation of another ability: nothing
+        // at the site would answer it ([`partial::fuse`]).
+        if self.partial() && matches!(e, Expr::Unreachable) {
             return None;
         }
         match classify(e)? {

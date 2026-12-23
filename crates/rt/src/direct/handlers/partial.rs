@@ -322,8 +322,27 @@ fn resolve<'e>(mut e: &'e Expr, binds: &[(Slot, &'e Expr)]) -> &'e Expr {
 }
 
 /// The state a lambda `λgo. apply go(s)` gives `go`, read where a closure
-/// of it with `caps` is made: a capture, or a constant.
+/// of it with `caps` is made: an expression of its captures that only
+/// builds, computes and calls. Such code is total (what may not finish is
+/// a `Delay`, which is refused here), so it gives the same state computed
+/// where the closure is made as it does when `go` arrives.
 fn given_state(program: &Program, l: LambdaId, caps: &[Expr]) -> Option<Expr> {
+    fn over(e: &Expr, caps: &[Expr]) -> Option<Expr> {
+        let all = |es: &[Expr]| es.iter().map(|e| over(e, caps)).collect::<Option<Vec<_>>>();
+        Some(match e {
+            Expr::Captured(i) => caps.get(*i as usize).filter(|c| simple(c))?.clone(),
+            Expr::Lit(_) | Expr::Global(_) | Expr::Erased => e.clone(),
+            Expr::Ctor(t, c, f) => Expr::Ctor(*t, *c, all(f)?),
+            Expr::Prim(op, a)
+                if !matches!(op, PrimOp::Delay(_) | PrimOp::Effect(_) | PrimOp::Tick) =>
+            {
+                Expr::Prim(*op, all(a)?)
+            }
+            Expr::Call(g, a) => Expr::Call(*g, all(a)?),
+            Expr::Apply(f, a) => Expr::Apply(Box::new(over(f, caps)?), all(a)?),
+            _ => return None,
+        })
+    }
     let lambda = &program.lambdas[l.0 as usize];
     let Expr::Apply(f, args) = &lambda.body.expr else {
         return None;
@@ -331,12 +350,10 @@ fn given_state(program: &Program, l: LambdaId, caps: &[Expr]) -> Option<Expr> {
     if lambda.params != 1 || !matches!(**f, Expr::Local(0)) {
         return None;
     }
-    match &args[..] {
-        [Expr::Captured(i)] => caps.get(*i as usize).cloned(),
-        [s @ (Expr::Lit(_) | Expr::Global(_))] => Some(s.clone()),
-        [s @ Expr::Ctor(_, _, f)] if f.is_empty() => Some(s.clone()),
-        _ => None,
-    }
+    let [state] = &args[..] else {
+        return None;
+    };
+    over(state, caps)
 }
 
 /// `e` as a handle site: `bindD(foldD(ret, dispatch, c), λgo. apply go(s0))`
@@ -552,8 +569,7 @@ fn jumps(program: &Program, e: Expr, binds: &mut Vec<(Slot, Expr)>) -> Expr {
                     return None;
                 };
                 let state = given_state(program, *go, caps)?;
-                (simple(v) && simple(&state))
-                    .then(|| Expr::Apply(Box::new(Expr::Local(JUMP)), vec![v.clone(), state]))
+                simple(v).then(|| Expr::Apply(Box::new(Expr::Local(JUMP)), vec![v.clone(), state]))
             };
             match jump() {
                 Some(jump) => jump,

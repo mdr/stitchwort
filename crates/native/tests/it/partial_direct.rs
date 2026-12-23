@@ -152,6 +152,103 @@ fn needs(source: &str, expected: u64) {
     });
 }
 
+/// As [`needs`], for a program with a handler around partial code that
+/// runs as plain code (SW-7582), whose ticks are counted on the reference
+/// runner: at every limit the three stop at the same tick having printed
+/// the same, so the limit stops the same call.
+fn handled_needs(source: &str, at_least: u64) {
+    let source = source.to_string();
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, limits) = lowered(&mut session);
+        let handled = stitchwort_rt::direct::handlers::MARK;
+        assert!(
+            (program.globals.iter())
+                .any(|g| g.name.contains(handled) && stitchwort_rt::direct::is_twin(&g.name)),
+            "no handler twin that ticks"
+        );
+        let (ended, _, expected) = reference(&mut session, None);
+        assert_eq!(ended, Ended::Finished);
+        assert!(expected >= at_least, "{expected} ticks");
+        for limit in 0..=expected + 1 {
+            let (ref_ended, ref_output, ref_ticks) = reference(&mut session, Some(limit));
+            let (machine_ended, machine_output) = machine(&program, limits, Some(limit));
+            let (native_ended, native_output) = native(&program, limits, Some(limit));
+            let machine_ended = machine_ended.expect("the machine runs it");
+            let native_ended = native_ended.expect("native code runs it");
+            assert_eq!(machine_ended, ref_ended, "machine, limit {limit}");
+            assert_eq!(native_ended, ref_ended, "native, limit {limit}");
+            assert_eq!(ref_ticks, limit.min(expected), "limit {limit}");
+            let finished = if limit < expected {
+                Ended::OutOfTicks
+            } else {
+                Ended::Finished
+            };
+            assert_eq!(ref_ended, finished, "limit {limit}");
+            assert_eq!(machine_output, ref_output, "machine, limit {limit}");
+            assert_eq!(native_output, ref_output, "native, limit {limit}");
+        }
+    });
+}
+
+/// Loops under a state handler, printing between them: a tail call, a call
+/// that isn't one, two functions calling each other, and a catch each
+/// step.
+const HANDLED: &str = r#"
+import Std (Fail, IO, List, Nat, Pair, Result, State)
+
+def spin (i n: Nat): {State Nat, Partial} () :=
+  if i == n then () else (State.modify (acc => acc + i); spin (i + 1) n)
+
+def down: Nat → {State Nat, Partial} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n + 1)
+    let below := down m
+    State.modify (n => n + 1000)
+    below + 1
+
+def ping: Nat → {State Nat, Partial} Nat
+  | Zero => 0
+  | Succ m =>
+    State.modify (n => n + m)
+    pong m + 1
+
+def pong: Nat → {State Nat, Partial} Nat
+  | Zero => 100
+  | Succ m => ping m
+
+def one (i: Nat): {State Nat, Fail} Nat :=
+  Fail.ensure (i % 2 ≠ 0) "even"
+  State.modify (n => n + 10)
+  i
+
+def steps (i n: Nat): {State Nat, Partial} () :=
+  if i == n then ()
+  else
+    let r := Fail.toResult (() => one i)
+    steps (i + 1) n
+
+def spun (n: Nat): {Partial} Nat := State.exec 0 (() => spin 0 n)
+
+def deep (n: Nat): {Partial} Pair Nat Nat := State.run 0 (() => down n)
+
+def played (n: Nat): {Partial} Pair Nat Nat := State.run 0 (() => ping n)
+
+def stepped (n: Nat): {Partial} Nat := State.exec 0 (() => steps 0 n)
+
+def main(): {IO, Partial} () :=
+  IO.print "${spun 5}"
+  IO.print "${deep 3}"
+  IO.print "${played 4}"
+  IO.print "${stepped 4}"
+"#;
+
+#[test]
+fn the_limit_stops_the_same_call_under_a_state_handler() {
+    handled_needs(HANDLED, 16);
+}
+
 const RECURSION: &str = r#"
 import Std (IO, Nat)
 
