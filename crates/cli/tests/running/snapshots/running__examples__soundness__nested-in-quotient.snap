@@ -11,5 +11,5 @@ expression: output
    │ 
    │ Note 1: data types can't be recursive through a quotient yet
    │ 
-   │ Note 2: store the nodes in a separate table addressed by ids (a `Map Nat Node` whose nodes hold their children's ids), or define a tree and a forest together, with the key and the child in separate constructor fields
+   │ Note 2: `Map.Tree`, the search tree a `Map` is made of, can hold `M`: write the field as `(kids: Map.Tree Nat M)`, and use `Map.Tree.empty`, `Map.Tree.insert` and `Map.Tree.get` on it
 ───╯
