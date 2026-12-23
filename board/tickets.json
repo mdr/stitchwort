@@ -1,5 +1,5 @@
 {
-  "next": 7527,
+  "next": 7528,
   "tickets": [
     {
       "id": 47,
@@ -69880,14 +69880,14 @@
     {
       "id": 7512,
       "title": "[Opus] A fold step that matches Some entry and returns best rebuilds the Some for every element it keeps",
-      "status": "review",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\n23 Dec 04:28: cause disproved by the lane: returning the matched cell made four of six probes slower; the 43% comes from applying f as an unspecialised closure, SW-7513's cause.\n\n23 Dec 06:13: cause disproved (the rebuilt Some refills the cell just emptied; returning the matched value ran 0.5% to 13% more instructions); its slowdown is mended by SW-7513, with which it closes.",
+      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\n23 Dec 04:28: cause disproved by the lane: returning the matched cell made four of six probes slower; the 43% comes from applying f as an unspecialised closure, SW-7513's cause.\n\n23 Dec 06:13: cause disproved (the rebuilt Some refills the cell just emptied; returning the matched value ran 0.5% to 13% more instructions); its slowdown is mended by SW-7513, with which it closes.\n\n23 Dec 06:57: waits with SW-7513.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69895,14 +69895,14 @@
     {
       "id": 7513,
       "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
-      "status": "review",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\n23 Dec 06:13: built on top of SW-7500, which mends only the let before a match. Cycles against SW-7500 alone, quiet window: accumulator of three -27% (pair keys -62%), Option of the best so far -41% (-60%), a step partly applied to a built order -76%. No step more in 167 programs; core ten within 1%. Opus review started, to report by 06:55.",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\n23 Dec 06:13: built on top of SW-7500, which mends only the let before a match. Cycles against SW-7500 alone, quiet window: accumulator of three -27% (pair keys -62%), Option of the best so far -41% (-60%), a step partly applied to a built order -76%. No step more in 167 programs; core ten within 1%. Opus review started, to report by 06:55.\n\n23 Dec 06:57: review says not yet (docs/reviews/SW-7513-review.md, 16f563ae04 on lane/SW-7513). A fold ordered by a pair uses two of foldLeft's 64 allowed copies though one is kept, so with 35 or more such folds a later plain fold loses its copy: 12,578 to 20,840 steps, +44% cycles. Likely mend: don't count the first copy when the second replaces it. Also: a constant read as an unread argument is dropped though it is computed when first read. Results right in 420 programs. Not checked: core ten in a quiet window with SW-7508, planted faults, growth and memory of the formatter's build. Next: back to a lane, then a second look. The reviewer's programs are in the scratchpad's review-7513.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70093,6 +70093,21 @@
       ],
       "epic": "performance",
       "body": "From SW-7518: lending copies plan on a first compile; most of the formatter's +4.7% cached build instructions.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7527,
+      "title": "A constant that does work, passed as an argument nobody reads, is dropped: the program can pass a step limit it used to stop at",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "From SW-7513's review: main already drops a bare constant and any unread let. Decide the rule (constants are computed when first read) and test it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
