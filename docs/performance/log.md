@@ -181,6 +181,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7486, SW-7479: `toMap` of 250,000 pairs in key order 1,790 -> 1,180 instructions a pair; `Array.replicate` 14 to 20 instructions less an element (23 Dec 2026)
+
+- **Status:** kept (Sonnet lane). Results, errors and steps charged by
+  `replicate` unchanged; `fromList` of ascending keys takes fewer steps.
+- **Profile of `toMap`** (`docs/reviews/SW-7482-probes/tomap.sw`; samply,
+  and variants of the builder in a probe program). Of 1,790 instructions a
+  pair: the ascending check about 150 (the derived `Ord` of the record key
+  is a small part of it, about 5% of samples in all, so deriving was left
+  alone), counting the entries nothing measurable, the rest in
+  `Map.Tree.buildFuel`: a closure for the right half, a result pair a call,
+  and three calls for a leaf (itself and two empty subtrees).
+- **SW-7486** (`Map/Spec.sw`): `buildFuel` writes out `joinBuilt` instead of
+  passing it a closure, and makes a node of one key directly.
+  `Map.Tree.buildStep` proves it is still `joinBuilt` of the halves, so
+  `joinBuilt`'s lemmas and every statement about `buildFuel` stand. In the
+  probe (250,000 keys, build only): 1,420 as before, 1,000 with no closure,
+  950 with the leaf case, 800 with both. A two-key case as well saved
+  another 70 and was left out.
+- **SW-7479** (`rt`, `Value::repeated`): a value that holds no reference is
+  copied bit for bit; one that does has its count raised once by `count`,
+  which needs the layout `probe_layout` checks (without it, a clone each, as
+  before).
+- **Measured** (`/usr/bin/time -l` instructions, native, release without
+  dev features, against `task build:base`):
+
+  | Program | Before | After |
+  |---|---|---|
+  | `toMap` probe, less building the list (250,000 pairs) | 447 M | 296 M |
+  | `Array.replicate 1000000 n`, 20 times | 1,133 M | 852 M |
+  | `Array.replicate 1000000 [1, 2, n]`, 20 times | 3,116 M | 2,716 M |
+  | `Array.replicate 3 n`, a million times | 1,513 M | 1,411 M |
+  | `Array.replicate 3 [i]`, a million times | 2,008 M | 1,900 M |
+  | dijkstra | 9.32 G | 9.15 G |
+  | memory-game | 12.86 G | 12.44 G |
+
 ### SW-7476: a dead cell goes straight to the free list; core ten 1.07 times faster (22 Dec 2026)
 
 - **Why.** Compiled code dropped a value's last reference through Rust's
