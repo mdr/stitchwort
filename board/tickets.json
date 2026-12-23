@@ -71790,13 +71790,13 @@
     {
       "id": 7631,
       "title": "Searching the library for x = x uses all of the computer's memory: search_bench::every_conclusion_finds_its_theorem took the Mac down (3.5 GB in 2 s, still growing)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.\n\n23 Dec 15:26: started on Opus, expected 30 min, stop at 45.",
+      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.\n\n23 Dec 15:26: started on Opus, expected 30 min, stop at 45.\n\n23 Dec, lane (Opus), 4e2c9d279d on lane/SW-7631, 41 min (est. 30). Cause: Nat.bitLengthWhen.eq2 (since SW-7588, ab99bad807) states Nat.bitLengthSquaring 64 n 1 2 []; solving ?x with it wrote the call computed, squaring at each of 64 levels towards 2^(2^64), a step per multiplication. Fixed in unify's rename (128 M words, then calls as calls, then as before), in search_one (512 M words an attempt) and in the counterexample search's reading of a failed theorem. every_conclusion passes at 654 MB in 78 s, every_left_side at 569 MB in 23 s, with the same scores as without the fix for left sides. `search '_ = _'` and ordinary `check` of `keep h` and `Nat.addZero _` about such a call no longer run away.\n\nStill runs away (not this path): `rewrite` in a goal or with a hypothesis about such a call (rewrite.rs reads the goal and the rule's left side back computed; interfaces::scanned first), and `search --at` on such a goal (closing::show_with_vars printing). Reproducer: theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h, with import Std (Nat); 1.5 GB in 1 s.\n",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
