@@ -11,7 +11,9 @@ const path = require('path');
 const RUN_TEST = 'stitchwort.runTest';
 const RUN_TESTS = 'stitchwort.runTests';
 const RUN_MAIN = 'stitchwort.runMain';
-// Commands of the extension's own, bound to keys in package.json.
+// Commands of the extension's own: the lens it adds beside "Run", and those
+// bound to keys in package.json.
+const RUN_MAIN_WITH_INPUT = 'stitchwort.runMainWithInput';
 const RUN_PROJECT_TESTS = 'stitchwort.runProjectTests';
 const TOGGLE_RUN_ON_SAVE = 'stitchwort.toggleRunOnSave';
 
@@ -283,6 +285,34 @@ function testTarget(file, project, text) {
   return { cwd: project, target: namespace };
 }
 
+// The terminal that runs a file's `main`: `{ cwd, shellPath, shellArgs }`, or
+// `{ error }`. In a project it's `run <namespace>.main` from the project
+// folder (the CLI refuses a project file on its own); a file outside one runs
+// by its name. `input`, a path, is the program's standard input; without it
+// the program reads what is typed.
+//
+// VS Code closes a terminal as soon as its program exits, so a project run and
+// a run with input go through `sh`, which then waits for Enter. Every value
+// reaches the script as a positional parameter, never as part of its text, so
+// no character in a path needs quoting.
+function mainTerminal(cli, file, project, text, input) {
+  const where = testTarget(file, project, text);
+  if (where.error) {
+    return { error: `${path.basename(file)} is in a project but has no \`namespace\` line, so its \`main\` can't be named` };
+  }
+  const args = ['run', project ? `${where.target}.main` : where.target];
+  if (!project && input === undefined) return { cwd: where.cwd, shellPath: cli, shellArgs: args };
+  const program = input === undefined ? '"$0" "$@"' : 'input=$1; shift; "$0" "$@" < "$input"';
+  const script = `${program}\nprintf '\\n[exit %s: press Enter to close]' "$?"; read -r _`;
+  const values = input === undefined ? args : [input, ...args];
+  return { cwd: where.cwd, shellPath: '/bin/sh', shellArgs: ['-c', script, cli, ...values] };
+}
+
+// `lenses` with one more after each "Run" lens, made by `make` from it.
+function withInputLens(lenses, make) {
+  return lenses && lenses.flatMap((l) => (l.command && l.command.command === RUN_MAIN ? [l, make(l)] : [l]));
+}
+
 // The path of a file as `test --json` names it. In a project the names start
 // with the project's folder name (`aoc/src/…`), relative to its parent; a
 // file on its own is named as given, relative to where the CLI ran (`cwd`).
@@ -299,6 +329,9 @@ module.exports = {
   RUN_TEST,
   RUN_TESTS,
   RUN_MAIN,
+  RUN_MAIN_WITH_INPUT,
+  mainTerminal,
+  withInputLens,
   RUN_PROJECT_TESTS,
   TOGGLE_RUN_ON_SAVE,
   testArgs,

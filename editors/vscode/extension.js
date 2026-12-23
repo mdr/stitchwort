@@ -13,6 +13,7 @@ const cp = require('child_process');
 const { LanguageClient } = require('vscode-languageclient/node');
 const cfg = require('./client');
 const runs = require('./runs');
+const runner = require('./runner');
 const typeSearch = require('./typeSearch');
 const fs = require('fs');
 const path = require('path');
@@ -83,6 +84,16 @@ function startClient() {
         if (command === cfg.SELECT_RANGE) return selectRange(args[0]);
         if (command !== cfg.SEARCH_PROOF) return next(command, args);
         return searchForProof(args[0]);
+      },
+      // The server's "Run" lens gets "Run with input file…" beside it.
+      provideCodeLenses(document, token, next) {
+        return Promise.resolve(next(document, token)).then((lenses) =>
+          runner.withInputLens(lenses, (l) => new vscode.CodeLens(l.range, {
+            title: 'Run with input file…',
+            command: runner.RUN_MAIN_WITH_INPUT,
+            arguments: l.command.arguments,
+          })),
+        );
       },
       // Hovering inside a selection asks for the selected expression's type.
       provideHover(document, position, token, next) {
