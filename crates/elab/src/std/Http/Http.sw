@@ -479,6 +479,9 @@ def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
 --| target is one the server reads: `Http.Test.get "/zones//2"` doesn't
 --| check, since a real request for it is answered 400 before any route
 --| sees it.
+--| The target is a literal, checked when compiled; for an address
+--| made when the test runs, [`Http.Test.to`] makes the request from a
+--| path.
 def Http.Test.request (method: Http.Method) (target: Text)
     [auto served: Http.Target.served target = True] (body: Bytes):
     Http.Request :=
