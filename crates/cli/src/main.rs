@@ -5385,6 +5385,19 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
             return ExitCode::FAILURE;
         }
         names.iter().map(String::as_str).collect()
+    } else if let keys = std::iter::once(target)
+        .chain(names.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        && project.is_none()
+        && std::env::current_dir().is_ok_and(|cwd| find_project(&cwd).is_none())
+        && keys.iter().all(|key| {
+            session.elab.library_declares(key)
+                || session.elab.library_declares(&format!("Std.{key}"))
+        })
+    {
+        // The library's names need no project.
+        use_cache(&mut session, cache, Path::new("."));
+        keys
     } else {
         let Some(project) = locate_project(project, "report on", "axioms hello.sw NAME") else {
             return ExitCode::FAILURE;
@@ -5440,7 +5453,18 @@ fn axioms(target: &str, names: &[String], project: Option<&Path>, cache: &CacheA
             );
             return ExitCode::FAILURE;
         }
-        let Some(id) = session.elab.lookup_def(key) else {
+        // The program's own name first, then the library's.
+        let id = match session.elab.lookup_def(key) {
+            Some(id) => Some(id),
+            None => match session.elab.load_library_name(key) {
+                Ok(full) => full.and_then(|full| session.elab.lookup_def(&full)),
+                Err(diagnostics) => {
+                    report(&session.sources, &diagnostics);
+                    return ExitCode::FAILURE;
+                }
+            },
+        };
+        let Some(id) = id else {
             eprintln!("error: there's no definition `{key}`");
             return ExitCode::FAILURE;
         };

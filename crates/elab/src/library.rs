@@ -1448,6 +1448,21 @@ impl Elaborator {
             .is_some_and(|index| index.owner(path).is_some())
     }
 
+    /// The full name of the library declaration written `name`, in full or
+    /// without its `Std.`, with its file loaded: `None` if there's none.
+    pub fn load_library_name(&mut self, name: &str) -> Result<Option<String>, Vec<Diagnostic>> {
+        let Some(index) = self.library_index() else {
+            return Ok(None);
+        };
+        for full in [name.to_string(), format!("Std.{name}")] {
+            if let Some(f) = index.owner_of_path(&full) {
+                self.load_libraries(&BTreeSet::from([f]))?;
+                return Ok(Some(full));
+            }
+        }
+        Ok(None)
+    }
+
     /// Whether `auto` may try `arithmetic` now (the unit's setting; for tests).
     #[doc(hidden)]
     pub fn omega_for_auto(&self) -> bool {
