@@ -71089,9 +71089,9 @@
     {
       "id": 7584,
       "title": "A type that holds a Map of itself (an interpreter's closure with its environment) is refused, and the error never mentions Map.Tree, which works",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-7584",
       "labels": [
         "kind:improvement"
       ],
