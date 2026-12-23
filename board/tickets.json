@@ -1,5 +1,5 @@
 {
-  "next": 7591,
+  "next": 7594,
   "tickets": [
     {
       "id": 47,
@@ -71051,17 +71051,20 @@
     {
       "id": 7583,
       "title": "Code with IO in its row costs 746 instructions a step against 183 for the same loop without it, with no handler in sight: diagnose",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Finding 1 of docs/proposals/open-row-handlers.md (open-row-handlers/io-plain.sw). Every program's top level is such code; every step builds a bind. A diagnosis like SW-7542's: perhaps one missed pattern.",
+      "body": "Finding 1 of docs/proposals/open-row-handlers.md (open-row-handlers/io-plain.sw). Every program's top level is such code; every step builds a bind. A diagnosis like SW-7542's: perhaps one missed pattern.\n\n23 Dec 12:22: done and merged. Not about IO: a closure is built before the test that decides whether it's needed, in pure code too. Real programs hardly pay (under 0.1% in the benchmarks and AoC days counted, 3 to 6% of a roguelike key, partly estimated). Model result: Opus, worked, 8 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "a3b40d3b3b",
+        "fa4e8b886b"
+      ]
     },
     {
       "id": 7584,
@@ -71159,6 +71162,51 @@
       ],
       "epic": "performance",
       "body": "From SW-7542, measured: partly-applied 9,485 to 13,124 (also SW-7566), foreach-two 8,802 to 13,248, stored-record 3,795 to 6,484. The losing-loop rule misses them. Probes in docs/reviews/SW-7542-probes and the lane's report. A fix may come with SW-7580's general rules: check then.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7591,
+      "title": "Build a closure or constructor in the branch that reads it, not before the test: 747 to about 185 instructions a step",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7592,
+      "title": "Std's folds test the row at every element: foldLeft and forEach with an IO step cost 1,859 against 441 instructions an element",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Fix 2 of docs/reviews/SW-7583-io-code.md: Simp::shape ignores constructors with no fields, so a fold isn't copied for its row. About 1 h. After SW-7580, which marks rows.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7593,
+      "title": "IO code run at the program's root compiled directly: a loop that prints every step 7,583 to about 300-600 instructions (estimated)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Fixes 3 and 4 of docs/reviews/SW-7583-io-code.md: a direct copy entered only when no handler is pending, {IO, Partial} first (2 to 3 h), then total {IO}. Needs a short design. Wait for a program that needs it, such as a line filter. Also there: calling a loop at {IO} from a main at {IO, Fail} adds 3,333 instructions to every operation.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
