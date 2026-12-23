@@ -1,5 +1,5 @@
 {
-  "next": 7517,
+  "next": 7518,
   "tickets": [
     {
       "id": 47,
@@ -69666,7 +69666,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69674,14 +69674,14 @@
     {
       "id": 7500,
       "title": "[Opus] A match before a decreasing recursive call becomes a separate function called back through a closure; inline it",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\n23 Dec 04:28: review: not yet; a decreasing loop with two matches before its call and a known function argument takes 53% more steps, 20% more cycles. Back to the lane, on its own branch lane/SW-7500, to mend the comparison in copy_for.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69870,7 +69870,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.",
+      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\n23 Dec 04:28: cause disproved by the lane: returning the matched cell made four of six probes slower; the 43% comes from applying f as an unspecialised closure, SW-7513's cause.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69930,6 +69930,20 @@
       ],
       "epic": "performance",
       "body": "From SW-7500.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7517,
+      "title": "[Sonnet] dev: compare steps, frames, cells and results of two compiler builds over generated programs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Every optimiser review writes one by hand (SW-7484, SW-7490, SW-7500). Build on dev/fuzz-loop-records.py; the generator of SW-7500's review made 280 programs. Also give dev/quiet ask a queue.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
