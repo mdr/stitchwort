@@ -1,5 +1,5 @@
 {
-  "next": 7491,
+  "next": 7495,
   "tickets": [
     {
       "id": 47,
@@ -68866,17 +68866,24 @@
     {
       "id": 7451,
       "title": "[Sonnet] Elaborating a plain Bool/Nat match whose goal mentions a huge call still computes it ~3 times (421/552 ms at tower 5 5 vs 0.3 ms for the family case); sample and fix as SW-7439/7440 did. Probe in docs/proposals/kernel-kept-calls.md §6 (SW-7444 F1)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.\n\n22 Dec 23:08: Opus review: keeping a plain match's goal as written refuses a program main accepts and makes some arms 20-60x slower, since each rewrite computes the call again. Orchestrator's call: keep only the goal built once for all arms and the equations change; the rest waits for unfoldings that survive a rollback.",
+      "body": "22 Dec 14:55: stopped by the orchestrator to wait for the fallback read-back (SW-7455).\n\n22 Dec 21:37: resumed on quote_as_written_or, expected 30 min.\n\n22 Dec 23:08: Opus review: keeping a plain match's goal as written refuses a program main accepts and makes some arms 20-60x slower, since each rewrite computes the call again. Orchestrator's call: keep only the goal built once for all arms and the equations change; the rest waits for unfoldings that survive a rollback.\n\n22 Dec 23:28: merged and verified (40, 60, tools/fmt uncached 150 namespaces). Its own example only goes from about 475 to 354 ms (the equations); a 30-arm match whose arms all need one call goes from 656 to 22 ms of elaboration. The rest is SW-7488. Model result: Sonnet, needed fixes (first version refused a program main accepts), about 100 min over three rounds (est. 30).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
-      "commits": []
+      "commits": [
+        "4689b65b60",
+        "e57f8d4a21",
+        "90f583ab65",
+        "31a84e6a5f",
+        "2d8fdb8f2e",
+        "9a50592283"
+      ]
     },
     {
       "id": 7452,
@@ -69118,12 +69125,12 @@
     {
       "id": 7467,
       "title": "Offer Cranelift upstream the single stack-pointer move in arm64 prologues, as its x86-64 back end does (aarch64/abi.rs gen_clobber_save); ask Matt before posting anything",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 23:32: bytecodealliance/wasmtime pull request 15767 (20 Dec, in review) does most of our change, so nothing to offer. Nothing was posted. See docs/reviews/SW-7467-cranelift-offer.md. Model result: Sonnet, worked, 3 min (est. 20).",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69216,14 +69223,14 @@
     {
       "id": 7473,
       "title": "Generating the equations of a many-armed match computes a huge number in its hypotheses, also with 4 arms, over 14 s on main (SW-7450; may belong to kernel-kept-calls stages 2 and 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 00:28: started on Opus, expected 45 min.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69285,14 +69292,14 @@
     {
       "id": 7477,
       "title": "[Opus] Native: known kinds in the templates, from declared types only; first the half-day test, stop if rbmap gains under 10% (leaner-native-code.md, stage 2)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.\n\n22 Dec 23:15: trial passed (rbmap 17.4% with declared types, 11.5 points of it without any kinds). The part without kinds is built first as SW-7490. The design docs/proposals/known-kinds.md goes to review before building; the probe is kept on branch lane/SW-7477 (not for merging). Model result: Opus, worked, 27 min (est. 60).",
+      "body": "22 Dec 22:46: trial started (D4151); build only if rbmap gains at least 10%.\n\n22 Dec 23:15: trial passed (rbmap 17.4% with declared types, 11.5 points of it without any kinds). The part without kinds is built first as SW-7490. The design docs/proposals/known-kinds.md goes to review before building; the probe is kept on branch lane/SW-7477 (not for merging). Model result: Opus, worked, 27 min (est. 60).\n\n22 Dec 23:28: Fable's design review: don't build declared kinds: a wrong kind would be a use after free, every later pass would have to keep kinds true, for 2.6 points on average (4.2 with clang). Orchestrator's call: not built; local kinds measured instead (SW-7492) after SW-7490.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69315,17 +69322,19 @@
     {
       "id": 7479,
       "title": "Array.replicate clones every element, 21 instructions each (SW-7470)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 00:13: merged and verified: 25% fewer instructions for a plain value, 13% for a shared cell.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "5164764583"
+      ]
     },
     {
       "id": 7480,
@@ -69373,17 +69382,19 @@
     {
       "id": 7483,
       "title": "[Sonnet] Tie the constructor cells the runtime builds (IO and Files replies, effect nodes) to their types' field counts with a test: Field and Peek read them with no size check (SW-7476)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 00:28: merged and verified (137, 78, wasm check). No mismatch today. A size compare in Field and Peek isn't worth its cost now. Model result: Sonnet, worked, 11 min (est. 40).",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "4ebdcfd618"
+      ]
     },
     {
       "id": 7484,
@@ -69418,17 +69429,19 @@
     {
       "id": 7486,
       "title": "[Sonnet] List.toMap on pairs already in key order takes 1,800 instructions a pair (SW-7482)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "22 Dec 23:54: started with SW-7479, expected 45 min.\n\n23 Dec 00:13: merged and verified (150 and 85). 1,790 to 1,180 instructions a pair; comparing derived record keys is only about 5%. Model result: Sonnet, worked, 12 min with SW-7479 (est. 45).",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "f7dd85f6a7"
+      ]
     },
     {
       "id": 7487,
@@ -69440,7 +69453,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 23:13: a dozen rules fully fuse 118 of 416 sites (28%), 40 rules 48%: under stage B's line of half, so fusion by proved rules isn't recommended (D4152). Fable is revising stage B with these counts. Model result: Sonnet, worked, 12 min (est. 35).",
+      "body": "22 Dec 23:13: a dozen rules fully fuse 118 of 416 sites (28%), 40 rules 48%: under stage B's line of half, so fusion by proved rules isn't recommended (D4152). Fable is revising stage B with these counts. Model result: Sonnet, worked, 12 min (est. 35).\n\n22 Dec 23:17: Fable's revision: D4152 withdrawn. An intermediate list costs about 140 instructions an element today; copying list walkers for the function feeding them could reach up to 70% of sites, to be looked at again after SW-7490 and SW-7477.",
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
@@ -69478,7 +69491,22 @@
     {
       "id": 7490,
       "title": "[Opus] Native templates, the part that needs no kinds: a two-way switch as compare and branch, reuse tokens trusted, refilled fields not erased first (SW-7477's trial: 4.0% of instructions on average, rbmap 11.5%)",
-      "status": "doing",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "22 Dec 23:54: built and timed: core ten 1.02x (-2.2% instructions), rbmap 1.05x (-7.7%), through clang 1.01x and 1.00x. Not erasing refilled fields left out (0.1% more, the one risky state). Opus review running. Model result: Opus, worked, 38 min (est. 50).",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7491,
+      "title": "[Opus] Optimiser: copy a function that walks a list for the std function feeding it (ceiling 70% of 416 sites); first rerun list-cost.sh and the disk ladder after SW-7490/7477: only if a list still costs over 80 instructions an element (natural-code-fast.md 3a)",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -69489,6 +69517,51 @@
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
+    },
+    {
+      "id": 7492,
+      "title": "[Opus] Native: measure 'local kinds' (only what one body's own instructions establish: after a switch arm, a constructor, a literal, a number primitive), with no parameter, result or field kinds (docs/reviews/SW-7477-design-review.md)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7493,
+      "title": "At the next Cranelift upgrade: retire or cut down crates/native/src/prologue.rs if wasmtime 15767 merged (it still moves sp twice; measure on binary-trees), and allow for x29 reloaded into a temporary register before tail calls (SW-7467)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-22",
+      "updated": "2026-12-22",
+      "commits": []
+    },
+    {
+      "id": 7494,
+      "title": "The browser build of stitchwort-rt doesn't compile since SW-7420 (20 Dec): two size assertions in value.rs hold only on 64-bit",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "23 Dec 00:13: fixed; caught and checked by cargo check for wasm32 (the quick tier's 'wasm check' step). It broke on 20 Dec with SW-7420 and went unnoticed: verifiers of crates/rt changes should run that check (6 s warm).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "a7b7a2a416"
+      ]
     }
   ]
 }

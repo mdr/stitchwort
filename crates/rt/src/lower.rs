@@ -19,6 +19,7 @@ use stitchwort_core::term::{Branch, NumArm};
 use stitchwort_core::{BigUint, DataId, DefId, Ev, Icit, Limits, QuotForm, Sort, Term};
 use stitchwort_syntax::Diagnostic;
 
+use crate::cells;
 use crate::clauses::Classifier;
 use crate::dispatch::{Dispatch, Step};
 use crate::effect::{Carrier, EffectNatives, EffectOp, Forwards};
@@ -308,26 +309,28 @@ fn shapes(g: &Ev) -> Result<Shapes> {
         shape(g, d, c, fields)
     };
     Ok(Shapes {
-        false_: ctor(Builtin::False, 0)?,
-        true_: ctor(Builtin::True, 0)?,
-        none: ctor(Builtin::None, 0)?,
-        some: ctor(Builtin::Some, 1)?,
-        nil: ctor(Builtin::Nil, 0)?,
-        cons: ctor(Builtin::Cons, 2)?,
-        pair: ctor(Builtin::MkPair, 2)?,
-        char_: ctor(Builtin::MkChar, 1)?,
-        unit: ctor(Builtin::UnitValue, 0)?,
-        done: ctor(Builtin::Done, 1)?,
-        call: ctor(Builtin::Call, 2)?,
-        bind_node: ctor(Builtin::Done, 1)?.max(ctor(Builtin::Call, 2)?) + 1,
+        false_: ctor(Builtin::False, cells::FALSE.fields)?,
+        true_: ctor(Builtin::True, cells::TRUE.fields)?,
+        none: ctor(Builtin::None, cells::NONE.fields)?,
+        some: ctor(Builtin::Some, cells::SOME.fields)?,
+        nil: ctor(Builtin::Nil, cells::NIL.fields)?,
+        cons: ctor(Builtin::Cons, cells::CONS.fields)?,
+        pair: ctor(Builtin::MkPair, cells::PAIR.fields)?,
+        char_: ctor(Builtin::MkChar, cells::CHAR.fields)?,
+        unit: ctor(Builtin::UnitValue, cells::UNIT.fields)?,
+        done: ctor(Builtin::Done, cells::DONE.fields)?,
+        call: ctor(Builtin::Call, cells::CALL.fields)?,
+        bind_node: ctor(Builtin::Done, cells::DONE.fields)?
+            .max(ctor(Builtin::Call, cells::CALL.fields)?)
+            + 1,
         row_empty: match g.env.registry().ctor(Builtin::RowEmpty) {
             Some((d, c)) if g.env.registry().loaded_data(Builtin::Row) == Some(d) => {
                 shape(g, d, c, 0)?
             }
             _ => u32::MAX,
         },
-        left: nth(Builtin::Plus, 0, 1)?,
-        right: nth(Builtin::Plus, 1, 1)?,
+        left: nth(Builtin::Plus, 0, cells::LEFT.fields)?,
+        right: nth(Builtin::Plus, 1, cells::RIGHT.fields)?,
         recur: nth(Builtin::Rec, 0, 1)?,
         sig_map: nth(Builtin::SigMap, 0, 2)?,
         print: ctor(Builtin::Print, 1)?,
@@ -337,7 +340,7 @@ fn shapes(g: &Ev) -> Result<Shapes> {
         keys_mode: ctor(Builtin::KeysMode, 1)?,
         read_bytes: ctor(Builtin::ReadBytes, 1)?,
         write: ctor(Builtin::IoWrite, 1)?,
-        console_record: nth(Builtin::Console, 0, 4)?,
+        console_record: nth(Builtin::Console, 0, cells::CONSOLE.fields)?,
         random_seed: ctor(Builtin::RandomSeed, 1)?,
         args: ctor(Builtin::Args, 1)?,
         print_error: ctor(Builtin::PrintError, 1)?,
@@ -368,19 +371,19 @@ fn file_shapes(g: &Ev) -> Result<FileShapes> {
         write: ctor(Builtin::FilesWrite, 1)?,
         list: ctor(Builtin::FilesList, 1)?,
         info: ctor(Builtin::FilesInfo, 1)?,
-        ok: ctor(Builtin::ResultOk, 1)?,
-        err: ctor(Builtin::ResultErr, 1)?,
-        file: ctor(Builtin::FileKindFile, 0)?,
-        folder: ctor(Builtin::FileKindFolder, 0)?,
-        other: ctor(Builtin::FileKindOther, 0)?,
-        entry: record(Builtin::FileEntry, 2)?,
-        info_record: record(Builtin::FileInfo, 2)?,
-        not_found: ctor(Builtin::FileNotFound, 1)?,
-        not_permitted: ctor(Builtin::FileNotPermitted, 1)?,
-        not_a_file: ctor(Builtin::FileNotAFile, 1)?,
-        not_a_folder: ctor(Builtin::FileNotAFolder, 1)?,
-        not_text: ctor(Builtin::FileNotText, 1)?,
-        other_error: ctor(Builtin::FileOtherError, 2)?,
+        ok: ctor(Builtin::ResultOk, cells::OK.fields)?,
+        err: ctor(Builtin::ResultErr, cells::ERR.fields)?,
+        file: ctor(Builtin::FileKindFile, cells::FILE.fields)?,
+        folder: ctor(Builtin::FileKindFolder, cells::FOLDER.fields)?,
+        other: ctor(Builtin::FileKindOther, cells::OTHER_KIND.fields)?,
+        entry: record(Builtin::FileEntry, cells::ENTRY.fields)?,
+        info_record: record(Builtin::FileInfo, cells::INFO.fields)?,
+        not_found: ctor(Builtin::FileNotFound, cells::NOT_FOUND.fields)?,
+        not_permitted: ctor(Builtin::FileNotPermitted, cells::NOT_PERMITTED.fields)?,
+        not_a_file: ctor(Builtin::FileNotAFile, cells::NOT_A_FILE.fields)?,
+        not_a_folder: ctor(Builtin::FileNotAFolder, cells::NOT_A_FOLDER.fields)?,
+        not_text: ctor(Builtin::FileNotText, cells::NOT_TEXT.fields)?,
+        other_error: ctor(Builtin::FileOtherError, cells::OTHER_ERROR.fields)?,
     })
 }
 

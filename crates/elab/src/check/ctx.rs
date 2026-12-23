@@ -10,6 +10,7 @@ impl<'e> Ctx<'e> {
             env: Frozen(Vec::new()),
             types: Frozen(Vec::new()),
             reach: Vec::new(),
+            first_unrefined: false,
             names: Frozen(Vec::new()),
             written: Frozen(Vec::new()),
             scope: Frozen(Vec::new()),
@@ -61,6 +62,7 @@ impl<'e> Ctx<'e> {
             env: Frozen(env),
             types: Frozen(types),
             reach: Vec::new(),
+            first_unrefined: false,
             names: Frozen(names),
             written: Frozen(written),
             scope: Frozen(Vec::new()),
@@ -116,6 +118,7 @@ impl<'e> Ctx<'e> {
         let context = match last {
             Some(last) if last.context.is(self) => last.context.clone(),
             _ => Rc::new(SavedContext {
+                first_unrefined: self.first_unrefined,
                 identity: self.identity,
                 env: self.env.0.clone(),
                 types: self.types.0.clone(),
@@ -323,9 +326,11 @@ impl<'e> Ctx<'e> {
         }
         let gluing = g.machine.glue.get();
         let reach = &self.reach;
-        let refined = kernel::refine_in(&g, &self.env, &self.types, x, value, goal, |l| {
+        let types = self.types_to_refine();
+        let mut refined = kernel::refine_in(&g, &self.env, &types, x, value, goal, |l| {
             reach[l].skips(x, gluing)
         })?;
+        self.put_back_unrefined(&mut refined.types);
         // What's known stays known of a variable that came back as it
         // was, unless some other variable's facts changed, which the
         // reach of one mentioning it took as they were. That shouldn't
@@ -358,6 +363,37 @@ impl<'e> Ctx<'e> {
             reach,
             goal: refined.goal,
         })
+    }
+
+    /// Binds variable 0, hidden, with the closed type `ty`, which holds no
+    /// metavariables: a split changes nothing in it, so none reads it back.
+    /// For the predicate the equations' probes apply to a definition's
+    /// parameters. Its type holds all of theirs in one, so reading it back
+    /// at each arm takes what the costliest of them takes to write out and
+    /// what the costliest takes to compute, where each read back alone takes
+    /// the less of its own two (`value::quote_as_written_or`).
+    pub(crate) fn bind_first_unrefined(&mut self, name: Name, ty: Value) {
+        debug_assert_eq!(self.level(), 0, "only the first variable's type is closed");
+        self.bind_hidden(name, ty);
+        self.first_unrefined = true;
+    }
+
+    /// The variables' types for a split to refine, with a sort for one it
+    /// leaves as it is, which [`Ctx::put_back_unrefined`] puts back.
+    pub(crate) fn types_to_refine(&self) -> std::borrow::Cow<'_, [Value]> {
+        if !self.first_unrefined {
+            return std::borrow::Cow::Borrowed(&self.types);
+        }
+        let mut types = self.types.to_vec();
+        types[0] = Value::Sort(Sort::Prop);
+        std::borrow::Cow::Owned(types)
+    }
+
+    /// Puts the type [`Ctx::types_to_refine`] left out back in `refined`.
+    pub(crate) fn put_back_unrefined(&self, refined: &mut [Value]) {
+        if self.first_unrefined {
+            refined[0] = self.types[0].clone();
+        }
     }
 
     /// The type of the variable at `level`, read again after metavariables

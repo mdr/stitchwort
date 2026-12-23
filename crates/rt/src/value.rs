@@ -18,6 +18,7 @@
 
 use std::borrow::Cow;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 use num_bigint::{BigInt, BigUint};
 
@@ -131,8 +132,11 @@ pub enum Fun {
 // docs/proposals/effect-runtime-allocation.md): a bigger `Fun` makes every
 // closure and pap bigger too.
 const _: () = assert!(std::mem::size_of::<Fun>() <= 64);
+// In the browser addresses are 4 bytes, so these two are smaller there.
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Captures>() == 56);
 // A pap's head beside its arguments fills the same 56 bytes.
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<PapArgs>() == 32);
 
 /// How many captured values a closure holds in its own allocation; one with
@@ -466,6 +470,53 @@ impl Value {
             self,
             Value::Erased | Value::Nat(_) | Value::Int(_) | Value::Float(_) | Value::Tag(_)
         )
+    }
+
+    /// `count` clones of it. A value that holds no reference is copied as it
+    /// stands, and one that does has its count raised once, by `count`.
+    #[allow(unsafe_code)]
+    pub(crate) fn repeated(&self, count: usize) -> Vec<Value> {
+        static LAYOUT: OnceLock<bool> = OnceLock::new();
+        let owns = self.owns();
+        // Raising a count by more than one goes around `Rc`, which needs the
+        // layout native code relies on; an allocation trace counts each clone.
+        if owns
+            && (crate::alloc_trace::ENABLED
+                || !*LAYOUT.get_or_init(|| crate::native_abi::probe_layout().is_ok()))
+        {
+            return vec![self.clone(); count];
+        }
+        // Allocate before counting, so a failure leaves the count alone.
+        let mut items = Vec::with_capacity(count);
+        if owns {
+            // SAFETY: the probe checked that an owning value's `Rc` address is
+            // at `PAYLOAD_AT` and its strong count at `STRONG_AT` there. The
+            // value is borrowed, so the allocation is live, and counts are
+            // `Cell`s, which this thread alone holds.
+            unsafe {
+                let cell = (self as *const Value)
+                    .cast::<u8>()
+                    .add(crate::native_abi::PAYLOAD_AT as usize)
+                    .cast::<*mut u8>()
+                    .read();
+                let strong = cell
+                    .add(crate::native_abi::STRONG_AT as usize)
+                    .cast::<usize>();
+                // No vector holds enough elements to overflow this.
+                let Some(raised) = strong.read().checked_add(count) else {
+                    panic!("internal error: a reference count overflowed")
+                };
+                strong.write(raised);
+            }
+        }
+        for slot in &mut items.spare_capacity_mut()[..count] {
+            // SAFETY: a bitwise copy of a value is a clone of it once it has
+            // been counted, and a value that owns nothing needs no count.
+            slot.write(unsafe { std::ptr::read(self) });
+        }
+        // SAFETY: the loop wrote the first `count` slots.
+        unsafe { items.set_len(count) };
+        items
     }
 
     /// Whether it may own other values that dropping it could free.
@@ -927,6 +978,44 @@ impl Drop for Delay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_counts_each_copy_once() {
+        for count in [0, 1, 1000] {
+            assert_eq!(Value::Nat(7).repeated(count).len(), count);
+            assert!(
+                Value::Tag(2)
+                    .repeated(count)
+                    .iter()
+                    .all(|v| matches!(v, Value::Tag(2)))
+            );
+
+            let cell = Value::data(1, [Value::Nat(1), Value::Nat(2)]);
+            let Value::Data(_, fields) = &cell else {
+                unreachable!("a constructor")
+            };
+            let items = cell.repeated(count);
+            assert_eq!(items.len(), count);
+            assert_eq!(Rc::strong_count(&fields.0), count + 1);
+            drop(items);
+            assert_eq!(Rc::strong_count(&fields.0), 1);
+
+            let shared = Rc::new(ArrayItems(vec![Value::Nat(1)]));
+            let items = Value::Array(shared.clone()).repeated(count);
+            assert_eq!(Rc::strong_count(&shared), count + 1);
+            drop(items);
+            assert_eq!(Rc::strong_count(&shared), 1);
+
+            let text = Value::Text(Text::from("abc"));
+            let items = text.repeated(count);
+            let Value::Text(units) = &text else {
+                unreachable!("a text")
+            };
+            assert_eq!(units.references(), count + 1);
+            drop(items);
+            assert_eq!(units.references(), 1);
+        }
+    }
 
     #[test]
     fn a_value_is_three_words() {

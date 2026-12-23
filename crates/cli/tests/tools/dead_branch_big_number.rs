@@ -9,7 +9,8 @@
 //! printing an open goal or a type mismatch (SW-7446), nor comparing `0 +
 //! x` with `x` compute `x` (SW-7448). Where not computing a call would write
 //! out an argument the call drops, too large as a term, it is computed after
-//! all (SW-7455).
+//! all (SW-7455). Nor do the arms of a plain match each
+//! compute a call in the goal again (SW-7451).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -119,6 +120,125 @@ fn a_huge_number_in_a_family_case_goal_is_not_computed_by_the_kernel() {
         &[("STITCHWORT_NO_EQUATIONS", "1")],
     );
     assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
+/// A goal holding a call that takes 2 M steps, in the arms of a match that
+/// each case-split and use `arithmetic`: the goal the split reads back holds
+/// the number, so the search, which takes its attempts back, doesn't compute
+/// the call after each one. Kept as written it was refused with
+/// E-ARITHMETIC.
+const SPLIT_THEN_SEARCH: &str = "namespace Probe
+
+import Std (Nat)
+
+def sumTo: Nat -> Nat
+  | 0 => 0
+  | Succ n => Succ n + sumTo n
+
+type Tag = | Red | Green | Blue
+
+def Tag.num: Tag -> Nat
+  | Red => 0
+  | Green => 1
+  | Blue => 2
+
+theorem t (b: Bool): ∀ (s t u: Tag) (n: Nat) => n < 5 → n + s.num * n + t.num * n + u.num * n < sumTo 117000 := match b with
+  | True => cases then arithmetic
+  | False => cases then arithmetic
+";
+
+#[test]
+fn a_call_in_a_split_goal_is_not_computed_after_each_search_attempt() {
+    checks_within_30_s(SPLIT_THEN_SEARCH, "split-then-search");
+}
+
+/// A goal that stays a call after the split reads it back (`count` steps to
+/// `sumTo 30000`), which every arm has to compute to compare a number with
+/// it. The arms share one goal, so the elaborator computes it once; once an
+/// arm, beside the kernel's once an arm, takes 30.6 M of a 20 M step limit.
+#[test]
+fn a_goal_every_arm_needs_is_computed_once_by_the_elaborator() {
+    let arms: String = (0..30)
+        .map(|i| format!("  | E{i} => mk 450015000\n"))
+        .collect();
+    let ctors: String = (0..30).map(|i| format!(" | E{i}")).collect();
+    let source = format!(
+        "namespace Probe
+
+def sumTo: Nat -> Nat
+  | 0 => 0
+  | Succ n => Succ n + sumTo n
+
+def count (n: Nat): Nat := sumTo n
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def mk (k: Nat): Big k := MkBig 0
+
+type E ={ctors}
+
+def pick (e: E): Big (count 30000) := match e with
+{arms}"
+    );
+    let (status, stderr) = run_with(
+        &source,
+        "shared-goal",
+        &[
+            ("STITCHWORT_NO_EQUATIONS", "1"),
+            ("STITCHWORT_WORK_LIMIT", "20000000"),
+        ],
+    );
+    assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
+/// Writing a definition's equations asks whether its type performs abilities.
+/// One that calls only numbers can't, so nothing in it is computed to ask:
+/// `sumTo 30000` here is 0.5 M steps, beside the 1.5 M the equations take.
+#[test]
+fn a_call_in_a_type_is_not_computed_to_ask_whether_it_performs_abilities() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-asks-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("probe.sw");
+    std::fs::write(
+        &path,
+        "namespace Probe
+
+def sumTo: Nat -> Nat
+  | 0 => 0
+  | Succ n => Succ n + sumTo n
+
+type Big (k: Nat) = | MkBig (n: Nat)
+
+def f (h: Big (sumTo 30000 % 1000003)) (n: Nat): Nat := match n with
+  | 0 => 0
+  | Succ k => k
+",
+    )
+    .expect("write source");
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--timings=all", "--cache-dir"])
+        .arg(dir.join("cache"))
+        .arg(&path)
+        .output()
+        .expect("run stitchwort");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(output.status.success(), "check failed: {output:?}");
+    let report = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // The first row of that name has the time columns, then the steps.
+    let row = report
+        .lines()
+        .find(|line| line.starts_with("Probe.f (equations)"))
+        .expect("a row for the equations");
+    let steps: u64 = row
+        .split_whitespace()
+        .nth(5)
+        .and_then(|steps| steps.parse().ok())
+        .expect("a step count");
+    assert!(steps < 1_800_000, "{steps} steps: {row}");
 }
 
 #[test]
@@ -389,8 +509,8 @@ def familyHypothesis (m: Nat) (h: Big {call}) (v: V Nat m): Nat := match v with
 
 /// Many arms, each reading back a hypothesis too large as written, and one
 /// that holds a huge number, which stays the call however many of the first
-/// have been read back computed (SW-7450). Generating the equations of such
-/// a match does compute the number, so the test leaves them out.
+/// have been read back computed (SW-7450). Without its equations, which
+/// read each arm's types back once more, up to a limit of their own.
 #[test]
 fn a_huge_number_is_not_computed_after_many_read_backs_too_large() {
     let tree = dropping_a_huge_tree("Leaf");
@@ -409,6 +529,29 @@ def f (h: Nat -> Big 0 {tree}) (k: Nat -> Big 0 ((tower 7 3) % 7)) (e: E): Nat :
     let vars = [("STITCHWORT_NO_EQUATIONS", "1")];
     let (status, stderr) = run_with(&source, "many-arms", &vars);
     assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
+/// The same two hypotheses, generating the equations: each arm is probed
+/// under a predicate whose type holds every parameter's, so it was too large
+/// to write out and held a huge number to compute, and reading it back at
+/// each split computed the number (SW-7473). A match on an indexed family
+/// reads its context back another way.
+#[test]
+fn a_huge_number_beside_a_huge_term_is_not_computed_for_the_equations() {
+    let tree = dropping_a_huge_tree("Leaf");
+    let hypotheses = format!("(h: Nat -> Big 0 {tree}) (k: Nat -> Big 0 ((tower 7 3) % 7))");
+    let source = format!(
+        "{DROPPING}
+def plain {hypotheses} (v: Bool): Nat := match v with
+  | True => 0
+  | False => 1
+
+def family (m: Nat) {hypotheses} (v: V Nat m): Nat := match v with
+  | N => 0
+  | C x xs => 1
+"
+    );
+    checks_within_30_s(&source, "equations-huge-and-large");
 }
 
 /// A type that holds both a call that drops a costly lambda and a number, so

@@ -3230,7 +3230,7 @@ impl Elaborator {
         };
         let result = (|| -> Result<Option<()>> {
             let mut cx = Ctx::new(self, span);
-            cx.bind_hidden("%P".into(), pred_ty.clone());
+            cx.bind_first_unrefined("%P".into(), pred_ty.clone());
             for (i, b) in d.binders.iter().enumerate() {
                 let ty = eval(&cx.g(), &cx.env[1..], &b.ty)?;
                 if let Some(value) = &d.special[i] {
@@ -6020,6 +6020,20 @@ fn mentions_computation(g: &Ev, t: &Term) -> bool {
     })
 }
 
+/// Whether every definition `t` mentions returns a `Nat`, whose value holds
+/// no type.
+fn calls_only_numbers(g: &Ev, t: &Term) -> bool {
+    let nat = g.env.builtins().nat;
+    t.subterms().all(|(t, _)| {
+        let Term::Def(id) = t else { return true };
+        let mut ty = g.env.def(*id).ty().strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = ty {
+            ty = cod.strip_loc();
+        }
+        matches!(ty, Term::Data(d, args) if args.is_empty() && Some(*d) == nat)
+    })
+}
+
 /// Whether `t`, a read-back that fell back to calls as written, holds a call
 /// that could compute to a computation type: a definition whose result is a
 /// type (not a proposition), so that computing it, which the read-back
@@ -6055,6 +6069,12 @@ fn performs_abilities(
     ty: &Term,
     special: &[Option<Term>],
 ) -> stitchwort_core::budget::Result<Abilities> {
+    // A type that mentions no computation and calls only numbers computes to
+    // none, so none of it is read back, which would multiply out the
+    // `tower 5 5 % 7` of a `Big (tower 5 5 % 7)`.
+    if !mentions_computation(g, ty) && calls_only_numbers(g, ty) {
+        return Ok(Abilities::None);
+    }
     let mut unknown = false;
     let mut look = |level: usize, v: &Value| -> stitchwort_core::budget::Result<bool> {
         let (t, as_written) = crate::check::quote_or_written(g, level, v)?;
@@ -7062,7 +7082,7 @@ impl Elaborator {
         let saved_root = self.decl.leaf_log.borrow_mut().enter_root(root);
         let result = (|| -> Result<Option<()>> {
             let mut cx = Ctx::new(self, root);
-            cx.bind_hidden("%P".into(), pred_ty.clone());
+            cx.bind_first_unrefined("%P".into(), pred_ty.clone());
             for (i, b) in d.binders.iter().enumerate() {
                 let ty = eval(&cx.g(), &cx.env[1..], &b.ty)?;
                 if let Some(value) = &d.special[i] {

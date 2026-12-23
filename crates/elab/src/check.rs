@@ -178,6 +178,10 @@ pub struct Ctx<'e> {
     /// A stale entry makes a split skip a variable it should refine; debug
     /// builds catch that in `kernel::refine_in`.
     reach: Vec<VarReach>,
+    /// Whether variable 0 is bound for the elaborator's own use with a
+    /// closed type that no split needs to refine
+    /// ([`Ctx::bind_first_unrefined`]).
+    first_unrefined: bool,
     /// Display names, for error messages.
     pub names: Frozen<Name>,
     /// Each variable's type as written, where known: a term in the context
@@ -398,6 +402,7 @@ struct SavedContext {
     identity: u64,
     env: Vec<Value>,
     types: Vec<Value>,
+    first_unrefined: bool,
     names: Vec<Name>,
     written: Vec<Option<crate::dot::Written>>,
     scope: Vec<(String, usize)>,
@@ -432,6 +437,7 @@ impl Saved {
             env: Frozen(c.env.clone()),
             types: Frozen(c.types.clone()),
             reach: Vec::new(),
+            first_unrefined: c.first_unrefined,
             names: Frozen(c.names.clone()),
             written: Frozen(c.written.clone()),
             scope: Frozen(c.scope.clone()),

@@ -23,6 +23,7 @@
 //!   operations or ticks, and the frames, are bounded by [`Limits`], as for
 //!   the reference evaluator, and running out is a [`ResourceError`].
 
+use crate::cells;
 use crate::value_census::{new_fun, new_handler};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -917,7 +918,7 @@ impl State {
                     }
                     c => {
                         self.counts.binds += 1;
-                        Ok(Some((Value::data(s.bind_node, [c, k]), ret)))
+                        Ok(Some((cells::bind_node(s, c, k), ret)))
                     }
                 }
             }
@@ -1091,7 +1092,7 @@ impl State {
             }
             Handler::Step => {
                 let k = Value::Fun(new_fun(Fun::Resume(false, resume(handler))));
-                Ok(Some((Value::data(s.call, [o, k]), ret)))
+                Ok(Some((cells::call(s, o, k), ret)))
             }
             Handler::RunPure => panic!("internal error: an operation reached `runPure`"),
         }
@@ -1232,7 +1233,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                 }
                 Ret::Inject(inject) => {
                     let (k, ret) = *inject;
-                    pending = Some((Value::data(s.call, [v, k]), ret));
+                    pending = Some((cells::call(s, v, k), ret));
                     continue;
                 }
                 Ret::Step(step) => {

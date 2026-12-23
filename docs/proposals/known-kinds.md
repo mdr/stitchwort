@@ -1,5 +1,10 @@
 # Native code told what its types say (SW-7477)
 
+> **Not to be built as designed** (22 December 2026). The review,
+> [SW-7477-design-review.md](../reviews/SW-7477-design-review.md), found that its safety rests on
+> things nothing checks in a shipped program. The part that needs no kinds is SW-7490; a smaller
+> version, kinds known inside one body only, is measured in SW-7492.
+
 22 December 2026, Opus. A design for stage 2 of
 [leaner-native-code.md](leaner-native-code.md), for review; nothing is built.
 Figures are **[measured]** with a throwaway probe on thirteen programs (twelve

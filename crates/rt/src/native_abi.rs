@@ -2768,7 +2768,7 @@ pub unsafe extern "C" fn sw_apply_prepare(
                                     crate::call_counts::Made::BindNodeApply,
                                     1,
                                 );
-                                value = Some(Value::data(s.bind_node, [c, k]));
+                                value = Some(crate::cells::bind_node(s, c, k));
                             }
                         },
                         EffectOp::FoldState | EffectOp::FoldStateComp => {
@@ -3054,7 +3054,7 @@ pub unsafe extern "C" fn sw_bind(
             run.counts.binds += 1;
             count_bind_of(&s, &c);
             crate::call_counts::hit_made(crate::call_counts::Made::BindNode, 1);
-            unsafe { out.write(Value::data(s.bind_node, [c, k])) };
+            unsafe { out.write(crate::cells::bind_node(&s, c, k)) };
             0
         }
     }
@@ -3432,7 +3432,7 @@ pub unsafe extern "C" fn sw_eff_step(
             hit_made(Made::ResumeStep, 1);
             hit_made(Made::StepCall, 1);
             let k = Value::Fun(new_fun(Fun::Resume(false, resume(handler))));
-            write(0, Value::data(s.call, [o, k]));
+            write(0, crate::cells::call(s, o, k));
             STEP_RETURN
         }
         Handler::RunPure => internal(format_args!("an operation reached `runPure`")),
