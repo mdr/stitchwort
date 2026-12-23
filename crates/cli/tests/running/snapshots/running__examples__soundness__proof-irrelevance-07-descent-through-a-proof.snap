@@ -18,8 +18,8 @@ expression: output
     ╭─[ soundness/proof-irrelevance-07-descent-through-a-proof.sw:19:21 ]
     │
  19 │       | MkLoop n => f (MkBox n)
-    │                     ─────┬────  
-    │                          ╰────── this recursive call might not terminate: the 1st argument, `MkBox n`, isn't seen as smaller than `b`
+    │                     ─────┬─────  
+    │                          ╰─────── this recursive call might not terminate: the 1st argument, `MkBox n`, isn't seen as smaller than `b`
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 

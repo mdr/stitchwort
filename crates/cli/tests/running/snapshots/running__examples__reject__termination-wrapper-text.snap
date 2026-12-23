@@ -17,8 +17,8 @@ expression: output
     ╭─[ reject/termination-wrapper-text.sw:11:20 ]
     │
  11 │   | "a" ++ rest => putBack ("a" ++ rest)
-    │                    ──────────┬─────────  
-    │                              ╰─────────── this recursive call might not terminate: the 1st argument, `"a" ++ rest`, isn't seen as smaller
+    │                    ──────────┬──────────  
+    │                              ╰──────────── this recursive call might not terminate: the 1st argument, `"a" ++ rest`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 

@@ -6,12 +6,12 @@ expression: output
     ╭─[ soundness/mutual-cross-calls-grow.sw:9:25 ]
     │
   9 │ def f (n: Nat): Void := g (Succ n)
-    │                         ────┬────  
-    │                             ╰────── this call to `g` might not terminate: no argument is known to be smaller
+    │                         ─────┬────  
+    │                              ╰────── this call to `g` might not terminate: no argument is known to be smaller
     │ 
  11 │ def g (n: Nat): Void := f (Succ n)
-    │                         ────┬────  
-    │                             ╰────── then this call to `f`: no argument is known to be smaller
+    │                         ─────┬────  
+    │                              ╰────── then this call to `f`: no argument is known to be smaller
     │ 
     │ Note 1: going round `f` → `g` → `f`, over and over, no argument is known to get smaller
     │ 

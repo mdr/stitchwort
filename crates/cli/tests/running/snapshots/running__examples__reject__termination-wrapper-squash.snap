@@ -6,8 +6,8 @@ expression: output
     ╭─[ reject/termination-wrapper-squash.sw:11:26 ]
     │
  11 │   | MkSquash [_, ..r] => f (MkSquash r)
-    │                          ──────┬──────  
-    │                                ╰──────── this recursive call might not terminate: the 1st argument, `MkSquash r`, isn't seen as smaller
+    │                          ───────┬──────  
+    │                                 ╰──────── this recursive call might not terminate: the 1st argument, `MkSquash r`, isn't seen as smaller
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 

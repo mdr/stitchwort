@@ -6,8 +6,8 @@ expression: output
    ╭─[ reject/termination-wrapper-rebuilt-field.sw:6:25 ]
    │
  6 │   | MkText [c, ..cs] => f (MkText [c, ..cs])
-   │                         ─────────┬─────────  
-   │                                  ╰─────────── this recursive call might not terminate: the 1st argument, `MkText [c, ..cs]`, stays the same
+   │                         ──────────┬─────────  
+   │                                   ╰─────────── this recursive call might not terminate: the 1st argument, `MkText [c, ..cs]`, stays the same
    │ 
    │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
    │ 

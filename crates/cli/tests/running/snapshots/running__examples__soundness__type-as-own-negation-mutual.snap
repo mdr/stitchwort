@@ -6,12 +6,12 @@ expression: output
    ╭─[ soundness/type-as-own-negation-mutual.sw:4:25 ]
    │
  4 │ def T (n: Nat): Prop := U (Succ n)
-   │                         ────┬────  
-   │                             ╰────── this call to `U` might not terminate: no argument is known to be smaller
+   │                         ─────┬────  
+   │                              ╰────── this call to `U` might not terminate: no argument is known to be smaller
    │ 
  6 │ def U (n: Nat): Prop := T (Succ n) → Void
-   │                         ────┬────  
-   │                             ╰────── then this call to `T`: no argument is known to be smaller
+   │                         ─────┬────  
+   │                              ╰────── then this call to `T`: no argument is known to be smaller
    │ 
    │ Note 1: going round `T` → `U` → `T`, over and over, no argument is known to get smaller
    │ 

@@ -6,8 +6,8 @@ expression: output
     ╭─[ reject/non-recursive-function-field.sw:14:24 ]
     │
  14 │   | True,  MkWrap f => h False (f 0)
-    │                        ──────┬─────  
-    │                              ╰─────── this recursive call might not terminate: the 1st argument, `False`, isn't seen as smaller than `b`; the 2nd argument, `f 0`, isn't seen as smaller
+    │                        ──────┬──────  
+    │                              ╰──────── this recursive call might not terminate: the 1st argument, `False`, isn't seen as smaller than `b`; the 2nd argument, `f 0`, isn't seen as smaller
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 

@@ -6,8 +6,8 @@ expression: output
     ╭─[ reject/termination-wrapper-lambda-variable.sw:11:35 ]
     │
  11 │   | MkW [x, ..v] => apply v (u => f (MkW u))
-    │                                   ────┬───  
-    │                                       ╰───── this recursive call might not terminate: the 1st argument, `MkW u`, isn't seen as smaller
+    │                                   ────┬────  
+    │                                       ╰────── this recursive call might not terminate: the 1st argument, `MkW u`, isn't seen as smaller
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 
