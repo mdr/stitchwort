@@ -1,9 +1,9 @@
 -- The first service as it runs today: POST /quotes with JSON, GET /zones/{id},
--- its tests, and a `main` that serves requests. `Std.Http`, `Std.Json` and
--- `Throw` are the real library, and so are the routes. Two parts are
--- stand-ins: the loop, where standard input stands for the socket (one
--- request a line, `POST /quotes {…}`), and the codecs the `@[json]` mark
--- will write.
+-- its tests, and the one-line `main` of first-service.md §0. Everything it
+-- uses is the real library. What is left of the stand-ins: the codecs the
+-- `@[json]` mark will write (SW-7692), and, inside the library, the
+-- sockets under `Http.serve` (SW-7709): until they arrive `main` stops at
+-- once, saying it can't listen.
 namespace Quotes
 
 import Std (Bytes, Described, Fail, Http, IO, Json, List, Nat, Option, Result, SafeNat, Text, Throw)
@@ -12,30 +12,7 @@ import Std.Described.Shape (SRecord)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 
--- Part 1. A stand-in for the socket
-
---| A line of standard input as a request: `POST /quotes {"grams":1}`.
-def readLine (line: Text): Option Request := match line with
-  | "GET " ++ target => Some (Http.Test.get target)
-  | "POST " ++ rest => (rest.splitOnce " ").map (cut => Http.Test.postText cut.fst cut.snd)
-  | _ => None
-
---| The loop: a request in, its answer out, until the input ends. The reason
---| for a 500 goes to the output, never into the answer.
-def serve (respond: Request → {Throw ApiError, Fail | e} Response): {IO, Partial | e} () := match IO.readLine () with
-  | None => ()
-  | Some line =>
-    match readLine line with
-      | None => IO.print "400"
-      | Some request =>
-        let outcome := Http.outcome respond request
-        match outcome.failure with
-          | Some why => IO.print "failed: ${why}"
-          | None => ()
-        IO.print "${outcome.response.status} ${outcome.response.body.toTextLossy}"
-    serve respond
-
--- Part 2. Stand-ins for `@[json]`: one mark each when SW-7692 lands
+-- Part 1. Stand-ins for `@[json]`: one mark each when SW-7692 lands
 
 type Ask = { postcode: Text, grams: SafeNat }
 
@@ -82,7 +59,7 @@ instance ZoneRate.json: Json.Codec ZoneRate := {
   }
 }
 
--- Part 3. The service
+-- Part 2. The service
 
 --| A weight a courier will take: over nothing, and at most 30 kg.
 type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
@@ -141,7 +118,7 @@ def routes: Http.Routes e := [
   Route.on Get Paths.zone (id => Http.ok (zoneRate id))
 ]
 
-def main(): {IO, Partial} () := serve routes.respond
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 
 -- Tests
 

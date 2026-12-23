@@ -538,7 +538,7 @@ test "a request with two lengths is refused" :=
     | _ => False
 ```
 
-Listening on a port is not in the library yet.
+Listening on a port is `Http.serve`, after the routes below.
 
 ## Routes
 
@@ -602,6 +602,15 @@ theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComp
 ```
 
 `routes.under "admin"` puts a list's routes under a first segment, and `[..publicRoutes, ..adminRoutes.under "admin"]` joins lists.
+
+`Http.serve` runs the routes as a server, and is the whole of `main`:
+
+<!-- snippet: routes.sw#routes-main -->
+```stitchwort
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+```
+
+It listens, then takes one connection at a time: reads one request (within 30 seconds for the whole request), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end. It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it aren't in the library yet: until they are, `main` stops at once and says so.
 
 ## `IO` and `main`
 
