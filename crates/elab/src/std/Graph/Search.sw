@@ -348,6 +348,26 @@ def Numbering.Table.cellCost: (cell: Nat) → Option Nat
   | Zero => None
   | Succ cost => Some cost
 
+--| [`Numbering.entries`] of cells that hold numbers.
+def Numbering.cellEntries (numbering: Numbering v): (start: Nat) → (cells: List Nat) → List (v, Nat)
+  | _, [] => []
+  | start, [Zero, ..rest] => numbering.cellEntries (start + 1) rest
+  | start, [Succ cost, ..rest] =>
+    match numbering.decode start with
+      | Some vertex => [(vertex, cost), ..numbering.cellEntries (start + 1) rest]
+      | None => numbering.cellEntries (start + 1) rest
+
+--| They are the entries of the costs in the cells.
+theorem Numbering.cellEntriesIs ∀ (numbering: Numbering v) (start: Nat) (cells: List Nat):
+    numbering.cellEntries start cells = numbering.entries start (cells.map Numbering.Table.cellCost) :=
+  match cells with
+    | [] => byComputing
+    | [Zero, ..rest] => numbering.cellEntriesIs (start + 1) rest
+    | [Succ cost, ..rest] =>
+      match numbering.decode start with
+        | None => numbering.cellEntriesIs (start + 1) rest
+        | Some vertex => Eq.cong (Cons (vertex, cost)) (numbering.cellEntriesIs (start + 1) rest)
+
 --| Costs by vertex for [`Graph.numberedCosts`]: a cell for each number below
 --| the numbering's size, holding the cost of the vertex with that number if it
 --| has one ([`Numbering.Table.cellCost`]), and a map for the vertices without
@@ -508,7 +528,7 @@ def Graph.numberedCosts [auto ord: Ord v] (numbering: Numbering v): Graph.Costs 
 --| row, the map is built in O(n).
 @[noReceiver]
 def Numbering.Table.toMap [auto ord: Ord v] (numbering: Numbering v) (table: Numbering.Table v numbering): Map v Nat :=
-  (numbering.entries 0 (table.cells.toList.map Numbering.Table.cellCost) ++ table.rest.toList).toMap
+  (numbering.cellEntries 0 table.cells.toList ++ table.rest.toList).toMap
 
 --| The map has what the table has.
 theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
@@ -523,7 +543,7 @@ theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
     → numbering.decode (0 + j) = Some other
     → numbering.number other = Some (0 + j) :=
     j cost other there decoded => table.numbered j cost other (rewrite costAt j at there then there) decoded
-  rewrite Map.getFromList vertex (entries ++ table.rest.toList) then
+  rewrite numbering.cellEntriesIs 0 table.cells.toList, Map.getFromList vertex (entries ++ table.rest.toList) then
     match numberedAs: numbering.number vertex with
       | None =>
         match got: table.rest.get vertex with
@@ -542,9 +562,50 @@ theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
                 (Eq.trans
                   (Eq.flipped (table.unnumbered vertex (Map.containsOfGet table.rest vertex cost got)))
                   numberedAs))
-        Eq.trans
-          (Map.lookupLastAppendLeft vertex table.rest.toList (Eq.trans restGot restMissing) entries)
-          (Eq.trans (numbering.lookupEntriesAt vertex 0 costs i cellsNumbered numberedAs) (costAt i))
+        rewrite Map.lookupLastAppendLeft vertex table.rest.toList (Eq.trans restGot restMissing) entries then
+          Eq.trans (numbering.lookupEntriesAt vertex 0 costs i cellsNumbered numberedAs) (costAt i)
+
+--| Cells of costs as a map from the vertices they are numbered by.
+def Numbering.cellsToMap [auto ord: Ord v] (numbering: Numbering v) (cells: Array Nat): Map v Nat :=
+  (numbering.cellEntries 0 cells.toList).toMap
+
+--| The map has what the cells have, for a numbered vertex, and nothing else.
+theorem Numbering.getCellsToMap ∀ [auto ord: Ord v] (numbering: Numbering v) (cells: Array Nat)
+    (sized: cells.size = numbering.size)
+    (vertex: v) (cost: Nat):
+    ((numbering.cellsToMap cells).get vertex = Some cost)
+      ↔ (∃ (i: Nat) => (numbering.number vertex = Some i) ∧ (Numbering.Table.cellCost (cells.getOr i 0) = Some cost)) :=
+  let costs := cells.toList.map Numbering.Table.cellCost
+  let costAt: ∀ (j: Nat) => costs.getOr j None = Numbering.Table.cellCost (cells.getOr j 0) := j =>
+    List.getOrMap cells.toList j 0 Numbering.Table.cellCost
+  let cellsNumbered: ∀ (j cost: Nat) (other: v) => costs.getOr j None = Some cost
+    → numbering.decode (0 + j) = Some other
+    → numbering.number other = Some (0 + j) :=
+    j cost other there decoded =>
+      if inside: j < cells.size then
+        let (Witness owner numbered) := numbering.onto j (rewrite <- sized then inside)
+        let same: owner = other :=
+          Option.someInjective (Eq.trans (numbering.roundTrip owner j numbered).flipped decoded)
+        rewrite <- same then numbered
+      else
+        let none: None = Some cost :=
+          rewrite costAt j, List.getOrPast cells.toList j 0 (Nat.leOfNotLt j cells.size inside) at there then there
+        (Option.noneNotSome cost none).impossible
+  rewrite Map.getFromList vertex (numbering.cellEntries 0 cells.toList), numbering.cellEntriesIs 0 cells.toList then
+    match numberedAs: numbering.number vertex with
+      | None =>
+        rewrite numbering.lookupEntriesOff vertex 0 costs cellsNumbered (j same =>
+              Option.noneNotSome (0 + j) (Eq.trans numberedAs.flipped same)) then
+          {
+            forward = none => (Option.noneNotSome cost none).impossible,
+            backward = (Witness i (Both none _)) => (Option.noneNotSome i none).impossible
+          }
+      | Some i =>
+        rewrite numbering.lookupEntriesAt vertex 0 costs i cellsNumbered numberedAs, costAt i then
+          {
+            forward = got => Witness i (Both byComputing got),
+            backward = (Witness j (Both same got)) => rewrite Option.someInjective same then got
+          }
 
 -- Dijkstra's algorithm
 
@@ -578,7 +639,7 @@ theorem List.sumByLtMem ∀ (xs: List a) (f g: a → Nat)
     | [], none => none.impossible
     | [x, ..rest], Inl same =>
       rewrite List.sumByCons rest x f, List.sumByCons rest x g, same then
-        arithmetic [less, List.sumByLeMem rest f g (z m => most z (Inr m))]
+        arithmetic [List.sumByLeMem rest f g (z m => most z (Inr m))]
     | [x, ..rest], Inr later =>
       rewrite List.sumByCons rest x f, List.sumByCons rest x g then
         arithmetic [most x (Inl byComputing), List.sumByLtMem rest f g (z m => most z (Inr m)) y later less]
@@ -966,6 +1027,361 @@ def Graph.distancesWith [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v
   let start := Graph.relaxEdges costs 0 sources Set.empty costs.empty
   graph.searchFrom costs start.snd start.fst.popMin
 
+-- Searching by number
+
+-- When every vertex the search can meet has a number, it runs on the numbers
+-- alone: the queue holds (cost, number) pairs, which compare as numbers
+-- whatever the vertices are, and the costs are one array of numbers. It is
+-- proved by being, step for step, the search above on the graph of the
+-- numbers, `Graph.renumbered`.
+
+--| Whether every listed vertex and every source has a number.
+def Graph.allNumbered (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)): Bool :=
+  sources.all (source => (numbering.number source.fst).isSome)
+    && graph.vertices.all (vertex => (numbering.number vertex).isSome)
+
+--| The edges out of the vertex numbered `i`.
+def Graph.edgesAt (graph: Graph v) (numbering: Numbering v) (i: Nat): List (v, Nat) := match numbering.decode i with
+  | None => []
+  | Some vertex => graph.edges vertex
+
+--| Edges to numbered vertices, as edges to their numbers.
+def Numbering.renumber (numbering: Numbering v) (edges: List (v, Nat)): List (Nat, Nat) :=
+  edges.filterMap ((next, weight) => numbering.number next |> .map (i => (i, weight)))
+
+--| An edge to a number is an edge to the vertex with that number.
+theorem Numbering.memRenumber ∀ (numbering: Numbering v) (edges: List (v, Nat)) (i weight: Nat):
+    ((i, weight) ∈ numbering.renumber edges)
+      ↔ (∃ (next: v) => ((next, weight) ∈ edges) ∧ (numbering.number next = Some i)) :=
+  let step: (v, Nat) → Option (Nat, Nat) := (next, weight) => numbering.number next |> .map (i => (i, weight))
+  {
+    forward = member =>
+      let (Witness (next, cost) (Both edge same)) := (List.memFilterMap step (i, weight) edges).forward member
+      match numbered: numbering.number next with
+        | Some j =>
+          let pair: (j, cost) = (i, weight) := Option.someInjective same
+          Witness next
+            (Both (rewrite <- Eq.cong Pair.snd pair then edge) (rewrite <- Eq.cong Pair.fst pair then numbered)),
+    backward = (Witness next (Both edge numbered)) =>
+      (List.memFilterMap step (i, weight) edges).backward (Witness (next, weight) (Both edge (rewrite numbered)))
+  }
+
+--| The graph with each numbered vertex's number in its place.
+def Graph.renumbered (graph: Graph v) (numbering: Numbering v): Graph Nat := {
+  edges = i => numbering.renumber (graph.edgesAt numbering i),
+  vertices = graph.vertices.filterMap numbering.number,
+  listed = i j weight edge =>
+    let (Witness next (Both from numbered)) := (numbering.memRenumber (graph.edgesAt numbering i) j weight).forward edge
+    match numbering.decode i with
+      | Some vertex =>
+        List.memFilterMapIntro numbering.number next j graph.vertices (graph.listed vertex next weight from) numbered
+}
+
+--| Costs by number, for the proofs about the search by number: cells for the
+--| numbers below a size, as in [`Numbering.Table`], and a map for the rest,
+--| which that search never meets. With the map the laws of
+--| [`Graph.Costs`] hold at every number.
+type Graph.Cells = { cells: Array Nat, beyond: Map Nat Nat }
+
+--| The cells alone.
+def Graph.Cells.of (cells: Array Nat): Graph.Cells := { cells, beyond = Map.empty }
+
+def Graph.Cells.get (table: Graph.Cells) (i: Nat): Option Nat :=
+  if i < table.cells.size then Numbering.Table.cellCost (table.cells.getOr i 0) else table.beyond.get i
+
+def Graph.Cells.set (table: Graph.Cells) (i cost: Nat): Graph.Cells := match table with
+  | { cells, beyond } =>
+    if i < cells.size then { cells = cells.set i (cost + 1), beyond } else { cells, beyond = beyond.insert i cost }
+
+--| With no costs beyond them, the cells are all there is to read.
+theorem Graph.Cells.getOf ∀ (cells: Array Nat) (i: Nat):
+    (Graph.Cells.of cells).get i = Numbering.Table.cellCost (cells.getOr i 0) :=
+  if inside: i < cells.size then rewrite inside
+  else rewrite Bool.falseOfNotTrue _ inside, List.getOrPast cells.toList i 0 (Nat.leOfNotLt i cells.size inside)
+
+--| Setting a cell in range changes only the cells.
+theorem Graph.Cells.setOf ∀ (cells: Array Nat) (i cost: Nat)
+    (inside: i < cells.size):
+    (Graph.Cells.of cells).set i cost = Graph.Cells.of (cells.set i (cost + 1)) :=
+  rewrite inside
+
+--| A number has the cost it was last set to.
+theorem Graph.Cells.getSet ∀ (table: Graph.Cells) (i cost: Nat): (table.set i cost).get i = Some cost :=
+  if inside: i < table.cells.size then
+    rewrite inside, Array.sizeSet table.cells i (cost + 1), inside, Array.getOrSet table.cells i (cost + 1) 0 inside
+  else rewrite Bool.falseOfNotTrue _ inside, Bool.falseOfNotTrue _ inside then Map.getInsert i cost table.beyond
+
+--| Setting one number's cost leaves every other number's as it was.
+theorem Graph.Cells.getSetOther ∀ (table: Graph.Cells) (i cost j: Nat)
+    (apart: j ≠ i):
+    (table.set i cost).get j = table.get j :=
+  if inside: i < table.cells.size then
+    rewrite inside, Array.sizeSet table.cells i (cost + 1), Array.getOrSetOther table.cells i (cost + 1) j 0 apart
+  else rewrite Bool.falseOfNotTrue _ inside, Map.getInsertOther i cost j apart table.beyond
+
+--| Costs by number, with `size` cells.
+def Graph.cellCosts (size: Nat): Graph.Costs Nat Graph.Cells := {
+  empty = Graph.Cells.of (Array.replicate size 0),
+  get = table i => table.get i,
+  set = table i cost => table.set i cost,
+  getEmpty = i => (rewrite Graph.Cells.getOf (Array.replicate size 0) i, Array.getOrReplicate size 0 i),
+  getSet = table i cost => Graph.Cells.getSet table i cost,
+  getSetOther = table i cost j apart => Graph.Cells.getSetOther table i cost j apart
+}
+
+--| Whether `total` is less than the cost in `cell`, or it has none.
+def Numbering.Table.cellImproves (cell total: Nat): Bool := match cell with
+  | Zero => True
+  | Succ known => total < known
+
+--| Whether the cost in `cell` is `cost`.
+def Numbering.Table.cellIs (cell cost: Nat): Bool := match cell with
+  | Zero => False
+  | Succ known => known == cost
+
+--| [`Graph.relaxEdges`] by number: `cells` has the least cost found for each
+--| number, as [`Numbering.Table.cellCost`] reads it.
+@[tailrec]
+def Graph.relaxCells (numbering: Numbering v) (cost: Nat):
+    (edges: List (v, Nat)) → (queue: Set (Nat, Nat)) → (cells: Array Nat) → (Set (Nat, Nat), Array Nat)
+  | [], queue, cells => (queue, cells)
+  | [(next, weight), ..rest], queue, cells =>
+    match numbering.number next with
+      | None => Graph.relaxCells numbering cost rest queue cells
+      | Some i =>
+        if Numbering.Table.cellImproves (cells.getOr i 0) (cost + weight) then
+          Graph.relaxCells numbering cost rest (queue.insert (cost + weight, i)) (cells.set i (cost + weight + 1))
+        else Graph.relaxCells numbering cost rest queue cells
+
+--| Relaxing edges keeps the number of cells.
+theorem Graph.relaxCellsSize ∀ (numbering: Numbering v) (cost: Nat) (edges: List (v, Nat))
+    (queue: Set (Nat, Nat)) (cells: Array Nat):
+    (Graph.relaxCells numbering cost edges queue cells).snd.size = cells.size :=
+  match edges with
+    | [] => byComputing
+    | [(next, weight), ..rest] =>
+      match numbered: numbering.number next with
+        | None => Graph.relaxCellsSize numbering cost rest queue cells
+        | Some i =>
+          match better: Numbering.Table.cellImproves (cells.getOr i 0) (cost + weight) with
+            | False => Graph.relaxCellsSize numbering cost rest queue cells
+            | True =>
+              Eq.trans
+                (Graph.relaxCellsSize numbering cost rest
+                  (queue.insert (cost + weight, i))
+                  (cells.set i (cost + weight + 1)))
+                (Array.sizeSet cells i (cost + weight + 1))
+
+--| Relaxing edges by number is relaxing the renumbered edges.
+theorem Graph.relaxCellsIs ∀ (numbering: Numbering v) (cost: Nat) (edges: List (v, Nat))
+    (queue: Set (Nat, Nat)) (cells: Array Nat)
+    (sized: cells.size = numbering.size):
+    Graph.relaxEdges (Graph.cellCosts numbering.size) cost (numbering.renumber edges) queue (Graph.Cells.of cells)
+      = (
+        (Graph.relaxCells numbering cost edges queue cells).fst,
+        Graph.Cells.of (Graph.relaxCells numbering cost edges queue cells).snd
+      ) :=
+  match edges with
+    | [] => byComputing
+    | [(next, weight), ..rest] =>
+      match numbered: numbering.number next with
+        | None => Graph.relaxCellsIs numbering cost rest queue cells sized
+        | Some i =>
+          let inside: i < cells.size := rewrite sized then numbering.below next i numbered
+          let improvesIs: Graph.improves (Graph.cellCosts numbering.size) (Graph.Cells.of cells) i (cost + weight)
+            = Numbering.Table.cellImproves (cells.getOr i 0) (cost + weight) :=
+            rewrite Graph.Cells.getOf cells i then
+              match cells.getOr i 0 with
+                | Zero => byComputing
+                | Succ known => byComputing
+          match better: Numbering.Table.cellImproves (cells.getOr i 0) (cost + weight) with
+            | False => rewrite improvesIs then Graph.relaxCellsIs numbering cost rest queue cells sized
+            | True =>
+              rewrite improvesIs, Graph.Cells.setOf cells i (cost + weight) inside then
+                Graph.relaxCellsIs numbering cost rest
+                  (queue.insert (cost + weight, i))
+                  (cells.set i (cost + weight + 1))
+                  (rewrite Array.sizeSet cells i (cost + weight + 1) then sized)
+
+--| [`Graph.expandSmaller`] by number.
+theorem Graph.expandCellsSmaller ∀ (graph: Graph v) (numbering: Numbering v) (cost i: Nat)
+    (rest: Set (Nat, Nat)) (cells: Array Nat)
+    (sized: cells.size = numbering.size):
+    Nat.LexLess3
+      (Graph.unfoundIn
+        (Graph.cellCosts numbering.size)
+        (graph.renumbered numbering).vertices
+        (Graph.Cells.of (Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells).snd))
+      (Graph.totalCost
+        (Graph.cellCosts numbering.size)
+        (graph.renumbered numbering).vertices
+        (Graph.Cells.of (Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells).snd))
+      (Graph.poppedSize (Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells).fst.popMin)
+      (Graph.unfoundIn (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells))
+      (Graph.totalCost (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells))
+      (rest.size + 1) :=
+  let smaller :=
+    Graph.expandSmaller (graph.renumbered numbering) (Graph.cellCosts numbering.size) cost i rest (Graph.Cells.of cells)
+  let relaxedIs: Graph.relaxEdges
+    (Graph.cellCosts numbering.size)
+    cost
+    ((graph.renumbered numbering).edges i)
+    rest
+    (Graph.Cells.of cells)
+    = (
+      (Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells).fst,
+      Graph.Cells.of (Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells).snd
+    ) :=
+    Graph.relaxCellsIs numbering cost (graph.edgesAt numbering i) rest cells sized
+  rewrite relaxedIs at smaller then smaller
+
+--| [`Graph.searchFrom`] by number: `cells` has the least cost found so far
+--| for each number, and `popped` is the least (cost, number) pair still to
+--| look at with the rest of the queue.
+@[tailrec]
+def Graph.searchCells (graph: Graph v) (numbering: Numbering v)
+    (cells: Array Nat) (popped: Option ((Nat, Nat), Set (Nat, Nat)))
+    (sized: cells.size = numbering.size):
+    Array Nat
+    decreasing (
+      Graph.unfoundIn (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells),
+      Graph.totalCost (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells),
+      Graph.poppedSize popped
+    )
+:=
+  match popped with
+    | None => cells
+    | Some ((cost, i), rest) =>
+      if Numbering.Table.cellIs (cells.getOr i 0) cost then
+        match relaxed: Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells with
+          | (queue, more) =>
+            Graph.searchCells graph numbering more queue.popMin
+              (
+                let kept := Graph.relaxCellsSize numbering cost (graph.edgesAt numbering i) rest cells
+                rewrite relaxed at kept then Eq.trans kept sized)
+              [decreasing := (
+                let smaller := Graph.expandCellsSmaller graph numbering cost i rest cells sized
+                rewrite relaxed at smaller then smaller)]
+      else
+        Graph.searchCells graph numbering cells rest.popMin sized
+          [decreasing := Nat.LexLess3.Third byComputing byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+
+--| Searching by number is searching the renumbered graph.
+theorem Graph.searchCellsIs ∀ (graph: Graph v) (numbering: Numbering v)
+    (cells: Array Nat) (popped: Option ((Nat, Nat), Set (Nat, Nat)))
+    (sized: cells.size = numbering.size):
+    (graph.renumbered numbering).searchFrom (Graph.cellCosts numbering.size) (Graph.Cells.of cells) popped
+      = Graph.Cells.of (graph.searchCells numbering cells popped sized)
+    decreasing (
+      Graph.unfoundIn (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells),
+      Graph.totalCost (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells),
+      Graph.poppedSize popped
+    )
+:=
+  let costs := Graph.cellCosts numbering.size
+  let numbers := graph.renumbered numbering
+  match popped with
+    | None =>
+      rewrite Graph.searchFrom.eq1 numbers costs (Graph.Cells.of cells),
+          Graph.searchCells.eq1 graph numbering cells sized
+    | Some ((cost, i), rest) =>
+      let isBestIs: Graph.isBest costs (Graph.Cells.of cells) i cost = Numbering.Table.cellIs (cells.getOr i 0) cost :=
+        rewrite Graph.Cells.getOf cells i then
+          match cells.getOr i 0 with
+            | Zero => byComputing
+            | Succ known => byComputing
+      match current: Numbering.Table.cellIs (cells.getOr i 0) cost with
+        | False =>
+          rewrite Graph.searchFrom.eq2.ifFalse numbers costs
+                (Graph.Cells.of cells)
+                cost
+                i
+                rest
+                (Eq.trans isBestIs current),
+              Graph.searchCells.eq2 graph numbering cells sized cost i rest,
+              current then
+            Graph.searchCellsIs graph numbering cells rest.popMin sized
+              [decreasing := Nat.LexLess3.Third byComputing byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+        | True =>
+          let relaxed := Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells
+          let relaxedIs: Graph.relaxEdges costs cost (numbers.edges i) rest (Graph.Cells.of cells)
+            = (relaxed.fst, Graph.Cells.of relaxed.snd) :=
+            Graph.relaxCellsIs numbering cost (graph.edgesAt numbering i) rest cells sized
+          rewrite Graph.searchFrom.eq2.ifTrue numbers costs
+                (Graph.Cells.of cells)
+                cost
+                i
+                rest
+                (Eq.trans isBestIs current),
+              Graph.searchCells.eq2 graph numbering cells sized cost i rest,
+              current,
+              relaxedIs then
+            Graph.searchCellsIs graph numbering relaxed.snd relaxed.fst.popMin
+              (Eq.trans (Graph.relaxCellsSize numbering cost (graph.edgesAt numbering i) rest cells) sized)
+              [decreasing := Graph.expandCellsSmaller graph numbering cost i rest cells sized]
+
+--| Searching keeps the number of cells.
+theorem Graph.searchCellsSize ∀ (graph: Graph v) (numbering: Numbering v)
+    (cells: Array Nat) (popped: Option ((Nat, Nat), Set (Nat, Nat)))
+    (sized: cells.size = numbering.size):
+    (graph.searchCells numbering cells popped sized).size = numbering.size
+    decreasing (
+      Graph.unfoundIn (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells),
+      Graph.totalCost (Graph.cellCosts numbering.size) (graph.renumbered numbering).vertices (Graph.Cells.of cells),
+      Graph.poppedSize popped
+    )
+:=
+  match popped with
+    | None => rewrite Graph.searchCells.eq1 graph numbering cells sized then sized
+    | Some ((cost, i), rest) =>
+      match current: Numbering.Table.cellIs (cells.getOr i 0) cost with
+        | False =>
+          rewrite Graph.searchCells.eq2 graph numbering cells sized cost i rest, current then
+            Graph.searchCellsSize graph numbering cells rest.popMin sized
+              [decreasing := Nat.LexLess3.Third byComputing byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+        | True =>
+          let relaxed := Graph.relaxCells numbering cost (graph.edgesAt numbering i) rest cells
+          rewrite Graph.searchCells.eq2 graph numbering cells sized cost i rest, current then
+            Graph.searchCellsSize graph numbering relaxed.snd relaxed.fst.popMin
+              (Eq.trans (Graph.relaxCellsSize numbering cost (graph.edgesAt numbering i) rest cells) sized)
+              [decreasing := Graph.expandCellsSmaller graph numbering cost i rest cells sized]
+
+--| Dijkstra's search by number: the least cost found for each number, as
+--| [`Numbering.Table.cellCost`] reads it.
+def Graph.distanceCells (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)): Array Nat :=
+  let start := Graph.relaxCells numbering 0 sources Set.empty (Array.replicate numbering.size 0)
+  graph.searchCells numbering start.snd start.fst.popMin
+    (Eq.trans
+      (Graph.relaxCellsSize numbering 0 sources Set.empty (Array.replicate numbering.size 0))
+      (Array.sizeReplicate numbering.size 0))
+
+--| There is a cell for every number.
+theorem Graph.distanceCellsSize ∀ (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)):
+    (graph.distanceCells numbering sources).size = numbering.size :=
+  let start := Graph.relaxCells numbering 0 sources Set.empty (Array.replicate numbering.size 0)
+  Graph.searchCellsSize graph numbering start.snd start.fst.popMin
+    (Eq.trans
+      (Graph.relaxCellsSize numbering 0 sources Set.empty (Array.replicate numbering.size 0))
+      (Array.sizeReplicate numbering.size 0))
+
+--| Its costs are those of the search of the renumbered graph.
+theorem Graph.distanceCellsIs ∀ (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)):
+    (graph.renumbered numbering).distancesWith (Graph.cellCosts numbering.size) (numbering.renumber sources)
+      = Graph.Cells.of (graph.distanceCells numbering sources) :=
+  let blank := Array.replicate numbering.size 0
+  let start := Graph.relaxCells numbering 0 sources Set.empty blank
+  let startIs: Graph.relaxEdges
+    (Graph.cellCosts numbering.size)
+    0
+    (numbering.renumber sources)
+    Set.empty
+    (Graph.cellCosts numbering.size).empty
+    = (start.fst, Graph.Cells.of start.snd) :=
+    Graph.relaxCellsIs numbering 0 sources Set.empty blank (Array.sizeReplicate numbering.size 0)
+  rewrite startIs then
+    Graph.searchCellsIs graph numbering start.snd start.fst.popMin
+      (Eq.trans (Graph.relaxCellsSize numbering 0 sources Set.empty blank) (Array.sizeReplicate numbering.size 0))
+
 --| The least cost to each vertex reachable from one of the sources, each
 --| given with the cost of starting there. With a `numbering` that numbers the
 --| vertices densely, such as a grid's positions row by row, the search keeps
@@ -985,12 +1401,14 @@ def Graph.distances [auto ord: Ord v] (graph: Graph v)
     | Zero => graph.distancesWith Graph.mapCosts sources
     | Succ _ => graph.distancesByNumbering numbering sources
 
---| `Graph.distances` with the costs of the vertices `numbering` numbers in an array:
---| the search's table, as [`Numbering.Table.toMap`] reads it.
+--| `Graph.distances` with the costs of the vertices `numbering` numbers in an
+--| array: the search by number, unless it could meet a vertex without one.
+--| Then the search keeps vertices on its queue, and the table's map holds the
+--| costs of those without a number.
 def Graph.distancesByNumbering [auto ord: Ord v] (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)):
     Map v Nat :=
-  let table := graph.distancesWith (Graph.numberedCosts numbering) sources
-  (numbering.entries 0 (table.cells.toList.map Numbering.Table.cellCost) ++ table.rest.toList).toMap
+  if graph.allNumbered numbering sources then numbering.cellsToMap (graph.distanceCells numbering sources)
+  else Numbering.Table.toMap numbering (graph.distancesWith (Graph.numberedCosts numbering) sources)
 
 --| What holds at each step of the search.
 --| Every queued pair and every cost in `best` is reached; `best` has each
@@ -1190,6 +1608,90 @@ theorem Graph.searchResultBySame ∀ (graph: Graph v) (sources: List (v, Nat))
       (vertex cost got next weight edge =>
         bound (cost + weight) next (closed vertex cost (Eq.trans (same vertex).flipped got) next weight edge)))
 
+--| The search by number returns what `SearchResult` says, when no vertex it
+--| can meet is without a number.
+theorem Graph.distanceCellsCorrect ∀ [auto ord: Ord v] (graph: Graph v) (numbering: Numbering v)
+    (sources: List (v, Nat)) (reach: v → Nat → Prop)
+    (sourcesReach: ∀ (source: v) (start: Nat) => (source, start) ∈ sources → reach source start)
+    (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
+      → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight))
+    (numbered: graph.allNumbered numbering sources = True):
+    Graph.SearchResult graph sources reach (numbering.cellsToMap (graph.distanceCells numbering sources)) :=
+  let numbers := graph.renumbered numbering
+  let cells := graph.distanceCells numbering sources
+  let result := numbering.cellsToMap cells
+  let (Both sourcesNumbered verticesNumbered) := numbered
+  -- A number is reached as its vertex is.
+  let reachNumber: Nat → Nat → Prop := i cost => ∃ (vertex: v) => (numbering.number vertex = Some i) ∧ reach vertex cost
+  let edgesFrom: ∀ (vertex: v) (i: Nat) => numbering.number vertex = Some i
+    → graph.edgesAt numbering i = graph.edges vertex :=
+    vertex i own => rewrite numbering.roundTrip vertex i own
+  let correct :=
+    Graph.distancesWithCorrect numbers
+      (Graph.cellCosts numbering.size)
+      (numbering.renumber sources)
+      reachNumber
+      (i start member =>
+        let (Witness source (Both inSources own)) := (numbering.memRenumber sources i start).forward member
+        Witness source (Both own (sourcesReach source start inSources)))
+      (i cost reached j weight member =>
+        let (Witness vertex (Both own reachedVertex)) := reached
+        let (Witness next (Both edge atNext)) :=
+          (numbering.memRenumber (graph.edgesAt numbering i) j weight).forward member
+        Witness next
+          (Both atNext
+            (edgesReach vertex cost reachedVertex next weight (rewrite edgesFrom vertex i own at edge then edge))))
+  rewrite graph.distanceCellsIs numbering sources at correct then
+    let (Both reached (Both sourcesBound closed)) := correct
+    let sized := graph.distanceCellsSize numbering sources
+    let got := vertex cost => numbering.getCellsToMap cells sized vertex cost
+    -- A bound on a vertex's number is a bound on the vertex.
+    let bound: ∀ (vertex: v) (i cost: Nat) => numbering.number vertex = Some i
+      → Graph.BoundBy ((Graph.cellCosts numbering.size).get (Graph.Cells.of cells)) cost i
+      → Graph.Bound result cost vertex :=
+      vertex i cost own (Witness found (Both there le)) =>
+        Witness found
+          (Both
+            ((got vertex found).backward (Witness i (Both own (Eq.trans (Graph.Cells.getOf cells i).flipped there))))
+            le)
+    Both
+      (vertex cost there =>
+        let (Witness i (Both own cell)) := (got vertex cost).forward there
+        let (Witness other (Both atOther reachedOther)) := reached i cost (Eq.trans (Graph.Cells.getOf cells i) cell)
+        rewrite numbering.distinct own atOther then reachedOther)
+      (Both
+        (source start member =>
+          let (Witness i own) :=
+            (Option.isSomeReads (numbering.number source)).forward
+              (List.allMember
+                (source => (numbering.number source.fst).isSome)
+                sources
+                sourcesNumbered
+                (source, start)
+                member)
+          bound source i start own
+            (sourcesBound i start
+              ((numbering.memRenumber sources i start).backward (Witness source (Both member own)))))
+        (vertex cost there next weight edge =>
+          let (Witness i (Both own cell)) := (got vertex cost).forward there
+          let (Witness j atNext) :=
+            (Option.isSomeReads (numbering.number next)).forward
+              (List.allMember
+                (vertex => (numbering.number vertex).isSome)
+                graph.vertices
+                verticesNumbered
+                next
+                (graph.listed vertex next weight edge))
+          bound next j
+            (cost + weight)
+            atNext
+            (closed i cost
+              (Eq.trans (Graph.Cells.getOf cells i) cell)
+              j
+              weight
+              ((numbering.memRenumber (graph.edgesAt numbering i) j weight).backward
+                (Witness next (Both (rewrite edgesFrom vertex i own then edge) atNext))))))
+
 --| Dijkstra's search returns what `SearchResult` says, for any `reach` that
 --| holds at each source for its starting cost and along each edge, with
 --| any `numbering`.
@@ -1202,12 +1704,15 @@ theorem Graph.distancesCorrect ∀ [auto ord: Ord v] (graph: Graph v) (numbering
   match empty: numbering.size with
     | Zero => Graph.distancesWithCorrect graph Graph.mapCosts sources reach sourcesReach edgesReach
     | Succ _ =>
-      let table := graph.distancesWith (Graph.numberedCosts numbering) sources
-      Graph.searchResultBySame graph sources reach
-        ((Graph.numberedCosts numbering).get table)
-        (vertex => (Numbering.Table.toMap numbering table).get vertex)
-        (vertex => Numbering.Table.getToMap numbering table vertex)
-        (Graph.distancesWithCorrect graph (Graph.numberedCosts numbering) sources reach sourcesReach edgesReach)
+      match numbered: graph.allNumbered numbering sources with
+        | True => Graph.distanceCellsCorrect graph numbering sources reach sourcesReach edgesReach numbered
+        | False =>
+          let table := graph.distancesWith (Graph.numberedCosts numbering) sources
+          Graph.searchResultBySame graph sources reach
+            ((Graph.numberedCosts numbering).get table)
+            (vertex => (Numbering.Table.toMap numbering table).get vertex)
+            (vertex => Numbering.Table.getToMap numbering table vertex)
+            (Graph.distancesWithCorrect graph (Graph.numberedCosts numbering) sources reach sourcesReach edgesReach)
 
 --| Each cost Dijkstra's search finds is a walk's from a source, and no walk
 --| from a source costs less, with any `numbering`.
@@ -1222,6 +1727,73 @@ theorem Graph.distancesShortest ∀ [auto ord: Ord v] (graph: Graph v)
       (graph.Reached sources)
       (Graph.reachedSources graph sources)
       (Graph.reachedEdges graph sources))
+
+-- One graph searched with its costs in a map, by number, and with 5 left
+-- without a number, all giving `costs`.
+def Graph.distancesAgree (graph: Graph Nat) (sources costs: List (Nat, Nat)): Bool :=
+  graph.distances sources |> .toList |> (found => found == costs)
+    ∧ (graph.distances (numbering := Numbering.ofList (0 ..< 6)) sources).toList == costs
+    ∧ (graph.distances (numbering := Numbering.ofList (0 ..< 5)) sources).toList == costs
+
+test "Graph.distances leaves out an unreachable vertex" :=
+  let graph: Graph Nat :=
+    Graph.fromEdges
+      (match
+        | 0 => [(1, 4)]
+        | 2 => [(1, 1)]
+        | _ => [])
+      (0 ..< 6)
+  Graph.distancesAgree graph [(0, 0)] [(0, 0), (1, 4)]
+
+test "Graph.distances with edges that cost 0" :=
+  let graph: Graph Nat :=
+    Graph.fromEdges
+      (match
+        | 0 => [(1, 0)]
+        | 1 => [(0, 0), (5, 0)]
+        | 5 => [(5, 0), (2, 3)]
+        | _ => [])
+      (0 ..< 6)
+  Graph.distancesAgree graph [(0, 0)] [(0, 0), (1, 0), (2, 3), (5, 0)]
+
+test "Graph.distances from a source with no edges, and from none" :=
+  let graph: Graph Nat :=
+    Graph.fromEdges
+      (match
+        | 0 => [(1, 1)]
+        | _ => [])
+      (0 ..< 6)
+  Graph.distancesAgree graph [(3, 7)] [(3, 7)] ∧ Graph.distancesAgree graph [] []
+
+test "Graph.distances improves a vertex twice" :=
+  let graph: Graph Nat :=
+    Graph.fromEdges
+      (match
+        | 0 => [(5, 9), (1, 1)]
+        | 1 => [(5, 5), (2, 1)]
+        | 2 => [(5, 1)]
+        | _ => [])
+      (0 ..< 6)
+  Graph.distancesAgree graph [(0, 0)] [(0, 0), (1, 1), (2, 2), (5, 3)]
+
+-- Past 64 bits, and at the sizes where a sentinel or a machine number ends.
+test "Graph.distances with very large costs" :=
+  let huge := 1267650600228229401496703205376
+  let graph: Graph Nat :=
+    Graph.fromEdges
+      (match
+        | 0 => [(1, 1152921504606846975), (2, 18446744073709551615), (5, huge + 1)]
+        | 1 => [(3, 1)]
+        | 2 => [(5, huge)]
+        | _ => [])
+      (0 ..< 6)
+  Graph.distancesAgree graph [(0, 0)] [
+    (0, 0),
+    (1, 1152921504606846975),
+    (2, 18446744073709551615),
+    (3, 1152921504606846976),
+    (5, huge + 1)
+  ]
 
 -- Breadth-first search
 

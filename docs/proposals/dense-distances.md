@@ -359,7 +359,7 @@ indexed branch has to be a call, so that `distances` stays small enough to
 be inlined and the map branch keeps its `Ord` specialisation (otherwise 6%
 more instructions on the map path). Each search makes two copies in all,
 one per table, from the empty table the `Graph.Costs` record holds, and
-none per operation (`an_indexed_search_changes_its_tables_in_place`). Day
+none per operation (`an_indexed_search_changes_its_table_in_place`). Day
 15 native **[measured]**, `bench:compare --runs 3 --instructions`: 2.69 s
 and 41.56 G instructions before, 1.26-1.30 s and 19.65-19.69 G after; the
 map path (day 15 without the index) 41.57 G.
