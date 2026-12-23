@@ -1,5 +1,5 @@
 {
-  "next": 7627,
+  "next": 7630,
   "tickets": [
     {
       "id": 47,
@@ -70489,7 +70489,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\n23 Dec 14:34: built, Opus, 32 min (est. 30); lists and pairs under = also stop at the first difference. Fable review started (est. 30 min).",
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\n23 Dec 14:34: built, Opus, 32 min (est. 30); lists and pairs under = also stop at the first difference. Fable review started (est. 30 min).\n\n23 Dec 14:50: Fable review: merge. No wrong answer, nothing stopped checking (tools/fmt, three AoC days, probes at the limits). Small text and test fixes with the builder; the slowdown on 8 or more parts is the next ticket.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71719,6 +71719,49 @@
         "kind:improvement"
       ],
       "body": "Found by SW-7580's lane: naming the definition would have saved a rebuild with a print, and would make a user's report useful.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7627,
+      "title": "A named condition with 8 or more ∨ parts runs 2.5 times slower since SW-7547: andThen and orElse stop being inlined about seven deep, leaving a closure per evaluation",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7628,
+      "title": "xs.length <= i || xs.getLt i == x is a type mismatch, though docs/syntax.md says the i >= xs.length form works",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7547's review, the same before that change. def useLeftOr (xs: List Nat) (i x: Nat): Nat := if xs.length <= i || xs.getLt i == x then 1 else 0 gives E-TYPE-MISMATCH: expected ¬(xs.length ≤ i), but this has type Unit.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7629,
+      "title": "Long closed ∧ chains cost up to 44% more to check since SW-7547 (byDecision on 750 operands, 24.4 to 32.8 G)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "Finding L1 of docs/reviews/SW-7547-review.md. Literal list equality costs about 25 to 30% more net; everything else tried is within 5%.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
