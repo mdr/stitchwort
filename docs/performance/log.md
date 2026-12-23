@@ -433,6 +433,11 @@ in [../proposals/README.md](../proposals/README.md).
   same recursion without the catch: 3 million deep finished on the machine
   before (430 MB) and now stops with "recursed more deeply than allowed ...
   deepest in `Probe.down` (1999999 frames pending)" (1.6 GB at the limit).
+  Native code finishes at 1.5 million deep, but takes 781 MB where it took
+  87 MB, about 520 bytes a level.
+- **At most three catches deep** (`MAX_CATCHES`). A fourth inside them puts
+  the whole loop back on the runtime: 623 instructions a step with three,
+  74,360 with four, as before (74,358).
 - **Twins.** Each catch level is one more view of its convention, and each
   view in which an unknown function is applied asks for a table of every
   lambda of that arity. On a probe with eleven handlers of seven kinds the

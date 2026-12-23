@@ -1782,6 +1782,11 @@ fn handled_below(e: &Expr, x: Slot) -> bool {
 /// ([`crate::effect::Forwards`]) renames the other abilities' operations as
 /// it passes them on: the rules after the table's `|`. `None` if its
 /// generated forward isn't one the runtime skips.
+///
+/// The rules must cover every operation of the row the fold passes on: the
+/// runtime hands one without a rule to the generated forward, but the
+/// dispatch made for a catch has no arm for it and would trap. They do, since
+/// the elaborator writes a rule for each; only the empty row has none.
 fn forward_rules(table: &str) -> Option<Vec<Rule>> {
     let (_, rules) = table.split_once('|')?;
     let side =
