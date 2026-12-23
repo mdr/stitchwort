@@ -71396,13 +71396,13 @@
     {
       "id": 7605,
       "title": "A general way for a library to declare an ability the host performs (clock, network, database, environment): the design (paper)",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
-      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).",
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
