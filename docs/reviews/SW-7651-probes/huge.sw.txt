@@ -1,0 +1,20 @@
+theorem u1 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [h]
+theorem u2 ∀ (n m: Nat) (h: past 40 3 n = m) (k: m = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [k, h]
+theorem u3 ∀ (n m: Nat) (h: past 40 3 n = m) (k: m = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [h, k]
+theorem u4 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + past 40 3 n = 7 := rewrite repeatedly [h]
+theorem u5 ∀ (n: Nat) (h: past 40 3 n = 3) (e: past 40 3 n + past 40 3 n = 7): 6 = 7 := rewrite repeatedly [h] at e then e
+theorem u6 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [h] then ?
+theorem u7 ∀ (n m: Nat) (h: past 40 3 n = 3) (k: m = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [k, h]
+theorem u8 ∀ (n m: Nat) (h: past 40 3 m = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [h]
+theorem u9 ∀ (n a: Nat) (h: past 40 3 n = 3): past 40 3 n + a * 1 = 3 + a := rewrite repeatedly [h, Nat.mulOne a]
+theorem u10 ∀ (n a: Nat) (h: past 40 3 n = 3): past 40 3 n + a * 1 = 3 + a := rewrite repeatedly [Nat.mulOne a, h]
+theorem u11 ∀ (n a: Nat) (h: past 40 3 n = 3): past 40 3 n + a * 1 = 3 + a := rewrite repeatedly [Nat.mulOne, h]
+theorem u12 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n = 3 ∧ past 40 3 n + 0 = 3 := rewrite repeatedly [h] then Both byComputing byComputing
+theorem u13 ∀ (n a: Nat) (h: past 40 3 n = 3) (j: a = 3): past 40 3 n + a = 6 := rewrite repeatedly [j, h]
+theorem u14 ∀ (n a: Nat) (h: past 40 3 n = 3) (j: a * 1 = 3): past 40 3 n + a * 1 = 6 := rewrite repeatedly [j, h]
+theorem u15 ∀ (n a: Nat) (h: past 40 3 n = 3) (j: a * 1 = 3): past 40 3 n + a * 1 = 6 := rewrite j, h
+theorem u16 ∀ (n a: Nat) (h: past 40 3 n = 3) (j: a * 1 = 3): past 40 3 n + a * 1 = 6 := rewrite h, j
+theorem u17 ∀ (n a: Nat) (j: a * 1 = 3): past 40 3 n + a * 1 = past 40 3 n + 3 := rewrite j
+theorem u18 ∀ (n a: Nat) (h: past 40 3 n = 3) (j: a * 1 = 3): past 40 3 n + a * 1 = 6 := rewrite repeatedly [h, j]
+theorem u19 ∀ (n a: Nat) (j: a = 3): past 40 3 n + a = past 40 3 n + 3 := rewrite repeatedly [j]
+theorem u20 ∀ (n a: Nat) (j: a * 1 = 3): past 40 3 n + a * 1 = past 40 3 n + 3 := rewrite repeatedly [j]
