@@ -34,7 +34,7 @@ pub(super) fn fallback_named(
         fallback_inferred(cx, expr, expected, named)
     })();
     let fixed_later = watched.is_some_and(|from| unwatch_holes(cx, from));
-    match (result, retry, snapshot) {
+    let result = match (result, retry, snapshot) {
         (Err(e), Some(key), Some(snapshot))
             if fixed_later
                 && !crate::undo::fatal(&e)
@@ -47,7 +47,8 @@ pub(super) fn fallback_named(
             holes_by_arguments(cx, expr, (expected, named), key, snapshot, e)
         }
         (result, ..) => result,
-    }
+    };
+    result.map_err(|e| crate::pipe::unrefined_note(cx, expr, expected, e))
 }
 
 /// `E-UNIVERSE` for `Void.absurd v` (or `v.absurd`) where a proposition is

@@ -2057,6 +2057,93 @@ def report (xs: List Nat): Nat := runTotal xs\n";
     assert_eq!(lint_codes("product-by.sw", spec), vec!["L-PRODUCT-BY"]);
 }
 
+/// `flat-map` fires on each spelling of a `map` straight into a `concat`, on
+/// a list and a `NonEmptyList`, with a pure or a failing function, and its
+/// fix writes `flatMap` (SW-7504).
+#[test]
+fn flat_map_fires_and_fixes_each_spelling() {
+    let text = r#"import Std (Fail, List, Nat, NonEmptyList)
+
+def twice (x: Nat): {Fail} List Nat := if x < 9 then [x, x] else Fail.fail "big"
+
+def dotted (xs: List Nat): List Nat := (xs.map (x => [x + 1])).concat
+
+def piped (xs: List Nat): List Nat := xs.map (x => [x + 2]) |> .concat
+
+def allPiped (xs: List Nat): List Nat := xs |> .map (x => [x + 3]) |> .concat
+
+def applied (xs: List Nat): List Nat := List.concat (xs.map (x => [x + 4]))
+
+def pipedIntoConcat (xs: List Nat): List Nat := xs.map (x => [x + 5]) |> List.concat
+
+def nonEmpty (xs: NonEmptyList Nat): List Nat := (xs.map (x => [x + 6])).concat
+
+def failing (xs: List Nat): {Fail} List Nat := (xs.map twice).concat
+"#;
+    let before = checked("flat-map.sw", text);
+    let found: Vec<_> = (lints(&before).into_iter())
+        .filter(|d| d.code == "L-FLAT-MAP")
+        .collect();
+    assert_eq!(found.len(), 7, "{found:#?}");
+    let fixed = with_fixes("flat-map.sw", text, &before);
+    for piece in [
+        "List Nat := xs.flatMap (x => [x + 1])\n",
+        "List Nat := xs.flatMap (x => [x + 2])\n",
+        "List Nat := xs.flatMap (x => [x + 3])\n",
+        "List Nat := xs.flatMap (x => [x + 4])\n",
+        "List Nat := xs.flatMap (x => [x + 5])\n",
+        "List Nat := xs.flatMap (x => [x + 6])\n",
+        "List Nat := xs.flatMap twice\n",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    let after = checked("flat-map.sw", &fixed);
+    assert!(
+        lints(&after).iter().all(|d| d.code != "L-FLAT-MAP"),
+        "fixed, still has it:\n{fixed}"
+    );
+}
+
+/// `flat-map` stays quiet for a user's own `map` or `concat`, a named mapped
+/// list, a `concat` of no `map`, an allowed definition, statements, and in a
+/// definition only specs use, while one a program uses fires (SW-7504).
+#[test]
+fn flat_map_stays_quiet_where_it_is_not_its_case() {
+    let text = r#"import Std (List, Nat)
+
+type Bag = { items: List Nat }
+
+def Bag.map (bag: Bag) (f: Nat → List Nat): List (List Nat) := bag.items.map f
+
+def Bag.concat (xss: List (List Nat)): List Nat := []
+
+def ownMap (bag: Bag): List Nat := (bag.map (x => [x])).concat
+
+def ownConcat (xs: List Nat): List Nat := Bag.concat (xs.map (x => [x]))
+
+def named (xs: List Nat): Nat :=
+  let ys := xs.map (x => [x])
+  ys.concat.length + ys.length
+
+def plain (xss: List (List Nat)): List Nat := xss.concat
+
+@[allow "flat-map"]
+def allowed (xs: List Nat): List Nat := (xs.map (x => [x])).concat
+
+def Joined (xs: List Nat) (all: List Nat): Prop := all = List.concat (xs.map (x => [x]))
+
+theorem joinedIsFlatMap ∀ (xs: List Nat): List.concat (xs.map (x => [x])) = xs.flatMap (x => [x]) :=
+  (List.flatMapEqConcatMap (x => [x]) xs).flipped
+"#;
+    assert_eq!(lint_codes("flat-map-quiet.sw", text), Vec::<&str>::new());
+    let spec = "namespace X\n\nimport Std (List, Nat)\n\n\
+def specAll (xs: List Nat): List Nat := xs.map (x => [x, x]) |> .concat\n\n\
+def Joined (xs: List Nat) (all: List Nat): Prop := specAll xs = all\n\n\n\
+def runAll (xs: List Nat): List Nat := xs.map (x => [x]) |> .concat\n\n\
+def report (xs: List Nat): List Nat := runAll xs\n";
+    assert_eq!(lint_codes("flat-map.sw", spec), vec!["L-FLAT-MAP"]);
+}
+
 /// `non-empty-method` fires on `xs.toList.f …`, `xs.toList |> .f …` and
 /// `List.f xs.toList …` for a `NonEmptyList` and a method it has, and its fix drops the `.toList`; a `List`'s own call, a
 /// method with no twin of the same meaning (`maximum`) and an allowed

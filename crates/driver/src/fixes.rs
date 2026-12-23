@@ -437,6 +437,9 @@ fn lint_edits(
         stitchwort_elab::lint::PRODUCT_BY => {
             sum_by_edit(text, from, to, "productBy", None).map(|e| vec![e])
         }
+        stitchwort_elab::lint::FLAT_MAP => {
+            sum_by_edit(text, from, to, "flatMap", None).map(|e| vec![e])
+        }
         stitchwort_elab::lint::NON_EMPTY_METHOD => {
             non_empty_method_edit(text, from, to).map(|e| vec![e])
         }
@@ -1505,8 +1508,9 @@ fn set_operator_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     })
 }
 
-/// `xs.sumBy f` (or `productBy`, as `name` says) for the `xs.map f |> .sum`,
-/// `(xs.map f).sum` or `xs |> .map f |> .sum` written at `from..to`: the receiver as written, the function
+/// `xs.sumBy f` (or `productBy` or `flatMap`, as `name` says) for the
+/// `xs.map f |> .sum` (`.product`, `.concat`), `(xs.map f).sum` or `xs |> .map f |> .sum`
+/// written at `from..to`: the receiver as written, the function
 /// in brackets unless it is a name, a field, a section or already bracketed.
 ///
 /// `own` is `set` or `map` where the checker saw that the sum is of a `Nat`
@@ -1521,10 +1525,10 @@ fn sum_by_edit(text: &str, from: usize, to: usize, name: &str, own: Option<&str>
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
-    let call = if name == "sumBy" {
-        stitchwort_elab::lint::sum_by_parts(&expr)?
-    } else {
-        stitchwort_elab::lint::product_by_parts(&expr)?
+    let call = match name {
+        "sumBy" => stitchwort_elab::lint::sum_by_parts(&expr)?,
+        "productBy" => stitchwort_elab::lint::product_by_parts(&expr)?,
+        _ => stitchwort_elab::lint::flat_map_parts(&expr)?,
     };
     let piece = |e: &Expr| -> Option<(String, bool)> {
         let (a, b) = (e.span().start as usize, e.span().end as usize);

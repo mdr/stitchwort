@@ -15,11 +15,13 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::value::Closure;
 use stitchwort_core::{Icit, Name, Term, Value};
-use stitchwort_syntax::ast::Expr;
+use stitchwort_syntax::Diagnostic;
+use stitchwort_syntax::ast::{Expr, MatchKind, Scrutinee};
 
 use crate::check::{
     Arg, Ctx, Piped, Result, apply_args, check, infer, infer_app, infer_head, insert, known_head,
 };
+use crate::lint::strip_brackets;
 
 /// `value |> f` as the call it stands for, `f value …`: `value` goes before
 /// the arguments written after `f`'s head. For a lambda (or anything else
@@ -39,6 +41,64 @@ pub(crate) fn as_call(value: Expr, f: &Expr) -> Expr {
         call = Expr::App(Box::new(call), Box::new(arg.clone()));
     }
     call
+}
+
+/// A note on `e`, the error from `expr` checked against `expected`, where
+/// `expr` pipes a value into a clause lambda to prove a proposition, and the
+/// `match` on that value proves it. A lambda's result has one type for every
+/// arm, so the goal isn't refined by the value, as `match value with` refines
+/// it.
+#[inline(never)]
+pub(crate) fn unrefined_note(
+    cx: &mut Ctx,
+    expr: &Expr,
+    expected: &Value,
+    e: Diagnostic,
+) -> Diagnostic {
+    let Expr::Pipe(value, f) = expr else {
+        return e;
+    };
+    let Expr::Lam(_, body, _) = strip_brackets(f) else {
+        return e;
+    };
+    let Expr::Match {
+        alts,
+        span,
+        kind: MatchKind::Clause,
+        ..
+    } = &**body
+    else {
+        return e;
+    };
+    if alts.iter().any(|alt| alt.patterns.len() != 1)
+        || crate::undo::fatal(&e)
+        || !matches!(crate::patlet::proposition(cx, expected), Ok(true))
+    {
+        return e;
+    }
+    let matched = Expr::Match {
+        scrutinees: vec![Scrutinee {
+            name: None,
+            expr: (**value).clone(),
+        }],
+        alts: alts.clone(),
+        span: *span,
+        kind: MatchKind::Match,
+    };
+    // Only to learn whether it would check: nothing it does is kept.
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let works = check(cx, &matched, expected).is_ok();
+    snapshot.restore(cx);
+    if !works {
+        return e;
+    }
+    let written = match strip_brackets(value) {
+        Expr::Var(name) => format!("write `match {} with | …`", name.text),
+        _ => "write it as `match … with | …` on that value".to_string(),
+    };
+    e.with_note(format!(
+        "a piped `match` doesn't refine the goal by the value matched: {written}, which does"
+    ))
 }
 
 /// `value |> f`.
