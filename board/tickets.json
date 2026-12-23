@@ -1,5 +1,5 @@
 {
-  "next": 7725,
+  "next": 7728,
   "tickets": [
     {
       "id": 47,
@@ -72961,17 +72961,19 @@
     {
       "id": 7706,
       "title": "HTTP values: Request, Response, Status, Headers, ApiError, Http.answer, and requests for tests",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 2; after Throw and Bytes (SW-7669). http.md for the types, with first-service.md's table where they differ.\n\n23 Dec 20:19: started on Throw and Bytes together (Bytes is still in review). The orchestrator's calls, easy to change: Content-Type isn't looked at on the way in, a body may be 1 MB.",
+      "body": "docs/proposals/first-service.md step 2; after Throw and Bytes (SW-7669). http.md for the types, with first-service.md's table where they differ.\n\n23 Dec 20:19: started on Throw and Bytes together (Bytes is still in review). The orchestrator's calls, easy to change: Content-Type isn't looked at on the way in, a body may be 1 MB.\n\n23 Dec 20:34: read by the orchestrator, and header smuggling tried at compile time and run time: all refused. Http.outcome gives the failure's reason, Http.answer only the response: kept. Response stays an ordinary record until SW-7697 is in. Model result: Fable, worked, 14 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "8abe3828d7"
+      ]
     },
     {
       "id": 7707,
@@ -73236,6 +73238,50 @@
       ],
       "epic": "microservice",
       "body": "Review of SW-7669, F3: decide before anything is proved about it. The orchestrator leans to what other languages do, once looked up. It also needs over 1.5 GB for 2 MB.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7725,
+      "title": "E-AUTO-FALSE on a header literal doesn't say which rule failed: a capital, a colon, a control character",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7706: withHeader \"Cache-Control\" says only that Http.Header.fine is false. Same family as the message for a false named condition.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7726,
+      "title": "A derived == for a record whose only other fields are proofs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7727,
+      "title": "Option.forEach; and { … }: T as a lambda's body is read as ascribing the lambda",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7706.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
