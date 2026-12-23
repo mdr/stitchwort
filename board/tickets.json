@@ -1,5 +1,5 @@
 {
-  "next": 7584,
+  "next": 7588,
   "tickets": [
     {
       "id": 47,
@@ -70629,22 +70629,25 @@
     {
       "id": 7556,
       "title": "Lean benchmarks 6: a small interpreter in both languages, about 350 lines a side",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 item 15.",
+      "body": "§4 item 15.\n\n23 Dec 11:57: reviewed (same structure on both sides), merged. First look, one run: 23.8 times Lean's cycles, nearly all evaluation; parsing is 0.2%. Model result: Sonnet, worked, 9 min (est. 20).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "da151437fb",
+        "15e4bb968d"
+      ]
     },
     {
       "id": 7557,
       "title": "Lean benchmarks 7: review of the Lean programs by a reader not told our numbers (§6), fixes, then the first measurement of all sixteen into the performance log",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70846,7 +70849,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 4 in docs/reviews/SW-7559-floats-and-arrays.md §5: half of collatz's gap. The fold's copy still takes the effect row and divergence as arguments. See also SW-7560 (range lists) and SW-7546 (State with Partial).",
+      "body": "Fix 4 in docs/reviews/SW-7559-floats-and-arrays.md §5: half of collatz's gap. The fold's copy still takes the effect row and divergence as arguments. See also SW-7560 (range lists) and SW-7546 (State with Partial).\n\n23 Dec 11:57: the interpreter benchmark's eval maps a Partial function over each call's arguments, so this is probably much of its 24 times: profile interp after SW-7580 to SW-7582, or do this first.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71025,7 +71028,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71041,6 +71044,62 @@
       ],
       "epic": "performance",
       "body": "Finding 1 of docs/proposals/open-row-handlers.md (open-row-handlers/io-plain.sw). Every program's top level is such code; every step builds a bind. A diagnosis like SW-7542's: perhaps one missed pattern.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7584,
+      "title": "A type that holds a Map of itself (an interpreter's closure with its environment) is refused, and the error never mentions Map.Tree, which works",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7556. Map and Map.Raw give E-POSITIVITY, whose help suggests an id table or paired types. Say Map.Tree in the error's help and in the guide, with an example; Map.Tree lacks insert and empty (the benchmark used insertWith and Tip): add them with their lemmas if std has none. Repro: type Value = | Closure (env: Map Text Value).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7585,
+      "title": "Lexing then parsing fails on a trailing blank when the lexer is written as the guide shows: \"1 + 2 \"",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7556, by reading, not run: skipping blanks before each token leaves those after the last one unread, and the error points past the end and lists every symbol. First reproduce with the guide's own lexToken and std's test lexer; then fix the guide's form (blanks after each token, once at the start), or give Parse a token helper that does it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7586,
+      "title": "Parse gives a token's offset but not its line and column; Parse.lineAndColumn rescans the text on every call",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-7556: an interpreter wrote its own table of line breaks. A located value with line and column, or a table built once, would help any language tool. API design: Matt sees the shape before it's built.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7587,
+      "title": "nix develop in a worktree uninstalls and reinstalls the hooks in the shared .git each time, which could race with another lane's commit",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Reported by SW-7551, SW-7552 and SW-7556 on 23 Dec, all with nix develop .#compare. Install only when the hook is missing or differs, or not at all from the compare shell.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
