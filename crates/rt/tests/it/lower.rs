@@ -1088,13 +1088,17 @@ fn a_fold_step_whose_match_does_not_read_its_function_is_copied() {
 #[test]
 fn a_built_order_a_step_does_not_read_is_not_built() {
     let ir = ir_pruned(&with_k(
-        "def step [auto bOrd: Ord b] (f: Nat → Nat) (key: Nat → b) (acc: (Nat, Nat)) (x: Nat): (Nat, Nat) :=\n\
+        "def step [auto bOrd: Ord b] (f: Nat → Nat) (g: Nat → Nat → Nat) (key: Nat → b) (acc: (Nat, Nat)) (x: Nat): (Nat, Nat) :=\n\
          \x20 match acc with\n\
          \x20   | (a, c) => match c % 4 with\n\
-         \x20     | 0 => (x % 13, f (a + x))\n\
-         \x20     | 1 => (c + x, a)\n\
-         \x20     | _ => (a % 7, c * 6)",
-        "([1, 2, 3].foldLeft (k, 2) (step (i => i * k + 1) (i => (i % k, i % 3)))).fst",
+         \x20     | 0 =>\n\
+         \x20       let y := a * 6 % 1009\n\
+         \x20       (x % 1013, (x + y) % 1019)\n\
+         \x20     | 1 => ((c + x) * 4 % 1009 % 1013, (a + x) % 1019)\n\
+         \x20     | _ => (a % 1013, c * 6 % 1009 % 1019)\n\
+         def run (k: Nat): Nat :=\n\
+         \x20 ((List.range 0 60).foldLeft (1, 2) (step (i => i * k + 1) (i j => i + j * 4) (i => (i % k, i % 3)))).fst",
+        "run k + run (k + 1)",
     ));
     assert_direct(&ir, &["Std.List.foldLeft", "Main.step", "Main.run"]);
 }
