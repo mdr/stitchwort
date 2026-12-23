@@ -15,6 +15,16 @@ import Http.Reading (More, Complete, Refused)
 --| forgotten; a handler that fails is a 500. The loop ends only when the
 --| listener is told to stop.
 --|
+--| **Stopping.** A service is stopped with a signal: `docker stop` and
+--| `kill` send SIGTERM, Ctrl-C sends SIGINT. On the first, it takes no
+--| more connections, finishes the request it has (the answer written and
+--| the connection closed in stages, as ever), and `Http.serve` returns, so
+--| `main` ends with status 0 and everything printed written out. It has
+--| `settings.stopTime` for that, 8 seconds, under the 10 that `docker stop`
+--| allows; when that is up, or on a second signal, it is ended as a signal
+--| always ended it (status 143 for SIGTERM), whatever a client is doing.
+--| Connections waiting that were never accepted are refused.
+--|
 --| After an answer the connection is closed in stages (RFC 9112 §9.6): the
 --| server says it will send no more, reads and drops what the client is
 --| still sending, for a second or 256 KiB at most, and only then closes.
@@ -35,7 +45,8 @@ type Http.Serve.Settings = {
   sendTime: Duration := Duration.ofSeconds 10,
   retryPause: Duration := Duration.ofMillis 100,
   drainTime: Duration := Duration.ofSeconds 1,
-  drainBytes: Nat := 262144
+  drainBytes: Nat := 262144,
+  stopTime: Duration := Duration.ofSeconds 8 -- once asked to stop, how long the request in hand has before the program is ended anyway
 }
 
 --| What the loop asks of whoever runs it, besides `Net`: how long the
@@ -170,10 +181,15 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| Whatever the routes' handlers perform besides refusing and failing
 --| (`e`) is for the caller to handle: round the whole server, or inside
 --| each handler.
+--|
+--| It returns when the program is asked to stop (SIGTERM or SIGINT), once
+--| the request in hand is answered: it asks for a clean stop
+--| ([`Net.stopCleanly`]) within `settings.stopTime`.
 def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
     [auto reachable: Http.Routes.hidden routes = []]
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
+  Net.stopCleanly settings.stopTime
   Net.real (() =>
     Http.serveOver
       {
@@ -225,11 +241,12 @@ type Http.Tests.Serve.Run = {
 --| The server run against `callers`, with the clock moving `tick`
 --| milliseconds at each reading, and with the faults asked for: `listen`
 --| answering an error, the first `acceptFailures` calls of `accept`
---| answering `TooMany`, and every `send` answering an error.
+--| answering `TooMany`, every `send` answering an error, and the service
+--| asked to stop while it serves caller `stopAfter`.
 def Http.Tests.Serve.run (callers: List (List Net.Step)) (tick: Nat := 1) (listen: Option Net.Error := None)
-    (acceptFailures: Nat := 0) (send: Option Net.Error := None):
+    (acceptFailures: Nat := 0) (send: Option Net.Error := None) (stopAfter: Option Nat := None):
     {Partial} Http.Tests.Serve.Run :=
-  let faults: Net.Faults := { listen, accept = List.replicate acceptFailures Net.Error.TooMany, send }
+  let faults: Net.Faults := { listen, accept = List.replicate acceptFailures Net.Error.TooMany, send, stopAfter }
   let (((lines, ended), millis), after) := Net.scriptedWith faults callers (() =>
     Http.Tests.Serve.clock tick (() =>
       Emit.toListIn (() =>
@@ -262,6 +279,23 @@ test "Http.serve: a request is answered, the connection closed, and one line pri
   let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]]
   (run.ended, run.lines, run.heard, run.open)
     == (Ok (), ["listening on 127.0.0.1:8080"], [Http.Tests.Serve.hi], [False])
+test "Http.serve: asked to stop during the second request, it finishes that one and the third never starts" :=
+  let slowly :=
+    [Net.Step.Says "GET /hel".utf8, Net.Step.Says "lo HTTP/1.1\r\nHost: a\r\n".utf8, Net.Step.Says "\r\n".utf8]
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says Http.Tests.Serve.hello.utf8], slowly, [Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (stopAfter := Some 2)
+  (run.ended, run.heard, run.open, run.unsaid, run.lines)
+    == (Ok (), [Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [0, 0], ["listening on 127.0.0.1:8080"])
+test "Http.serve: asked to stop while a caller trickles after its answer, the drain still ends in its second" :=
+  let chatter := List.replicate 50 (Net.Step.Says "x".utf8)
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says Http.Tests.Serve.hello.utf8, ..chatter], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (tick := 300)
+      (stopAfter := Some 1)
+  (run.ended, run.heard, run.open, run.unsaid) == (Ok (), [Http.Tests.Serve.hi], [False], [47]) ∧ run.millis < 8000
 test "Http.serve: two callers in turn, and a caller who sends in pieces" :=
   let run := Http.Tests.Serve.run [
     [Net.Step.Says Http.Tests.Serve.hello.utf8],

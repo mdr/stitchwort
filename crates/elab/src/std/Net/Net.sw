@@ -189,6 +189,27 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
       let _ := IO.host ("net.close", Net.number listener.toNumber)
       resume ()
 
+--| Asks for a clean stop. As it is, a signal that ends a program (SIGTERM,
+--| which `docker stop` and `kill` send, or SIGINT, Ctrl-C) ends it at
+--| once, whatever it was doing. After this the first one asks instead:
+--| every `accept` from then on answers `Err Stopping`, at once if it was
+--| waiting, and a `Clock.pause` ends early. A serving loop that leaves on
+--| `Stopping` so finishes the caller it has, takes no other, and returns;
+--| `main` returns, what was printed is written out, and the program's
+--| status is its own (0). `receive` and `send` aren't interrupted: their
+--| time limits are theirs.
+--|
+--| The program has `within` to do that, at most a day. If it is still
+--| running then, or a second signal comes, it is ended as a signal always
+--| ended it (a shell sees 143 for SIGTERM).
+--|
+--| [`Http.serve`] calls this. Under [`IO.simulate`] it does nothing; where
+--| there are no sockets (`--js`, the playground) it stops the run with
+--| "this runner can't perform `stop.heed`".
+def Net.stopCleanly (within: Duration): {IO} () :=
+  let _ := IO.host ("stop.heed", Net.limit within)
+  ()
+
 -- Scripted callers
 
 --| What a scripted caller does next, each time the program receives from
@@ -213,11 +234,18 @@ type Net.Caller = {
 type Net.Faults = {
   listen: Option Net.Error, -- every `listen` answers this error
   accept: List Net.Error, -- the first `accept`s answer these, one each, before any caller connects
-  send: Option Net.Error -- every `send` answers this error, and the caller gets nothing
+  send: Option Net.Error, -- every `send` answers this error, and the caller gets nothing
+  stopAfter: Option Nat := None -- the program is asked to stop while it serves this caller (counting from 1): later callers never connect, and the next `accept` answers `Stopping`
 }
 
 --| No failures: what [`Net.scripted`] runs with.
 def Net.Faults.none: Net.Faults := { listen = None, accept = [], send = None }
+
+--| The callers who connect before the program is asked to stop.
+def Net.Faults.intime (faults: Net.Faults) (callers: List (List Net.Step)): List (List Net.Step) :=
+  match faults.stopAfter with
+    | Some count => callers.take count
+    | None => callers
 
 --| Where [`Net.scripted`] is in its script: the failures `accept` has yet
 --| to answer, the callers yet to connect, and those who have, in order, a
@@ -262,6 +290,9 @@ def Net.World.send (world: Net.World) (socket: Socket) (pieces: List Bytes): (Re
 --| [`Net.scripted`] with failures: `listen` and `send` answer the error
 --| `faults` gives each, if it gives one, and the first `accept`s answer the
 --| errors of `faults.accept`, one each, before the callers start to connect.
+--| With `faults.stopAfter` the program is asked to stop while it serves
+--| that caller: as on the real network, it finds out at its next `accept`,
+--| which answers `Stopping`, and the callers after never connect.
 def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net | e} a):
     {e} (a, List Net.Caller) :=
   let run: Net.World → {e} (a, List Net.Caller) :=
@@ -295,7 +326,7 @@ def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog:
         resume () (world.change socket (c => if c.open then { c | finishedSending = True } else c))
       | Net.close socket, resume => world => resume () (world.change socket (c => { c | open = False }))
       | Net.stopListening _, resume => world => resume () world
-  run { refusals = faults.accept, toCome = callers, callers = [] }
+  run { refusals = faults.accept, toCome = faults.intime callers, callers = [] }
 
 --| Runs `prog` against scripted callers, and gives back with its result
 --| what became of each caller who connected. The callers connect in order,
@@ -440,3 +471,11 @@ test "Net.scripted: after finishSending the caller is open and can be read to it
     ∧ callers.map (.heard) == ["answer"]
     ∧ callers.map (.finishedSending) == [True]
     ∧ callers.map (.open) == [True]
+
+test "Net.scriptedWith: asked to stop while serving the second caller, the third never connects" :=
+  let (served, callers) :=
+    Net.scriptedWith
+      { listen = None, accept = [], send = None, stopAfter = Some 2 }
+      [[Net.Step.Says "a".utf8, Net.Step.HangsUp], [Net.Step.Says "b".utf8, Net.Step.HangsUp], [Net.Step.Says "c".utf8]]
+      (Net.echoService 8080)
+  served ∧ callers.map (.heard) == ["a", "b"] ∧ callers.map (.open) == [False, False]
