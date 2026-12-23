@@ -3124,7 +3124,7 @@ fn call_only_panics(op: PrimOp) -> bool {
     match op {
         // A big `Nat` takes the call.
         PrimOp::Float(FloatPrim::OfNat) => false,
-        PrimOp::Float(_) | PrimOp::Array(ArrayNative::Size) => true,
+        PrimOp::Float(_) | PrimOp::Array(ArrayNative::Size | ArrayNative::GetLt) => true,
         _ => false,
     }
 }
@@ -5310,6 +5310,21 @@ impl Gen<'_, '_> {
             self.array_get_or(pc, dst, &o, slow, after);
             self.b.ins().jump(after, &[]);
             self.b.set_cold_block(slow);
+        } else if let (PrimOp::Array(ArrayNative::GetLt), 2) = (op, o.len()) {
+            let array = self.load(Loc::Reg(o[0]));
+            let index = self.load(Loc::Reg(o[1]));
+            let slot = self.array_slot(array, index, slow, slow);
+            let v = self.clone_from(Loc::Mem(slot, 0));
+            self.assign(pc, dst, v);
+            self.b.ins().jump(after, &[]);
+            self.b.set_cold_block(slow);
+            returns = !call_only_panics(op);
+        } else if let (PrimOp::Array(ArrayNative::Inside), 2) = (op, o.len()) {
+            let holds = self.array_inside(&o, slow);
+            let v = self.boolean(holds);
+            self.assign(pc, dst, v);
+            self.b.ins().jump(after, &[]);
+            self.b.set_cold_block(slow);
         } else if op == PrimOp::Tick && o.is_empty() {
             self.tick(pc, dst, slow);
             self.b.ins().jump(after, &[]);
@@ -5584,6 +5599,7 @@ impl Gen<'_, '_> {
         // machine's `Test` compares them.
         let inline = comparison(op).filter(|_| o.len() == 2);
         let returns = inline.is_none() || !call_only_panics(op);
+        let is_inside = op == PrimOp::Array(ArrayNative::Inside) && o.len() == 2;
         if let (Some((how, tag)), [a, b]) = (inline, o) {
             let a = self.load(Loc::Reg(*a));
             let b = self.load(Loc::Reg(*b));
@@ -5596,6 +5612,10 @@ impl Gen<'_, '_> {
             let holds = self.holds(how, a.0[1], b.0[1]);
             self.b.ins().jump(after, &[holds.into()]);
             self.b.set_cold_block(slow);
+        } else if is_inside {
+            let holds = self.array_inside(o, slow);
+            self.b.ins().jump(after, &[holds.into()]);
+            self.b.set_cold_block(slow);
         } else {
             self.b.ins().jump(slow, &[]);
         }
@@ -5604,7 +5624,13 @@ impl Gen<'_, '_> {
         let array = self.pointer_array(o);
         let n = self.iconst(o.len() as u64);
         let r = self.call_helper(self.helpers.test, &[self.ctx, op, array, n])[0];
-        if returns {
+        if is_inside {
+            // An index this big is past the end of any array. Said here, and
+            // not read from the call, so that clang knows a branch taken has
+            // an array and a small index, and the read there needs no check.
+            let no = self.b.ins().iconst(types::I8, 0);
+            self.b.ins().jump(after, &[no.into()]);
+        } else if returns {
             let holds = self.b.ins().icmp_imm_u(IntCC::NotEqual, r, 0);
             self.b.ins().jump(after, &[holds.into()]);
         } else {
@@ -5666,6 +5692,22 @@ impl Gen<'_, '_> {
         self.b.ins().iadd(items, stride)
     }
 
+    /// Whether `o[1]`, a small number, is an index of the array `o[0]`, in
+    /// the block this leaves the generator in; any other index goes to
+    /// `slow`.
+    fn array_inside(&mut self, o: &[Reg], slow: Block) -> IrValue {
+        let array = self.load(Loc::Reg(o[0]));
+        let index = self.load(Loc::Reg(o[1]));
+        let is_array = self.is_tag(array, TAG_ARRAY);
+        let is_nat = self.is_tag(index, TAG_NAT);
+        let both = self.b.ins().band(is_array, is_nat);
+        let tagged = self.b.create_block();
+        self.b.ins().brif(both, tagged, &[], slow, &[]);
+        self.b.switch_to_block(tagged);
+        let len = (self.b.ins()).load(types::I64, flags(), array.0[1], ARRAY_LEN_AT);
+        (self.b.ins()).icmp(IntCC::UnsignedLessThan, index.0[1], len)
+    }
+
     /// `Array.getOr array index default` (all borrowed) with a small
     /// `index`: a load of the element, or past the end the default, and a new
     /// count on it. A big index goes to the generic call (`slow`).
@@ -5720,6 +5762,12 @@ impl Gen<'_, '_> {
         self.b.ins().brif(both, small, &[], slow, &[]);
         self.b.switch_to_block(small);
         let holds = self.holds(how, a.0[1], b.0[1]);
+        let v = self.boolean(holds);
+        self.assign(pc, dst, v);
+    }
+
+    /// The program's `True` or `False`.
+    fn boolean(&mut self, holds: IrValue) -> Val {
         let shapes = self.program.shapes;
         let yes = self.iconst(u64::from(shapes.true_));
         let no = self.iconst(u64::from(shapes.false_));
@@ -5727,7 +5775,7 @@ impl Gen<'_, '_> {
         let high = self.b.ins().ishl_imm_u(ctor, 32);
         let w0 = self.b.ins().bor_imm_u(high, i64::from(TAG_TAG));
         let zero = self.iconst(0);
-        self.assign(pc, dst, Val([w0, zero, zero]));
+        Val([w0, zero, zero])
     }
 
     /// Whether the cell whose address is `cell` is unique.

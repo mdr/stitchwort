@@ -225,6 +225,65 @@ in [../proposals/README.md](../proposals/README.md).
 - **Left.** If every arm of the first branch reads the variable, it stays,
   even where an arm goes on to a branch that doesn't: `foreach-never` (1,311)
   has this shape. Computations aren't moved (`pure-eager`, 669).
+### SW-7569: a `match` on `Array.get` makes no `Option`, `Array.copy` no list; fannkuch 3.2 times faster (23 Dec 2026)
+
+- **Why.** `Array.swap` built two `Some`s inside the runtime and took them
+  apart, 54% of fannkuch's gap to Lean, and `Array.copy` made a list and an
+  array of it, 25% ([SW-7559](../reviews/SW-7559-floats-and-arrays.md), fix 2;
+  covers SW-5951).
+- **What** (`crates/rt/src/array_matches.rs`, after the optimiser and the
+  direct pass): a variable bound to `%ArrayGet(xs, i)` and only matched
+  becomes a test, `%ArrayInside(xs, i)`, and a read, `%ArrayGetLt(xs, i)`,
+  where the `get` was. Both run in line, and clang joins their checks. A small
+  function that only matches the `get` it is passed (the elaborator makes one
+  of a `match` inside an expression) is inlined there. `%ArrayInside` is an
+  operation of its own because a comparison charges steps for a big number,
+  under `number_words`, and `get` doesn't. `%ArrayFromList(%ArrayToList(xs))`
+  is `%ArrayCopy(xs)`, one clone of the buffer (`prim` in `opt.rs`).
+- **Measured** (`cycles.py`, `--optimize`, two compilers, startup off;
+  a quiet window, least of 5):
+
+  | | G instructions | | G cycles | | |
+  |---|---:|---:|---:|---:|---:|
+  | fannkuch | 72.11 | 22.92 | 11.90 | 3.69 | -69% (7.7 to 2.4 times Lean) |
+
+  Its peak memory went from 78 to 3 MB (the free list no longer fills).
+  Predicted: -68% of cycles. A turn of a loop, less an empty loop's:
+  `array.swap (i % 7) 9` 835 to 136 instructions, a `match` on
+  `array.get (i % 7)` that sets an element 486 to 81, `array.copy.set 3 i` on
+  10 elements 4,105 to 1,135.
+- **The core ten's code doesn't change:** none of them calls `Array.get`, and
+  their IR is the same text. Instructions are within 0.2% but for expressions,
+  +0.4%, whose cycles are +2.4% in the same window (5.40 to 5.53 G): only the
+  runtime library it links differs, and why that costs it wasn't found. In the
+  general set, the code of fannkuch, unionfind (-0.6% of instructions) and
+  n-body (one lookup, before its loop) changes.
+- **Steps.** The same, but for one fewer, and a frame, where a matcher is
+  inlined.
+- **Tried and wrong at first:** inlining matchers that are part of a loop. One
+  that calls itself with its next `get` was unfolded 50 times (unionfind-plain
+  took 6.4 times the instructions), and functions that call each other became
+  trees of copies (twelve of them: 1.13 to 3.37 G instructions, an executable of 1.8
+  MB to 4.2; found in [review](../reviews/SW-7569-review.md)). A function that
+  can come back to itself by any calls is now left alone.
+- **Left:** those loops keep their `Option`s. That includes a `Partial` loop whose
+  body is one match on a `get`: the loop and its matcher call each other. While
+  such a matcher was inlined, one that follows and sets 3 million elements
+  took 0.064 G cycles and 3 MB, where it takes 0.271 and 80, as before this
+  change (shared machine).
+
+### SW-7588: `Nat.bitLength` splits long numbers (23 Dec 2026)
+
+- **Why.** It halved `n` once per bit and kept every half alive; `log2`,
+  `ceilLog2` and `nextPowerOfTwo` rest on it.
+- **What.** Above 64 bits it splits `n` at 2^64, 2^128, ... (the loop
+  `Float.Model.bitLength` had, now in Nat/BitLength.sw). `Nat.and` takes its
+  low bit from `m % 2 * (n % 2)`, not `m * n % 2`. Theorem statements are kept.
+- **Measured** (native, Speedwell, instructions less the same run without the
+  call): `log2 (2^100000)` 1,630 M and 755 MB peak to 3.5 M and 2.3 MB;
+  10^6 bits 6 M and 4 MB (before: not run). `Nat.and n n` at 20,000 bits:
+  705 M and 192 MB to 631 M and 107 MB (totals, still a halving a bit).
+  Machine steps for `log2` of 1, 7, 255, 10^6 and 2^63: unchanged.
 
 ### SW-7567: the derived `Show` of a type held in lists of itself is linear in a list's length (23 Dec 2026)
 

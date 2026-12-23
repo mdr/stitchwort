@@ -30,7 +30,9 @@
 //! and after [`crate::opt::share_closed_data`], since a value it made a
 //! constant isn't built at all; before [`crate::trmc`] and [`crate::reuse`],
 //! which look at the constructors each branch builds. It moves no call, so
-//! code that may run forever is safe with it.
+//! code that may run forever is safe with it. A constant in `v` is computed
+//! when it is first read, though, and that may now be later or never: an open
+//! goal among `v`'s parts stops only a run that reaches the arm.
 
 use crate::ir::{Arm, Expr, GlobalKind, Program, Slot};
 use crate::opt::{MAX_NESTING, children_mut, nesting, reads, trivial};
@@ -85,10 +87,14 @@ fn place(e: &mut Expr, x: Slot, value: &Expr) {
 fn arms_to_sink_to(e: &mut Expr, x: Slot) -> Option<Vec<&mut Expr>> {
     let (scrutinee, arms): (&Expr, Vec<&mut Expr>) = match e {
         Expr::Let(_, value, body) => {
-            return match (reads(value, x), reads(body, x)) {
-                (0, _) => arms_to_sink_to(body, x),
-                (_, 0) => arms_to_sink_to(value, x),
-                _ => None,
+            // The body is only searched for `x` once, not at each `let` on
+            // the way down: a chain of them may be hundreds long.
+            return if reads(value, x) == 0 {
+                arms_to_sink_to(body, x)
+            } else if reads(body, x) == 0 {
+                arms_to_sink_to(value, x)
+            } else {
+                None
             };
         }
         Expr::If(c, t, f) => (&**c, vec![&mut **t, &mut **f]),
@@ -124,7 +130,8 @@ fn part(e: &Expr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{GlobalId, LambdaId, Lit, TypeId};
+    use crate::ir::{Body, Global, GlobalId, Lambda, LambdaId, Lit, MatchKind, Reuse, TypeId};
+    use stitchwort_core::DefId;
 
     const X: Slot = 5;
 
@@ -153,6 +160,13 @@ mod tests {
     fn switch(arms: Vec<Expr>, d: Expr) -> Expr {
         let arms = (0u32..).zip(arms).map(|(n, e)| (n.into(), e)).collect();
         Expr::NumSwitch(Box::new(Expr::Local(2)), arms, Box::new(d))
+    }
+
+    /// `match p | c0 => first | c1 s7 => second`, `p` a parameter.
+    fn matching(scrutinee: Expr, first: Expr, second: Expr) -> Expr {
+        let arm = |ctor, fields, body| Arm { ctor, fields, body };
+        let arms = vec![arm(0, vec![], first), arm(1, vec![(0, 7)], second)];
+        Expr::Match(Box::new(scrutinee), MatchKind::Data(TypeId(0)), arms)
     }
 
     fn becomes(before: Expr, after: Expr) {
@@ -205,6 +219,75 @@ mod tests {
             bound(nest(iff(Expr::Local(6), call(vec![x()]), other()))),
             nest(iff(Expr::Local(6), bound(call(vec![x()])), other())),
         );
+    }
+
+    #[test]
+    fn read_in_an_arm_that_binds_fields() {
+        let p = || Expr::Local(1);
+        let read = || call(vec![x(), Expr::Local(7)]);
+        becomes(
+            bound(matching(p(), other(), read())),
+            matching(p(), other(), bound(read())),
+        );
+        // The match itself reads it.
+        unchanged(bound(matching(x(), other(), read())));
+        unchanged(bound(matching(call(vec![x()]), other(), read())));
+    }
+
+    #[test]
+    fn a_partial_application_moves() {
+        let pap = |body| {
+            let value = Expr::PartialApp(GlobalId(2), vec![Expr::Local(0)]);
+            Expr::Let(X, Box::new(value), Box::new(body))
+        };
+        becomes(
+            pap(iff(Expr::Local(1), x(), other())),
+            iff(Expr::Local(1), pap(x()), other()),
+        );
+    }
+
+    #[test]
+    fn functions_and_lambdas_are_changed_and_constants_are_not() {
+        let before = || bound(iff(Expr::Local(1), x(), other()));
+        let after = iff(Expr::Local(1), bound(x()), other());
+        let body = || Body {
+            frame: 8,
+            expr: before(),
+        };
+        let global = |name: &str, kind| Global {
+            name: name.into(),
+            def: DefId(0),
+            kind,
+            reuse: Reuse::None,
+        };
+        let mut program = crate::opt::tests::program(vec![
+            global(
+                "f",
+                GlobalKind::Function {
+                    params: 3,
+                    body: body(),
+                },
+            ),
+            global("c", GlobalKind::Constant { body: body() }),
+        ]);
+        program.lambdas.push(Lambda {
+            params: 3,
+            captures: 0,
+            body: body(),
+            dispatch: false,
+            origin: None,
+        });
+        apply(&mut program);
+        let same = |e: &Expr, f: &Expr| assert_eq!(format!("{e:#?}"), format!("{f:#?}"));
+        same(&program.lambdas[0].body.expr, &after);
+        for (global, wanted) in program.globals.iter().zip([after, before()]) {
+            match &global.kind {
+                GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => {
+                    same(&body.expr, &wanted);
+                }
+                GlobalKind::Native(_) => unreachable!("not made here"),
+            }
+        }
     }
 
     #[test]

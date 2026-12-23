@@ -1155,6 +1155,11 @@ fn array(s: &Shapes, op: PrimOp, a: ArrayNative, args: &[&Value]) -> Value {
             };
             Value::array(args[1].repeated(count))
         }
+        ArrayNative::Inside => {
+            let inside = index_of(op, args[1]).is_some_and(|i| i < array_of(op, args[0]).len());
+            boolean(s, inside)
+        }
+        ArrayNative::Copy => Value::array(array_of(op, args[0]).0.clone()),
         ArrayNative::Set | ArrayNative::Push | ArrayNative::Pop => {
             unreachable!("a consuming array native is run by `eval_owned`")
         }

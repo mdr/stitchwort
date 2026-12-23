@@ -821,6 +821,15 @@ impl Graph {
         groups
     }
 
+    /// For each global, whether it can come back to itself by calls or
+    /// references, its own or other functions'.
+    pub(crate) fn recursive(&self) -> Vec<bool> {
+        // A group too large to be listed is a cycle too.
+        (self.groups().iter().zip(&self.uses).enumerate())
+            .map(|(g, (group, uses))| group.len() != 1 || uses.iter().any(|u| u.0 as usize == g))
+            .collect()
+    }
+
     /// Whether global `from` can, by calls or references, reach `to`.
     pub(crate) fn reaches(&self, from: GlobalId, to: GlobalId) -> bool {
         let mut seen = vec![false; self.uses.len()];

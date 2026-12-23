@@ -70,7 +70,7 @@ use crate::ir::{
     Arm, Body, Expr, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit, MatchKind, PrimOp,
     Program, Slot, TypeId,
 };
-use crate::natives::{IntNative, TextNative};
+use crate::natives::{ArrayNative, IntNative, TextNative};
 
 /// The largest body (in [`size`]) that is inlined at a call.
 const INLINE_SIZE: usize = 24;
@@ -81,7 +81,7 @@ const PUSH_SIZE: usize = 48;
 /// The largest body inlined for its context: where its result, one of a
 /// few constructors, is taken apart at once, or where it takes apart an
 /// argument whose constructor is known there ([`Context`]).
-const CONTEXT_SIZE: usize = 80;
+pub(crate) const CONTEXT_SIZE: usize = 80;
 /// How much code case of case may copy when each leaf is a constructor:
 /// only the arm that leaf takes is copied, so this counts those arms.
 const KNOWN_PUSH_SIZE: usize = 96;
@@ -1538,6 +1538,18 @@ impl<'a> Renamer<'a> {
             ),
         }
     }
+}
+
+/// `e` with a slot from `next` on for each variable it binds.
+pub(crate) fn renamed(e: &Expr, next: &mut Slot) -> Expr {
+    Renamer::new(next, None).expr(e)
+}
+
+/// Function body `body` given `args` (trivial expressions) in place of its parameters, with fresh slots from `next` on.
+pub(crate) fn applied(body: &Expr, args: Vec<Expr>, next: &mut Slot) -> Expr {
+    let mut renamer = Renamer::new(next, None);
+    renamer.map = (0..).zip(args).collect();
+    renamer.expr(body)
 }
 
 /// Packs a body's slots again after simplifying: each variable gets the
@@ -5092,6 +5104,13 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
     {
         return inner.pop().expect("one argument");
     }
+    // `Array.copy`, which a program asks for: a new buffer, never the array
+    // itself, but with no list in between.
+    if op == PrimOp::Array(ArrayNative::FromList)
+        && let [Expr::Prim(PrimOp::Array(ArrayNative::ToList), inner)] = &mut args[..]
+    {
+        return Expr::Prim(PrimOp::Array(ArrayNative::Copy), std::mem::take(inner));
+    }
     // The text of a literal's characters, made so by the rule below
     // before this call sees them.
     if op == PrimOp::Text(TextNative::TextFromList)
@@ -5114,7 +5133,7 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::ir::{FileShapes, MainRow, Reuse, Shapes, TypeId};
     use stitchwort_core::DefId;
@@ -5131,7 +5150,7 @@ mod tests {
         }
     }
 
-    fn program(globals: Vec<Global>) -> Program {
+    pub(crate) fn program(globals: Vec<Global>) -> Program {
         Program {
             globals,
             lambdas: Vec::new(),
