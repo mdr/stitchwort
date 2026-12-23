@@ -267,6 +267,15 @@ i < xs.length) (same: xs.getLt i = x)`, or as `i < xs.length → …`". For `∨
 the note offers the unnamed form or `if outside: a then … else if same: b
 then …`.
 
+*As built (SW-7762):* the note says "leave out the name, where no branch uses
+it", and that nesting keeps the name, since the unnamed form breaks a branch
+that mentions `h`. In a condition of three sides or more, every side before
+the stuck one is tried: the nearest alone, then each earlier one alone, then
+all together ("an earlier side, `i < xs.length`, would settle it"; "what the
+sides before it say, together, would settle it"). There the note prints no
+condition to copy, which would leave a side out
+(`examples/reject/named-condition-earlier-side-needed.sw`).
+
 - **`if` with several conditions, guards, recursion:** all already work
   unnamed, the branch knowing each conjunct (**[run]** `unnamed-branch.sw`,
   `examples/accept/or-right-side-knows-left-is-false.sw`).
