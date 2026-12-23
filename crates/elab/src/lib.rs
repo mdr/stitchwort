@@ -7462,11 +7462,7 @@ impl Elaborator {
     /// [`Self::ctor_named`] for a pattern: outside an abstract type's home,
     /// one of its constructors there takes a value apart (`E-ABSTRACT`).
     fn pattern_ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {
-        if let scope::Resolved::Found {
-            global: Global::Ctor(d, _),
-            ..
-        } = self.resolve_any(ctor)
-        {
+        if let Some(d) = self.ctor_data_named(ctor) {
             self.check_abstract(d, span, abstract_types::Use::Match)?;
         }
         self.ctor_named(ctor, span)
