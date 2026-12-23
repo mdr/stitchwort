@@ -6,6 +6,7 @@ mod pty;
 
 mod aoc_answers;
 mod build;
+mod bytes;
 mod copied_binary;
 mod copy_model;
 mod effect_runtime;
@@ -14,8 +15,11 @@ mod facts_expand;
 mod files;
 mod float;
 mod float_paths;
+mod host;
 #[cfg(unix)]
 mod keys_mode;
+#[cfg(unix)]
+mod net;
 #[cfg(feature = "native")]
 mod optimize;
 mod partial_handlers;

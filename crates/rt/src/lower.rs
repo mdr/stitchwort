@@ -29,12 +29,12 @@ use crate::erasure::{
 use crate::fusion::{Fused, StateFusion};
 use crate::hoist::SigMaps;
 use crate::ir::{
-    Arm, Body, CtorInfo, Expr, FileShapes, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit,
-    MainRow, MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
+    Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit, MainRow,
+    MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
 };
 use crate::natives::{
-    ArrayNative, FinNative, FloatPrim, IntNative, Representation, TextNative, bind_array,
-    fin_natives,
+    ArrayNative, BytesNative, FinNative, FloatPrim, IntNative, Representation, TextNative,
+    bind_array, bind_bytes, fin_natives,
 };
 use crate::opt::{Types, optimize};
 use crate::specialise::{self, RowConstant, Specialiser, Variant};
@@ -48,7 +48,7 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 }
 
 /// Lowers the program that runs `main`: the closed term of type
-/// `{IO, Partial} ()`, with `Fail` and `Files` in the row as `row` says
+/// `{IO, Partial} ()`, with `Fail` in the row as `row` says
 /// ([`MainRow`]), that `stitchwort run` runs (`Main`'s term and row in the
 /// driver), with every definition it uses. Uses at most
 /// `limits.stack` bytes of stack: a definition nested too deeply for that
@@ -59,11 +59,6 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 pub fn lower_main(g: &Ev, limits: Limits, main: &Term, row: MainRow) -> Result<Program> {
     if row.fail && g.env.registry().loaded_data(Builtin::Fail).is_none() {
         return Err(internal("a `main` that may fail, with `Fail` not loaded"));
-    }
-    if row.files && g.env.registry().loaded_data(Builtin::Files).is_none() {
-        return Err(internal(
-            "a `main` that uses files, with `Files` not loaded",
-        ));
     }
     let mut program = lower_program(g, limits, main)?;
     program.main_row = row;
@@ -358,46 +353,17 @@ fn shapes(g: &Ev) -> Result<Shapes> {
         random_seed: ctor(Builtin::RandomSeed, 1)?,
         args: ctor(Builtin::Args, 1)?,
         print_error: ctor(Builtin::PrintError, 1)?,
+        host: ctor(Builtin::IoHost, 1)?,
+        wire_absent: ctor(Builtin::WireAbsent, cells::WIRE_ABSENT.fields)?,
+        wire_number: ctor(Builtin::WireNumber, cells::WIRE_NUMBER.fields)?,
+        wire_words: ctor(Builtin::WireWords, cells::WIRE_WORDS.fields)?,
+        wire_items: ctor(Builtin::WireItems, cells::WIRE_ITEMS.fields)?,
+        wire_bytes: ctor(Builtin::WireBytes, cells::WIRE_BYTES.fields)?,
+        bytes_buffered: u32::from(bind_bytes(g).map_err(Diagnostic::from)?.bound),
         stop: match g.env.registry().loaded_data(Builtin::Fail) {
             Some(d) => shape(g, d, 0, 1)?,
             None => u32::MAX,
         },
-        files: match g.env.registry().loaded_data(Builtin::Files) {
-            Some(_) => file_shapes(g)?,
-            None => FileShapes::NONE,
-        },
-    })
-}
-
-/// [`FileShapes`], once `Files`' library file has loaded.
-fn file_shapes(g: &Ev) -> Result<FileShapes> {
-    let missing = |b: Builtin| internal(format!("the library doesn't declare `{}`", b.name()));
-    let ctor = |b: Builtin, fields: usize| -> Result<u32> {
-        let (d, c) = g.env.registry().ctor(b).ok_or_else(|| missing(b))?;
-        shape(g, d, c, fields)
-    };
-    let record = |b: Builtin, fields: usize| -> Result<u32> {
-        let d = g.env.registry().data(b).ok_or_else(|| missing(b))?;
-        shape(g, d, 0, fields)
-    };
-    Ok(FileShapes {
-        read: ctor(Builtin::FilesRead, 1)?,
-        write: ctor(Builtin::FilesWrite, 1)?,
-        list: ctor(Builtin::FilesList, 1)?,
-        info: ctor(Builtin::FilesInfo, 1)?,
-        ok: ctor(Builtin::ResultOk, cells::OK.fields)?,
-        err: ctor(Builtin::ResultErr, cells::ERR.fields)?,
-        file: ctor(Builtin::FileKindFile, cells::FILE.fields)?,
-        folder: ctor(Builtin::FileKindFolder, cells::FOLDER.fields)?,
-        other: ctor(Builtin::FileKindOther, cells::OTHER_KIND.fields)?,
-        entry: record(Builtin::FileEntry, cells::ENTRY.fields)?,
-        info_record: record(Builtin::FileInfo, cells::INFO.fields)?,
-        not_found: ctor(Builtin::FileNotFound, cells::NOT_FOUND.fields)?,
-        not_permitted: ctor(Builtin::FileNotPermitted, cells::NOT_PERMITTED.fields)?,
-        not_a_file: ctor(Builtin::FileNotAFile, cells::NOT_A_FILE.fields)?,
-        not_a_folder: ctor(Builtin::FileNotAFolder, cells::NOT_A_FOLDER.fields)?,
-        not_text: ctor(Builtin::FileNotText, cells::NOT_TEXT.fields)?,
-        other_error: ctor(Builtin::FileOtherError, cells::OTHER_ERROR.fields)?,
     })
 }
 
@@ -469,6 +435,11 @@ struct Lowerer<'g> {
     /// Its operations with native implementations: all of them, or the
     /// program is refused ([`crate::natives::ArrayBinding::refusal`]).
     array_natives: HashMap<DefId, ArrayNative>,
+    /// The library's `Bytes`, if it is loaded and is the declaration the
+    /// buffer was written for: a `Bytes` is then a piece of a buffer.
+    bytes: Option<DataId>,
+    /// Its operations with native implementations that apply.
+    bytes_natives: HashMap<DefId, BytesNative>,
     shapes: Vec<OnceCell<DefShape>>,
     if_then_else: Option<DefId>,
     to_bool: Option<DefId>,
@@ -538,12 +509,18 @@ impl<'g> Lowerer<'g> {
             Some((d, natives)) => (Some(d), natives),
             None => (None, HashMap::default()),
         };
+        let (bytes, bytes_natives) = match bind_bytes(g).map_err(Diagnostic::from)?.applies() {
+            Some((d, natives)) => (Some(d), natives),
+            None => (None, HashMap::default()),
+        };
         Ok(Lowerer {
             g,
             repr,
             fin_natives: fin_natives(g).map_err(Diagnostic::from)?,
             array,
             array_natives,
+            bytes,
+            bytes_natives,
             shapes: g.env.defs().iter().map(|_| OnceCell::new()).collect(),
             if_then_else: g.env.registry().def(Builtin::IfThenElse),
             to_bool: g.env.registry().def(Builtin::Holds),
@@ -622,6 +599,9 @@ impl<'g> Lowerer<'g> {
         }
         if let Some(op) = self.array_natives.get(&id) {
             return Some(PrimOp::Array(*op));
+        }
+        if let Some(op) = self.bytes_natives.get(&id) {
+            return Some(PrimOp::Bytes(*op));
         }
         if let Some(op) = self.effect.as_ref().and_then(|e| e.native(id)) {
             return Some(PrimOp::Effect(op));
@@ -1478,6 +1458,16 @@ impl<'g> Lowerer<'g> {
                 vec![self.expr(&args[field])?],
             ));
         }
+        if Some(d) == self.bytes {
+            // `{ toList = bytes }`: a buffer of the list's bytes.
+            let field = data
+                .unboxed_field()
+                .expect("a `Bytes` is a record of one field");
+            return Ok(Expr::Prim(
+                PrimOp::Bytes(BytesNative::FromList),
+                vec![self.expr(&args[field])?],
+            ));
+        }
         if Some(d) == self.repr.float {
             // `{ bits = b, valid = _ }`: a literal if `b` is a number,
             // otherwise the double made from the bits.
@@ -1592,6 +1582,7 @@ impl<'g> Lowerer<'g> {
         if let Some(field) = data.unboxed_field()
             && Some(d) != self.repr.float
             && Some(d) != self.array
+            && Some(d) != self.bytes
         {
             // A record stored as its one run-time field (D866): the field is
             // the value matched, so its level stands for the scrutinee's own
@@ -1618,9 +1609,14 @@ impl<'g> Lowerer<'g> {
             return out;
         }
         let scrutinee = self.var(ix);
-        if Some(d) == self.array {
-            // Matching an array's record gives its list, built from the
-            // buffer only if the branch reads it.
+        if Some(d) == self.array || Some(d) == self.bytes {
+            let to_list = if Some(d) == self.array {
+                PrimOp::Array(ArrayNative::ToList)
+            } else {
+                PrimOp::Bytes(BytesNative::ToList)
+            };
+            // Matching an array's record (or a `Bytes`'s) gives its list,
+            // built from the buffer only if the branch reads it.
             let Some(branch) = branches.first() else {
                 return Ok(Expr::Unreachable);
             };
@@ -1638,10 +1634,7 @@ impl<'g> Lowerer<'g> {
             return Ok(if used {
                 Expr::Let(
                     slot,
-                    Box::new(Expr::Prim(
-                        PrimOp::Array(ArrayNative::ToList),
-                        vec![scrutinee],
-                    )),
+                    Box::new(Expr::Prim(to_list, vec![scrutinee])),
                     Box::new(body),
                 )
             } else {

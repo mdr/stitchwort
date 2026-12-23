@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-service-none-found.sw:48:3 ]
+    │
+ 48 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `parcel.owner` and `user` aren't equal
+    │ 
+    │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-service-none-found.sw:54:3 ]
+    │
+ 54 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `parcel.owner` and `user` aren't equal
+    │ 
+    │ Note: (see the note above: "`byComputing` proves `a =…")
+────╯

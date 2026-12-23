@@ -6,6 +6,36 @@ takes HTTP with JSON, computes, and answers HTTP with JSON, shown by `curl`.
 The database and the outgoing HTTP client come later in the build order
 (Matt, 23 Dec 2026), and every choice below is checked against them (§10).
 
+**Built** (SW-7708, 23 Dec 2026): §2's reader and printer, in std's
+`Http/Wire.sw`, as `Http.read` and `Response.toBytes`. Differences from the
+text below: the reader gives the whole request, not the head first; it keeps
+the unread bytes and reads them again from the front when more arrive,
+instead of keeping its place; chunk extensions and trailers are refused, not
+skipped; `Expect` is a 417; a header value that isn't UTF-8 is a 400. Where
+§4.4 says nothing about the path, the reader refuses a bad escape and a
+decoded control byte (NUL too) with 400, and leaves `+` in a query as it
+is. A path has one spelling (D4185, SW-7746): an empty segment, a `.` or
+`..` segment and an escape of an unreserved character are 400, and a slash
+at the end is kept, so `/admin/` is not `/admin`.
+
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). Changed below, in §0 and
+§4.4: a refusal is `Throw ApiError`, not `Http.Stop`; the JSON interface is
+`Json.Codec`, as built; a test calls `Http.answer routes request`, which is
+what the loop runs for each request; the first `main` is `Http.serve (port :=
+8080) routes`. To read differently: §4.5's `refused` hook goes, since the
+reader's own 400s, 413s and 408s are made by `ApiError.toResponse` like every
+other refusal, and the router's 404 and 405 are thrown `ApiError`s;
+`Http.answer` and `ApiError` are part of §11's stage 2; a handler's row is
+`{Throw ApiError, Fail | e}` with `e` open. Not said anywhere and to be
+settled by stage 2: whether `request.json` looks at `Content-Type` (the `curl
+-d` of §0 sends `application/x-www-form-urlencoded`; first-service.md §6
+suggests not looking), and the default body limit, given that reading JSON
+holds about 140 bytes for each byte of body today.
+
 Labels: **[run]** I ran it today with the papers' compiler (samples in
 [http/](http/)); **[read]** from this repository; **[web]** from a page read
 on 23 December 2026, linked in §9, through a tool that summarises pages, so
@@ -41,17 +71,17 @@ type QuoteRequest = { postcode: Text, grams: SafeNat }
 @[json]
 type Quote = { pence: SafeNat }
 
-def quote (request: QuoteRequest): {Http.Stop} Quote := …            -- a computation, no I/O
+def quote (request: QuoteRequest): {Throw ApiError} Quote := …       -- a computation, no I/O
 
-def routes: Http.Routes {Http.Stop} := [                              -- NEW: routes are a list of values
+def routes: Http.Routes {Throw ApiError} := [                         -- NEW: routes are a list of values
   Route.on Post (Path.root |> .at "quotes") (request => Http.ok (quote (request.json QuoteRequest))),
   Route.on Get (Path.root |> .at "parcels" |> .hole ParcelId.hole) (id request => showParcel id request)
 ]
 
-def main(): {IO, Fail, Partial} () := Http.serve Http.Config.fromEnvironment routes.respond   -- NEW
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes                        -- NEW
 
-test "a quote" :=                                                     -- no network: `respond` is a function
-  (routes.respond (Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 1000 })).status == Status.ok
+test "a quote" :=                                                     -- no network: `Http.answer` is a function
+  (Http.answer routes (Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 1000 })).status == Status.ok
 ```
 
 ```
@@ -143,7 +173,7 @@ def Bytes.span (bytes: Bytes) (passes: Byte → Bool): (Bytes, Bytes)
 def Bytes.concat (pieces: List Bytes): Bytes                   -- one buffer of the total length, one copy
 def Text.utf8 (text: Text): Bytes                              -- always works
 def Bytes.toText (bytes: Bytes): Option Text                   -- None unless valid UTF-8
-def Bytes.toTextLossy (bytes: Bytes): Text                     -- U+FFFD for each bad sequence; for logs
+def Bytes.toTextLossy (bytes: Bytes): Text                     -- one U+FFFD for each maximal bad part; for logs
 ```
 
 - **To a programmer** it is opaque in practice: built from text, from the
@@ -519,8 +549,8 @@ type Http.Request = {
 
 type Http.Response = { status: Status, headers: Headers, body: Bytes }
 
-def Http.ok (value: a) [Json a]: Response          -- `content-type: application/json`, the encoded body
-def Request.json (request: Request) (as: Type) [Json as]: {Http.Stop} as
+def Http.ok (value: a) [Json.Codec a]: Response          -- `content-type: application/json`, the encoded body
+def Request.json (request: Request) (as: Type) [Json.Codec as]: {Throw ApiError} as
 ```
 
 - **The path** is split first and decoded second, so `%2F` can't make a
@@ -915,6 +945,29 @@ the first milestone; 5 to 7 follow it in order; the proofs run beside.
 | 5 | **The HTTP client**: `connect`, outgoing TLS as a host flag, the reader in the response direction, `Http.Client` and `Courier.overHttp` | layered.sw's courier called over HTTP on loopback | 5 to 8 | the reader needs more than a new first-line function and the close-ends-body rule to read responses: then §10's sharing claim was wrong and the reader is split deliberately |
 | 6 | **Postgres over `Net`** (host-abilities.md stage 5) | the parcels in a database | 10 to 15 | as there |
 | 7 | **Handlers that wait** (concurrency.md's stages, once decided) | a slow courier doesn't hold other requests | as there | as there |
+
+**Stage 1 as built (SW-7669, 23 Dec 2026).** `Bytes` is
+`std/Bytes/Bytes.sw` with its law in `std/Bytes/Utf8.sw`; the port is
+[http/reader-bytes.sw](http/reader-bytes.sw), with the same 20 tests.
+Measured once, `build --native --optimize`, instructions retired, less
+the start-up **[run]**:
+
+| | reader.sw (lists) | reader-bytes.sw |
+|---|---|---|
+| the 507-byte GET's head, by hand | 136,000 (269 a byte) | 350,000 (690 a byte) |
+| finding the head's end | 18,400 (36 a byte) | 4,100 (8 a byte) |
+| reading a 1 MB chunked POST | 587 million, 76 MB peak | 102 million, 10 MB peak |
+
+So the stop rule fires: the head reader is not under 100 instructions a
+byte, and is slower than the list version. The whole-buffer natives
+(`find`, `concat`, pieces) do what §1 hoped; the head doesn't, because
+`Bytes.span` is a loop of one `Bytes.get` a byte, and a call of a native
+from compiled code costs about 460 instructions whatever it does (a loop
+of `Text.slice` costs 454 a turn, of `Bytes.slice` 464, of `Bytes.get`
+473, against 99 for `Array.get`; why the array's is cheaper wasn't
+looked into).
+Before stage 2 builds on it: `span` and a byte class as natives, or
+`Bytes.get` and `length` read by compiled code itself, or a cheaper call of natives in general (finding 4 of §13).
 
 What the build order removes from the milestone: stages 5 and 6, `connect`,
 sign-in hashing for Postgres, and the `Sql` and `Http.Client` abilities:

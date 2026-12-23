@@ -242,6 +242,9 @@ pub(crate) struct Run {
     over_fallback: RefCell<Option<String>>,
     /// Whether an `Int` was split into its constructors (`OfNat`, `NegSucc`).
     split_int: Cell<bool>,
+    /// The first call of a definition with abilities that was split as
+    /// data (a `Comp` taken apart into `Done` and `Call`), as shown.
+    split_call: RefCell<Option<String>>,
     /// For each atom in `atoms`, its type, when it is a variable.
     atom_types: RefCell<Vec<Option<Value>>>,
     /// When the budget ran out and every atom split was a variable of a
@@ -629,6 +632,7 @@ fn attempt_once(
         cases: Cell::new(1),
         atoms: RefCell::new(Vec::new()),
         split_int: Cell::new(false),
+        split_call: RefCell::new(None),
         closed: RefCell::new(Closed::default()),
         over: Cell::new(false),
         over_size: Cell::new(false),
@@ -704,6 +708,29 @@ fn attempt_once(
     Err(error)
 }
 
+/// The note for a `cases` that took a call of a definition with abilities
+/// apart as data: `match reify` on the call splits on what it did, in the
+/// user's words, and names the operations (SW-7728).
+fn reify_offer(call: &str) -> String {
+    // A case's own names (`value✝`) can't be written: offer the function
+    // and leave the arguments to the statement.
+    let written = match call.split_once(' ') {
+        Some((function, _)) if call.contains('✝') => format!(
+            "`match reify (() => {function} …) with`, on the call as your statement has it \
+             (this case has it as `{call}`)"
+        ),
+        _ => format!("`match reify (() => {call}) with`"),
+    };
+    format!(
+        "`cases` took the computation `{call}` apart as data, into `Done` and `Call`; to split \
+         on what the call did, write {written}, then `| return result => …` and a clause for \
+         each operation of its row, written as a handler's, and use `cases` in the clauses; in \
+         each clause every such call in the goal is what it did, under whatever handlers. It \
+         splits on the first thing the call does (docs/syntax.md, \"Proofs about effectful \
+         code\")"
+    )
+}
+
 fn budget_error(run: &Run) -> Diagnostic {
     let atoms = run.atoms.borrow();
     let message = if run.over_steps.get() {
@@ -743,6 +770,9 @@ fn budget_error(run: &Run) -> Diagnostic {
             .collect::<Vec<_>>()
             .join(", ")
     ));
+    if let Some(call) = &*run.split_call.borrow() {
+        d = d.with_note(reify_offer(call));
+    }
     if run.split_int.get() {
         d = d.with_note(
             "`cases` is taking an `Int` apart into `OfNat` and `NegSucc` (`Int.natAbs`, `max`, \
@@ -2102,6 +2132,10 @@ fn open_case(
              contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves \
              it; give this case's proof as `cases then t`",
         ),
+    };
+    let d = match &*run.split_call.borrow() {
+        Some(call) => d.with_note(reify_offer(call)),
+        None => d,
     };
     // The fallback splits on the way here, by what they split.
     let fallbacks: Vec<String> = (0..cx.level())
@@ -4752,6 +4786,18 @@ fn split_match(
         run.atom_types.borrow_mut().push(ty);
         if g.env.registry().loaded_data(Builtin::Int) == Some(atom.d) {
             run.split_int.set(true);
+        }
+        // A call of a definition the user wrote: a `match` the compiler
+        // lifted out of one (`f.%match1`) has no call to write.
+        let called = match &atom.value {
+            Value::Neutral(Head::Def(id), _) | Value::Call(id, ..) => Some(*id),
+            _ => None,
+        };
+        if g.env.registry().loaded_data(Builtin::Comp) == Some(atom.d)
+            && called.is_some_and(|id| !cx.e.kernel.def(id).name().contains('%'))
+            && run.split_call.borrow().is_none()
+        {
+            *run.split_call.borrow_mut() = Some(shown.clone());
         }
     }
     let count = match &atom.numbers {

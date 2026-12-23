@@ -106,6 +106,19 @@ const LIBRARY: &[Builtin] = &[
     Builtin::ArrayPush,
     Builtin::ArrayPop,
     Builtin::ArrayReplicate,
+    Builtin::BytesLength,
+    Builtin::BytesGet,
+    Builtin::BytesTake,
+    Builtin::BytesDrop,
+    Builtin::BytesSlice,
+    Builtin::BytesUncons,
+    Builtin::BytesAppend,
+    Builtin::BytesConcat,
+    Builtin::BytesStartsWith,
+    Builtin::BytesFind,
+    Builtin::TextUtf8,
+    Builtin::BytesToText,
+    Builtin::BytesToTextLossy,
     Builtin::SafeNat,
     Builtin::SafeInt,
     Builtin::Map,
@@ -154,25 +167,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::FinToNat,
     Builtin::Fail,
     Builtin::FailStop,
-    Builtin::Files,
-    Builtin::FilesRead,
-    Builtin::FilesWrite,
-    Builtin::FilesList,
-    Builtin::FilesInfo,
-    Builtin::FilePath,
-    Builtin::FileKind,
-    Builtin::FileKindFile,
-    Builtin::FileKindFolder,
-    Builtin::FileKindOther,
-    Builtin::FileEntry,
-    Builtin::FileInfo,
-    Builtin::FileError,
-    Builtin::FileNotFound,
-    Builtin::FileNotPermitted,
-    Builtin::FileNotAFile,
-    Builtin::FileNotAFolder,
-    Builtin::FileNotText,
-    Builtin::FileOtherError,
     Builtin::NonEmptyList,
     Builtin::NonEmptyListPrependList,
     Builtin::NonEmptyListAppendList,
@@ -465,7 +459,7 @@ builtins! {
     Option = "Option": Data,
     None = "None": Ctor(Builtin::Option),
     Some = "Some": Ctor(Builtin::Option),
-    // `Files`' replies (std/core/Result.sw)
+    // std/core/Result.sw
     ResultData = "Result": Data,
     ResultOk = "Ok": Ctor(Builtin::ResultData),
     ResultErr = "Err": Ctor(Builtin::ResultData),
@@ -535,6 +529,25 @@ builtins! {
     ArrayPush = "Array.push": Def,
     ArrayPop = "Array.pop": Def,
     ArrayReplicate = "Array.replicate": Def,
+    // `Bytes` (std/Bytes/Bytes.sw): a piece of a shared buffer at run time,
+    // its operations natives bound by content hash
+    // (crates/rt/src/natives.rs). The type and its equality are in the
+    // core (core/Bytes.sw, core/BytesInstances.sw), the rest in the library
+    Bytes = "Bytes": Data,
+    BytesLength = "Bytes.length": Def,
+    BytesGet = "Bytes.get": Def,
+    BytesTake = "Bytes.take": Def,
+    BytesDrop = "Bytes.drop": Def,
+    BytesSlice = "Bytes.slice": Def,
+    BytesUncons = "Bytes.uncons": Def,
+    BytesAppend = "Bytes.append": Def,
+    BytesConcat = "Bytes.concat": Def,
+    BytesStartsWith = "Bytes.startsWith": Def,
+    BytesFind = "Bytes.find": Def,
+    BytesDecEq = "Bytes.decEq": Def,
+    TextUtf8 = "Text.utf8": Def,
+    BytesToText = "Bytes.toText": Def,
+    BytesToTextLossy = "Bytes.toTextLossy": Def,
     // The effect machinery
     Comp = "Effect.Comp": Data,
     Done = "Done": Ctor(Builtin::Comp),
@@ -619,34 +632,25 @@ builtins! {
     RandomSeed = "%randomSeed": Ctor(Builtin::Io),
     Args = "%args": Ctor(Builtin::Io),
     PrintError = "%printError": Ctor(Builtin::Io),
+    // The one operation through which the library reaches the rest of the
+    // host, and the plain data it carries
+    // (docs/proposals/host-abilities.md §4.1)
+    IoHost = "%host": Ctor(Builtin::Io),
+    Wire = "Host.Wire": Data,
+    WireAbsent = "Absent": Ctor(Builtin::Wire),
+    WireNumber = "Number": Ctor(Builtin::Wire),
+    WireWords = "Words": Ctor(Builtin::Wire),
+    WireItems = "Items": Ctor(Builtin::Wire),
+    WireBytes = "Bytes": Ctor(Builtin::Wire),
+    // What a `Bytes` is a list of (core/Bytes.sw): the reference runner
+    // builds and reads one to carry a `Host.Wire`'s `Bytes`
+    Byte = "Byte": Data,
     Simulate = "IO.simulate": Def => "[e] [%div.e] [a] input prog",
     // `Fail` (std/Fail/Fail.sw): a `main` may leave it unhandled, and the
     // runners perform `stop` themselves, as they perform `print`
     // (docs/proposals/partial-stage-2.md)
     Fail = "Fail": Data,
     FailStop = "%stop": Ctor(Builtin::Fail),
-    // `Files` (std/Files/Files.sw): a `main` may leave it unhandled, and the
-    // runners perform its operations on the real disk, building the replies
-    // from these (docs/proposals/file-io-and-text.md §2)
-    Files = "Files": Data,
-    FilesRead = "%read": Ctor(Builtin::Files),
-    FilesWrite = "%write": Ctor(Builtin::Files),
-    FilesList = "%list": Ctor(Builtin::Files),
-    FilesInfo = "%info": Ctor(Builtin::Files),
-    FilePath = "Path": Data,
-    FileKind = "FileKind": Data,
-    FileKindFile = "File": Ctor(Builtin::FileKind),
-    FileKindFolder = "Folder": Ctor(Builtin::FileKind),
-    FileKindOther = "Other": Ctor(Builtin::FileKind),
-    FileEntry = "Entry": Data,
-    FileInfo = "FileInfo": Data,
-    FileError = "FileError": Data,
-    FileNotFound = "NotFound": Ctor(Builtin::FileError),
-    FileNotPermitted = "NotPermitted": Ctor(Builtin::FileError),
-    FileNotAFile = "NotAFile": Ctor(Builtin::FileError),
-    FileNotAFolder = "NotAFolder": Ctor(Builtin::FileError),
-    FileNotText = "NotText": Ctor(Builtin::FileError),
-    FileOtherError = "OtherError": Ctor(Builtin::FileError),
 }
 
 /// The definitions the runtimes replace with natives of their own (bound by

@@ -1,0 +1,2 @@
+# expect-error: E-AUTO-NONE
+# A sealed proposition of the home, on a variable, is not unfolded for [auto] outside it (SW-7697).

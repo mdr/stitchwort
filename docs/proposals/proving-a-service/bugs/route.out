@@ -1,0 +1,12 @@
+[E-REFL] Error: `byComputing` can't prove this
+     ╭─[ bug-route.sw:307:19 ]
+     │
+ 307 │     | _, _ => Inr byComputing
+     │                   ─────┬─────  
+     │                        ╰─────── `(world, { status = 200, body = JNull })` and `(world, { status = 404, body = JObject [("code", JText "no_such_route"), ("message", JText "nothing here"), ("details", JObject [])] })` aren't equal
+     │ 
+     │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+     │ 
+     │ Note 2: this arm is checked in 35 cases, and this error is in the case where `request.method` is `Get` and `request.path` is `["parcels"]`
+─────╯
+1 error: in `Parcels.strangersChangeNothing`

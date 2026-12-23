@@ -5225,7 +5225,7 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::ir::{FileShapes, MainRow, Reuse, Shapes, TypeId};
+    use crate::ir::{MainRow, Reuse, Shapes, TypeId};
     use stitchwort_core::DefId;
 
     fn function(name: &str, expr: Expr) -> Global {
@@ -5278,9 +5278,15 @@ pub(crate) mod tests {
                 random_seed: 0,
                 args: 0,
                 print_error: 0,
+                host: 0,
+                wire_absent: 0,
+                wire_number: 0,
+                wire_words: 0,
+                wire_items: 0,
+                wire_bytes: 0,
+                bytes_buffered: 0,
                 console_record: 0,
                 stop: 0,
-                files: FileShapes::NONE,
             },
         }
     }

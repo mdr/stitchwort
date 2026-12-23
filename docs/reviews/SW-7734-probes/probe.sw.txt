@@ -1,0 +1,103 @@
+namespace Probe
+
+import Std (Byte, Bytes, Http, Text, List, Throw, Json)
+import Std.Http.Reading (More, Complete, Refused)
+
+def unhexOnto (done: List Byte): (bytes: List Byte) → List Byte
+  | [high, low, ..rest] =>
+    match (high.hexDigit, low.hexDigit) with
+      | (Some h, Some l) => unhexOnto [Byte.wrap (h * 16 + l), ..done] rest
+      | _ => done.reverse
+  | _ => done.reverse
+
+def unhex (text: Text): Bytes := Bytes.fromList (unhexOnto [] text.utf8.toList)
+
+def visible (text: Text): Text :=
+  Text.fromList
+    (text.toList.flatMap (char =>
+      if char == '\r' then ['\\', 'r']
+      else if char == '\n' then ['\\', 'n']
+      else [char]))
+
+def shown: (reading: Http.Reading) → Text
+  | More => "MORE"
+  | Refused refusal => "REFUSED ${refusal.status.code} (${refusal.reason})"
+  | Complete request close =>
+    let headers := request.headers.entries.map (header => "${header.name}=<${header.value}>") |> .joinWith ";"
+    let query := request.query.map (pair => "<${pair.fst}>=<${pair.snd}>") |> .joinWith "&"
+    let path := request.path.map (segment => "<${segment}>") |> .joinWith ","
+    "OK ${request.method.name} path[${path}] query[${query}] headers[${headers}] body(${request.body.length})<${visible request.body.toTextLossy}>${if close then " CLOSE" else ""}"
+
+def readOne (bytes: Bytes): Text :=
+  let (reading, rest) := Http.read bytes
+  "${shown reading} rest=${rest.length}"
+
+-- Every cut of `bytes`, the reader asked in between; and, when the whole isn't More,
+-- the same reading with each suffix appended. Returns the list of failures.
+def cutFails (limits: Http.Limits) (bytes: Bytes) (suffixes: List Bytes): List Text :=
+  let (whole, wholeRest) := Http.read bytes (limits := limits)
+  let wholeShown := shown whole
+  let cuts := (List.range 0 (bytes.length + 1)).filterMap (at =>
+    let (early, first) := ((Http.Reader.start (limits := limits)).feed (bytes.take at)).next
+    let second := first.feed (bytes.drop at)
+    let (late, last) := second.next
+    let good := match early with
+      | More => shown late == wholeShown ∧ last.buffer == wholeRest
+      | Refused _ => shown early == wholeShown ∧ shown late == wholeShown
+      | Complete _ _ => shown early == wholeShown ∧ second.buffer == wholeRest
+    if good then None else Some "cut ${at}: early ${shown early}, late ${shown late}, whole ${wholeShown}")
+  let grown := match whole with
+    | More => []
+    | _ => suffixes.filterMap (suffix =>
+      let (reading, rest) := Http.read (bytes.append suffix) (limits := limits)
+      let restGood := match whole with
+        | Complete _ _ => rest == wholeRest.append suffix
+        | _ => True
+      if shown reading == wholeShown ∧ restGood then None
+      else Some "suffix ${suffix.length}: ${shown reading}, whole ${wholeShown}")
+  cuts ++ grown
+
+def suffixes: List Bytes := [
+  "\r\n".utf8,
+  "\n".utf8,
+  "\r".utf8,
+  "0\r\n\r\n".utf8,
+  " ".utf8,
+  "GET / HTTP/1.1\r\nHost: a\r\n\r\n".utf8,
+  "\r\n\r\n".utf8,
+  "Content-Length: 5\r\n\r\n".utf8,
+  "a".utf8,
+  Bytes.fromNats [0, 255]
+]
+
+def echo (request: Http.Request): Http.Response :=
+  Http.Response.ofJson Http.Status.ok
+    (Json.JText "${request.method.name} ${request.path.joinWith "/"} ${request.body.length}")
+
+def loop (mode: Text) (count fails: Nat): {IO, Partial} () := match IO.readLine () with
+  | None => IO.print "END ${count} cases, ${fails} failing"
+  | Some line =>
+    let (label, hex) := (line.splitOnce "\t").getOrElse ("", line)
+    let bytes := unhex hex
+    if mode == "cuts" ∨ mode == "cutsmall" then
+      let limits: Http.Limits :=
+        if mode == "cuts" then Http.Limits.default else { requestLine = 40, headers = 60, headerLines = 3, body = 10 }
+      let found := cutFails limits bytes suffixes
+      if found.isEmpty then loop mode (count + 1) fails
+      else
+        IO.print "FAIL ${label} ${hex}: ${found.joinWith " ;; "}"
+        loop mode (count + 1) (fails + 1)
+    else if mode == "serve" then
+      IO.print "${label}\t${visible (Http.Test.overBytes echo bytes).toTextLossy}"
+      loop mode (count + 1) fails
+    else if mode == "readsmall" then
+      let (reading, rest) := Http.read bytes (limits := { requestLine = 40, headers = 60, headerLines = 3, body = 10 })
+      IO.print "${label}\t${shown reading} rest=${rest.length}"
+      loop mode (count + 1) fails
+    else
+      IO.print "${label}\t${readOne bytes}"
+      loop mode (count + 1) fails
+
+def main(): {IO, Partial} () :=
+  let mode := (IO.args ()).head.getOr "read"
+  loop mode 0 0

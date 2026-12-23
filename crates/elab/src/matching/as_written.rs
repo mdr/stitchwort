@@ -593,6 +593,7 @@ fn search<'e>(
         copies: &Default::default(),
         transport: None,
         proofs: &[],
+        inside_if: false,
     };
     let mut pairs = Vec::new();
     if !goal_converts {

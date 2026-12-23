@@ -868,7 +868,7 @@ def vandalise(): {Files} () :=
   Files.write ("marker.txt".toPath, "here")
   ()
 
-def main(): {Files, IO} () := vandalise()
+def main(): {IO} () := Files.onDisk vandalise
 
 test "vandalise writes the marker on a pretend disk" :=
   (Files.simulate Disk.empty vandalise).fst.read "marker.txt".toPath == Ok "here"

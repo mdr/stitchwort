@@ -1,0 +1,35 @@
+empty: 16 groups agree
+one byte: 16 groups agree
+random: 16 groups agree
+repeats: 16 groups agree
+text bytes: 16 groups agree
+empty text: 5 groups agree
+plain text: 5 groups agree
+mixed text: 5 groups agree
+edge characters: 5 groups agree
+long: 7 groups agree
+[104, 105] is [104, 105]
+[194, 128] is [128]
+[223, 191] is [2047]
+[224, 160, 128] is [2048]
+[237, 159, 191] is [55295]
+[238, 128, 128] is [57344]
+[240, 144, 128, 128] is [65536]
+[244, 143, 191, 191] is [1114111]
+[192, 128] is not UTF-8
+[193, 191] is not UTF-8
+[224, 159, 191] is not UTF-8
+[237, 160, 128] is not UTF-8
+[240, 143, 191, 191] is not UTF-8
+[244, 144, 128, 128] is not UTF-8
+[245, 128, 128, 128] is not UTF-8
+[128] is not UTF-8
+[226, 130] is not UTF-8
+[226, 40, 161] is not UTF-8
+[255] is not UTF-8
+h��i𝄞
+��������A
+��������A
+�����A��B
+����A
+Bytes.fromNats [71, 69, 84, 32, 47] [69, 84] Some 1

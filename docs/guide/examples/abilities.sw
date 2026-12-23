@@ -1,5 +1,5 @@
 -- Chapter 8: abilities and handlers.
-import Std (Abort, Char, Each, Fail, IO, List, Map, Nat, Option, Parse, Random, Result, State, Text)
+import Std (Abort, Char, Each, Fail, IO, List, Map, Nat, Option, Parse, Random, Result, State, Text, Throw)
 import Std.Effect (Always, Effects)
 import Std.Fail (fail, need, ensure, toResult)
 import Std.Parse (char, nat)
@@ -161,6 +161,29 @@ def halfOf (n: Nat): {Abort} Nat :=
 
 test "abort" := Abort.toOption (() => halfOf 6) == Some 3 ∧ Abort.toOption (() => halfOf 7) == None
 -- end abort
+
+-- begin throw
+type OrderError = | OutOfStock (item: Text) | TooMany (asked: Nat)
+
+def reserve (stock: Map Text Nat) (item: Text) (asked: Nat): {Throw OrderError} Nat :=
+  Throw.ensure (asked ≤ 10) (TooMany asked)
+  let onHand := (stock.get item).orThrow (OutOfStock item)
+  if onHand < asked then Throw.throw (OutOfStock item)
+  onHand - asked
+
+def OrderError.status: OrderError → Nat
+  | OutOfStock _ => 409
+  | TooMany _ => 422
+
+def tea: Map Text Nat := Map.fromList [("tea", 3)]
+
+test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
+test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
+test "each refusal has its status" :=
+  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+test "as a failure, with a message" :=
+  toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
+-- end throw
 
 -- begin let-arrow-fail
 def theOnly (xs: List a) (message: Text): {Fail} Option a := match xs with

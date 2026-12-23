@@ -805,81 +805,6 @@ const $Std$dDecidable$dholds = (v1) => {
 const $Std$dNat$ddecEq = $Std$dNat$dequal;
 const $Std$dNat$ddivFuel = (fuel, n, d) => { if (d === 0n) return 0n; const q = n / d; return q < fuel ? q : fuel; };
 const $Std$dNat$ddiv = (v0, v1) => $Std$dNat$ddivFuel(v0, v0, v1);
-const $Std$dList$ddecCons = (v1, v2, v3, v4, v5, v6) => (v5.tag === "True" ? v6 : { tag: "False" });
-const $Std$dList$ddecEq = (v1, v2, v3) => {
-  let s1 = v1, s2 = v2, s3 = v3;
-  for (;;) {
-    const v1 = s1, v2 = s2, v3 = s3;
-    switch (v2.tag) {
-      case "Nil": {
-        switch (v3.tag) {
-          case "Nil": {
-            return { tag: "True" };
-          }
-          case "Cons": {
-            const v4 = v3.head;
-            const v5 = v3.tail;
-            return { tag: "False" };
-          }
-        }
-        throw new Error("unreachable");
-      }
-      case "Cons": {
-        const v4 = v2.head;
-        const v5 = v2.tail;
-        switch (v3.tag) {
-          case "Nil": {
-            return { tag: "False" };
-          }
-          case "Cons": {
-            const v6 = v3.head;
-            const v7 = v3.tail;
-            const v9 = v4;
-            const v10 = v6;
-            const v11 = v5;
-            const v12 = v7;
-            const v13 = (v1)(v4)(v6);
-            const p1_1$ = v1;
-            const p2_2$ = v5;
-            const p3_3$ = v7;
-            const v17 = v13;
-            const p4_1$ = p1_1$;
-            const p5_2$ = p2_2$;
-            const p6_3$ = p3_3$;
-            if (v17.tag === "True") {
-              s1 = p4_1$;
-              s2 = p5_2$;
-              s3 = p6_3$;
-              continue;
-            } else {
-              return { tag: "False" };
-            }
-          }
-        }
-        throw new Error("unreachable");
-      }
-    }
-    throw new Error("unreachable");
-  }
-};
-const $Std$dPair$ddecMk = (v2, v3, v4, v5, v6, v7) => (v6.tag === "True" ? v7 : { tag: "False" });
-const $Std$dPair$ddecEq = (v2, v3, v4, v5) => {
-  switch (v4.tag) {
-    case "MkPair": {
-      const v6 = v4.fst;
-      const v7 = v4.snd;
-      switch (v5.tag) {
-        case "MkPair": {
-          const v8 = v5.fst;
-          const v9 = v5.snd;
-          return $Std$dPair$ddecMk(v6, v8, v7, v9, (v2)(v6)(v8), (v3)(v7)(v9));
-        }
-      }
-      throw new Error("unreachable");
-    }
-  }
-  throw new Error("unreachable");
-};
 const $Std$dOrdering$ddecEq = (v0, v1) => {
   switch (v0.tag) {
     case "Less": {
@@ -920,6 +845,75 @@ const $Std$dOrdering$ddecEq = (v0, v1) => {
         }
         case "Greater": {
           return { tag: "True" };
+        }
+      }
+      throw new Error("unreachable");
+    }
+  }
+  throw new Error("unreachable");
+};
+const $Std$dList$ddecConsThen = (v1, v2, v3, v4, v5, v6) => (v5.tag === "True" ? (v6)(undefined) : { tag: "False" });
+const $Std$dList$ddecEq = (v1, v2, v3) => {
+  let s1 = v1, s2 = v2, s3 = v3;
+  for (;;) {
+    const v1 = s1, v2 = s2, v3 = s3;
+    switch (v2.tag) {
+      case "Nil": {
+        switch (v3.tag) {
+          case "Nil": {
+            return { tag: "True" };
+          }
+          case "Cons": {
+            const v4 = v3.head;
+            const v5 = v3.tail;
+            return { tag: "False" };
+          }
+        }
+        throw new Error("unreachable");
+      }
+      case "Cons": {
+        const v4 = v2.head;
+        const v5 = v2.tail;
+        switch (v3.tag) {
+          case "Nil": {
+            return { tag: "False" };
+          }
+          case "Cons": {
+            const v6 = v3.head;
+            const v7 = v3.tail;
+            const v9 = v4;
+            const v10 = v6;
+            const v11 = v5;
+            const v12 = v7;
+            const v13 = (v1)(v4)(v6);
+            const v17 = v13;
+            if (v17.tag === "True") {
+              s1 = v1;
+              s2 = v5;
+              s3 = v7;
+              continue;
+            } else {
+              return { tag: "False" };
+            }
+          }
+        }
+        throw new Error("unreachable");
+      }
+    }
+    throw new Error("unreachable");
+  }
+};
+const $Std$dPair$ddecMkThen = (v2, v3, v4, v5, v6, v7) => (v6.tag === "True" ? (v7)(undefined) : { tag: "False" });
+const $Std$dPair$ddecEq = (v2, v3, v4, v5) => {
+  switch (v4.tag) {
+    case "MkPair": {
+      const v6 = v4.fst;
+      const v7 = v4.snd;
+      switch (v5.tag) {
+        case "MkPair": {
+          const v8 = v5.fst;
+          const v9 = v5.snd;
+          return $Std$dPair$ddecMkThen(v6, v8, v7, v9, (v2)(v6)(v8), ((v10) => (v3)(v7)(v9)));
         }
       }
       throw new Error("unreachable");

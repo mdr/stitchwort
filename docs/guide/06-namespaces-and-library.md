@@ -204,7 +204,7 @@ Outside `Counts`, building a `Tally` from its fields, reading or updating `yes`,
 1 error: in `Voting.yesOf`
 ```
 
-The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. The details are in [syntax.md](../syntax.md#abstract-types).
+The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. The home may declare ordinary types and abilities too, which are as public as anywhere; only the functions it writes about them are sealed with the rest. The details are in [syntax.md](../syntax.md#abstract-types).
 
 ## The standard library
 
@@ -543,6 +543,32 @@ match state with
 ```
 
 Here the pair is gone once it is matched, so `pop` holds the only reference. (Returning `(array, total)` in the `None` arm would use `array` again after `pop` and copy, which is why that arm starts afresh.) `stitchwort run --machine --profile` says `array copies: none` for this form, where the `state.fst.pop` form copies every turn. `check` may still warn here, since the step is a callback and the function calling it could keep what it passes; the run is the measure.
+
+### Bytes
+
+A `Bytes` is a run of bytes: what a file or a network connection holds before anyone has decided it is text. Reach for it when a program reads a format byte by byte, or builds one to send. A `Byte` is a number from 0 to 255 (`byte.value`), and `import Std (Bytes)` brings both.
+
+Bytes come from text with `"…".utf8`, which always works, and go back with `bytes.toText`, which is an `Option`: `None` unless the bytes are well-formed UTF-8, so the caller decides what bad input means (`bytes.toTextLossy` never fails, for a log line: each bad part becomes one U+FFFD, the replacement character, as a browser shows it, so a character cut short is one and a stray byte is one). There is no byte literal: write the text and take its `utf8`.
+
+<!-- snippet: library.sw#bytes -->
+```stitchwort
+--| The line up to its line end, and what follows it.
+def firstLine (input: Bytes): Option (Bytes, Bytes) := match input.find 0 "\r\n".utf8 with
+  | Some at => Some (input.take at, input.drop (at + 2))
+  | None => None
+
+def request: Bytes := "GET /parcels HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8
+
+test "a piece of the bytes, as text" :=
+  Option.map (firstLine request) (found => found.fst.toText) == Some (Some "GET /parcels HTTP/1.1")
+test "span cuts where a test stops passing" := (request.span (byte => byte.value != 32)).fst == "GET".utf8
+test "text to bytes and back" := "né".utf8.toNats == [110, 195, 169] ∧ "né".utf8.toText == Some "né"
+test "half a character is not text" := ("né".utf8.take 2).toText == None
+test "concat joins the pieces once" :=
+  Bytes.concat ["HTTP/1.1 ".utf8, "200".utf8, " OK\r\n".utf8] == "HTTP/1.1 200 OK\r\n".utf8
+```
+
+To a proof a `Bytes` is its list of bytes, `bytes.toList`, and each operation is defined on that list, so the list lemmas apply; `Bytes.utf8RoundTrip` says a text's UTF-8 reads back as the text. When a program runs (native code, `--machine` and the playground) it is a piece of a shared buffer: `length`, `get`, `take`, `drop`, `slice`, `splitAt` and `uncons` take one step, and a piece shares the buffer it was cut from, so cutting a megabyte into lines copies nothing. (A piece keeps its buffer alive, except that one of at most 32 bytes from a buffer of 1,024 or more is copied.) To build a long result, make the list of its pieces and call `Bytes.concat`, which copies each byte once; `Bytes.append` in a loop copies everything so far each time. `++` joins texts and lists only: write `Bytes.append a b`. For reading a text protocol there are `split`, `endsWith`, `contains`, `trimBlanks`, `toAsciiLower`, `equalsIgnoringAsciiCase`, and `toNatDecimal (maxDigits := 19)` and `toNatHex`, which refuse more digits than you allow. A loop of your own that steps with `uncons` says `decreasing bytes.length` and cites `Bytes.unconsLength` ([chapter 7](07-recursion.md#when-the-argument-isnt-a-part-decreasing)), so it needs no fuel. Under `--js` a `Bytes` is its list, and the operations run as they are defined.
 
 ### NonEmptyList
 

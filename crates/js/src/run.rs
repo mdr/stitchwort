@@ -142,10 +142,33 @@ pub fn generate_program_with(
     }
     let shapes = Shapes::new(g)?;
 
+    let host = g.env.registry().ctor(Builtin::IoHost);
     let used = codegen.set_reach([], &[main], false)?;
     for &id in &used {
         let info = codegen.try_info(id)?;
         let def = g.def(id);
+        // A host operation with no JavaScript beside it (the disk's and the
+        // sockets', so far) would stop the program half way, at its first
+        // call. So a program is refused before it runs if a definition it
+        // reaches calls `IO.host` and holds such an operation's name.
+        if let Some(body) = def.body()
+            && let Some(name) = unperformable(body, host)
+        {
+            return Err(Diagnostic::error(
+                "E-JS-HOST",
+                "this program can't run under `--js` yet",
+            )
+            .with_label(
+                def.span(),
+                format!(
+                    "`{}` calls the host operation `{name}`, which Node has no code for",
+                    def.name()
+                ),
+            )
+            .with_note(
+                "run it without `--js`: `stitchwort run` and built executables read and write files, and listen on sockets",
+            ));
+        }
         if let Some(prim) = g.env.builtins().primitive(id) {
             let runtime = info.mask.iter().filter(|erased| !**erased).count();
             if info.convention != Convention::Erased && runtime != runtime_arity(prim) {
@@ -209,6 +232,11 @@ pub fn generate_program_with(
     js.push_str(&codegen.hoisted_vars());
     js.push_str(
         &RUNNER
+            .replace("@HOST_OPERATIONS@", &host_operations())
+            .replace(
+                "@WIRE_DEPTH@",
+                &stitchwort_rt::host::table::MAX_DEPTH.to_string(),
+            )
             .replace("@EXIT_IO@", &EXIT_IO.to_string())
             .replace("@EXIT_FAIL@", &EXIT_FAIL.to_string())
             .replace("@EXIT_STATUS@", &EXIT_STATUS.to_string())
@@ -262,6 +290,47 @@ pub fn generate_program_with(
             .replace("@EXIT_RESOURCE@", &EXIT_RESOURCE.to_string())
             .replace("@EXIT_UNREACHABLE@", &EXIT_UNREACHABLE.to_string()),
     })
+}
+
+/// The name of a host operation without JavaScript that `body` holds as a
+/// text, if `body` also builds `IO.host`'s operation (`host`): the name is
+/// a text at run time, so this is the nearest a look at the code comes to
+/// which operations a program calls.
+fn unperformable(body: &Term, host: Option<(DataId, usize)>) -> Option<&'static str> {
+    let (io, index) = host?;
+    let mut calls = false;
+    let mut found = None;
+    for (term, _) in body.subterms() {
+        match term {
+            Term::Ctor(d, c, _) if *d == io && *c == index => calls = true,
+            Term::Chars(chars) => {
+                let name: String = chars.as_slice().iter().collect();
+                let row = stitchwort_rt::host::table::TABLE
+                    .iter()
+                    .find(|op| op.js.is_none() && op.name == name);
+                found = found.or(row.map(|op| op.name));
+            }
+            _ => {}
+        }
+    }
+    found.filter(|_| calls)
+}
+
+/// The entries of the runner's map of `IO.host`'s operations: each one of
+/// the table's that has JavaScript, by name.
+fn host_operations() -> String {
+    let mut js = String::new();
+    for op in stitchwort_rt::host::table::TABLE {
+        if let Some(body) = op.js {
+            let _ = writeln!(
+                js,
+                "    [{}, {{ perform: {body}, waits: {} }}],",
+                js_string_literal(op.name),
+                op.waits
+            );
+        }
+    }
+    js
 }
 
 /// The JS for constructors the runner takes apart or builds: each one's tag,
@@ -370,6 +439,42 @@ impl Shapes {
             io,
             ctor_of(Builtin::PrintError)?.1,
             &["printErrorText"],
+        )?;
+        // `IO.host`, whose argument is a pair of a name and a `Host.Wire`.
+        ctor("host", io, ctor_of(Builtin::IoHost)?.1, &["hostCall"])?;
+        ctor(
+            "pair",
+            data(Builtin::Pair)?,
+            ctor_of(Builtin::MkPair)?.1,
+            &["pairFirst", "pairSecond"],
+        )?;
+        let wire = data(Builtin::Wire)?;
+        ctor("wireAbsent", wire, ctor_of(Builtin::WireAbsent)?.1, &[])?;
+        ctor(
+            "wireNumber",
+            wire,
+            ctor_of(Builtin::WireNumber)?.1,
+            &["wireValue"],
+        )?;
+        ctor(
+            "wireWords",
+            wire,
+            ctor_of(Builtin::WireWords)?.1,
+            &["wireText"],
+        )?;
+        ctor(
+            "wireItems",
+            wire,
+            ctor_of(Builtin::WireItems)?.1,
+            &["wireList"],
+        )?;
+        // Its field is a `Bytes`, which this runner stores as its list of
+        // bytes, each a bigint (`Data::unboxed_field`).
+        ctor(
+            "wireBytes",
+            wire,
+            ctor_of(Builtin::WireBytes)?.1,
+            &["wireBuffer"],
         )?;
         // `Fail`'s one operation, once its library file has loaded: a `main`
         // that may fail loads it.
@@ -674,6 +779,58 @@ import { execFileSync as __execFileSync } from "node:child_process";
     return list;
   };
 
+  // `IO.host`'s operations, by name: the JavaScript of the table in
+  // `stitchwort_rt::host::table`. Each takes and gives plain data: null
+  // (`Absent`), a bigint, a string, an array of these, or a Uint8Array
+  // (`Bytes`); `waits` says it may wait, so the output is written out
+  // first, as before a read. A map, not an object, so that a name such as
+  // "constructor" finds nothing.
+  const HOST = new Map([
+@HOST_OPERATIONS@  ]);
+  // A `Host.Wire` as plain data, and back. `Items` may nest `room` deep,
+  // as on the other runners. An answer that is none of the five is
+  // `Absent`.
+  const fromWire = (wire, room) => {
+    switch (wire.tag) {
+      case SHAPE.wireNumber:
+        return wire[SHAPE.wireValue];
+      case SHAPE.wireWords:
+        return wire[SHAPE.wireText];
+      case SHAPE.wireItems: {
+        if (room === 0) {
+          throw new IoError("a host operation's argument nests more than @WIRE_DEPTH@ deep");
+        }
+        const items = [];
+        for (let l = wire[SHAPE.wireList]; l.tag === SHAPE.cons; l = l[SHAPE.tail]) {
+          items.push(fromWire(l[SHAPE.head], room - 1));
+        }
+        return items;
+      }
+      case SHAPE.wireBytes: {
+        const bytes = [];
+        for (let l = wire[SHAPE.wireBuffer]; l.tag === SHAPE.cons; l = l[SHAPE.tail]) {
+          bytes.push(Number(l[SHAPE.head]));
+        }
+        return Uint8Array.from(bytes);
+      }
+      default:
+        return null;
+    }
+  };
+  const toWire = (plain) => {
+    if (typeof plain === "bigint") return { tag: SHAPE.wireNumber, [SHAPE.wireValue]: plain };
+    if (typeof plain === "string") return { tag: SHAPE.wireWords, [SHAPE.wireText]: plain };
+    if (Array.isArray(plain)) {
+      let list = { tag: SHAPE.nil };
+      for (let i = plain.length - 1; i >= 0; i--) {
+        list = { tag: SHAPE.cons, [SHAPE.head]: toWire(plain[i]), [SHAPE.tail]: list };
+      }
+      return { tag: SHAPE.wireItems, [SHAPE.wireList]: list };
+    }
+    if (plain instanceof Uint8Array) return { tag: SHAPE.wireBytes, [SHAPE.wireBuffer]: byteList(plain) };
+    return { tag: SHAPE.wireAbsent };
+  };
+
   // Performs an operation of `{IO}`, which is `Plus IO NoOp`, or of
   // `{Fail, IO}`, which is `Plus Fail (Plus IO NoOp)`: its reply.
   // `Fail.stop msg` stops the run; it returns `Empty`, so there's nothing to
@@ -762,6 +919,15 @@ import { execFileSync as __execFileSync } from "node:child_process";
           list = { tag: SHAPE.cons, [SHAPE.head]: programArgs[i], [SHAPE.tail]: list };
         }
         return list;
+      }
+      case SHAPE.host: {
+        const call = op[SHAPE.hostCall];
+        const name = call[SHAPE.pairFirst];
+        const operation = HOST.get(name);
+        if (operation === undefined) throw new IoError(`this runner can't perform \`${name}\``);
+        const argument = fromWire(call[SHAPE.pairSecond], @WIRE_DEPTH@);
+        if (operation.waits) flush();
+        return toWire(operation.perform(argument));
       }
       default:
         throw new Error("internal error: an unknown `IO` operation");

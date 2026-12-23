@@ -772,7 +772,8 @@ const $Std$dNat$ddecLessThan = (v0, v1) => $Std$dNat$dleq((v0 + 1n), v1);
 const $Std$dNat$ddivFuel = (fuel, n, d) => { if (d === 0n) return 0n; const q = n / d; return q < fuel ? q : fuel; };
 const $Std$dNat$ddiv = (v0, v1) => $Std$dNat$ddivFuel(v0, v0, v1);
 const $Std$dNat$dmod = (v0, v1) => $Std$dNat$dsub(v0, $Std$dNat$dmul($Std$dNat$ddiv(v0, v1), v1));
-const $Std$dList$ddecCons = (v1, v2, v3, v4, v5, v6) => (v5.tag === "True" ? v6 : { tag: "False" });
+const $Std$dNat$dcompare = (v0, v1) => ($Std$dNat$dequal(v0, v1).tag === "True" ? { tag: "Equal" } : ($Std$dNat$dleq(v0, v1).tag === "True" ? { tag: "Less" } : { tag: "Greater" }));
+const $Std$dList$ddecConsThen = (v1, v2, v3, v4, v5, v6) => (v5.tag === "True" ? (v6)(undefined) : { tag: "False" });
 const $Std$dList$ddecEq = (v1, v2, v3) => {
   let s1 = v1, s2 = v2, s3 = v3;
   for (;;) {
@@ -806,17 +807,11 @@ const $Std$dList$ddecEq = (v1, v2, v3) => {
             const v11 = v5;
             const v12 = v7;
             const v13 = (v1)(v4)(v6);
-            const p1_1$ = v1;
-            const p2_2$ = v5;
-            const p3_3$ = v7;
             const v17 = v13;
-            const p4_1$ = p1_1$;
-            const p5_2$ = p2_2$;
-            const p6_3$ = p3_3$;
             if (v17.tag === "True") {
-              s1 = p4_1$;
-              s2 = p5_2$;
-              s3 = p6_3$;
+              s1 = v1;
+              s2 = v5;
+              s3 = v7;
               continue;
             } else {
               return { tag: "False" };
@@ -829,7 +824,6 @@ const $Std$dList$ddecEq = (v1, v2, v3) => {
     throw new Error("unreachable");
   }
 };
-const $Std$dNat$dcompare = (v0, v1) => ($Std$dNat$dequal(v0, v1).tag === "True" ? { tag: "Equal" } : ($Std$dNat$dleq(v0, v1).tag === "True" ? { tag: "Less" } : { tag: "Greater" }));
 const $Std$dText$ddecEq = (a, b) => ({ tag: a === b ? "True" : "False" });
 const $Std$dDecEq$d$gdecide = (v1) => {
   const v2 = v1;

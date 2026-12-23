@@ -1,0 +1,5 @@
+namespace Reject
+
+import Std (Http)
+
+def lying: Http.Response := Http.noContent.withHeader "content-length" "10"

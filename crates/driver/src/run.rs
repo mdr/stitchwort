@@ -22,11 +22,14 @@
 
 use std::io::{self, BufRead, Write};
 
+use num_bigint::BigInt;
+
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::step::{Machine, Obs};
 use stitchwort_core::value::{eval, expand_step, force};
 use stitchwort_core::{DataId, ResourceError, Term, Value, native};
 use stitchwort_rt::MainRow;
+use stitchwort_rt::host::table::{self, HostState, Wire};
 pub use stitchwort_rt::host::{ConsoleInfo, NoTerminal, Terminal};
 use stitchwort_rt::host::{
     args, print_error, random_seed, read_all, read_bytes, read_line, write_text,
@@ -43,13 +46,13 @@ pub const MAIN_TYPE: &str = "() -> {IO, Fail, Partial} ()";
 /// A program's `main`, ready to run.
 pub struct Main {
     /// `main ()`, as a computation in the row `{IO, Partial}`, with `Fail`
-    /// and `Files` as [`Main::row`] says.
+    /// as [`Main::row`] says.
     term: Term,
     /// Where `main` is defined.
     pub span: Span,
     /// Whether `main`'s own type is `Partial`.
     pub partial: bool,
-    /// The row `term` is in: which of `Fail` and `Files` it has beside `IO`.
+    /// The row `term` is in: whether it has `Fail` beside `IO`.
     pub row: MainRow,
     /// The open goals standing for data it relies on: the `?`s a run of it
     /// stops at if it reaches them (D3777).
@@ -79,8 +82,9 @@ pub enum Event {
     Args(Vec<String>),
     /// `printError` of this payload.
     PrintError(String),
-    /// A `Files` operation on this path.
-    File(std::path::PathBuf),
+    /// `host` of the operation with this name. Its answer isn't kept: it
+    /// may be an environment variable's value.
+    Host(String),
     /// A tick: one recursive call.
     Tick,
 }
@@ -124,14 +128,14 @@ impl Main {
 /// row with more abilities is allowed. The library's names are written from
 /// `Std`, which always means the library, whatever the program declares.
 ///
-/// Each is `name ()` in `{IO, Partial}` with some of `Fail` and `Files`
-/// added ([`MainRow::ALL`]), the smallest first, so that a `main` runs in
+/// Each is `name ()` in `{IO, Partial}`, with `Fail` added or not
+/// ([`MainRow::ALL`]), the smallest first, so that a `main` runs in
 /// the smallest row it fits; then the same rows for a `main` returning an
 /// `ExitStatus`. No handler goes around it: the runner performs
 /// `Fail.stop msg` itself, as it performs `IO.print`, and stops with
-/// [`RunError::Failed`] (docs/proposals/partial-stage-2.md §3); it performs
-/// `Files`' operations on the real disk (docs/proposals/file-io-and-text.md
-/// §2). The reference evaluator, `stitchwort-rt` and the JS runner each
+/// [`RunError::Failed`] (docs/proposals/partial-stage-2.md §3). Every other
+/// ability is handled inside `main`: the disk by `Files.onDisk`, into `IO`
+/// (docs/proposals/host-abilities.md §5.3). The reference evaluator, `stitchwort-rt` and the JS runner each
 /// take an operation that reaches the bottom of the run apart by the row
 /// ([`MainRow::layout`]).
 fn main_calls(name: &str) -> Vec<(String, MainRow)> {
@@ -198,15 +202,45 @@ impl Session {
         match self.main_call(index, "main") {
             Ok(main) => Ok(main),
             Err(CallError::Other(d)) => Err(d),
-            Err(CallError::Type { span, ty }) => Err(Diagnostic::error(
-                "E-MAIN-TYPE",
-                "`main` must have type `() -> {IO} ()` or `() -> {IO} ExitStatus`, with any of `Fail`, `Files` and `Partial` added to the row",
-            )
-            .with_label(span, format!("this has type `{ty}`"))
-            .with_note(
-                "for example `() -> {Files, IO, Fail} ()`, or `() -> {IO} ExitStatus` to choose the exit status; a pure `main: () -> ()` is allowed too; other abilities must be handled inside `main`",
-            )),
+            Err(CallError::Type { span, ty }) => {
+                // `Files` was allowed in `main`'s row once, and reads as if
+                // it should be: say what to write now. It is the library's
+                // `Files` if `main` runs in a row with that added.
+                let files = self.fits_with_files("main");
+                let error = Diagnostic::error(
+                    "E-MAIN-TYPE",
+                    "`main` must have type `() -> {IO} ()` or `() -> {IO} ExitStatus`, with either of `Fail` and `Partial` added to the row",
+                )
+                .with_label(span, format!("this has type `{ty}`"));
+                Err(if files {
+                    error.with_note(
+                        "`Files` is handled inside `main`: wrap its body in `Files.onDisk`, as in `def main(): {IO} () := Files.onDisk (() => …)`",
+                    )
+                } else {
+                    error.with_note(
+                        "for example `() -> {IO, Fail} ()`, or `() -> {IO} ExitStatus` to choose the exit status; a pure `main: () -> ()` is allowed too; other abilities must be handled inside `main`",
+                    )
+                })
+            }
         }
+    }
+
+    /// Whether a call of `name` checks in `main`'s largest row with the
+    /// library's `Files` added, returning `()` or an `ExitStatus`: whether
+    /// `Files` is all that keeps it from running. `Std.Files` doesn't
+    /// resolve unless the library's file is loaded, and then no call checks.
+    fn fits_with_files(&mut self, name: &str) -> bool {
+        [
+            format!("((u => {name} ()) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} ()) ()"),
+            format!(
+                "((u => Std.ExitStatus.toNat ({name} ())) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} Std.Nat) ()"
+            ),
+        ]
+        .iter()
+        .any(|call| {
+            self.parse_internal("<main>", call)
+                .is_ok_and(|expr| self.elab.infer_expr_to_run(&expr).is_ok())
+        })
     }
 
     /// Elaborates a call of the definition `name` at `index` (the first of
@@ -361,9 +395,12 @@ impl Session {
     /// The error for a run of `main` that stopped at code with nothing to
     /// run ([`RunError::Unreachable`]), in the body of global `at`: an open
     /// goal standing for data (D3777), or else a branch the kernel found
-    /// impossible, which a program that relies on no proof's goal never
-    /// reaches.
-    pub fn unreachable_diagnostic(&self, at: Option<&str>, span: Span) -> Diagnostic {
+    /// impossible. A program that relies on a `?` gets there when the goal's
+    /// statement is false (so does a native given a value its type's proof
+    /// rules out, which names no body): `E-UNREACHABLE`. One that relies on
+    /// none never does, so there it is an internal error.
+    pub fn unreachable_diagnostic(&self, at: Option<&str>, main: &Main) -> Diagnostic {
+        let span = main.span;
         let g = &self.elab.ev();
         let at = at.map(|name| stitchwort_rt::host::split_goal_name(name).0);
         let id = at.and_then(|name| {
@@ -380,6 +417,16 @@ impl Session {
                 .with_label(span, "while running this");
         }
         let place = id.map_or(String::new(), |id| format!(" in `{}`", g.def(id).name()));
+        if !main.goals.is_empty() {
+            return Diagnostic::error(
+                "E-UNREACHABLE",
+                format!(
+                    "the program reached a branch that can't be reached{place}: a proof it \
+                     relies on is an open goal (`?`) whose statement is false"
+                ),
+            )
+            .with_label(span, "while running this");
+        }
         Diagnostic::error(
             "E-INTERNAL",
             format!("internal error: the program reached a branch that can't be reached{place}"),
@@ -389,7 +436,7 @@ impl Session {
 
     /// Finds the definition a project's `run` names by its full name
     /// (`Day05.main`), and checks that it can be run: a function from `()`
-    /// to `()` with abilities among `IO`, `Fail`, `Files` and `Partial`.
+    /// to `()` with abilities among `IO`, `Fail` and `Partial`.
     pub fn main_named(&mut self, name: &str, project: &str) -> Result<Main, Diagnostic> {
         self.elab.leave_namespace();
         let Some(id) = self.elab.lookup_def(name) else {
@@ -427,7 +474,7 @@ impl Session {
             )
             .with_label(span, "defined here")
             .with_note(
-                "a function to run takes `()` and returns `()`, with abilities among IO, Fail, Files and Partial: for example `() -> {IO} ()`, `() -> {IO, Fail} ()`, `() -> {Files, IO, Fail, Partial} ()` or `() -> ()`",
+                "a function to run takes `()` and returns `()`, with abilities among IO, Fail and Partial: for example `() -> {IO} ()`, `() -> {IO, Fail} ()`, `() -> {IO, Fail, Partial} ()` or `() -> ()`; other abilities are handled inside it, the disk by `Files.onDisk`",
             )),
         }
     }
@@ -710,6 +757,7 @@ impl Session {
         // Proofs and types aren't computed (`erase.rs`).
         let _erasing = g.machine.erasure.running();
         let mut lines = 0;
+        let mut host = HostState::default();
         let mut ticks = 0;
         let mut machine = {
             let _op = g.machine.budget.operation(self.elab.options.limits);
@@ -738,7 +786,9 @@ impl Session {
                     Obs::Call(o, pending) => {
                         let reply = {
                             let _op = g.machine.budget.operation(self.elab.options.limits);
-                            self.perform(&s, o, input, output, terminal, &mut lines, trace)?
+                            self.perform(
+                                &s, o, input, output, terminal, &mut lines, &mut host, trace,
+                            )?
                         };
                         let _op = g.machine.budget.operation(self.elab.options.limits);
                         obs = pending.reply(g, reply)?;
@@ -760,6 +810,7 @@ impl Session {
         output: &mut impl Write,
         terminal: &mut dyn Terminal,
         lines: &mut usize,
+        host: &mut HostState,
         trace: &mut dyn FnMut(Event),
     ) -> Result<Value, RunError> {
         let g = &self.elab.ev();
@@ -780,9 +831,6 @@ impl Session {
         Ok(match op {
             Value::Ctor(d, _, payload) if Some(d) == s.fail => {
                 return Err(RunError::Failed(s.text_to_string(self, &payload[0])?));
-            }
-            Value::Ctor(d, c, payload) if s.files.as_ref().is_some_and(|f| f.ops == d) => {
-                return self.perform_files(s, c, &payload[0], trace);
             }
             Value::Ctor(d, c, payload) if d == s.io && c == s.print_error => {
                 let text = s.text_to_string(self, &payload[0])?;
@@ -880,96 +928,91 @@ impl Session {
                 }
                 list
             }
-            _ => unreachable!("an `IO`, `Fail` or `Files` operation"),
+            Value::Ctor(d, c, payload) if d == s.io && c == s.host => {
+                // The argument is a pair of the name and the wire.
+                let Value::Ctor(_, 0, call) = force(g, payload[0].clone())? else {
+                    unreachable!("`host` of a pair")
+                };
+                let name = s.text_to_string(self, &call[0])?;
+                let Some(argument) = self.wire_of(s, &call[1], table::MAX_DEPTH)? else {
+                    return Err(RunError::WireTooDeep);
+                };
+                trace(Event::Host(name.clone()));
+                // As before a read: what the program printed before it
+                // waits is seen while it waits.
+                if table::waits(&name) {
+                    output.flush().map_err(RunError::Write)?;
+                }
+                match table::perform(host, &name, argument) {
+                    Some(answer) => s.wire_value(answer),
+                    None => return Err(RunError::NoHostOperation { name }),
+                }
+            }
+            _ => unreachable!("an `IO` or `Fail` operation"),
         })
     }
 
-    /// Performs `Files`' operation `c` on `arg`, its argument, on the real
-    /// disk ([`stitchwort_rt::files`], which the machine shares): its reply,
-    /// a `Result` whose error carries the operation's own path.
-    fn perform_files(
+    /// A `Host.Wire` value as plain data, or `None` if its `Items` nest
+    /// more than `room` deep. A checked program's is always one of the five
+    /// constructors.
+    fn wire_of(
         &self,
         s: &Shapes,
-        c: usize,
-        arg: &Value,
-        trace: &mut dyn FnMut(Event),
-    ) -> Result<Value, RunError> {
-        use stitchwort_rt::files::{self, Failure, Kind};
+        value: &Value,
+        room: usize,
+    ) -> Result<Option<Wire>, ResourceError> {
         let g = &self.elab.ev();
-        let f = s.files.as_ref().expect("`Files` is loaded");
-        let arg = force(g, arg.clone())?;
-        // `write`'s argument is a pair of the path and the text.
-        let (path, text) = if c == f.write {
-            let Value::Ctor(_, 0, pair) = &arg else {
-                unreachable!("`write` of a pair")
-            };
-            (force(g, pair[0].clone())?, Some(pair[1].clone()))
-        } else {
-            (arg, None)
+        let Value::Ctor(d, c, fields) = force(g, value.clone())? else {
+            return Ok(Some(Wire::Absent));
         };
-        let host = {
-            let Value::Ctor(_, 0, fields) = &path else {
-                unreachable!("a `Path`")
+        Ok(Some(if d != s.wire {
+            Wire::Absent
+        } else if c == s.wire_number {
+            // `OfNat n` is `n`, and `NegSucc n` is `-n - 1`.
+            let Value::Ctor(_, sign, n) = force(g, fields[0].clone())? else {
+                return Ok(Some(Wire::Absent));
             };
-            let mut parts = Vec::new();
+            match native::as_nat(g, &n[0])? {
+                Some(n) if sign == s.neg_succ => Wire::Number(-BigInt::from(n) - 1),
+                Some(n) => Wire::Number(n.into()),
+                None => Wire::Absent,
+            }
+        } else if c == s.wire_words {
+            Wire::Words(s.text_to_string(self, &fields[0])?)
+        } else if c == s.wire_items {
+            let Some(room) = room.checked_sub(1) else {
+                return Ok(None);
+            };
+            let mut items = Vec::new();
             let mut list = expand_step(g, force(g, fields[0].clone())?);
             while let Value::Ctor(_, 1, cell) = list {
-                parts.push(s.text_to_string(self, &cell[0])?);
+                let Some(item) = self.wire_of(s, &cell[0], room)? else {
+                    return Ok(None);
+                };
+                items.push(item);
                 list = expand_step(g, force(g, cell[1].clone())?);
             }
-            let absolute =
-                matches!(force(g, fields[1].clone())?, Value::Ctor(_, b, _) if b == s.true_);
-            files::host_path(&parts, absolute)
-        };
-        trace(Event::File(host.clone()));
-        let kind = |k: Kind| {
-            let c = match k {
-                Kind::File => f.file,
-                Kind::Folder => f.folder,
-                Kind::Other => f.other,
+            Wire::Items(items)
+        } else if c == s.wire_bytes {
+            // `{ toList = bytes }`, each byte `{ value, small }`.
+            let Value::Ctor(_, _, record) = force(g, fields[0].clone())? else {
+                return Ok(Some(Wire::Absent));
             };
-            Value::Ctor(f.kind, c, Vec::new().into())
-        };
-        let reply = if c == f.read {
-            files::read(&host).map(|text| s.text(&text))
-        } else if c == f.write {
-            let text = s.text_to_string(self, &text.expect("a pair"))?;
-            files::write(&host, &text).map(|()| s.unit())
-        } else if c == f.list {
-            files::list(&host).map(|entries| {
-                let mut list = Value::Ctor(s.list, 0, Vec::new().into());
-                for (name, k) in entries.into_iter().rev() {
-                    let entry = Value::Ctor(f.entry, 0, [s.text(&name), kind(k)].into());
-                    list = Value::Ctor(s.list, 1, [entry, list].into());
-                }
-                list
-            })
-        } else if c == f.info {
-            files::info(&host).map(|(k, size)| {
-                Value::Ctor(
-                    f.info_record,
-                    0,
-                    [kind(k), native::nat_value(size.into())].into(),
-                )
-            })
-        } else {
-            unreachable!("a `Files` operation")
-        };
-        Ok(match reply {
-            Ok(value) => Value::Ctor(f.result, f.ok, [value].into()),
-            Err(failure) => {
-                let (c, fields): (usize, Vec<Value>) = match failure {
-                    Failure::NotFound => (f.not_found, vec![path]),
-                    Failure::NotPermitted => (f.not_permitted, vec![path]),
-                    Failure::NotAFile => (f.not_a_file, vec![path]),
-                    Failure::NotAFolder => (f.not_a_folder, vec![path]),
-                    Failure::NotText => (f.not_text, vec![path]),
-                    Failure::Other(message) => (f.other_error, vec![path, s.text(&message)]),
+            let mut bytes = Vec::new();
+            let mut list = expand_step(g, force(g, record[0].clone())?);
+            while let Value::Ctor(_, 1, cell) = list {
+                let Value::Ctor(_, _, byte) = force(g, cell[0].clone())? else {
+                    return Ok(Some(Wire::Absent));
                 };
-                let error = Value::Ctor(f.error, c, fields.into());
-                Value::Ctor(f.result, f.err, [error].into())
+                // A checked program's byte is under 256.
+                let value = native::as_nat(g, &byte[0])?.and_then(|n| u8::try_from(n).ok());
+                bytes.push(value.unwrap_or(0));
+                list = expand_step(g, force(g, cell[1].clone())?);
             }
-        })
+            Wire::Bytes(bytes)
+        } else {
+            Wire::Absent
+        }))
     }
 }
 
@@ -996,43 +1039,30 @@ struct Shapes {
     random_seed: usize,
     args: usize,
     print_error: usize,
+    host: usize,
+    /// `Host.Wire`, `IO.host`'s argument and answer, and its constructors;
+    /// `Int`, and `NegSucc`'s index.
+    wire: DataId,
+    wire_absent: usize,
+    wire_number: usize,
+    wire_words: usize,
+    wire_items: usize,
+    wire_bytes: usize,
+    /// `Bytes`, a record of a list of `Byte`s, each a record of a number
+    /// and the proof that it is under 256.
+    bytes: DataId,
+    byte: DataId,
+    int: DataId,
+    of_nat: usize,
+    neg_succ: usize,
     /// `Fail`, once its library file has loaded: a `main` that may fail
     /// loads it.
     fail: Option<DataId>,
-    /// `Files` and what its replies are built from, once its library file
-    /// has loaded: a `main` that uses files loads it.
-    files: Option<FileShapes>,
     unit: DataId,
     maybe: DataId,
     text: DataId,
     list: DataId,
     char: DataId,
-}
-
-/// `Files`' operations and the data types of its replies, with their
-/// constructors' indexes.
-struct FileShapes {
-    ops: DataId,
-    read: usize,
-    write: usize,
-    list: usize,
-    info: usize,
-    result: DataId,
-    ok: usize,
-    err: usize,
-    kind: DataId,
-    file: usize,
-    folder: usize,
-    other: usize,
-    entry: DataId,
-    info_record: DataId,
-    error: DataId,
-    not_found: usize,
-    not_permitted: usize,
-    not_a_file: usize,
-    not_a_folder: usize,
-    not_text: usize,
-    other_error: usize,
 }
 
 impl Shapes {
@@ -1057,30 +1087,19 @@ impl Shapes {
             random_seed: ctor(Builtin::RandomSeed),
             args: ctor(Builtin::Args),
             print_error: ctor(Builtin::PrintError),
+            host: ctor(Builtin::IoHost),
+            wire: data(Builtin::Wire),
+            wire_absent: ctor(Builtin::WireAbsent),
+            wire_number: ctor(Builtin::WireNumber),
+            wire_words: ctor(Builtin::WireWords),
+            wire_items: ctor(Builtin::WireItems),
+            wire_bytes: ctor(Builtin::WireBytes),
+            bytes: data(Builtin::Bytes),
+            byte: data(Builtin::Byte),
+            int: data(Builtin::Int),
+            of_nat: ctor(Builtin::OfNat),
+            neg_succ: ctor(Builtin::NegSucc),
             fail: r.loaded_data(Builtin::Fail),
-            files: r.loaded_data(Builtin::Files).map(|ops| FileShapes {
-                ops,
-                read: ctor(Builtin::FilesRead),
-                write: ctor(Builtin::FilesWrite),
-                list: ctor(Builtin::FilesList),
-                info: ctor(Builtin::FilesInfo),
-                result: data(Builtin::ResultData),
-                ok: ctor(Builtin::ResultOk),
-                err: ctor(Builtin::ResultErr),
-                kind: data(Builtin::FileKind),
-                file: ctor(Builtin::FileKindFile),
-                folder: ctor(Builtin::FileKindFolder),
-                other: ctor(Builtin::FileKindOther),
-                entry: data(Builtin::FileEntry),
-                info_record: data(Builtin::FileInfo),
-                error: data(Builtin::FileError),
-                not_found: ctor(Builtin::FileNotFound),
-                not_permitted: ctor(Builtin::FileNotPermitted),
-                not_a_file: ctor(Builtin::FileNotAFile),
-                not_a_folder: ctor(Builtin::FileNotAFolder),
-                not_text: ctor(Builtin::FileNotText),
-                other_error: ctor(Builtin::FileOtherError),
-            }),
             unit: data(Builtin::UnitType),
             maybe: data(Builtin::Option),
             text: data(Builtin::Text),
@@ -1106,6 +1125,40 @@ impl Shapes {
 
     fn just(&self, value: Value) -> Value {
         Value::Ctor(self.maybe, 1, [value].into())
+    }
+
+    /// Plain data as a `Host.Wire` value.
+    fn wire_value(&self, wire: Wire) -> Value {
+        let (c, field) = match wire {
+            Wire::Absent => return Value::Ctor(self.wire, self.wire_absent, Vec::new().into()),
+            Wire::Number(n) => {
+                let (sign, n) = match n.to_biguint() {
+                    Some(n) => (self.of_nat, n),
+                    None => (self.neg_succ, (-n - 1u32).to_biguint().unwrap_or_default()),
+                };
+                let int = Value::Ctor(self.int, sign, [native::nat_value(n)].into());
+                (self.wire_number, int)
+            }
+            Wire::Words(text) => (self.wire_words, self.text(&text)),
+            Wire::Items(items) => {
+                let mut list = Value::Ctor(self.list, 0, Vec::new().into());
+                for item in items.into_iter().rev() {
+                    list = Value::Ctor(self.list, 1, [self.wire_value(item), list].into());
+                }
+                (self.wire_items, list)
+            }
+            Wire::Bytes(bytes) => {
+                let mut list = Value::Ctor(self.list, 0, Vec::new().into());
+                for byte in bytes.into_iter().rev() {
+                    // `small` is a proof that computes, as a character's is.
+                    let value = native::nat_value(byte.into());
+                    let byte = Value::Ctor(self.byte, 0, [value, Value::Refl].into());
+                    list = Value::Ctor(self.list, 1, [byte, list].into());
+                }
+                (self.wire_bytes, Value::Ctor(self.bytes, 0, [list].into()))
+            }
+        };
+        Value::Ctor(self.wire, c, [field].into())
     }
 
     /// `MkText` of the line's characters, each `MkChar code byComputing`.

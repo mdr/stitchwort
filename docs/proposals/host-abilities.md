@@ -6,6 +6,22 @@ is groundwork for [microservices.md](microservices.md), judged by what
 [microservices/layered.sw](microservices/layered.sw)'s `main` and tests would
 look like.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). §5.1's `Net` takes
+http.md §10's form: `receive` with a time limit (`(Socket, Duration) → {Net}
+Result Net.Received Text`), `send` of a list of pieces, and `close`; without a
+limit one silent client holds a one-at-a-time server for ever. §5.2's
+`Service.run`, with its fixed row `{Clock, Log, Sql, Http.Client, Fail}` and
+its database connection before listening, is one possible later wrapper, not
+the first runner: the first is `Http.serve (port := …) routes`, whose handlers
+have the open row `{Throw ApiError, Fail | e}`, so an application handles
+`Clock` or its own abilities itself, round one request or round the server.
+Where a listen or connect fails, keep the system's reason in the message
+(running-a-service.md, finding 5). §5.1's `Sql` gives way to postgres.md §5's.
+
 **Decided, and what each fixes here** (Matt, 23 Dec 2026):
 
 - **D4166**: "`main` should be `IO` only (and/or `Fail/Partial` etc), but not
@@ -560,6 +576,56 @@ Sizes are lane-hours, **[guess]**, already scaled to how lanes have run.
 | 6 | **Parking** | thousands of waiting requests in one runtime | after microservices.md §6.3's experiment | |
 
 Stage 1 is worth doing if everything after it were refused.
+
+**Stage 2 as built (SW-7632, D4173).** `Files.onDisk (prog: () → {Files, IO |
+e} a): {IO | e} a` is a handler in std (`std/Files/Files.sw`, about 60
+lines) over four rows of the host table, `file.read`, `file.write`,
+`file.list` and `file.info`, whose Rust bodies are the calls the runners
+made before (`crates/rt/src/files.rs`). `perform_files` in both runners,
+`MainRow`'s flag, the runtime's seventeen `Files` shapes and the registry's
+nineteen `Files` entries are gone, and a `main` with `Files` in its row
+gets `E-MAIN-TYPE` with a note saying to wrap its body in `Files.onDisk`.
+
+- **What crosses.** A path is one `Words`, `path.normal.show`, which the
+  host reads as it read a path's parts. An answer is `Items [Number 0,
+  …payload]` for success, `Items [Number kind]` for an error that carries
+  only the path (1 to 5, in `FileError`'s order) and `Items [Number 6, Words
+  message]` for `OtherError`; the wrapper puts the operation's own path into
+  the error, so the host never echoes one. A listing is `Items` of `Items
+  [Words name, Number kind]`. Anything else, including the `Absent` that
+  `IO.simulate` answers, is `OtherError path "there is no disk here"`.
+- **Messages.** A probe of 36 operations (each error kind for each
+  operation, a path with NUL, one built by hand, links, a device, a name too
+  long) printed the same bytes before and after on the machine, the
+  reference runner, `run --native` and a built executable **[run]**. A full
+  disk wasn't tried: macOS has no `/dev/full`.
+- **Where this differs from §5.3's table.** The playground still answers
+  each operation with a `FileError` ("operation not supported on this
+  platform", from the Rust standard library's stub), because the rows exist
+  there too; it doesn't stop the run. `E-JS-FILES` becomes `E-JS-HOST`, raised
+  before anything runs for a program that reaches a definition calling
+  `IO.host` and holding the name of a row without JavaScript (the disk's,
+  and the sockets'): without the check the first read would stop a program
+  half way with stage 1's "this runner can't perform `file.read`".
+- **Speed.** The self-hosted formatter, built natively, over all 5,465
+  `.sw` files of the repository (19.7 MB) in batch mode, three runs each,
+  alternating, on a machine at load 100: 14.2 s of processor time before
+  (13.5 to 14.6) and 14.5 s after (14.1 to 14.8); the same output, byte for
+  byte **[run]**. The difference is inside the runs' spread, so the stop
+  rule didn't fire. A written text is copied once more than before (into the
+  `Wire`); a read one is still moved.
+
+**Bytes, with stage 3's `Wire` (SW-7709).** `Host.Wire.Bytes (bytes:
+Bytes)` exists once the sockets lane is in, with `Byte` and `Bytes` in the
+core, `Wire::Bytes(Vec<u8>)` in Rust and an arm in each runner's two
+conversions. So a file read as bytes needs no more of `Wire`: it is a row
+`file.readBytes` with this stage's answer shape (`Items [Number 0, Bytes
+…]`, the same error numbers, never 5) and a clause in `Files.onDisk`, and
+`file.read` can stay as it is, or become that row with the UTF-8 check in
+std. `IO.readBytes` is `IO`'s own operation and doesn't cross the table.
+The file rows are marked as not waiting (`waits: false`): a regular file
+answers at once, and the runners never wrote the program's output out
+before a file operation.
 
 ## 6. The questions that are Matt's
 

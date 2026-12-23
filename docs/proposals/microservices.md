@@ -6,6 +6,21 @@ through. Matt's question: "I'd like to see how Stitchwort might be used to
 write a microservice ... what might we have to build, where might we start,
 what are some good strict typed FP frameworks we might imitate".
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). Superseded here: §0's "a
+server the *host* owns", §6.1's milestone B and "SQLite first" (D4174:
+connections first, protocols in Stitchwort; the build order is
+first-service.md §3). In §1.1's code, read `deriving Json` as the `@[json]`
+mark over `Json.Codec`, `Http.stop` and `{Http.Stop}` as `Throw.throw` and
+`{Throw ApiError}` (`Throw` is in std, SW-7705), `Http.Test.answers (inMemory
+respond)` as `Http.answer routes request`, and `Config.fromEnvironment
+Settings` as not in the first version (`Http.serve (port := 8080) routes`).
+`main` is `{IO, Fail, Partial}`. [layered.sw](microservices/layered.sw) is
+still the target for the layered shape.
+
 Labels: **[run]** I ran it today with the release compiler; **[read]** from
 this repository's code or docs; **[web]** looked up on 23 December 2026 on
 the project's own pages (links in §5); **[memory]** a lookup's recollection
