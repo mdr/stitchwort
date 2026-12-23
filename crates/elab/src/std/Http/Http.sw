@@ -457,8 +457,15 @@ def Http.Target.unreserved (byte: Nat): Bool :=
     ∨ byte == 95
     ∨ byte == 126
 
---| Whether some `%XX` among the bytes writes a character that
---| [`Http.Target.unreserved`] says is never escaped: `%61` for `a`.
+--| Whether a byte's character is written as itself in a path's segment:
+--| one that is [`Http.Target.unreserved`], or one of `!$&'()*+,;=:@`, which
+--| mean nothing special inside a segment (RFC 3986 §2.2, §3.3) and which
+--| browsers and `curl` send as they are.
+def Http.Target.plain (byte: Nat): Bool :=
+  Http.Target.unreserved byte ∨ byte ∈ [33, 36, 38, 39, 40, 41, 42, 43, 44, 58, 59, 61, 64]
+
+--| Whether some `%XX` among the bytes writes a character that a segment
+--| holds as itself ([`Http.Target.plain`]): `%61` for `a`, `%21` for `!`.
 def Http.Target.spare: (bytes: List Byte) → Bool
   | [] => False
   | [byte, ..rest] =>
@@ -466,10 +473,22 @@ def Http.Target.spare: (bytes: List Byte) → Bool
       match rest with
         | [high, low, ..after] =>
           match (high.hexDigit, low.hexDigit) with
-            | (Some h, Some l) => Http.Target.unreserved (h * 16 + l) ∨ Http.Target.spare after
+            | (Some h, Some l) => Http.Target.plain (h * 16 + l) ∨ Http.Target.spare after
             | _ => False
         | _ => False
     else Http.Target.spare rest
+
+--| Whether some `%XX` among the bytes has a small letter for a hex digit:
+--| `%2f`, where the one spelling is `%2F` (RFC 3986 §2.1).
+def Http.Target.smallHex: (bytes: List Byte) → Bool
+  | [] => False
+  | [byte, ..rest] =>
+    if byte.value == 37 then
+      match rest with
+        | [high, low, ..after] =>
+          (97 ≤ high.value ∧ high.value ≤ 102) ∨ (97 ≤ low.value ∧ low.value ≤ 102) ∨ Http.Target.smallHex after
+        | _ => False
+    else Http.Target.smallHex rest
 
 --| A path's segments as text, from the pieces between its slashes. The
 --| last may be empty (the path ended with a slash) and is kept, as `""`.
@@ -478,7 +497,8 @@ def Http.Target.segments: (pieces: List Bytes) → {Throw Text} List Text
   | [piece, ..rest] =>
     Throw.ensure (¬piece.isEmpty ∨ rest.isEmpty) "the path has an empty segment"
     Throw.ensure (piece != ".".utf8 ∧ piece != "..".utf8) "the path has a `.` or `..` segment"
-    Throw.ensure (¬Http.Target.spare piece.toList) "the path escapes a letter, a digit, `-`, `.`, `_` or `~`"
+    Throw.ensure (¬Http.Target.spare piece.toList) "the path escapes a character that is written as itself"
+    Throw.ensure (¬Http.Target.smallHex piece.toList) "the path has an escape with a small letter: `%2F`, not `%2f`"
     let segment :=
       (Http.Target.decoded piece).orThrow
           "the target has a bad escape, a control or line-breaking character, or bytes that aren't UTF-8"
@@ -488,7 +508,8 @@ def Http.Target.segments: (pieces: List Bytes) → {Throw Text} List Text
 --| segments and its query pairs, or why it is refused. A path has one
 --| spelling, so that a rule about an address can't be passed by writing
 --| the address another way: an empty segment (`//`), a `.` or `..`
---| segment, and an escape of a character that needs none (`%61` for `a`)
+--| segment, an escape of a character a segment holds as itself (`%61` for
+--| `a`, `%21` for `!`) and an escape written with a small letter (`%2f`)
 --| are refused. A slash at the end is kept as a last, empty segment, so
 --| `/zones/` is not `/zones`; `/` alone has no segments. The path is cut at
 --| each `/` first and each segment decoded second, so `%2F` is a slash

@@ -445,8 +445,7 @@ test "Http.serve: the path in a 500's line is percent-encoded, so it can't look 
   (Http.Tests.Serve.run [
     [Net.Step.Says "GET /broken/a:%20down%20500%20GET%20/admin/caf%C3%A9 HTTP/1.1\r\nHost: a\r\n\r\n".utf8]
   ]).lines
-    == ["listening on 127.0.0.1:8080",
-      "500 GET /broken/a%3A%20down%20500%20GET%20/admin/caf%C3%A9: the database is down"]
+    == ["listening on 127.0.0.1:8080", "500 GET /broken/a:%20down%20500%20GET%20/admin/caf%C3%A9: the database is down"]
 test "Http.serve: after a refusal, the body still arriving is read and dropped before the close" :=
   let run := Http.Tests.Serve.run [
     [

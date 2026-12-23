@@ -127,9 +127,18 @@ def Http.Link.encode (text: Text): Text :=
       if char.isAsciiAlphanumeric ∨ char == '-' ∨ char == '.' ∨ char == '_' ∨ char == '~' then [char]
       else (Char.utf8 char).flatMap (byte => ['%', hex (byte / 16), hex (byte % 16)])))
 
+--| A path's segment as an address writes it: as [`Http.Link.encode`], but
+--| with `!$&'()*+,;=:@` as themselves too, which mean nothing special
+--| inside a segment (RFC 3986 §2.2, §3.3): `"a b/c@d"` is `a%20b%2Fc@d`.
+--| It is the one spelling a server reads ([`Http.Target.read`]).
+def Http.Link.encodeSegment (text: Text): Text :=
+  Text.fromList
+    (text.toList.flatMap (char =>
+      if char ∈ "!$&'()*+,;=:@".toList then [char] else (Http.Link.encode (Text.fromList [char])).toList))
+
 --| The address as text, percent-encoded: `/parcels/7?status=booked`.
 def Http.Link.text (link: Http.Link): Text :=
-  let path := "/" ++ (link.segments.map Http.Link.encode |> Text.join '/')
+  let path := "/" ++ (link.segments.map Http.Link.encodeSegment |> Text.join '/')
   if link.query.isEmpty then path
   else
     path
@@ -710,7 +719,7 @@ test "Routes: links are printed from the same values" :=
     Http.Tests.Paths.parcelsOf.link "ada lovelace/é&co"
   ]
     == ["/parcels/7/events/2", "/parcels?status=booked", "/parcels", "/parcels/new",
-      "/users/ada%20lovelace%2F%C3%A9%26co/parcels"]
+      "/users/ada%20lovelace%2F%C3%A9&co/parcels"]
 test "Routes: a link reads back through its own path" :=
   Http.Tests.Paths.event.parse (Http.Tests.Paths.event.link (Http.Tests.parcel 7, 2)) == Some (Http.Tests.parcel 7, 2)
     ∧ Http.Tests.Paths.search.parse (Http.Tests.Paths.search.link (Some Http.Tests.Stage.Delivered))
