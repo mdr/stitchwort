@@ -70797,14 +70797,14 @@
     {
       "id": 7567,
       "title": "Printing a value whose type is held in lists of itself (a tree with a list of children) is quadratic: 20,000 elements take 4.5 s, 40,000 take 17 s",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "Left over from SW-7523, which fixed Show.list. The derived Show's own items function (T.%m1%items, crates/elab/src/derive_show.rs) still appends texts. The same fix should do: build characters, make one text at the end. Test by steps on the machine, as a_long_list_shows_in_linear_steps does.",
+      "body": "Left over from SW-7523, which fixed Show.list. The derived Show's own items function (T.%m1%items, crates/elab/src/derive_show.rs) still appends texts. The same fix should do: build characters, make one text at the end. Test by steps on the machine, as a_long_list_shows_in_linear_steps does.\n\nFixed on lane/SW-7567: T.%m1%items answers characters, one text is made at the end. 40,000 children 15 s to 0.14 s; output unchanged. A deep chain of one-child lists takes about twice as long (1.14 to 2.48 s at 4,000 deep); depth stays quadratic. Not done: Array has no derived Show to fix.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
