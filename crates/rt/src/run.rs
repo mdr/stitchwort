@@ -1277,6 +1277,11 @@ impl<'t, E: Executor> Runner<'t, E> {
             let Some(argument) = wire_of(&s, &call[1], MAX_DEPTH) else {
                 return Err(RunError::WireTooDeep);
             };
+            // As before a read: what the program printed before it waits
+            // ("listening on 8080") is seen while it waits.
+            if crate::host::table::waits(&name) {
+                output.flush().map_err(RunError::Write)?;
+            }
             match crate::host::table::perform(&mut self.host, &name, argument) {
                 Some(answer) => wire_value(&s, answer),
                 None => {

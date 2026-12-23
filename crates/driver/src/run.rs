@@ -900,6 +900,11 @@ impl Session {
                     return Err(RunError::WireTooDeep);
                 };
                 trace(Event::Host(name.clone()));
+                // As before a read: what the program printed before it
+                // waits is seen while it waits.
+                if table::waits(&name) {
+                    output.flush().map_err(RunError::Write)?;
+                }
                 match table::perform(host, &name, argument) {
                     Some(answer) => s.wire_value(answer),
                     None => return Err(RunError::NoHostOperation { name }),
