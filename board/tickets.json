@@ -1,5 +1,5 @@
 {
-  "next": 7674,
+  "next": 7675,
   "tickets": [
     {
       "id": 47,
@@ -72129,7 +72129,7 @@
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/http.md, with a sample that parses real requests. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: paper merged; 31 sample tests pass and the refused sample is refused (run by the orchestrator). A hand-written, resumable reader; std's Parse is only 1.5 times slower on a request's head, so speed isn't the reason; JSON at about 17 MB/s over lists of bytes is the figure to improve. Its four questions (section 12) wait for the first-milestone talk. Not verified: some RFC rules marked guess, and web facts came through summaries. Model result: Fable, worked, 15 min (est. 25).",
+      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/http.md, with a sample that parses real requests. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: paper merged; 31 sample tests pass and the refused sample is refused (run by the orchestrator). A hand-written, resumable reader; std's Parse is only 1.5 times slower on a request's head, so speed isn't the reason; JSON at about 17 MB/s over lists of bytes is the figure to improve. Its four questions (section 12) wait for the first-milestone talk. Not verified: some RFC rules marked guess, and web facts came through summaries. Model result: Fable, worked, 15 min (est. 25).\n\n23 Dec 19:31: D4178 (Matt, chat): \"Yes, I think we want something that's more reifiable than a match expression. So yeah, like a list of routes.\" The exact details of the DSL are open: he asked whether we had compared other routing libraries, functional ones in particular, Unison etc. D4179 (Matt, chat): \"let's start off assuming a strict mode for HTTP. We can think about a sort of more liberal mode as an option later. But for now, let's keep it strict.\"",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -72440,6 +72440,21 @@
       ],
       "epic": "microservice",
       "body": "What to write in Stitchwort, what to take from the host, what is trusted.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7674,
+      "title": "Paper: how routes are written, compared with other routing libraries (Unison, Servant, Tapir, Elm, http4s and others) on our own service",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "Matt, 23 Dec 2026, on D4178: routes are a list of values; 'the exact details of the DSL, have we done some comparisons with other HTTP routing libraries, particularly in the functional programming space, Unison, etc.?' http.md section 5 ran three styles and read about seven libraries; Unison's routing isn't there.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
