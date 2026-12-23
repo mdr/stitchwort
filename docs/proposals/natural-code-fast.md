@@ -436,7 +436,9 @@ native run's instructions [measured]. 2021-17's range is one to three cells a tu
   `List.append`, a fold into a map) are in every day and are not this pass's: a
   value with several constructors has no one set of fields to carry.
 
-The design is [loop-records.md](loop-records.md).
+The design is [loop-records.md](loop-records.md). **Built** (SW-7484, 23 December
+2026): memory-game −39% and disk −5% on the ordinary build, nothing else measured
+worse by more than 0.7%. 2021-17's estimate above was wrong: it gains 0.5%.
 
 **Who gains among ordinary programs** (a search of program files, proofs and
 tests left out; `count.sh`; rough, and `tools/fmt` mixes code and proofs):

@@ -12,6 +12,7 @@ mod determined_fields;
 mod frames;
 mod handler_direct;
 mod large;
+mod loop_records;
 mod machine_native;
 mod n1;
 mod n2b;

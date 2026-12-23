@@ -238,7 +238,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
     // After the optimiser, which assumes everything is total; before the
     // passes after it, which keep every `let` (`crate::direct`).
     let mut pure: HashMap<DefId, bool> = HashMap::default();
-    let pure_partial = (program.globals.iter())
+    let mut pure_partial: Vec<bool> = (program.globals.iter())
         .map(|global| {
             matches!(global.kind, GlobalKind::Function { .. })
                 && *pure.entry(global.def).or_insert_with(|| {
@@ -246,6 +246,11 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
                 })
         })
         .collect();
+    // Before the `direct` pass makes partial code recurse, and before
+    // `share_closed_data` makes records of constants globals.
+    if crate::loop_records::enabled() {
+        crate::loop_records::apply(&mut program, &mut pure_partial);
+    }
     let facts = crate::direct::Facts {
         pure_partial,
         comp,

@@ -358,8 +358,13 @@ pub fn compile(program: &Program) -> Image {
     // room it needed (SW-7272).
     let mut codes = Vec::with_capacity(program.globals.len() + program.lambdas.len() + 1);
     let mut global_code = Vec::with_capacity(program.globals.len());
-    for global in &program.globals {
+    for (g, global) in program.globals.iter().enumerate() {
         use crate::ir::GlobalKind;
+        let own = match global.reuse {
+            Reuse::Copy { of, .. } => of,
+            _ => GlobalId(u32::try_from(g).expect("globals fit")),
+        };
+        let own = crate::loop_records::is_copy(&global.name).then_some(own);
         let code = match &global.kind {
             GlobalKind::Function { params, body } => {
                 let token = match global.reuse {
@@ -367,6 +372,7 @@ pub fn compile(program: &Program) -> Image {
                     _ => None,
                 };
                 let mut cx = Compiler::new(program, &mut pool, Copies::Made, *params, body.frame);
+                cx.own = own;
                 cx.compile(&body.expr, token);
                 #[cfg(feature = "apply-sites")]
                 crate::apply_sites::finish_code();
@@ -528,12 +534,14 @@ fn record_apply_sites(image: &Image) {
 /// Where the code of `body` (with `params` parameters, and given a reuse
 /// token of size `token` if it's a copy's) would pass a reuse token to a
 /// function, were there a copy of every function and size that `wants`
-/// says: what [`crate::reuse`] makes copies of, in the order met.
+/// says: what [`crate::reuse`] makes copies of, in the order met. `own` is
+/// the loop whose body it is, if it carries a record as its fields.
 pub(crate) fn plan(
     program: &Program,
     params: u32,
     body: &Body,
     token: Option<usize>,
+    own: Option<GlobalId>,
     wants: &dyn Fn(GlobalId, usize) -> bool,
 ) -> Vec<(GlobalId, usize)> {
     let mut pool = Pool::default();
@@ -544,6 +552,7 @@ pub(crate) fn plan(
         params,
         body.frame,
     );
+    cx.own = own;
     cx.compile(&body.expr, token);
     cx.planned
 }
@@ -774,6 +783,9 @@ struct Compiler<'a> {
     /// How many constructors of a size an expression builds, by its address
     /// ([`builds`]), for [`Compiler::reserved`].
     local_builds: HashMap<(*const Expr, usize), usize>,
+    /// The loop this is the body of, if it's one that carries a record as
+    /// its fields ([`crate::loop_records`]): see [`Compiler::claim_for_call`].
+    own: Option<GlobalId>,
     /// While planning: the calls given a token, with its size.
     planned: Vec<(GlobalId, usize)>,
     /// The slots each expression of the body reads.
@@ -809,6 +821,7 @@ impl<'a> Compiler<'a> {
             token_regs: Slots::default(),
             later: Vec::new(),
             local_builds: HashMap::default(),
+            own: None,
             planned: Vec::new(),
             cache: HashMap::default(),
         }
@@ -1459,7 +1472,9 @@ impl<'a> Compiler<'a> {
     /// tokens of that size it could use, counting the calls that could be
     /// given one.
     fn wanted(&self, e: &Expr, n: usize) -> usize {
-        builds(e, n, &|g| self.copy_of(g, n).is_some())
+        builds(e, n, &|g| {
+            Some(g) != self.own && self.copy_of(g, n).is_some()
+        })
     }
 
     /// How many tokens of size `n` the constructors evaluated after this
@@ -1488,9 +1503,17 @@ impl<'a> Compiler<'a> {
     /// token of a size it has a copy for, if more of that size are held
     /// than are [reserved](Self::reserved). The copy, and the token's
     /// register.
+    ///
+    /// A loop that carries a record as its fields builds the record once,
+    /// where it ends, so its own next turn is only passed the token the loop
+    /// was entered with: a cell a turn takes apart, of a list it walks say,
+    /// would be carried to the next turn only to be freed there.
     fn claim_for_call(&mut self, g: GlobalId) -> Option<(u32, Reg)> {
         for i in (0..self.tokens.len()).rev() {
             let n = self.tokens[i].size;
+            if self.own == Some(g) && !self.tokens[i].passed {
+                continue;
+            }
             let Some(copy) = self.copy_of(g, n) else {
                 continue;
             };
@@ -1617,5 +1640,56 @@ mod tests {
         assert!(data[..bound].iter().all(|d| *d), "the first are data");
         assert!(data[bound..len].iter().all(|d| !*d), "the deepest count");
         assert!(!data[len] && !data[len + 1], "a cycle is not data");
+    }
+
+    /// A loop over a list that carries a pair as its fields and builds it
+    /// where the list ends: `go(xs, a, b)`. The cell of the list a turn
+    /// takes apart has the pair's size, but isn't passed to the next turn,
+    /// as it is if the loop isn't known to be one of
+    /// [`crate::loop_records`]. The token the loop is entered with is.
+    #[test]
+    fn a_loop_carrying_fields_keeps_no_cell_of_its_turns() {
+        use crate::ir::{Arm, CtorInfo, TypeInfo};
+        use Expr::Local;
+        let info = |name: &str, ctors: &[usize]| TypeInfo {
+            data: stitchwort_core::DataId(0),
+            name: name.into(),
+            record: ctors.len() == 1,
+            ctors: (ctors.iter())
+                .map(|n| CtorInfo {
+                    name: "c".into(),
+                    fields: vec!["f".into(); *n],
+                    #[cfg(feature = "value-census")]
+                    enum_fields: vec![false; *n],
+                })
+                .collect(),
+        };
+        let go = GlobalId(0);
+        let arm = |ctor, fields, body| Arm { ctor, fields, body };
+        let body = Body {
+            frame: 5,
+            expr: Expr::Match(
+                Box::new(Local(0)),
+                MatchKind::Data(TypeId(0)),
+                vec![
+                    arm(
+                        0,
+                        vec![],
+                        Expr::Ctor(TypeId(1), 0, vec![Local(1), Local(2)]),
+                    ),
+                    arm(
+                        1,
+                        vec![(0, 3), (1, 4)],
+                        Expr::Call(go, vec![Local(4), Local(3), Local(1)]),
+                    ),
+                ],
+            ),
+        };
+        let mut program = program(vec![constant(Expr::Erased)]);
+        program.types = vec![info("List", &[0, 2]), info("Pair", &[2])];
+        let given = |token, own| plan(&program, 3, &body, token, own, &|g, n| g == go && n == 2);
+        assert_eq!(given(None, None), [(go, 2)]);
+        assert_eq!(given(None, Some(go)), []);
+        assert_eq!(given(Some(2), Some(go)), [(go, 2)]);
     }
 }

@@ -35,6 +35,7 @@ pub mod hoist;
 pub mod host;
 pub mod ir;
 pub mod linked;
+pub mod loop_records;
 pub mod lower;
 pub mod machine;
 pub mod native_abi;

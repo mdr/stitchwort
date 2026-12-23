@@ -108,21 +108,27 @@ pub fn apply(program: &mut Program) -> Stats {
             }
         }
     };
-    for global in &program.globals {
+    let own = |g: usize| {
+        crate::loop_records::is_copy(&program.globals[g].name)
+            .then(|| GlobalId(u32::try_from(g).expect("globals fit")))
+    };
+    for (g, global) in program.globals.iter().enumerate() {
         let planned = match &global.kind {
             GlobalKind::Function { params, body } => {
-                crate::code::plan(program, *params, body, None, &wanted)
+                crate::code::plan(program, *params, body, None, own(g), &wanted)
             }
-            GlobalKind::Constant { body } => crate::code::plan(program, 0, body, None, &wanted),
+            GlobalKind::Constant { body } => {
+                crate::code::plan(program, 0, body, None, None, &wanted)
+            }
             GlobalKind::Native(_) => continue,
         };
         push(&mut queue, planned);
     }
     for lambda in &program.lambdas {
-        let planned = crate::code::plan(program, lambda.params, &lambda.body, None, &wanted);
+        let planned = crate::code::plan(program, lambda.params, &lambda.body, None, None, &wanted);
         push(&mut queue, planned);
     }
-    let planned = crate::code::plan(program, 0, &program.entry, None, &wanted);
+    let planned = crate::code::plan(program, 0, &program.entry, None, None, &wanted);
     push(&mut queue, planned);
 
     // Breadth first, so that a cap leaves out the copies furthest from
@@ -142,7 +148,8 @@ pub fn apply(program: &mut Program) -> Stats {
         }
         stats.added += nodes;
         made.push((g, n));
-        let planned = crate::code::plan(program, *params, body, Some(n), &wanted);
+        let planned =
+            crate::code::plan(program, *params, body, Some(n), own(g.0 as usize), &wanted);
         push(&mut queue, planned);
     }
     stats.copies = made.len();
