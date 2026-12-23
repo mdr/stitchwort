@@ -181,6 +181,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7500: a `match` before a `decreasing` call calls back directly; dijkstra 7.3% fewer instructions, about 8% fewer cycles (23 Dec 2026)
+
+- **Why.** `Graph.searchCells`, a `decreasing` definition, runs its step with
+  a closure that calls it again; a `match` in the step is a function of its
+  own, given the closure too. Every round built no closure but applied one
+  and made three calls (0.48 G of dijkstra's 7.85 G, SW-7485).
+- **Cause.** The optimiser's rule for known functions (`Simp::copy_for`)
+  already made the copies that remove it, and then refused them. A copy may
+  not apply more functions than its original, and the copy, which is
+  simplified as it is made, was held to the original as written. The step
+  comes after the definition in the order of simplifying, so its own applies
+  (`graph.edges`, `numbering.number`) were still inside the functions it
+  calls: 3 against 0.
+- **What.** Where a copy is refused and its original isn't simplified yet, the
+  original is simplified then and the copy compared with that. The rule only
+  runs after a refusal, but it simplifies a function earlier than before and
+  spends copy budget, so later choices in the same program can differ.
+- **Measured** (Speedwell, one tree with and without the change, least of 3,
+  alternated, load 7, not a quiet machine).
+
+  | | instructions, G | cycles, G |
+  |---|---:|---:|
+  | dijkstra | 7.848 / 7.278 (-7.3%) | 1.396 / 1.282 (-8.2%) |
+  | dijkstra, the pair read with `.fst` and `.snd` | 7.372 / 7.178 (-2.6%) | 1.323 / 1.253 (-5.3%) |
+
+  A small loop of the same shape, 3 million rounds, compiling included:
+  5.40 to 3.75 G native and 36.5 to 25.4 G on the machine. Memory is
+  unchanged (dijkstra 78 MB).
+  Five other programs run the same instructions to 0.01% (octopus, scan,
+  matcher, bridge, rbmap; smaller inputs than the benchmark's for two). Their
+  cycles are within 0.7%, except bridge's, 6.4% higher in that one run, not
+  repeated.
+- **Still not copied:** a step given a record of functions that a round
+  replaces (a probe; the reason wasn't traced).
+
 ### SW-7501: small results without a cell: measured, not to be built; the reuse copies cost the core ten 3% (23 Dec 2026)
 
 - **Why.** SW-7491 found that a loop taking apart a cell a call returned loses 2 to 24
