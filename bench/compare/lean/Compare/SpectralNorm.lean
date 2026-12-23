@@ -1,5 +1,7 @@
+/-- By way of `UInt64`: `Nat.toFloat` goes through big-number code, and took
+over 80% of the program's instructions. -/
 def entry (i j : Nat) : Float :=
-  1.0 / (((i + j) * (i + j + 1) / 2 + i + 1).toFloat)
+  1.0 / (((i + j) * (i + j + 1) / 2 + i + 1).toUInt64.toFloat)
 
 /-- A applied to `vector`, or Aᵀ when `transposed`. -/
 def apply (size : Nat) (transposed : Bool) (vector : Array Float) : Array Float :=
