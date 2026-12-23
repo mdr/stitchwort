@@ -1191,7 +1191,9 @@ fn a_main_returning_an_exit_status_exits_with_it() {
 /// out of stack.
 #[test]
 fn the_right_side_of_a_condition_is_skipped() {
-    let named = "def deep (k: Nat): Nat := match k with
+    let named = "import Std (List)
+
+def deep (k: Nat): Nat := match k with
   | 0 => 3
   | Succ m => deep m + 1 - 1
 
@@ -1207,15 +1209,19 @@ def nested (n k: Nat): Nat :=
   let m := k + n
   if h: (n = 0 ∨ deep m ∈ [1, 2, 3]) ∧ ¬(n = 1 ∧ deep m = 3) then 1 else 0
 
+def Guard (n: Nat) (xs: List Nat): Prop := n = 1 ∧ (xs = [3] ∨ xs = [4])
+
+def ownJoin (n k: Nat): Nat := if h: Guard n ([n].map (x => deep (x + k))) ∧ n = 0 then 1 else 0
+
 def main(): {IO} () :=
   let n := IO.readAll().length
   let k := 1000000000
-  IO.print \"${onParameter n k} ${usedOften n k} ${onLet n k} ${nested n k}\"
+  IO.print \"${onParameter n k} ${usedOften n k} ${onLet n k} ${nested n k} ${ownJoin n k}\"
 ";
     let path = source_file("skips-named.sw", named);
     let skipped = run(&path, true, b"");
     assert!(skipped.status.success(), "{}", text(&skipped.stderr));
-    assert_eq!(text(&skipped.stdout), "0 0 0 1\n");
+    assert_eq!(text(&skipped.stdout), "0 0 0 1 0\n");
     // Not skipped, it does run out.
     let needed = run(&path, true, b"1");
     assert!(!needed.status.success(), "{}", text(&needed.stdout));

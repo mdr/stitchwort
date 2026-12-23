@@ -21,7 +21,7 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
-use stitchwort_core::{DataId, Icit, Name, Term, Value};
+use stitchwort_core::{DataId, DefId, Icit, Name, Term, Value};
 
 use crate::check::{Ctx, Result, builtin_ctor, builtin_data, builtin_def};
 
@@ -150,27 +150,32 @@ pub(crate) struct Bound {
     /// The proposition, with the operands replaced by the binders.
     prop: Term,
     decision: Term,
-    /// For each operand, whether it is [`stuck`], so the kernel computing it
-    /// costs nothing worth binding it to avoid.
-    stuck: Vec<bool>,
+    /// For each operand, whether it is to be put in place of its binder: the
+    /// kernel computing it costs nothing worth binding it to avoid
+    /// ([`stuck`]), and its type mentions no operand that stays bound.
+    in_place: Vec<bool>,
 }
 
 impl Bound {
     /// `(x… => body) operands…`, where `body : ty` inside the binders, but
-    /// with each [`stuck`] operand put in place of its binder, so goals and
+    /// with each `in_place` operand put in place of its binder, so goals and
     /// messages show `(n % 2).decEq 1`, not an applied lambda (SW-7027). The
     /// search still saw the variables.
     fn apply(self, cx: &Ctx, body: Term, ty: Term) -> Result<Term> {
         let g = cx.g();
-        let keep_all = keeps_binders(&body, self.operands.len());
+        let keep_all = keeps_binders(&body, &self.operands);
         let (mut body, mut ty) = (body, ty);
         let mut bound = Vec::new();
         // Innermost binder first; operand `i` is outside binders `i..`.
-        let parts = self.binders.into_iter().zip(self.operands).zip(self.stuck);
-        for (i, (((x, dom), operand), stuck)) in
+        let parts = self
+            .binders
+            .into_iter()
+            .zip(self.operands)
+            .zip(self.in_place);
+        for (i, (((x, dom), operand), in_place)) in
             parts.enumerate().collect::<Vec<_>>().into_iter().rev()
         {
-            if stuck && !keep_all {
+            if in_place && !keep_all {
                 let operand = operand.shift(&g, i, 0)?;
                 body = body.instantiate(&g, &operand)?;
                 ty = ty.instantiate(&g, &operand)?;
@@ -414,10 +419,20 @@ fn bound_decision(cx: &mut Ctx, prop: &Term) -> Result<Option<Bound>> {
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         Err(_) => return Ok(None),
     };
+    // The search leaves its solved unknowns in what it finds; filled in, only
+    // a real unknown keeps the binders ([`keeps_binders`]).
+    let (prop, decision) = if found.in_place.contains(&true) {
+        let filled = |term: &Term| cx.e.zonk_keeping(term, cx.level(), &|_| true);
+        (filled(&prop)?, filled(&decision)?)
+    } else {
+        (prop, decision)
+    };
     cx.reset(mark);
-    // A stuck operand that may not be needed was bound as it is, to be put
-    // in place; left bound, it would always be computed.
-    if found.in_place_only && (keeps_binders(&prop, n) || keeps_binders(&decision, n)) {
+    // An operand that may not be needed was bound as it is, to be put in
+    // place; left bound, it would always be computed.
+    if found.in_place_only
+        && (keeps_binders(&prop, &found.operands) || keeps_binders(&decision, &found.operands))
+    {
         return Ok(None);
     }
     Ok(Some(Bound {
@@ -425,7 +440,7 @@ fn bound_decision(cx: &mut Ctx, prop: &Term) -> Result<Option<Bound>> {
         operands: found.operands,
         prop,
         decision,
-        stuck: found.stuck,
+        in_place: found.in_place,
     }))
 }
 
@@ -480,11 +495,19 @@ fn stuck(cx: &Ctx, outer: usize, operand: &Term) -> bool {
 /// (a `match`'s scrutinee must stay a variable), or it has an unknown,
 /// which is applied to the binders. Put in place, an operand would be an
 /// unknown's argument, which solving it computes and reads back: the
-/// written `b <= a + 3` would come out as `b <= 3 + a` (SW-7037).
-fn keeps_binders(body: &Term, n: usize) -> bool {
+/// written `b <= a + 3` would come out as `b <= 3 + a` (SW-7037). Or it
+/// takes a field of one that is a constructor: the kernel can't infer the
+/// type of a constructor written there.
+fn keeps_binders(body: &Term, operands: &[Term]) -> bool {
+    let n = operands.len();
     body.subterms().any(|(t, under)| match t {
         Term::Case(i, ..) | Term::NumCase(i, ..) => (under..under + n).contains(i),
         Term::Meta(_) => true,
+        Term::Proj(_, _, of) => match of.strip_loc() {
+            Term::Var(i) => (i.checked_sub(under).filter(|i| *i < n))
+                .is_some_and(|i| matches!(operands[n - 1 - i].strip_loc(), Term::Ctor(..))),
+            _ => false,
+        },
         _ => false,
     })
 }
@@ -496,11 +519,13 @@ struct Operands {
     binders: Vec<(Name, Term)>,
     /// As [`Bound::operands`].
     operands: Vec<Term>,
-    /// As [`Bound::stuck`].
-    stuck: Vec<bool>,
-    /// Whether there is a stuck operand that may not be needed at run time,
-    /// so must be put in place, not bound.
+    /// As [`Bound::in_place`].
+    in_place: Vec<bool>,
+    /// Whether an `in_place` operand may not be needed at run time, so must
+    /// be put in place, not bound.
     in_place_only: bool,
+    /// Whether an `∧`, `∨` or `↔` has been looked into.
+    joined: bool,
 }
 
 /// `prop`'s [`Shape`], binding each operand found (in `cx`, and in `found`)
@@ -519,8 +544,8 @@ fn shape(
     match prop.strip_loc() {
         Term::Eq(Some(ty), a, b) => {
             let dom = eval(&g, outer, ty)?;
-            let a = operand(cx, outer.len(), &dom, a, skippable, found)?;
-            let b = operand(cx, outer.len(), &dom, b, skippable, found)?;
+            let a = operand(cx, outer.len(), &dom, a, false, skippable, found)?;
+            let b = operand(cx, outer.len(), &dom, b, false, skippable, found)?;
             Ok(Shape::Eq(ty.clone(), Box::new(a), Box::new(b)))
         }
         term @ Term::App(..) => {
@@ -529,22 +554,30 @@ fn shape(
                 return Ok(Shape::Kept(term.clone()));
             };
             let mut ty = crate::kernel::def_ty(&g, *id)?;
+            let skippable = skippable || (found.joined && may_skip(cx, *id));
+            let before = found.operands.len();
             let mut built = Shape::Kept(head.clone());
             for arg in args {
                 let Value::Pi(_, icit, dom, cod, _) = force(&g, ty)? else {
                     return Ok(Shape::Kept(term.clone()));
                 };
+                let bound = found.operands.len();
                 let part = match force(&g, (*dom).clone())? {
                     // A proposition or type: looked into.
                     Value::Sort(_) => shape(cx, outer, arg, skippable, found)?,
-                    _ if icit == Icit::Explicit => {
-                        operand(cx, outer.len(), &dom, arg, skippable, found)?
+                    // Its type may mention an operand bound before it, which
+                    // it must then be typed by.
+                    _ if icit == Icit::Explicit || bound > before => {
+                        let follows = bound > before;
+                        operand(cx, outer.len(), &dom, arg, follows, skippable, found)?
                     }
                     _ => Shape::Kept(arg.clone()),
                 };
-                ty = match part {
-                    Shape::Operand(_) | Shape::Delayed(_) => cod.apply(&g, cx.fresh_var(&dom))?,
-                    _ => cod.apply_lazy(&g, || eval(&g, outer, arg))?,
+                let now = found.operands.len();
+                ty = if now > bound {
+                    cod.apply(&g, cx.eval(&part.build(cx, now)?)?)?
+                } else {
+                    cod.apply_lazy(&g, || eval(&g, outer, arg))?
                 };
                 built = Shape::App(Box::new(built), Box::new(part), icit);
             }
@@ -557,6 +590,7 @@ fn shape(
             if !skips && !reg.is_data(Builtin::Iff, *d) {
                 return Ok(Shape::Kept(prop.clone()));
             }
+            found.joined = true;
             let left = shape(cx, outer, &sides[0], skippable, found)?;
             let right = shape(cx, outer, &sides[1], skippable || skips, found)?;
             Ok(Shape::Joined(*d, vec![left, right]))
@@ -565,30 +599,55 @@ fn shape(
     }
 }
 
+/// Whether definition `id` is itself an `∧` or `∨` of its parameters
+/// (`Both p q := p ∧ q`), so may not need one of its arguments.
+fn may_skip(cx: &Ctx, id: DefId) -> bool {
+    let g = cx.g();
+    let def = g.def(id);
+    let Some(body) = def.computing_body() else {
+        return false;
+    };
+    let mut body = body.strip_loc();
+    while let Term::Lam(_, _, inner, _) = body {
+        body = inner.strip_loc();
+    }
+    let reg = g.env.registry();
+    matches!(body, Term::Data(d, _) if reg.is_data(Builtin::And, *d) || reg.is_data(Builtin::Or, *d))
+}
+
 /// An operand `arg : dom` of a proposition, in the scope of the first
 /// `outer` variables: bound as the next variable, unless it's cheap.
+/// `follows`: `dom` may mention an operand bound already. If it does, a cheap
+/// one is bound too, since in the proposition with that operand bound it
+/// would have another type.
 ///
 /// Application is strict, so a bound operand is always computed. One that
-/// is `skippable` (see [`shape`]) must not be: it is put in place if it is
-/// [`stuck`], and otherwise bound as `() => arg`, and called where it's used.
+/// is `skippable` (see [`shape`]) must not be: it is put in place if it can
+/// be ([`Bound::in_place`]), and otherwise bound as `() => arg`, and called where it's used.
 fn operand(
     cx: &mut Ctx,
     outer: usize,
     dom: &Value,
     arg: &Term,
+    follows: bool,
     skippable: bool,
     found: &mut Operands,
 ) -> Result<Shape> {
     // A number literal waiting for its type (K4) is kept as a literal is:
     // its placeholder becomes the literal (step 4.3).
-    if (cheap(arg) && !costly_let(cx, outer, arg)) || crate::queue::waiting_literal(cx.e, arg) {
+    let cheap = cheap(arg) && !costly_let(cx, outer, arg);
+    if (cheap && !follows) || crate::queue::waiting_literal(cx.e, arg) {
         return Ok(Shape::Kept(arg.clone()));
     }
     let i = found.operands.len();
-    let name: Name = format!("%{i}").as_str().into();
-    let stuck = stuck(cx, outer, arg);
     let mut dom_term = cx.quote_or_written(dom)?;
-    let (ty, operand, shape) = if skippable && !stuck {
+    let typed_by: Vec<usize> = (0..i).filter(|j| dom_term.mentions(i - 1 - j)).collect();
+    if cheap && typed_by.is_empty() {
+        return Ok(Shape::Kept(arg.clone()));
+    }
+    let name: Name = format!("%{i}").as_str().into();
+    let in_place = stuck(cx, outer, arg) && typed_by.iter().all(|&j| found.in_place[j]);
+    let (ty, operand, shape) = if skippable && !in_place {
         let g = cx.g();
         let unit = Term::data(builtin_data(cx, Builtin::Unit)?, Vec::new());
         dom_term = Term::Pi(
@@ -612,6 +671,6 @@ fn operand(
     found.binders.push((name.clone(), dom_term));
     cx.bind_hidden(name, ty);
     found.operands.push(operand);
-    found.stuck.push(stuck);
+    found.in_place.push(in_place);
     Ok(shape)
 }

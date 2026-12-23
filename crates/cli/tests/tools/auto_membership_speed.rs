@@ -90,4 +90,11 @@ fn a_membership_beside_another_condition_grows_with_the_list() {
     grows_with_the_list(|list, n| {
         format!("def f{n} (x: Nat): Nat := if h: x ∈ [{list}] ∧ x ≠ 3 then 1 else 0")
     });
+    // A call on a variable beside it, which is put back in its place.
+    grows_with_the_list(|list, n| {
+        format!("def f{n} (x: Nat): Nat := if h: x ∈ [{list}] ∧ x % 50 ≠ 3 then 1 else 0")
+    });
+    grows_with_the_list(|list, n| {
+        format!("def f{n} (x: Nat): Nat := if h: x ≠ 2 ∧ x % 50 ∈ [{list}] then 1 else 0")
+    });
 }

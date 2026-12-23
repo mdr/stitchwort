@@ -50,7 +50,7 @@ Main.view 99fd8d96d0b80aac16bfe436ce7e0041f717378114d9717d9b290676d5f2236e
 Main.walk 4e7fd76c756b4db529bbde78061ebe2718bfa28cef613cddd92c97d3c3fc0d51
 Main.walk.%match1 8307f0dcadf871b722e5bd6f2ac49314e8fc84b0deabbe702921ff1c65ee8c0d
 Main.steps 4036b3aa5bf3386ce870eeae79619dc2477ed20e3d82d33596a8ba8ebc382292
-Main.main 937030be3907f05deeadb1701abfc23048da6b89d5d463bbc12a99bd308debae
+Main.main 6c545ec06f3fa21b112231ef517cffdefe5b099f54a3bb8abe43964167a29fb6
 Main.finalOf 1359afe33ece44729278bd5dd49225f316b1b7d0840a8d7d12a242bc5e379151
 Main.test "the arrows and hjkl move" 12ce702fd270692146dac94824c653a459db4f4fa8c1bf262b858cf13555e816
 Main.test "walls stop it" 6b165d2aa316e0f9a8d25fd4c4e229262c1c98f7c93fd3ff66eb380e3bf8f59d
@@ -58,4 +58,4 @@ Main.test "the far walls too" 5dd6a540d461e16ba895d3e9f9fb3716077317a703abe98525
 Main.test "other keys do nothing" d3e52c7e0fa81e306bfacfb83c0bb22c573208ba6d30bfce18923f87a1d72186
 Main.test "q stops it" 6387c3f147b15afa7c6d6d774407e911c9226e0d73eab5dbafe50371541038bb
 Main.test "one frame per key, and one at the start" 202a1f7d4fbf18e868ab3a880544d59295bd897be7c8a8f022d9c1c341429b34
-Main.test "main on piped input" aaa899820bcc6a24de74f3711747fd1f4b368789b13c6b8027706d1cba2dc594
+Main.test "main on piped input" fd2127dd3480af6c0539d3f59115be504ab63dcc882a316acf81ae417ec3f4c1
