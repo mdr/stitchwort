@@ -1,5 +1,5 @@
 {
-  "next": 7614,
+  "next": 7616,
   "tickets": [
     {
       "id": 47,
@@ -71019,14 +71019,14 @@
     {
       "id": 7580,
       "title": "State with Fail compiled to plain code (open-row handlers, stage 1): union-find 105.7 G instructions to about 2.7 G",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.",
+      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.\n\n23 Dec 13:50: built by Opus, 95 min (est. 60, incl. a stall). state-fail 20,594 to 252 instructions a step; union-find (200,000 nodes) 105.0 G to 2.78 G, peak memory 29 to 103 MB (plain twin 74). Over the 2% line: foreach and list +3 to 4% with identical IR, cause unknown. Depth: a non-tail recursion under such a handler now has the ordinary limit (17 million deep used to finish natively, now E-RESOURCE), as the design says. Needs an independent review, wasm check, JS output, AoC 2024 day 17. Compilers: scratchpad/lane-7580/build/base-d967471901 (before), base-3cdb2d566b (after).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71516,6 +71516,35 @@
       ],
       "epic": "performance",
       "body": "From SW-7569: a loop that is one match on a.get and its lifted matcher call each other, so the matcher isn't inlined. Probe ch.sw: 0.27 G cycles and 80 MB against 0.064 G and 3 MB if inlined once into its only caller. Not part of the current round (D4164).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7614,
+      "title": "Two stitchwort-rt tests fail on main since SW-7542: resuming_inside_a_match_runs_as_a_loop, the_work_per_element_is_constant",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7580's lane, same lines on the base compiler. They count jumps in a runtime loop SW-7542 compiles away: check that this is why, then point them at code that still takes that path.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7615,
+      "title": "union-find under State and Fail peaks at 103 MB against 74 MB for the plain version",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7580; it was 29 MB before that change, and far slower.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
