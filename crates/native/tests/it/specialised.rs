@@ -8,7 +8,7 @@ use stitchwort_driver::driver::with_stack;
 use stitchwort_rt::host::RunError;
 use stitchwort_rt::{array_copies, reset_array_copies, run_main};
 
-use crate::common::{STACK, agrees, lowered, same_trace};
+use crate::common::{STACK, agrees, every_limit_agrees, lowered, same_trace};
 
 /// Two different captures, used where swapping them changes the result: a
 /// copy that took its open values in the wrong order would print other
@@ -24,6 +24,45 @@ def main(): {IO} () :=
 "#;
     assert_eq!(agrees(source), "[93, 210, 361, 504, 573]\n");
     same_trace(source);
+}
+
+/// A fold step given a function and an order built from others, both put in
+/// the copies of the loop, the step and the step's `match` (SW-7513): native
+/// code stops where the machine does at every step and frame limit. The key
+/// takes its two captures apart, so a swap would show.
+#[test]
+fn a_step_copied_for_its_function_and_order_agrees_at_every_limit() {
+    let source = r#"import Std (IO, Nat, List)
+
+def step [auto bOrd: Ord b] (f: a → b) (best: (Option a, b)) (x: a): (Option a, b) :=
+  let score := f x
+  match best with
+    | (_, old) => match Ord.compare old score with
+      | Greater => (Some x, score)
+      | _ => best
+
+def least [auto bOrd: Ord b] (f: a → b) (worst: b) (xs: List a): Option a :=
+  (xs.foldLeft (None, worst) (step f)).fst
+
+def pick (w: Nat) (k: Nat): Nat := match least (x => (x * w % 11, x + k)) (10, 99) [7, 9, 4, 8, 5] with
+  | None => 0
+  | Some x => x * 10 + k
+
+def main(): {IO} () :=
+  IO.print "${List.map (1 ..< 5) (a => pick (a + 1) a)}"
+"#;
+    assert_eq!(agrees(source), "[71, 42, 93, 94]\n");
+    same_trace(source);
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        let text = program.to_string();
+        let step = (text.split("\nfn ").filter(|f| f.starts_with("Main.step"))).last();
+        assert!(
+            step.is_some_and(|f| f.starts_with("Main.step.%match1[")),
+            "{text}"
+        );
+        every_limit_agrees(&program, limits);
+    });
 }
 
 /// Two arguments specialised at once, each with its own capture: the

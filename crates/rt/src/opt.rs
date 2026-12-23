@@ -3219,6 +3219,11 @@ impl Simp<'_> {
     /// closure or partial application, among others: a loop copied for the
     /// function its step applies. The loop would build it every round to
     /// pass to a step that isn't copied for it too, and be refused.
+    ///
+    /// Not a function that calls back one still being copied (`recursive
+    /// (self => …)`): a copy tied to that knot comes before the caller's
+    /// constants are known, and takes them as open values, where the copy
+    /// made at the constants would unroll over them.
     fn put_in_here(&self, shape: &Expr) -> bool {
         let Some(copy) = self.global.and_then(|g| self.cx.open_copies.get(&g)) else {
             return false;
@@ -3227,8 +3232,21 @@ impl Simp<'_> {
         for (_, known) in &copy.known {
             own.add(known);
         }
+        // A global being simplified has no body meanwhile ([`Cx::global`]).
+        let copying = |e: &Expr| {
+            let mut found = false;
+            crate::trmc::each(e, &mut |e| {
+                if let Expr::Call(h, _) = e {
+                    found |= matches!(&self.cx.globals[h.0 as usize].kind,
+                        GlobalKind::Constant { body } if matches!(body.expr, Expr::Erased));
+                }
+            });
+            found
+        };
         match shape {
-            Expr::Closure(l, _) => own.lambdas.contains(&l.0),
+            Expr::Closure(l, _) => {
+                own.lambdas.contains(&l.0) && !copying(&self.cx.lambdas[l.0 as usize].body.expr)
+            }
             Expr::PartialApp(h, _) => own.heads.contains(&h.0),
             _ => false,
         }
