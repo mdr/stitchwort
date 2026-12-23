@@ -202,7 +202,8 @@ pub(crate) fn body_name<'a>(
 }
 
 /// The name a global's source has: without the optimiser's copy
-/// numbers (`Std.List.map[empty][7][cells]` is `Std.List.map[empty][cells]`),
+/// numbers (`Std.List.map[empty][7][cells]` is `Std.List.map[empty][cells]`)
+/// and the mark of a copy that takes a record's fields,
 /// or `None` for a lambda it lifted to a global (`Main.f.λ12`), which the
 /// source doesn't name.
 pub(crate) fn source_name(name: &str) -> Option<String> {
@@ -213,6 +214,15 @@ pub(crate) fn source_name(name: &str) -> Option<String> {
         let after = &rest[at + 1..];
         match after.find(']') {
             Some(end) if end > 0 && after[..end].bytes().all(|b| b.is_ascii_digit()) => {
+                rest = &after[end + 1..];
+            }
+            // A loop or helper taking a record's fields
+            // (`crate::loop_records`).
+            Some(end)
+                if after[..end]
+                    .strip_prefix("fields")
+                    .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())) =>
+            {
                 rest = &after[end + 1..];
             }
             // A direct twin of a partial group's code (`crate::direct`), and
@@ -310,6 +320,8 @@ mod tests {
             Some("Std.List.map[empty][cells]")
         );
         assert_eq!(source_name("Main.g[2][3]").as_deref(), Some("Main.g"));
+        assert_eq!(source_name("Main.g[2][fields]").as_deref(), Some("Main.g"));
+        assert_eq!(source_name("Main.g[fields1]").as_deref(), Some("Main.g"));
         assert_eq!(source_name("Main.f.λ12"), None);
         assert_eq!(source_name("Main.f.λ12[3]"), None);
         assert_eq!(source_name("Main.f[]").as_deref(), Some("Main.f[]"));

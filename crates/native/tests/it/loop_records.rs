@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use crate::common::*;
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::run::Policy;
+use stitchwort_native::n1::Options;
 use stitchwort_rt::loop_records::with_switch;
 use stitchwort_rt::{Limits, Program, alloc_trace, array_copies, reset_array_copies};
 
@@ -463,6 +464,60 @@ def main(): {{IO, Fail}} () :=
         assert_eq!((output.clone(), result.clone()), run(false));
         assert_eq!(output.lines().count(), 1, "{output}");
         assert!(result.is_err_and(|e| e.contains("too much at")));
+    });
+}
+
+/// A run that recurses too deeply through a carried loop names the function
+/// as it's written, on the machine and natively.
+#[test]
+fn the_depth_message_names_a_carried_loop_as_it_is_written() {
+    let source = program(
+        &format!(
+            r#"{STATE}
+def down: (n: Nat) → Nat → Nat
+  | Zero, x => x
+  | Succ n, x =>
+    if x % 7 == 3 then (step n 2 {{ sum = x, at = 1 }}).sum + 1
+    else if x % 5 == 1 then (step n 1 {{ sum = x + 2, at = 5 }}).sum * 2
+    else (step n 3 {{ sum = x + 1, at = 2 }}).sum + 1
+
+def step: (n: Nat) → (left: Nat) → State → State
+  | n, Zero, s => s
+  | n, Succ left, s => match s with
+    | {{ sum, at }} =>
+      if left == 0 then step n left {{ sum = down n at, at = sum }}
+      else step n left {{ sum = (sum + at) % 1000, at = at + 1 }}
+"#
+        ),
+        "down (20000 + turns) 1",
+    );
+    with_stack(STACK, move || {
+        let message = |on: bool| {
+            let (program, limits) = with_switch(on, || lowered(&source));
+            assert_eq!(!carried(&program).is_empty(), on);
+            let limits = Limits {
+                frames: 5_000,
+                ..limits
+            };
+            let mut output = Vec::new();
+            let error = stitchwort_rt::run_main(&program, limits, &mut "".as_bytes(), &mut output)
+                .expect_err("runs out of frames");
+            let machine = format!("{error} {error:?}");
+            let options = Options {
+                trace_refcounts: false,
+                count_bodies: false,
+                pc_map: false,
+            };
+            let (_, result, _) = native_unread(&program, limits, options, STACK).expect("compiles");
+            let error = result.expect_err("runs out of frames");
+            let native = format!("{error} {error:?}");
+            for text in [&machine, &native] {
+                assert!(text.contains("`Main.step` ("), "pass {on}: {text}");
+                assert!(!text.contains("[fields"), "{text}");
+            }
+            machine
+        };
+        assert_eq!(message(true), message(false));
     });
 }
 

@@ -33,7 +33,11 @@
 //! the original was and enters one frame where it did, so steps and frames
 //! are the same, or fewer by the helpers written in place. The copy builds
 //! at most one record each time it's entered, where it's returned, and each
-//! entry is a record that wasn't built: so never more are built than before.
+//! entry is a record that wasn't built: so never more records are built than
+//! before. Cells newly allocated can be one more an entry: the record built at
+//! a call could refill a cell taken apart before it, and the copy gets that
+//! cell only if nothing the caller may build later wants one of its size
+//! ([`crate::code`]).
 //!
 //! Each argument and field is evaluated where and in the order it was, so an
 //! array's last use doesn't move.
@@ -198,6 +202,12 @@ impl Finder<'_> {
         if !own {
             return;
         }
+        // The copies take at least this much, so nothing is searched for once
+        // the budget is spent.
+        let budget = (self.nodes * MAX_GROWTH / 100).max(MIN_GROWTH);
+        if self.copies.len() >= MAX_COPIES || self.added + size(&body.expr) > budget {
+            return;
+        }
         for param in 0..params {
             let Some(record) = self.built(&body.expr, g, param) else {
                 continue;
@@ -225,7 +235,6 @@ impl Finder<'_> {
                 .filter_map(|((h, _), _)| self.function(*h))
                 .map(|(_, body)| size(&body.expr))
                 .sum();
-            let budget = (self.nodes * MAX_GROWTH / 100).max(MIN_GROWTH);
             if self.copies.len() + keys.len() > MAX_COPIES || self.added + nodes > budget {
                 return;
             }
@@ -809,16 +818,18 @@ impl Copier<'_> {
             out.extend(self.all(&args[at + 1..]));
             return Expr::Call(copy, out);
         }
-        let args = self.all(args);
         let inline = self.inline;
         let Some(body) = inline.get(&g) else {
-            return Expr::Call(g, args);
+            return Expr::Call(g, self.all(args));
         };
         // The helper's body, its parameters bound to the arguments in order.
+        // An argument is copied only when those before it have their slots:
+        // it's evaluated in their scope, so its own variables need others.
         let free = self.next;
         let mut lets = Vec::new();
         let mut map = HashMap::default();
-        for (p, arg) in args.into_iter().enumerate() {
+        for (p, arg) in args.iter().enumerate() {
+            let arg = self.expr(arg);
             let value = if trivial(&arg) {
                 arg
             } else {

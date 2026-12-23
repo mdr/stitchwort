@@ -95,6 +95,21 @@ pub fn native_with(
     options: Options,
     stack: usize,
 ) -> (Ran, Vec<String>) {
+    match native_unread(program, limits, options, stack) {
+        Ok((output, result, notes)) => (ended(output, result), notes),
+        Err(why) => ((String::new(), Err(why.join("; "))), why),
+    }
+}
+
+/// [`native_with`], with the error as the run gives it: [`ended`] keeps
+/// only which limit stopped a run. `Err` is why it can't be compiled.
+#[allow(clippy::type_complexity)]
+pub fn native_unread(
+    program: &Program,
+    limits: Limits,
+    options: Options,
+    stack: usize,
+) -> Result<(Vec<u8>, Result<(), RunError>, Vec<String>), Vec<String>> {
     let mut output = Vec::new();
     let executed_before = stitchwort_rt::machine::instructions_executed();
     // Compiled as `run --native` compiles it (stage NO5 of
@@ -105,10 +120,7 @@ pub fn native_with(
         let sized = stack_for(limits.frames as u64, islands.max_frame, &islands.widest)?;
         Ok((islands, sized))
     });
-    let (islands, sized) = match compiled {
-        Ok(compiled) => compiled,
-        Err(why) => return ((String::new(), Err(why.join("; "))), why),
-    };
+    let (islands, sized) = compiled?;
     let notes = vec![islands.note()];
     let result = run_main_native(
         Box::new(islands),
@@ -127,7 +139,7 @@ pub fn native_with(
             "the machine ran part of a native run"
         );
     }
-    (ended(output, result), notes)
+    Ok((output, result, notes))
 }
 
 pub fn ran_natively(notes: &[String]) -> bool {
