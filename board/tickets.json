@@ -1,5 +1,5 @@
 {
-  "next": 7618,
+  "next": 7619,
   "tickets": [
     {
       "id": 47,
@@ -71402,7 +71402,7 @@
       "labels": [
         "kind:docs"
       ],
-      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.",
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.\n\n23 Dec 14:11: Matt, tentatively: \"Possibly Files is a mistake to be supported in main\". The revision weighs it and words the question.\n\n23 Dec 14:13: D4168, Matt: no user native integrations for now; an FFI is on the backlog. The revision covers only what comes with Stitchwort.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -71576,6 +71576,21 @@
         "kind:docs"
       ],
       "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7618,
+      "title": "Users' own native code: some kind of FFI (a project binding its own native library)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "D4168, Matt, 23 Dec 2026: \"not yet, some kind of FFI might be something we add to the backlog, but for now we'll not support user native integrations.\" The first design, with providers named in stitchwort.yaml, is in docs/proposals/host-abilities.md at commit b7d8354932.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
