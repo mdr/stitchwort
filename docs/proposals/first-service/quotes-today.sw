@@ -1,17 +1,18 @@
 -- The first service as it runs today: POST /quotes with JSON, GET /zones/{id},
 -- its tests, and a `main` that serves requests. `Std.Http`, `Std.Json` and
--- `Throw` are the real library. Two parts are stand-ins: the loop, where
--- standard input stands for the socket (one request a line, `POST /quotes
--- {…}`), and the codecs the `@[json]` mark will write.
+-- `Throw` are the real library, and so are the routes. Two parts are
+-- stand-ins: the loop, where standard input stands for the socket (one
+-- request a line, `POST /quotes {…}`), and the codecs the `@[json]` mark
+-- will write.
 namespace Quotes
 
 import Std (Bytes, Described, Fail, Http, IO, Json, List, Nat, Option, Result, SafeNat, Text, Throw)
 import Std.Described.Data (DCase)
 import Std.Described.Shape (SRecord)
-import Std.Http (ApiError, Request, Response, Status)
+import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 
--- Part 1. Stand-ins for the socket and the route table
+-- Part 1. A stand-in for the socket
 
 --| A line of standard input as a request: `POST /quotes {"grams":1}`.
 def readLine (line: Text): Option Request := match line with
@@ -33,11 +34,6 @@ def serve (respond: Request → {Throw ApiError, Fail | e} Response): {IO, Parti
           | None => ()
         IO.print "${outcome.response.status} ${outcome.response.body.toTextLossy}"
     serve respond
-
---| A path segment as a number, or the 404 a path that names nothing gets.
-def natSegment (segment: Text): {Throw ApiError} Nat := match segment.toNat with
-  | Some n => n
-  | None => Http.refuse Status.notFound "no_such_route" "nothing here"
 
 -- Part 2. Stand-ins for `@[json]`: one mark each when SW-7692 lands
 
@@ -138,22 +134,23 @@ def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
   let Some zone := Zone.numbered id else Http.refuse Status.notFound "no_such_zone" "zones are numbered 1 to 3"
   { name = zone.name, pencePer100g = zone.rate }
 
---| Stand-in for the route list: a `match`, so no 405 and no listing.
-def routes (request: Request): {Throw ApiError} Response := match (request.method, request.path) with
-  | (Post, ["quotes"]) => Http.ok (quote (request.json Ask))
-  | (Get, ["zones", id]) => Http.ok (zoneRate (natSegment id))
-  | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
+def Paths.zone: Path Nat := Path.from "zones" |> .hole (Hole.nat "id")
 
-def main(): {IO, Partial} () := serve routes
+def routes: Http.Routes e := [
+  Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask)),
+  Route.on Get Paths.zone (id => Http.ok (zoneRate id))
+]
+
+def main(): {IO, Partial} () := serve routes.respond
 
 -- Tests
 
 test "a quote" :=
-  Http.answer routes (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
+  Http.answer routes.respond (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
     == Http.ok ({ pence = 320 }: Quote)
 
 test "a zone by its number" :=
-  Http.answer routes (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
+  Http.answer routes.respond (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
 
 test "each way of going wrong has its status" :=
   [
@@ -163,11 +160,17 @@ test "each way of going wrong has its status" :=
     Http.Test.postText "/quotes" "{\"postcode\":",
     Http.Test.get "/zones/9",
     Http.Test.get "/zones/seven",
-    Http.Test.get "/nowhere"
+    Http.Test.get "/nowhere",
+    Http.Test.get "/quotes"
   ].map
-    (request => (Http.answer routes request).status.code)
-    == [422, 422, 400, 400, 404, 404, 404]
+    (request => (Http.answer routes.respond request).status.code)
+    == [422, 422, 400, 400, 404, 404, 404, 405]
 
 test "a bad body says where" :=
-  (Http.answer routes (Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}")).body.toText
+  (Http.answer routes.respond
+    (Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}")).body.toText
     == Some "{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\",\"details\":{}}"
+
+test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat}"]
+
+test "a link to a zone" := Paths.zone.link 2 == "/zones/2"
