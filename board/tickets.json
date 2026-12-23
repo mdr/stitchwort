@@ -69399,16 +69399,16 @@
     {
       "id": 7484,
       "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "Built (23 Dec 2026, lane/SW-7484): crates/rt/src/loop_records.rs. Final timing, least of 5: memory-game -39.4% instructions on the ordinary build, -47.9% through clang; disk -5.0%, -5.9%; rest of the core ten, const-fold, rbmap 0.0%; 2018 day 6 -6.1%; 2021 day 17 -0.5% (estimated 7 to 21%). Figures and the changes to the design: docs/proposals/loop-records.md section 8, docs/performance/log.md. Needs an Opus review.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
