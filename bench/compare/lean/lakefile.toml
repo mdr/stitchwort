@@ -120,3 +120,7 @@ root = "Compare.StreamTake"
 [[lean_exe]]
 name = "bigfact"
 root = "Compare.Bigfact"
+
+[[lean_exe]]
+name = "generic"
+root = "Compare.Generic"

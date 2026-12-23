@@ -367,3 +367,12 @@ set = "general"
 style = "P/P"
 args = ["400000"]
 stitchwort = "bench/compare/bigfact/main.sw"
+
+# Fast exponentiation and polynomial multiplication over a `Semiring`
+# interface at `Int`, integers modulo a prime and 2 by 2 matrices, and a sort
+# of 100 records a round by their derived `Ord`; 6000 rounds.
+[generic]
+set = "general"
+style = "P/P"
+args = ["6000"]
+stitchwort = "bench/compare/generic/main.sw"
