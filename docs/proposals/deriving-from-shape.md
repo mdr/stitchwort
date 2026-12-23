@@ -1,10 +1,12 @@
 # Deriving code from a type's shape
 
-**Status:** a design paper for Matt's decisions (SW-3382, 23 December 2026,
-Fable; D3614 put the idea on the backlog, D4165 asked for this paper as
-groundwork for microservices). Nothing in the compiler or std changed. The
-experiments are in [deriving-from-shape/](deriving-from-shape/) and check
-with today's compiler.
+**Status:** a design paper for Matt's decisions (SW-3382, Fable; D3614
+put the idea on the backlog, D4165 asked for this paper as groundwork for
+microservices). Revised on 23 December 2026 after his answers D4169 to
+D4171: §0, §4.4, §5 and §6 are the design those answers give. Nothing in
+the compiler or std changed. The experiments are in
+[deriving-from-shape/](deriving-from-shape/) and check with today's
+compiler.
 
 Labels: **[run]** checked or run today with the release compiler;
 **[read]** from this repository's code or docs; **[web]** from a page
@@ -13,121 +15,137 @@ behind it. Sizes are agent time: hours of lane work.
 
 ## 0. The page that stands alone
 
-**The problem.** A JSON codec, a config reader, a database row decoder, a
-command line's record form and a test generator are all the same program:
-walk a type's constructors and fields, by name. Today only the compiler can
-do that walk. It does it for `==`, `<`, printing and `Finite` in 10,285
-lines of Rust [read], and D3614 rightly refused to add a library's own walk
-(`Args`) to that pile. So a service's author writes every codec by hand:
-`Parcel.toJson`, `Booking.fromJson`, four `JObject [...]` literals and four field lists in
+**The problem.** Turning a record into JSON, reading settings, reading a
+database row, a command line's record form and a test generator are all
+the same program: walk a type's constructors and fields, by name. Today
+only the compiler can do that walk. It does it for `==`, `<`, printing and
+`Finite` in 10,285 lines of Rust [read], and D3614 rightly refused to add a
+library's own walk (`Args`) to that pile. So a service's author writes
+every conversion by hand: `Parcel.toJson`, `Booking.fromJson`, four
+`JObject [...]` literals and four field lists in
 [microservices/layered.sw](microservices/layered.sw).
 
-**What you'd write.** Nothing on the type, and one call where the JSON is:
+**What you'd write.** A mark on each type that goes into JSON, and one
+call where the JSON is:
 
 ```
+@[json]
 type Booking = { postcode: Text, grams: Nat }
 
 let booking: Booking := Json.decode request.body     -- Err "$.grams: expected a number"
 { status = 201, body = Json.encode booked }
 ```
 
-**The recommendation.** One more derived interface, the last one the
-compiler needs to know: `Described`. For each type the compiler derives a
-plain value that describes it (`Booking.shape`: its constructors, field
-names, docs, defaults) and a pair of functions between the type and one
-universal value, `Data` ("constructor 0, fields `[DText …, DNat …]`"),
-with the proof that going there and back loses nothing. Everything else is
-ordinary library code: `Json.encode` is a function over `Shape` and `Data`
-that anyone can read, step through, test and prove about. The same
-description serves config readers, rows, `Args`' record form and
-generators. Not macros, for now: nothing a service needs requires them, and
-the description is exactly what a macro would be handed if we add them
-later.
+The mark is a promise the compiler checks: every field of `Booking` can
+itself go into JSON. It also tells a reader that this type is part of what
+the service says to the outside, and must stay convertible. A type that
+can't keep the promise is refused where it is marked:
 
-**Why this one.** I built the two "description as a value" designs by hand
-and ran them [run]:
+```
+[E-MARK-FIELD] Error: `Route` can't be marked `@[json]`: its field `handler` has no JSON form
+  13 │ type Route = { path: Text, handler: Request → {Log} Response }
+     │                            ── a function: there is no `Json.Codec (Request → {Log} Response)`
+  Note: mark a type that holds only the data (here `path`), and convert to it
+```
 
-- *Typed codes* ([codes.sw](deriving-from-shape/codes.sw), 417 lines): a
-  record, a union, a refined type whose decoder checks the proof, a new
-  type and `Page a`, one generic encoder and decoder, error paths, and the
-  round-trip theorem **proved once for every record and union**, in about
-  140 lines that went through at the first or second attempt. It cannot
-  describe a recursive type: the kernel refuses the fixpoint it needs
-  (`E-POSITIVITY`), and the Haskell-style knot does not tie in a total
-  language ([knot.sw](deriving-from-shape/knot.sw)).
-- *A universal value* ([data.sw](deriving-from-shape/data.sw), 200 lines):
-  the recommended design. It handles `Tree` with a `List Tree` inside,
-  passes the termination checker with no annotations, and reports
-  `$.children[0].weight: expected a number`.
+**The design in short.**
 
-**Its cost.** Speed: the generic codec is interpreted. A two-field record's
-encode-and-decode costs 0.07 µs written by hand and 0.4 to 0.7 µs through
-the description, 6 to 10 times more [run]; against a request that takes 7 µs
-before any JSON text is parsed this is tolerable, and a compiler pass can
-win it back later [guess]. Scope: a type customises its description once
-for every format (as Rust's serde does), not per format. Build: about 20 to
-30 lane-hours for the interface, the derivation, `Json` over it and the
-proofs [guess], in five stages of which the first needs no compiler change.
+- *One mark for each format.* `@[json]` promises JSON; a database library's
+  `@[row]` promises a row. They are different promises with different
+  names for the fields, and a type carries the ones it means (Matt's
+  leaning, 23 Dec 2026; §5.1).
+- *A name in the JSON that differs from the field's* is written on the
+  field: `@[json.name "tracking_id"] trackingId: Text` (D4171).
+- *Libraries work from a description of the type* (D4169, no macros). For
+  a marked type the compiler builds a plain value describing it (its
+  constructors, field names, defaults) and a pair of functions to and from
+  one universal value; `Json.encode` is ordinary library code over those.
+  An unmarked type gets no description, so no library can walk it.
+- *The check is ordinary instance search.* The mark asks for a `Json.Codec`
+  instance for each field's type. Functions have none, so they are
+  refused; `Nat`, `Text`, lists and other marked types have one. A sample
+  shows today's compiler already refuses the function field this way
+  ([marked-refused.sw](deriving-from-shape/marked-refused.sw)) [run].
+- *A library outside std adds its own format* by declaring its mark and
+  its field attributes in its own source (`attribute row derives
+  Sql.Row`); the compiler knows the form, not the names. A misspelt mark
+  or attribute is still an unknown-attribute error.
 
-**Your decisions** (§6): description as data or macros; derived for every
-type or only where asked; whether wire names live in attributes on the
-type.
+**Where this differs from the first version of this paper.** It
+recommended converting every type with no mark. Matt's answer (D4170)
+was the opposite: many types have no sensible JSON form, the mark
+documents the type, and the compiler should enforce it. Everything below
+is written to that.
+
+**Its cost.** A line on each type that crosses the boundary (six in
+`layered.sw`). Speed: the generic conversion is interpreted; a two-field
+record's encode-and-decode costs 0.07 µs written by hand and 0.4 to 0.7 µs
+through the description, 6 to 10 times more [run], tolerable against a
+request that takes 7 µs before any JSON text is parsed. Build: about 26 to
+42 agent hours in seven stages [guess], of which the first needs no
+compiler change.
+
+**Your decisions** (§6): how the mark is spelt; how numbers too big for
+other systems are written.
 
 ## 1. What people want to write
 
 ### 1.1 A library's user
 
-The types of `layered.sw`, and what each should mean on the wire. Nothing
-is written on a type unless it wants something unusual.
+The types of `layered.sw`, and what each should be in JSON. A type that
+goes into JSON is marked (§5.1); nothing else is written unless it wants
+something unusual.
 
 ```
-type UserId = new Text                                  -- "ada": a new type is its contents
-type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
+@[json] type UserId = new Text                          -- "ada": a new type is its contents
+@[json] type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
                                                         -- {"grams":1200}: the proof has no key,
                                                         -- and decoding 5000000 is refused
-type Booking = { postcode: Text, grams: Nat }           -- {"postcode":"EH1 1AA","grams":1200}
+@[json] type Booking = { postcode: Text, grams: Nat }   -- {"postcode":"EH1 1AA","grams":1200}
+@[json]
 type ParcelError =                                      -- {"tag":"NoSuchParcel","id":7}
   | WeightRefused (grams: Nat)
   | CourierRefused (why: Text)
   | NoSuchParcel (id: ParcelId)
-type Page (a: Type) = { items: List a, next: Option Nat }
+@[json] type Page (a: Type) = { items: List a, next: Option Nat }
                                                         -- {"items":[…]}: a missing Option is None
-type Tree = | Leaf (weight: Nat) | Node (label: Text) (children: List Tree)
-type Settings = { port: Nat := 8080, logLevel: Text := "info" }
+@[json] type Tree = | Leaf (weight: Nat) | Node (label: Text) (children: List Tree)
+@[json] type Settings = { port: Nat := 8080, logLevel: Text := "info" }
                                                         -- {} decodes: missing fields take defaults
 ```
 
-Renaming and tagging, where a wire format already exists (the JS boundary
-has this today as `@[js.name]` and `@[js.tag]` [read]):
+Renaming and tagging, where the JSON's names are already fixed by someone
+else (the JS boundary has this today as `@[js.name]` and `@[js.tag]`
+[read]):
 
 ```
-@[wire.tag "type"]
-type Shape = | @[wire.name "DOT"] Dot | Circle (@[wire.name "center_x"] centerX: Nat)
+@[json, json.tag "type"]
+type Shape = | @[json.name "DOT"] Dot | Circle (@[json.name "center_x"] centerX: Nat)
 ```
 
 Errors. A decoder that meets the wrong value says where (both run today in
-the experiments); a type that can't be described says which field stops it,
-as `==` does today [run, for `==` on `Weight`]:
+the experiments); a marked type that can't be converted says which field
+stops it (§5.2):
 
 ```
 Err "$.children[0].weight: expected a number"
 Err "$: missing field 'grams'"
 Err "$.tag: no case 'Lost'"
 
-[E-INSTANCE-NONE] Error: no `Described` instance for `Route`
-  Note: it isn't derived for `Route`: its field `handler` is a function; write the instance by hand
+[E-MARK-FIELD] Error: `Route` can't be marked `@[json]`: its field `handler` has no JSON form
 ```
 
 ### 1.2 A library's author
 
 The author of `Std.Json`, `Config`, `Sql.Row` or `Args` wants to write a
 total function over a type's constructors and fields, once, with no
-compiler work, and to prove a law about it once for all types:
+compiler work, to prove a law about it once for all types, and to say
+which types it can handle:
 
 ```
-def Json.encode [auto described: Described a] (x: a): Json
-def Json.decode [auto described: Described a] (json: Json): Result a Json.Error
-theorem Json.decodeEncode ∀ [auto described: Described a] (x: a): Json.decode (Json.encode x) = Ok x
+def Json.encode [auto codec: Json.Codec a] (x: a): Json
+def Json.decode [auto codec: Json.Codec a] (json: Json): Result a Json.Error
+theorem Json.decodeEncode ∀ [auto codec: Json.Codec a] (x: a): Json.decode (Json.encode x) = Ok x
 ```
 
 ## 2. What we have
@@ -209,7 +227,7 @@ let through, a codec that is a recursive *value* is not a structurally
 recursive *function*, so termination has nothing to hold on to.
 
 *Untyped, first-order* (facet, bevy_reflect, and serde's data model in
-spirit): §5's recommendation. The compiler derives:
+spirit): the design of §5. For a type that asks, the compiler derives:
 
 ```
 def Tree.shape: Shape := SUnion [
@@ -311,7 +329,7 @@ which is (a) with the interpreter run by the compiler.
 A tool, or an editor action as in Gleam, writes `Booking.toJson` into the
 file. No language change and fast code, but the generated text is ours to
 keep in step with the type, it is noise in review, and a law must be
-proved per copy. Worth having as an *escape* (§5.5), not as the mechanism.
+proved per copy. Worth having as an *escape* (§5.8), not as the mechanism.
 
 ## 4. How they compare
 
@@ -320,7 +338,7 @@ proved per copy. Worth having as an *escape* (§5.5), not as the mechanism.
 | Library author writes | total functions over `Shape`, `Data` | total functions over `Code` | a syntax generator | combinators | a generator tool |
 | Recursive, nested types | yes [run] | no: `E-POSITIVITY` [run] | yes, with a measure each | no: the knot [run] | yes, with a measure each |
 | Refined field checked | yes, in `fromData` | yes [run] | yes | yes | yes |
-| Law proved once for all types | yes; needs "data fits shape" (§5.4) | yes, proved [run] | no: per instance | per combinator | no |
+| Law proved once for all types | yes; needs "data fits shape" (§5.6) | yes, proved [run] | no: per instance | per combinator | no |
 | Run-time cost against hand-written | 6 to 10× [run] | 2.5 to 7× [run] | 1× | about 1× [guess] | 1× |
 | Read, step, debug | ordinary code | ordinary code, dependent types | generated code with no source | ordinary code | ordinary code, much of it |
 | New compiler machinery | one derivation | one derivation | staging, quotation, hygiene | a `deriving` form | none |
@@ -386,8 +404,8 @@ All with `/private/tmp/…/sw-now/stitchwort`, std from this worktree.
   lane-hours, from the 140 lines above]. (c) and (e) can only prove each
   instance.
 - *Errors.* Decode errors with paths work in both experiments. "No
-  instance" errors are instance search's, with the derivation's reason as
-  a note, as for `DecEq` today.
+  instance" errors are instance search's; the mark turns them into an
+  error at the type that names the field (§5.2).
 - *Check time per derived type.* A shape literal, two small functions and
   a proof that is one `rewrite` per constructor: nothing like the derived
   `DecEq` laws' cubic cost. `codes.sw`'s 60-odd declarations, five types
@@ -403,25 +421,315 @@ All with `/private/tmp/…/sw-now/stitchwort`, std from this worktree.
 With (a), `Json.encode` is a library function: go to definition lands in
 readable code, a goal mentioning it unfolds like any other, `stitchwort
 search` finds it by type, and hashes are those of ordinary definitions.
-`T.shape` is a constant a hover can print. There is no new syntax, so
-neither formatter changes and no slice of `tools/fmt` moves; wire-name
-attributes (§6, question 3) would be new attribute names only, which the
-formatters already print. With (c) each of these needs a design: where
+A marked type's description is a constant a hover can print. The mark and
+the names in the JSON are attributes, which both formatters already
+print; the one new piece of syntax is a library's `attribute` declaration
+(§5.1), which both must learn. With (c) each of these needs a design: where
 "go to definition" of generated code goes, how a goal shows it, what the
 formatter does with quotations, and what a generated definition's hash
 depends on.
 
-## 5. Recommendation
+### 4.4 What other languages do about the mark [web]
 
-**(a) with a universal value: one derived interface, `Described`; every
-shape-driven library is plain code over it.** (b) loses recursive types,
-which rules it out however well it proves. (c) is the only option that
-does everything, but it is a second language inside the language, and
-nothing in `layered.sw` needs it. If macros come later, `Shape` is the
-type a macro would be given, so this is a step towards them, not a
-detour.
+Checked today against each project's own docs or source; "ran" means a
+small probe was compiled, not a page read.
 
-### 5.1 The interface (std; the last built-in derivation)
+| | Marked? | A field that can't convert | Renaming | Same name twice | NaN, infinity | Big whole numbers |
+|---|---|---|---|---|---|---|
+| Rust serde | yes, `#[derive(Serialize)]` on each type [(docs)](https://serde.rs/derive.html) | compile error at the derive, the field labelled: ``the trait bound `fn() -> u32: serde::Serialize` is not satisfied`` (ran) | `#[serde(rename = "…")]` [(docs)](https://serde.rs/field-attrs.html); a misspelt one is ``unknown serde field attribute `abc` `` [(test)](https://github.com/serde-rs/serde/blob/master/test_suite/tests/ui/unknown-attribute/field.stderr) | not an error: writes `{"x":1,"x":2}` (ran); reading warns since [1.0.215](https://github.com/serde-rs/serde/releases/tag/v1.0.215) | written as `null` [(source)](https://github.com/serde-rs/json/blob/master/src/ser.rs) | all digits, as a number (ran, `u128`) |
+| Swift `Codable` | yes, `: Codable` on each type [(docs)](https://developer.apple.com/documentation/foundation/encoding-and-decoding-custom-types) | compile error on the type, `does not conform to protocol 'Decodable'`, with a note on the property: `cannot automatically synthesize 'Decodable' because 'NonCodable' does not conform` [(test)](https://github.com/swiftlang/swift/blob/main/test/decl/protocol/special/coding/struct_codable_nonconforming_property.swift) | a `CodingKeys` enum inside the type | not checked here | encoding throws by default [(source)](https://github.com/swiftlang/swift-foundation/blob/main/Sources/FoundationEssentials/JSON/JSONEncoder.swift) | not checked here |
+| Kotlin | yes, "Serializable classes have to be explicitly marked" [(docs)](https://github.com/Kotlin/kotlinx.serialization/blob/v1.8.0/docs/basic-serialization.md) | compile-time: "Serializer was not found for type 'X'. To use a context serializer as the fallback, explicitly annotate type or property with '@Contextual'" [(source)](https://github.com/JetBrains/kotlin/blob/master/plugins/kotlinx-serialization/kotlinx-serialization.k2/src/org/jetbrains/kotlinx/serialization/compiler/fir/checkers/KtDefaultErrorMessagesSerialization.kt) | `@SerialName` | a compile-time diagnostic, "duplicate serial name for property" (same file; error or warning not confirmed) | encoding throws unless `allowSpecialFloatingPointValues` [(source)](https://github.com/Kotlin/kotlinx.serialization/blob/master/formats/json/commonMain/src/kotlinx/serialization/json/internal/JsonExceptions.kt) | not checked here |
+| Lean 4 | yes, `deriving ToJson` on each type | error at the `deriving` clause: `failed to synthesize instance of type class ToJson NoJ` (ran) | none found | not checked here | written as the strings `"NaN"`, `"Infinity"` [(source)](https://github.com/leanprover/lean4/blob/master/src/Lean/Data/Json/FromToJson/Basic.lean) | a `Nat` in full as a number (ran, 2^70); `UInt64` as a string, "because JavaScript cannot represent 64-bit numbers" (same file) |
+| Go `encoding/json` | **no**: "Each exported struct field becomes a member of the object" [(source)](https://github.com/golang/go/blob/master/src/encoding/json/encode.go) | found only when the program runs: `json: unsupported type: func()` | a tag, `json:"name"` | not checked here | a run-time `UnsupportedValueError` | not checked here |
+
+What this says for us:
+
+- *The four with a mark all check it the way §5.2 does*: the mark asks
+  for the format's instance for each field's type, and a missing one is a
+  compile error. The one without a mark, Go, is the one that finds a
+  function field only when the program runs.
+- *Where the error points varies*, and the best of them (Swift, serde)
+  name the type and the field. Lean's names only the missing instance.
+  §5.2's message follows the better ones.
+- *JSON's own rules*: RFC 8259 §6 says "Numeric values that cannot be
+  represented in the grammar below (such as Infinity and NaN) are not
+  permitted", and that whole numbers within ±(2^53 − 1) "are interoperable
+  in the sense that implementations will agree exactly on their numeric
+  values" [(RFC)](https://www.rfc-editor.org/rfc/rfc8259.txt). Nobody
+  agrees what to do outside those: `null`, a string, or an error for NaN;
+  digits or a string for big numbers (protobuf's JSON form writes every
+  64-bit integer as a string [(docs)](https://protobuf.dev/programming-guides/json/)).
+- *Keys that aren't text*: serde fails at run time with "key must be a
+  string" (ran); Swift and Kotlin (with an option) fall back to an array
+  of alternating keys and values. §5.2 refuses at compile time and points
+  at a list of pairs.
+
+## 5. The design
+
+**Libraries work from a description of each type (option (a) with a
+universal value; D4169), and a type gets a description only where it is
+marked for a format (D4170).** (b) loses recursive types, which rules it
+out however well it proves. (c), macros, is the only option that does
+everything, but it is a second language inside the language, and nothing
+in `layered.sw` needs it. If macros come later, `Shape` is the type a
+macro would be given.
+
+### 5.1 The mark
+
+Three spellings, on a record, a union and a type with a parameter.
+
+*A. An attribute named for the format* (recommended):
+
+```
+@[json]
+type Booking = { postcode: Text, grams: Nat }
+
+@[json]
+type ParcelError =
+  | WeightRefused (grams: Nat)
+  | CourierRefused (why: Text)
+  | NoSuchParcel (id: ParcelId)
+
+@[json]
+type Page (a: Type) = { items: List a, next: Option Nat }
+```
+
+*B. One attribute that names the library's interface:*
+
+```
+@[derive Json.Codec]
+type Booking = { postcode: Text, grams: Nat }
+
+@[derive Json.Codec]
+type Page (a: Type) = { items: List a, next: Option Nat }
+```
+
+*C. A clause after the type:*
+
+```
+type Booking = { postcode: Text, grams: Nat } deriving Json.Codec
+
+type ParcelError =
+  | WeightRefused (grams: Nat)
+  | CourierRefused (why: Text)
+  | NoSuchParcel (id: ParcelId)
+  deriving Json.Codec
+```
+
+A is the shortest, sits above the type where `@[js.unboxed]` already sits
+[read], and gives the field attributes a matching name (`@[json.name]`).
+Its cost is that a library must declare its mark (below). B needs no
+declaration, but the field's attribute has nothing short to be called
+(`@[name Json.Codec "tracking_id"]`), and the mark reads as an instruction
+to the compiler, not a fact about the type. C is new syntax for both
+formatters and their proofs, comes after the last constructor of a long
+union where a reader may not see it, and still needs attributes for the
+names. A fourth, a separate line `instance Booking.json: Json.Codec
+Booking := derived`, can sit far from the type, so it documents nothing.
+
+**One mark for each format.** Matt's leaning (23 Dec 2026): "separate
+marks might make sense, it could be completely different convention on
+wire to DB". One mark for every format ("this type is plain data") would
+be one line fewer on a type used two ways, but it promises too much and
+too little at once: a `Map Text Nat` is fine in JSON and has no column in
+a row, and the two need different names for the same field. So each
+format has its own mark and its own names, and a field may carry both:
+
+```
+@[json, row]
+type Parcel = {
+  @[json.name "trackingId", row.name "tracking_id"] tracking: Text,
+  postcode: Text,
+  grams: Nat
+}
+```
+
+That keeps the door open. Often two types and a function between them
+are better: when the stored record and the one shown outside hold
+different facts, or will change at different times. `layered.sw` is that
+case: a stored `Parcel` has an owner and a proved weight, and what a
+caller sees is three plain facts, so §5.5 gives it a `ParcelView` and
+marks only that. One type with two marks suits a record that really is
+the same facts in both places, spelt differently.
+
+**How a library adds a format.** The compiler does not know `json` or
+`row`. A library declares its mark and its field attributes beside its
+interface, and std's JSON does the same (the syntax is invented here):
+
+```
+--| Values of this type can be written as JSON and read back.
+attribute json derives Json.Codec
+--| The key (for a field) or the tag's value (for a constructor) in the JSON, instead of its own name.
+attribute json.name (name: Text) on field, constructor
+--| The key that says which constructor an object is, instead of "tag".
+attribute json.tag (key: Text) on type
+```
+
+An attribute is usable where its library is imported. So the set of
+attributes a file may use is still known before the file is checked, and a
+misspelt one is still `E-ATTRIBUTE-UNKNOWN` with a suggestion, as today
+[read]: `@[jsn]`, `@[json.nmae "x"]`. A field attribute on a type without
+its mark (`@[json.name]` and no `@[json]`) is an error too: it would do
+nothing. This is one piece of compiler work, done once; a new format
+after it needs none.
+
+**The description is built only where a mark asks.** The alternative is to
+build one for every type and let the mark be only a checked promise. The
+difference is what an unmarked type risks. With a description for every
+type, any library function can walk any value: a helper that logs "whatever
+it is given" prints a `Credentials` record's fields, and the mark on other
+types did nothing to stop it. With descriptions only where marked, an
+unmarked type cannot be walked by any such library, and a marked type that
+holds it is refused. So: only where marked, and the description lives
+inside the format's instance (§5.3), not in an instance of its own. Two
+limits to say plainly. The mark is on the type, not the field: a marked
+record with `password: Text` sends the password. The protection is a type
+of its own, left unmarked (`type Password = new Text`), which no marked
+type can then hold. And printing is derived for every type today (D3609),
+so `"${credentials}"` in a log line shows the secret whatever this paper
+decides; that is a separate question.
+
+### 5.2 What the compiler checks
+
+Short examples first. All of these are in a type marked `@[json]`:
+
+```
+postcode: Text                      -- fine: Text has a JSON form
+items: List Booking                 -- fine if Booking is marked
+handler: Request → Response         -- refused: a function
+task: () → {IO} Nat                 -- refused: a function (what it may do makes no difference)
+ok: 0 < grams ∧ grams ≤ 30000       -- fine: no key; checked again when read
+sorted: ∀ (i: Nat) => …             -- refused: can't be checked when read
+item: Type                          -- refused: a type is not a value at run time
+counts: Map Text Nat                -- fine: an object
+byId: Map ParcelId Parcel           -- refused: JSON keys are text; use List (ParcelId, Parcel)
+ratio: Float                        -- refused in the first version (below)
+at: Timestamp                       -- refused until Timestamp is marked or given a conversion
+```
+
+**The rule.** For a type marked `@[m]`, where the library said `attribute
+m derives I`:
+
+1. *Every data field's type needs an instance of `I`*, found by ordinary
+   instance search. The library gives instances for the types it knows how
+   to write (`Nat`, `Int`, `Text`, `Bool`, `List a` and `Option a` where
+   `a` has one, `Map Text v`); a marked type has one; a function has none,
+   whatever its abilities, because the library gives none.
+2. *A proof field has no key.* It is fine if its proposition can be
+   decided (it has a `Decidable` instance), because reading a value must
+   check it again: a `Weight` of 5,000,000 g is refused when decoded. This
+   is what the JS boundary does today [read]. One that can't be decided is
+   refused.
+3. *A field that is a type, and a type with an index* (a family such as
+   `Vec n`), are refused: nothing of them exists at run time to write, and
+   a reader couldn't choose them.
+4. *A type with a parameter* gets an instance that asks for its
+   parameter's: `Page a` can go into JSON when `a` can. Nothing is checked
+   about `a` at the mark; `Json.encode (page: Page (Nat → Nat))` fails
+   where it is written, with today's "no instance" error. A proved sample
+   of this shape is `Page.shaped` in `codes.sw` [run].
+5. *A recursive type* counts itself as marked while its fields are
+   checked, so `Tree` with `children: List Tree` is fine. For types
+   defined together, each must carry the mark, and the error names the one
+   that doesn't.
+6. *The names must differ* (§5.4).
+
+**Who checks.** The library decides what is safe, by which instances
+exist; the compiler asks for them, one per field, and words the error.
+That is the least machinery I found: no new kind of check, and the same
+arrangement as Rust's serde, Swift's `Codable`, Kotlin's `@Serializable`
+and Lean's `deriving ToJson` (§4.4). Today's compiler already behaves this
+way when the instance the mark would generate is written by hand
+([marked.sw](deriving-from-shape/marked.sw) checks and its test passes;
+[marked-refused.sw](deriving-from-shape/marked-refused.sw) is refused)
+[run]:
+
+```
+[E-INSTANCE-NONE] Error: no `Marked.Json.Codec` instance for `Nat → Nat`
+ 41 │   { encode = r => JObject [("path", Json.encode r.path), ("handler", Json.encode r.handler)] }
+    │                                                                      ── this needs `Json.Codec (Nat → Nat)`
+1 error: in `Marked.Route.jsonCodec`
+```
+
+That message points into generated code a user never wrote. The mark's
+own error points at the type and the field instead. The three shapes it
+takes (wording designed here, not built):
+
+```
+[E-MARK-FIELD] Error: `Route` can't be marked `@[json]`: its field `handler` has no JSON form
+    ╭─[ routes.sw:12:1 ]
+ 12 │ @[json]
+    │ ───┬───
+    │    ╰── marked here
+ 13 │ type Route = { path: Text, handler: Request → {Log} Response }
+    │                            ───────────────┬────────────────
+    │                                           ╰── a function: there is no `Json.Codec (Request → {Log} Response)`
+────╯
+  Note: mark a type that holds only the data (here `path`), and convert to it
+
+[E-MARK-FIELD] Error: `Booked` can't be marked `@[json]`: its field `at` has no JSON form
+ 21 │ type Booked = { id: ParcelId, at: Timestamp }
+    │                               ──────┬──────
+    │                                     ╰── `Timestamp` (Std.Time) is not marked `@[json]`
+  Note: if `Timestamp` is yours, mark it. If not, say how it converts, once:
+        instance Timestamp.json: Json.Codec Timestamp := Json.Codec.via Timestamp.toText Timestamp.parse Timestamp.parseOwn
+        or keep it out of `Booked` and convert to a type that holds text
+
+[E-MARK-FIELD] Error: `Sorted` can't be marked `@[json]`: its field `inOrder` can't be checked when a value is read
+ 30 │ type Sorted = { items: List Nat, inOrder: ∀ (i j: Nat) => … }
+    │                                  ─────────────┬────────────
+    │                                               ╰── a proof with no `Decidable` instance
+  Note: give the proposition a `Decidable` instance, or state it with a function that returns `Bool`
+```
+
+The first and third notes are the compiler's, the same for every format.
+A note that only a library can write ("JSON has no NaN") waits for a
+later, small addition: a line of help a library attaches to a type it
+deliberately gives no instance [guess: 1 to 2 agent hours]. Until then
+such a field gets the second message's first line and the library's docs.
+
+**The cases one by one.**
+
+- *`Map` with keys that aren't text.* JSON objects have text keys. The
+  library gives `Json.Codec (Map k v)` only where `k` is `Text` or a new
+  type over `Text` (the JS boundary's rule today [read]); for anything
+  else the field is refused and the fix is `List (k, v)`, which is an
+  array of pairs. Decided here; writing a `Nat` key as its digits can be
+  added later without breaking anything.
+- *`Float`.* JSON has no NaN and no infinities (§4.4), so a `Float` field
+  can hold values that have no JSON form, and `Json.encode` would have to
+  be able to fail for every type. The first version gives `Float` no
+  instance, so the field is refused. A later version can add a type of
+  finite floats, or a way to say "as null". Decided here because adding an
+  instance later breaks nothing, and removing one would.
+- *Big `Nat` and `Int`.* Our numbers have no largest value; many readers
+  of JSON keep numbers as 64-bit floats and silently lose digits above
+  2^53 (§4.4). This is a choice about the JSON, not about safety, and it
+  is question 2 in §6.
+- *A type whose fields are meant to be private.* I found no private
+  fields in docs/syntax.md, so today this is by convention. A mark is
+  written by the type's author, in its file, so nobody else can open a
+  type up. But decoding builds a value from its fields without calling the
+  author's checking constructor. An invariant written as a proof field is
+  checked (rule 2); one kept only by convention is not. For those, don't
+  mark the type: give it a conversion by hand.
+- *A type from a library that its author didn't mark.* Refused as a
+  field, with the second message. The user's ways out, in order of
+  preference: a type of their own for what goes outside, with a
+  conversion (`ParcelView`); or a hand-written instance for the library's
+  type, where the rules for instances allow one.
+- *A hand-written conversion standing in for the mark.* An instance of the
+  format's interface written by hand satisfies rule 1 exactly as a mark
+  does. It is given as a conversion to and from a type that already has
+  one, with the proof that reading undoes writing: `Json.Codec.via
+  Timestamp.toText Timestamp.parse Timestamp.parseOwn` ("a timestamp is
+  its text in JSON"). Because the instance belongs to the format, the same
+  type can be text in JSON and a number in a row. Free-form hand-written
+  JSON for one type (an encoder that builds any `Json` it likes) is not
+  offered in the first version: the once-proved round trip (§5.6) would
+  not cover it.
+
+### 5.3 The interface, and what the mark generates
 
 ```
 --| Any value of a described type: which constructor, and its fields in declared order.
@@ -431,58 +739,115 @@ type Data = | DNat (number: Nat) | DInt (number: Int) | DText (text: Text) | DBo
 type Shape = | SNat | SInt | SText | SBool | SList (item: Shape) | SOption (item: Shape)
   | SUnion (name: Text) (alts: List Alt) | SRef (name: Text)      -- a type of the same group
 type Alt = { tag: Text, fields: List Field }
-type Field = { name: Text, shape: Shape, doc: Text, default: Option Data, wire: List (Text, Text) }
+type Field = { name: Text, shape: Shape, doc: Text, default: Option Data }
 
-interface Described (a: Type) = {
+--| A type's description: what its data looks like, the way there, and the way back.
+type Described (a: Type) = {
   shape: Shape,
   toData: a → Data,
-  fromData: Data → Result a Text,                -- re-establishes proof fields, or refuses
+  fromData: Data → Result a Text,                -- checks proof fields again, or refuses
   thereAndBack: ∀ (x: a) => fromData (toData x) = Ok x,
   fits: ∀ (x: a) => (toData x).Fits shape,
   sound: shape.Sound                             -- names differ; closed by computing
 }
+
+--| The promise that values of `a` can be written as JSON and read back.
+interface Json.Codec (a: Type) = { described: Described a }
+
+def Json.encode [auto codec: Json.Codec a] (x: a): Json :=
+  Json.ofData codec.described.shape (codec.described.toData x)
+
+def Json.decode [auto codec: Json.Codec a] (json: Json): Result a Json.Error :=
+  (Json.toData codec.described.shape json).andThen (data => codec.described.fromData data |> .mapErr Json.Error.refused)
 ```
 
-The compiler derives it as it derives `Show`: generated source, kernel
-checked, a helper per container for nested types, `[auto]` prerequisites
-for type parameters, a note saying why not when it can't (a function
-field, an index, a field whose type depends on an earlier data field). A
-`new` type has its contents' description. A proof field has no data and is
-re-established in `fromData` by its decision procedure, as at the JS
-boundary. A module's own `Described` instance replaces the derived one.
-(`data.sw` uses a simpler `SSelf`; the real `Shape` names its references,
-or a parameter's shape placed inside another would capture the wrong
-"self".)
+`Described` is an ordinary record type, not an interface: there is no
+instance of it to find, so the only way to a type's description is
+through a format's instance. For `@[json] type Booking` the compiler
+checks the fields (§5.2), then generates source, which the kernel checks
+as it checks derived `Show` today [read]: `Booking`'s description, built
+from the descriptions inside its fields' `Json.Codec` instances and using
+the `json.name` of each field, and `instance Booking.json: Json.Codec
+Booking`. A second mark generates a second description with that format's
+names. A `new` type has its contents' description. Nested and recursive
+types get a helper for each container, as the built-in derivations do.
+(`data.sw` is the hand-written model of the generated code for a
+recursive type [run]. It uses a simpler `SSelf`; the real `Shape` names
+its references.)
 
-### 5.2 Declaring a derivable library: `Std.Json`
+What the compiler asks of a library's interface is small: it has a field
+holding a `Described a`. Details of that convention are implementation,
+decided in stage 2.
 
-There is nothing to declare. The library is functions:
+`Config.read`, `Sql.Row.decode`, `Args.record` and `Gen.any` have the same
+form as `Json.encode`, each with its own interface and mark, and need no
+compiler work each.
+
+### 5.4 The name in the JSON
 
 ```
-def Json.encode [auto described: Described a] (x: a): Json :=
-  Json.ofData described.shape (described.toData x)
+@[json]
+type Parcel = { @[json.name "tracking_id"] trackingId: Text, grams: Nat }
+-- {"tracking_id":"PX-7","grams":1200}
 
-def Json.decode [auto described: Described a] (json: Json): Result a Json.Error :=
-  (Json.toData described.shape json).andThen (data => described.fromData data |> .mapErr Json.Error.refused)
-
---| Decoding undoes encoding, for every described type.
-theorem Json.decodeEncode ∀ [auto described: Described a] (x: a): Json.decode (Json.encode x) = Ok x
+@[json, json.tag "type"]
+type Shape = | @[json.name "DOT"] Dot | Circle (@[json.name "center_x"] centerX: Nat)
+-- {"type":"DOT"}   {"type":"Circle","center_x":3}
 ```
 
-with `Json.ofData` and `Json.toData` as in `data.sw`. `Config.read`,
-`Sql.Row.decode`, `Args.record` and `Gen.any` have the same form and need
-no compiler work each.
+- *The spelling* is `@[json.name "…"]` on the field (D4171, with Matt's
+  own suggestion for the name). It follows `@[js.name]`, which the JS
+  boundary has in the same three places [read], and it follows §5.1: each
+  format's names begin with its mark's name, so a row's is `@[row.name]`.
+- *A union* is an object with a key saying which constructor it is:
+  `"tag"` unless `@[json.tag]` gives another, with the constructor's name
+  as its value unless `@[json.name]` on the constructor gives another.
+- *Two fields with the same name in the JSON*, two constructors with the
+  same tag value, or a field whose name is the tag's key: an error at the
+  mark, naming both (`E-MARK-NAME-CLASH: fields `id` and `ident` of
+  `Parcel` are both "id" in the JSON`), as the JS boundary's
+  `E-JS-NAME-CLASH` is today [read]. This is not only tidiness: the
+  round-trip proof in `codes.sw` fails exactly when two names clash [run].
+  The check is the `sound` field of the description, which the compiler
+  closes by computing; the message is the compiler's.
+- *A misspelt attribute* (`@[json.nmae "x"]`) is `E-ATTRIBUTE-UNKNOWN`
+  with a suggestion; `@[json.name]` with no `@[json]` on the type, or on
+  a proof field (which has no key), is `E-ATTRIBUTE`, as for `js.name`
+  today [read].
+- *A whole convention* (every field in snake case) is not an attribute in
+  the first version; write the names that differ. An attribute on the
+  type (`@[json.names snakeCase]`) fits the same scheme later.
 
-### 5.3 `layered.sw` with it
+### 5.5 `layered.sw` with it
 
 Gone: `Parcel.toJson`, `Booking.fromJson`, `Json.field`, `Json.asNat`,
 `Json.asText`, `parcelTo` and every `JObject [...]` literal outside the
-library; roughly 25 of the file's lines, and every later type costs none.
+library; roughly 25 of the file's lines for 6 marks.
 
 ```
+@[json]
+type ParcelId = new Nat
+
+@[json]
 type Booking = { postcode: Text, grams: Nat }
+
+@[json]
 type Booked = { id: ParcelId, pence: Nat }
+
+@[json]
 type ParcelView = { postcode: Text, grams: Nat, pence: Nat }
+
+@[json]
+type ParcelError =
+  | WeightRefused (grams: Nat)
+  | CourierRefused (why: Text)
+  | NoSuchParcel (id: ParcelId)
+
+@[json]
+type ApiError = { status: Nat, code: Text, message: Text, details: Json }
+
+-- not marked: it holds its owner, and is what the service stores, not what it says
+type Parcel = { owner: UserId, postcode: Text, weight: Weight, pence: Nat }
 
 def Parcel.view (parcel: Parcel): ParcelView :=
   { postcode = parcel.postcode, grams = parcel.weight.grams, pence = parcel.pence }
@@ -506,98 +871,143 @@ def ParcelController.show … := { status = 200, body = Json.encode (calling (()
 -- in the tests:   post "s3cret" (Json.encode ({ postcode = "EH1 1AA", grams = 1200 }: Booking))
 ```
 
-What stays by hand is the part that is a decision, not plumbing:
-`Parcel.view` (the wire shows three of a parcel's facts and hides its
-owner), and the status and code for each error. A bad body now answers
-`400 $.grams: expected a number` instead of `expected a number`. (`let Ok
-x := … else why => …` is written as I'd want it; today's `let … else` does
-not bind the other case.)
+The marks now say which types are the service's outside: a reader sees
+that `Parcel` and `UserId` are not among them, and `Json.encode parcel`
+does not compile. `Json` itself has an instance from the library, which
+is how `ApiError` holds free-form details. What stays by hand is the part
+that is a decision, not plumbing: `Parcel.view` and the status and code
+for each error. A bad body now answers `400 $.grams: expected a number`
+instead of `expected a number`. (`let Ok x := … else why => …` is written
+as I'd want it; today's `let … else` does not bind the other case.)
 
-### 5.4 The round trip
+### 5.6 The round trip
 
-The statement is §5.2's, with no conditions for the caller: `sound` and
-`fits` are fields of `Described` that the derivation proves. The library
-proves once that `Json.toData shape (Json.ofData shape data) = Ok data`
-for sound shapes and fitting data; `codes.sw` is that proof in the typed
-setting. Two honest limits: it is the law for the JSON *value*, and a
-printer and parser of JSON text need their own (that is `Std.Json`'s work,
-not this paper's); and the other direction (`encode (decode json) = json`)
-is false by design, since unknown fields are skipped and field order is
+```
+--| Decoding undoes encoding, for every type with a JSON form.
+theorem Json.decodeEncode ∀ [auto codec: Json.Codec a] (x: a): Json.decode (Json.encode x) = Ok x
+```
+
+No conditions for the caller: `sound` and `fits` are fields of the
+description that the generated code proves. The library proves once that
+`Json.toData shape (Json.ofData shape data) = Ok data` for sound shapes
+and fitting data; `codes.sw` is that proof in the typed setting [run].
+Two honest limits: it is the law for the JSON *value*, and a printer and
+parser of JSON text need their own (that is `Std.Json`'s work, not this
+paper's); and the other direction (`encode (decode json) = json`) is
+false by design, since unknown fields are skipped and field order is
 free.
 
-### 5.5 Built-ins, limits
+### 5.7 Keeping the promise
 
-- **Should `Show`, `DecEq`, `Ord`, `Finite` move onto it? No.** `DecEq` and
-  `Ord` carry laws stated about the type's own constructors that `==`,
-  `auto` and the cost proofs compute with, and their speed matters;
-  through `Data` both would get worse. `Show` could move and would lose a
-  field type's own `Show` instance for nothing gained. What should move is
-  the next would-be built-in: `Args`' record form, and in time the JS
-  boundary's codec, which is this design with the walk in Rust.
+What the mark protects: the type can always be converted. Add a field
+that holds a function, or a type nobody marked, and the file stops
+compiling at the mark, with the field named. That is the "must be kept
+serialisable" Matt asked for.
+
+What it does not protect: *what the JSON looks like*. Renaming `grams` to
+`weight` compiles, and every caller that sends `"grams"` now gets `missing
+field 'weight'`. Removing a field, changing a field's type and renaming a
+constructor break callers the same way. The compiler cannot know which
+of these is a mistake.
+
+A cheap guard is worth having, and it falls out of the description being
+a value: a function that prints a marked type's JSON form as text, and a
+one-line test that pins it.
+
+```
+test "Booking's JSON" := Json.outline [a := Booking] == "{postcode: Text, grams: Nat}"
+```
+
+Now a rename fails a test whose text says what the callers were promised,
+and the change to the test shows up in review beside the rename. It is
+about an hour of library work on top of stage 1 [guess], and optional for
+the user. Recording the outlines in a file that a tool keeps up to date,
+and deciding which changes are safe for old callers (a new field with a
+default is; a removed one isn't), is a versioning system, and is not
+designed here.
+
+### 5.8 Built-ins, limits
+
+- **Should `Show`, `DecEq`, `Ord`, `Finite` move onto descriptions? No.**
+  `DecEq` and `Ord` carry laws stated about the type's own constructors
+  that `==`, `auto` and the cost proofs compute with, and their speed
+  matters; through `Data` both would get worse. They also stay derived
+  for every type with no mark: comparing two values promises nothing to
+  the outside. What should move is the next would-be built-in: `Args`'
+  record form, and in time the JS boundary's conversion, which is this
+  design with the walk in Rust.
 - **What it can't do.** Make declarations (lenses, builders, typed query
-  builders): that needs (c). Per-format customisation of one type: a type
-  says once what its data is (a `Timestamp` as text), and every format
-  sees that, as with serde's data model; a format-specific exception is a
-  hand-written codec for the enclosing type. Functions, indexed families
-  and fields whose types depend on earlier data: no description. Generated
-  test values for refined types: `Gen.any` would have to guess a `Weight`,
-  so those want a hand-written generator. Speed within a factor of two of
+  builders): that needs macros. Functions, indexed families and fields
+  whose types depend on earlier data: no description. Generated test
+  values for refined types: `Gen.any` would have to guess a `Weight`, so
+  those want a hand-written generator. Speed within a factor of two of
   hand-written code, until the optimiser learns to specialise an
   interpreter for a constant description; where that matters before then,
-  a `stitchwort` code action that writes the codec out (option e) is the
-  escape.
+  a `stitchwort` code action that writes the conversion out (option e) is
+  the escape.
 
-### 5.6 Stages
+### 5.9 Stages
 
-| Stage | What | Lane-hours [guess] | Shows |
+Sizes are guesses in agent hours. Over this repository's closed tasks the
+median took a third of its estimate, so read them as upper ends.
+
+| Stage | What | Agent hours [guess] | Shows |
 |---|---|---|---|
-| 1 | `Std.Described` (`Data`, `Shape`, the interface, instances for std's types by hand) and `Json.encode`/`decode` over it, with hand-written instances for `layered.sw`'s types. No compiler change. | 4 to 6 | the end state's user code, minus the derivation |
-| 2 | The compiler derives `Described`: records, unions, parameters, new types, proof fields, recursion, nesting, defaults and docs. `layered.sw` rewritten as §5.3. | 6 to 10 | §1.1 entire |
-| 3 | `Json.decodeEncode`, proved once (`Fits`, `Sound`, the derived `fits`). | 4 to 6 | the law |
-| 4 | A second and third consumer: `Args.record` (the A2 that D3614 dropped) and a config or environment reader. | 4 to 6 | that the description is general, not JSON-shaped |
-| 5 | Speed, only if a service benchmark asks: paths built on the way out; specialising a recursive function for a constant data argument in `opt.rs`. | 4 to 8 | the factor against hand-written |
+| 1 | `Std.Described` (`Data`, `Shape`, the record) and `Std.Json`'s `Json.Codec`, `encode`, `decode` and `outline` over it; instances for std's types; instances for `layered.sw`'s types written by hand as the mark would generate them. No compiler change. | 4 to 6 | the end state's user code, with a hand-written instance where each mark will be |
+| 2 | `attribute … derives …` declarations and the mark: the field checks and `E-MARK-FIELD`'s three messages; the generated description and instance for records, unions, parameters, new types, proof fields, recursion, nesting and defaults. Both formatters print the new declaration. `layered.sw` rewritten as §5.5. Guide and `docs/syntax.md`. | 8 to 12 | §5.1, §5.2, §5.5 |
+| 3 | Field and constructor attributes declared by a library; `json.name`, `json.tag`; `E-MARK-NAME-CLASH`. | 2 to 3 | §5.4 |
+| 4 | `Json.decodeEncode`, proved once (`Fits`, `Sound`, the generated `fits`). | 4 to 6 | the law |
+| 5 | A second format with its own mark, outside `Std.Json`: a settings or environment reader, or `Args.record` (the A2 that D3614 dropped). One record carrying both marks. | 3 to 5 | that a format needs no compiler work, and that the description is not JSON-shaped |
+| 6 | A library's own help line for a type it gives no instance (`Float`, a `Map` key). | 1 to 2 | the last of §5.2's messages |
+| 7 | Speed, only if a service benchmark asks: paths built on the way out; specialising a recursive function for a constant data argument in `opt.rs`. | 4 to 8 | the factor against hand-written |
 
 **What would tell us to stop.** After stage 1: if the hand-written
-instances read worse than hand-written codecs, the interface is wrong.
-After stage 2: if nested containers beyond `List` and `Option` (a `Map
-Text Tree`) need a helper the derivation can't generate. After stage 3: if
-the law needs a condition a user must discharge. After stage 4: if the
-second consumer needs things `Shape` can only carry as untyped strings.
-Any of these is evidence for (c), and nothing built is wasted by it.
+instances read worse than hand-written conversions, the interface is
+wrong. After stage 2: if nested containers beyond `List` and `Option` (a
+`Map Text Tree`) need a helper the compiler can't generate, or if building
+a type's description from its fields' instances (instead of one fixed
+description for each type) makes the generated proofs hard. After stage
+4: if the law needs a condition a user must discharge. After stage 5: if
+the second format needs things `Shape` can only carry as untyped strings.
+Any of these is evidence for macros, and nothing built is wasted by it.
 
 ## 6. Questions that are Matt's
 
-1. **Description as data, or macros?** *Recommend: data* (§5). Its cost:
-   generic code runs 6 to 10 times slower than hand-written until stage 5,
-   and libraries cannot generate declarations. Macros' cost: staging,
-   quotation, hygiene and tool support, perhaps ten times the build
-   [guess], and no law proved once. This is D3614's "maybe it's macros",
-   answered "not yet, and here is the bridge".
-2. **Derived for every type, or only where asked?** *Recommend: for every
-   type whose constructors are visible, derived the first time something
-   asks for it*, as `==` and printing are for every type (D3609), with no
-   syntax. Its cost: any such type can be turned into JSON without its
-   author having said so, and a secret in a record prints in a log unless
-   the type writes its own instance. The alternative is a marker
-   (`deriving Described`, or an attribute), which is new syntax for both
-   formatters and a line on most service types.
-3. **Do wire names live on the type?** *Recommend: yes, as open
-   attributes* (`@[wire.name "center_x"]`, `@[wire.tag "type"]`) that the
-   compiler copies into `Shape` uninterpreted and libraries read, one
-   spelling for every format, with `@[js.name]` becoming the same thing in
-   time. Its cost: attributes stop being a closed set, so a misspelt one
-   is caught by a library's check of the shape, not by `E-ATTRIBUTE-UNKNOWN`,
-   unless libraries declare the names they read. The alternative, options
-   passed at each call (`Json.encodeWith snakeCase`), needs no language
-   change and covers conventions but not one odd field. This decides
-   whether `Field` carries `wire` in stage 1.
+Already answered, and built into the above: descriptions, not macros
+(D4169); only marked types convert, and the compiler enforces it (D4170);
+a differing name is an attribute on the field (D4171); a mark for each
+format (his leaning, 23 Dec 2026).
+
+1. **How is the mark spelt?** *Recommend: `@[json]` above the type*, with
+   `@[json.name "…"]` on a field, and libraries declaring their own marks
+   (`attribute row derives Sql.Row`). Background: §5.1 shows three
+   spellings side by side. `@[json]` is the shortest and matches
+   `@[json.name]`; its cost is the small new `attribute` declaration, so
+   that a library outside std can add a format and a misspelling is still
+   caught. `@[derive Json.Codec]` needs no declaration but leaves the
+   field's attribute without a good name. `deriving Json.Codec` after the
+   type is new syntax in both formatters. This decides what stage 2
+   builds.
+2. **How are whole numbers too big for other systems written?** A `Nat`
+   here can be any size. JSON allows any number of digits, but JavaScript
+   and many other readers keep numbers as 64-bit floats and silently
+   round above 2^53 (about 9 × 10^15), so an id of 9007199254740993
+   arrives as …992. *Recommend: always write the digits as a JSON number,
+   and read them back exactly; a field that other systems must read
+   safely says so with `@[json.text]`, which writes `"9007199254740993"`
+   in quotes.* That keeps ordinary numbers ordinary and loses nothing
+   between two Stitchwort services. The alternatives: quote every number
+   above 2^53 automatically (then a field is sometimes a number and
+   sometimes text, which is hard on callers), or refuse to encode them
+   (then `Json.encode` can fail for every type). This decides `Std.Json`'s
+   number handling in stage 1.
 
 ## 7. Gaps worth tickets whatever is decided
 
 - `List.lookup` has no lemmas in std (found, skipped past a prefix, absent);
   `codes.sw` proves three for its own `find` (`Json.findHere`,
   `Json.findSkip`).
-- `let Ok x := e else …` cannot name the other case (§5.3).
+- `let Ok x := e else …` cannot name the other case (§5.5).
 - `()` has no eta by computing: `(v.fst, v.snd.fst, ())` and `v` differ for
   `byComputing` until `v` is matched, though pairs have eta (met in
   `Booking.faithful`'s first version).
@@ -611,16 +1021,39 @@ Any of these is evidence for (c), and nothing built is wasted by it.
   data argument (§4.1): the general fix for interpreters over
   descriptions, parsers over grammars, and `Args` over its option list.
 - `==` is not derived for a record with a dependent proof field
-  (`Weight`); known, and a `Described` instance would give one for free
+  (`Weight`); known. A marked type's description could give one
   (`toData x == toData y`), with a proof from `thereAndBack`.
 
 ## 8. What I couldn't verify
 
-- The universal-value design's round-trip theorem is not proved; §5.4
+- The mark is designed, not built. What ran is the check it rests on:
+  with the instance written by hand as the mark would generate it,
+  today's compiler accepts `Booking` and `Page a` and refuses a function
+  field (`marked.sw`, `marked-refused.sw`). The `E-MARK-FIELD` and
+  `E-MARK-NAME-CLASH` messages, the `attribute` declaration and its
+  syntax are written here and nowhere else.
+- Building a marked type's description from the descriptions inside its
+  fields' instances (§5.3), so that each format can have its own names
+  and its own hand-written conversions, was not tried in a sample;
+  `codes.sw`'s `Page.shaped` does it for one parameter. If it proves
+  awkward, the fallback is one description for each type, with formats
+  differing only in names.
+- Whether today's rules let a program write an instance for a library's
+  type (§5.2, "a type from a library") was not looked up.
+- I found no private fields in docs/syntax.md and did not search further.
+- Web (§4.4): Swift's and Kotlin's handling of two fields with one name,
+  and of big whole numbers, and Go's of both, were not checked. Whether
+  Kotlin's duplicate-name diagnostic is an error or a warning was not
+  confirmed. Kotlin's message is quoted from the current compiler source;
+  older versions word it differently. The Rust and Lean rows marked "ran"
+  are from probes compiled today (rustc with serde 1.0.230; Lean 4 from
+  nixpkgs), not from documentation.
+
+- The universal-value design's round-trip theorem is not proved; §5.6
   rests on the typed proof carrying over.
 - `data.sw` handles one recursive type with `SSelf`; mutual groups,
   parameters inside recursive types and containers other than `List` are
-  designed (§5.1), not run.
+  designed (§5.3), not run.
 - Speed was measured on one two-field record, in memory, on a loaded
   machine; no JSON text was parsed or printed.
 - Web: the conclusions of "Optimizing Generics Is Easy!" (PEPM 2010) and
