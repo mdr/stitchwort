@@ -526,6 +526,14 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
             )
         }
         (r, Rel::Eq) => {
+            // `J` infers the type of its equation, which a proof by
+            // computation doesn't have by itself (SW-5615).
+            let equation = if checked_only(&step.proof) {
+                let line = relation(cx, Rel::Eq, ty_term, b.clone(), c.clone())?;
+                Term::Ann(Rc::new(step.proof.clone()), Rc::new(line))
+            } else {
+                step.proof.clone()
+            };
             let a = a.shift(&cx.g(), 2, 0)?;
             let motive = motive(ordering_of(cx, r, a, Term::Var(1))?);
             (
@@ -533,7 +541,7 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
                 Term::transport(
                     Rc::new(motive),
                     Rc::new(acc.proof.clone()),
-                    Rc::new(step.proof.clone()),
+                    Rc::new(equation),
                     ProofMark::Unknown,
                 ),
             )
@@ -573,6 +581,16 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
         prop: cx.eval(&prop_term)?,
         end: step.end,
     })
+}
+
+/// Whether `proof`'s type can't be inferred from it: `byComputing`, under
+/// whatever `let`s the step's proof has.
+fn checked_only(proof: &Term) -> bool {
+    match proof {
+        Term::Refl => true,
+        Term::Loc(_, inner) | Term::Let(_, _, _, inner, _, _) => checked_only(inner),
+        _ => false,
+    }
 }
 
 /// `x rel y` for an order or `↔`, as the body of a `J` motive.
