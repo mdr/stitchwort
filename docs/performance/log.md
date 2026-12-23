@@ -203,6 +203,42 @@ in [../proposals/README.md](../proposals/README.md).
   rather than copying the text whole.
 - **Left:** depth is quadratic, before and after: each level copies its
   child's text.
+### SW-7568: Float and small Int arithmetic, `Array.size` and a missed `Array.getOr` in line; n-body 4.3 times faster, spectral-norm 4.1 (23 Dec 2026)
+
+- **Why.** Each was a call into the runtime, 25 to 40 cycles where the
+  processor needs one to four: 70% of n-body's gap to Lean
+  ([SW-7559](../reviews/SW-7559-floats-and-arrays.md), fix 1).
+- **What** (`arithmetic` and `comparison` in `crates/native/src/n1.rs`):
+  `Float` `+ - * /`, `sqrt`, `neg`, `abs`, `ofNat` of a small `Nat`,
+  `ieeeLt`, `ieeeLe`, `ieeeEq`, `less` and `leq`; `Int` `+ - *`, `neg` and a
+  `Nat` made an `Int`, while the result fits; `Array.size`; the default of
+  `Array.getOr`. The rest still calls. After a call that only another kind of
+  operand could reach, which panics, the code traps rather than join the fast
+  path, so clang knows a `Float` result is one.
+- **To the bit.** A NaN result is made the one NaN, by a branch, so that the
+  next operation needn't wait for the test. clang is given
+  `-ffp-contract=off`, and `-fno-math-errno`, so that a square root is an
+  instruction where the C library's sets `errno` (Linux; not tried there).
+- **Measured** (`cycles.py`, `--optimize`, two `dev/build-base` compilers,
+  startup off; the first four in a quiet window, least of 5):
+
+  | | G instructions | | G cycles | | |
+  |---|---:|---:|---:|---:|---:|
+  | n-body | 130.39 | 28.12 | 21.69 | 5.08 | -77% (15.1 to 3.5 times Lean) |
+  | spectral-norm | 36.41 | 10.87 | 5.73 | 1.40 | -76% (0.83 to 0.20) |
+  | fannkuch | 73.68 | 72.11 | 12.17 | 11.91 | -2% |
+  | octopus | 5.41 | 5.24 | 0.781 | 0.759 | -3% |
+
+  The prototype gave -65% and -71%. It changed only the C, and only the Float
+  operations. The other nine of the core ten: instructions within 0.1%.
+  By Cranelift alone, instructions: n-body 141.03 to 37.21 G, spectral-norm
+  43.51 to 17.60.
+- **Cost.** 384 bytes more code in octopus and 320 in dijkstra, 16 KB less in
+  n-body's executable; build times the same to within noise.
+- **On arm64 the NaN test changes nothing** in the edge tests: its instructions
+  already make the one NaN from operands that hold no other, so leaving the
+  test out passes there. It stays: x86-64's make one with the sign set (not
+  run here), and clang may rewrite an operation into one that flips a sign.
 
 ### SW-7523: showing a list takes time linear in its text, not quadratic (23 Dec 2026)
 

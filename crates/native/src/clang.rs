@@ -34,6 +34,10 @@ const FLAGS: &[&str] = &[
     "-std=gnu11",
     "-fno-strict-aliasing",
     "-fwrapv",
+    // Each float operation rounds once, as Cranelift's do; and a square root
+    // is an instruction, not also a call that sets `errno`.
+    "-ffp-contract=off",
+    "-fno-math-errno",
     "-fstack-usage",
     "-fno-stack-protector",
     "-fno-unwind-tables",

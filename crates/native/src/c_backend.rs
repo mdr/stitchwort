@@ -15,6 +15,8 @@
 //! undefined behaviour that the IR defines:
 //! - arithmetic is on `uint64_t` and cut to the type, a shift's count is
 //!   taken modulo the width, a division tests for zero and traps;
+//! - a float instruction is a statement on `double`s, and `clang`'s flags stop
+//!   it joining two into one that rounds once (`-ffp-contract=off`);
 //! - memory is reached through types that may alias anything and need no
 //!   alignment (`M8` to `M64`), at addresses kept as integers;
 //! - a stack slot that might be read before it is written ([`crate::slots`])
@@ -51,7 +53,7 @@ use std::fmt::Write as _;
 
 use cranelift_codegen::Context;
 use cranelift_codegen::control::ControlPlane;
-use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{
     self, BlockArg, BlockCall, ExternalName, GlobalValueData, InstructionData, Opcode, Type, Value,
 };
@@ -352,6 +354,16 @@ fn c_type(ty: Type) -> Result<&'static str, String> {
     }
 }
 
+/// The type of a local holding a `ty`. A float is only ever a local: what
+/// goes through memory, a call or a return is a word.
+fn local_type(ty: Type) -> Result<&'static str, String> {
+    if ty == ir::types::F64 {
+        Ok("double")
+    } else {
+        c_type(ty)
+    }
+}
+
 /// The type of memory holding a `ty`.
 fn m_type(ty: Type) -> Result<String, String> {
     Ok(c_type(ty)?.replace('u', "M"))
@@ -573,7 +585,7 @@ impl Writer<'_> {
     }
 
     fn declare(&mut self, v: Value) -> Result<(), String> {
-        let ty = c_type(self.type_of(v))?;
+        let ty = local_type(self.type_of(v))?;
         let _ = writeln!(self.out, "  {ty} v{};", v.as_u32());
         Ok(())
     }
@@ -593,7 +605,7 @@ impl Writer<'_> {
                 let _ = write!(
                     reads,
                     "{} t{i} = {arg}; ",
-                    c_type(self.type_of_param(to, i))?
+                    local_type(self.type_of_param(to, i))?
                 );
                 let _ = write!(writes, "{p} = t{i}; ");
             }
@@ -673,6 +685,17 @@ impl Writer<'_> {
             InstructionData::Binary { opcode, .. } => {
                 let (a, b) = (self.value(args[0]), self.value(args[1]));
                 let ty = self.type_of(args[0]);
+                if ty == ir::types::F64 {
+                    let op = match opcode {
+                        Opcode::Fadd => '+',
+                        Opcode::Fsub => '-',
+                        Opcode::Fmul => '*',
+                        Opcode::Fdiv => '/',
+                        _ => return unknown(),
+                    };
+                    set(self.out, format!("{a} {op} {b}"));
+                    return Ok(());
+                }
                 let c = c_type(ty)?;
                 let shift = format!("((u64){b} & {})", ty.bits() - 1);
                 let value = match opcode {
@@ -706,6 +729,23 @@ impl Writer<'_> {
                         );
                         return Ok(());
                     }
+                    Opcode::SaddOverflow | Opcode::SmulOverflow | Opcode::SsubOverflow => {
+                        let op = match opcode {
+                            Opcode::SaddOverflow => "add",
+                            Opcode::SmulOverflow => "mul",
+                            _ => "sub",
+                        };
+                        let _ = writeln!(
+                            self.out,
+                            "  v{} = __builtin_{op}_overflow({}, {}, (i{} *)&v{});",
+                            results[1].as_u32(),
+                            signed(ty, &a),
+                            signed(ty, &b),
+                            ty.bits(),
+                            results[0].as_u32()
+                        );
+                        return Ok(());
+                    }
                     _ => return unknown(),
                 };
                 set(self.out, value);
@@ -715,6 +755,35 @@ impl Writer<'_> {
                 ..
             } => {
                 let _ = writeln!(self.out, "  sw_pinned = {};", self.value(args[0]));
+            }
+            // A float's bits: as wide on both sides, and no conversion.
+            InstructionData::LoadNoOffset {
+                opcode: Opcode::Bitcast,
+                ..
+            } => {
+                let types = [args[0], results[0]].map(|v| self.type_of(v));
+                if !matches!(
+                    types,
+                    [ir::types::I64, ir::types::F64] | [ir::types::F64, ir::types::I64]
+                ) {
+                    return unknown();
+                }
+                let _ = writeln!(
+                    self.out,
+                    "  __builtin_memcpy(&v{}, &{}, 8);",
+                    results[0].as_u32(),
+                    self.value(args[0])
+                );
+            }
+            InstructionData::Unary {
+                opcode: Opcode::Sqrt,
+                ..
+            } => set(self.out, format!("__builtin_sqrt({})", self.value(args[0]))),
+            InstructionData::Unary {
+                opcode: Opcode::FcvtFromUint,
+                ..
+            } if self.type_of(results[0]) == ir::types::F64 => {
+                set(self.out, format!("(double){}", self.value(args[0])));
             }
             InstructionData::Unary { opcode, .. } => {
                 let a = self.value(args[0]);
@@ -754,6 +823,17 @@ impl Writer<'_> {
                     (a, b) = (signed(ty, &a), signed(ty, &b));
                 }
                 set(self.out, format!("{a} {op} {b}"));
+            }
+            InstructionData::FloatCompare { cond, .. } => {
+                let (a, b) = (self.value(args[0]), self.value(args[1]));
+                let value = match cond {
+                    FloatCC::Equal => format!("{a} == {b}"),
+                    FloatCC::LessThan => format!("{a} < {b}"),
+                    FloatCC::LessThanOrEqual => format!("{a} <= {b}"),
+                    FloatCC::Unordered => format!("__builtin_isunordered({a}, {b})"),
+                    _ => return unknown(),
+                };
+                set(self.out, value);
             }
             InstructionData::Load { flags, .. } | InstructionData::Store { flags, .. }
                 if big_endian(func, flags) =>
