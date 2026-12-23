@@ -116,3 +116,15 @@ root = "Compare.Validate"
 [[lean_exe]]
 name = "stream_take"
 root = "Compare.StreamTake"
+
+[[lean_exe]]
+name = "bigfact"
+root = "Compare.Bigfact"
+
+[[lean_exe]]
+name = "generic"
+root = "Compare.Generic"
+
+[[lean_exe]]
+name = "buyers"
+root = "Compare.Buyers"

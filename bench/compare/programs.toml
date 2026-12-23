@@ -358,3 +358,30 @@ set = "general"
 style = "L/L"
 args = ["50000000"]
 stitchwort = "bench/compare/stream-take/main.sw"
+
+# 400000! by a product tree and the sum of its digits: large multiplications
+# and big-number printing. Lean's program splits the number by powers of ten
+# instead of printing it, its `toString` being quadratic there.
+[bigfact]
+set = "general"
+style = "P/P"
+args = ["400000"]
+stitchwort = "bench/compare/bigfact/main.sw"
+
+# Fast exponentiation and polynomial multiplication over a `Semiring`
+# interface at `Int`, integers modulo a prime and 2 by 2 matrices, and a sort
+# of 100 records a round by their derived `Ord`; 6000 rounds.
+[generic]
+set = "general"
+style = "P/P"
+args = ["6000"]
+stitchwort = "bench/compare/generic/main.sw"
+
+# 2024 day 22, both parts, on 1500 generated buyers (input.txt: the first 1500
+# Park-Miller draws from seed 42, each modulo 2^24); the repository has no real
+# input for this day.
+[buyers]
+set = "general"
+style = "L/L"
+input = "bench/compare/buyers/input.txt"
+stitchwort = "Aoc.Year2024.Day22.main"

@@ -207,6 +207,8 @@ mean is the one `history.toml` records; a run that times the wide set adds
 1. A folder `bench/compare/<name>/` with `expected.txt` (the answer, byte for
    byte; for a generated input, all languages must agree before it is
    committed) and `main.py` (Python, natural structures, same algorithm).
+   The `general` set needs no Python port: `bigfact`, `generic` and `buyers`
+   have none, so those runners show SKIP.
 2. An entry in `programs.toml`: `set` (`general` for the second comparison
    set, `wide` for anything else beyond the original ten; default `core`),
    `style` (required, "Styles" above), `stitchwort` (an `aoc/` function such as
