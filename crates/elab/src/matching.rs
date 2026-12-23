@@ -2055,7 +2055,26 @@ impl crate::queue::Check for WaitingMatch {
         // Still waiting at the end on an unknown no check of the queue
         // fills: what finishing reports for it (a lambda parameter's type).
         let m = blocker?;
-        (!e.attempt.store.mirrors.is_unfilled(m)).then(|| e.unsolved_error(m))
+        if e.attempt.store.mirrors.is_unfilled(m) {
+            return None;
+        }
+        let error = e.unsolved_error(m);
+        // An unknown in what the `match` is on, which its arms would have
+        // settled (`| Ok request => price request`) had they been read.
+        let matched = (self.exprs.iter()).any(|s| {
+            [&s.term, &s.ty_term]
+                .iter()
+                .any(|t| first_meta(t, &|x| x == m).is_some())
+        });
+        Some(if matched {
+            error.with_note(
+                "a `match` reads its arms only once it knows the type of what it matches, so \
+                 the arms can't say what this is; written the other way round, `e |> match` \
+                 with the arms after it, they are read first and can",
+            )
+        } else {
+            error
+        })
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {
