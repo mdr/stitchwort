@@ -90,6 +90,14 @@ the cost worth removing.
 
 No kernel change in any of it.
 
+*Since built (SW-7728):* 1, and the two `isItsResult` laws of 2
+(`Throw.isItsResult`, `Fail.isItsResult`, in the library; `Throw` and its
+"then" law, `Throw.toResultThen`, were already there by then). The message
+comes in two places: where `cases` stops at a `match` inside the helper,
+and where it has taken the call itself apart as data
+(`examples/reject/cases-stuck-in-helper.sw`,
+`examples/reject/cases-splits-helper-call.sw`).
+
 | Theorem | Before this paper | Today, by hand **[run]** | After stage 3 [guess] |
 |---|---|---|---|
 | Turned away changes nothing | not proved | 3 + 4 statement, 10 proof, 2.2 s | 5 proof: an arm a route |
@@ -231,7 +239,7 @@ neither changed; `check.sh` re-runs it. **All [run].**
 | `turnedAwayChangesNothing` | `authenticate`, once a route | 3, and `whoIs`, 4 | 10 | 2.2 s |
 | `refusedBookingStoresNothing` | `authenticate`, `Booking.fromJson`, `Weight.parse` | 3 | 17 | 3.4 s |
 | `readsChangeNothing` | `authenticate`, by the law | 2 | 3 | 1.7 s |
-| `Throw.isItsResult`, `failIsItsResult` | any | 1 each, and two definitions, 8 | 4 each | 3 ms each |
+| `Throw.isItsResult` for the sample's own `Throw` (the library now has it for its `Throw` and for `Fail`, SW-7728) | any | 1, and two definitions, 8 | 4 | 3 ms |
 | `inTableThenTree`, `inTableThen` | any `{Parcels}` | 4 + 2, and `inTable`, 1 | 13 + 1 | 98 ms |
 
 The bug put back for the second: in `ParcelService.book`, a parcel

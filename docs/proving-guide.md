@@ -455,6 +455,7 @@ Import what you use: std's theorems live in namespaces that need an import
 | Replace one side of an equation inside the goal | `rewrite` |
 | Rewrite with several equations until none fits, then close | `rewrite repeatedly [rules]` |
 | A chain of `=`, `<=`, `<` steps, or of `↔` steps | `calc` |
+| The goal runs a helper with abilities (`authenticate request`, a parser of a line) under handlers, and you don't want to open the helper | `match reify (() => helper args) with`, or `rewrite Throw.isItsResult (() => helper args)` |
 | Induction | recursion in the theorem (structural, or `decreasing`) |
 | Induction that follows a function's own cases | `match induct (f args) with` |
 | Induction over a nested type (`List T` inside `T`) | `T.induct`, `T.inductMem`, `T.size` |
@@ -502,6 +503,41 @@ Import what you use: std's theorems live in namespaces that need an import
   Where a call's lemma doesn't fit as it is and the walk weakens it, the
   error is the weakening's; `STITCHWORT_WALK_TRACE=1` prints the direct
   fit's own error on standard error ("direct fit failed: …"), with the goal.
+- **`match reify (() => helper args) with`** splits on what a call did, not
+  on how the helper decides it. Use it when the goal runs a helper whose
+  row is closed (`{Throw Refusal}`, `{Fail}`, `{State Nat, Fail}`) inside
+  something larger, under whatever handlers, and `cases` wanders into the
+  helper's body (the characters of a text it tests, the `match` its
+  `let … else` became). One clause for finishing and one for each
+  operation of the row, written as a handler's; in each, every such call
+  in the goal, and in the hypotheses, is what it did, and the rest
+  computes, so `cases` or `byComputing` finishes the clause:
+
+  ```
+  theorem refusedVisitsDontCount ∀ (count: Nat) (token: Option Text) (refusal: Refusal)
+      (refused: (visit count token).snd = Err refusal):
+      (visit count token).fst = count :=
+    match reify (() => caller token) with
+      | return name => cases
+      | Throw.raise thrown, _ => byComputing
+  ```
+
+  (`docs/guide/examples/proofs.sw`, `reify-helper`, checked with the
+  guide; three theorems about a service this way are in
+  `docs/proposals/proving-through-handlers/`.) Nothing is proved about the
+  helper first and the helper isn't changed: its row is the fact. For a
+  helper that can only stop (`{Throw e}`, `{Fail}`) the law
+  `Throw.isItsResult t: t () = Result.orThrow (Throw.toResult t)`
+  (`Fail.isItsResult` likewise) says the same as an equation, so `rewrite
+  Throw.isItsResult (() => caller token)` turns the call into its result
+  and a `match` on `Throw.toResult (() => caller token)` splits it; use
+  `match reify` when a hypothesis mentions the call too, since a
+  hypothesis rewritten with `rewrite … at h` can't then be matched on
+  beside it (SW-7730). **It splits on the first operation only.** That is
+  everything for a helper that can only stop. A helper that is answered
+  and goes on (it reads the state, then decides) needs the handler's
+  sequencing law, as `State.runThen` is for `State.run`; and an open row
+  (`{Fail | e}`) is refused, `E-REIFY`.
 - **`byComputing`** proves `a = b` only when both sides compute to the same value,
   and a goal that computes to `Unit` (an arm of a `Prop`-valued definition).
   `+` recurses on its first argument, so `1 + c` computes to `Succ c` and

@@ -92,8 +92,11 @@ counterexample search, which is a property test you don't have to write,
 found five of the eight bugs I put back, without any proof **[run]**. A
 proof was the only thing that caught two: the missing ownership check, and
 a new route added without authentication. Those two are the security
-properties, and they are where I'd spend proof effort. Nothing here
-touches the three that hurt most in practice: two requests at once, a
+properties, and they are where I'd spend proof effort. (A third,
+"a booking that isn't answered 201 stores no parcel", was proved
+afterwards: [proving-through-handlers.md](proving-through-handlers.md).)
+Nothing here touches the three that hurt most in practice: two requests at
+once, a
 clock, and a step that fails half-way against a real database.
 
 | | Bug class | What stops it | Cost here |
@@ -107,14 +110,19 @@ clock, and a step that fails half-way against a real database.
 | 7 | A heavier parcel costs less after a band is edited | **a proof** in practice: the search gave up | 1 + 1 |
 | 8 | Negative quantity; a field the client mustn't set; null; float money | **a type**, nothing to prove | 0 |
 | 9 | A new status with a missing case | **a type**, unless a catch-all arm swallows it; then a theorem noticed | 0 |
-| 10 | Two requests at once; clocks; half-done work in a database | **nothing here** | |
+| 10 | A refused booking that still stores a parcel (half-done work, against the fake) | **a proof**, in the follow-up paper | 3 lines of statement, 17 of proof |
+| 11 | Two requests at once; clocks; half-done work in a real database | **nothing here** | |
 
 **What to build, by value** (§6): make a failed security proof say which
 user saw whose parcel (the counterexample search doesn't yet run through
-handlers); a way to prove a fact about a helper such as `authenticate`
-once and use it under any stack of handlers, which is what stopped the
-stronger authentication theorem; four small library lemmas; a fix for two
-misleading errors from `cases`.
+handlers); four small library lemmas; a fix for two misleading errors from
+`cases`. *Corrected, SW-7720:* this page first said the stronger
+authentication theorem ("any request `authenticate` turns away changes
+nothing") couldn't be proved without a new way to carry a helper's fact
+under handlers. It can, today, in ten lines, with `match reify` on the
+call, and the program is not reshaped:
+[proving-through-handlers.md](proving-through-handlers.md). What was
+missing was a message that points there (SW-7728).
 
 ## 1. Twelve bugs, with sources
 
@@ -218,7 +226,9 @@ What the table says:
   This is the property microservices.md §2 called "cost unknown; I'd spike
   it": the cost is four lines and two or three seconds, for the weaker
   hypothesis (no header). The stronger one, any request `authenticate`
-  turns away, I could not prove (§5, finding 1).
+  turns away, I did not prove here; it is proved in
+  [proving-through-handlers.md](proving-through-handlers.md) (§5,
+  finding 1, corrected).
 - **Seven of the eleven proofs are one line** (`cases`, `arithmetic`, one
   `rewrite`). The reader who has never proved anything can write those:
   they are "try every case" and "it's arithmetic".

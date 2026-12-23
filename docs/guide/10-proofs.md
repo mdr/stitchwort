@@ -540,7 +540,7 @@ theorem bonusGrows ∀ (lit: Bool) (n: Nat): n < bonus lit n := cases lit then a
 theorem smallSum ∀ (n: Nat) (h: n = 1 ∨ n = 2 ∨ n = 4): n + n ≤ 8 := cases h then arithmetic
 ```
 
-**When `cases` is slow to fail.** A closer that finds the goal costs milliseconds; a goal that nothing closes goes to splitting, and that is where the time goes. `cases` splits what the goal is stuck on, then the fallbacks, up to 64 cases and then a second try of 256, or until it has taken 20 million evaluation steps, about a few seconds. So a `cases` that can't succeed fails fast only when the goal is stuck on nothing it can split (`E-CASES` at once); a goal that waits on data, such as a call on a record whose fields are long texts, can take seconds to end in `E-CASES-BUDGET`. That matters most for `cases` given as an argument, `f x cases`, which is tried wherever the argument's type is known: a wrong one there costs its whole budget. Before reaching for it, make sure the fact is a hypothesis, a part of one, or follows by splitting a little; when `cases` runs long, name the splits (`cases x then t`), give the fact (`byFacts`, or the term), or split by hand with `match`. In one measured proof, a `cases` argument whose fact it couldn't find took 9.6 s to fail, where the hand term took 23 ms and the `cases`, once it found the fact, 0.5 s.
+**When `cases` is slow to fail.** A closer that finds the goal costs milliseconds; a goal that nothing closes goes to splitting, and that is where the time goes. `cases` splits what the goal is stuck on, then the fallbacks, up to 64 cases and then a second try of 256, or until it has taken 20 million evaluation steps, about a few seconds. So a `cases` that can't succeed fails fast only when the goal is stuck on nothing it can split (`E-CASES` at once); a goal that waits on data, such as a call on a record whose fields are long texts, can take seconds to end in `E-CASES-BUDGET`. That matters most for `cases` given as an argument, `f x cases`, which is tried wherever the argument's type is known: a wrong one there costs its whole budget. Before reaching for it, make sure the fact is a hypothesis, a part of one, or follows by splitting a little; when `cases` runs long, name the splits (`cases x then t`), give the fact (`byFacts`, or the term), or split by hand with `match`. When it ran out inside a helper that performs abilities (it went into the helper's own `match`, or took the call apart as `Done` and `Call`), a note offers `match reify (() => helper …) with` on that call: a split on what the call did ([Proofs about effectful code](#proofs-about-effectful-code)). In one measured proof, a `cases` argument whose fact it couldn't find took 9.6 s to fail, where the hand term took 23 ms and the `cases`, once it found the fact, 0.5 s.
 
 ## From the facts: `byFacts`
 
@@ -1579,6 +1579,45 @@ theorem orElseIsGetOrElse ∀ (fallback: a) (t: () → {Fail} a):
 ```
 
 In each clause, the computation in the goal is replaced by what it did, and both handlers compute. `reify` is only allowed in proofs: a program can run a computation or hand it to a handler, but can't look inside it.
+
+The same split works on a call of your own helper, inside something larger. `visit` below runs `caller` under two handlers; the theorem doesn't look at how `caller` decides, only at what it did, which its row says is one of two things:
+
+<!-- snippet: proofs.sw#reify-helper -->
+```stitchwort
+type Refusal = | NoToken | UnknownToken (token: Text)
+
+def caller (token: Option Text): {Throw Refusal} Text :=
+  let Some given := token else Throw.throw NoToken
+  if given == "s3cret" then "ada" else Throw.throw (UnknownToken given)
+
+--| Counts a visit by a known caller: the count afterwards, and the greeting
+--| or the refusal.
+def visit (count: Nat) (token: Option Text): (Nat, Result Text Refusal) := State.run count (() =>
+  Throw.toResult (() =>
+    let name := caller token
+    State.modify (n => n + 1)
+    "hello ${name}"))
+
+theorem refusedVisitsDontCount ∀ (count: Nat) (token: Option Text) (refusal: Refusal)
+    (refused: (visit count token).snd = Err refusal):
+    (visit count token).fst = count :=
+  match reify (() => caller token) with
+    | return name => cases
+    | Throw.raise thrown, _ => byComputing
+```
+
+Reach for this when `cases` on such a goal wanders into the helper's body: the helper stays as it is, and nothing is proved about it first. Every call of it in the goal and in the hypotheses, under whatever handlers, becomes what it did. For a helper that can only stop, the library says the same as an equation, `Throw.isItsResult` (and `Fail.isItsResult`): the call is its result, thrown again. A `rewrite` with it turns the call into a `Result` to split on:
+
+<!-- snippet: proofs.sw#reify-law -->
+```stitchwort
+theorem visitsCountAtMostOne ∀ (count: Nat) (token: Option Text): (visit count token).fst ≤ count + 1 :=
+  rewrite Throw.isItsResult (() => caller token) then
+    match Throw.toResult (() => caller token) with
+      | Ok name => arithmetic
+      | Err refusal => arithmetic
+```
+
+`match reify` splits on the first thing a computation does. For a helper that can only throw or fail that is all it does. A helper that is answered and carries on (it reads the state, then decides) needs a law about its handler, as `State.runThen` is for `State.run`.
 
 ## Walking effectful code: `byWalking`
 

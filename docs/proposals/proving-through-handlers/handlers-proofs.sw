@@ -52,6 +52,11 @@ theorem refusedBookingStoresNothing ∀ (world: World) (request: Request)
     | _, _, _ => byComputing
 
 -- 2. With a law: a computation that can only throw is its result
+-- The library has this law for its own `Throw` and for `Fail`
+-- (`Throw.isItsResult`, `Fail.isItsResult`, SW-7728). `layered.sw` declares a
+-- `Throw` of its own, as a sketch of what a framework gives, so the law is
+-- proved here for that one; a service on the library's `Throw` needs none of
+-- the three declarations below.
 
 --| What a computation that can only throw did: its result, or what it threw.
 def Throw.toResult (prog: () → {Throw e} a): Result a e :=
@@ -71,11 +76,6 @@ theorem Throw.isItsResult ∀ (prog: () → {Throw e} a): prog () = Throw.ofResu
     | return result => byComputing
     | Throw.raise error, rest =>
       Std.Eq.cong (Std.Effect.Comp.Call _) (Std.Quot.funext _ _ _ _ (y => Empty.impossible y))
-
---| The same for `Fail`, which the library lacks.
-theorem failIsItsResult ∀ (prog: () → {Fail} a): prog () = (Fail.toResult prog).orFail := match reify prog with
-  | return result => byComputing
-  | Fail.stop why, rest => Std.Eq.cong (Std.Effect.Comp.Call _) (Std.Quot.funext _ _ _ _ (y => Empty.impossible y))
 
 --| A request with the GET method changes nothing, whoever sends it.
 theorem readsChangeNothing ∀ (world: World) (request: Request)

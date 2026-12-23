@@ -10,9 +10,9 @@ theorem refusedBookingByLaws ∀ (world: World) (request: Request)
   match request.method, request.path, refused with
     | Post, ["parcels"], refused =>
       rewrite Throw.isItsResult (() => authenticate tokens request),
-          failIsItsResult (() => Booking.fromJson request.body) at refused then
+          Fail.isItsResult (() => Booking.fromJson request.body) at refused then
         rewrite Throw.isItsResult (() => authenticate tokens request),
-            failIsItsResult (() => Booking.fromJson request.body) then
+            Fail.isItsResult (() => Booking.fromJson request.body) then
           match Throw.toResult (() => authenticate tokens request), refused with
             | Err error, _ => byComputing
             | Ok user, refused => ?
