@@ -393,6 +393,56 @@ in [../proposals/README.md](../proposals/README.md).
 - **Left:** the `Show` derived for a type held in lists of itself
   (`T.%m1%items`, `derive_show.rs`) still appends texts, so is quadratic:
   4.5 s for 20,000 elements, 17 s for 40,000.
+### SW-7581: a catch inside `State` code is a match; a loop that catches each step 36 times fewer instructions (23 Dec 2026)
+
+- **Why.** After SW-7580 a failure could leave a state's loop as an early
+  return, but a catch *inside* the loop (`Fail.toResult` under `State.run`)
+  was still a handler on the runtime: 15,658 instructions a step with one
+  catch around the loop, 16,226 with a catch each step, and a loop that
+  caught each step was left to the runtime whole
+  ([open-row-handlers.md](../proposals/open-row-handlers.md) §2.2).
+- **What.** A handler of another ability whose clauses never resume and
+  which passes every other operation on doesn't change what the state's
+  handler sees, so the code under it is direct code whose early return may
+  also carry the catch's operation, and the catch is a `match` on it, going
+  on from the state at the failure
+  ([handler-removal.md](../proposals/handler-removal.md) §2.8). It goes by
+  the handler's shape, read from its clauses: std's `Fail.toResult` and a
+  program's own catching handler are the same case. Three smaller things
+  came with it: a call or a row-moved computation bound by a `let` and read
+  once is read where it is run; a handler's fold bound by a `let` likewise;
+  and an operation the optimiser lifted out as a constant is read in place.
+- **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
+  compilers built by `dev/build-base`, 57e701cd11 and 919cadd20b):
+
+  | Probe | Before | After | By hand |
+  |---|---:|---:|---:|
+  | `fail-inside-state`: `State` outside, one catch around the loop | 15,658 | 253 | 215 (`catch-one`) |
+  | `catch-step-today`: a catch each step | 16,226 | 453 | 394 (`catch-step`) |
+  | `caught-each-step`: the same, the state changed through `modify` | 9,287 | 263 | |
+  | `state-fail`, `modify`, `get-put`, `user-both`, `foreach-state-fail` | 257, 175, 179, 214, 567 | 257, 175, 179, 215, 565 | |
+  | `foreach`, `list`, `catch-one`, `handler-inside` | 433, 432, 215, 1,105 | 439, 438, 221, 1,112 | |
+
+  The last row is 0.6 to 2.8% up with the same optimised code, line for
+  line, from both compilers: as SW-7580's review found, the runtime library
+  is built from the crate the optimiser is in, and its own code moves.
+- **Unchanged.** The optimised code of every `bench/compare` program with a
+  `main.sw` (34, union-find among them) is the same, line for line.
+- **Depth.** A recursion that isn't a tail call, under a catch inside a
+  state, now has the ordinary depth limit, as SW-7580 and SW-7542 gave the
+  same recursion without the catch: 3 million deep finished on the machine
+  before (430 MB) and now stops with "recursed more deeply than allowed ...
+  deepest in `Probe.down` (1999999 frames pending)" (1.6 GB at the limit).
+- **Twins.** Each catch level is one more view of its convention, and each
+  view in which an unknown function is applied asks for a table of every
+  lambda of that arity. On a probe with eleven handlers of seven kinds the
+  twins went from 88 (1,478 nodes) to 155 (2,966) beside 3,640 nodes of its
+  own, its build from 1.40 s to 2.05 s and 141 to 149 MB, its executable up
+  5%. The allowance bounds it as before; it is more of what SW-7623 is
+  about.
+- **Not built.** `Fail.toResult` alone, with no state handler around it,
+  is still a fold on the runtime: it needs a convention without a state.
+
 ### SW-7580: a loop under `State` beside `Fail` runs as a plain loop; union-find 38 times fewer instructions (23 Dec 2026)
 
 - **Why.** SW-7542 made a loop under `State` alone plain. One `Fail` beside

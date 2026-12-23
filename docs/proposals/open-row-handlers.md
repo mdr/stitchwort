@@ -170,6 +170,24 @@ catch. What is missing is reading std's row-generic `Fail.toResult` in its
 failure or closed row as a convention without a state (handler-removal.md's
 stage 4, "twin first").
 
+**Built (SW-7581), with two differences.** The catch is read at the handle
+site's own code and in twins, in whichever copy the optimiser left there
+(std's is usually inlined; kept as a call, its twin has the catch in it),
+so no `Ops` copy is made for it. And it is not §2.8's rule widened but its
+neighbour: the catch's ability isn't the convention's, so code under it
+gets a view of the larger row
+([handler-removal.md](handler-removal.md) §2.8, "Built (SW-7581)"). It
+goes by the handler's shape: any handler whose own clauses never resume
+and which passes the rest on, std's or a program's.
+
+**Not built: `toResult` alone as a convention.** At the closed row or a
+failure row with no state handler around, a catch is still a fold on the
+runtime ("it has no state"). It doesn't follow from the above: there is
+no handle site to start direct code from. It needs a convention without a
+state (a handle site that is `%EffectRunPure` of a plain fold, or the fold
+at a failure row; twins with no state parameter, or a unit one), which is
+handler-removal.md's stage 4.
+
 ### 2.3 `Partial` in the row (stage 3)
 
 `{Partial}` recursion is already compiled as ordinary recursion with a
