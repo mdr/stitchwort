@@ -1,5 +1,5 @@
 {
-  "next": 7700,
+  "next": 7704,
   "tickets": [
     {
       "id": 47,
@@ -72391,14 +72391,14 @@
     {
       "id": 7670,
       "title": "IO.host: one door to the host, with Clock and Env in std (real, fake, laws)",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.",
+      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.\n\n23 Dec 19:58: built and tested on every runner (machine, reference, Node, built, native, --optimize); a fresh Fable review is running. Then merge.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72706,16 +72706,18 @@
     {
       "id": 7690,
       "title": "if h: i < xs.length && xs.getLt i == x (and ||) is refused, though the unnamed if works: each side is checked on its own",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
-      "body": "Found by SW-7628. Needs a conjunction whose right side may use the left's proof, or reading a named && as the nested if: what users write, so a design question.",
+      "body": "Found by SW-7628. Needs a conjunction whose right side may use the left's proof, or reading a named && as the nested if: what users write, so a design question.\n\n23 Dec 20:03: paper in: none of 244 named ifs in the repo needs a right side that uses the left, so no language change; a better message instead (docs/proposals/named-conditions.md). The orchestrator's call. Model result: Fable, worked, 6 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "db0f3b5477"
+      ]
     },
     {
       "id": 7691,
@@ -72845,6 +72847,63 @@
       ],
       "epic": "microservice",
       "body": "Reads all the microservice papers and what has been built; finds contradictions, gaps and what can be cut.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7700,
+      "title": "E-AUTO-STUCK on the right side of a named && or ||: say 'leave out the name, or nest', not 'establish it first with if h'; with the hint of SW-7691",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "docs/proposals/named-conditions.md stages 1 and 2.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7701,
+      "title": "auto: the else branch of if a || b knows neither a nor b is true, but auto doesn't take the negated or apart",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "docs/proposals/named-conditions.md stage 3; reproducer named-conditions/or-else-branch.sw. It already takes a conjunction apart.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7702,
+      "title": "Two proofs of the same proposition are refused as different: q l against q (s byComputing), and h.left against a match arm's r",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "docs/core.md rule I says proofs are never compared, so probably the elaborator's gap. Reproducers docs/proposals/named-conditions/and-then-decision.sw and match-goal.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7703,
+      "title": "Paper: what proving buys a service: the properties worth stating about a small one, and what each costs",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
