@@ -68,3 +68,7 @@ root = "Compare.Mapops"
 [[lean_exe]]
 name = "countdown"
 root = "Compare.Countdown"
+
+[[lean_exe]]
+name = "collatz"
+root = "Compare.Collatz"

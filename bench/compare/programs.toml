@@ -192,3 +192,10 @@ style = "P/E"
 lean = "Compare.Countdown"
 args = ["300000000"]
 stitchwort = "bench/compare/countdown-plain/main.sw"
+
+# The longest Collatz chain below 3,000,000.
+[collatz]
+set = "general"
+style = "P/P"
+args = ["3000000"]
+stitchwort = "bench/compare/collatz/main.sw"
