@@ -120,6 +120,7 @@ const LIBRARY: &[Builtin] = &[
     Builtin::BytesDecEq,
     Builtin::TextUtf8,
     Builtin::BytesToText,
+    Builtin::BytesToTextLossy,
     Builtin::SafeNat,
     Builtin::SafeInt,
     Builtin::Map,
@@ -566,6 +567,7 @@ builtins! {
     BytesDecEq = "Bytes.decEq": Def,
     TextUtf8 = "Text.utf8": Def,
     BytesToText = "Bytes.toText": Def,
+    BytesToTextLossy = "Bytes.toTextLossy": Def,
     // The effect machinery
     Comp = "Effect.Comp": Data,
     Done = "Done": Ctor(Builtin::Comp),

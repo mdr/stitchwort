@@ -1025,6 +1025,13 @@ fn bytes(s: &Shapes, op: PrimOp, b: BytesNative, args: &[&Value]) -> Value {
             Ok(text) => some(s, Value::text(Text::from(text))),
             Err(_) => Value::Tag(s.none),
         },
+        // `Bytes.toTextLossy bytes`: one U+FFFD for each maximal ill-formed
+        // part, the definition's rule and the one Rust documents for
+        // `Utf8Chunk::invalid` (at most three bytes, where decoding
+        // resumes), which is the Unicode Standard's (chapter 3, D93b).
+        BytesNative::ToTextLossy => Value::text(Text::from(&*String::from_utf8_lossy(
+            bytes_of(args[0]).as_slice(),
+        ))),
     }
 }
 

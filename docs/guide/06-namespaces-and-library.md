@@ -548,7 +548,7 @@ Here the pair is gone once it is matched, so `pop` holds the only reference. (Re
 
 A `Bytes` is a run of bytes: what a file or a network connection holds before anyone has decided it is text. Reach for it when a program reads a format byte by byte, or builds one to send. A `Byte` is a number from 0 to 255 (`byte.value`), and `import Std (Bytes)` brings both.
 
-Bytes come from text with `"…".utf8`, which always works, and go back with `bytes.toText`, which is an `Option`: `None` unless the bytes are well-formed UTF-8, so the caller decides what bad input means (`bytes.toTextLossy` puts U+FFFD where a byte fits no character, for a log line). There is no byte literal: write the text and take its `utf8`.
+Bytes come from text with `"…".utf8`, which always works, and go back with `bytes.toText`, which is an `Option`: `None` unless the bytes are well-formed UTF-8, so the caller decides what bad input means (`bytes.toTextLossy` never fails, for a log line: each bad part becomes one U+FFFD, the replacement character, as a browser shows it, so a character cut short is one and a stray byte is one). There is no byte literal: write the text and take its `utf8`.
 
 <!-- snippet: library.sw#bytes -->
 ```stitchwort
