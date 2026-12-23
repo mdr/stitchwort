@@ -237,3 +237,11 @@ style = "P/E"
 lean = "Compare.Unionfind"
 args = ["400000"]
 stitchwort = "bench/compare/unionfind-plain/main.sw"
+
+# All solutions to 12 queens. A mixed pair: Lean has no handler that resumes
+# several times, so its program backtracks over lists with `flatMap`.
+[nqueens]
+set = "general"
+style = "E/P"
+args = ["12"]
+stitchwort = "bench/compare/nqueens/main.sw"

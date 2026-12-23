@@ -88,3 +88,7 @@ root = "Compare.Deriv"
 [[lean_exe]]
 name = "unionfind"
 root = "Compare.Unionfind"
+
+[[lean_exe]]
+name = "nqueens"
+root = "Compare.Nqueens"
