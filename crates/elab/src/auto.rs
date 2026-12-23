@@ -58,7 +58,7 @@ use std::sync::OnceLock;
 
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Head, conv, force, is_folded, unfold_folded};
+use stitchwort_core::value::{Head, conv, force, force_solved, is_folded, unfold_folded};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Name, Term, Value};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
@@ -983,6 +983,8 @@ fn decision_as_written(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Optio
 /// an unknown in it: the search goes on as for any goal, and a false one is
 /// reported from the disjunction, `not_in_list`).
 fn decide_listed_membership(cx: &mut Ctx, written: &Value, depth: usize) -> Result<Option<Term>> {
+    // `byDecision`'s goal is its unknown `p`, solved with the membership.
+    let written = &force_solved(&cx.g(), written.clone())?;
     let Value::Call(id, ..) = written else {
         return Ok(None);
     };
