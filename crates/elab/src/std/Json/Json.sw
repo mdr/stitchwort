@@ -29,9 +29,12 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|   7493 §2.1 forbids it): a `Text` holds only Unicode scalar values;
 --| - a byte order mark at the start (§8.1 lets a parser ignore one);
 --| - arrays and objects nested more than [`Json.maxDepth`] deep (§9 lets a
---|   parser set a limit).
+--|   parser set a limit);
+--| - a number with more than [`Json.maxDigits`] digits in a row (§9 lets a
+--|   parser limit range and precision): building a number costs more than
+--|   its length, so a million digits would cost minutes.
 --|
---| It has no limit on a text's size, a string's length or a number's digits.
+--| It has no limit on a text's size or a string's length.
 
 --| A JSON number, kept as written and never as a float: the whole number
 --| `digits` times ten to the `exponent`. `1200` is `{ digits = 1200,
