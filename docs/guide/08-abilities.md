@@ -477,6 +477,51 @@ Errors are in the source's terms. A failure in the lexer reads as it does for `P
 
 The rest of the library (`findAll`, `grid`, `Parse.token` (spaces around a parser), `Parse.between` (a parser inside brackets, `Parse.between "[" "]" Parse.nat`), `Parse.ensure`, the `Parse.Reads` lemmas for proving what a parser accepts, and the `Parse.Follows` lemmas for proving that two runs on related inputs, such as a source and the same source without its comments, give related results, for a parser that never backs up) is described by `stitchwort doc` (for instance `stitchwort doc Parse.findAll`), the [parser library note](../proposals/parser-combinators.md) and `examples/accept/parse-basics.sw`.
 
+## A service without a network
+
+`Http` (`import Std (Http)`) has the values of a service that takes requests and gives responses: `Http.Request`, `Http.Response`, `Http.Status` and `Http.ApiError`. It has no sockets in it. A service is a function from a request to a response, and a route table is whatever function you write; here it is a `match` on the method and the path's segments. A file that uses these names often shortens them: `import Std.Http (ApiError, Request, Response, Status)` and `import Std.Http.Method (Get, Post)`.
+
+A request ends in one of three ways. It returns a response: `Http.ok value` is a 200 with `value` as JSON, for any type that converts to JSON. It refuses, with `Http.refuse status code message`, which throws an `ApiError` (`Throw`, above), so the function's row says `Throw ApiError`. Or it fails in a way nobody planned for, with `Fail`. `request.json T` reads the body as a `T` and refuses with a 400 when it isn't one:
+
+<!-- snippet: service.sw#service -->
+```stitchwort
+def total (numbers: List SafeNat): {Fail} SafeNat :=
+  (SafeNat.ofNat (numbers.map (.toNat) |> .sum)).orFail "the total is too large to send"
+
+def routes (request: Request): {Throw ApiError, Fail} Response := match (request.method, request.path) with
+  | (Post, ["totals"]) => Http.ok (total (request.json (List SafeNat)))
+  | (Get, ["greetings", name]) =>
+    if name.length > 20 then Http.refuse Status.unprocessable "name_too_long" "a name has at most 20 letters"
+    Http.ok "hello, ${name}"
+  | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
+```
+
+`Http.answer routes request` runs one request to its answer, and is what a test calls: it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and `details`, the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
+
+<!-- snippet: service.sw#service-tests -->
+```stitchwort
+test "a total" := (Http.answer routes (Http.Test.post "/totals" ([1, 2, 3]: List SafeNat))).json SafeNat == Ok 6
+test "a greeting" := Http.answer routes (Http.Test.get "/greetings/ada") == Http.ok "hello, ada"
+test "each ending has its status" :=
+  [
+    Http.Test.get "/greetings/ada",
+    Http.Test.get "/greetings/a-name-of-far-too-many-letters",
+    Http.Test.get "/nowhere",
+    Http.Test.postText "/totals" "[1, 2,",
+    Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat)
+  ].map
+    (request => (Http.answer routes request).status.code)
+    == [200, 422, 404, 400, 500]
+test "a refusal's body" :=
+  (Http.answer routes (Http.Test.get "/nowhere")).body.toText
+    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\",\"details\":{}}"
+test "a failure's reason is beside the answer, not in it" :=
+  let outcome := Http.outcome routes (Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat))
+  (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)
+```
+
+A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it. Reading requests from a network and writing responses to it are not in the library yet.
+
 ## `IO` and `main`
 
 `IO`'s main operations are `IO.print` (writes a line), `IO.readLine()` (the next line, or `None` at the end of the input) and `IO.readAll()` (the rest of the input). `IO.readAllLines()` is the input as a list of lines. `IO.args()` gives the program's arguments (those after `--` in `stitchwort run Main.main -- a b`), `IO.randomSeed()` a fresh number each run, `IO.printError` writes a line on standard error (for a warning that shouldn't mix with the output; `IO.simulate` drops it), and a few lower-level operations (`write`, `console`, `keysMode`, `readBytes`) are for programs that drive a terminal ([syntax.md, IO](../syntax.md#io)).
