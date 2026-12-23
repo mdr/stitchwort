@@ -159,6 +159,18 @@ fn body_error(body: &str) -> (&'static str, String) {
 }
 
 #[test]
+fn membership_and_negation_beside_subset_say_what_is_wrong() {
+    for chained in ["x ∈ a ⊆ b", "x !in a ⊇ b", "x ∈ a < b", "x in a in b"] {
+        assert_eq!(body_error(chained).0, "E-COMPARISON-CHAIN", "{chained}");
+    }
+    for negated in ["¬ a ⊆ b", "!a ⊇ b"] {
+        let (code, message) = body_error(negated);
+        assert_eq!(code, "E-PARSE", "{negated}");
+        assert!(message.contains("applies to the left side"), "{message}");
+    }
+}
+
+#[test]
 fn a_row_outside_a_result_type_says_it_is_read_as_a_record() {
     for row in [
         "a => {Partial} a",
