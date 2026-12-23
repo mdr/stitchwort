@@ -111,6 +111,7 @@ ability Net where
   send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error -- sends every piece, in order, within that long; after an error the socket is only good for `close`
   finishSending: Socket → {Net} () -- says we will send no more, so the caller sees the end of the answer, while it can still be received from; a `send` afterwards is `PeerGone`; on a stale socket, or a second time, nothing
   close: Socket → {Net} () -- hangs up, at once; on a socket already closed, nothing
+  askedToStop: () → {Net} Bool -- whether the program has been asked to stop ([`Net.stopCleanly`]): what `accept` says with `Stopping`, for a program in the middle of a conversation; it doesn't wait
   stopListening: Listener → {Net} () -- gives the port back; on a listener already stopped, nothing
 
 -- The real network
@@ -188,6 +189,11 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
       let argument :=
         Host.Wire.Items [Net.number socket.toNumber, Host.Wire.Items (pieces.map Host.Wire.Bytes), Net.limit limit]
       resume (Net.sent (IO.host ("net.send", argument)))
+    | Net.askedToStop _, resume =>
+      resume
+        (match IO.host ("stop.asked", Host.Wire.Absent) with
+          | Host.Wire.Number (OfNat which) => which == 1
+          | _ => False)
     | Net.finishSending socket, resume =>
       let _ := IO.host ("net.finish", Net.number socket.toNumber)
       resume ()
@@ -206,7 +212,8 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
 --| `Stopping` so finishes the caller it has, takes no other, and returns;
 --| `main` returns, what was printed is written out, and the program's
 --| status is its own (0). `receive` and `send` aren't interrupted: their
---| time limits are theirs.
+--| time limits are theirs. A loop that would wait long in one asks
+--| [`Net.askedToStop`] between shorter waits.
 --|
 --| The program has `within` to do that, at most a day. If it is still
 --| running then, or a second signal comes, it is ended as a signal always
@@ -295,7 +302,7 @@ type Net.Faults = {
   listen: Option Net.Error, -- every `listen` answers this error
   accept: List Net.Error, -- the first `accept`s answer these, one each, before any caller connects
   send: Option Net.Error, -- every `send` answers this error, and the caller gets nothing
-  stopAfter: Option Nat := None -- the program is asked to stop while it serves this caller (counting from 1): later callers never connect, and the next `accept` answers `Stopping`
+  stopAfter: Option Nat := None -- the program is asked to stop as this caller connects (counting from 1): `askedToStop` is `True` from then on, later callers never connect, and the next `accept` answers `Stopping`
 }
 
 --| No failures: what [`Net.scripted`] runs with.
@@ -306,6 +313,12 @@ def Net.Faults.intime (faults: Net.Faults) (callers: List (List Net.Step)): List
   match faults.stopAfter with
     | Some count => callers.take count
     | None => callers
+
+--| Whether the program has been asked to stop, when `connected` callers
+--| have connected: from the moment caller `stopAfter` does.
+def Net.Faults.asked (faults: Net.Faults) (connected: Nat): Bool := match faults.stopAfter with
+  | Some count => count ≤ connected
+  | None => False
 
 --| Where [`Net.scripted`] is in its script: the port of each listener, in
 --| order, a listener's number being its place (`None` once it has
@@ -413,6 +426,7 @@ def Net.scriptedOn (pause: Duration → {e} ()) (faults: Net.Faults)
           | None =>
             let answer := world.send socket pieces
             resume answer.fst answer.snd
+      | Net.askedToStop _, resume => world => resume (faults.asked world.callers.length) world
       | Net.finishSending socket, resume => world =>
         resume () (world.change socket (c => if c.open then { c | finishedSending = True } else c))
       | Net.close socket, resume => world =>
@@ -739,3 +753,18 @@ test "Net.scripted: accept on a listener that has been stopped is Stale, though 
         match Net.accept listening.listener with
           | Err Net.Error.Stale => True
           | _ => False)).fst
+
+test "Net.askedToStop: false until the caller of stopAfter connects, and under IO.simulate" :=
+  let asked :=
+    (Net.scriptedWith
+      { listen = None, accept = [], send = None, stopAfter = Some 2 }
+      [[Net.Step.HangsUp], [Net.Step.HangsUp], [Net.Step.HangsUp]]
+      (() =>
+        let before := Net.askedToStop ()
+        let _ := Net.accept (Listener.fromNumber 0)
+        let during := Net.askedToStop ()
+        let _ := Net.accept (Listener.fromNumber 0)
+        [before, during, Net.askedToStop ()])).fst
+  asked == [False, False, True]
+    ∧ (Net.scripted [[]] (() => Net.askedToStop ())).fst == False
+    ∧ (IO.simulate [] (() => Net.real (() => Net.askedToStop ()))).snd == False
