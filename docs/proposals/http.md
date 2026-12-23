@@ -173,7 +173,7 @@ def Bytes.span (bytes: Bytes) (passes: Byte → Bool): (Bytes, Bytes)
 def Bytes.concat (pieces: List Bytes): Bytes                   -- one buffer of the total length, one copy
 def Text.utf8 (text: Text): Bytes                              -- always works
 def Bytes.toText (bytes: Bytes): Option Text                   -- None unless valid UTF-8
-def Bytes.toTextLossy (bytes: Bytes): Text                     -- U+FFFD for each bad sequence; for logs
+def Bytes.toTextLossy (bytes: Bytes): Text                     -- one U+FFFD for each maximal bad part; for logs
 ```
 
 - **To a programmer** it is opaque in practice: built from text, from the
