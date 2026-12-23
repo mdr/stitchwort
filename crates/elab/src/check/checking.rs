@@ -2015,7 +2015,59 @@ pub(super) fn lambda_against(
         crate::membership::note_bounded(cx, name, body);
     }
     explicit_lambda(cx, expr, (names, body, span), dom, cod, expected)
+        .map_err(|error| tuple_parameter_note(cx, names, span, (dom, cod), error))
         .map_err(|error| fun_parameter_note(cx, names, error))
+}
+
+/// A note where `a b => …`, written at `span`, is checked against a function
+/// of one tuple argument, `dom → cod`: it has more parameters than the
+/// function takes.
+#[cold]
+#[inline(never)]
+fn tuple_parameter_note(
+    cx: &Ctx,
+    names: &[AstName],
+    span: Span,
+    (dom, cod): (&Value, &Closure),
+    error: Diagnostic,
+) -> Diagnostic {
+    let count = names.len();
+    if count < 2 || error.code != "E-TYPE-MISMATCH" || error.primary_span() != Some(span) {
+        return error;
+    }
+    let g = cx.g();
+    let Some(pair) = g.env.registry().data(Builtin::Pair) else {
+        return error;
+    };
+    let result = cod.apply(&g, Value::dummy_var()).and_then(|v| force(&g, v));
+    if !matches!(result, Ok(ref v) if !matches!(v, Value::Pi(..))) {
+        return error;
+    }
+    // The tuple's parts, its second components taken apart as far as they go.
+    let mut parts = 1;
+    let mut rest = force(&g, dom.clone());
+    while let Ok(Value::Data(d, params)) = rest
+        && d == pair
+    {
+        parts += 1;
+        rest = force(&g, params[1].clone());
+    }
+    if parts < count {
+        return error;
+    }
+    let written: Vec<&str> = names.iter().map(|n| n.text.as_str()).collect();
+    let projections: Vec<String> = (written.iter().enumerate())
+        .map(|(i, name)| {
+            let last = if i + 1 == count { "" } else { ".fst" };
+            format!("`args{}{last}` for `{name}`", ".snd".repeat(i))
+        })
+        .collect();
+    error.with_note(format!(
+        "the function expected here takes one argument, a tuple: write `({}) => …`, or \
+         `args => …` with {}",
+        written.join(", "),
+        projections.join(" and ")
+    ))
 }
 
 /// A lambda where something other than a function is expected.

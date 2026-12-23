@@ -312,6 +312,7 @@ fn bounded(
                 span: *span,
             });
         let bound = check(cx, &sized, &nat_value).map_err(|d| {
+            let d = function_bound_note(d, g, &params);
             // An arrow type's parameter (`Nat → Nat`) is `_`.
             if d.code == "E-UNKNOWN-NAME" && params.iter().any(|p| p.name == "_") {
                 d.with_note(
@@ -379,6 +380,29 @@ fn bounded(
         prop = Term::Pi(x, Icit::Explicit, Rc::new(ty), Rc::new(prop), mark);
     }
     Ok(prop)
+}
+
+/// A note on `d`, from checking the bound `g`, where `g` is written as a
+/// function: it is a number, about the bounded function's parameters.
+fn function_bound_note(d: Diagnostic, g: &Expr, params: &[Param]) -> Diagnostic {
+    let g = crate::lint::strip_brackets(g);
+    if d.code != "E-TYPE-MISMATCH" || !matches!(g, Expr::Lam(..)) {
+        return d;
+    }
+    let names: Vec<String> = (params.iter())
+        .filter(|p| p.name != "_")
+        .map(|p| format!("`{}`", p.name))
+        .collect();
+    let names = if names.is_empty() {
+        String::new()
+    } else {
+        format!(" ({})", names.join(", "))
+    };
+    d.with_note(format!(
+        "in `… ∈ O (…)` the bound is a number written with the bounded function's \
+         parameters{names}, not a function of them: leave out the `=>`, as in `O (1)`, and name \
+         a size with `where`, as in `O (n) where n := xs.length`"
+    ))
 }
 
 /// Whether `ty` is a cost's type: `Nat` after any parameters.
