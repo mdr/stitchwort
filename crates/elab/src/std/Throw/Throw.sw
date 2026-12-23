@@ -161,6 +161,18 @@ theorem Throw.toResultThen ∀ (t: () → {Throw err} a) (k: a → {Throw err} b
     | return x => byComputing
     | Throw.raise error, _ => byComputing
 
+--| A computation that can only throw is its result, thrown again: it has
+--| either finished or thrown, and nothing else. So a proof about code that
+--| calls a `{Throw err}` helper, under whatever handlers, can `rewrite` the
+--| call to its result and split on that, without going into the helper:
+--| `rewrite Throw.isItsResult (() => authenticate request)`.
+--| [`Throw.toResultOrThrow`] is the other direction. Proof idea: split on
+--| what `t` does first; if it threw, the two sides differ only in what
+--| follows the throw, which takes an `Empty` and so is never reached.
+theorem Throw.isItsResult ∀ (t: () → {Throw err} a): t () = Result.orThrow (Throw.toResult t) := match reify t with
+  | return x => byComputing
+  | Throw.raise error, rest => Eq.cong (Effect.Comp.Call _) (Quot.funext _ _ _ _ (y => Empty.impossible y))
+
 --| `toOption` is `toResult` with the error dropped.
 theorem Throw.toOptionToResult ∀ (t: () → {Throw err} a): Throw.toOption t = Result.toOption (Throw.toResult t) :=
   match reify t with
