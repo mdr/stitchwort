@@ -6,6 +6,7 @@
 
 use stitchwort_driver::driver::{Session, with_session};
 use stitchwort_driver::search::{Options, Report, Scope};
+use stitchwort_elab::search::{Item, Mode, Opts, Side};
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -1063,4 +1064,60 @@ fn a_long_chain_of_arrows_is_searched_promptly() {
         with_candidates < 9 * half / 2,
         "doubling the chain to {ARROWS} arrows took the values copied from {half} to {with_candidates}: more than quadratic"
     );
+}
+
+/// Searching for `x = x` meets `pick`'s own equation, `pick False e = fastPow
+/// 40 3 e`: with `e` unknown, each of the 40 levels squares a number under a
+/// test it can't decide, heading for 3^(2^40) in a few hundred steps. The
+/// attempt's limit on steps didn't stop that, and the search took all of the
+/// machine's memory (SW-7631). The search may do 8 G words of big-number work
+/// here, under a second's, with its numbers under a megabyte: without a bound
+/// of its own it fails there, before it takes memory.
+#[test]
+fn a_candidate_that_computes_a_huge_number_is_given_up() {
+    let source = "\
+def fastPow: (fuel: Nat) → (b: Nat) → (e: Nat) → Nat
+  | Zero, _, _ => 1
+  | Succ fuel, b, e => if e == 0 then 1 else fastPow fuel (b * b) (e / 2)
+
+def pick: (small: Bool) → (e: Nat) → Nat
+  | True, _ => 0
+  | False, e => fastPow 40 3 e
+
+theorem same ∀ (x: Nat): x = x := byComputing
+";
+    with_session(STACK, Session::for_stack, |session| {
+        session
+            .load("squaring.sw", source)
+            .expect("the file checks");
+        let elab = &mut session.elab;
+        (elab.generate_deferred_equations()).expect("the equations");
+        let candidates = elab.search_candidates(&|_, path| path.starts_with("Main."));
+        let named = |name: &str| (candidates.iter()).any(|c| c.item.path(&elab.ev()) == name);
+        assert!(named("Main.pick.eq2"), "no equation to try");
+        let same = (candidates.iter())
+            .find_map(|c| match c.item {
+                Item::Def(id) if c.item.path(&elab.ev()) == "Main.same" => Some(id),
+                _ => None,
+            })
+            .expect("the theorem");
+        let pattern = (elab.theorem_pattern(same, Side::Conclusion, None)).expect("a pattern");
+        let opts = Opts {
+            mode: Mode::Plain,
+            anywhere: false,
+            iff: None,
+            filter: true,
+            deadline: None,
+        };
+        let budget = &elab.kernel.machine.budget;
+        // A candidate's attempt takes running out of words as its own answer,
+        // so one more word is asked for at the end.
+        let search = || {
+            let found = elab.search(&[pattern], &candidates, &opts, &|_| true);
+            budget.number_words(|| 1).map(|()| found)
+        };
+        let found = (budget.limited_words(8_000_000_000, search).unwrap())
+            .expect("the search computed the huge number");
+        assert!(found.hits.iter().any(|h| h.item == Item::Def(same)));
+    });
 }

@@ -1612,13 +1612,21 @@ fn a_nested_comparison_answers_for_itself() {
 /// The core loaded, and `two`, a `decreasing` definition whose call
 /// stays folded: `test` runs on a thread with room for it.
 fn with_core_and_two(test: impl FnOnce(&Elaborator, DefId) + Send + 'static) {
+    let text = "import Std (Nat)\n\ndef two (x: Nat): Nat\n    decreasing x\n:=\n  match x with\n    \
+        | Zero => 2\n    | Succ m => two m [decreasing := Nat.leRefl (Succ m)]\n";
+    with_core_and(text, |e| test(e, e.lookup_def("two").expect("two")));
+}
+
+/// The core and the program `text` loaded: `test` runs on a thread with room
+/// for it.
+fn with_core_and(text: &'static str, test: impl FnOnce(&Elaborator) + Send + 'static) {
     std::thread::Builder::new()
         .stack_size(256 << 20)
         .spawn(move || {
             let mut sources = SourceMap::new();
             let file = sources.add("<prelude>", crate::prelude());
-            let module = stitchwort_syntax::parse_module(file, crate::prelude())
-                .expect("the core parses");
+            let module =
+                stitchwort_syntax::parse_module(file, crate::prelude()).expect("the core parses");
             let mut e = crate::Elaborator::test_elaborator();
             e.unit.loading_prelude = true;
             let errors = |ds: Vec<stitchwort_syntax::Diagnostic>| {
@@ -1632,14 +1640,11 @@ fn with_core_and_two(test: impl FnOnce(&Elaborator, DefId) + Send + 'static) {
             );
             e.finish_core(crate::prelude()).expect("a complete core");
             e.unit.loading_prelude = false;
-            let text = "import Std (Nat)\n\ndef two (x: Nat): Nat\n    decreasing x\n:=\n  match x with\n    \
-                | Zero => 2\n    | Succ m => two m [decreasing := Nat.leRefl (Succ m)]\n";
-            let file = sources.add("two", text);
+            let file = sources.add("program", text);
             let module = stitchwort_syntax::parse_module(file, text).expect("parses");
             let found = errors(e.elaborate_module(&module));
             assert!(found.is_empty(), "{found:#?}");
-            let two = e.lookup_def("two").expect("two");
-            test(&e, two);
+            test(&e);
         })
         .expect("a thread")
         .join()
@@ -1673,5 +1678,49 @@ fn a_sum_is_read_again_once_its_unknown_is_solved() {
         assert!(stitchwort_core::value::conv(g, 2, &base.expect("x + y"), &expected).unwrap());
         undo_since(g, trail);
         assert!(reread_sum(g, &sum).unwrap().is_none());
+    });
+}
+
+/// `test` given `past 40 3 n`, with `n` variable 0 of one: a call that steps
+/// at once and squares a number at each of 40 levels, under a test on `n`, so
+/// that computing it heads for 3^(2^40) in a few hundred steps and nodes.
+pub(crate) fn with_a_huge_call(test: impl FnOnce(&Elaborator, DefId, Value) + Send + 'static) {
+    let text = "def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
+  | Zero, b, _ => b
+  | Succ fuel, b, n => if b ≤ n then past fuel (b * b) n else b
+";
+    with_core_and(text, |e| {
+        let g = &e.unifier();
+        g.machine.glue.set(true);
+        let past = e.lookup_def("past").expect("past");
+        let nat = |n: u32| Term::Nat(Rc::new(BigUint::from(n)));
+        let call = [nat(40), nat(3), Term::Var(0)]
+            .into_iter()
+            .fold(Term::Def(past), Term::app);
+        let call = stitchwort_core::value::eval(g, &[Value::var(0)], &call).unwrap();
+        assert!(matches!(&call, Value::Call(id, ..) if *id == past));
+        test(e, past, call);
+    });
+}
+
+/// More words of big-number work than anything bounded does with
+/// [`with_a_huge_call`]'s call, but under a second's, on numbers under a
+/// megabyte: a test that computes the call without a bound fails here,
+/// before it takes memory.
+pub(crate) const HUGE_CALL_WORDS: u64 = 8_000_000_000;
+
+/// A solution is written with the huge call as the call, not computed
+/// (SW-7631).
+#[test]
+fn a_solution_is_not_computed_to_a_huge_number() {
+    with_a_huge_call(|e, past, call| {
+        let g = &e.unifier();
+        let (m, unknown) = meta(g, &[0]);
+        let budget = &g.machine.budget;
+        let solved = budget.limited_words(HUGE_CALL_WORDS, || unify(g, 1, &unknown, &call));
+        assert_eq!(solved, Ok(Some(true)), "it computed the number");
+        let solution = g.meta_solution(m).unwrap();
+        let applied = stitchwort_core::value::apply(g, solution, Value::var(0));
+        assert!(matches!(applied, Ok(Value::Call(id, ..)) if id == past));
     });
 }

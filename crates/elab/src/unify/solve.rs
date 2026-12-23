@@ -490,6 +490,15 @@ pub(super) type Renamed<T> = std::result::Result<T, Fail>;
 /// (Node t t)`), so it can be exponentially larger: like [`quote`], it may
 /// have at most the budget's size limit of nodes, or fails with
 /// [`ResourceError::Size`] (SW-2409).
+///
+/// Unfolding a call that steps at once computes, and neither the steps nor
+/// the nodes bound the size of the numbers: `Nat.bitLengthSquaring 64 n 1 2
+/// []` squares its power at each of 64 levels under a test on the unknown
+/// `n`, heading for 2^(2^64) in a few hundred steps (SW-7631). So past
+/// [`CHEAP_WORDS`] words of big-number work the value is written with its
+/// calls as calls, as where it is too large. That may need the work too (an
+/// argument that can't be written has its call unfolded), and then the value
+/// is written as it would be with no bound: one here never refuses a solution.
 pub(super) fn rename(
     g: &Unifier<'_>,
     m: usize,
@@ -516,7 +525,33 @@ pub(super) fn rename(
     let budget = &g.machine.budget;
     let ran_out_in = budget.take_ran_out_in();
     budget.set_ran_out_in(ran_out_in);
-    match read(g.attempt.calls_as_written.get()) {
+    let as_written = g.attempt.calls_as_written.get();
+    let first = match budget.limited_words(CHEAP_WORDS, || read(as_written)) {
+        Ok(None) => {
+            let noted = budget.take_too_large();
+            let calls = if as_written {
+                Ok(None)
+            } else {
+                budget.limited_words(CHEAP_WORDS, || read(true))
+            };
+            match calls {
+                // No solution, or the operation itself ran out.
+                Err(e) if !matches!(e, Fail::Out(ResourceError::Size(_))) => Err(e),
+                Err(e) if budget.exhausted().is_some() => Err(e),
+                calls => {
+                    budget.set_too_large(noted);
+                    budget.set_ran_out_in(ran_out_in);
+                    match calls {
+                        Ok(Some(term)) => Ok(term),
+                        _ => read(as_written),
+                    }
+                }
+            }
+        }
+        Ok(Some(term)) => Ok(term),
+        Err(e) => Err(e),
+    };
+    match first {
         // A hypothesis's call that steps at once and computes to a huge
         // value (`q (grow 22 (Leaf x))`) would make the solution too large
         // to write: written as the call it is convertible, and small

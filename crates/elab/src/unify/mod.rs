@@ -33,7 +33,7 @@ mod run;
 mod solve;
 mod structure;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod zonk;
 
 pub(crate) use self::arguments::*;
