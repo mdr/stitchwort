@@ -160,3 +160,77 @@ recursions), `table.py` (a list literal of arithmetic), `rand.py` with
 `diff.sh` (the 100 programs), `bench.sh` (build and run on both compilers).
 The shell scripts name the review's scratch folder and the builder's
 compilers; change the paths at their tops to rerun them.
+
+## Re-look at the fixes
+
+23 Dec 2026, at `00b1febbe7` (diff from `816b770655`), with the worktree's
+release build of 18:32 (newer than every source) against a build of `main`
+without the change. No cargo test was run. **Verdict: merge.**
+
+**F1 is fixed.** Only loops are kept in variables now, and the budget counts
+registers held over instructions as well as exits. `build --native`, fresh
+caches:
+
+| Program | main | fixed |
+|---|---|---|
+| table of 700 sums (`table.py 700`) | 0.47 s, 366 MB | 0.45 s, 327 MB |
+| one function of 600 lets (`stack.py 1 600 5 5`) | 0.42 s, 325 MB | 0.42 s, 345 MB |
+| eight loops of 48 `unless` (`loops.py 8 48 50`) | 0.26 s, 366 MB | 0.45 s, 346 MB |
+
+Of the eight loops two are kept in variables and six have files, as the
+program's budget of 100,000 says, and the run takes 0.319 G instructions
+against 0.391 G. One loop of 54 `unless` is in variables (0.23 s, 325 MB);
+60 is over the budget and has a file again, so the first version's test of
+60 became 48: the log says so.
+
+**F2 is fixed.** `python3 chain.py 20 5000000` (the loop of
+`an_optimized_large_loop_leaves_the_recursion_as_deep`, then recursion five
+million deep), `build --optimize`: clang's frames are `{288, 1504, 496,
+288}`, the loop's 1,504 the widest, and the build reports frames of at most
+1,632 bytes and a stack of 24,919 MiB, exactly `main`'s; it runs, with
+`main`'s answer, in 1.47 G instructions against 2.03 G. Clang took 1.0 s
+against 0.7 s. The first review's reproducer (`stack.py 2 200 0 5000000`)
+no longer applies: those functions aren't loops and have files.
+
+**Stack safety (question 1): no hole found.**
+
+- Copies of a function: `Frames::add` still takes the maximum over a body's
+  report lines (`*largest = (*largest).max(bytes)` on the map's entry).
+- A loop inlined into a caller that recurses: its frame is then part of the
+  caller's, reported on the caller's line under the caller's id, which is
+  not in `once_bodies`, so it is counted. The loop's own tail call is
+  `musttail`, so the loop can't pile up frames of its own.
+- Order: each route has its own `OnceRoom` and its own figures. Clang's
+  walks the bodies by `FuncId`, Cranelift's in emit order; whichever frames
+  a room takes, their sum is at most `ONCE_ROOM` and every other frame is
+  counted, so the order changes which loops are counted, never whether the
+  bound holds. (By id, a small loop can take the room a larger one would
+  have used better: a missed saving only.)
+- Room full: `OnceRoom::holds` refuses without taking anything, tested at
+  the boundary on both sides, and `widest_body`'s test covers a body one
+  byte over.
+- Not excluded although pending twice: still decided by `pending_once`,
+  unchanged, now only for bodies with a tail call to themselves.
+
+One thing unchanged and not this ticket's: a function clang splits in two
+(hot and cold parts both pending) is recorded at the larger part, for every
+body. I saw no split at `-O1`.
+
+**The host's room (question 2).** `floor_depth` is as before with 256 KiB;
+the arithmetic of F3 gives the host 8 MiB less 256 KiB and `STACK_MARGIN`
+above the first crossing, helpers 8 MiB below the floor when the counter
+stops the run and 256 KiB less when the stack-pointer check does. The
+comments now say this. Ahead-of-time programs and `run --native` (the
+driver) both ran every probe here, including recursion five million deep;
+what the host really uses before crossing was not measured.
+
+**Answers.** `rand.py` seeds 1 to 30 with the fixed compiler: `run --native`
+equals `run --machine` on all 30, `build --optimize` on the 2 sampled; loops
+both in variables and with files occur.
+
+**Left, as the log says:** a loop over the budget (60 `unless`, 80 chain
+steps, and with `--optimize` 48 `unless` or 42 condition parts) still
+allocates its file on every turn. A large loop that fits clang's budget is
+rare: of my own shapes none did, only the builder's `Option` chain.
+
+Probes added: `loops.py`, `cond.py`, `chain.py`.
