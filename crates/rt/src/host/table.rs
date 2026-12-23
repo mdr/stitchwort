@@ -42,6 +42,66 @@ pub struct HostState {
     /// this closes.
     #[cfg(unix)]
     net: super::net::Net,
+    /// Where `clock.elapsed` counts from, and how far it has got.
+    elapsed: Elapsed,
+}
+
+/// The clock that only goes forward: microseconds since the program first
+/// read it.
+#[derive(Debug, Default)]
+struct Elapsed {
+    #[cfg(not(target_arch = "wasm32"))]
+    start: Option<std::time::Instant>,
+    /// In the browser, where the standard library has no such clock: the
+    /// time of day at the first reading, and the furthest reading so far,
+    /// below which a clock that was set back can't take it.
+    #[cfg(target_arch = "wasm32")]
+    start: Option<u64>,
+    #[cfg(target_arch = "wasm32")]
+    furthest: u64,
+}
+
+impl Elapsed {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn micros(&mut self) -> u64 {
+        let start = self.start.get_or_insert_with(std::time::Instant::now);
+        u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn micros(&mut self) -> u64 {
+        let now = unix_micros();
+        let start = *self.start.get_or_insert(now);
+        self.furthest = self.furthest.max(now.saturating_sub(start));
+        self.furthest
+    }
+}
+
+/// The longest `clock.pause` waits, in microseconds: a day, as the
+/// network's waits.
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_PAUSE_MICROS: u64 = 24 * 60 * 60 * 1_000_000;
+
+/// `clock.pause`: waits `Number micros` microseconds, at most a day, or
+/// until the program is asked to stop if that comes first, and answers
+/// `Absent`. Anything but a number that is zero or more waits for nothing.
+#[cfg(not(target_arch = "wasm32"))]
+fn pause(state: &mut HostState, argument: Wire) -> Wire {
+    let Wire::Number(micros) = argument else {
+        return Wire::Absent;
+    };
+    if micros.sign() != num_bigint::Sign::Minus {
+        let micros = u64::try_from(&micros).map_or(MAX_PAUSE_MICROS, |m| m.min(MAX_PAUSE_MICROS));
+        let length = std::time::Duration::from_micros(micros);
+        #[cfg(unix)]
+        state.net.pause(length);
+        #[cfg(not(unix))]
+        {
+            let _ = state;
+            std::thread::sleep(length);
+        }
+    }
+    Wire::Absent
 }
 
 /// A host operation.
@@ -73,6 +133,26 @@ pub const TABLE: &[Operation] = &[
         native: |_, _| Wire::Number(unix_micros().into()),
         js: Some("() => BigInt(Date.now()) * 1000n"),
         waits: false,
+    },
+    // Microseconds since the program first asked, on a clock that is never
+    // set and never goes back: for time limits, where `clock.now` is for
+    // saying when.
+    Operation {
+        name: "clock.elapsed",
+        native: |state, _| Wire::Number(state.elapsed.micros().into()),
+        js: Some("() => process.hrtime.bigint() / 1000n"),
+        waits: false,
+    },
+    // Not in the playground, which can't wait: there the name is no
+    // operation.
+    #[cfg(not(target_arch = "wasm32"))]
+    Operation {
+        name: "clock.pause",
+        native: pause,
+        js: Some(
+            "(micros) => { if (typeof micros === \"bigint\" && micros > 0n) { const most = 86400000n; const millis = micros / 1000n + (micros % 1000n === 0n ? 0n : 1n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(millis > most ? most : millis)); } return null; }",
+        ),
+        waits: true,
     },
     // The value is never put in a message. Each part of one that isn't
     // Unicode reads as U+FFFD, which is what Node has already done to
@@ -128,6 +208,13 @@ pub const TABLE: &[Operation] = &[
         native: |state, argument| state.net.send(argument),
         js: None,
         waits: true,
+    },
+    #[cfg(unix)]
+    Operation {
+        name: "net.finish",
+        native: |state, argument| state.net.finish(argument),
+        js: None,
+        waits: false,
     },
     #[cfg(unix)]
     Operation {
@@ -244,14 +331,51 @@ mod tests {
             .map(|op| op.name)
             .collect();
         let expected: &[&str] = if cfg!(unix) {
-            &["net.accept", "net.receive", "net.send"]
+            &["clock.pause", "net.accept", "net.receive", "net.send"]
         } else {
-            &[]
+            &["clock.pause"]
         };
         assert_eq!(waiting, expected);
         assert!(!waits("net.connect"));
-        // None of them can be performed under Node.
-        assert!(TABLE.iter().all(|op| !op.waits || op.js.is_none()));
+    }
+
+    #[test]
+    fn the_elapsed_clock_starts_at_nothing_and_never_goes_back() {
+        let mut state = HostState::default();
+        let mut read = || match perform(&mut state, "clock.elapsed", Wire::Absent) {
+            Some(Wire::Number(micros)) => micros,
+            other => panic!("not a number: {other:?}"),
+        };
+        let first = read();
+        assert!(first < BigInt::from(1_000_000), "{first}");
+        let mut last = first;
+        for _ in 0..1000 {
+            let next = read();
+            assert!(next >= last);
+            last = next;
+        }
+    }
+
+    #[test]
+    fn a_pause_waits_about_that_long_and_a_malformed_one_not_at_all() {
+        let mut state = HostState::default();
+        let started = std::time::Instant::now();
+        let answer = perform(&mut state, "clock.pause", Wire::Number(30_000.into()));
+        assert_eq!(answer, Some(Wire::Absent));
+        assert!(started.elapsed() >= std::time::Duration::from_millis(30));
+        let started = std::time::Instant::now();
+        for argument in [
+            Wire::Absent,
+            Wire::Number((-5_000_000).into()),
+            Wire::Words("5000000".into()),
+            Wire::Number(0.into()),
+        ] {
+            assert_eq!(
+                perform(&mut state, "clock.pause", argument),
+                Some(Wire::Absent)
+            );
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
 
     /// The whole of a connection through `perform`, as a runner calls it,

@@ -1,5 +1,5 @@
 //! Listening sockets as host operations: the bodies of `net.listen`,
-//! `net.accept`, `net.receive`, `net.send` and `net.close`
+//! `net.accept`, `net.receive`, `net.send`, `net.finish` and `net.close`
 //! (docs/proposals/net.md §2, §3), which the library's `Net.real` calls.
 //!
 //! **Handles.** A program holds a listener or a connection as a number: a
@@ -428,6 +428,20 @@ impl Net {
         Wire::Absent
     }
 
+    /// `net.finish`: a connection's `Number handle`. Says we will send no
+    /// more, so the caller sees the end of what was sent, while what it
+    /// sends can still be received: closing with its bytes unread would
+    /// reset the connection, and it could lose the answer just written
+    /// (RFC 9112 §9.6). It doesn't wait. A send afterwards is `PeerGone`.
+    /// Anything else, a caller already gone, or a second finish does
+    /// nothing. Answers `Absent`.
+    pub fn finish(&mut self, argument: Wire) -> Wire {
+        if let Some(Open::Socket(stream)) = self.find(&argument) {
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+        }
+        Wire::Absent
+    }
+
     /// `net.close`: a listener's or a connection's `Number handle`. Closes
     /// it; anything else, or a handle closed already, does nothing.
     /// Answers `Absent`.
@@ -437,6 +451,18 @@ impl Net {
             self.free.push(slot);
         }
         Wire::Absent
+    }
+
+    /// `clock.pause`'s wait: for `length`, or until the stop pipe has been
+    /// written to, if that comes first. Once it has, a pause doesn't wait
+    /// at all: a loop that pauses before trying `accept` again then finds
+    /// `Stopping` at once.
+    pub fn pause(&mut self, length: Duration) {
+        // A negative descriptor is one `poll` skips, so with no pipe yet
+        // this is only the wait. An error from the system ends it early,
+        // which a pause may do.
+        let mut fds = [watch(self.stop_fd().unwrap_or(-1), libc::POLLIN)];
+        let _ = wait(&mut fds, Some(Instant::now() + length));
     }
 
     /// Asks the program to stop, as a later stage's signal thread will:
@@ -793,6 +819,78 @@ mod tests {
         assert_eq!(code(&net.accept(listener)), "Stopping");
         assert!(started.elapsed() >= Duration::from_millis(50));
         waker.join().expect("the waker");
+    }
+
+    /// The staged close: the caller has sent more than was read, and still
+    /// gets the whole answer, because we finish, read to its end, and only
+    /// then close.
+    #[test]
+    fn finishing_before_closing_gets_the_whole_answer_to_a_caller_with_bytes_unread() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let caller = std::thread::spawn(move || {
+            let mut caller = call(port);
+            caller.write_all(&vec![1u8; 300_000]).expect("write");
+            caller.shutdown(Shutdown::Write).expect("shutdown");
+            let mut answer = Vec::new();
+            caller.read_to_end(&mut answer).expect("read to the end");
+            answer
+        });
+        let socket = net.accept(listener);
+        let Wire::Bytes(first) = receive(&mut net, &socket, 5000) else {
+            panic!("nothing arrived")
+        };
+        assert!(first.len() <= MAX_RECEIVE);
+        let answer = vec![2u8; 100_000];
+        assert_eq!(send(&mut net, &socket, &[&answer], 5000), Wire::Absent);
+        assert_eq!(net.finish(socket.clone()), Wire::Absent);
+        // A second finish is nothing, and nothing more can be sent.
+        assert_eq!(net.finish(socket.clone()), Wire::Absent);
+        assert_eq!(code(&send(&mut net, &socket, &[b"more"], 5000)), "PeerGone");
+        let mut unread = first.len();
+        loop {
+            match receive(&mut net, &socket, 5000) {
+                Wire::Bytes(more) => unread += more.len(),
+                end => {
+                    assert_eq!(end, number(0));
+                    break;
+                }
+            }
+        }
+        assert_eq!(unread, 300_000);
+        net.close(socket);
+        assert_eq!(caller.join().expect("the caller"), answer);
+    }
+
+    #[test]
+    fn finishing_a_listener_or_a_stale_handle_does_nothing() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        assert_eq!(net.finish(listener.clone()), Wire::Absent);
+        assert_eq!(net.finish(number(12345)), Wire::Absent);
+        assert_eq!(net.finish(Wire::Absent), Wire::Absent);
+        // The listener still listens.
+        let gone = call(port);
+        let socket = net.accept(listener);
+        // A caller already gone: still nothing.
+        drop(gone);
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(net.finish(socket.clone()), Wire::Absent);
+        net.close(socket.clone());
+        assert_eq!(net.finish(socket), Wire::Absent);
+    }
+
+    #[test]
+    fn a_pause_ends_early_once_the_program_is_asked_to_stop() {
+        let mut net = Net::default();
+        let started = Instant::now();
+        net.pause(Duration::from_millis(30));
+        assert!(started.elapsed() >= Duration::from_millis(30));
+        let _listening = listen(&mut net);
+        net.ask_to_stop();
+        let started = Instant::now();
+        net.pause(Duration::from_secs(30));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[test]

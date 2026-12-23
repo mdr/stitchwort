@@ -275,7 +275,12 @@ fn host_operations() -> String {
     let mut js = String::new();
     for op in stitchwort_rt::host::table::TABLE {
         if let Some(body) = op.js {
-            let _ = writeln!(js, "    [{}, {body}],", js_string_literal(op.name));
+            let _ = writeln!(
+                js,
+                "    [{}, {{ perform: {body}, waits: {} }}],",
+                js_string_literal(op.name),
+                op.waits
+            );
         }
     }
     js
@@ -729,8 +734,10 @@ import { execFileSync as __execFileSync } from "node:child_process";
 
   // `IO.host`'s operations, by name: the JavaScript of the table in
   // `stitchwort_rt::host::table`. Each takes and gives plain data: null
-  // (`Absent`), a bigint, a string, or an array of these. A map, not an
-  // object, so that a name such as "constructor" finds nothing.
+  // (`Absent`), a bigint, a string, an array of these, or a Uint8Array
+  // (`Bytes`); `waits` says it may wait, so the output is written out
+  // first, as before a read. A map, not an object, so that a name such as
+  // "constructor" finds nothing.
   const HOST = new Map([
 @HOST_OPERATIONS@  ]);
   // A `Host.Wire` as plain data, and back. `Items` may nest `room` deep,
@@ -871,7 +878,9 @@ import { execFileSync as __execFileSync } from "node:child_process";
         const name = call[SHAPE.pairFirst];
         const operation = HOST.get(name);
         if (operation === undefined) throw new IoError(`this runner can't perform \`${name}\``);
-        return toWire(operation(fromWire(call[SHAPE.pairSecond], @WIRE_DEPTH@)));
+        const argument = fromWire(call[SHAPE.pairSecond], @WIRE_DEPTH@);
+        if (operation.waits) flush();
+        return toWire(operation.perform(argument));
       }
       default:
         throw new Error("internal error: an unknown `IO` operation");
