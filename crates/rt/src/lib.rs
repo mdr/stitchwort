@@ -54,6 +54,7 @@ pub mod prune;
 pub mod reuse;
 pub mod run;
 pub mod shared;
+pub mod sink;
 pub mod slots;
 pub mod specialise;
 pub mod sums;
