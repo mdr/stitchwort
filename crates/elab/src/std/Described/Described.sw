@@ -87,6 +87,26 @@ type Described (a: Type) = {
 --| The refusal of data that isn't laid out as a `what`.
 def Described.notA (what: Text): Result a Text := Err "not the data of ${what}"
 
+--| Why a description's `fromData` refuses some data. What a mark such as
+--| `@[json]` generates gives its reasons through [`Described.refuse`],
+--| [`Described.inField`] and [`Described.consItem`], never as a bare text.
+type Described.Refusal = Text
+
+--| A refusal for the reason `problem`.
+def Described.refuse (problem: Text): Result a Described.Refusal := Err problem
+
+--| What reading the field `name` of a record or constructor gave: where a
+--| refusal inside it is said to be.
+@[noReceiver]
+def Described.inField (name: Text) (read: Result a Described.Refusal): Result a Described.Refusal := read
+
+--| The item at place `index` of a list's data, as read, before the items
+--| after it: all of them, or the first refusal.
+@[noReceiver]
+def Described.consItem (index: Nat) (item: Result a Described.Refusal) (rest: Result (List a) Described.Refusal):
+    Result (List a) Described.Refusal :=
+  item.flatMap (first => rest.map (others => [first, ..others]))
+
 --| The named records and unions a shape is inside, innermost first: what an
 --| `SRef` may name.
 type Described.Scope = { enclosing: List (Text, Described.Shape) }

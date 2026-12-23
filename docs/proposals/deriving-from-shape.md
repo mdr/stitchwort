@@ -1131,3 +1131,60 @@ passes the rule is a judgement for the stage 2 decision.
 `flatMap`; a user's instance may use it. `Described.Data`'s constructors
 and the shapes need two import lines in every file with an instance, which
 generated code would not.
+
+## 10. As built, stage 2 (SW-7692, 23 December 2026)
+
+`@[json]` on a type gives it its `Json.Codec`; `@[json.name "…"]`,
+`@[json.tag "…"]`, `@[json.text]` and `@[json.digits]` go with it
+(`docs/syntax.md`, "Attributes"; `examples/accept/json-marks.sw`). The
+kernel is untouched.
+
+**How.** The instance is written as source: `crates/syntax/src/marks.rs`
+adds declarations to the module beside the type's, when the file is
+lowered, so the elaborator, the check cache, the lazy library loader and
+the hashes treat them as any definitions. For `@[json] type T (a: Type)`
+they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
+per data field (`T.%json%field%NAME`, so that a type without a codec is
+found there, at the field's own type), a pair of functions for each list
+or option that holds `T` again, and `instance T.%instJson: [a: _] → [auto
+…: Json.Codec a] → Json.Codec (T a)`. `%` keeps the names out of reach of
+source. Generation goes by the declaration's syntax alone; what needs
+types is found when the generated code is checked, and reworded in the
+user's terms (`E-MARK-FIELD`).
+
+**What it leaves from the paper's stage 2 and 3.**
+
+- *Libraries declare their own marks* (`attribute m derives I`, §5.1,
+  D4171, D4175): not built. `marks.rs` has one table, `MARKS`, whose only
+  row is JSON's (the mark's name, its interface, its rename and tag
+  attributes, and which named codec `json.text` and `json.digits` mean for
+  which type); nothing else in the compiler names JSON, except the five
+  entries of the attribute registry and the wording of `E-MARK-FIELD`'s
+  number note. A declaration form would fill a row of that table from
+  source. It needs syntax, both formatters, and a rule for when a library
+  file's marks are known (the table is read while a file is lowered,
+  before any library file is loaded), which is why it is a stage of its
+  own.
+- *A proof field* is recognised by syntax: a field whose type mentions an
+  earlier field. A proposition that mentions none (`ok: 1 = 1`) is taken
+  for data and refused as having no codec.
+- *Recursion*: a type may hold itself, with its own parameters, directly
+  and through `List` and `Option`, nested as deep as written. Through
+  anything else (a pair, another marked type's parameter, a `Map`) it is
+  refused (`E-MARK-FIELD`), and so are two marked types that hold each
+  other. §5.9's stop signal named exactly this; the helper for another
+  container can't be generated from syntax, and wants the description of
+  a container to be a function of its item's functions.
+- *Names for recursive generic types* (stage 1's `SRef` finding): the
+  bare type name, `SRef "Tree"`, resolved to the nearest enclosing shape
+  of that name. That is right because a type may only hold itself with
+  its own parameters: inside `Tree a`'s shape every `Tree` is `Tree a`,
+  and a parameter's own shape is closed (its references resolve inside
+  it). `Nest (List a)` inside `Nest a` is refused.
+- *The path of a refusal*: what the mark generates says where it is as
+  it reads, through `Described.inField` and `Described.consItem`, which
+  don't keep it yet: a proof field's refusal is its text alone,
+  `` `Weight` needs 0 < grams.value ∧ grams.value ≤ 30000 ``.
+- *`json.text` and `json.digits`* apply to a field whose type is written
+  `Nat` or `Int` itself, not to `List Nat` or `Option Int`.
+- *The law* (stage 4) and a second format (stage 5) are as planned.
