@@ -2180,7 +2180,8 @@ unsafe fn shapes_and_op<'a>(context: *const Context, op: u32) -> (&'a Shapes, Pr
 }
 
 /// A native test ([`crate::code::is_test`]) on the values at `args`: 1 if
-/// it holds.
+/// it holds. It charges what [`sw_prim`] does ([`charge_prim`]): out of
+/// steps, the answer is 0 and the context has the error.
 ///
 /// # Safety
 /// As [`sw_prim`], without `dst`.
@@ -2196,7 +2197,11 @@ pub unsafe extern "C" fn sw_test(
     // SAFETY: the caller's contract.
     unsafe {
         let (s, op) = shapes_and_op(context, op);
-        match crate::prims::eval(s, op, arg_refs(args, n)).tag() {
+        let refs = arg_refs(args, n);
+        if !charge_prim(&mut *context.cast_mut(), s, op, refs) {
+            return 0;
+        }
+        match crate::prims::eval(s, op, refs).tag() {
             Some(t) if t == s.true_ => 1,
             Some(t) if t == s.false_ => 0,
             other => panic!("internal error: a test made {other:?}"),

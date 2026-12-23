@@ -344,6 +344,52 @@ def main(): {IO} () :=
     });
 }
 
+/// A comparison of big numbers written in an `if`, which makes no `Bool`,
+/// costs its words too: each of the tests on a `Nat` or an `Int`, at every
+/// step limit, with a text still in use freed where the limit stops it.
+#[test]
+fn a_big_number_test_in_an_if_costs_its_words_natively() {
+    let source = r#"import Std (IO, Int, Nat, Text)
+
+def grow: Nat → Nat → Nat
+  | Zero, acc => acc
+  | Succ n, acc => grow n (acc * acc + n)
+
+def growInt: Nat → Int → Int
+  | Zero, acc => acc
+  | Succ n, acc => growInt n (acc * acc - 7)
+
+def nats (a b: Nat) (t: Text): Text :=
+  if a == b then "${t}=" else if a <= b then "${t}<" else "${t}>"
+
+def ints (a b: Int) (t: Text): Text :=
+  if a == b then "${t}=" else if a < b then "${t}<" else if a <= b then t else "${t}>"
+
+def main(): {IO} () :=
+  let a := grow 5 4
+  let b := grow 5 5
+  let c := growInt 5 4
+  let d := growInt 5 5
+  IO.print "${nats a b "x${a % 10}"}${nats b a "y"}${ints c d "z${b % 10}"}${ints d c "w"}"
+"#;
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        let limits = Limits {
+            steps: 4000,
+            ..limits
+        };
+        let (plain, _) = every_limit_agrees(&program, limits);
+        let (counted, _) = every_limit_agrees(
+            &program,
+            Limits {
+                number_words: true,
+                ..limits
+            },
+        );
+        assert!(counted > plain, "{plain} {counted}");
+    });
+}
+
 /// Cells of every size native code builds and frees: a one-field box,
 /// pairs and trees nested in each other, an eight-field cell (the largest
 /// `sw_cell_new` and `sw_cell_free` build and free with a fixed layout) and

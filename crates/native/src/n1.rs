@@ -4486,7 +4486,7 @@ impl Gen<'_, '_> {
             Instr::Prim { dst, op, args } => self.prim(pc, dst, op, args),
             Instr::Test { op, args, target } => {
                 let o = ops(code, args).to_vec();
-                let holds = self.test(op, &o);
+                let holds = self.test(pc, op, &o);
                 let next = self.block_of(pc as u32 + 1);
                 let target = self.block_of(target);
                 self.b.ins().brif(holds, next, &[], target, &[]);
@@ -5591,7 +5591,7 @@ impl Gen<'_, '_> {
     }
 
     /// 1 if the test holds.
-    fn test(&mut self, op: PrimOp, o: &[Reg]) -> IrValue {
+    fn test(&mut self, pc: usize, op: PrimOp, o: &[Reg]) -> IrValue {
         let slow = self.b.create_block();
         let after = self.b.create_block();
         self.b.append_block_param(after, types::I8);
@@ -5620,10 +5620,22 @@ impl Gen<'_, '_> {
             self.b.ins().jump(slow, &[]);
         }
         self.b.switch_to_block(slow);
+        let charges = abi::charges_steps(op);
         let op = self.i32const(self.numbering.op(op));
         let array = self.pointer_array(o);
         let n = self.iconst(o.len() as u64);
+        if charges {
+            steps_out(&mut self.b, self.ctx);
+        }
         let r = self.call_helper(self.helpers.test, &[self.ctx, op, array, n])[0];
+        if charges {
+            // The helper charges for big numbers' words when they count, as
+            // it does for a `Prim`, and sets the error if the steps run out.
+            steps_in(&mut self.b, self.ctx);
+            let error = self.ctx_load(Context::ERROR_AT);
+            let live = self.live(pc);
+            self.exit_with(error, &live, None, &[], &[]);
+        }
         if is_inside {
             // An index this big is past the end of any array. Said here, and
             // not read from the call, so that clang knows a branch taken has
