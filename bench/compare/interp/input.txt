@@ -1,0 +1,59 @@
+let rec fib(n) =
+  if n < 2 then n
+  else fib(n - 1) + fib(n - 2)
+in
+let rec range(low, high) =
+  if low < high then cons(low, range(low + 1, high))
+  else nil
+in
+let rec filter(keep, list) =
+  if isempty(list) then nil
+  else
+    let first = head(list) in
+    let rest = filter(keep, tail(list)) in
+    if keep(first) then cons(first, rest)
+    else rest
+in
+let rec fold(step, start, list) =
+  if isempty(list) then start
+  else fold(step, step(start, head(list)), tail(list))
+in
+let rec length(list) =
+  fold(fn(count, x) -> count + 1, 0, list)
+in
+let notDivisibleBy(p) =
+  fn(n) -> n % p != 0
+in
+let limit = 10000 in
+let rec sieve(list) =
+  if isempty(list) then nil
+  else
+    let p = head(list) in
+    if limit < p * p then list
+    else cons(p, sieve(filter(notDivisibleBy(p), tail(list))))
+in
+let primes = sieve(range(2, limit + 1)) in
+let add = fn(a, b) -> a + b in
+let sum = fn(list) -> fold(add, 0, list) in
+cons(fib(size), cons(length(primes), cons(sum(primes), nil)))
+---
+let rec total(list) =
+  if isempty(list) then 0
+  else head(list) + total(tail(list))
+in
+let rec range(low, high) =
+  if low < high then cons(low, range(low + 1, high))
+  else nil
+in
+let scale = fn(factor) ->
+  fn(n) -> n * factor
+in
+let rec map(f, list) =
+  if isempty(list) then nil
+  else cons(f(head(list)), map(f, tail(list)))
+in
+let numbers = map(scale(3), range(1, 20)) in
+let checked = total(numbers) in
+if checked < 100 then checked
+else
+  total(map(fn(n) -> n + offset, numbers))
