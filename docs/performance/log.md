@@ -181,7 +181,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
-### SW-7500: a `match` before a `decreasing` call calls back directly; dijkstra 7.3% fewer instructions, about 8% fewer cycles (23 Dec 2026)
+### SW-7500: a `match` before a `decreasing` call calls back directly; dijkstra 7.3% fewer instructions, 8.2% fewer cycles (23 Dec 2026)
 
 - **Why.** `Graph.searchCells`, a `decreasing` definition, runs its step with
   a closure that calls it again; a `match` in the step is a function of its
@@ -198,17 +198,21 @@ in [../proposals/README.md](../proposals/README.md).
   original is simplified then and the copy compared with that. The rule only
   runs after a refusal, but it simplifies a function earlier than before and
   spends copy budget, so later choices in the same program can differ.
-- **Measured** (Speedwell, one tree with and without the change, least of 3,
-  alternated, load 7, not a quiet machine).
+- **Measured** (Speedwell, one tree with and without the change, before
+  SW-7484's loop records were merged in; a quiet window, 10 alternating runs
+  each, least instructions and median cycles).
 
   | | instructions, G | cycles, G |
   |---|---:|---:|
-  | dijkstra | 7.848 / 7.278 (-7.3%) | 1.396 / 1.282 (-8.2%) |
-  | dijkstra, the pair read with `.fst` and `.snd` | 7.372 / 7.178 (-2.6%) | 1.323 / 1.253 (-5.3%) |
+  | dijkstra | 7.849 / 7.278 (-7.3%) | 1.396 / 1.281 (-8.2%) |
+  | dijkstra, the pair read with `.fst` and `.snd` | 7.373 / 7.178 (-2.6%) | 1.318 / 1.251 (-5.1%) |
+
+  The slowest run with the change took 1.293 G cycles, the fastest without
+  1.393 G. The other figures here were taken on a loaded machine.
 
   A small loop of the same shape, 3 million rounds, compiling included:
   5.40 to 3.75 G native and 36.5 to 25.4 G on the machine. Memory is
-  unchanged (dijkstra 78 MB).
+  unchanged (dijkstra 75 MB).
   Five other programs run the same instructions to 0.01% (octopus, scan,
   matcher, bridge, rbmap; smaller inputs than the benchmark's for two). Their
   cycles are within 0.7%, except bridge's, 6.4% higher in that one run, not
