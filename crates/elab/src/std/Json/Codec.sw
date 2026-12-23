@@ -1,6 +1,7 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
 import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Step (InField, AtItem)
 import Json.Step (AtKey, AtIndex)
 import Json.Error (Mismatch)
 import Json.Whole (Whole, Fraction, TooBig)
@@ -68,7 +69,8 @@ def Json.shapeOf (a: Type) [auto codec: Json.Codec a]: Described.Shape := codec.
 def Json.dataOf [auto codec: Json.Codec a] (value: a): Described.Data := codec.described.toData value
 
 --| The value some data describes, by its type's codec.
-def Json.valueOf [auto codec: Json.Codec a] (data: Described.Data): Result a Text := codec.described.fromData data
+def Json.valueOf [auto codec: Json.Codec a] (data: Described.Data): Result a Described.Refusal :=
+  codec.described.fromData data
 
 -- Writing data
 
@@ -334,6 +336,12 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
 
 -- The interface's functions
 
+--| A step into data as the step into its JSON: a field is the key it is
+--| written under, an item its index.
+def Json.Step.of: (step: Described.Step) → Json.Step
+  | InField name => AtKey name
+  | AtItem index => AtIndex index
+
 --| The value as JSON, by its type's codec.
 def Json.encode [auto codec: Json.Codec a] (value: a): Json :=
   Json.ofData Described.Scope.empty codec.described.shape (codec.described.toData value)
@@ -344,7 +352,7 @@ def Json.encode [auto codec: Json.Codec a] (value: a): Json :=
 --| what [`Json.encode`] wrote gives the value back.
 def Json.decode [auto codec: Json.Codec a] (json: Json): Result a Json.Error :=
   (Json.toData Described.Scope.empty codec.described.shape json).flatMap (data =>
-    (codec.described.fromData data).mapError (why => Mismatch [] why))
+    (codec.described.fromData data).mapError (refusal => Mismatch (refusal.path.map Json.Step.of) refusal.problem))
 
 --| The value as JSON text: [`Json.encode`], then [`Json.toText`].
 def Json.encodeText [auto codec: Json.Codec a] (value: a): Text := (Json.encode value).toText
@@ -361,7 +369,7 @@ def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result 
   described = {
     shape = inner.described.shape,
     toData = value => inner.described.toData (to value),
-    fromData = data => (inner.described.fromData data).flatMap from
+    fromData = data => (inner.described.fromData data).flatMap (value => (from value).mapError Described.Refusal.of)
   }
 }
 

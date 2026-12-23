@@ -31,16 +31,17 @@ test "a record, back: the proof is found again" :=
 
 test "a value that fails a proof field's fact is refused, with the fact" :=
   let read: Result Parcel Json.Error := Json.decodeText "{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":0}}"
-  (read.map Json.encodeText).mapError .message == Err "`Weight` needs 0 < grams.value ∧ grams.value ≤ 30000"
+  (read.map Json.encodeText).mapError .message == Err "weight: `Weight` needs 0 < grams.value ∧ grams.value ≤ 30000"
 
 @[json]
 type Batch = { parcels: List Parcel }
 
-test "a refusal inside a list" :=
+test "the refusal says where: the path to the record whose fact fails" :=
   let read: Result Batch Json.Error :=
     Json.decodeText
         "{\"parcels\":[{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}},{\"post_code\":\"EH1 1AA\",\"weight\":{\"grams\":0}}]}"
-  (read.map Json.encodeText).mapError .message == Err "`Weight` needs 0 < grams.value ∧ grams.value ≤ 30000"
+  (read.map Json.encodeText).mapError .message
+    == Err "parcels[1].weight: `Weight` needs 0 < grams.value ∧ grams.value ≤ 30000"
 
 test "the outline" := Json.outline Parcel == "{post_code: Text, weight: {grams: SafeNat}, fragile?: Bool, note?: Text}"
 

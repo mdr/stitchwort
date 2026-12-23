@@ -1181,10 +1181,11 @@ user's terms (`E-MARK-FIELD`).
   its own parameters: inside `Tree a`'s shape every `Tree` is `Tree a`,
   and a parameter's own shape is closed (its references resolve inside
   it). `Nest (List a)` inside `Nest a` is refused.
-- *The path of a refusal*: what the mark generates says where it is as
-  it reads, through `Described.inField` and `Described.consItem`, which
-  don't keep it yet: a proof field's refusal is its text alone,
-  `` `Weight` needs 0 < grams.value ∧ grams.value ≤ 30000 ``.
+- *The path of a refusal*: `fromData` gives a `Described.Refusal`, a path
+  and a problem, and what the mark generates says where it is as it
+  reads (`Described.inField`, `Described.consItem`). A proof field's
+  refusal is at the record it is a fact about:
+  `parcels[1].weight: ``Weight`` needs 0 < grams.value ∧ grams.value ≤ 30000`.
 - *`json.text` and `json.digits`* apply to a field whose type is written
   `Nat` or `Int` itself, not to `List Nat` or `Option Int`.
 - *The law* (stage 4) and a second format (stage 5) are as planned.
