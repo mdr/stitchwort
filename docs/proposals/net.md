@@ -25,7 +25,7 @@ ability Net where
   accept: Listener → {Net} Result Socket Net.Error                       -- waits for a caller
   receive: (Socket, Duration) → {Net} Result Net.Received Net.Error      -- waits, at most that long
   send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error       -- all the pieces, or an error
-  finish: Socket → {Net} ()                                              -- we send no more; the caller can still be received from
+  finishSending: Socket → {Net} ()                                       -- we send no more; the caller can still be received from
   close: Socket → {Net} ()
   stopListening: Listener → {Net} ()
 
@@ -33,7 +33,7 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a
 def Net.scripted (callers: List (List Net.Step)) (prog: () → {Net | e} a): {e} (a, List Net.Caller)
 ```
 
-(As built, §9: `finish` was added, and `Net.real` takes a program that
+(As built, §9: `finishSending` was added, and `Net.real` takes a program that
 also performs `IO`.)
 
 - **`receive` gives what has arrived**, at most 64 KiB, and never waits for
@@ -74,7 +74,7 @@ nothing else, so a serve loop over it is `{Net, Partial | e}`.
 | `net.receive` | `Items [Number handle, Number millis]` | `Bytes`, or `Number 0` closed, `Number 1` timed out |
 | `net.send` | `Items [Number handle, Items [Bytes…], Number millis]` | `Absent` |
 | `net.finish` | `Number handle` | `Absent` |
-| `net.close` | `Number handle` (either kind) | `Absent` |
+| `net.close` | `Number handle` (either kind; as built, §9: a socket's, and `net.stopListening` takes a listener's) | `Absent` |
 
 A failure is `Items [Words code, Words why]`. The wrapper's `match` maps
 anything it doesn't know to `Other`, so a wrong answer can't become a wrong
@@ -207,14 +207,14 @@ Where the code differs from the sections above:
   `Clock.real` has. With §1's type a program that also performs `IO` (a
   serving loop that prints) can't be run: `e` would hold `IO`, and the
   result row would have it twice.
-- **`Net.finish`**, host row `net.finish`: shuts the sending half, so the
+- **`Net.finishSending`**, host row `net.finish`: shuts the sending half, so the
   caller sees the end of the answer while its bytes can still be received.
   Closing with a caller's bytes unread resets the connection, and the
   caller can lose the answer just written (RFC 9112 §9.6); the serving loop
   finishes, reads to the end or a time limit, then closes. A stale handle,
   a caller already gone and a second finish are nothing; a `send`
   afterwards is `PeerGone`. In the fake the caller stays open with its
-  steps readable, and its record says `finished`.
+  steps readable, and its record says `finishedSending`.
 - **A handle's number** has a third part above the slot and the count: a
   64-bit key the table draws at random. Without it the first listener is
   always 1024, and a number made up, or from another table, could be a
@@ -232,6 +232,36 @@ Where the code differs from the sections above:
 - **`Net.scriptedWith faults`** makes `listen`, `accept` and `send` fail.
 - **`Clock.elapsed` and `Clock.pause`** (host rows `clock.elapsed`,
   `clock.pause`), for the serving loop's deadlines and retries.
+
+Changed after the review (SW-7754, docs/reviews/SW-7709-net.md):
+
+- **A handle's key is its own**, drawn for each handle, so one handle's
+  number doesn't give another's. **`net.close`** closes only a socket and
+  **`net.stopListening`** only a listener.
+- **`net.send` answers `Number 0`**, so `Absent`, which `IO.simulate`
+  answers for everything, is never a success.
+- **`send` is one vectored write** of the pieces (again for what is left
+  after a partial one), and accepted sockets have no delay, so a short
+  answer is one packet at once. On Apple systems `EPROTOTYPE` from a write
+  is `PeerGone`.
+- **The fake**: `Net.Step.inPieces`; a `receive` gives at most 64 KiB of a
+  `Says`, and an empty one is skipped; `Waits length`; a caller closed with
+  bytes unsaid has `reset`; a `send` to a caller whose next step is
+  `Resets` is `PeerGone`; `listen` gives a port from 49152 when asked for
+  0 (the first no listener has) and `PortInUse` for a port it has, and
+  `Other` for one over 65535; `accept` on a listener that has been stopped
+  is `Stale` (one never made still accepts, for tests that write
+  `Listener.fromNumber 0`); `reset` counts only bytes before the caller's
+  next `Waits`; `Net.scriptedTimed` pauses the program's clock for as long
+  as each `receive` waited.
+- **`accept` ignores a failure to set no delay** (macOS refuses it for a
+  caller who has already reset), answers `Stopping` before `TooMany`, and
+  `receive` and `send` look at the clock when a wake is followed by "would
+  block".
+- **macOS** lets a listener on 0.0.0.0 and one on 127.0.0.1 share a port
+  when both allow address reuse (checked by hand on macOS 27: either order
+  is allowed, the same address twice is refused), so `PortInUse` isn't
+  reported there.
 
 ## 8. What I couldn't verify
 

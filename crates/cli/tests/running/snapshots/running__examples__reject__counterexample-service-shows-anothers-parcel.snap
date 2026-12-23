@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/counterexample-service-shows-anothers-parcel.sw:51:3 ]
+    │
+ 51 │   byComputing
+    │   ─────┬─────  
+    │        ╰─────── `parcel.owner` and `user` aren't equal
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           world = { parcels = [{ owner = UserId "", weight = { grams = 1, ok = Both byComputing byComputing } }] }
+    │           user = UserId "a"
+    │           id = 0
+    │           parcel = { owner = UserId "", weight = { grams = 1, ok = Both byComputing byComputing } }
+    │         `shownTo world user id = Ok parcel` holds
+    │         `parcel.owner = user` is false at those values:
+    │           left:  UserId ""
+    │           right: UserId "a"
+    │           first difference at .value[0]: left ends, right has 'a' (left has 0 characters, right has 1 character)
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯

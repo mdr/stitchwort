@@ -938,6 +938,59 @@ eight runs each, alternating, on a machine shared with other work: before (`main
 (no search runs). The stage 2 examples' searches each take 1 to 60 ms (`Map` and `Set` the
 slowest, lowering the map library); the 12-element list about 18 ms, shrinking included.
 
+## As built (services: SW-7718)
+
+Two statements about a small service got no counterexample
+([proving-a-service.md](proving-a-service.md) §5, findings 2 and 6). Neither was refused
+because its code runs under handlers: a closed call such as `shownTo world user id`, which
+runs a program under its `State` and in-memory handlers, has always been run like any other.
+
+**Numbers the program compares against.** A tariff's bands end at 1,000, 5,000 and 20,000,
+and random numbers grow to 40 (or sit at a machine word's edge), so a band priced wrongly was
+never tried. Now the numbers over 40 written in the statement, and in the bodies of the
+program's definitions it reaches (not the library's; `NumCase` arms too), are collected: at
+most 16, from at most 64 definitions, the statement's own first (`Elaborator::constants`).
+Each goes in a pool with the number before and after it, and one random number in three is
+drawn from the pool (`Inputs::random_number`); with an empty pool the draws are exactly as
+before, so a statement with no such number gets the same inputs and the same answer.
+Shrinking then takes a found number down to the smallest that still breaks the statement,
+which is the band's edge. The enumerated half and the budget are unchanged.
+
+**A hypothesis that says what a call gave.** `(shown: shownTo world user id = Ok parcel)`
+needs `DecEq` for `Result Parcel ParcelError`, and a `Parcel` has a `Weight`, whose proof
+field (`0 < grams ∧ grams ≤ 30000`) stops `==` being derived; so the statement was "not
+applicable". And had it been decidable, a `parcel` made at random would almost never equal
+the one shown. So, for a hypothesis nothing decides of the form `e = pattern`, where the
+pattern is constructors applied to data parameters, each once, that neither `e`, an earlier
+hypothesis nor an earlier such pattern mentions (`derivation`): those parameters are not
+made. For each input, `e` is evaluated at the parameters made, on the reference evaluator,
+within the reference step limit, and its value matched against the pattern
+(`Elaborator::complete`):
+
+- the pattern's constructor, all the way down: the parameters are the values in its
+  variables' places, read back, and the checker runs on the whole tuple, the hypothesis
+  taken as holding (`Step::Assumed`);
+- another constructor of the same type: the hypothesis is false of this input, which is
+  skipped and counted against it, like any hypothesis that fails. A run that stops at an
+  operation no handler in it takes is this case (`Op …` is not `Done …`), so such a
+  statement's hypotheses hold in no case;
+- anything else (out of steps, a value that isn't a constructor's, a parameter's value that
+  isn't data): no answer, counted with the inputs that ran out of steps.
+
+A hypothesis that something decides is a filter as before, so no statement that was searched
+is searched differently. A counterexample is completed again from the inputs made and run on
+the reference evaluator before it's shown, as any other; the derived parameters are shown
+with the rest, in the statement's order. Such a search runs on the reference evaluator
+throughout (each input's left side is one evaluation there, so there is no batch to hand the
+fast runtime), within the same inputs and time: on a failing proof at most 2,000 inputs and
+500 ms. Where it was "not applicable" before and nothing is found, that is up to half a
+second a failing theorem that it didn't take before.
+
+Not done: a *conclusion* nothing decides (`strangersChangeNothing`, an equation between
+worlds) is still out of scope, until `==` is derived for a record whose proof field isn't an
+equation; and a decidable hypothesis of the same form is still a filter, though taking the
+parameter from the left side would hit far more often.
+
 ## Sources
 
 - **[I1]** L. C. Paulson, T. Nipkow, M. Wenzel, *From LCF to Isabelle/HOL*, Formal Aspects of
