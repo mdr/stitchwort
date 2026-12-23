@@ -71579,13 +71579,13 @@
     {
       "id": 7616,
       "title": "Unfolding in zonk_in and the proof-search attempts bound steps but not big-number work, so other programs could still hang check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.",
+      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.\n\n23 Dec 17:07: in review (02142ba18b). `rewrite` by a closed rule (a hypothesis, `Nat.addComm (..) 1`) in a goal that states a huge call checks in under a second at about 10 MB; so do the errors of a wrong claim about one. Past READ_WORDS the goal as written is used only where it gives the same result (no unknowns in goal or rule); elsewhere the old unbounded read runs again, so nothing is refused. Raw terms are byte-identical before and after on 9 rewrites at each of 5 sizes around the limit. Still runs out of memory, as before: a rule with unknowns (`rewrite h _`, `rewrite Nat.addComm _ 1`), a generated arm equation (`rewrite Nat.bitLengthWhen.eq2 n`), and `algebra` with such a call as an atom.\n",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71905,13 +71905,13 @@
     {
       "id": 7639,
       "title": "search --at runs out of memory while printing a goal that states a huge computation (closing::show_with_vars, pretty::value_for_goal)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7631's lane; the editor's proof search shares the code. Other attempts in closing.rs and search.rs have a step limit but no word limit. Run anything here under a memory cap.",
+      "body": "Found by SW-7631's lane; the editor's proof search shares the code. Other attempts in closing.rs and search.rs have a step limit but no word limit. Run anything here under a memory cap.\n\n23 Dec 17:07: in review (fefc31cbfe). `search --at` on a goal that states a huge call prints it with the call and ends (716 MB at most in the probes). Every attempt in closing.rs and search.rs now has a word limit beside its step limit, and a proof it tries is given up past READ_WORDS words. The goal panel, hovers, the code action and `check --index` answer on the same file. at.sw's search still takes 34 s, past the 10 s default: about 600 comparisons each run to their word limit.\n",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
