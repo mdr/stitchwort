@@ -18,7 +18,7 @@
 //! A nested type gets a function for each container it's in, defined
 //! together with `T.%show`, as for `DecEq` (`derive.rs`): `T.%m1%show`,
 //! which prints the container as its own instance does: a list `[x, y]`
-//! (with `T.%m1%items` for the elements after the first),
+//! (with `T.%m1%items` for the characters after the first element),
 //! a pair `(x, y)`, an option `None` or `Some x` (bracketed by `Show.arg`),
 //! and another type as its derived `Show` prints it.
 //!
@@ -32,6 +32,7 @@
 //! ```text
 //! T.%show : [%p0 : _] -> [auto show: Std.Show %p0] -> (%r : T %p0) -> Std.Text
 //! T.%show (C a0 a1) = "C " ++ Show.arg (Show.toSource a0) ++ " " ++ …
+//! T.%m1%items (Cons a0 a1) : Std.List Std.Char = [',', ' ', ..Text.toList (T.%show a0), ..T.%m1%items a1]
 //! instance T.%instShow : … -> Std.Show (T %p0) := { toText = T.%show, toSource = T.%show }
 //! ```
 
@@ -394,14 +395,14 @@ impl Elaborator {
         };
         let names: Vec<String> = plan.members.iter().map(|m| self.member_names(m)).collect();
         let show_of = |m: usize| format!("{}show", names[m]);
-        // `%r : this` to `Std.Text`.
-        let function_ty = |this: Expr| {
+        // `%r : this` to `result`.
+        let function_ty = |this: Expr, result: Expr| {
             with_params(Expr::Pi {
                 name: n("%r"),
                 implicit: false,
                 auto: false,
                 dom: Box::new(this),
-                cod: Box::new(var("Std.Text")),
+                cod: Box::new(result),
                 span,
             })
         };
@@ -451,38 +452,40 @@ impl Elaborator {
             };
             let mut equations = Vec::new();
             if !root && Some(matched) == list {
-                // As `List`'s own: `[x, y]`, the elements after the first
-                // by `T.%m1%items`.
+                // As `List`'s own: `[x, y]`. `T.%m1%items` answers the
+                // characters after the first element, and one text is made
+                // of them all: appending to the text of the rest would copy
+                // that rest at every element.
                 let items = n(&format!("{prefix}items"));
                 let (nil, cons) = (pattern(0), pattern(1));
+                let chars = |head: char, rest: Expr| {
+                    apps(var("Std.List.Cons"), vec![Expr::Char(head, span), rest])
+                };
+                // An element's characters, then those of the ones after it.
+                let element_and_rest = || {
+                    let shown = apps(var("Std.Text.toList"), vec![element(1, 0)]);
+                    let rest = apps(var(&items.text), vec![var(&a(1))]);
+                    apps(var("Std.List.append"), vec![shown, rest])
+                };
                 equations.push(equation(&name, nil.clone(), text("[]")));
                 equations.push(equation(
                     &name,
                     cons.clone(),
-                    appended(vec![
-                        text("["),
-                        element(1, 0),
-                        apps(var(&items.text), vec![var(&a(1))]),
-                        text("]"),
-                    ]),
+                    apps(
+                        var("Std.Text.fromList"),
+                        vec![chars('[', element_and_rest())],
+                    ),
                 ));
                 functions.push((
-                    signature(&name, function_ty(this.clone()), false),
+                    signature(&name, function_ty(this.clone(), var("Std.Text")), false),
                     equations,
                 ));
                 let rest = vec![
-                    equation(&items, nil, text("")),
-                    equation(
-                        &items,
-                        cons,
-                        appended(vec![
-                            text(", "),
-                            element(1, 0),
-                            apps(var(&items.text), vec![var(&a(1))]),
-                        ]),
-                    ),
+                    equation(&items, nil, chars(']', var("Std.List.Nil"))),
+                    equation(&items, cons, chars(',', chars(' ', element_and_rest()))),
                 ];
-                functions.push((signature(&items, function_ty(this), false), rest));
+                let chars_ty = apps(var("Std.List"), vec![var("Std.Char")]);
+                functions.push((signature(&items, function_ty(this, chars_ty), false), rest));
                 continue;
             }
             if !root && Some(matched) == pair {
@@ -498,7 +501,10 @@ impl Elaborator {
                         text(")"),
                     ]),
                 ));
-                functions.push((signature(&name, function_ty(this), false), equations));
+                functions.push((
+                    signature(&name, function_ty(this, var("Std.Text")), false),
+                    equations,
+                ));
                 continue;
             }
             // A constructor and its fields (`Option`'s as its own instance
@@ -541,7 +547,10 @@ impl Elaborator {
                 }
                 equations.push(equation(&name, pattern(c), appended(pieces)));
             }
-            functions.push((signature(&name, function_ty(this), false), equations));
+            functions.push((
+                signature(&name, function_ty(this, var("Std.Text")), false),
+                equations,
+            ));
         }
         let mut instances = Vec::new();
         for m in 0..plan.roots {
