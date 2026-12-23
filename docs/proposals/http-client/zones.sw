@@ -1,0 +1,130 @@
+-- The sketch behind docs/proposals/http-client.md (SW-7771): the parcel service
+-- asks the address service for a postcode's zone. `Client` and its handlers
+-- stand in for what std would hold; everything else is today's library.
+-- Run: stitchwort test docs/proposals/http-client/zones.sw
+
+import Std (SafeNat, Fail, Http, IO, List, Nat, Option, Result, Text, Throw, Net, Duration, Json)
+import Std.Http (ApiError, Hole, Path, Response, Route, Status)
+import Std.Http.Method (Get, Post)
+
+-- What std would hold (a sketch of it, to see that the shapes check).
+type Origin = { host: Text, port: Nat }
+
+type ClientError =
+  | NotSent (why: Text)
+  | NoAnswer (why: Text)
+  | BadAnswer (why: Text)
+
+type Call = {
+  to: Origin,
+  request: Http.Request,
+  within: Duration := Duration.ofSeconds 5
+}
+
+ability Client where
+  send: Call → {Client} Result Response ClientError
+
+-- A fake: the other service's own routes answer, in memory.
+def Client.answeredBy (respond: Http.Request → {e} Response) (prog: () → {Client | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Client.send call, resume => resume (Ok (respond call.request))
+
+def Client.down (prog: () → {Client | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Client.send call, resume => resume (Err (NotSent "connection refused"))
+
+-- The address service.
+@[json]
+type Zone = { zone: SafeNat }
+
+def Addresses.zone: Path Text := Path.from "postcodes" |> .hole (Hole.text "postcode") |> .at "zone"
+
+def Addresses.routes: Http.Routes e := [
+  Route.on Get Addresses.zone (postcode =>
+    if postcode.startsWith "IV" then Http.ok ({ zone = 4 }: Zone)
+    else Http.refuse Status.notFound "no_such_postcode" "no zone for that postcode")
+]
+
+-- The parcel service: the domain's ability.
+ability Zones where
+  find: Text → {Zones} Option Nat
+
+def Zones.overHttp (addresses: Origin) (prog: () → {Zones, Throw ApiError | e} a): {Client, Throw ApiError | e} a :=
+  handle prog() with
+    | return result => result
+    | Zones.find postcode, resume =>
+      let request: Http.Request := {
+        method = Get,
+        path = ["postcodes", postcode, "zone"],
+        query = [],
+        headers = Http.Headers.empty,
+        body = Std.Bytes.empty
+      }
+      match Client.send { to = addresses, request } with
+        | Ok response =>
+          if response.status == Status.ok then
+            match response.json Zone with
+              | Ok found => resume (Some found.zone.toNat)
+              | Err _ => Http.refuse (Status.of 502) "addresses_misread" "the address service's answer wasn't a zone"
+          else if response.status == Status.notFound then resume None
+          else Http.refuse (Status.of 502) "addresses_refused" "the address service refused"
+        | Err _ => Http.refuse (Status.of 503) "addresses_unavailable" "the address service can't be reached"
+
+@[json]
+type Ask = { postcode: Text, grams: SafeNat }
+
+def quote (ask: Ask): {Zones, Throw ApiError} Text := match Zones.find ask.postcode with
+  | Some zone => "${zone * 100 + ask.grams.toNat / 10}"
+  | None => Http.refuse Status.unprocessable "unknown_postcode" "we don't deliver there"
+
+def addresses: Origin := { host = "addresses", port = 8080 }
+
+def routes (zones: (() → {Zones, Throw ApiError} Response) → {Throw ApiError, Fail | e} Response): Http.Routes e :=
+  [Route.on Post (Path.from "quotes" |> .body Ask) (ask => zones (() => Http.ok (quote ask)))]
+
+def Zones.fixed (table: List (Text, Nat)) (prog: () → {Zones | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Zones.find postcode, resume => resume ((table.find (pair => pair.fst == postcode)).map (.snd))
+
+test "the domain's fake: no HTTP at all" :=
+  text ((routes (run => Zones.fixed [("IV27 4AA", 4)] run)).answer (ask "IV27 4AA")) == "200 \"500\""
+
+def ask (postcode: Text): Http.Request := Http.Test.post "/quotes" ({ postcode, grams = 1000 }: Ask)
+
+def text (response: Response): Text := "${response.status.code} ${response.body.toText.getOrElse "?"}"
+
+test "the other service's own routes are the fake" :=
+  text
+    (Client.answeredBy Addresses.routes.answer (() =>
+      (routes (run => Zones.overHttp addresses run)).answer (ask "IV27 4AA")))
+    == "200 \"500\""
+
+test "its refusal is ours to translate" :=
+  (Client.answeredBy Addresses.routes.answer (() =>
+    (routes (run => Zones.overHttp addresses run)).answer (ask "XX1 1XX"))).status
+    == Status.unprocessable
+
+test "down" :=
+  (Client.down (() => (routes (run => Zones.overHttp addresses run)).answer (ask "IV27 4AA"))).status.code == 503
+
+-- The server over a scripted network, with a client that is over the same `Net`.
+def Client.overNet (prog: () → {Client, Net | e} a): {Net | e} a :=
+  handle prog() with
+    | return result => result
+    | Client.send call, resume =>
+      let _ := Net.listen (Net.Interface.Loopback, call.to.port)
+      resume (Err (NotSent "a sketch"))
+
+def served (): {Net, Fail, Partial} () := Client.overNet (() =>
+  Http.serveOver
+    { elapsed = () => Duration.ofSeconds 0, pause = _ => (), say = _ => () }
+    Net.Interface.Loopback
+    8099
+    {}
+    (request => Http.outcome (Http.Routes.respondUnchecked (routes (run => Zones.overHttp addresses run))) request))
+
+def main(): {IO, Fail, Partial} () :=
+  Net.real (() => Client.overNet (() => Http.serve (port := 8099) (routes (run => Zones.overHttp addresses run))))
