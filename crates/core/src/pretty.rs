@@ -1789,6 +1789,14 @@ impl<'g> Printer<'g> {
                 };
                 (shown, prec)
             }
+            // Bytes whose every byte is known, as the text they are the
+            // UTF-8 of or in hex: before the record `Bytes` is.
+            Term::Ctor(d, 0, _)
+                if is(self.g, Builtin::Bytes, *d) && bytes_literal(self.g, term).is_some() =>
+            {
+                let bytes = bytes_literal(self.g, term).unwrap_or_default();
+                (show_bytes(&bytes), Prec::Atom)
+            }
             // A record, as a literal: `{ name = "A", age = 3 }`.
             // A `new` type's value is its constructor applied, `GuardId 10`,
             // as it's written, so it falls through to the constructors below.
@@ -5069,8 +5077,10 @@ fn show_chars(chars: &[char]) -> String {
 }
 
 /// Characters as they'd be written in a literal quoted by `quote`. Control
-/// and other invisible characters are written as `\u{…}` escapes, so that
-/// `"e\u{301}"` isn't shown as if it were `"é"`.
+/// and other invisible characters (combining marks, spaces other than the
+/// plain one, characters with no glyph) are written as `\u{…}` escapes, so
+/// that `"e\u{301}"` isn't shown as if it were `"é"`; a symbol such as `∧`
+/// or `→` is itself.
 fn escape(chars: &[char], quote: char) -> String {
     let mut out = String::new();
     for &c in chars {
@@ -5085,10 +5095,68 @@ fn escape(chars: &[char], quote: char) -> String {
             }
             c if c.is_ascii_graphic() || c == ' ' => out.push(c),
             c if c.is_alphanumeric() => out.push(c),
+            // `escape_debug` leaves alone exactly what prints as a mark of
+            // its own.
+            c if !c.is_whitespace() && c.escape_debug().len() == 1 => out.push(c),
             c => out.push_str(&format!("\\u{{{:X}}}", u32::from(c))),
         }
     }
     out
+}
+
+/// The bytes of a `Bytes` whose every byte is a known number.
+pub fn bytes_literal(g: &Ev, term: &Term) -> Option<Vec<u8>> {
+    let Term::Ctor(d, 0, args) = term.strip_loc() else {
+        return None;
+    };
+    if !(is(g, Builtin::Bytes, *d) && args.len() == 1) {
+        return None;
+    }
+    (list_literal(g, &args[0])?.into_iter())
+        .map(|byte| match byte.strip_loc() {
+            // A `Byte` is its number and the proof that it is small.
+            Term::Ctor(_, 0, fields) => u8::try_from(nat_literal(g, fields.first()?)?).ok(),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The text `bytes` are the UTF-8 of, if they read as one: no control
+/// characters but line ends and tabs, which a binary value has and a body
+/// or a file of text hasn't.
+pub fn bytes_as_text(bytes: &[u8]) -> Option<Vec<char>> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    (text.chars())
+        .all(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
+        .then(|| text.chars().collect())
+}
+
+/// The most bytes of a `Bytes` that isn't text written out.
+const SHOWN_BYTES: usize = 16;
+
+/// A `Bytes`: as the text it is the UTF-8 of, `"{\"a\":1}".utf8`, and
+/// otherwise its length and first bytes in hex, `<3 bytes: ff 00 0d>`.
+pub fn show_bytes(bytes: &[u8]) -> String {
+    match bytes_as_text(bytes) {
+        Some(chars) => format!("\"{}\".utf8", escape(&chars, '"')),
+        None => format!(
+            "<{} byte{}: {}{}>",
+            bytes.len(),
+            if bytes.len() == 1 { "" } else { "s" },
+            hex_bytes(&bytes[..bytes.len().min(SHOWN_BYTES)]),
+            if bytes.len() > SHOWN_BYTES {
+                " …"
+            } else {
+                ""
+            }
+        ),
+    }
+}
+
+/// Bytes as two hex digits each, with spaces between: `ff 00 0d`.
+pub fn hex_bytes(bytes: &[u8]) -> String {
+    let digits: Vec<String> = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    digits.join(" ")
 }
 
 /// `Cons a (Cons b Nil)` as `[a, b]`.

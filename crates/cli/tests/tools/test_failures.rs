@@ -246,6 +246,38 @@ fn floats_inside_data_print_as_literals() {
     assert!(!out.contains("bits"), "{out}");
 }
 
+/// SW-7778: bytes that are the UTF-8 of a text are shown as the text, in
+/// the sides and where they first differ; other bytes as a length and hex.
+/// A symbol in a text is itself, not an escape.
+#[test]
+fn bytes_that_read_as_text_are_shown_as_text() {
+    let source = r#"import Std (Bytes, Http, List, Text)
+
+test "a response" := Http.ok "free" == Http.ok "full"
+test "a body" := "{\"free\":[{\"start\":480,\"finish\":540}],\"who\":\"ada\"}".utf8 == "{\"free\":[],\"who\":\"ada\"}".utf8
+test "not text" := Bytes.fromNats [255, 0, 13] == Bytes.fromNats [255, 1, 13]
+test "long and not text" := Bytes.fromNats (List.range 200 230) == Bytes.fromNats (List.range 200 231)
+test "a symbol" := "start < finish ∧ finish ≤ 1440 → fine" == "é"
+"#;
+    let dir = folder_with("bytes", source);
+    let out = run(&dir, &["--no-cache"]);
+    for expected in [
+        "body = \"\\\"free\\\"\".utf8",
+        "first difference at .body[2]: 'r' vs 'u'",
+        "left:  \"{\\\"free\\\":[{\\\"start\\\":480,\\\"finish\\\":540}],\\\"who\\\":\\\"ada\\\"}\".utf8",
+        "first difference at [9]: '{' vs ']'",
+        "left:  <3 bytes: ff 00 0d>",
+        "first difference at [1]: 00 vs 01",
+        "left:  <30 bytes: c8 c9 ca cb cc cd ce cf d0 d1 d2 d3 d4 d5 d6 d7 …>",
+        "first difference at [30]: left ends, right has e6 (left has 30 bytes, right has 31 bytes)",
+        "left:  \"start < finish ∧ finish ≤ 1440 → fine\"",
+    ] {
+        assert!(out.contains(expected), "no {expected:?} in:\n{out}");
+    }
+    assert!(!out.contains("toList"), "{out}");
+    assert!(!out.contains("\\u{"), "{out}");
+}
+
 #[test]
 fn a_cached_failure_still_names_the_false_part() {
     let dir = folder_with("parts-cached", PARTS);

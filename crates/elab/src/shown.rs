@@ -30,6 +30,10 @@ pub const SHOWN_ITEM: usize = 40;
 /// first differ.
 pub const EXCERPT_CHARS: usize = 20;
 
+/// How many bytes are shown on each side of where two `Bytes` that aren't
+/// text first differ.
+pub const EXCERPT_BYTES: usize = 8;
+
 /// How many elements of a list are shown on each side of where two lists
 /// first differ.
 pub const EXCERPT_ELEMENTS: usize = 3;
@@ -454,7 +458,61 @@ fn walk(
         }
         return Some(found);
     }
+    // Bytes: as the texts they are the UTF-8 of when both read as one, and
+    // otherwise byte by byte.
+    if let (Some(a), Some(b)) = (
+        stitchwort_core::pretty::bytes_literal(g, left),
+        stitchwort_core::pretty::bytes_literal(g, right),
+    ) {
+        use stitchwort_core::pretty::{bytes_as_text, hex_bytes};
+        if let (Some(a), Some(b)) = (bytes_as_text(&a), bytes_as_text(&b)) {
+            return text_difference(path, &a, &b);
+        }
+        let n = a.len().min(b.len());
+        let at = (0..n).find(|&i| a[i] != b[i]).unwrap_or(n);
+        let hex = |byte: u8| format!("{byte:02x}");
+        let mut found = if at < n {
+            Found::parts(&format!("{path}[{at}]"), hex(a[at]), hex(b[at]))
+        } else {
+            let (ended, extra, side) = match a.len().cmp(&b.len()) {
+                std::cmp::Ordering::Less => ("left ends", b[n], "right"),
+                std::cmp::Ordering::Greater => ("right ends", a[n], "left"),
+                std::cmp::Ordering::Equal => return None,
+            };
+            Found::ended(
+                format!("{path}[{n}]"),
+                format!(
+                    "{ended}, {side} has {} (left has {}, right has {})",
+                    hex(extra),
+                    count("byte", a.len()),
+                    count("byte", b.len()),
+                ),
+            )
+        };
+        if excerpted(a.len().max(b.len()), EXCERPT_BYTES) {
+            let excerpt = |bytes: &[u8]| {
+                let start = at.saturating_sub(EXCERPT_BYTES);
+                let end = (at + EXCERPT_BYTES + 1).min(bytes.len());
+                format!(
+                    "{}{}{}",
+                    if start > 0 { "… " } else { "" },
+                    hex_bytes(&bytes[start.min(end)..end]),
+                    if end < bytes.len() { " …" } else { "" }
+                )
+            };
+            found.excerpt = Some((excerpt(&a), excerpt(&b)));
+        }
+        return Some(found);
+    }
     if let (Some(a), Some(b)) = (text_chars(g, left), text_chars(g, right)) {
+        return text_difference(path, &a, &b);
+    }
+    walk_data(g, scope, left, right, path, depth)
+}
+
+/// Where two texts first differ, as [`walk`] reports it.
+fn text_difference(path: &str, a: &[char], b: &[char]) -> Option<Found> {
+    {
         let c = |ch: char| format!("{ch:?}");
         let n = a.len().min(b.len());
         let at = (0..n).find(|&i| a[i] != b[i]).unwrap_or(n);
@@ -487,10 +545,26 @@ fn walk(
                 .map_or(0, |p| p + 1);
             found.place = Some((line, at - line_start + 1));
         } else if excerpted(a.len().max(b.len()), EXCERPT_CHARS) {
-            found.excerpt = Some((text_excerpt(&a, at), text_excerpt(&b, at)));
+            found.excerpt = Some((text_excerpt(a, at), text_excerpt(b, at)));
         }
-        return Some(found);
+        Some(found)
     }
+}
+
+/// [`walk`] for two values that are neither lists, texts nor bytes: by
+/// constructor and field.
+fn walk_data(
+    g: &Ev,
+    scope: Scope,
+    left: &Term,
+    right: &Term,
+    path: &mut String,
+    depth: usize,
+) -> Option<Found> {
+    let leaf = |path: &String| -> Option<Found> {
+        let (a, b) = (print(g, scope, left), print(g, scope, right));
+        (a != b).then(|| Found::parts(path, short(&a), short(&b)))
+    };
     let (Term::Ctor(d, c, a), Term::Ctor(d2, c2, b)) = (left, right) else {
         return leaf(path);
     };
