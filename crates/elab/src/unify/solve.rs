@@ -3,6 +3,7 @@
 //! and pruning what it can't mention.
 
 use super::*;
+use stitchwort_core::registry::Builtin;
 
 /// Why a solution couldn't be built: there isn't one of the right shape, or
 /// it ran out of resources finding out.
@@ -479,6 +480,12 @@ pub(super) type Renamed<T> = std::result::Result<T, Fail>;
 /// stage 2 for matching calls by their arguments). Such an argument fails
 /// instead, and the unfolding is written.
 ///
+/// A call that steps at once ([`matches_at_once`]) is written as its
+/// unfolding, except a membership `x ∈ xs` that is the whole value:
+/// `byDecision: 5 ∈ [1, …]` solves its `p` with that, and `auto` decides a
+/// membership it can see at far less cost than the chain of equations it
+/// unfolds to (`auto.rs`, `decide_listed_membership`; SW-7539).
+///
 /// The term written is a tree, while the value may share its parts (`grow n
 /// (Node t t)`), so it can be exponentially larger: like [`quote`], it may
 /// have at most the budget's size limit of nodes, or fails with
@@ -573,7 +580,9 @@ pub(super) fn rename_in(
     let go = |v: &Value| rename_in(g, size, m, renaming, dom, cod, v, in_call);
     let value = match force_solved(g, value.clone())? {
         Value::Call(id, spine, unfolding)
-            if size.at_once_as_written || !matches_at_once(g, id, &spine)? =>
+            if size.at_once_as_written
+                || (nodes == 1 && g.env.registry().is_def(Builtin::ListMem, id))
+                || !matches_at_once(g, id, &spine)? =>
         {
             match rename_call(g, size, m, renaming, dom, cod, id, &spine)? {
                 Some(term) => return Ok(term),
