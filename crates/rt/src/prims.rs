@@ -919,6 +919,25 @@ pub fn array_copy_sites() -> Vec<(u32, SiteCopies)> {
     sites
 }
 
+/// `sites` ([`array_copy_sites`]) by what `name` calls each, the one that
+/// copied the most elements first: an optimiser's copies of a function have
+/// one name, and are one entry.
+pub(crate) fn copies_by_name(
+    sites: &[(u32, SiteCopies)],
+    name: impl Fn(u32) -> Option<String>,
+) -> Vec<(String, SiteCopies)> {
+    let mut named: Vec<(String, SiteCopies)> = Vec::new();
+    for &(site, (count, elements)) in sites {
+        let who = name(site).unwrap_or_else(|| "somewhere that isn't tracked".to_string());
+        match named.iter_mut().find(|(n, _)| *n == who) {
+            Some((_, total)) => *total = (total.0 + count, total.1 + elements),
+            None => named.push((who, (count, elements))),
+        }
+    }
+    named.sort_by_key(|&(_, (_, elements))| std::cmp::Reverse(elements));
+    named
+}
+
 /// Starts the count again, as a run (or a test) starts.
 pub fn reset_array_copies() {
     ARRAY_COPIES.with(|c| c.set(ArrayCopies::default()));
@@ -945,13 +964,10 @@ pub fn array_copy_note(
          something else still held it",
         copies.count, copies.elements, copies.largest
     );
-    let named: Vec<String> = sites
-        .iter()
+    let named: Vec<String> = copies_by_name(sites, name)
+        .into_iter()
         .take(3)
-        .map(|&(site, (count, elements))| {
-            let who = name(site).unwrap_or_else(|| "somewhere that isn't tracked".to_string());
-            format!("{who} ({count} copies, {elements} elements)")
-        })
+        .map(|(who, (count, elements))| format!("{who} ({count} copies, {elements} elements)"))
         .collect();
     if !named.is_empty() {
         note.push_str("; copied in ");

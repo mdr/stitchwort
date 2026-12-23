@@ -1563,3 +1563,74 @@ fn profile_without_samply_falls_back_to_the_machine() {
     );
     assert!(err.contains("calls  definition\n"), "{err}");
 }
+
+/// What `stitchwort run` of `source` says on standard error, with `flags` and
+/// a native stack of `frames` frames at most.
+fn said(name: &str, source: &str, flags: &[&str], frames: Option<&str>) -> String {
+    let mut command = common::cli("run");
+    command
+        .args(["--cache-dir", CACHE])
+        .args(flags)
+        .arg(source_file(name, source))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if let Some(frames) = frames {
+        command.env("STITCHWORT_NATIVE_FRAMES", frames);
+    }
+    let output = spawn(&mut command).wait_with_output().expect("run");
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// The array copy note and the profile's copy section name the function that
+/// was written, not the optimiser's copy of it (here `bump[cells]`).
+#[test]
+fn array_copies_are_charged_to_the_name_that_was_written() {
+    let source = "namespace Probe\n\nimport Std (Array)\n\n\
+        def bump (keep: Array Nat) (xs: List Nat): List Nat :=\n  \
+          match xs with\n    \
+            | [] => []\n    \
+            | [_, ..rest] =>\n      \
+              let changed := keep.set 0 1\n      \
+              [changed.size + keep.size, ..bump keep rest]\n\n\
+        def build (n: Nat): List Nat :=\n  \
+          match n with\n    \
+            | 0 => []\n    \
+            | Succ k => [n, ..build k]\n\n\
+        def main(): {IO} () :=\n  \
+          let kept := Array.replicate 2000 0\n  \
+          IO.print \"${(bump kept (bump kept (build 2000))).length}\"\n";
+    let note = said("copies.sw", source, &[], None);
+    assert!(note.contains("copied in `Probe.bump` ("), "{note}");
+    let profile = said("copies.sw", source, &["--machine", "--profile"], None);
+    assert!(profile.contains("\n  `Probe.bump`: "), "{profile}");
+}
+
+/// The depth note names the functions that were written, not the twin that
+/// adds up a sum (`count[sum]`) or the step of a `decreasing` definition
+/// (`down.%step`).
+#[test]
+fn the_depth_note_names_functions_as_written() {
+    let count = "namespace Probe\n\n\
+        type Tree = | Leaf | Node (l: Tree) (r: Tree)\n\n\
+        def spine (n: Nat) (t: Tree): Tree :=\n  \
+          match n with\n    \
+            | 0 => t\n    \
+            | Succ k => spine k (Node t Leaf)\n\n\
+        def count (t: Tree): Nat :=\n  \
+          match t with\n    \
+            | Leaf => 1\n    \
+            | Node l r =>\n      \
+              let a := count l\n      \
+              count r + a * 2\n\n\
+        def main(): {IO} () := IO.print \"${count (spine 100000 Leaf)}\"\n";
+    let note = said("count.sw", count, &[], Some("1000"));
+    assert!(note.contains("`Probe.count` (999 frames"), "{note}");
+    let down = "namespace Probe\n\n\
+        def down (n: Nat): Nat\n  \
+          decreasing n\n:=\n  \
+          if h: n == 0 then 0 else down (n - 1) + down (n / 2) * 2\n\n\
+        def main(): {IO} () := IO.print \"${down 100000}\"\n";
+    let note = said("down.sw", down, &[], Some("1000"));
+    assert!(note.contains("`Probe.down` (999 frames"), "{note}");
+}
