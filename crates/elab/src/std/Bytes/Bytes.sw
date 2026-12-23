@@ -154,13 +154,16 @@ def Bytes.findIn (wanted: List Byte): (at: Nat) → (bytes: List Byte) → Optio
 
 --| The first position at or after `from` where `wanted` begins:
 --| `request.find 0 "\r\n\r\n".utf8` is where a head ends. `None` when it
---| isn't there, or when `from` is past the end; no bytes at all are found
---| at `from`.
+--| isn't there, or when `from` is past the end. A `wanted` of no bytes
+--| begins at `from` itself (at the end too: `bytes.find bytes.length
+--| Bytes.empty` is `Some bytes.length`). When run it takes time in
+--| proportion to the two lengths added, whatever the bytes.
 def Bytes.find (bytes: Bytes) (from: Nat) (wanted: Bytes): Option Nat :=
   if from ≤ bytes.length then Bytes.findIn wanted.toList from (List.drop bytes.toList from) else None
 
---| The position of the first byte at or after `from` that doesn't pass, or
---| the length if all of the next `fuel` do.
+--| The position of the first byte at or after `from` that doesn't pass,
+--| looking at no more than `fuel` bytes: `from + fuel` if all of those
+--| pass, and the length if the bytes end first.
 def Bytes.countWhile (bytes: Bytes) (passes: Byte → Bool) (from: Nat): (fuel: Nat) → Nat
   | 0 => from
   | Succ fuel =>
