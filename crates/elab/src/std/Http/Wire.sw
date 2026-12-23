@@ -484,7 +484,7 @@ def Http.Tests.read (text: Text): (Text, Nat) :=
   (Http.Tests.shown reading, rest.length)
 
 --| The status `text` is refused with, or 0 if it isn't refused.
-def Http.Tests.refusal (text: Text) (limits: Http.Limits := Http.Limits.default): Nat :=
+def Http.Tests.refused (text: Text) (limits: Http.Limits := Http.Limits.default): Nat :=
   match (Http.read text.utf8 (limits := limits)).fst with
     | Refused refusal => refusal.status.code
     | _ => 0
@@ -541,7 +541,7 @@ test "Http.read: two requests in one buffer are read one at a time" :=
     ∧ Http.Tests.shown (Http.read last).fst == "more"
 test "Http.read: one empty line before a request is skipped, a second isn't" :=
   (Http.Tests.read ("\r\n" ++ Http.Tests.curlGet)).fst == (Http.Tests.read Http.Tests.curlGet).fst
-    ∧ Http.Tests.refusal ("\r\n\r\n" ++ Http.Tests.curlGet) == 400
+    ∧ Http.Tests.refused ("\r\n\r\n" ++ Http.Tests.curlGet) == 400
 test "Http.read: HTTP/1.0 and Connection: close end the connection" :=
   [
     Http.Tests.read "GET / HTTP/1.0\r\nHost: a\r\n\r\n",
@@ -562,7 +562,7 @@ test "Http.read: a length and an encoding, or lengths that disagree or aren't nu
         "POST / HTTP/1.1\r\nHost: a\r\nContent-Length:\r\n\r\n",
         "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 99999999999999999999\r\n\r\n",
         "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n",
-        "POST / HTTP/1.0\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"].map Http.Tests.refusal
+        "POST / HTTP/1.0\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n"].map Http.Tests.refused
     == List.replicate 12 400
 test "Http.read: two lengths that agree are one" :=
   Http.Tests.read "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\nContent-Length: 3\r\n\r\nabcd"
@@ -570,7 +570,7 @@ test "Http.read: two lengths that agree are one" :=
 test "Http.read: an encoding other than exactly chunked is 501" :=
   ["POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
         "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: identity\r\n\r\n",
-        "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked, chunked\r\n\r\n"].map Http.Tests.refusal
+        "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked, chunked\r\n\r\n"].map Http.Tests.refused
     == [501, 501, 501]
     ∧ (Http.Tests.read "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: Chunked\r\n\r\n0\r\n\r\n").snd == 0
 test "Http.read: a bare line feed or carriage return, a folded header, a blank before a colon or a header are 400" :=
@@ -581,37 +581,37 @@ test "Http.read: a bare line feed or carriage return, a folded header, a blank b
         "GET / HTTP/1.1\r\nHost: a\r\nX: b\u{7}c\r\n\r\n", "GET / HTTP/1.1\r\nHost: a\r\nno colon\r\n\r\n",
         "GET  / HTTP/1.1\r\nHost: a\r\n\r\n", "GET / HTTP/1.1 \r\nHost: a\r\n\r\n",
         "GET /a b HTTP/1.1\r\nHost: a\r\n\r\n", "G(T / HTTP/1.1\r\nHost: a\r\n\r\n",
-        "GET / http/1.1\r\nHost: a\r\n\r\n"].map Http.Tests.refusal
+        "GET / http/1.1\r\nHost: a\r\n\r\n"].map Http.Tests.refused
     == List.replicate 16 400
 test "Http.read: no Host, or two, is 400" :=
   ["GET / HTTP/1.1\r\n\r\n", "GET / HTTP/1.1\r\nAccept: */*\r\n\r\n", "GET / HTTP/1.1\r\nHost: a\r\nHost: a\r\n\r\n",
-        "GET / HTTP/1.1\r\nHost: a\r\nhost: b\r\n\r\n"].map Http.Tests.refusal
+        "GET / HTTP/1.1\r\nHost: a\r\nhost: b\r\n\r\n"].map Http.Tests.refused
     == [400, 400, 400, 400]
 test "Http.read: bad chunks" :=
   ["5\r\nabcde\r\n0\r\n\r\n", "123456789\r\n", "ffffffff\r\n", "100001\r\n", "\r\nabc\r\n0\r\n\r\n",
     "5;name=value\r\nabcde\r\n0\r\n\r\n", "5 \r\nabcde\r\n0\r\n\r\n", "0x5\r\nabcde\r\n0\r\n\r\n",
     "-5\r\nabcde\r\n0\r\n\r\n", "5\nabcde\r\n0\r\n\r\n", "5\r\nabcdef\r\n0\r\n\r\n", "5\r\nabcde\n0\r\n\r\n",
     "5\r\nabcde\r\n0\r\nTrailer: x\r\n\r\n", "zzzzzzzzzzzz"].map
-    (body => Http.Tests.refusal ("POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n" ++ body))
+    (body => Http.Tests.refused ("POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n" ++ body))
     == [0, 413, 413, 413, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400]
 test "Http.read: the limits, each with its status" :=
   let small: Http.Limits := { requestLine = 40, headers = 60, headerLines = 3, body = 10 }
   [
-    Http.Tests.refusal "GET /${Text.repeat "a" 40} HTTP/1.1\r\nHost: a\r\n\r\n" (limits := small),
-    Http.Tests.refusal "GET /${Text.repeat "a" 40}" (limits := small),
-    Http.Tests.refusal (Text.repeat "A" 41) (limits := small),
-    Http.Tests.refusal "GET / HTTP/1.1\r\nHost: a\r\nX: ${Text.repeat "a" 60}\r\n\r\n" (limits := small),
-    Http.Tests.refusal "GET / HTTP/1.1\r\nHost: a\r\nX: ${Text.repeat "a" 60}" (limits := small),
-    Http.Tests.refusal "GET / HTTP/1.1\r\nHost: a\r\nA: 1\r\nB: 2\r\nC: 3\r\n\r\n" (limits := small),
-    Http.Tests.refusal "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 11\r\n\r\n" (limits := small),
-    Http.Tests.refusal "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 10\r\n\r\n0123456789" (limits := small),
-    Http.Tests.refusal "GET / HTTP/1.1\r\nHost: a\r\nA: 1\r\nB: 2\r\n\r\n" (limits := small),
-    Http.Tests.refusal "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n01234567\r\n3\r\n"
+    Http.Tests.refused "GET /${Text.repeat "a" 40} HTTP/1.1\r\nHost: a\r\n\r\n" (limits := small),
+    Http.Tests.refused "GET /${Text.repeat "a" 40}" (limits := small),
+    Http.Tests.refused (Text.repeat "A" 41) (limits := small),
+    Http.Tests.refused "GET / HTTP/1.1\r\nHost: a\r\nX: ${Text.repeat "a" 60}\r\n\r\n" (limits := small),
+    Http.Tests.refused "GET / HTTP/1.1\r\nHost: a\r\nX: ${Text.repeat "a" 60}" (limits := small),
+    Http.Tests.refused "GET / HTTP/1.1\r\nHost: a\r\nA: 1\r\nB: 2\r\nC: 3\r\n\r\n" (limits := small),
+    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 11\r\n\r\n" (limits := small),
+    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 10\r\n\r\n0123456789" (limits := small),
+    Http.Tests.refused "GET / HTTP/1.1\r\nHost: a\r\nA: 1\r\nB: 2\r\n\r\n" (limits := small),
+    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n01234567\r\n3\r\n"
       (limits := small),
-    Http.Tests.refusal "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n01234567\r\n2\r\n89\r\n0\r\n\r\n"
+    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n8\r\n01234567\r\n2\r\n89\r\n0\r\n\r\n"
       (limits := small),
-    Http.Tests.refusal "GET / HTTP/2.0\r\nHost: a\r\n\r\n",
-    Http.Tests.refusal "POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\n"
+    Http.Tests.refused "GET / HTTP/2.0\r\nHost: a\r\n\r\n",
+    Http.Tests.refused "POST / HTTP/1.1\r\nHost: a\r\nExpect: 100-continue\r\nContent-Length: 3\r\n\r\n"
   ]
     == [414, 414, 501, 431, 431, 431, 413, 0, 0, 413, 0, 505, 417]
 test "Http.read: the path is cut first and decoded second" :=
@@ -625,7 +625,7 @@ test "Http.read: the path is cut first and decoded second" :=
 test "Http.read: a target with a NUL, a control byte, bad UTF-8, a bad escape or no slash is 400" :=
   ["/a%00b", "/a%0Ab", "/a%7Fb", "/%FF", "/%C3", "/a%2", "/a%zz", "/a?b=%", "*", "example.com:443", "/a#b",
     "/caf\u{e9}"].map
-    (target => Http.Tests.refusal "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n")
+    (target => Http.Tests.refused "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n")
     == List.replicate 12 400
 test "Http.Reader: cut anywhere, with the reader asked in between, a request reads the same" :=
   ["GET /parcels/0?fields=grams HTTP/1.1\r\nHost: a\r\nAccept: */*\r\n\r\n",
