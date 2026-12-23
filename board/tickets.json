@@ -71046,7 +71046,7 @@
     {
       "id": 7583,
       "title": "Code with IO in its row costs 746 instructions a step against 183 for the same loop without it, with no handler in sight: diagnose",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
