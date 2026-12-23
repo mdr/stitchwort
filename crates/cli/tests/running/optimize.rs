@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::build::{
-    CACHE, ECHO, have_cc, interrupt_a_build, native_bench, run_executable, stalling_compiler,
-    stitchwort, stitchwort_with_env, text, work_dir,
+    CACHE, ECHO, Stalled, have_cc, native_bench, run_executable, stalling_compiler, stitchwort,
+    stitchwort_with_env, text, work_dir,
 };
 
 #[path = "../../../native/tests/it/tail_shapes.rs"]
@@ -265,13 +265,11 @@ fn an_interrupted_optimized_build_leaves_nothing_behind() {
     std::fs::write(dir.join("call.sw"), native_bench("micro_call.sw")).expect("write");
     std::fs::write(dir.join("out"), "an earlier build").expect("write");
     let clang = stalling_compiler(&dir, "stalling-clang", "*\" -c \"*", "clang");
-    interrupt_a_build(
-        &dir,
-        &["--optimize", "--no-cache"],
-        ("STITCHWORT_CLANG", &clang),
-        nix::sys::signal::Signal::SIGINT,
-        true,
-    );
+    let flags = ["-o", "out", "--optimize", "--no-cache"];
+    let env: [(&str, &Path); 1] = [("STITCHWORT_CLANG", &clang)];
+    let build = Stalled::start(&dir, "build", &flags, &env, None);
+    build.signal(nix::sys::signal::Signal::SIGINT, true);
+    build.ends_by(nix::sys::signal::Signal::SIGINT);
     let out = std::fs::read_to_string(dir.join("out")).expect("read");
     assert_eq!(out, "an earlier build");
 }

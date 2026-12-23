@@ -617,22 +617,23 @@ fn a_program_out_of_frames_reports_as_run_does() {
     }
 }
 
-/// `build` says what's wrong when it can't link: no library, no C compiler,
-/// or a linker that fails, with what the linker said.
 /// A shell script at `dir/name` that stands for a compiler: once asked to do
 /// what `when` (a `case` pattern over its arguments) matches, it writes
-/// part of its output, names its process in the file `started` and sleeps;
-/// otherwise it runs `real`.
+/// part of its output, names its process in the file `started` and waits for
+/// the file `go`, then, as for any other request, runs `real`.
 #[cfg(unix)]
 pub(super) fn stalling_compiler(dir: &Path, name: &str, when: &str, real: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let script = dir.join(name);
     let body = format!(
         "#!/bin/sh\ncase \" $* \" in\n{when}) ;;\n*) exec {real} \"$@\" ;;\nesac\n\
-         out=\nwhile [ $# -gt 0 ]; do [ \"$1\" = -o ] && out=$2; shift; done\n\
+         out= previous=\n\
+         for a in \"$@\"; do [ \"$previous\" = -o ] && out=$a; previous=$a; done\n\
          echo partial > \"$out\"\n\
          echo $$ > '{dir}/started.new' && mv '{dir}/started.new' '{dir}/started'\n\
-         exec sleep 60\n",
+         n=0\n\
+         while [ ! -e '{dir}/go' ] && [ $n -lt 3000 ]; do sleep 0.02; n=$((n+1)); done\n\
+         exec {real} \"$@\"\n",
         dir = dir.display()
     );
     std::fs::write(&script, body).expect("write the script");
@@ -641,63 +642,136 @@ pub(super) fn stalling_compiler(dir: &Path, name: &str, when: &str, real: &str) 
     script
 }
 
-/// Builds `call.sw` in `dir` to `out` with `env` naming a
-/// [`stalling_compiler`], sends `signal` once that has started (to the
-/// build's process group, as Ctrl-C does, or to the build alone) and checks
-/// that the build ends by the signal, the compiler with it, and that no
-/// temporary folder is left.
+/// Has `command` start with `ignored` ignored and the other signals that end
+/// a process not, whatever this test process was started with.
 #[cfg(unix)]
-pub(super) fn interrupt_a_build(
-    dir: &Path,
-    flags: &[&str],
-    env: (&str, &Path),
-    signal: nix::sys::signal::Signal,
-    group: bool,
-) {
-    use nix::sys::signal::{kill, killpg};
-    use nix::unistd::Pid;
-    use std::os::unix::process::{CommandExt, ExitStatusExt};
-    let temporary = dir.join("tmp");
-    std::fs::create_dir_all(&temporary).expect("make a folder");
-    let _ = std::fs::remove_file(dir.join("started"));
-    let mut command = crate::common::cli_with("build", &["call.sw", "-o", "out"]);
-    command
-        .args(flags)
-        .args(["--cache-dir", CACHE])
-        .current_dir(dir)
-        .env("STITCHWORT_RUNTIME", runtime_library())
-        .env("TMPDIR", &temporary)
-        .env(env.0, env.1)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .process_group(0);
-    let mut build = command.spawn().expect("start the build");
-    let started = loop {
-        if let Ok(pid) = std::fs::read_to_string(dir.join("started")) {
-            break pid.trim().parse::<i32>().expect("a process number");
+pub(super) fn ignoring(command: &mut Command, ignored: Option<nix::sys::signal::Signal>) {
+    use nix::sys::signal::{SigHandler, Signal, signal};
+    use std::os::unix::process::CommandExt;
+    let set = move || {
+        for s in [
+            Signal::SIGINT,
+            Signal::SIGTERM,
+            Signal::SIGHUP,
+            Signal::SIGQUIT,
+        ] {
+            let to = if Some(s) == ignored {
+                SigHandler::SigIgn
+            } else {
+                SigHandler::SigDfl
+            };
+            // SAFETY: neither disposition runs any code.
+            #[allow(unsafe_code)]
+            unsafe { signal(s, to) }?;
         }
-        let ended = build.try_wait().expect("look at the build");
-        assert!(ended.is_none(), "the build ended first: {ended:?}");
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        Ok(())
     };
-    let pid = Pid::from_raw(build.id().try_into().expect("a process number"));
-    if group {
-        killpg(pid, signal).expect("signal the group");
-    } else {
-        kill(pid, signal).expect("signal the build");
+    // SAFETY: between `fork` and `exec` this only calls `signal`, which is
+    // async-signal-safe.
+    #[allow(unsafe_code)]
+    unsafe {
+        command.pre_exec(set);
     }
-    let built = build.wait_with_output().expect("wait for the build");
-    let said = text(&built.stderr);
-    assert_eq!(built.status.signal(), Some(signal as i32), "{said}");
-    assert!(!said.contains("error"), "{said}");
-    assert!(kill(Pid::from_raw(started), None).is_err(), "still running");
-    let left: Vec<_> = std::fs::read_dir(&temporary)
-        .expect("list the folder")
-        .map(|entry| entry.expect("an entry").file_name())
-        .filter(|name| name.to_string_lossy().starts_with("stitchwort-"))
-        .collect();
-    assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// A command on `call.sw` that has started a [`stalling_compiler`].
+#[cfg(unix)]
+pub(super) struct Stalled {
+    dir: PathBuf,
+    child: std::process::Child,
+    compiler: nix::unistd::Pid,
+}
+
+#[cfg(unix)]
+impl Stalled {
+    /// Runs `subcommand call.sw` with `flags` in `dir`, in its own process
+    /// group and ignoring `ignored`, and waits for the compiler that `env`
+    /// names to start stalling.
+    pub(super) fn start(
+        dir: &Path,
+        subcommand: &str,
+        flags: &[&str],
+        env: &[(&str, &Path)],
+        ignored: Option<nix::sys::signal::Signal>,
+    ) -> Stalled {
+        use std::os::unix::process::CommandExt;
+        let temporary = dir.join("tmp");
+        std::fs::create_dir_all(&temporary).expect("make a folder");
+        let _ = std::fs::remove_file(dir.join("started"));
+        let _ = std::fs::remove_file(dir.join("go"));
+        let mut command = crate::common::cli_with(subcommand, &["call.sw"]);
+        command
+            .args(flags)
+            .args(["--cache-dir", CACHE])
+            .current_dir(dir)
+            .env("STITCHWORT_RUNTIME", runtime_library())
+            .env("TMPDIR", &temporary)
+            .envs(env.iter().copied())
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .process_group(0);
+        ignoring(&mut command, ignored);
+        let mut child = command.spawn().expect("start the command");
+        let compiler = loop {
+            if let Ok(pid) = std::fs::read_to_string(dir.join("started")) {
+                break pid.trim().parse::<i32>().expect("a process number");
+            }
+            let ended = child.try_wait().expect("look at the command");
+            assert!(ended.is_none(), "it ended first: {ended:?}");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        Stalled {
+            dir: dir.to_path_buf(),
+            child,
+            compiler: nix::unistd::Pid::from_raw(compiler),
+        }
+    }
+
+    /// Sends `signal` to the command's process group, as Ctrl-C does, or to
+    /// the command alone.
+    pub(super) fn signal(&self, signal: nix::sys::signal::Signal, group: bool) {
+        use nix::sys::signal::{kill, killpg};
+        let pid = nix::unistd::Pid::from_raw(self.child.id().try_into().expect("a process number"));
+        if group {
+            killpg(pid, signal).expect("signal the group");
+        } else {
+            kill(pid, signal).expect("signal the command");
+        }
+    }
+
+    /// Lets the compiler finish.
+    pub(super) fn go(&self) {
+        std::fs::write(self.dir.join("go"), "").expect("write");
+    }
+
+    /// Checks that the command ends by `signal`, the compiler with it, and
+    /// that no temporary folder is left.
+    pub(super) fn ends_by(self, signal: nix::sys::signal::Signal) {
+        use std::os::unix::process::ExitStatusExt;
+        let output = self.child.wait_with_output().expect("wait for the command");
+        let said = text(&output.stderr);
+        assert_eq!(output.status.signal(), Some(signal as i32), "{said}");
+        assert!(!said.contains("error"), "{said}");
+        assert!(
+            nix::sys::signal::kill(self.compiler, None).is_err(),
+            "still running"
+        );
+        let left: Vec<_> = std::fs::read_dir(self.dir.join("tmp"))
+            .expect("list the folder")
+            .map(|entry| entry.expect("an entry").file_name())
+            .filter(|name| name.to_string_lossy().starts_with("stitchwort-"))
+            .collect();
+        assert!(left.is_empty(), "left behind: {left:?}");
+    }
+
+    /// Lets the compiler finish, and checks that the command then succeeds.
+    pub(super) fn succeeds(self) {
+        self.go();
+        let output = self.child.wait_with_output().expect("wait for the command");
+        let said = text(&output.stderr);
+        assert!(output.status.success(), "{}: {said}", output.status);
+    }
 }
 
 /// Ctrl-C, or a signal to `build` alone, while the linker is writing: the
@@ -710,11 +784,58 @@ fn an_interrupted_build_leaves_nothing_behind() {
     std::fs::write(dir.join("call.sw"), ECHO).expect("write");
     let cc = stalling_compiler(&dir, "stalling-cc", "*", "false");
     for (signal, group) in [(Signal::SIGINT, true), (Signal::SIGTERM, false)] {
-        interrupt_a_build(&dir, &[], ("CC", &cc), signal, group);
+        let build = Stalled::start(&dir, "build", &["-o", "out"], &[("CC", &cc)], None);
+        build.signal(signal, group);
+        build.ends_by(signal);
         assert!(!dir.join("out").exists(), "a half-written executable");
     }
 }
 
+/// A build started ignoring `SIGHUP`, as under `nohup`, carries on after one,
+/// and `SIGTERM` still ends it.
+#[cfg(unix)]
+#[test]
+fn a_build_ignoring_a_signal_carries_on() {
+    use nix::sys::signal::Signal;
+    if !have_cc() {
+        return;
+    }
+    let dir = work_dir("ignoring");
+    std::fs::write(dir.join("call.sw"), ECHO).expect("write");
+    let real = std::env::var("CC").unwrap_or_else(|_| "cc".into());
+    let cc = stalling_compiler(&dir, "stalling-cc", "*", &real);
+    let env: [(&str, &Path); 1] = [("CC", &cc)];
+    let build = Stalled::start(&dir, "build", &["-o", "out"], &env, Some(Signal::SIGHUP));
+    build.signal(Signal::SIGHUP, true);
+    build.succeeds();
+    let build = Stalled::start(&dir, "build", &["-o", "out"], &env, Some(Signal::SIGHUP));
+    build.signal(Signal::SIGHUP, true);
+    build.signal(Signal::SIGTERM, false);
+    build.ends_by(Signal::SIGTERM);
+}
+
+/// `run --profile` links an executable too, under `run`'s own signal thread.
+#[cfg(unix)]
+#[test]
+fn an_interrupted_profile_leaves_nothing_behind() {
+    use nix::sys::signal::Signal;
+    let dir = work_dir("interrupted-profile");
+    std::fs::write(dir.join("call.sw"), ECHO).expect("write");
+    let cc = stalling_compiler(&dir, "stalling-cc", "*", "false");
+    // Only looked for before the link.
+    stalling_compiler(&dir, "samply", "*", "false");
+    let path = std::env::join_paths(std::iter::once(dir.clone()).chain(std::env::split_paths(
+        &std::env::var_os("PATH").expect("a PATH"),
+    )))
+    .expect("a PATH");
+    let env: [(&str, &Path); 2] = [("CC", &cc), ("PATH", Path::new(&path))];
+    let run = Stalled::start(&dir, "run", &["--profile"], &env, None);
+    run.signal(Signal::SIGINT, true);
+    run.ends_by(Signal::SIGINT);
+}
+
+/// `build` says what's wrong when it can't link: no library, no C compiler,
+/// or a linker that fails, with what the linker said.
 #[test]
 fn link_failures_are_explained() {
     let dir = work_dir("link-errors");

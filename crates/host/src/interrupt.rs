@@ -64,7 +64,11 @@ fn state() -> MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn signals() -> SigSet {
+/// Those of `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT` that this process
+/// doesn't ignore: the ones to catch. One it was started ignoring (`nohup`,
+/// or a script's `command &`) must be left alone, since a blocked signal can
+/// be waited for though it is ignored.
+pub(crate) fn heeded_signals() -> SigSet {
     let mut set = SigSet::empty();
     for s in [
         Signal::SIGINT,
@@ -72,28 +76,56 @@ fn signals() -> SigSet {
         Signal::SIGHUP,
         Signal::SIGQUIT,
     ] {
-        set.add(s);
+        if !ignored(s) {
+            set.add(s);
+        }
     }
     set
 }
 
-/// Blocks `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT` in this thread and so
-/// in every thread started after it, and starts a thread that waits for
-/// them and cleans up. Call before any other thread starts.
+fn ignored(s: Signal) -> bool {
+    let mut now = std::mem::MaybeUninit::<libc::sigaction>::zeroed();
+    // SAFETY: with no new action, `sigaction` only writes the current one
+    // to `now`, which is zeroed and so initialised whatever it does.
+    #[allow(unsafe_code)]
+    unsafe {
+        libc::sigaction(s as libc::c_int, std::ptr::null(), now.as_mut_ptr()) == 0
+            && now.assume_init().sa_sigaction == libc::SIG_IGN
+    }
+}
+
+/// Records that the signals are blocked, so that [`output`] unblocks them in
+/// the programs it starts.
+pub(crate) fn blocked() {
+    CAUGHT.store(true, Ordering::Relaxed);
+}
+
+/// Ends the programs and removes the temporaries, for a signal thread that
+/// is about to let `caught` end the process. Nothing else gets done with
+/// either while the result is held.
+#[must_use]
+pub(crate) fn clean_up(caught: Signal) -> impl Sized {
+    let state = state();
+    end_children(&state.children, caught);
+    for (_, temporary) in &state.temporaries {
+        temporary.remove();
+    }
+    state
+}
+
+/// Blocks the signals that would end the process ([`heeded_signals`]) in
+/// this thread and so in every thread started after it, and starts a thread
+/// that waits for them and cleans up. Call before any other thread starts.
 pub fn catch() {
-    let set = signals();
-    if set.thread_block().is_err() {
+    let set = heeded_signals();
+    if set.iter().next().is_none() || set.thread_block().is_err() {
         return;
     }
     let started = std::thread::Builder::new()
         .name("interrupt".into())
         .spawn(move || {
             let Ok(caught) = set.wait() else { return };
-            let state = state();
-            end_children(&state.children, caught);
-            for (_, temporary) in &state.temporaries {
-                temporary.remove();
-            }
+            let _held = clean_up(caught);
             let mut one = SigSet::empty();
             one.add(caught);
             let _ = one.thread_unblock();
@@ -104,7 +136,7 @@ pub fn catch() {
         // Without the thread nothing would see the signals: unblock them.
         let _ = set.thread_unblock();
     } else {
-        CAUGHT.store(true, Ordering::Relaxed);
+        blocked();
     }
 }
 
@@ -189,7 +221,7 @@ pub fn writing(path: &Path) -> Guard {
 /// process.
 pub fn output(command: &mut Command) -> io::Result<Output> {
     if CAUGHT.load(Ordering::Relaxed) {
-        let set = signals();
+        let set = heeded_signals();
         // SAFETY: between `fork` and `exec` this only calls
         // `pthread_sigmask`, which is async-signal-safe.
         #[allow(unsafe_code)]
@@ -217,4 +249,22 @@ pub fn output(command: &mut Command) -> io::Result<Output> {
     }
     state().children.retain(|&c| c != id);
     output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ignored_signal_is_not_caught() {
+        use nix::sys::signal::{SigHandler, signal};
+        // SAFETY: the dispositions set here run no code.
+        #[allow(unsafe_code)]
+        let before = unsafe { signal(Signal::SIGHUP, SigHandler::SigIgn) }.expect("ignore");
+        let set = heeded_signals();
+        // SAFETY: as above, or the handler that was there.
+        #[allow(unsafe_code)]
+        unsafe { signal(Signal::SIGHUP, before) }.expect("restore");
+        assert!(!set.contains(Signal::SIGHUP));
+    }
 }

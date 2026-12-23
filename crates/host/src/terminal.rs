@@ -18,7 +18,7 @@
 use std::io::{self, IsTerminal, Write};
 use std::sync::{Mutex, MutexGuard};
 
-use nix::sys::signal::{self, SigSet, Signal};
+use nix::sys::signal::{self, SigSet};
 use nix::sys::termios::{
     self, InputFlags, LocalFlags, OutputFlags, SetArg, SpecialCharacterIndices, Termios,
 };
@@ -176,47 +176,15 @@ impl Drop for Restore {
     }
 }
 
-/// Blocks `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT` in this thread and so
-/// in every thread started after it, and starts a thread that waits for
-/// them: it leaves keys mode if it's on, then lets the signal end the
-/// process as it would have (§5). Also puts the terminal back before a
+/// Blocks `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT`, less any the process
+/// ignores, in this thread and so in every thread started after it, and
+/// starts a thread that waits for them: it leaves keys mode if it's on, ends
+/// and removes what [`crate::interrupt`] has recorded, then lets the signal
+/// end the process as it would have (§5). Also puts the terminal back before a
 /// panic's message is shown. Call before any other thread starts.
 pub fn catch_signals() {
-    let mut set = SigSet::empty();
-    for s in [
-        Signal::SIGINT,
-        Signal::SIGTERM,
-        Signal::SIGHUP,
-        Signal::SIGQUIT,
-    ] {
-        set.add(s);
-    }
-    if set.thread_block().is_err() {
-        return;
-    }
-    let started = std::thread::Builder::new()
-        .name("signals".into())
-        .spawn(move || {
-            let Ok(caught) = set.wait() else { return };
-            // First, so it lands before the screen is put back.
-            flush_program_output();
-            restore();
-            if let Ok(hook) = ON_SIGNAL.try_lock()
-                && let Some(report) = &*hook
-            {
-                report();
-            }
-            // Unblocked in this thread only, with its default action, the
-            // signal ends the process with the status a shell expects.
-            let mut one = SigSet::empty();
-            one.add(caught);
-            let _ = one.thread_unblock();
-            let _ = signal::raise(caught);
-            std::process::exit(128 + caught as i32);
-        });
-    if started.is_err() {
-        // Without the thread nothing would see the signals: unblock them.
-        let _ = set.thread_unblock();
+    let set = crate::interrupt::heeded_signals();
+    if set.iter().next().is_some() && !wait_for(set) {
         return;
     }
     let previous = std::panic::take_hook();
@@ -233,6 +201,42 @@ pub fn catch_signals() {
         }
         previous(info);
     }));
+}
+
+/// [`catch_signals`]'s thread for `set`; `false` if it couldn't be started.
+fn wait_for(set: SigSet) -> bool {
+    if set.thread_block().is_err() {
+        return false;
+    }
+    let started = std::thread::Builder::new()
+        .name("signals".into())
+        .spawn(move || {
+            let Ok(caught) = set.wait() else { return };
+            // First, so it lands before the screen is put back.
+            flush_program_output();
+            restore();
+            if let Ok(hook) = ON_SIGNAL.try_lock()
+                && let Some(report) = &*hook
+            {
+                report();
+            }
+            // After the report, which may still want a temporary file.
+            let _held = crate::interrupt::clean_up(caught);
+            // Unblocked in this thread only, with its default action, the
+            // signal ends the process with the status a shell expects.
+            let mut one = SigSet::empty();
+            one.add(caught);
+            let _ = one.thread_unblock();
+            let _ = signal::raise(caught);
+            std::process::exit(128 + caught as i32);
+        });
+    if started.is_err() {
+        // Without the thread nothing would see the signals: unblock them.
+        let _ = set.thread_unblock();
+        return false;
+    }
+    crate::interrupt::blocked();
+    true
 }
 
 /// The host's terminal for `IO.console` and `IO.keysMode`.
