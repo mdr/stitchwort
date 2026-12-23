@@ -16,7 +16,9 @@
 //!   ([`catch_signals`]) for `SIGINT`, `SIGTERM`, `SIGHUP` and `SIGQUIT`.
 
 use std::io::{self, IsTerminal, Write};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Condvar, Mutex, MutexGuard};
+use std::time::Duration;
 
 use nix::sys::signal::{self, SigSet};
 use nix::sys::termios::{
@@ -47,6 +49,26 @@ static PENDING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 
 /// How much [`ProgramOutput`] collects before it writes.
 const PENDING_LIMIT: usize = 8192;
+
+/// How long output may be held once [`write_held_output_soon`] is on: short
+/// enough that a person or a log reader sees a line as it is printed, long
+/// enough that a program printing a million lines still writes them a
+/// buffer at a time (at most 50 more writes a second).
+const HELD_FOR: Duration = Duration::from_millis(20);
+
+/// Whether [`write_held_output_soon`]'s thread is running.
+static SOON: AtomicBool = AtomicBool::new(false);
+
+/// Wakes [`write_held_output_soon`]'s thread when [`PENDING`] gets its
+/// first bytes.
+static HELD: Condvar = Condvar::new();
+
+/// Whether [`LATE_ERROR`] holds an error: read on every write, so an atomic.
+static FAILED_LATE: AtomicBool = AtomicBool::new(false);
+
+/// The error of a write [`write_held_output_soon`]'s thread made, for the
+/// program's next write or flush to report as its own.
+static LATE_ERROR: Mutex<Option<io::Error>> = Mutex::new(None);
 
 /// What the signal thread does after putting the terminal back, before the
 /// signal ends the process ([`on_signal`]).
@@ -81,7 +103,8 @@ fn write_raw(bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-/// Standard output for a program run by `stitchwort run`: buffered like a
+/// Standard output for a program run by `stitchwort run`, and for a built
+/// program (which also asks for [`write_held_output_soon`]): buffered like a
 /// `BufWriter` (8 KiB, written when full, on `flush` and on drop), but the
 /// buffer is [`PENDING`], so that the signal thread ([`catch_signals`]) can
 /// write what's left when `timeout` or Ctrl-C ends the run. A buffer owned
@@ -103,10 +126,69 @@ impl ProgramOutput {
         buffer.clear();
         result
     }
+
+    /// The error of a write made on the program's behalf since its last
+    /// write or flush, if there was one.
+    fn late_error() -> io::Result<()> {
+        if !FAILED_LATE.swap(false, Ordering::Relaxed) {
+            return Ok(());
+        }
+        let error = LATE_ERROR
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        error.map_or(Ok(()), Err)
+    }
+}
+
+/// From now on, what the program has printed is written within
+/// [`HELD_FOR`] of its first held byte, not only when the buffer fills,
+/// the program reads or it ends: so a line printed before a long
+/// computation, or before waiting for something other than standard input,
+/// is seen. For built programs; `stitchwort run` doesn't ask for it.
+///
+/// A thread does it, since a program that is computing makes no call that
+/// could. It leaves the buffer alone in keys mode, where a frame is drawn
+/// with many prints and shown whole at the next read. An error it meets is
+/// the program's next write's ([`LATE_ERROR`]). If the thread can't be
+/// started, output is held as before.
+pub fn write_held_output_soon() {
+    if SOON.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    let started = std::thread::Builder::new().name("output".into()).spawn(|| {
+        loop {
+            let mut buffer = ProgramOutput::pending();
+            while buffer.is_empty() {
+                buffer = HELD
+                    .wait(buffer)
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+            }
+            drop(buffer);
+            std::thread::sleep(HELD_FOR);
+            // Never both locks at once: the signal thread takes them
+            // one after the other too.
+            let in_keys_mode = KEYS.try_lock().is_ok_and(|keys| keys.is_some());
+            if in_keys_mode {
+                continue;
+            }
+            let mut buffer = ProgramOutput::pending();
+            if let Err(e) = ProgramOutput::drain(&mut buffer) {
+                *LATE_ERROR
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(e);
+                FAILED_LATE.store(true, Ordering::Relaxed);
+            }
+        }
+    });
+    if started.is_err() {
+        SOON.store(false, Ordering::Relaxed);
+    }
 }
 
 impl Write for ProgramOutput {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        Self::late_error()?;
         let mut buffer = Self::pending();
         if buffer.len() + bytes.len() > PENDING_LIMIT {
             Self::drain(&mut buffer)?;
@@ -114,12 +196,17 @@ impl Write for ProgramOutput {
         if bytes.len() >= PENDING_LIMIT {
             write_raw(bytes)?;
         } else {
+            let first = buffer.is_empty() && !bytes.is_empty();
             buffer.extend_from_slice(bytes);
+            if first && SOON.load(Ordering::Relaxed) {
+                HELD.notify_one();
+            }
         }
         Ok(bytes.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
+        Self::late_error()?;
         Self::drain(&mut Self::pending())
     }
 }
@@ -135,6 +222,23 @@ impl Drop for ProgramOutput {
 /// write them out: if it is stuck in a write to a pipe nobody reads, this
 /// gives up after a moment and lets the signal end the process.
 fn flush_program_output() {
+    // On a thread of its own, waited for only a moment: the write itself
+    // can wait for ever, when standard output is a pipe that is full and
+    // nobody reads, and the signal must still end the process.
+    let (done, finished) = std::sync::mpsc::channel();
+    let started = std::thread::Builder::new()
+        .name("last output".into())
+        .spawn(move || {
+            flush_held_output();
+            let _ = done.send(());
+        });
+    if started.is_ok() {
+        let _ = finished.recv_timeout(Duration::from_millis(500));
+    }
+}
+
+/// [`flush_program_output`]'s work. Gives up on the lock after a moment.
+fn flush_held_output() {
     for _ in 0..200 {
         match PENDING.try_lock() {
             Ok(mut buffer) => return drop(ProgramOutput::drain(&mut buffer)),
