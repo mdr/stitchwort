@@ -232,27 +232,28 @@ in [../proposals/README.md](../proposals/README.md).
 
   | Probe | Before | After | Predicted |
   |---|---:|---:|---:|
-  | `state-fail` | 20,594 | 257 | 218 |
-  | `foreach-state-fail`: the same through `List.forEach` | 11,838 | 562 | |
-  | `user-both`: a state-like and a failing ability of the program's own | 12,843 | 216 | |
-  | `user-state`: its own state, std's `Fail` | 20,995 | 261 | |
-  | `user-fail`: std's `State`, its own failure | 12,848 | 206 | |
+  | `state-fail` | 20,594 | 252 | 218 |
+  | `foreach-state-fail`: the same through `List.forEach` | 11,838 | 568 | |
+  | `user-both`: a state-like and a failing ability of the program's own | 12,843 | 214 | |
+  | `user-state`: its own state, std's `Fail` | 20,995 | 263 | |
+  | `user-fail`: std's `State`, its own failure | 12,848 | 215 | |
   | `bench/compare/unionfind`, 200,000 nodes, whole run | 105.0 G | 2.78 G | 2.7 G |
   | the same, 100,000 nodes | 48.5 G | 1.32 G | |
 
-  With std's `Fail` a step costs 40 to 55 more than with the program's own
+  With std's `Fail` a step costs 40 to 50 more than with the program's own
   `quit`, which the probe raises from an `if`, not through a function; why
   wasn't looked into.
-- **Cycles.** CYCLES
+- **Cycles** weren't measured: the one booking of a quiet window tried didn't
+  open in two minutes.
 - **Unchanged.** The optimised code of every other `bench/compare` program
-  (33) and of expressions, scan, dijkstra, bridge and buyers is the same,
-  line for line. The probes of rows that hold a resumable operation
-  (`state-io`, `two-states`, `state-partial`, `fail-inside-state`,
-  `caught-each-step`) are within 1%, and so are SW-7590's three slower shapes'
-  causes: `partly-applied` is 13,136.
+  (33), of expressions, scan, dijkstra, bridge and buyers, and of every other
+  probe is the same, line for line. Even so `foreach` and `list` measure 3 to
+  4% more (425 to 441, 426 to 440, three runs each, all alike): the same
+  optimised code in another build of the compiler and its runtime library.
+  Which part of that build it comes from wasn't found.
 - **Memory and size.** Union-find's peak went from 29 MB to 103 MB at 200,000
   nodes (its plain twin: 74 MB): its finds recurse, and pending calls are now
-  native frames in place of heap cells. Its executable is 5% smaller; building
+  native frames in place of heap cells. Its executable is 4% smaller; building
   it takes 6% fewer instructions, other programs' builds are within 1%.
 - **The depth limit reaches these programs now**, as it did `State` alone: a
   recursion under the handler that isn't a tail call has the ordinary limit,
