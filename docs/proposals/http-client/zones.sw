@@ -81,8 +81,13 @@ def quote (ask: Ask): {Zones, Throw ApiError} Text := match Zones.find ask.postc
 
 def addresses: Origin := { host = "addresses", port = 8080 }
 
-def routes (zones: (() → {Zones, Throw ApiError} Response) → {Throw ApiError, Fail | e} Response): Http.Routes e :=
-  [Route.on Post (Path.from "quotes" |> .body Ask) (ask => zones (() => Http.ok (quote ask)))]
+-- The service as a function: its own ability is on the arrow (D4186).
+def respond (request: Http.Request): {Zones, Throw ApiError, Fail} Response :=
+  Http.Routes.respond [Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask))] request
+
+-- The same with `Zones` handled into the client, as `main` serves it.
+def overHttp (request: Http.Request): {Client, Throw ApiError, Fail} Response :=
+  Zones.overHttp addresses (() => respond request)
 
 def Zones.fixed (table: List (Text, Nat)) (prog: () → {Zones | e} a): {e} a :=
   handle prog() with
@@ -90,25 +95,20 @@ def Zones.fixed (table: List (Text, Nat)) (prog: () → {Zones | e} a): {e} a :=
     | Zones.find postcode, resume => resume ((table.find (pair => pair.fst == postcode)).map (.snd))
 
 test "the domain's fake: no HTTP at all" :=
-  text ((routes (run => Zones.fixed [("IV27 4AA", 4)] run)).answer (ask "IV27 4AA")) == "200 \"500\""
+  text ((Zones.fixed [("IV27 4AA", 4)] (() => Http.answer respond (ask "IV27 4AA")))) == "200 \"500\""
 
 def ask (postcode: Text): Http.Request := Http.Test.post "/quotes" ({ postcode, grams = 1000 }: Ask)
 
 def text (response: Response): Text := "${response.status.code} ${response.body.toText.getOrElse "?"}"
 
 test "the other service's own routes are the fake" :=
-  text
-    (Client.answeredBy Addresses.routes.answer (() =>
-      (routes (run => Zones.overHttp addresses run)).answer (ask "IV27 4AA")))
-    == "200 \"500\""
+  text (Client.answeredBy Addresses.routes.answer (() => Http.answer overHttp (ask "IV27 4AA"))) == "200 \"500\""
 
 test "its refusal is ours to translate" :=
-  (Client.answeredBy Addresses.routes.answer (() =>
-    (routes (run => Zones.overHttp addresses run)).answer (ask "XX1 1XX"))).status
+  (Client.answeredBy Addresses.routes.answer (() => Http.answer overHttp (ask "XX1 1XX"))).status
     == Status.unprocessable
 
-test "down" :=
-  (Client.down (() => (routes (run => Zones.overHttp addresses run)).answer (ask "IV27 4AA"))).status.code == 503
+test "down" := (Client.down (() => Http.answer overHttp (ask "IV27 4AA"))).status.code == 503
 
 -- The server over a scripted network, with a client that is over the same `Net`.
 def Client.overNet (prog: () → {Client, Net | e} a): {Net | e} a :=
@@ -124,7 +124,6 @@ def served (): {Net, Fail, Partial} () := Client.overNet (() =>
     Net.Interface.Loopback
     8099
     {}
-    (request => Http.outcome (Http.Routes.respondUnchecked (routes (run => Zones.overHttp addresses run))) request))
+    (request => Http.outcome overHttp request))
 
-def main(): {IO, Fail, Partial} () :=
-  Net.real (() => Client.overNet (() => Http.serve (port := 8099) (routes (run => Zones.overHttp addresses run))))
+def main(): {IO, Fail, Partial} () := Net.real (() => Client.overNet (() => Http.serveWith (port := 8099) overHttp))

@@ -49,10 +49,14 @@ def Zones.overHttp (addresses: Http.Origin) (prog: () → {Zones, Throw ApiError
           else Http.refuse (Status.of 502) "addresses_refused" "the address service refused"
         | Err _ => Http.refuse (Status.of 503) "addresses_unavailable" "try again shortly"
 
+def respond (request: Http.Request): {Zones, Throw ApiError, Fail} Response :=
+  Http.Routes.respond [Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask))] request
+
 def addresses: Http.Origin := Http.Origin.of "http://addresses:8080"          -- or read from the environment
 
 def main(): {IO, Fail, Partial} () :=
-  Http.Client.real (() => Http.serve (port := 8080) (routes (run => Zones.overHttp addresses run)))
+  Http.Client.real (() =>
+    Http.serveWith (port := 8080) (request => Zones.overHttp addresses (() => respond request)))
 ```
 
 `quote`'s type says it needs zones and may refuse; it doesn't say HTTP.
@@ -98,11 +102,14 @@ for the client **[run]**.
 server's sockets and the client's are one `Net` in one row, on one
 network, real or scripted **[run]**. §2.
 
-**What surprised me.** A route list whose handlers perform an ability
-can't be given a name and a type today, because a row can't be written as
-a type's argument. So the list takes the handler for its abilities as an
-argument (`routes (run => Zones.overHttp addresses run)` above). It works,
-and it reads oddly. Question 3.
+**A service's own ability goes on an arrow (D4186).** A row can't be
+written as a type's argument, and Matt has decided it stays so (D4186, 23
+December 2026: an ability is a property of an arrow, not of an arbitrary
+type). So a service whose handlers perform `Zones` is written as a
+function, `respond: Http.Request → {Zones, Throw ApiError, Fail}
+Response`, and served with `Http.serveWith`, which is on main; `Http.serve`
+takes a list only when the handlers refuse and fail and nothing more
+**[run]**.
 
 **Stages** (§9), each useful when it lands: (1) the ability, the typed
 call and the in-memory fakes, with no network: two services can already be
@@ -114,8 +121,7 @@ TLS, by question 1.
 **Questions for Matt** (§10): 1, TLS by the host's library when it's
 needed, `http://` and a proxy until then [rec: yes]; 2, an `Endpoint`
 value as the one definition of both sides of an API, beside `Route.on`
-[rec: yes]; 3, let a row be written as a type's argument, `Http.Routes
-{Zones}` [rec: yes, as its own paper].
+[rec: yes].
 
 ## 1. The handler, and what its type says
 
@@ -165,33 +171,33 @@ Partial | e}`, and a handler's row can't have a second `IO` in it (a
 handler that calls `Net.real` or `Clock.real` itself is refused with
 `E-DUPLICATE` today **[run]**).
 
-**The route list takes its handler.** Today:
+**The service is a function, and the ability is on its arrow (D4186).**
+`Http.Routes {Zones}` can't be written, and by D4186 it won't be: an
+ability is a property of an arrow, not of an arbitrary type. So a service
+whose handlers perform an ability of its own names itself as a function
+and is served with `Http.serveWith`:
 
 ```
-def routes (zones: (() → {Zones, Throw ApiError} Response) → {Throw ApiError, Fail | e} Response): Http.Routes e :=
-  [Route.on Post (Path.from "quotes" |> .body Ask) (ask => zones (() => Http.ok (quote ask)))]
+def respond (request: Http.Request): {Zones, Throw ApiError, Fail} Response :=
+  Http.Routes.respond [Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask))] request
 
-test "a quote" := (routes (run => Zones.fixed [("IV27 4AA", 4)] run)).answer (ask "IV27 4AA") == …
+test "a quote" := Zones.fixed [("IV27 4AA", 4)] (() => Http.answer respond (ask "IV27 4AA")) == …
+
+def main(): {IO, Fail, Partial} () :=
+  Http.Client.real (() =>
+    Http.serveWith (port := 8080) (request => Zones.overHttp addresses (() => respond request)))
 ```
 
-That is the only way I found to give such a list a name **[run]**:
-`Http.Routes {Zones}` doesn't parse, `Http.Routes e` is refused because the
-handlers perform `Zones`, and a `def` needs its type. The direct style has
-the same trouble, and its way out is to name the service as a function,
-which loses the list (`describe`, and `Http.serve`, which takes a list):
+All of it but `Http.Client.real` checks, and the tests pass **[run:
+zones.sw]**. The direct style is the same with `Http.Client` where `Zones`
+is and no handler in `main`'s lambda. The list is still checked for hidden
+routes where `Http.Routes.respond` is called; what a function loses is
+`describe`, which wants the list.
 
-```
-def respond (request: Http.Request): {Http.Client, Throw ApiError, Fail} Response :=
-  Http.Routes.respond [Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote addresses ask))] request
-```
-
-Two smaller things on the way **[run]**: `routes (Zones.overHttp
-addresses)` without the `run => …` is refused, with `Std.Effect.rowOp` and
-`Std.Effect.NoOp` in the message; and the argument's inner row has to be
-closed (`{Zones, Throw ApiError}`), or the handler's own `Throw ApiError`
-is in a row twice. With question 3 answered yes, all of this is `def
-routes: Http.Routes {Zones} := [Route.on Post … (ask => Http.ok (quote
-ask))]` and `routes.handling (Zones.overHttp addresses)`.
+One thing met on the way **[run]**: a handler that itself refuses, as
+`Zones.overHttp` does, must name `Throw ApiError` in the row of the
+program it takes (`prog: () → {Zones, Throw ApiError | e} a`), or its own
+`Throw ApiError` is in a row twice.
 
 ## 2. `Net` twice in a row (SW-7738)
 
@@ -702,7 +708,7 @@ know nothing of HTTP **[run]**.
 ```
 test "a quote, with the real address service" :=
   Http.Client.answeredBy Addresses.routes.answer (() =>
-    (routes (run => Zones.overHttp addresses run)).answer (ask "IV27 4AA"))
+    Zones.overHttp addresses (() => Http.answer respond (ask "IV27 4AA")))
     == Http.ok ({ pence = 500 }: Quote)
 ```
 
@@ -810,8 +816,8 @@ stage 5), so stage 2 below serves both.
 | 7 | TLS, as question 1 is answered | `https://` | A: 6 to 8 |
 
 Stage 1 first because it is useful with nothing else built, fixes the
-types the other stages fill in, and is what shows whether the row trouble
-of §1.2 is bearable before more is built on it.
+types the other stages fill in, and is what shows how the function form
+of §1.2 reads in a real service before more is built on it.
 
 **What must not be built wrong before then.** Three things in the first
 version of a service, all already true on main **[read]**: `Request` and
@@ -849,17 +855,9 @@ is rebuilt (§4 says what that does not catch). About 4 hours. If no:
 typed `get` and `post` take a path and an answer type, and agreement is
 by tests (§8.3).
 
-**3. Let a row be written as a type's argument, `Http.Routes {Zones}`,
-as a paper of its own?** [rec: yes]. The problem: a route list whose
-handlers perform an ability has no type that can be written, so it can't
-be a named definition unless it takes its handler as an argument (§1.2);
-every service that calls another, or uses a database through an ability,
-meets this. This is not D1141 reopened: the row still ends up only on the
-handlers' arrows, inside the type; what is asked for is a way to say
-which row. What it does: `def routes: Http.Routes {Zones} := […]` and
-`routes.handling (Zones.overHttp addresses)`. If no: the guide teaches the
-argument form, and the two messages of §11 are fixed so that it is
-learnable.
+A third question, whether a row might be written as a type's argument
+(`Http.Routes {Zones}`), was answered while this was written: no (D4186).
+§1.2 is written to that.
 
 Calls I made that are mine to make, and easy to change: 5 s as the
 default limit; one retry and never on a time-out; redirects not followed;
@@ -867,12 +865,13 @@ a response that ends by closing refused (D4179); the host looks names up.
 
 ## 11. Findings worth tickets
 
-1. `routes (Zones.overHttp addresses)`, a handler passed without a
-   lambda where its row is more general than the parameter's, is refused
-   with `Std.Effect.rowOp _e₂` and `Std.Effect.NoOp` in the message;
-   `routes (run => Zones.overHttp addresses run)` checks. Either it should
-   check, or the message should speak of rows. Repro: take the `run => …
-   run` out of the test "down" in `http-client/zones.sw`.
+1. A handler passed as an argument without a lambda, where its row is
+   more general than the parameter's, is refused with `Std.Effect.rowOp
+   _e₂` and `Std.Effect.NoOp` in the message; the same wrapped as `run =>
+   handler run` checks. Either it should check, or the message should
+   speak of rows. Repro: `def routes (zones: (() → {Zones, Throw ApiError}
+   Response) → {Throw ApiError, Fail | e} Response): Http.Routes e`, then
+   `routes (Zones.overHttp addresses)`, with `zones.sw`'s definitions.
 2. A route handler under `Http.serve` can't use `Clock.real`, `Env.real`
    or `Net.real` itself: `IO` would be in the server's row twice
    (`E-DUPLICATE`). The message is right and gives no way out. The way out
