@@ -364,32 +364,139 @@ def Http.answer (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.
     {e} Http.Response :=
   (Http.outcome respond request).response
 
---| A path and query as a request would carry them: `/zones/2?unit=kg` is
---| the segments `zones` and `2` and the pair `unit`, `kg`. Nothing is
---| percent-decoded: that is the reader's work, and a test writes plain
---| text.
-def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
-  let (path, query) := (target.splitOnce "?").getOrElse (target, "")
-  (
-    (path.split '/').filter (segment => segment != ""),
-    (query.split '&').filter (pair => pair != "") |> .map (pair => (pair.splitOnce "=").getOrElse (pair, ""))
-  )
+--| The bytes with each `%XX` replaced by the byte it writes, after `done`
+--| (newest first), or `None` at a `%` that isn't followed by two
+--| hexadecimal digits.
+@[tailrec]
+def Http.Target.unescapeOnto (done: List Byte): (bytes: List Byte) → Option (List Byte)
+  | [] => Some done.reverse
+  | [byte, ..rest] =>
+    if byte.value == 37 then
+      match rest with
+        | [high, low, ..after] =>
+          match (high.hexDigit, low.hexDigit) with
+            | (Some h, Some l) => Http.Target.unescapeOnto [Byte.wrap (h * 16 + l), ..done] after
+            | _ => None
+        | _ => None
+    else Http.Target.unescapeOnto [byte, ..done] rest
 
---| A request with this method, target and body, and no headers.
-def Http.Test.request (method: Http.Method) (target: Text) (body: Bytes): Http.Request :=
+--| Whether a character past ASCII is one that some programs end a line
+--| at: the controls U+0080 to U+009F (U+0085 is "next line"), and the line
+--| and paragraph separators U+2028 and U+2029. Text from a request that a
+--| service may print holds none of them, so a request can't forge a line.
+def Http.breaksLine (char: Char): Bool :=
+  (128 ≤ char.toNat ∧ char.toNat ≤ 159) ∨ char.toNat == 8232 ∨ char.toNat == 8233
+
+--| One piece of a target (a path segment, a query name or value) as text:
+--| percent-decoded once. `None` for a bad escape, a decoded control byte
+--| (NUL among them), bytes that aren't UTF-8, or a character that
+--| [`Http.breaksLine`].
+def Http.Target.decoded (piece: Bytes): Option Text := match Http.Target.unescapeOnto [] piece.toList with
+  | Some bytes =>
+    if bytes.all (byte => 32 ≤ byte.value ∧ byte.value ≠ 127) then
+      (Bytes.fromList bytes).toText.filter (text => ¬text.any Http.breaksLine)
+    else None
+  | None => None
+
+--| Whether a byte's character is written as itself in an address and
+--| never escaped: a letter, a digit, `-`, `.`, `_` or `~` (RFC 3986 §2.3).
+def Http.Target.unreserved (byte: Nat): Bool :=
+  (97 ≤ byte ∧ byte ≤ 122)
+    ∨ (65 ≤ byte ∧ byte ≤ 90)
+    ∨ (48 ≤ byte ∧ byte ≤ 57)
+    ∨ byte == 45
+    ∨ byte == 46
+    ∨ byte == 95
+    ∨ byte == 126
+
+--| Whether some `%XX` among the bytes writes a character that
+--| [`Http.Target.unreserved`] says is never escaped: `%61` for `a`.
+def Http.Target.spare: (bytes: List Byte) → Bool
+  | [] => False
+  | [byte, ..rest] =>
+    if byte.value == 37 then
+      match rest with
+        | [high, low, ..after] =>
+          match (high.hexDigit, low.hexDigit) with
+            | (Some h, Some l) => Http.Target.unreserved (h * 16 + l) ∨ Http.Target.spare after
+            | _ => False
+        | _ => False
+    else Http.Target.spare rest
+
+--| A path's segments as text, from the pieces between its slashes. The
+--| last may be empty (the path ended with a slash) and is kept, as `""`.
+def Http.Target.segments: (pieces: List Bytes) → {Throw Text} List Text
+  | [] => []
+  | [piece, ..rest] =>
+    Throw.ensure (¬piece.isEmpty ∨ rest.isEmpty) "the path has an empty segment"
+    Throw.ensure (piece != ".".utf8 ∧ piece != "..".utf8) "the path has a `.` or `..` segment"
+    Throw.ensure (¬Http.Target.spare piece.toList) "the path escapes a letter, a digit, `-`, `.`, `_` or `~`"
+    let segment :=
+      (Http.Target.decoded piece).orThrow
+          "the target has a bad escape, a control or line-breaking character, or bytes that aren't UTF-8"
+    [segment, ..Http.Target.segments rest]
+
+--| A request's target (in origin form, `/zones/2?unit=kg`) as its path
+--| segments and its query pairs, or why it is refused. A path has one
+--| spelling, so that a rule about an address can't be passed by writing
+--| the address another way: an empty segment (`//`), a `.` or `..`
+--| segment, and an escape of a character that needs none (`%61` for `a`)
+--| are refused. A slash at the end is kept as a last, empty segment, so
+--| `/zones/` is not `/zones`; `/` alone has no segments. The path is cut at
+--| each `/` first and each segment decoded second, so `%2F` is a slash
+--| inside a segment and never makes a new one. The query is cut at `&` and
+--| each piece at its first `=`, then decoded; a `+` stays a `+`.
+def Http.Target.read (origin: Bytes): {Throw Text} (List Text, List (Text, Text)) :=
+  Throw.ensure (origin.startsWith "/".utf8) "the target starts with a slash"
+  let (path, query) := match origin.find 0 "?".utf8 with
+    | Some at => (origin.take at, origin.drop (at + 1))
+    | None => (origin, Bytes.empty)
+  let piece := (bytes: Bytes) =>
+    (Http.Target.decoded bytes).orThrow
+        "the target has a bad escape, a control or line-breaking character, or bytes that aren't UTF-8"
+  let segments := if path.length == 1 then [] else Http.Target.segments ((path.drop 1).split "/".utf8)
+  let pairs :=
+    (query.split "&".utf8).filter (pair => ¬pair.isEmpty)
+      |> .map (pair =>
+        match pair.find 0 "=".utf8 with
+          | Some at => (piece (pair.take at), piece (pair.drop (at + 1)))
+          | None => (piece pair, ""))
+  (segments, pairs)
+
+--| Whether a server reads this target, and so whether a test may ask for
+--| it.
+def Http.Target.served (target: Text): Bool := (Throw.toOption (() => Http.Target.read target.utf8)).isSome
+
+--| A target as the server reads it ([`Http.Target.read`]), escapes and
+--| all: `/zones/2?unit=kg` is the segments `zones` and `2` and the pair
+--| `unit`, `kg`. One the server refuses has no segments and no pairs.
+def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
+  Throw.orElse ([], []) (() => Http.Target.read target.utf8)
+
+--| A request with this method, target and body, and no headers. The
+--| target is one the server reads: `Http.Test.get "/zones//2"` doesn't
+--| check, since a real request for it is answered 400 before any route
+--| sees it.
+def Http.Test.request (method: Http.Method) (target: Text)
+    [auto served: Http.Target.served target = True] (body: Bytes):
+    Http.Request :=
   let (path, query) := Http.Test.target target
   { method, path, query, headers = Http.Headers.empty, body }
 
 --| A GET of `target`: `Http.Test.get "/zones/2"`.
-def Http.Test.get (target: Text): Http.Request := Http.Test.request Get target Bytes.empty
+def Http.Test.get (target: Text) [auto served: Http.Target.served target = True]: Http.Request :=
+  Http.Test.request Get target Bytes.empty
 
 --| A POST to `target` with `value` as its JSON body.
-def Http.Test.post [auto codec: Json.Codec a] (target: Text) (value: a): Http.Request :=
+def Http.Test.post [auto codec: Json.Codec a] (target: Text)
+    [auto served: Http.Target.served target = True] (value: a):
+    Http.Request :=
   Http.Test.request Post target (Json.encodeText value).utf8
 
 --| A POST to `target` with this text as its body, for a body that isn't
 --| what the service expects.
-def Http.Test.postText (target body: Text): Http.Request := Http.Test.request Post target body.utf8
+def Http.Test.postText (target: Text) [auto served: Http.Target.served target = True] (body: Text): Http.Request :=
+  Http.Test.request Post target body.utf8
 
 --| A refusal's response has the refusal's status.
 theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
@@ -527,7 +634,7 @@ test "Http: statuses of the other routes" :=
     (request => (Http.answer Http.Tests.routes request).status.code)
     == [404, 204, 404]
 test "Http: a test request's path and query" :=
-  let request := (Http.Test.get "/echo/?unit=kg&deep&x=1=2").withHeader "x-user" "ada"
+  let request := (Http.Test.get "/echo?unit=kg&deep&x=1=2").withHeader "x-user" "ada"
   (request.path, request.query, request.headers.get "x-user")
     == (["echo"], [("unit", "kg"), ("deep", ""), ("x", "1=2")], Some "ada")
 test "Http: the query reaches the handler" :=

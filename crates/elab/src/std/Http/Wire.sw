@@ -97,40 +97,6 @@ theorem Http.Wire.crlfLength: Http.Wire.crlf.length = 2 := byComputing
 
 -- The target
 
---| The bytes with each `%XX` replaced by the byte it writes, after `done`
---| (newest first), or `None` at a `%` that isn't followed by two
---| hexadecimal digits.
-@[tailrec]
-def Http.Wire.unescapeOnto (done: List Byte): (bytes: List Byte) → Option (List Byte)
-  | [] => Some done.reverse
-  | [byte, ..rest] =>
-    if byte.value == 37 then
-      match rest with
-        | [high, low, ..after] =>
-          match (high.hexDigit, low.hexDigit) with
-            | (Some h, Some l) => Http.Wire.unescapeOnto [Byte.wrap (h * 16 + l), ..done] after
-            | _ => None
-        | _ => None
-    else Http.Wire.unescapeOnto [byte, ..done] rest
-
---| Whether a character past ASCII is one that some programs end a line
---| at: the controls U+0080 to U+009F (U+0085 is "next line"), and the line
---| and paragraph separators U+2028 and U+2029. Text from a request that a
---| service may print holds none of them, so a request can't forge a line.
-def Http.Wire.breaksLine (char: Char): Bool :=
-  (128 ≤ char.toNat ∧ char.toNat ≤ 159) ∨ char.toNat == 8232 ∨ char.toNat == 8233
-
---| One piece of a target (a path segment, a query name or value) as text:
---| percent-decoded once. `None` for a bad escape, a decoded control byte
---| (NUL among them), bytes that aren't UTF-8, or a character that
---| [`Http.Wire.breaksLine`].
-def Http.Wire.decoded (piece: Bytes): Option Text := match Http.Wire.unescapeOnto [] piece.toList with
-  | Some bytes =>
-    if bytes.all (byte => 32 ≤ byte.value ∧ byte.value ≠ 127) then
-      (Bytes.fromList bytes).toText.filter (text => ¬text.any Http.Wire.breaksLine)
-    else None
-  | None => None
-
 --| A target cut into the host it names, if it is in the absolute form
 --| (`http://host/path`, RFC 9112 §3.2.2), and the rest in origin form. The
 --| host (with its port, and anything else before the path) ends at the
@@ -176,28 +142,10 @@ def Http.Wire.isHost (value: Text): Bool :=
         | Some (name, port) => Http.Wire.isRegName name.toList ∧ port.all (.isAsciiDigit)
         | None => Http.Wire.isRegName value.toList
 
---| A request's target as its path segments and its query pairs. The path
---| is cut at each `/` first and each segment decoded second, so `%2F` is a
---| slash inside a segment and never makes a new one; `.` and `..` are
---| segments like any other; an empty segment (`//`, or a `/` at the end)
---| is dropped. The query is cut at `&` and each piece at its first `=`,
---| then decoded; a `+` stays a `+`.
+--| A request's target as its path segments and its query pairs
+--| ([`Http.Target.read`]), or the 400 that says why it has none.
 def Http.Wire.target (origin: Bytes): {Throw Http.Refusal} (List Text, List (Text, Text)) :=
-  Throw.ensure (origin.startsWith "/".utf8) (Http.Wire.no 400 "the target starts with a slash")
-  let (path, query) := match origin.find 0 "?".utf8 with
-    | Some at => (origin.take at, origin.drop (at + 1))
-    | None => (origin, Bytes.empty)
-  let piece := (bytes: Bytes) =>
-    (Http.Wire.decoded bytes).orThrow
-      (Http.Wire.no 400 "the target has a bad escape, a control or line-breaking character, or bytes that aren't UTF-8")
-  let segments := (path.split "/".utf8).filter (segment => ¬segment.isEmpty) |> .map piece
-  let pairs :=
-    (query.split "&".utf8).filter (pair => ¬pair.isEmpty)
-      |> .map (pair =>
-        match pair.find 0 "=".utf8 with
-          | Some at => (piece (pair.take at), piece (pair.drop (at + 1)))
-          | None => (piece pair, ""))
-  (segments, pairs)
+  Throw.mapError (reason => Http.Wire.no 400 reason) (() => Http.Target.read origin)
 
 -- The head
 
@@ -213,9 +161,7 @@ def Http.Wire.header (line: Bytes): {Throw Http.Refusal} Http.Header :=
     | _ => None
   let read :=
     header.orThrow (Http.Wire.no 400 "a header's value has a control byte, a bare line end or bytes that aren't UTF-8")
-  Throw.ensure
-    (¬read.value.any Http.Wire.breaksLine)
-    (Http.Wire.no 400 "a header's value has a line-breaking character")
+  Throw.ensure (¬read.value.any Http.breaksLine) (Http.Wire.no 400 "a header's value has a line-breaking character")
   Throw.ensure
     (¬(read.name.contains "_" ∧ Http.Header.framing (read.name.replace "_" "-")))
     (Http.Wire.no 400 "a header named as a length or encoding header, with an underscore")
@@ -688,14 +634,23 @@ test "Http.read: the limits, each with its status" :=
   ]
     == [414, 414, 501, 431, 431, 431, 413, 0, 0, 413, 0, 505, 417]
 test "Http.read: the path is cut first and decoded second" :=
-  ["/a%2Fb/c", "/a/../b/./c", "/caf%C3%A9/%E2%82%AC", "//a///b/", "/",
+  ["/a%2Fb/c", "/a/.../b/.c", "/caf%C3%A9/%E2%82%AC", "/a/b/", "/",
     "/search?q=a%20b&lang=en&flag&x=1=2&plus=a+b&%3D=%26", "http://a/a/b?c=d", "HTTPS://A", "/a%252Fb", "http://a?x=1",
     "https://a?next=/a/b", "http://a?/admin"].map
     (target => (Http.Tests.read "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n").fst)
-    == ["GET [a/b, c] ? [host=a] ", "GET [a, .., b, ., c] ? [host=a] ", "GET [café, €] ? [host=a] ",
-      "GET [a, b] ? [host=a] ", "GET [] ? [host=a] ", "GET [search] ?q=a b&lang=en&flag=&x=1=2&plus=a+b&==& [host=a] ",
-      "GET [a, b] ?c=d [host=a] ", "GET [] ? [host=a] ", "GET [a%2Fb] ? [host=a] ", "GET [] ?x=1 [host=a] ",
-      "GET [] ?next=/a/b [host=a] ", "GET [] ?/admin= [host=a] "]
+    == ["GET [a/b, c] ? [host=a] ", "GET [a, ..., b, .c] ? [host=a] ", "GET [café, €] ? [host=a] ",
+      "GET [a, b, ] ? [host=a] ", "GET [] ? [host=a] ",
+      "GET [search] ?q=a b&lang=en&flag=&x=1=2&plus=a+b&==& [host=a] ", "GET [a, b] ?c=d [host=a] ",
+      "GET [] ? [host=a] ", "GET [a%2Fb] ? [host=a] ", "GET [] ?x=1 [host=a] ", "GET [] ?next=/a/b [host=a] ",
+      "GET [] ?/admin= [host=a] "]
+test "Http.read: a path has one spelling: an empty, . or .. segment, or an escape that isn't needed, is 400" :=
+  ["//admin", "/admin//", "/a//b", "//", "/a/./b", "/a/../b", "/.", "/..", "/a/..", "/%61dmin", "/a%2Eb", "/%7Euser",
+    "/a%2D%5f", "/%2E%2E/a", "http://a//admin"].map
+    (target => Http.Tests.refused "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n")
+    == List.replicate 15 400
+    ∧ ["/admin/", "/a%20b", "/?a=%61&b=..&&c=//"].map (target =>
+      (Http.Tests.read "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n").fst)
+      == ["GET [admin, ] ? [host=a] ", "GET [a b] ? [host=a] ", "GET [] ?a=a&b=..&c=// [host=a] "]
 test "Http.read: a target with a NUL, a control byte, bad UTF-8, a bad escape or no slash is 400" :=
   ["/a%00b", "/a%0Ab", "/a%7Fb", "/%FF", "/%C3", "/a%2", "/a%zz", "/a?b=%", "*", "example.com:443", "/a#b",
     "/caf\u{e9}"].map
