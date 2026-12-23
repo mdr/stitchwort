@@ -331,3 +331,58 @@ def main(): {IO} () :=
         assert_eq!(stitchwort_rt::array_copies().count, 0);
     });
 }
+
+/// Anonymous functions choose for themselves too: one that hands its tree
+/// over calls the original, though `many`'s calls go to the copy.
+#[test]
+fn an_anonymous_function_that_hands_over_calls_the_original() {
+    let source = "import Std (IO, List, Nat)
+
+type Tree =
+  | Leaf
+  | Node (left: Tree) (key: Nat) (right: Tree)
+
+type Run =
+  | MkRun (run: Nat → Nat)
+
+def build: Nat → Nat → Tree
+  | Zero, k => Leaf
+  | Succ d, k => Node (build d (k * 2)) k (build d (k * 2 + 1))
+
+def find (key: Nat): Tree → Nat
+  | Leaf => 0
+  | Node l k r => if key < k then find key l else if k < key then find key r else k
+
+def runs (t: Tree) (n: Nat): List Run :=
+  if n % 2 == 0 then [MkRun (x => find x (build 3 (x + n)))]
+  else [MkRun (x => find x t + find n t), MkRun (x => find (x + n) (build 2 x))]
+
+def sum: List Run → Nat → Nat
+  | [], x => 0
+  | [MkRun f, ..rest], x => f x + sum rest (x + 1)
+
+def many: Nat → Nat → Tree → Nat
+  | Zero, acc, t => acc
+  | Succ n, acc, t => many n (acc + find n t) t
+
+def main(): {IO} () :=
+  let t := build 4 1
+  IO.print \"${sum (runs t 3) 2} ${sum (runs t 4) 5} ${many 5 0 t}\"
+";
+    with_stack(STACK, move || {
+        let (program, _) = lowered(source);
+        let image = stitchwort_rt::code::compile(&program);
+        let named = |g: u32| &*program.globals[g as usize].name;
+        let called = |name: &str| {
+            image.lambda_code.iter().any(|c| {
+                (image.codes[*c as usize].instrs.iter()).any(|i| {
+                    use stitchwort_rt::code::Instr;
+                    matches!(i, Instr::Call { g, .. } | Instr::TailCall { g, .. } if named(*g) == name)
+                })
+            })
+        };
+        assert!((program.globals.iter()).any(|g| &*g.name == "Main.find[lend]"));
+        assert!(called("Main.find") && !called("Main.find[lend]"));
+    });
+    same_trace(source);
+}
