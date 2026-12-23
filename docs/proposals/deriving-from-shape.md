@@ -1153,8 +1153,10 @@ generated code would not.
 kernel is untouched.
 
 **How.** The instance is written as source: `crates/syntax/src/marks.rs`
-adds declarations to the module beside the type's, when the file is
-lowered, so the elaborator, the check cache, the lazy library loader and
+adds declarations to the module beside the type's, when a file is parsed
+to be checked (the formatter and the fixes read the file as written,
+`parse_module_as_written`, so a misused mark never stops `fmt`; SW-7747),
+so the elaborator, the check cache, the lazy library loader and
 the hashes treat them as any definitions. For `@[json] type T (a: Type)`
 they are `T.%json%shape`, `T.%json%to`, `T.%json%from`, one description
 per data field (`T.%json%field%NAME`, so that a type without a codec is
@@ -1201,4 +1203,13 @@ user's terms (`E-MARK-FIELD`).
   `parcels[1].weight: ``Weight`` needs 0 < grams.value ∧ grams.value ≤ 30000`.
 - *`json.text` and `json.digits`* apply to a field whose type is written
   `Nat` or `Int` itself, not to `List Nat` or `Option Int`.
+- *A default* that is worked out from another field (`end: SafeNat :=
+  start`) is refused in words: a default is part of the shape, which no
+  value is at hand for (SW-7747).
+- *Order.* What a mark generates waits for the module's own instances of
+  other interfaces, so a proof field may be decided by an instance
+  declared below the type, and for instances of the format only where it
+  names their type (`instance_edges`, SW-7747). Generating at the mark's
+  own turn in the module's order, from the checked type, is the move
+  [declaring-marks.md](declaring-marks.md) §3 describes; not built.
 - *The law* (stage 4) and a second format (stage 5) are as planned.

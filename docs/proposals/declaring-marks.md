@@ -103,11 +103,18 @@ must run library code to learn which attributes exist; no docs for tools.
 
 Today the instance is written while the file is lowered, from syntax,
 before any library loads [read: `parser/entry.rs`]; no library's mark can
-be known there. So generation becomes a derive pass: after the marked
-type's group is declared it generates source, which is then checked, as
-for `Show` and `DecEq` [read: `crates/elab/src/derive_show.rs`]. Lean's
-deriving handlers run at the same point and elaborate an `instance`
-command they build [web: [Lean](https://lean-lang.org/doc/reference/latest/Type-Classes/Deriving-Instances/)];
+be known there. So generation moves into the elaborator, which generates
+source from the checked type and checks it, as it does for `Show` [read:
+`crates/elab/src/derive_show.rs`]. Not at the same moment, though
+(corrected in SW-7747; the first version of this paper said so without
+having read the hook). `Show` is derived when its type is admitted, before
+any instance the module writes is checked, so a marked type whose field's
+codec is written by hand, or whose proof field is decided by the module's
+own instance, would find nothing. The mark's instance is an item of its
+own in the module's order: checked after its type and after the instances
+it may use, and for types that hold each other, all at the first one's
+turn. Lean's deriving handlers likewise run with the type in the
+environment and elaborate an `instance` command they build [web: [Lean](https://lean-lang.org/doc/reference/latest/Type-Classes/Deriving-Instances/)];
 Rust's derives are where `@[json]` is now, with tokens and no types
 [web: [Rust](https://doc.rust-lang.org/reference/procedural-macros.html)].
 
@@ -116,8 +123,8 @@ Rust's derives are where `@[json]` is now, with tokens and no types
   one is taken for a proof, so `items: Vec count Nat` is left out [read].
 - *Types that hold each other*: the pass sees the group, as derived
   `DecEq` does. *Recursion through any container* that has an instance.
-- *The ordering rule* I added to `instance_edges` goes: a derive runs
-  after its type, and `derive_waiting` waits for a field's instance [read].
+- *The ordering rule* in `instance_edges` gets simpler, not removed: one
+  item for each marked type, which waits as a definition does [read].
 - *The field check* asks whether `Owner` has a `Sql.Row` instance (today
   the name is cut out of an error's text), and by type, so aliases work.
 
