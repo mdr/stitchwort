@@ -70622,17 +70622,19 @@
     {
       "id": 7556,
       "title": "Lean benchmarks 6: a small interpreter in both languages, about 350 lines a side",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 item 15.",
+      "body": "§4 item 15.\n\nSonnet lane (expected 20 min): bench/compare/interp and Compare/Interp.lean written (commit da151437fb). First look (one run, no quiet window, compiler from the SW-7538 paper's copy): 18.27 G against Lean's 769 M cycles (23.75x), instructions 20.15x, peak memory 22 MB against 9 MB. Ours: parsing about 36 M cycles of 19 G, evaluating the rest (of which the sieve and the failing program about 3.3 G, fib 27 about 15.5 G). Finding: a data type cannot hold itself inside Map or Map.Raw (E-POSITIVITY), so ours uses Map.Tree and Lean Std.TreeMap.Raw (Std.TreeMap is refused there too).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "da151437fb"
+      ]
     },
     {
       "id": 7557,
