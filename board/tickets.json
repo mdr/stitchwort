@@ -72466,14 +72466,14 @@
     {
       "id": 7674,
       "title": "Paper: how routes are written, compared with other routing libraries (Unison, Servant, Tapir, Elm, http4s and others) on our own service",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Matt, 23 Dec 2026, on D4178: routes are a list of values; 'the exact details of the DSL, have we done some comparisons with other HTTP routing libraries, particularly in the functional programming space, Unison, etc.?' http.md section 5 ran three styles and read about seven libraries; Unison's routing isn't there.\n\n23 Dec 19:47: merged; 18 tests pass (run by the orchestrator). Four candidates over the same nine routes; 21 libraries compared. D4183 asks Matt which way of writing them. The orchestrator's calls, easy to change: query and body declared on the path, routes tried in list order with a hidden route refused, one way of writing rather than two. Model result: Fable, worked, 15 min (est. 40).",
+      "body": "Matt, 23 Dec 2026, on D4178: routes are a list of values; 'the exact details of the DSL, have we done some comparisons with other HTTP routing libraries, particularly in the functional programming space, Unison, etc.?' http.md section 5 ran three styles and read about seven libraries; Unison's routing isn't there.\n\n23 Dec 19:47: merged; 18 tests pass (run by the orchestrator). Four candidates over the same nine routes; 21 libraries compared. D4183 asks Matt which way of writing them. The orchestrator's calls, easy to change: query and body declared on the path, routes tried in list order with a hidden route refused, one way of writing rather than two. Model result: Fable, worked, 15 min (est. 40).\n\n23 Dec 20:40: D4183 answered: pipes. Built in SW-7707.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -72978,14 +72978,14 @@
     {
       "id": 7707,
       "title": "HTTP routes, as D4183 is answered",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.",
+      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.\n\n23 Dec 20:40: D4183, Matt: \"pipes look nice, let's do them\". Lane started, est. 60 min. The orchestrator's choices, not his: query and body on the path, list order with a hidden route refused, one way to write a route, Path.at starts a path, the request only when asked for.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72993,8 +72993,8 @@
     {
       "id": 7708,
       "title": "The HTTP reader and printer: bytes to a Request, a Response to bytes, strict",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
@@ -73015,7 +73015,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.\n\n23 Dec 20:26: Matt: Overmind works as another Fable build lane, not on rolling checks. It builds this one, from the branch lane/SW-7709 on GitHub (main, the host door and Bytes); merged here.",
+      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.\n\n23 Dec 20:26: Matt: Overmind works as another Fable build lane, not on rolling checks. It builds this one, from the branch lane/SW-7709 on GitHub (main, the host door and Bytes); merged here.\n\n23 Dec 20:36: step 1: std's rule on instances means Byte, Bytes and their six instances move to core together, not the types alone. The orchestrator's call; no other type of those names in the repository. Overmind carries on through step 2.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
