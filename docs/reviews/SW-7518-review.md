@@ -135,3 +135,84 @@ lane's test ran in it. Peak memory is within 1% but for finding 1.
 Compile cost; x86-64; the JavaScript backend beyond reading that no expression names a copy; bodies compiled in parts;
 what `--count-bodies` reports; an uncaught failure in a copy, beyond the limits; whole AoC, the roguelike
 or tools/fmt running; the mend of finding 1 on the core ten.
+
+## Second look (23 Dec 2026, at b73edce4de)
+
+**Verdict: not yet.** The three programs of finding 1 are mended, and still nothing is unsafe. But the
+same fault is open the other way round, with the same cost.
+
+### 5. The original doesn't own what only its lenders' calls made it own (must fix)
+
+`Params::follow` makes the copy own what the original owns. Nothing makes the original own what
+the copy owns. Here `put` has a copy that lends its tree; its array isn't taken apart, so it isn't among
+the copy's `lends`:
+
+```
+def put (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) n
+  | Node l k r, cells => if n % 2 == 0 then put n l cells else put (n + k) r cells
+
+-- many: keeps its tree, makes its array        -> put[lend], which now owns the array
+put n t (Array.replicate 100 n)
+
+-- loop: hands its tree over; the array's other holder is gone   -> put
+let cells := p.cells
+let s := sizeOf p (n % 3)
+let next := put n (build (n % 2)) cells
+```
+
+On `main` the first call makes `put` own its array for both. Here that mark goes to the copy alone. The second
+call goes to the original, and a `Shared` value marks nothing, so the original borrows the array and
+copies it on every turn. `STITCHWORT_BORROW_DUMP` gives `put ooo` on `main`, and `put ooB` with
+`put[lend] oBo` here.
+
+| 20,000 turns, an array of 100,000 | main | branch | array copies, main and branch |
+|---|---:|---:|---:|
+| `put` as above | 0.045 G instructions | 118 G | 0, 20,000 |
+| through a second function that tail-calls `put` | 0.050 G | 118 G | 0, 20,000 |
+| two functions calling each other | 0.051 G | 118 G | 0, 20,000 |
+| the array also held by a closure that is gone by the call | 0.066 G | 118 G | 0, 20,000 |
+
+(Main is ba10bf0d02, the branch 4a8eaa3047, the lane's builds.) The lane's own sweep refuses all four at 9 turns
+("array copies 9 over 0"); its generators never hand the walked value over while lending elsewhere.
+
+**Suggested mend, not tried.** Start `infer` from the flags found with no copies: every original owns
+what it owns on `main`, and a copy owns the same but for its `lends`. Owning is always sound, so this
+needs no new argument, and it replaces `follow` and its rescans. "The copy only borrows, beyond what `f`
+does, what its caller goes on holding" is then true by construction, not by keeping two sets of
+marks in step. `plan` already has those flags; `apply` would need them kept or inferred again.
+Patching `follow` to go both ways should mend these four too, but it is the third patch of one rule.
+
+### The new logic otherwise
+
+- `hands_over`: right. Every last use of an owned value at a lent parameter refuses, at this operand or
+  another, whatever its state. A value still held is lent, and dropped later by its holder.
+- `follow`: right in its direction. Flags only move to owned, so it ends.
+- No value is released twice or never: `rewrite` and `check` are as they were, and read the final flags.
+
+### Is the rescan after `follow` needed? (fault P9, caught by nothing)
+
+I found no program that shows it, and by reading it can't change a flag. When a copy comes to own
+parameter `q`, `q` isn't in its `lends`, so the function neither takes `q` apart nor passes it whole
+to one that does. A tail call in the copy that passes `q` on marks the same parameter as the same call in the
+original does, directly or through `follow`; two sources meeting at a jump have marked both already. Its callers
+only lose marks. If this were wrong, `check` would panic (a tail call lending an owned register), not
+miscompile. Keep the rescan: it is cheap, and the argument is long. The mend above removes the question.
+
+### Is it worth its cost?
+
+Once finding 5 is mended, yes, narrowly. For: a loop of lookups beside one owner gains 13%, const-fold 2%, bridge
+1%, and which callers a function has no longer decides what the others pay. Against: the core ten
+move by what a rebuild moves, each cached build pays (+3.8% for the formatter), executables grow 2.3%,
+and two versions running have made a constant-time step linear. So I would merge it only with a rule that
+holds by construction. If that rule loses the lookup loop's gain, drop the change.
+
+### Run, and not run
+
+Run: finding 1's three programs (back at `main`'s level: +0.1%, +0.9% and +0.5% instructions, the same
+memory), six new shapes, and through the lane's sweep my 14 programs of the first review: all the same, no leaks. The
+four that fail agree with `main` in output, and native code with the machine at every limit tried; their least limits
+weren't compared, since the sweep stops at the array copies. An array put in a record and also passed is copied on `main` too.
+
+Not run: the suggested mend; cycles; `--optimize`; the lane's 420 programs; a fault part-way other than
+step and frame limits; the caps, which I only read.
