@@ -215,10 +215,10 @@ in [../proposals/README.md](../proposals/README.md).
   capture and handlers without a state are within 0.5%.
 - **Cycles**, SW-7538's `loop.sw`, **under load** (two bookings of a quiet window gave up), median of three: `state` 641 to 26 a step, the plain loop 28. Memory is unchanged at 3 MB.
 - **expressions and scan**: instructions +0.4% and -0.05% (medians of three; the first program's own runs spread by 0.3%), executables 2 KB smaller.
-- **Accepted: two shapes 31% and 38% slower.** The loop is direct but each
+- **Open: two shapes are 31% and 38% slower.** The loop is direct but each
   step has something it can't translate, so each step starts a runtime fold
   where one ran the whole loop. Parsers already had this. A direct entry for
-  partial applications would mend the second.
+  partial applications should mend the second (not tried).
 - **The depth limit reaches `State` now** (Q1 of handler-removal.md). A
   handled recursion that isn't a tail call kept its pending calls on the heap;
   now it has the ordinary limit, 16 million calls natively and 2 million on
