@@ -30,6 +30,7 @@ a listener that has stopped: Stale
 the port once it is given back: listening
 the wrong shape: Other: `net.listen` was given an argument of the wrong shape
 the wrong shape: Other: `net.send` was given an argument of the wrong shape
+a listener closed as a socket: PortInUse
 ";
 
 /// A fresh folder holding the program.
@@ -548,16 +549,24 @@ fn stopping(how: &str, start: Start) {
     let server = begin();
     let mut caller = server.call();
     caller.write_all(ZONE.as_bytes()).expect("write");
+    // Time for the program to accept the caller: one still waiting to be
+    // accepted when the signal comes is, rightly, never served.
+    std::thread::sleep(Duration::from_millis(200));
     let since = std::time::Instant::now();
     server.ask_to_stop();
-    let chatter = std::thread::spawn(move || {
+    // The answer is read as it comes, not after the chatter: once the
+    // program gives up draining and closes, the bytes it hasn't read make
+    // that a reset, and macOS then throws away what the caller has received
+    // and not yet read (Linux hands it over first).
+    let mut reader = caller.try_clone().expect("a second handle");
+    let chatter = std::thread::spawn(move || to_the_end(&mut reader));
+    let talker = std::thread::spawn(move || {
         for _ in 0..40 {
             if caller.write_all(b"x").is_err() {
                 break;
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        to_the_end(&mut caller)
     });
     server.ended(how);
     assert!(
@@ -567,6 +576,7 @@ fn stopping(how: &str, start: Start) {
     );
     let answer = String::from_utf8_lossy(&chatter.join().expect("the caller")).into_owned();
     assert!(answer.ends_with(ZONE_ANSWER), "{how}: {answer}");
+    talker.join().expect("the caller's chatter");
 
     // A caller who trickles a request that never ends can't hold the stop
     // past the limit: then the program is ended as a signal always ended

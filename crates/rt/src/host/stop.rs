@@ -29,7 +29,10 @@ pub fn heed(wake: PipeWriter, limit: Duration) {
     *heeded() = Some((wake, limit));
 }
 
-/// Nobody heeds any more: the program that did has ended.
+/// Nobody heeds any more: the program that did has ended. The registration
+/// is the process's, so with two programs in one process (only tests have
+/// them) the first to end forgets the other's too, and that one is then
+/// ended at once by a signal.
 pub fn forget() {
     *heeded() = None;
 }

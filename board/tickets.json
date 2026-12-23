@@ -1,5 +1,5 @@
 {
-  "next": 7757,
+  "next": 7767,
   "tickets": [
     {
       "id": 47,
@@ -71122,8 +71122,8 @@
     {
       "id": 7585,
       "title": "Lexing then parsing fails on a trailing blank when the lexer is written as the guide shows: \"1 + 2 \"",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -71564,16 +71564,18 @@
     {
       "id": 7614,
       "title": "Two stitchwort-rt tests fail on main since SW-7542: resuming_inside_a_match_runs_as_a_loop, the_work_per_element_is_constant",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7580's lane, same lines on the base compiler. They count jumps in a runtime loop SW-7542 compiles away: check that this is why, then point them at code that still takes that path.",
+      "body": "Found by SW-7580's lane, same lines on the base compiler. They count jumps in a runtime loop SW-7542 compiles away: check that this is why, then point them at code that still takes that path.\n\nThe tests were stale, not the code: handler removal compiles those handlers away, so the loop has no jumps to count. Each test now runs with removal on and off. Model result: Fable, worked, 43 min with SW-7724 (est. 50).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "7aeb73d757"
+      ]
     },
     {
       "id": 7615,
@@ -71829,7 +71831,7 @@
     {
       "id": 7632,
       "title": "Files leaves main's type: Files.onDisk turns it into IO, as every other framework ability is (D4173)",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -71840,7 +71842,8 @@
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
-        "eaab20821c"
+        "eaab20821c",
+        "5ff5621a6c"
       ]
     },
     {
@@ -72750,7 +72753,7 @@
     {
       "id": 7692,
       "title": "@[json] on a type writes its Json.Codec, with @[json.name], @[json.tag], @[json.text] and @[json.digits]",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72762,14 +72765,15 @@
       "updated": "2026-12-23",
       "commits": [
         "c6f604cdbb",
-        "4c0f686430"
+        "4c0f686430",
+        "47d42348f8"
       ]
     },
     {
       "id": 7693,
       "title": "let p <- e in a std library file is E-INTERNAL: the loader's reference analysis misses Monad",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -73024,7 +73028,7 @@
     {
       "id": 7709,
       "title": "Listening sockets: listen, accept, receive with a time limit, send, close, as host operations, with a scripted Net",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73106,7 +73110,7 @@
     {
       "id": 7714,
       "title": "std and messages: DecEq.byKey, the message for matching an abstract new type, and naming the variable in E-AUTO-STUCK",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73150,7 +73154,7 @@
     {
       "id": 7717,
       "title": "std: move Char.fromNatToNat, Char.toNatLe, Nat.div64Div64 and Nat.div4096Div64 beside their types, and Bytes.map",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -73166,22 +73170,24 @@
     {
       "id": 7718,
       "title": "The counterexample search through handlers, and trying the program's own constants",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/proving-a-service.md section 6: it is 'not applicable' to a theorem about code under handlers, so a failed ownership proof can't say which user saw whose parcel; and it tries numbers up to 40, so a tariff with bands in the thousands defeats it.",
+      "body": "docs/proposals/proving-a-service.md section 6: it is 'not applicable' to a theorem about code under handlers, so a failed ownership proof can't say which user saw whose parcel; and it tries numbers up to 40, so a tariff with bands in the thousands defeats it.\n\nBuilt and its code read by the orchestrator; merges in the next batch. Model result: Fable, worked, 42 min (est. 80).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b8b321539d"
+      ]
     },
     {
       "id": 7719,
       "title": "cases on a function that uses if h: gives E-MATCH-MOTIVE, or E-TYPE-MISMATCH 'expected True = True'",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73190,7 +73196,13 @@
       "body": "Reproducer docs/proposals/proving-a-service/stuck/cases-dependent-if.sw.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "11b8d8145a",
+        "ee00d828ce",
+        "6ab900f1c4",
+        "f5c3aa8e07",
+        "39973f419f"
+      ]
     },
     {
       "id": 7720,
@@ -73212,7 +73224,7 @@
     {
       "id": 7721,
       "title": "std lemmas a service's proofs wanted: the sum of List.replicate, a share fits in the sum, SafeNat.ofNat's value; and a JSON codec's round trip",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -73227,7 +73239,7 @@
     {
       "id": 7722,
       "title": "Bytes, after its review: a Byte with an unproved bound crashes two runners; time functions don't know Bytes' costs; find's worst case; over-long results; docs",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73248,7 +73260,7 @@
     {
       "id": 7723,
       "title": "Bytes for HTTP: length lemmas (uncons, drop, take, slice, append), endsWith, split, trim, lower case, case-blind equality, numbers, copy, folds",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73266,7 +73278,7 @@
     {
       "id": 7724,
       "title": "Bytes.toTextLossy: one U+FFFD for each bad byte, or for each bad run as other languages do",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73276,7 +73288,9 @@
       "body": "Review of SW-7669, F3: decide before anything is proved about it. The orchestrator leans to what other languages do, once looked up. It also needs over 1.5 GB for 2 MB.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1889811a43"
+      ]
     },
     {
       "id": 7725,
@@ -73296,14 +73310,14 @@
     {
       "id": 7726,
       "title": "A derived == for a record whose only other fields are proofs",
-      "status": "backlog",
-      "agent": "",
+      "status": "next",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.",
+      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73400,14 +73414,14 @@
     {
       "id": 7733,
       "title": "A row can't be a type's argument: Http.Routes {Log} is a parse error",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.\n\nSW-7710 hit it too: a named route list whose handlers perform an ability has no type today, and first-service.md §0's Http.Routes {Throw ApiError} doesn't parse.\n\nSW-7745 (the service chapter) meets it as well: def routes: Http.Routes e has to be explained in a chapter that otherwise needs no row variable, and a service whose handlers perform anything can't be named.",
+      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.\n\nSW-7710 hit it too: a named route list whose handlers perform an ability has no type today, and first-service.md §0's Http.Routes {Throw ApiError} doesn't parse.\n\nSW-7745 (the service chapter) meets it as well: def routes: Http.Routes e has to be explained in a chapter that otherwise needs no row variable, and a service whose handlers perform anything can't be named.\n\nBuilt on lane/SW-7733 and waits for D4186 (D1160 had put it off).\n\nNot merged. Matt on D4186, 23 Dec 2026: 'I'm very skeptical about this because I think that an ability is a property of an arrow, not of an arbitrary type.' D1160 stands. The orchestrator then checked that it isn't needed: 'def respond (request: Http.Request): {Throw ApiError, Fail, Log} Response := Http.Routes.respond [...] request' checks and its test passes with Log handled round Http.answer, on tonight's main. So does a list that takes its log function as a parameter. The branch lane/SW-7733 is kept, unmerged.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73415,7 +73429,7 @@
     {
       "id": 7734,
       "title": "Hostile review of the HTTP reader and printer",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73442,7 +73456,9 @@
       "body": "From SW-7708, bounded by the limits. Wants the law that more bytes never change an answer other than More; http.md 2.5 (a), (c).\n\nThe hostile review measured it (docs/reviews/SW-7734-http-reader.md, W1): 96 KB sent as one-byte chunks, one a write, holds a core for 55 s, and time grows four to six fold per doubling. So this is a way to stop a service, not a nicety: raised to now. Also a closed state after a request that asks to close, and the review's fuzz check as a small test.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "55e262c4f8"
+      ]
     },
     {
       "id": 7736,
@@ -73621,7 +73637,9 @@
       "body": "D4185, Matt, 23 Dec 2026: \"agree with your recommendation\". Only /admin reaches the route admin. /admin/ is answered 404; an address with an empty part, a . or .. part, or an escape of a letter, digit, -, ., _ or ~ is answered 400. From docs/reviews/SW-7734-http-reader.md, question 1. To settle while building: a text hole's value that is empty, . or .. has no address, so what link prints for it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "4f8debc41b"
+      ]
     },
     {
       "id": 7747,
@@ -73642,8 +73660,8 @@
     {
       "id": 7748,
       "title": "type Std = | S is E-INTERNAL: deriving == for Std failed",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
@@ -73683,7 +73701,9 @@
       "body": "SW-7745's report, items 1, 8 and 9. A reader will try Http.answer routes, where the function wants routes.respond, while Http.serve takes the list. Every error body ends with \"details\":{}. Byte tests are hand-written HTTP with a computed length.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "2f009507d5"
+      ]
     },
     {
       "id": 7751,
@@ -73743,7 +73763,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/reviews/SW-7709-net.md, F1 to F7 and items 3 to 5. Merges after SW-7709.",
+      "body": "docs/reviews/SW-7709-net.md, F1 to F7 and items 3 to 5. Merges after SW-7709.\n\nReviewed (docs/reviews/SW-7754-net.md): merge after one fix, accept failing on macOS for a caller who has already reset. With the author, who is joining it with SW-7696.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73751,8 +73771,8 @@
     {
       "id": 7755,
       "title": "The unnamed if a || b whose right side needs the left tells its else branch nothing",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -73775,6 +73795,163 @@
       ],
       "epic": "microservice",
       "body": "docs/reviews/SW-7632-files.md, findings 5 and 6; so before SW-7632 too. Matters once a service reads files a client names. Also: a malformed host answer reads as 'there is no disk here'.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7757,
+      "title": "A GET route answers HEAD too, with the headers and no body: 405 today",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7710's curl session. The serving loop already writes a HEAD answer correctly; the routes refuse it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7758,
+      "title": "Stopping: a request in hand gets the stop limit as its deadline, so a slow client is answered 408 and the service still exits 0; and listeners close at the signal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Overmind's two suggestions after SW-7696. The second matters once a service sits behind a balancer.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7759,
+      "title": "@[json] derived in the module's own order, after the instances it may use: the full move out of the parser",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7747's cut. Pieces and sizes: a placeholder item per marked type, a hook in check_component, a generator fed from the checked type, groups of marked types, generated names out of the index, the check cache's reliance. About 4 h.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7760,
+      "title": "HTTP addresses: two spellings are left, %2f beside %2F and an escape nobody needs (%21); and a fixed path segment no request can reach isn't refused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7746 (D4185).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7761,
+      "title": "A row variable under a type's argument isn't solved: Step {Log} isn't taken where Step {Log | e} is wanted",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7733; open [e := {}] is the workaround. Also there: a field call on (open [e := {}]) isn't seen as performing.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7762,
+      "title": "cases on a function that uses if h: over a Bool function of the program's own (isSmall n) is still E-TYPE-MISMATCH",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/SW-7719-conditions.md; the review's three wording follow-ups to the E-AUTO-STUCK advice belong here too.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7763,
+      "title": "The HTTP reader's strongest law: its answers are Http.read's of everything it was fed; needs Bytes find, take and drop over append",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Tested on 41,500 cases by SW-7735, not proved.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7764,
+      "title": "Guide: a service whose handlers log, with the ability on the responding function's arrow",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "def respond (request: Http.Request): {Throw ApiError, Fail, Log} Response := Http.Routes.respond [...] request. No row as a type's argument (D1160 stands, D4186). Tried on 23 Dec 2026 and passes.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7765,
+      "title": "Counterexamples: show the value of a comparison's left side, as = does; take a parameter from what a call gave for a decidable hypothesis too; the docs say 200 ms, the limit is 500",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7718, findings 2, 3 and 5.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7766,
+      "title": "Law: bytes that read as text read the same with toTextLossy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "bytes.toText = Some text -> bytes.toTextLossy = text; SW-7724 proved it for a text's own UTF-8 only.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

@@ -211,20 +211,9 @@ def Http.Tests.Serve.respond (request: Http.Request): {Throw Http.ApiError, Fail
     | ["broken", .._] => Fail.fail "the database is down"
     | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
 
---| Runs `prog` on a clock a test controls: `elapsed` starts at nothing,
---| moves on by `tickMillis` at each reading, and by what each `pause` is
---| given, so time passes with no waiting. Gives the time at the end, in
---| milliseconds, beside the result. (`Clock.ticking` moves the time of day
---| at each reading, not `elapsed`, which the loop's limits are measured
---| by.)
-def Http.Tests.Serve.clock (tickMillis: Nat) (prog: () → {Clock | e} a): {e} (a, Nat) :=
-  let run: Nat → {e} (a, Nat) :=
-    handle prog() with
-      | return result => at => (result, at / 1000)
-      | Clock.now _, resume => at => resume (Instant.ofMicros at) at
-      | Clock.elapsed _, resume => at => resume (Duration.ofMicros at) (at + tickMillis * 1000)
-      | Clock.pause length, resume => at => resume () (at + length.toMicros)
-  run 0
+--| `steps` with a silence of `gap` before each: a caller who is slow.
+def Http.Tests.Serve.slowly (gap: Duration) (steps: List Net.Step): List Net.Step :=
+  steps.flatMap (step => [Net.Step.Waits gap, step])
 
 --| What a run of the server left behind: how it ended, the lines it
 --| printed, the time on the scripted clock, and for each caller what it
@@ -238,17 +227,19 @@ type Http.Tests.Serve.Run = {
   unsaid: List Nat
 }
 
---| The server run against `callers`, with the clock moving `tick`
---| milliseconds at each reading, and with the faults asked for: `listen`
+--| The server run against `callers` on a clock that moves only while the
+--| loop waits ([`Net.scriptedTimed`] in [`Clock.fixed`]: a receive that
+--| times out takes its whole limit, a caller's `Waits` its length, and a
+--| pause its own), and with the faults asked for: `listen`
 --| answering an error, the first `acceptFailures` calls of `accept`
 --| answering `TooMany`, every `send` answering an error, and the service
 --| asked to stop while it serves caller `stopAfter`.
-def Http.Tests.Serve.run (callers: List (List Net.Step)) (tick: Nat := 1) (listen: Option Net.Error := None)
-    (acceptFailures: Nat := 0) (send: Option Net.Error := None) (stopAfter: Option Nat := None):
+def Http.Tests.Serve.run (callers: List (List Net.Step)) (listen: Option Net.Error := None) (acceptFailures: Nat := 0)
+    (send: Option Net.Error := None) (stopAfter: Option Nat := None):
     {Partial} Http.Tests.Serve.Run :=
   let faults: Net.Faults := { listen, accept = List.replicate acceptFailures Net.Error.TooMany, send, stopAfter }
-  let (((lines, ended), millis), after) := Net.scriptedWith faults callers (() =>
-    Http.Tests.Serve.clock tick (() =>
+  let (((lines, ended), after), millis) := Clock.fixed (Instant.ofSeconds 0) (() =>
+    let ran := Net.scriptedTimed faults callers (() =>
       Emit.toListIn (() =>
         Fail.toResult (() =>
           Http.serveOver
@@ -256,7 +247,8 @@ def Http.Tests.Serve.run (callers: List (List Net.Step)) (tick: Nat := 1) (liste
             Net.Interface.Loopback
             8080
             {}
-            (request => Http.outcome Http.Tests.Serve.respond request)))))
+            (request => Http.outcome Http.Tests.Serve.respond request))))
+    (ran, (Clock.elapsed ()).toMillis))
   {
     ended,
     lines,
@@ -289,13 +281,12 @@ test "Http.serve: asked to stop during the second request, it finishes that one 
   (run.ended, run.heard, run.open, run.unsaid, run.lines)
     == (Ok (), [Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [0, 0], ["listening on 127.0.0.1:8080"])
 test "Http.serve: asked to stop while a caller trickles after its answer, the drain still ends in its second" :=
-  let chatter := List.replicate 50 (Net.Step.Says "x".utf8)
+  let chatter := Http.Tests.Serve.slowly (Duration.ofMillis 300) (List.replicate 50 (Net.Step.Says "x".utf8))
   let run :=
     Http.Tests.Serve.run
       [[Net.Step.Says Http.Tests.Serve.hello.utf8, ..chatter], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
-      (tick := 300)
       (stopAfter := Some 1)
-  (run.ended, run.heard, run.open, run.unsaid) == (Ok (), [Http.Tests.Serve.hi], [False], [47]) ∧ run.millis < 8000
+  (run.ended, run.heard, run.open, run.unsaid, run.millis) == (Ok (), [Http.Tests.Serve.hi], [False], [94], 1000)
 test "Http.serve: two callers in turn, and a caller who sends in pieces" :=
   let run := Http.Tests.Serve.run [
     [Net.Step.Says Http.Tests.Serve.hello.utf8],
@@ -330,7 +321,10 @@ test "Http.serve: silence part-way is a 408; silence from the start is closed wi
 test "Http.serve: one byte at a time is answered if in time, and a 408 once the whole request's time is up" :=
   let trickle := Http.Tests.Serve.hello.utf8.toList.map (byte => Net.Step.Says (Bytes.fromList [byte]))
   let inTime := Http.Tests.Serve.run [trickle]
-  let late := Http.Tests.Serve.run [trickle, [Net.Step.Says Http.Tests.Serve.hello.utf8]] (tick := 2000)
+  let late := Http.Tests.Serve.run [
+    Http.Tests.Serve.slowly (Duration.ofSeconds 2) trickle,
+    [Net.Step.Says Http.Tests.Serve.hello.utf8]
+  ]
   (inTime.heard, inTime.open) == ([Http.Tests.Serve.hi], [False])
     ∧ (Http.Tests.Serve.statuses late, late.open, late.ended)
       == (["HTTP/1.1 408 Request Timeout", "HTTP/1.1 200 OK"], [False, False], Ok ())
@@ -364,8 +358,9 @@ test "Http.serve: a caller reset or too slow while written to is closed, and the
         (send := Some error)
     (run.ended, run.heard, run.open) == (Ok (), ["", "", ""], [False, False, False]))
 test "Http.serve: accept failing for a passing reason is tried again after a pause" :=
-  let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]] (tick := 0) (acceptFailures := 3)
-  (run.ended, run.heard, run.open, run.millis) == (Ok (), [Http.Tests.Serve.hi], [False], 300)
+  let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]] (acceptFailures := 3)
+  -- Three pauses of 100 ms, then the second the drain waits for the caller's end.
+  (run.ended, run.heard, run.open, run.millis) == (Ok (), [Http.Tests.Serve.hi], [False], 1300)
 test "Http.serve: a port that can't be listened on is a failure at the start, with nothing printed" :=
   let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]] (listen := Some Net.Error.PortInUse)
   (run.ended, run.lines, run.heard) == (Err "can't listen on port 8080: another program has the port", [], [])
@@ -388,16 +383,17 @@ test "Http.serve: after a refusal, the body still arriving is read and dropped b
   (Http.Tests.Serve.statuses run, run.unsaid, run.open)
     == (["HTTP/1.1 413 Content Too Large", "HTTP/1.1 200 OK"], [1, 0], [False, False])
 test "Http.serve: a caller who goes on sending slowly after the answer is left after a second" :=
-  let chatter := List.replicate 50 (Net.Step.Says "x".utf8)
-  let run :=
-    Http.Tests.Serve.run
-      [[Net.Step.Says Http.Tests.Serve.hello.utf8, ..chatter], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
-      (tick := 300)
-  (run.heard, run.open, run.unsaid) == ([Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [47, 0])
+  let chatter := Http.Tests.Serve.slowly (Duration.ofMillis 300) (List.replicate 50 (Net.Step.Says "x".utf8))
+  let run := Http.Tests.Serve.run [
+    [Net.Step.Says Http.Tests.Serve.hello.utf8, ..chatter],
+    [Net.Step.Says Http.Tests.Serve.hello.utf8]
+  ]
+  (run.heard, run.open, run.unsaid, run.millis)
+    == ([Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [94, 0], 2000)
 test "Http.serve: a caller who sends for ever after the answer is left at the byte limit" :=
   let flood := List.replicate 100 (Net.Step.Says (Text.repeat "x" 4096).utf8)
-  let run :=
-    Http.Tests.Serve.run
-      [[Net.Step.Says Http.Tests.Serve.hello.utf8, ..flood], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
-      (tick := 0)
+  let run := Http.Tests.Serve.run [
+    [Net.Step.Says Http.Tests.Serve.hello.utf8, ..flood],
+    [Net.Step.Says Http.Tests.Serve.hello.utf8]
+  ]
   (run.heard, run.open, run.unsaid) == ([Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [36, 0])
