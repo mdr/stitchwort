@@ -1580,3 +1580,262 @@ def main(): {IO} () :=
         assert!(none.refused > 0, "{none:?}");
     });
 }
+
+/// Every operation of std's `State` in one loop, under `State.run`: a
+/// handler written for any row, used where nothing else is performed.
+#[test]
+fn a_loop_under_std_state_run_is_translated_and_agrees() {
+    let source = r#"
+import Std (IO, List, Nat, State)
+
+def loop: Nat → {State Nat} Nat
+  | Zero => State.get ()
+  | Succ rest =>
+    State.modify (n => n * 2)
+    let seen := State.get ()
+    State.put (seen + rest)
+    let before := State.update (n => (n, n % 1000 + 1))
+    loop rest + before
+
+def nothing (n: Nat): {State Nat} Nat := n + 1
+
+def main(): {IO} () :=
+  let (final, result) := State.run 3 (() => loop 5)
+  let (same, five) := State.run 7 (() => nothing 4)
+  IO.print "${final} ${result} ${same} ${five}"
+"#;
+    agrees(source, "225 649 7 5\n", true);
+}
+
+/// A handler for any row whose `halt` never resumes, reached and not, and
+/// whose clauses use the state twice.
+#[test]
+fn a_row_generic_handler_that_never_resumes_agrees() {
+    let source = r#"
+import Std (Empty, IO, List, Nat)
+
+ability Budget where
+  spend: Nat → {Budget} Nat
+  halt: () → {Budget} Empty
+
+def runBudget (init: Nat) (program: () → {Budget | e} Nat): {e} List Nat :=
+  let go: Nat → {e} List Nat :=
+    handle program() with
+      | return value => left => [value, left, left]
+      | Budget.spend n, k => left => k (left + left) (left - n)
+      | Budget.halt u, k => left => [left, left]
+  go init
+
+def shop (items: List Nat) (total: Nat): {Budget} Nat := match items with
+  | [] => total
+  | [item, ..rest] =>
+    let had := Budget.spend item
+    if had < 10 then Empty.absurd Budget.halt() else shop rest (total + had)
+
+def main(): {IO} () :=
+  IO.print "${runBudget 20 (() => shop [1, 2, 3] 0)} ${runBudget 9 (() => shop [2, 3, 4] 1)}"
+"#;
+    agrees(source, "[112, 14, 14] [0, 0]\n", true);
+}
+
+/// Handle sites of different state types in one body, one inside the
+/// other's computation, and a handler inside a computation it handles.
+#[test]
+fn state_runs_of_different_types_and_nested_agree() {
+    let source = r#"
+import Std (IO, List, Nat, State, Text)
+
+def count: List Nat → {State Nat} ()
+  | [] => ()
+  | [x, ..rest] =>
+    State.modify (n => n + x)
+    count rest
+
+def spell: List Nat → {State Text} ()
+  | [] => ()
+  | [x, ..rest] =>
+    State.modify (t => "${t}${x}")
+    spell rest
+
+def both (xs: List Nat): Text := "${State.exec 0 (() => count xs)}${State.exec "=" (() => spell xs)}"
+
+def outer: List Nat → {State Nat} Nat
+  | [] => State.get ()
+  | [x, ..rest] =>
+    let seen := State.get ()
+    let inner := State.exec seen (() => count [x, x])
+    State.put (inner + State.eval 1 (() => outer rest))
+    outer rest
+
+def main(): {IO} () := IO.print "${both [1, 2, 3]} ${State.run 10 (() => outer [1, 2, 3])}"
+"#;
+    agrees(source, "6=123 (51, 51)\n", true);
+}
+
+/// Computations reached only as function values under `State.run`: from a
+/// list, partly applied, and performing nothing. Without direct entries
+/// each runs by the residual fold.
+#[test]
+fn stored_computations_under_state_run_agree() {
+    let source = r#"
+import Std (IO, List, Nat, State)
+
+def add (x y: Nat): {State Nat} () := State.modify (n => n * 10 + x + y)
+
+def each (fs: List (Nat → {State Nat} ())) (x: Nat): {State Nat} () := match fs with
+  | [] => ()
+  | [f, ..rest] =>
+    f x
+    each rest x
+    f x
+
+def runs (fs: List (Nat → {State Nat} ())): Nat := State.exec 0 (() => each fs 1)
+
+def main(): {IO} () :=
+  let fs := [add 2, x => State.put (State.get () + x), x => ()]
+  IO.print "${runs fs} ${runs (fs ++ fs)}"
+"#;
+    agrees(source, "53 4543\n", true);
+}
+
+/// A handler for any row with a clause that resumes twice stays with the
+/// runtime.
+#[test]
+fn a_row_generic_handler_that_resumes_twice_keeps_todays_path() {
+    let source = format!(
+        "{ASK}\n{}",
+        r#"
+def runAsk (program: () → {Ask | e} Nat): {e} Nat :=
+  let go: Nat → {e} Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => if n == 1 then k n (state + 1) + k n (state + 2) else k n state
+  go 0
+
+def main(): {IO} () := IO.print "${runAsk (() => asks 1)}"
+"#
+    );
+    agrees(&source, "9\n", false);
+}
+
+/// States that are a function and an array written in place.
+#[test]
+fn function_and_array_states_agree() {
+    let source = r#"
+import Std (Array, IO, List, Nat, State)
+
+def compose: Nat → {State (Nat → Nat)} ()
+  | Zero => ()
+  | Succ rest =>
+    let f := State.get ()
+    State.put (n => f (f n + rest))
+    compose rest
+
+def tally: List Nat → {State (Array Nat)} ()
+  | [] => ()
+  | [x, ..rest] =>
+    let before := State.get ()
+    State.modify (a => a.set x (a.getOr x 0 + 1))
+    let after := State.get ()
+    State.put (after.set 0 (after.getOr 0 0 + before.getOr x 0))
+    tally rest
+
+def main(): {IO} () :=
+  let start: Nat → Nat := n => n + 1
+  let f := State.exec start (() => compose 4)
+  let a := State.exec (Array.replicate 4 0) (() => tally [1, 2, 1, 3, 1])
+  IO.print "${f 0} ${a.toList}"
+"#;
+    agrees(source, "50 [3, 3, 1, 1]\n", true);
+}
+
+/// A handler run inside a computation another one handles is translated
+/// there too: the only runtime folds left are the direct entries'
+/// fallbacks, of which this program has none.
+#[test]
+fn a_handle_site_inside_a_twin_is_translated() {
+    let source = r#"
+import Std (IO, Nat, State)
+
+ability Source where
+  next: () → {Source} Nat
+
+def total: Nat → {Source} Nat
+  | Zero => 0
+  | Succ rest => Source.next () + total rest
+
+def runSource (init: Nat) (program: () → {Source} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value
+      | Source.next u, k => state => k state (state + 1)
+  go init
+
+def outer: Nat → {State Nat} ()
+  | Zero => ()
+  | Succ rest =>
+    let seen := State.get ()
+    State.put (seen + runSource seen (() => total 3))
+    outer rest
+
+def main(): {IO} () := IO.print "${State.exec 1 (() => outer 3)}"
+"#;
+    agrees(source, "127\n", true);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(source), true, true);
+        assert_eq!(stitchwort_rt::direct::handlers::stats(&program).folds, 0);
+    });
+}
+
+/// What `STITCHWORT_DIRECT_RESIDUALS` says of the handlers the pass leaves.
+#[test]
+fn handlers_left_to_the_runtime_are_named_with_the_reason() {
+    let source = format!(
+        "{ASK}\n{}",
+        r#"
+def twice (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => if n == 1 then k n state + k n (state + 2) else k n state
+  go 0
+
+def adding (by: Nat) (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => k n (state + by)
+  go 0
+
+def plain (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => k n (state + 1)
+  go 0
+
+def main(): {IO} () :=
+  let by := IO.args().length
+  IO.print "${twice (() => asks 1)} ${adding by (() => asks 1)} ${plain (() => asks 1)}"
+"#
+    );
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), false, false);
+        let plus = (program.types.iter())
+            .position(|t| &*t.name == "Effect.Plus")
+            .expect("Plus");
+        let plus = stitchwort_rt::ir::TypeId(plus as u32);
+        let mut why: Vec<String> = stitchwort_rt::direct::handlers::declined(&program, plus)
+            .iter()
+            .map(|line| line.split_once(": ").expect("a reason").1.to_string())
+            .collect();
+        why.sort();
+        assert_eq!(
+            why,
+            [
+                "a clause doesn't resume last on every path, or never",
+                "a clause uses a variable from outside the handler",
+            ]
+        );
+    });
+}

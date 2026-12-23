@@ -406,12 +406,12 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_DIFFERENTIAL_SHOW_DEPTH` | Prints the depth each differential example reached. | set | tests | |
 | `STITCHWORT_DIFFERENTIAL_SKIP` | Skips this many examples at the start of the differential sample. | count | tests | [Memory](#memory) |
 | `STITCHWORT_DIFFERENTIAL_STEPS` | Step budget for each differential example. | count | tests | [Memory](#memory) |
-| `STITCHWORT_DIRECT` | The direct (handler-removing) runtime on; `0` turns off both it and the handlers pass. | on unless `0` | `run` | |
-| `STITCHWORT_DIRECT_ENTRY` | The direct pass at program entry; `0` turns it off. | on unless `0` | `run` | |
-| `STITCHWORT_DIRECT_HANDLERS` | The `{Partial}` handler twins of the direct pass; `0` turns them off. | on unless `0` | `run` | |
-| `STITCHWORT_DIRECT_OPT` | The direct pass's optimiser; `0` turns it off. | on unless `0` | `run` | |
-| `STITCHWORT_DIRECT_RESIDUALS` | Writes each twin's residual folds to stderr, to find what the pass doesn't reach. | set | `run` | |
-| `STITCHWORT_DIRECT_SIZES` | Writes each handler twin's size in IR nodes to stderr (`direct-size: SIZE called\|table-only\|table\|empty INDEX NAME`, then a total), after the twins' optimiser, so each copy (`NAME[handled][N]`) is a line of its own. `table-only` twins are reached only by a table of direct entries; `empty` ones are unreachable. | set | `run` | |
+| `STITCHWORT_DIRECT` | The whole direct pass (handler removal and the `{Partial}` twins); `0` turns it off. | on unless `0` | `run`, `build` | |
+| `STITCHWORT_DIRECT_ENTRY` | Direct entries: function values called under a removed handler look up their twin; `0` turns that off. | on unless `0` | `run`, `build` | |
+| `STITCHWORT_DIRECT_HANDLERS` | Handler removal alone: code under a state handler compiled as plain code; `0` turns it off and leaves the `{Partial}` twins on. | on unless `0` | `run`, `build` | |
+| `STITCHWORT_DIRECT_OPT` | The optimiser's second run, over the handler twins; `0` turns it off. | on unless `0` | `run`, `build` | |
+| `STITCHWORT_DIRECT_RESIDUALS` | Writes to stderr what handler removal doesn't reach: `handler left in NAME: REASON` for each handler it leaves to the runtime (its row may hold other abilities, a clause uses a variable from outside, …), and `residual in NAME: …` for what each twin still runs there. | set | `run`, `build` | |
+| `STITCHWORT_DIRECT_SIZES` | Writes each handler twin's size in IR nodes to stderr (`direct-size: SIZE called\|table-only\|table\|empty INDEX NAME`, then a total), after the twins' optimiser, so each copy (`NAME[handled][N]`) is a line of its own. `table-only` twins are reached only by a table of direct entries; `empty` ones are unreachable. | set | `run`, `build` | |
 | `STITCHWORT_DUMP_IR` | Prints these definitions' IR after the optimiser passes (`*` for all, `*` wildcards in names). | names | `run`, `build` | [Debugging](#debugging-environment-variables) |
 | `STITCHWORT_DUMP_IR_RAW` | The same definitions' IR before the passes. | names | `run`, `build` | [Debugging](#debugging-environment-variables) |
 | `STITCHWORT_DUMP_KERNEL` | Prints the type and value the kernel is given for the declaration with this full name. | name | `check` | [Debugging](#debugging-environment-variables) |

@@ -9,8 +9,10 @@
 //! apply h(s0)
 //! ```
 //!
-//! (fusion's state handler, `Parse.runFrom`'s shape), with `ret` and
-//! `dispatch` lambdas that capture nothing. It is identified by its two
+//! (fusion's state handler, for one written for a closed row, as
+//! `Parse.runFrom` is) or the same with `%EffectFoldState(ret, dispatch, c)`
+//! for `h` (one written for any row, as `State.run` is, used at the empty
+//! row), with `ret` and `dispatch` lambdas that capture nothing. It is identified by its two
 //! lambdas, so every inlined copy of one library handler shares one
 //! convention and one set of twins.
 //!
@@ -72,7 +74,8 @@
 //! `STITCHWORT_DIRECT_SIZES` set writes each twin's size to standard error
 //! ([`report_sizes`]). `STITCHWORT_DIRECT_RESIDUALS` set writes, for each
 //! twin with a residual fold, what the folds run (`T::describe`), to find
-//! what the pass doesn't reach.
+//! what the pass doesn't reach, and a line for each handler it left to the
+//! runtime, with the reason ([`declined`]).
 //!
 //! **The allowance** (§4). Twins may add at most the program's own size, or
 //! [`TWIN_ALLOWANCE`] nodes, whichever is more, counted as the size of the
@@ -551,6 +554,11 @@ pub(super) fn apply(
     let (Some(comp), Some(plus)) = (comp, plus) else {
         return None;
     };
+    if residuals_reported() {
+        for line in declined(program, plus) {
+            eprintln!("{line}");
+        }
+    }
     // The conventions, from the handle sites.
     let mut pairs: Vec<(LambdaId, LambdaId)> = Vec::new();
     super::walk_all(program, |e| {
@@ -614,7 +622,12 @@ pub(super) fn apply(
             rewritten.push((place, body));
         }
     }
-    // The twins they call, and those calls.
+    // The twins they call, and those calls. A twin is made from its
+    // original's own body, so the handle sites in it (a handler run inside
+    // a computation handled here) are rewritten too. Those bodies are kept
+    // apart until the tables are done: whether a twin is wholly direct is
+    // about its own handler, not one it runs inside.
+    let mut with_sites: Vec<(usize, Body)> = Vec::new();
     let mut made: Vec<Option<Global>> = Vec::new();
     let mut partial: Vec<bool> = Vec::new();
     while let Some((of, conv, id)) = twins.todo.pop() {
@@ -627,11 +640,25 @@ pub(super) fn apply(
             made.resize_with(at + 1, || None);
             partial.resize(at + 1, false);
         }
+        if let GlobalKind::Function { body, .. } = &twin.kind
+            && let Some(body) = rewrite_sites(&cx, &mut twins, body)
+        {
+            with_sites.push((at, body));
+        }
         made[at] = Some(twin);
         partial[at] = hard;
     }
     let pending = std::mem::take(&mut twins.pending);
     let tables = finish_tables(n, &made, &partial, pending);
+    for (at, new) in with_sites {
+        if let Some(Global {
+            kind: GlobalKind::Function { body, .. },
+            ..
+        }) = &mut made[at]
+        {
+            *body = new;
+        }
+    }
     let mut sizes = Vec::new();
     for (id, fields, index) in tables {
         let at = (id.0 as usize) - n;
@@ -891,42 +918,117 @@ fn set_index(e: &mut Expr, id: GlobalId, index: &Rc<str>) {
     }
 }
 
+/// A state handler's fold at the closed row, in either of the forms
+/// lowering gives it: its return clause, dispatch and computation.
+///
+/// The forms are interchangeable where the fold is applied to a state.
+/// Both run `ret(v, s)` at the end and a clause with the same operation,
+/// `jump` and state, and take what either returns as the result
+/// (`crate::effect`'s state loop; fusion strips the `Done` that `Comp`'s
+/// clauses wrap theirs in). They differ in what `k` returns, `Done` of the
+/// state's function or the function itself, and a convention's clauses
+/// never mention `k` ([`classify`]).
+fn state_fold(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::Prim(PrimOp::Effect(EffectOp::FoldState), a) => Some(a),
+        Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) => match &a[..] {
+            [Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), a)] => Some(a),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A [`state_fold`] applied to its initial state where it is made: the
+/// fold's arguments and that state.
+fn applied_fold(e: &Expr) -> Option<(&[Expr], &Expr)> {
+    let (fold, args) = match e {
+        Expr::Let(x, v, b) => match &**b {
+            Expr::Apply(f, args)
+                if matches!(**f, Expr::Local(y) if y == *x)
+                    && !args.iter().any(|a| mentions(a, *x)) =>
+            {
+                (state_fold(v)?, args)
+            }
+            _ => return None,
+        },
+        Expr::Apply(f, args) => (state_fold(f)?, args),
+        _ => return None,
+    };
+    match &args[..] {
+        [s0] => Some((fold, s0)),
+        _ => None,
+    }
+}
+
 /// A handle site: its return clause, dispatch, computation and initial
 /// state.
 fn site(e: &Expr) -> Option<(LambdaId, LambdaId, &Expr, &Expr)> {
-    fn fold(f: &Expr) -> Option<(LambdaId, LambdaId, &Expr)> {
-        let Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) = f else {
-            return None;
-        };
-        let [Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), a)] = &a[..] else {
-            return None;
-        };
-        let [Expr::Closure(ret, rc), Expr::Closure(dispatch, dc), c] = &a[..] else {
-            return None;
-        };
-        (rc.is_empty() && dc.is_empty()).then_some((*ret, *dispatch, c))
-    }
-    match e {
-        Expr::Let(x, v, b) => {
-            let (ret, dispatch, c) = fold(v)?;
-            let Expr::Apply(f, args) = &**b else {
-                return None;
+    let (fold, s0) = applied_fold(e)?;
+    let [Expr::Closure(ret, rc), Expr::Closure(dispatch, dc), c] = fold else {
+        return None;
+    };
+    (rc.is_empty() && dc.is_empty()).then_some((*ret, *dispatch, c, s0))
+}
+
+/// The handlers in `program` that stay with the runtime, a line each with
+/// the reason, for `STITCHWORT_DIRECT_RESIDUALS`.
+pub fn declined(program: &Program, plus: TypeId) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut body = |name: &str, body: &Expr| {
+        let mut applied: Vec<*const Expr> = Vec::new();
+        super::walk_expr(body, |e| {
+            applied.extend(applied_fold(e).map(|(fold, _)| fold.as_ptr()));
+        });
+        super::walk_expr(body, |e| {
+            let Expr::Prim(PrimOp::Effect(op), a) = e else {
+                return;
             };
-            let [s0] = &args[..] else {
-                return None;
+            let why = match op {
+                EffectOp::FoldState | EffectOp::FoldStateComp => {
+                    if applied.contains(&a.as_ptr()) {
+                        refusal(program, plus, a)
+                    } else {
+                        Some("it isn't applied to its first state where it is made")
+                    }
+                }
+                EffectOp::Fold
+                | EffectOp::FoldLazy
+                | EffectOp::FoldIn
+                | EffectOp::FoldForwarding => Some(
+                    "it has no state, no clause of it resumes last, or its row may hold other abilities",
+                ),
+                EffectOp::Bind | EffectOp::Translate | EffectOp::RunPure => None,
             };
-            (matches!(**f, Expr::Local(y) if y == *x) && !mentions(s0, *x))
-                .then_some((ret, dispatch, c, s0))
+            if let Some(why) = why {
+                out.push(format!("handler left in {name}: {why}"));
+            }
+        });
+    };
+    for g in &program.globals {
+        if let GlobalKind::Function { body: b, .. } | GlobalKind::Constant { body: b } = &g.kind {
+            body(&g.name, &b.expr);
         }
-        Expr::Apply(f, args) => {
-            let (ret, dispatch, c) = fold(f)?;
-            let [s0] = &args[..] else {
-                return None;
-            };
-            Some((ret, dispatch, c, s0))
-        }
-        _ => None,
     }
+    for (i, l) in program.lambdas.iter().enumerate() {
+        let owner = l.origin.as_ref().map_or("", |(_, name)| name);
+        body(&format!("{owner}.λ{i}"), &l.body.expr);
+    }
+    body("the entry", &program.entry.expr);
+    out
+}
+
+/// Why a state fold applied to a state (its arguments, `fold`) isn't a
+/// convention; `None` if it is one.
+fn refusal(program: &Program, plus: TypeId, fold: &[Expr]) -> Option<&'static str> {
+    let [Expr::Closure(ret, rc), Expr::Closure(dispatch, dc), _] = fold else {
+        return Some("its clauses aren't in view");
+    };
+    if !rc.is_empty() || !dc.is_empty() {
+        return Some("a clause uses a variable from outside the handler");
+    }
+    (!qualifies(program, plus, *ret, *dispatch))
+        .then_some("a clause doesn't resume last on every path, or never")
 }
 
 /// Whether a handler is a convention: lambdas of the expected shape, and
@@ -983,15 +1085,15 @@ fn clauses_of<'e>(
     Some(())
 }
 
-/// The same clauses, to change in place; `rest` replaces the closed row's
-/// end too.
+/// The same clauses, to change in place. The closed row's end becomes
+/// unreachable: no operation reaches it, and it is the one arm that uses
+/// `k`, whose result differs between a handler's two forms ([`state_fold`]).
 fn clauses_of_mut(
     e: &mut Expr,
     op: Slot,
     plus: TypeId,
     left: u32,
     clause: &mut dyn FnMut(&mut Expr),
-    rest: bool,
 ) {
     let Expr::Match(x, MatchKind::Data(t), arms) = e else {
         return;
@@ -1011,8 +1113,8 @@ fn clauses_of_mut(
             && matches!(&arm.body, Expr::Match(y, MatchKind::Data(t), _)
                 if *t == plus && matches!(**y, Expr::Local(s) if s == f))
         {
-            clauses_of_mut(&mut arm.body, f, plus, left, clause, rest);
-        } else if rest {
+            clauses_of_mut(&mut arm.body, f, plus, left, clause);
+        } else {
             arm.body = Expr::Unreachable;
         }
     }
@@ -1324,31 +1426,17 @@ fn convention(
     });
     let mut residual_body = original.body.expr.clone();
     let frame = original.body.frame;
-    clauses_of_mut(
-        &mut residual_body,
-        OP,
-        plus,
-        left,
-        &mut |c| {
-            if classify(c) == Some(Kind::Abort) {
-                *c = Expr::Ctor(step, RAISED, vec![Expr::Local(OP), Expr::Local(STATE)]);
-            }
-        },
-        false,
-    );
+    clauses_of_mut(&mut residual_body, OP, plus, left, &mut |c| {
+        if classify(c) == Some(Kind::Abort) {
+            *c = Expr::Ctor(step, RAISED, vec![Expr::Local(OP), Expr::Local(STATE)]);
+        }
+    });
     let mut aborts = original.body.expr.clone();
-    clauses_of_mut(
-        &mut aborts,
-        OP,
-        plus,
-        left,
-        &mut |c| {
-            if classify(c) != Some(Kind::Abort) {
-                *c = Expr::Unreachable;
-            }
-        },
-        true,
-    );
+    clauses_of_mut(&mut aborts, OP, plus, left, &mut |c| {
+        if classify(c) != Some(Kind::Abort) {
+            *c = Expr::Unreachable;
+        }
+    });
     let residual_ret = LambdaId(program.lambdas.len() as u32);
     program.lambdas.push(crate::ir::Lambda {
         params: 2,
