@@ -160,3 +160,38 @@ fn a_project_report_ignores_other_namespaces_errors() {
     assert!(!dep.status.success());
     assert!(String::from_utf8_lossy(&dep.stderr).contains("Lib.sw"));
 }
+
+/// A library definition is found from outside any project, named in full or
+/// without `Std.`, and from inside one, beside the project's own names.
+#[test]
+fn a_library_name_is_found_with_and_without_a_project() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-axioms-std-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |args: &[&str]| {
+        let output = stitchwort(&dir, args);
+        (
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let ext = ("Quot.sound\n".to_string(), String::new());
+    assert_eq!(run(&["axioms", "Std.Stream.ext"]), ext);
+    assert_eq!(run(&["axioms", "Stream.ext"]), ext);
+    let (_, err) = run(&["axioms", "nope"]);
+    assert!(err.contains("there's no stitchwort.yaml"), "{err}");
+
+    std::fs::write(dir.join("stitchwort.yaml"), "").unwrap();
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(
+        dir.join("src/Mine.sw"),
+        "namespace Mine\n\ntheorem ext: 1 = 1 := byComputing\n",
+    )
+    .unwrap();
+    assert_eq!(run(&["axioms", "Std.Stream.ext"]), ext);
+    assert_eq!(
+        run(&["axioms", "Mine.ext"]),
+        ("no axioms are used\n".to_string(), String::new())
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

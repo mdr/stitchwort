@@ -1185,3 +1185,24 @@ fn a_cached_link_warning_follows_the_namespace_it_points_into() {
     assert!(warned("after Third lost helper"), "a missing warning");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A time bound whose proof uses a theorem left as `?` doesn't read as
+/// proved, as `audit` has it.
+#[test]
+fn a_time_bound_relying_on_a_hole_is_not_shown_as_proved() {
+    let dir = folder("bound-hole");
+    std::fs::write(
+        dir.join("a.sw"),
+        "namespace Prog\nimport Std (List, Nat, Cost)\nimport Std.Cost (O)\n\n\
+         def slow: (xs: List Nat) → Nat\n  | [] => 0\n  \
+         | [x, ..rest] => rest.length + slow rest\n\n\
+         theorem slowTimeSmall ∀ (xs: List Nat): slow.time xs ≤ 1 := ?\n\n\
+         theorem slowConstant: slow.time ∈ O (1) := \
+         Cost.ofLe _ _ 1 0 (xs => slowTimeSmall xs)\n",
+    )
+    .unwrap();
+    let (code, out, err) = doc_in(&dir, &shared_cache(), &["Prog.slow", "a.sw"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("time O(1), not yet proved (a `?`)"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

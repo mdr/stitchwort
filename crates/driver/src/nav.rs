@@ -519,7 +519,7 @@ pub fn index_data_within(
     // The equations generated so far, by definition (function-equations §3.4).
     let generated = crate::doc::generated_equations(&session.elab.ev());
     // And the time bounds proved about it (`f.time ∈ O(…)`), a line each.
-    let bounds = crate::cost_bounds::time_bounds(&session.elab.ev());
+    let bounds = crate::cost_bounds::time_bounds(&session.elab);
     let equations_text = |name: &str| -> Option<String> {
         let equations = generated.get(name).and_then(|ids| {
             Some(crate::doc::equations_hover(

@@ -4056,7 +4056,7 @@ theorem appOpen: app.time ∈ O (n) where n := xs.length, ys := [] := ?
 #[test]
 fn bound_lines_show_fixed_parameters_and_open_proofs() {
     with_pilot(Some(BOUND_LINES), |session| {
-        let bounds = stitchwort_driver::cost_bounds::time_bounds(&session.elab.ev());
+        let bounds = stitchwort_driver::cost_bounds::time_bounds(&session.elab);
         assert_eq!(
             bounds.get("CostBoundLines.app"),
             Some(&vec![
