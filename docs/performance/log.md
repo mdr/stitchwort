@@ -195,8 +195,8 @@ in [../proposals/README.md](../proposals/README.md).
   value, where a `State` loop's twin has its branches: without that
   `state-pair` stayed at 370.
 - **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
-  compilers built by `dev/build-base`; all 43 probes, the others within
-  0.6%):
+  compilers built by `dev/build-base`; of the 43 probes none rises by more
+  than 0.2%):
 
   | Probe | Before | After |
   |---|---:|---:|
@@ -214,10 +214,12 @@ in [../proposals/README.md](../proposals/README.md).
 - **No real program gains.** Of the core ten and the rest of `bench/compare`,
   33 of 43 IR dumps are the same text (pidigits, binary-trees, unionfind,
   countdown and n-body among them). The ten that change move by at most 0.13%
-  (`cycles.py`, least of 3), but for octopus, +0.33% in each of four further
-  runs: its hot loop now makes a pair in the branch that needs it, and
+  (`cycles.py`, least of 3; memory-game's -0.37% there was noise, 0.0% in four
+  more runs), but for octopus, +0.33% in each of four more: its hot loop now makes a pair in the branch that needs it, and
   so carries the emptied cell it reuses through a test **(cause read from the
   IR, not profiled)**. Most of the changes are in parsers' twins.
+  These runs and the builds below used the compiler before the step into
+  `let` values, which gives the same IR for all 43.
 - **Cost.** Building matcher takes 0.3% more instructions and gives a 0.7%
   larger executable; octopus the same and 0.1% smaller.
 - **Left.** If every arm of the first branch reads the variable, it stays,
