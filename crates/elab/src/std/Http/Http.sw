@@ -206,8 +206,19 @@ instance Http.Header.instDecEq: DecEq Http.Header := {
     else Decidable.no (e => sameName (Eq.cong (.name) e))
 }
 
---| As it is written: `content-type: text/plain`.
-instance Http.Header.instShow: Show Http.Header := Show.fromText (header => "${header.name}: ${header.value}")
+--| Whether a header of this name carries what signs a caller in:
+--| `authorization`, `proxy-authorization`, `cookie` and `set-cookie`, in any
+--| case. Such a header's value prints as `***`.
+def Http.Header.signsIn (name: Text): Bool :=
+  name.toAsciiLower ∈ ["authorization", "proxy-authorization", "cookie", "set-cookie"]
+
+--| As it is written, `content-type: text/plain`, except that a header that
+--| signs a caller in ([`Http.Header.signsIn`]) prints as `authorization:
+--| ***`. So a printed request or response, in a log line or a failed test,
+--| never shows a token. `==` still compares the real values, and a test that
+--| needs one reads it with `headers.get`.
+instance Http.Header.instShow: Show Http.Header := Show.fromText (header =>
+  if Http.Header.signsIn header.name then "${header.name}: ***" else "${header.name}: ${header.value}")
 
 --| A request's or a response's headers, in order, repeats kept.
 type Http.Headers = { entries: List Http.Header }
@@ -645,3 +656,17 @@ test "Http: a handler's own ability stays in the row" :=
         Http.Tests.routes request)
       (Http.Test.get "/nowhere")).status.code)
     == (["asked"], 404)
+
+test "Http: a printed request or response masks what signs a caller in, and nothing else" :=
+  let request := (Http.Test.get "/parcels").withHeader "authorization" "Bearer abc123" |> .withHeader "x-user" "ada"
+  let response := (Http.ok "hi").withHeader "set-cookie" "session=abc123"
+  ("${request.headers}", "${response.headers}")
+    == (
+      "{ entries = [authorization: ***, x-user: ada] }",
+      "{ entries = [content-type: application/json, set-cookie: ***] }"
+    )
+
+test "Http: a masked header is still read and compared by its value" :=
+  let one := (Http.Test.get "/").withHeader "cookie" "a=1"
+  let two := (Http.Test.get "/").withHeader "cookie" "a=2"
+  (one.headers.get "cookie", one == two, "${one.headers}" == "${two.headers}") == (Some "a=1", False, True)
