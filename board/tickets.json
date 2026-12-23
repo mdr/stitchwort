@@ -30799,7 +30799,7 @@
     {
       "id": 5209,
       "title": "Formatter fuzz: `- 1 algebra` / `- 1 arithmetic` (a number applied to a closer keyword under unary minus) formats to a different tree (`Neg(` becomes `App(`); file left unchanged (Overmind batch 103, fuzz:fmt SEED=0x26112667 CASES=1000000 COMMENTS=0.3, case 517818)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30808,7 +30808,7 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.\n\n23 Dec 09:24: DeepSeek, expected 15 min.\n\n23 Dec 09:37: merged locally (8293dd874a narrowed DeepSeek's e9a481b798, which also changed how f -algebra parses); goes out with the next verified batch. Model result: DeepSeek, needed fixes (too broad a change to the parser), 5 min (est. 15).",
+      "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.\n\n23 Dec 09:24: DeepSeek, expected 15 min.\n\n23 Dec 09:37: merged locally (8293dd874a narrowed DeepSeek's e9a481b798, which also changed how f -algebra parses); goes out with the next verified batch. Model result: DeepSeek, needed fixes (too broad a change to the parser), 5 min (est. 15).\n\n23 Dec 09:52: verified and pushed with SW-5756's batch.",
       "created": "2026-11-30",
       "updated": "2026-12-23",
       "commits": [
@@ -40419,12 +40419,12 @@
     {
       "id": 5756,
       "title": "A piped clause lambda in a proof (b |> match | True => … | False => …) fails with a message naming the other arm's type; say a piped match doesn't refine the goal",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.\n\n23 Dec 09:24: Sonnet lane with SW-5973 and SW-7504, expected 35 min.",
+      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.\n\n23 Dec 09:24: Sonnet lane with SW-5973 and SW-7504, expected 35 min.\n\n23 Dec 09:52: merged and verified (384 tests over the batch, tools/fmt check, wasm). Model result: Sonnet, worked, 18 min for three (est. 40).",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": [
@@ -43465,12 +43465,12 @@
     {
       "id": 5973,
       "title": "Cost.ofLe with a two-parameter function takes the arguments as a tuple (args => … args.fst args.snd); writing weight xs => … gives a type mismatch with no hint at the tuple",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5956 (Opus). Sonnet, 20 min.",
+      "body": "From SW-5956 (Opus). Sonnet, 20 min.\n\n23 Dec 09:52: merged and verified (384 tests over the batch, tools/fmt check, wasm). Model result: Sonnet, worked, 18 min for three (est. 40).",
       "created": "2026-12-04",
       "updated": "2026-12-23",
       "commits": [
@@ -69784,14 +69784,14 @@
     {
       "id": 7504,
       "title": "[Sonnet] Lint: List.concat (xs.map f) should be xs.flatMap f",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "From SW-7491: 2021 day 12 -4.3%. Look first at whether an existing hint can take the rule.",
+      "body": "From SW-7491: 2021 day 12 -4.3%. Look first at whether an existing hint can take the rule.\n\n23 Dec 09:52: merged and verified (384 tests over the batch, tools/fmt check, wasm). Model result: Sonnet, worked, 18 min for three (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
