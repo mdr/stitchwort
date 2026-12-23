@@ -57,6 +57,11 @@ fn bits(x: f64) -> u64 {
     if x.is_nan() { NAN } else { x.to_bits() }
 }
 
+/// The bits as the program shows a result.
+fn shown(x: f64) -> String {
+    format!("{}{}", bits(x), if x.is_nan() { "=NaN" } else { "" })
+}
+
 /// A program that does each operation on every value or pair, and what it
 /// prints. Operands reach the operations through lists.
 pub fn inline_numbers() -> (String, String) {
@@ -68,15 +73,20 @@ pub fn inline_numbers() -> (String, String) {
 
 def flag (b: Bool): Nat := if b then 1 else 0
 
+-- The bits, and whether it is the one NaN: `bits` makes any NaN that one, but
+-- the total order puts others elsewhere.
+def shown (x: Float): Text :=
+  "${{x.bits}}${{if Float.leq Float.nan x then (if Float.leq x Float.nan then "=NaN" else ">NaN") else ""}}"
+
 def results (x y: Float): Text :=
-  "${{(Float.add x y).bits}} ${{(Float.sub x y).bits}} ${{(Float.mul x y).bits}} ${{(Float.div x y).bits}}"
+  "${{shown (Float.add x y)}} ${{shown (Float.sub x y)}} ${{shown (Float.mul x y)}} ${{shown (Float.div x y)}}"
 
 -- Each comparison as a value, then branched on.
 def compared (x y: Float): Text :=
   "${{flag (Float.ieeeLt x y)}}${{flag (Float.ieeeLe x y)}}${{flag (Float.ieeeEq x y)}}${{flag (Float.less x y)}}${{flag (Float.leq x y)}} ${{if Float.ieeeLt x y then "a" else "b"}}${{if Float.ieeeLe x y then "a" else "b"}}${{if Float.ieeeEq x y then "a" else "b"}}${{if Float.less x y then "a" else "b"}}${{if Float.leq x y then "a" else "b"}}"
 
 def unary (x: Float): Text :=
-  "${{(Float.neg x).bits}} ${{(Float.abs x).bits}} ${{(Float.sqrt x).bits}}"
+  "${{shown (Float.neg x)}} ${{shown (Float.abs x)}} ${{shown (Float.sqrt x)}}"
 
 -- Rounds twice: rounding once gives 2^-54.
 def rounded (x y z: Float): Text :=
@@ -120,7 +130,7 @@ def main(): {{IO}} () :=
             let said = |yes: char, no: char| -> String {
                 holds.map(|b| if b { yes } else { no }).iter().collect()
             };
-            let results = [x + y, x - y, x * y, x / y].map(|z| bits(z).to_string());
+            let results = [x + y, x - y, x * y, x / y].map(shown);
             lines.push(format!(
                 "{} {} {}",
                 results.join(" "),
@@ -130,7 +140,7 @@ def main(): {{IO}} () :=
         }
     }
     for x in floats() {
-        let results = [-x, x.abs(), x.sqrt()].map(|z| bits(z).to_string());
+        let results = [-x, x.abs(), x.sqrt()].map(shown);
         lines.push(results.join(" "));
     }
     let x = 1.0 + 2f64.powi(-27);
