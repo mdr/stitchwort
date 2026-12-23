@@ -1,0 +1,253 @@
+import Json.Step (AtKey, AtIndex)
+import Json.Error (Malformed, Mismatch)
+import Json.Whole (Whole, Fraction, TooBig)
+
+--| `Json`: JSON values (RFC 8259), their text, and conversion to and from a
+--| program's own types.
+--|
+--|   Json.parse "{\"grams\":1000}"                     -- text to a `Json`, or where it stops being JSON
+--|   json.toText                                       -- a `Json` to text, on one line
+--|   let booking: Result Booking Json.Error := Json.decode json
+--|   Json.encode booking                               -- a `Json`
+--|   Json.decodeText text, Json.encodeText booking     -- both steps at once
+--|
+--| `Json.encode` and `Json.decode` work for a type with a `Json.Codec`
+--| instance, which holds the type's description (`Described`): text,
+--| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text keys, `Json`
+--| itself, and a program's own types where it gives them an instance (see
+--| `Json.Codec`). A plain `Nat` or `Int` has none, because a reader that
+--| keeps numbers as 64-bit floats rounds one above 2^53 − 1 without an
+--| error: a field is a `SafeNat`, or says how it is written with
+--| [`Json.digits`] or [`Json.text`].
+--|
+--| What the text reader refuses, though RFC 8259 lets a parser take it or
+--| says its behaviour is unpredictable:
+--|
+--| - an object with the same key twice (§4: names "SHOULD be unique", and
+--|   readers disagree on which entry wins; I-JSON, RFC 7493 §2.3, forbids it);
+--| - an escaped surrogate with no partner, such as `"\uDEAD"` (§8.2; RFC
+--|   7493 §2.1 forbids it): a `Text` holds only Unicode scalar values;
+--| - a byte order mark at the start (§8.1 lets a parser ignore one);
+--| - arrays and objects nested more than [`Json.maxDepth`] deep (§9 lets a
+--|   parser set a limit).
+--|
+--| It has no limit on a text's size, a string's length or a number's digits.
+
+--| A JSON number, kept as written and never as a float: the whole number
+--| `digits` times ten to the `exponent`. `1200` is `{ digits = 1200,
+--| exponent = 0 }`, `12.5` is `{ digits = 125, exponent = -1 }`, and `1e400`
+--| is `{ digits = 1, exponent = 400 }`: reading one never builds a big power.
+--| Two numbers are equal only when written with the same digits and
+--| exponent: `1.0` is not `1`. `-0` is 0.
+type Json.Number = { digits: Int, exponent: Int }
+
+--| A JSON value. An object keeps its entries in the order written.
+type Json =
+  | JNull
+  | JBool (bool: Bool)
+  | JNumber (number: Json.Number)
+  | JText (text: Text)
+  | JList (items: List Json)
+  | JObject (fields: List (Text, Json))
+
+--| One step into a JSON value: an object's entry or a list's item.
+type Json.Step = | AtKey (name: Text) | AtIndex (index: Nat)
+
+--| Why JSON couldn't be read. `Malformed`: the text isn't JSON (or is
+--| something this reader refuses) at this line and column, both counted
+--| from 1, in characters. `Mismatch`: the JSON isn't what a type needs;
+--| `path` leads from the outside in to the value that is wrong.
+type Json.Error =
+  | Malformed (line: Nat) (column: Nat) (problem: Text)
+  | Mismatch (path: List Json.Step) (problem: Text)
+
+--| The whole number as JSON.
+def Json.int (number: Int): Json := JNumber { digits = number, exponent = 0 }
+
+--| The whole number as JSON.
+def Json.nat (number: Nat): Json := Json.int number.toInt
+
+--| The number as JSON text: `1200`, `-5`, `125e-1`.
+def Json.Number.toText (number: Json.Number): Text :=
+  if number.exponent == 0 then number.digits.toText else "${number.digits}e${number.exponent}"
+
+--| What [`Json.Number.whole`] finds.
+type Json.Whole = | Whole (number: Int) | Fraction | TooBig
+
+--| The number as a whole number within ±(2^53 − 1): `Fraction` if it isn't
+--| whole (`1200.5`), `TooBig` if it is outside the bounds. `1200.0` and
+--| `1.2e3` are the whole number 1200. Decided from the count of digits and
+--| the exponent before anything is computed, so `1e1000000000` costs nothing.
+def Json.Number.whole (number: Json.Number): Json.Whole :=
+  let size := number.digits.natAbs
+  let count := size.toText.length
+  if size == 0 then Whole 0
+  else
+    match number.exponent with
+      | OfNat zeros =>
+        if count + zeros > 16 then TooBig else Json.Whole.bounded number.digits.isNeg (size * 10.pow zeros)
+      | NegSucc before =>
+        let places := before + 1
+        if places ≥ count then Fraction
+        else
+          let unit := 10.pow places
+          if size % unit == 0 then Json.Whole.bounded number.digits.isNeg (size / unit) else Fraction
+
+--| The whole number of this sign and size, if it is within the bounds.
+def Json.Whole.bounded (negative: Bool) (size: Nat): Json.Whole :=
+  if size > 9007199254740991 then TooBig
+  else if negative then Whole size.toInt.neg
+  else Whole size.toInt
+
+--| The entry of an object with this key (the first, if a hand-built object
+--| has it twice); `None` if there is none or the value isn't an object.
+def Json.field (json: Json) (key: Text): Option Json := match json with
+  | JObject fields => fields.lookup key
+  | _ => None
+
+-- Writing
+
+--| The hexadecimal digit for a number below 16, in lower case.
+def Json.hexDigit (value: Nat): Char := ("0123456789abcdef".toList.get value).getOrElse '0'
+
+--| One character of a string as JSON writes it, in front of `rest`. RFC 8259
+--| §7: a quotation mark, a backslash and the control characters U+0000 to
+--| U+001F must be escaped; everything else is written as it is.
+def Json.escapeOnto (char: Char) (rest: List Char): List Char := match char.toNat with
+  | 34 => ['\\', '"', ..rest]
+  | 92 => ['\\', '\\', ..rest]
+  | 8 => ['\\', 'b', ..rest]
+  | 9 => ['\\', 't', ..rest]
+  | 10 => ['\\', 'n', ..rest]
+  | 12 => ['\\', 'f', ..rest]
+  | 13 => ['\\', 'r', ..rest]
+  | code =>
+    if code < 32 then ['\\', 'u', '0', '0', Json.hexDigit (code / 16), Json.hexDigit (code % 16), ..rest]
+    else [char, ..rest]
+
+--| The characters of a string, escaped, and its closing quote, in front of `rest`.
+def Json.quoteOnto (rest: List Char): (chars: List Char) → List Char
+  | [] => ['"', ..rest]
+  | [char, ..chars] => Json.escapeOnto char (Json.quoteOnto rest chars)
+
+--| The text as a JSON string, in quotes: `Json.quote "a\"b"` is `"a\"b"`
+--| with its quotes and backslash.
+def Json.quote (text: Text): Text := Text.fromList ['"', ..Json.quoteOnto [] text.toList]
+
+--| The value's text in front of `rest`.
+@[noReceiver]
+def Json.writeOnto (rest: List Char): (json: Json) → List Char
+  | JNull => "null".toList ++ rest
+  | JBool True => "true".toList ++ rest
+  | JBool False => "false".toList ++ rest
+  | JNumber number => number.toText.toList ++ rest
+  | JText text => ['"', ..Json.quoteOnto rest text.toList]
+  | JList [] => ['[', ']', ..rest]
+  | JList [item, ..items] => ['[', ..Json.writeOnto (Json.writeItemsOnto rest items) item]
+  | JObject [] => ['{', '}', ..rest]
+  | JObject [(key, value), ..fields] =>
+    ['{', '"', ..Json.quoteOnto [':', ..Json.writeOnto (Json.writeFieldsOnto rest fields) value] key.toList]
+
+--| The rest of a list after its first item, with the closing bracket.
+def Json.writeItemsOnto (rest: List Char): (items: List Json) → List Char
+  | [] => [']', ..rest]
+  | [item, ..items] => [',', ..Json.writeOnto (Json.writeItemsOnto rest items) item]
+
+--| The rest of an object after its first entry, with the closing brace.
+def Json.writeFieldsOnto (rest: List Char): (fields: List (Text, Json)) → List Char
+  | [] => ['}', ..rest]
+  | [(key, value), ..fields] =>
+    [',', '"', ..Json.quoteOnto [':', ..Json.writeOnto (Json.writeFieldsOnto rest fields) value] key.toList]
+
+--| The value as JSON text, on one line with no spaces:
+--| `{"postcode":"IV27 4AA","grams":1000}`. Strings are escaped as RFC 8259
+--| §7 requires and no further, so characters outside ASCII are written as
+--| they are. [`Json.parse`] reads it back to the same value.
+def Json.toText (json: Json): Text := Text.fromList (Json.writeOnto [] json)
+
+--| The value's text, cut short with `…` if it is long: for error messages.
+def Json.brief (json: Json): Text :=
+  let text := json.toText
+  if text.length > 40 then text.take 40 ++ "…" else text
+
+-- Errors
+
+--| The path as text: `parcel.weight`, `items[2].name`; empty for the
+--| outermost value.
+def Json.Step.pathText: (path: List Json.Step) → Text
+  | [] => ""
+  | [AtKey name, ..rest] => name ++ Json.Step.restText rest
+  | [AtIndex index, ..rest] => "[${index}]" ++ Json.Step.restText rest
+
+--| The steps after the first, each key with its dot.
+def Json.Step.restText: (path: List Json.Step) → Text
+  | [] => ""
+  | [AtKey name, ..rest] => "." ++ name ++ Json.Step.restText rest
+  | [AtIndex index, ..rest] => "[${index}]" ++ Json.Step.restText rest
+
+--| The error for a reader: `line 1, column 9: expected ':', found '1'`,
+--| `parcel.weight: expected a whole number, found "ten"`; with no path, for
+--| the outermost value, the problem alone.
+def Json.Error.message: (error: Json.Error) → Text
+  | Malformed line column problem => "line ${line}, column ${column}: ${problem}"
+  | Mismatch [] problem => problem
+  | Mismatch path problem => "${Json.Step.pathText path}: ${problem}"
+
+--| The same error one step further in: a `Mismatch` found inside the value
+--| at `step`.
+def Json.Error.under (error: Json.Error) (step: Json.Step): Json.Error := match error with
+  | Mismatch path problem => Mismatch [step, ..path] problem
+  | other => other
+
+test "Json: a value's text" :=
+  (JObject [
+    ("postcode", JText "IV27 4AA"),
+    ("grams", Json.nat 1000),
+    ("tags", JList [JBool True, JNull, JList [], JObject []])
+  ]).toText
+    == "{\"postcode\":\"IV27 4AA\",\"grams\":1000,\"tags\":[true,null,[],{}]}"
+
+test "Json: numbers are written as kept" :=
+  [Json.int (-5), JNumber { digits = 125, exponent = -1 }, JNumber { digits = 1, exponent = 400 }].map .toText
+    == ["-5", "125e-1", "1e400"]
+
+test "Json: a string's quote, backslash and control characters are escaped, and nothing else" :=
+  Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"
+    == "\"a\\\"b\\\\c\\n\\t\\b\\f\\r\\u0001\\u001f/é\u{1F600}\u{7f}\""
+
+test "Json: whole numbers, from the digits and the exponent" :=
+  [
+        { digits = 1200, exponent = 0 },
+        { digits = 12000, exponent = -1 },
+        { digits = 12, exponent = 2 },
+        { digits = 12005, exponent = -1 },
+        { digits = 0, exponent = -1000000000 },
+        { digits = 1, exponent = 1000000000 },
+        { digits = 1, exponent = -1000000000 },
+        { digits = 9007199254740991, exponent = 0 },
+        { digits = 9007199254740992, exponent = 0 },
+        { digits = -9007199254740991, exponent = 0 }
+      ].map Json.Number.whole
+    == [
+      Whole 1200,
+      Whole 1200,
+      Whole 1200,
+      Fraction,
+      Whole 0,
+      TooBig,
+      Fraction,
+      Whole 9007199254740991,
+      TooBig,
+      Whole (-9007199254740991)
+    ]
+
+test "Json: an error's path" :=
+  [
+        Mismatch [AtKey "parcel", AtKey "weight"] "expected a whole number, found \"ten\"",
+        Mismatch [AtKey "items", AtIndex 2, AtKey "name"] "expected text, found 3",
+        Mismatch [AtIndex 0] "expected text, found 3",
+        Mismatch [] "expected an object, found 3",
+        Malformed 1 9 "expected ':', found '1'"
+      ].map .message
+    == ["parcel.weight: expected a whole number, found \"ten\"", "items[2].name: expected text, found 3",
+      "[0]: expected text, found 3", "expected an object, found 3", "line 1, column 9: expected ':', found '1'"]
