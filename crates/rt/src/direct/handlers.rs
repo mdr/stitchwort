@@ -3699,6 +3699,33 @@ mod tests {
         }
     }
 
+    /// A fold's table has the renaming of its generated forward after the
+    /// `|`, if the runtime skips that forward; under a catch the catch's
+    /// own operations keep their `L` and the rest are renamed inside `R`.
+    #[test]
+    fn a_catchs_renaming_is_read_from_its_table() {
+        let rule = |from: &[u32], to: &[u32]| Rule {
+            from: from.to_vec(),
+            to: to.to_vec(),
+        };
+        assert_eq!(forward_rules("05-----|0:0;"), Some(vec![rule(&[0], &[0])]));
+        assert_eq!(
+            forward_rules("05-----|0:10;1:0;"),
+            Some(vec![rule(&[0], &[1, 0]), rule(&[1], &[0])])
+        );
+        assert_eq!(forward_rules("05-----"), None);
+        assert_eq!(forward_rules("05-----|0:2;"), None);
+        assert_eq!(
+            maps::under_catch(&[rule(&[0], &[1, 0]), rule(&[1], &[0])], 0, 1),
+            vec![
+                rule(&[0], &[0]),
+                rule(&[1, 0], &[1, 1, 0]),
+                rule(&[1, 1], &[1, 0])
+            ]
+        );
+        assert_eq!(maps::under_catch(&maps::identity(), 0, 1), maps::identity());
+    }
+
     #[test]
     fn forwards_same_reads_one_record_per_clause() {
         // Width 6: a field letter, the tag in four hex digits, one wrap.
