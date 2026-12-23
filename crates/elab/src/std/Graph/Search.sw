@@ -19,8 +19,8 @@
 --| components.
 --|
 --| Both searches end without fuel because every edge leads to one of the
---| graph's listed `vertices`: each round settles one more of them, or shrinks
---| the queue. A graph with no such list, whose vertices may be infinitely
+--| graph's listed `vertices`: each round finds one more of them, or finds one
+--| for less, or shrinks the queue. A graph with no such list, whose vertices may be infinitely
 --| many, is an `InfiniteGraph`, searched within a number of steps or up to a
 --| number of vertices instead.
 
@@ -254,8 +254,7 @@ theorem Graph.unsettledFewer ∀ [auto ord: Ord v] (universe: List v) (settled m
 -- Cost tables
 
 --| A table of costs by vertex, of type `t`: how Dijkstra's search keeps the
---| least cost settled for each vertex and the least each has been queued
---| at. `get` is the cost the table has for a vertex, if any; `set` gives a
+--| least cost it has found for each vertex. `get` is the cost the table has for a vertex, if any; `set` gives a
 --| vertex a cost, replacing any it had. The three laws are all the search's
 --| proof uses, so any table that keeps them will do: [`Graph.mapCosts`]
 --| keeps the costs in a `Map`.
@@ -341,17 +340,25 @@ theorem Graph.Costs.getSetKeeps ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (
 
 -- Numbered vertices
 
+--| The cost a cell of a [`Numbering.Table`] holds: none for 0, and `cost` for
+--| `cost + 1`. A cell is a plain number, which an array holds without
+--| allocating, and since costs are stored one up, no cost, however large, is
+--| taken for none.
+def Numbering.Table.cellCost: (cell: Nat) → Option Nat
+  | Zero => None
+  | Succ cost => Some cost
+
 --| Costs by vertex for [`Graph.numberedCosts`]: a cell for each number below
 --| the numbering's size, holding the cost of the vertex with that number if it
---| has one, and a map for the vertices without a number. The proofs are
---| erased at run time.
+--| has one ([`Numbering.Table.cellCost`]), and a map for the vertices without
+--| a number. The proofs are erased at run time.
 type Numbering.Table (v: Type) (numbering: Numbering v) [auto ord: Ord v] = {
-  cells: Array (Option Nat),
+  cells: Array Nat,
   rest: Map v Nat,
   --| There is a cell for every number.
   sized: cells.size = numbering.size,
   --| A cell with a cost belongs to the vertex its number decodes to.
-  numbered: ∀ (i cost: Nat) (vertex: v) => cells.getOr i None = Some cost
+  numbered: ∀ (i cost: Nat) (vertex: v) => Numbering.Table.cellCost (cells.getOr i 0) = Some cost
     → numbering.decode i = Some vertex
     → numbering.number vertex = Some i,
   --| The map has only vertices without a number.
@@ -360,11 +367,11 @@ type Numbering.Table (v: Type) (numbering: Numbering v) [auto ord: Ord v] = {
 
 --| The table with no costs.
 def Numbering.Table.empty [auto ord: Ord v] (numbering: Numbering v): Numbering.Table v numbering := {
-  cells = Array.replicate numbering.size None,
+  cells = Array.replicate numbering.size 0,
   rest = Map.empty,
-  sized = Array.sizeReplicate numbering.size None,
+  sized = Array.sizeReplicate numbering.size 0,
   numbered = i cost vertex there decoded =>
-    Void.impossible (Option.noneNotSome cost (rewrite Array.getOrReplicate numbering.size None i at there then there)),
+    Void.impossible (Option.noneNotSome cost (rewrite Array.getOrReplicate numbering.size 0 i at there then there)),
   unnumbered = vertex there => cases
 }
 
@@ -375,26 +382,26 @@ def Numbering.Table.get [auto ord: Ord v] (numbering: Numbering v)
     (table: Numbering.Table v numbering) (vertex: v):
     Option Nat :=
   match numbering.number vertex with
-    | Some i => table.cells.getOr i None
+    | Some i => Numbering.Table.cellCost (table.cells.getOr i 0)
     | None => table.rest.get vertex
 
 --| Setting a numbered vertex's cell keeps every cell with a cost belonging
 --| to its vertex.
-theorem Numbering.Table.setNumbered ∀ (numbering: Numbering v) (cells: Array (Option Nat))
-    (kept: ∀ (i cost: Nat) (vertex: v) => cells.getOr i None = Some cost
+theorem Numbering.Table.setNumbered ∀ (numbering: Numbering v) (cells: Array Nat)
+    (kept: ∀ (i cost: Nat) (vertex: v) => Numbering.Table.cellCost (cells.getOr i 0) = Some cost
       → numbering.decode i = Some vertex
       → numbering.number vertex = Some i)
     (vertex: v) (cost i: Nat)
     (numbered: numbering.number vertex = Some i)
     (j found: Nat) (other: v)
-    (there: (cells.set i (Some cost)).getOr j None = Some found)
+    (there: Numbering.Table.cellCost ((cells.set i (cost + 1)).getOr j 0) = Some found)
     (decoded: numbering.decode j = Some other):
     numbering.number other = Some j :=
   if same: j = i then
     let isVertex: other = vertex :=
       Option.someInjective (Eq.trans decoded.flipped (rewrite same then numbering.roundTrip vertex i numbered))
     rewrite isVertex, same then numbered
-  else kept j found other (rewrite Array.getOrSetOther cells i (Some cost) j None same at there then there) decoded
+  else kept j found other (rewrite Array.getOrSetOther cells i (cost + 1) j 0 same at there then there) decoded
 
 --| Putting a vertex without a number in the map keeps the map to such
 --| vertices.
@@ -429,9 +436,9 @@ def Numbering.Table.setAt [auto ord: Ord v] (numbering: Numbering v)
     -- would leave the table holding the array while `set` runs.
     match table with
       | { cells, rest, sized, numbered = kept, unnumbered } => {
-        cells = cells.set i (Some cost),
+        cells = cells.set i (cost + 1),
         rest,
-        sized = rewrite Array.sizeSet cells i (Some cost) then sized,
+        sized = rewrite Array.sizeSet cells i (cost + 1) then sized,
         numbered = Numbering.Table.setNumbered numbering cells kept vertex cost i numbered,
         unnumbered
       }
@@ -454,8 +461,8 @@ theorem Numbering.Table.getSetAt ∀ [auto ord: Ord v] (numbering: Numbering v)
       = Some cost :=
   match number with
     | Some i =>
-      rewrite numbered then
-        Array.getOrSet table.cells i (Some cost) None (rewrite table.sized then numbering.below vertex i numbered)
+      rewrite numbered,
+          Array.getOrSet table.cells i (cost + 1) 0 (rewrite table.sized then numbering.below vertex i numbered)
     | None => rewrite numbered then Map.getInsert vertex cost table.rest
 
 --| Setting one vertex's cost leaves every other vertex's as it was.
@@ -469,8 +476,10 @@ theorem Numbering.Table.getSetAtOther ∀ [auto ord: Ord v] (numbering: Numberin
   match number with
     | Some i =>
       match otherNumbered: numbering.number other with
-        | Some j => Array.getOrSetOther table.cells i (Some cost) j None (same =>
-          apart (Numbering.distinct numbering otherNumbered (rewrite <- same at numbered then numbered)))
+        | Some j =>
+          Eq.cong Numbering.Table.cellCost
+            (Array.getOrSetOther table.cells i (cost + 1) j 0 (same =>
+              apart (Numbering.distinct numbering otherNumbered (rewrite <- same at numbered then numbered))))
         | None => byComputing
     | None =>
       match otherNumbered: numbering.number other with
@@ -485,7 +494,7 @@ def Graph.numberedCosts [auto ord: Ord v] (numbering: Numbering v): Graph.Costs 
   set = table vertex cost => Numbering.Table.set numbering table vertex cost,
   getEmpty = vertex =>
     match numbered: numbering.number vertex with
-      | Some i => Array.getOrReplicate numbering.size None i
+      | Some i => Eq.cong Numbering.Table.cellCost (Array.getOrReplicate numbering.size 0 i)
       | None => Map.getEmpty vertex,
   getSet = table vertex cost =>
     Numbering.Table.getSetAt numbering table vertex cost (numbering.number vertex) byComputing,
@@ -499,18 +508,21 @@ def Graph.numberedCosts [auto ord: Ord v] (numbering: Numbering v): Graph.Costs 
 --| row, the map is built in O(n).
 @[noReceiver]
 def Numbering.Table.toMap [auto ord: Ord v] (numbering: Numbering v) (table: Numbering.Table v numbering): Map v Nat :=
-  (numbering.entries 0 table.cells.toList ++ table.rest.toList).toMap
+  (numbering.entries 0 (table.cells.toList.map Numbering.Table.cellCost) ++ table.rest.toList).toMap
 
 --| The map has what the table has.
 theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
     (table: Numbering.Table v numbering) (vertex: v):
     (Numbering.Table.toMap numbering table).get vertex = Numbering.Table.get numbering table vertex :=
-  let entries := numbering.entries 0 table.cells.toList
+  let costs := table.cells.toList.map Numbering.Table.cellCost
+  let costAt: ∀ (j: Nat) => costs.getOr j None = Numbering.Table.cellCost (table.cells.getOr j 0) := j =>
+    List.getOrMap table.cells.toList j 0 Numbering.Table.cellCost
+  let entries := numbering.entries 0 costs
   let restGot := Map.lookupLastToList table.rest vertex
-  let cellsNumbered: ∀ (j cost: Nat) (other: v) => table.cells.toList.getOr j None = Some cost
+  let cellsNumbered: ∀ (j cost: Nat) (other: v) => costs.getOr j None = Some cost
     → numbering.decode (0 + j) = Some other
     → numbering.number other = Some (0 + j) :=
-    j cost other there decoded => table.numbered j cost other there decoded
+    j cost other there decoded => table.numbered j cost other (rewrite costAt j at there then there) decoded
   rewrite Map.getFromList vertex (entries ++ table.rest.toList) then
     match numberedAs: numbering.number vertex with
       | None =>
@@ -519,7 +531,7 @@ theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
           | None =>
             Eq.trans
               (Map.lookupLastAppendLeft vertex table.rest.toList (Eq.trans restGot got) entries)
-              (numbering.lookupEntriesOff vertex 0 table.cells.toList cellsNumbered (j same =>
+              (numbering.lookupEntriesOff vertex 0 costs cellsNumbered (j same =>
                 Option.noneNotSome (0 + j) (Eq.trans numberedAs.flipped same)))
       | Some i =>
         let restMissing: table.rest.get vertex = None := match got: table.rest.get vertex with
@@ -532,9 +544,44 @@ theorem Numbering.Table.getToMap ∀ [auto ord: Ord v] (numbering: Numbering v)
                   numberedAs))
         Eq.trans
           (Map.lookupLastAppendLeft vertex table.rest.toList (Eq.trans restGot restMissing) entries)
-          (numbering.lookupEntriesAt vertex 0 table.cells.toList i cellsNumbered numberedAs)
+          (Eq.trans (numbering.lookupEntriesAt vertex 0 costs i cellsNumbered numberedAs) (costAt i))
 
 -- Dijkstra's algorithm
+
+--| `Nat.LexLess` chains.
+theorem Nat.lexLessTrans ∀ [a1 a2 b1 b2 c1 c2: Nat]
+    (first: Nat.LexLess a1 a2 b1 b2)
+    (second: Nat.LexLess b1 b2 c1 c2):
+    Nat.LexLess a1 a2 c1 c2 :=
+  match first, second with
+    | Nat.LexLess.First less, Nat.LexLess.First more => Nat.LexLess.First (arithmetic)
+    | Nat.LexLess.First less, Nat.LexLess.Second same more => Nat.LexLess.First (arithmetic)
+    | Nat.LexLess.Second same less, Nat.LexLess.First more => Nat.LexLess.First (arithmetic)
+    | Nat.LexLess.Second same less, Nat.LexLess.Second same2 more =>
+      Nat.LexLess.Second (Eq.trans same same2) (arithmetic)
+
+--| A sum whose terms are no larger is no larger.
+theorem List.sumByLeMem ∀ (xs: List a) (f g: a → Nat) (most: ∀ (x ∈ xs) => f x ≤ g x): xs.sumBy f ≤ xs.sumBy g :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.sumByCons rest x f, List.sumByCons rest x g then
+        arithmetic [most x (Inl byComputing), List.sumByLeMem rest f g (z m => most z (Inr m))]
+
+--| A sum whose terms are no larger, and one of them smaller, is smaller.
+theorem List.sumByLtMem ∀ (xs: List a) (f g: a → Nat)
+    (most: ∀ (x ∈ xs) => f x ≤ g x) (y: a)
+    (member: y ∈ xs)
+    (less: f y < g y):
+    xs.sumBy f < xs.sumBy g :=
+  match xs, member with
+    | [], none => none.impossible
+    | [x, ..rest], Inl same =>
+      rewrite List.sumByCons rest x f, List.sumByCons rest x g, same then
+        arithmetic [less, List.sumByLeMem rest f g (z m => most z (Inr m))]
+    | [x, ..rest], Inr later =>
+      rewrite List.sumByCons rest x f, List.sumByCons rest x g then
+        arithmetic [most x (Inl byComputing), List.sumByLtMem rest f g (z m => most z (Inr m)) y later less]
 
 --| `Graph.Bound` for costs read by `get`: `vertex` has a cost of no more
 --| than `cost`.
@@ -557,29 +604,13 @@ def Graph.SearchResultBy (graph: Graph v) (sources: List (v, Nat)) (reach: v →
       ∧ (∀ (vertex: v) (cost: Nat) => get vertex = Some cost
         → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → Graph.BoundBy get (cost + weight) next))
 
---| The vertices of `universe` the table of settled costs doesn't have yet.
-def Graph.unsettledAt (costs: Graph.Costs v t) (universe: List v) (settled: t): Nat :=
-  universe.count (vertex => !costs.has settled vertex)
+--| How many of `vertices` the table has no cost for.
+def Graph.unfoundIn (costs: Graph.Costs v t) (vertices: List v) (best: t): Nat :=
+  vertices.count (vertex => !costs.has best vertex)
 
---| Settling more, including a vertex of `universe` not settled before,
---| leaves fewer unsettled.
-theorem Graph.unsettledAtFewer ∀ (costs: Graph.Costs v t) (universe: List v) (settled more: t)
-    (grows: ∀ (vertex: v) => costs.has settled vertex = True → costs.has more vertex = True) (vertex: v)
-    (member: vertex ∈ universe)
-    (fresh: costs.has settled vertex = False)
-    (now: costs.has more vertex = True):
-    Graph.unsettledAt costs universe more < Graph.unsettledAt costs universe settled :=
-  List.countLtMem universe
-    (other => !costs.has more other)
-    (other => !costs.has settled other)
-    (other inside kept =>
-      match there: costs.has settled other with
-        | True => rewrite grows other there at kept then kept
-        | False => byComputing)
-    vertex
-    member
-    (rewrite fresh)
-    (rewrite now)
+--| The costs the table has for `vertices`, added up.
+def Graph.totalCost (costs: Graph.Costs v t) (vertices: List v) (best: t): Nat :=
+  vertices.sumBy (vertex => (costs.get best vertex).getOrElse 0)
 
 --| Whether `total` is less than the cost `best` has for `vertex`; it is
 --| when `best` has none.
@@ -600,10 +631,60 @@ theorem Graph.improvesTrue ∀ (costs: Graph.Costs v t) (best: t) (vertex: v) (t
     total < known :=
   rewrite got at yes then arithmetic
 
+--| Improving the cost of one of `vertices` finds one more of them, or leaves
+--| as many unfound and lowers their total cost.
+theorem Graph.improveSmaller ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (vertices: List v) (best: t)
+    (vertex: v) (total: Nat)
+    (listed: vertex ∈ vertices)
+    (better: Graph.improves costs best vertex total = True):
+    Nat.LexLess
+      (Graph.unfoundIn costs vertices (costs.set best vertex total))
+      (Graph.totalCost costs vertices (costs.set best vertex total))
+      (Graph.unfoundIn costs vertices best)
+      (Graph.totalCost costs vertices best) :=
+  let more := costs.set best vertex total
+  match got: costs.get best vertex with
+    | None =>
+      let unfound: costs.has best vertex = False := rewrite got
+      Nat.LexLess.First
+        (List.countLtMem vertices
+          (other => !costs.has more other)
+          (other => !costs.has best other)
+          (other _ missing =>
+            match there: costs.has best other with
+              | True => rewrite costs.hasSetKeeps best vertex total there at missing then missing
+              | False => byComputing)
+          vertex
+          listed
+          (rewrite unfound)
+          (rewrite costs.hasSetSame best vertex total))
+    | Some known =>
+      let less := Graph.improvesTrue costs best vertex total better known got
+      Nat.LexLess.Second
+        (List.countCong vertices (other => !costs.has more other) (other => !costs.has best other) (other =>
+          match same: other == vertex with
+            | True => rewrite same.read, costs.hasSetSame best vertex total, costs.hasOfGet got
+            | False => rewrite costs.getSetOther best vertex total other same.read))
+        (List.sumByLtMem vertices
+          (other => (costs.get more other).getOrElse 0)
+          (other => (costs.get best other).getOrElse 0)
+          (other _ =>
+            match same: other == vertex with
+              | True => rewrite same.read, costs.getSet best vertex total, got then arithmetic
+              | False => rewrite costs.getSetOther best vertex total other same.read then Nat.leRefl _)
+          vertex
+          listed
+          (rewrite costs.getSet best vertex total, got then less))
+
+--| Whether `cost` is the cost `best` has for `vertex`. A queued pair for
+--| which it isn't was left behind by a cheaper one for its vertex.
+def Graph.isBest (costs: Graph.Costs v t) (best: t) (vertex: v) (cost: Nat): Bool := match costs.get best vertex with
+  | None => False
+  | Some known => known == cost
+
 --| Each edge leads to a vertex it gets to for less than `best` has, at `cost`
 --| plus the edge's: the vertex queued at that cost, and the cost kept in
---| `best`. A settled vertex is never queued again: `best` has it for no more
---| than its settled cost, which no later cost is below.
+--| `best`.
 @[tailrec]
 def Graph.relaxEdges [auto ord: Ord v] (costs: Graph.Costs v t) (cost: Nat):
     (edges: List (v, Nat)) → (queue: Set (Nat, v)) → (best: t) → (Set (Nat, v), t)
@@ -792,79 +873,6 @@ theorem Graph.minLeast ∀ [auto ord: Ord v] (queue: Set (Nat, v)) (cost: Nat) (
               let above := Map.Spec.keysAbove _ (other, otherVertex) (Some key) rest ascending later
               rewrite same at above then Nat.leOfCompare cost other (Graph.notGreaterOfThen _ _ above)
 
---| What the search may settle: the sources' vertices and the listed ones.
-def Graph.universe (graph: Graph v) (sources: List (v, Nat)): List v := sources.map Pair.fst ++ graph.vertices
-
---| Every vertex queued at the start is in the universe.
-theorem Graph.startQueued ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
-    (cost: Nat) (vertex: v)
-    (there: (cost, vertex) ∈ (Graph.relaxEdges costs 0 sources Set.empty costs.empty).fst):
-    vertex ∈ graph.universe sources :=
-  match Graph.relaxAdded costs 0 sources Set.empty costs.empty cost vertex there with
-    | Inl none => cases
-    | Inr (Witness start (Both member costsEqual)) =>
-      List.memAppendLeft vertex
-        (sources.map Pair.fst)
-        graph.vertices
-        (List.memMap sources (vertex, start) member Pair.fst)
-
---| Every vertex queued after popping the least pair is in the universe.
-theorem Graph.restQueued ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (queue: Set (Nat, v))
-    (popped: (Nat, v)) (rest: Set (Nat, v))
-    (found: queue.popMin = Some (popped, rest))
-    (queued: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → vertex ∈ graph.universe sources)
-    (cost: Nat) (vertex: v)
-    (there: (cost, vertex) ∈ rest):
-    vertex ∈ graph.universe sources :=
-  let (Both least restIs) := Set.popMinSome queue popped rest found
-  queued cost vertex (Set.containsOfRemove queue popped (cost, vertex) (rewrite restIs at there then there))
-
---| Every vertex queued after relaxing a vertex's edges is in the universe.
-theorem Graph.relaxedQueued ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
-    (from: v) (fromCost: Nat) (rest: Set (Nat, v)) (best: t)
-    (queued: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ rest → vertex ∈ graph.universe sources)
-    (cost: Nat) (vertex: v)
-    (there: (cost, vertex) ∈ (Graph.relaxEdges costs fromCost (graph.edges from) rest best).fst):
-    vertex ∈ graph.universe sources :=
-  match Graph.relaxAdded costs fromCost (graph.edges from) rest best cost vertex there with
-    | Inl inRest => queued cost vertex inRest
-    | Inr (Witness weight (Both edge costsEqual)) =>
-      List.memAppendRight vertex (sources.map Pair.fst) graph.vertices (graph.listed from vertex weight edge)
-
---| What the search knows about the queue it popped `popped` from, once it
---| no longer holds that queue: some queue pops as `popped`, and every vertex
---| on it is in the universe. Being a proposition, it costs nothing at run
---| time, so the search holds only the popped pair and the rest.
-def Graph.Queued [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (popped: Option ((Nat, v), Set (Nat, v))):
-    Prop :=
-  ∃ (queue: Set (Nat, v)) => (queue.popMin = popped)
-    ∧ (∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → vertex ∈ graph.universe sources)
-
---| Popping a queue whose vertices are all in the universe.
-theorem Graph.queuedPop ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (queue: Set (Nat, v))
-    (queued: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → vertex ∈ graph.universe sources):
-    Graph.Queued graph sources queue.popMin :=
-  Witness queue (Both byComputing queued)
-
---| Every vertex left on the queue after popping is in the universe.
-theorem Graph.queuedRest ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat))
-    (popped: (Nat, v)) (rest: Set (Nat, v))
-    (queued: Graph.Queued graph sources (Some (popped, rest)))
-    (cost: Nat) (vertex: v)
-    (there: (cost, vertex) ∈ rest):
-    vertex ∈ graph.universe sources :=
-  Exists.elim queued (queue facts =>
-    Graph.restQueued graph sources queue popped rest facts.left facts.right cost vertex there)
-
---| The popped vertex is in the universe.
-theorem Graph.queuedLeast ∀ [auto ord: Ord v] (graph: Graph v) (sources: List (v, Nat)) (cost: Nat)
-    (vertex: v) (rest: Set (Nat, v))
-    (queued: Graph.Queued graph sources (Some ((cost, vertex), rest))):
-    vertex ∈ graph.universe sources :=
-  Exists.elim queued (queue facts =>
-    And.right facts cost vertex
-      (Set.containsMin queue (cost, vertex) (And.left (Set.popMinSome queue (cost, vertex) rest facts.left))))
-
 --| How many pairs the queue popped as `popped` held.
 def Graph.poppedSize [auto ord: Ord v] (popped: Option ((Nat, v), Set (Nat, v))): Nat := match popped with
   | None => 0
@@ -876,63 +884,92 @@ theorem Graph.poppedSizeAtMost ∀ [auto ord: Ord v] (queue: Set (Nat, v)): Grap
     | None => byComputing
     | Some (least, rest) => Set.sizePopMin queue least rest found
 
---| Dijkstra's algorithm, with its costs in tables of `costs`: `popped` is
+--| Relaxing edges that lead to `vertices` improves the cost of one of them, or
+--| changes nothing.
+theorem Graph.relaxSmaller ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (vertices: List v) (cost: Nat)
+    (edges: List (v, Nat)) (queue: Set (Nat, v)) (best: t)
+    (listed: ∀ (next: v) (weight: Nat) => (next, weight) ∈ edges → next ∈ vertices):
+    Nat.LexLess
+      (Graph.unfoundIn costs vertices (Graph.relaxEdges costs cost edges queue best).snd)
+      (Graph.totalCost costs vertices (Graph.relaxEdges costs cost edges queue best).snd)
+      (Graph.unfoundIn costs vertices best)
+      (Graph.totalCost costs vertices best)
+      ∨ (Graph.relaxEdges costs cost edges queue best = (queue, best)) :=
+  match edges with
+    | [] => Inr byComputing
+    | [(next, weight), ..rest] =>
+      let restListed: ∀ (other: v) (otherWeight: Nat) => (other, otherWeight) ∈ rest → other ∈ vertices :=
+        other otherWeight member => listed other otherWeight (Inr member)
+      match better: Graph.improves costs best next (cost + weight) with
+        | False => Graph.relaxSmaller costs vertices cost rest queue best restListed
+        | True =>
+          let first :=
+            Graph.improveSmaller costs vertices best next (cost + weight) (listed next weight (Inl byComputing)) better
+          match Graph.relaxSmaller costs vertices cost rest
+            (queue.insert (cost + weight, next))
+            (costs.set best next (cost + weight))
+            restListed with
+            | Inl later => Inl (Nat.lexLessTrans later first)
+            | Inr same => Inl (rewrite same then first)
+
+--| Relaxing a popped vertex's edges finds one more of the graph's vertices,
+--| or finds one for less, or leaves a shorter queue: why the search ends.
+theorem Graph.expandSmaller ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (cost: Nat) (vertex: v)
+    (rest: Set (Nat, v)) (best: t):
+    Nat.LexLess3
+      (Graph.unfoundIn costs graph.vertices (Graph.relaxEdges costs cost (graph.edges vertex) rest best).snd)
+      (Graph.totalCost costs graph.vertices (Graph.relaxEdges costs cost (graph.edges vertex) rest best).snd)
+      (Graph.poppedSize (Graph.relaxEdges costs cost (graph.edges vertex) rest best).fst.popMin)
+      (Graph.unfoundIn costs graph.vertices best)
+      (Graph.totalCost costs graph.vertices best)
+      (rest.size + 1) :=
+  match Graph.relaxSmaller costs graph.vertices cost (graph.edges vertex) rest best (graph.listed vertex) with
+    | Inl (Nat.LexLess.First fewer) => Nat.LexLess3.First fewer
+    | Inl (Nat.LexLess.Second same less) => Nat.LexLess3.Second same less
+    | Inr same =>
+      rewrite same then Nat.LexLess3.Third byComputing byComputing (arithmetic [Graph.poppedSizeAtMost rest])
+
+--| Dijkstra's algorithm, with its costs in a table of `costs`: `popped` is
 --| the least (cost, vertex) pair still to look at with the rest of the
---| queue, or nothing when the queue is empty; `settled` the least cost
---| found for each vertex settled so far; `best` the least cost each vertex
---| has been queued at. The popped pair settles its vertex, unless it already
---| is, and queues the vertices its edges get to for less than `best` has. A
---| pair left behind by a cheaper one for its vertex is dropped when popped,
---| its vertex settled by then. The queue it was popped from is not an
---| argument, only `queued`, a proof about it: an argument would keep that
+--| queue, or nothing when the queue is empty; `best` the least cost found for
+--| each vertex so far, which is the least each has been queued at. The popped
+--| pair queues the vertices its edges get to for less than `best` has. A
+--| pair left behind by a cheaper one for its vertex is dropped when popped.
+--| The queue it was popped from is not an argument: that would keep the
 --| queue alive while `rest` is popped and pushed to, so none of its cells
 --| could be updated in place.
 @[tailrec]
-def Graph.searchFrom [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
-    (settled best: t) (popped: Option ((Nat, v), Set (Nat, v)))
-    (queued: Graph.Queued graph sources popped):
+def Graph.searchFrom [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t)
+    (best: t) (popped: Option ((Nat, v), Set (Nat, v))):
     t
-    decreasing (Graph.unsettledAt costs (graph.universe sources) settled, Graph.poppedSize popped)
+    decreasing (
+      Graph.unfoundIn costs graph.vertices best,
+      Graph.totalCost costs graph.vertices best,
+      Graph.poppedSize popped
+    )
 :=
   match popped with
-    | None => settled
+    | None => best
     | Some ((cost, vertex), rest) =>
-      let restQueued := Graph.queuedRest graph sources (cost, vertex) rest queued
-      if fresh: costs.has settled vertex = False then
+      if Graph.isBest costs best vertex cost then
         let relaxed := Graph.relaxEdges costs cost (graph.edges vertex) rest best
-        Graph.searchFrom graph costs sources
-          (costs.set settled vertex cost)
-          relaxed.snd
-          relaxed.fst.popMin
-          (Graph.queuedPop graph sources relaxed.fst
-            (Graph.relaxedQueued graph costs sources vertex cost rest best restQueued))
-          [decreasing := Nat.LexLess.First
-            (Graph.unsettledAtFewer costs
-              (graph.universe sources)
-              settled
-              (costs.set settled vertex cost)
-              (other there => costs.hasSetKeeps settled vertex cost there)
-              vertex
-              (Graph.queuedLeast graph sources cost vertex rest queued)
-              fresh
-              (costs.hasSetSame settled vertex cost))]
+        Graph.searchFrom graph costs relaxed.snd relaxed.fst.popMin
+          [decreasing := Graph.expandSmaller graph costs cost vertex rest best]
       else
-        Graph.searchFrom graph costs sources settled best rest.popMin
-          (Graph.queuedPop graph sources rest restQueued)
-          [decreasing := Nat.LexLess.Second byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+        Graph.searchFrom graph costs best rest.popMin
+          [decreasing := Nat.LexLess3.Third byComputing byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
 
---| Dijkstra's search with its costs in tables of `costs`: the table of
---| least costs it settles, from the sources, each given with the cost of
+--| Dijkstra's search with its costs in a table of `costs`: the table of
+--| least costs it finds, from the sources, each given with the cost of
 --| starting there. `Graph.distances` is this at [`Graph.mapCosts`].
 def Graph.distancesWith [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat)): t :=
   let start := Graph.relaxEdges costs 0 sources Set.empty costs.empty
-  graph.searchFrom costs sources costs.empty start.snd start.fst.popMin
-    (Graph.queuedPop graph sources start.fst (Graph.startQueued graph costs sources))
+  graph.searchFrom costs start.snd start.fst.popMin
 
 --| The least cost to each vertex reachable from one of the sources, each
 --| given with the cost of starting there. With a `numbering` that numbers the
 --| vertices densely, such as a grid's positions row by row, the search keeps
---| the numbered vertices' costs in arrays rather than maps, which is faster;
+--| the numbered vertices' costs in an array rather than a map, which is faster;
 --| [`Graph.distancesCorrect`] and [`Graph.distancesShortest`] hold for any
 --| numbering, so the costs are the same. Without one (a numbering of size 0) every
 --| cost is kept in a map.
@@ -948,269 +985,157 @@ def Graph.distances [auto ord: Ord v] (graph: Graph v)
     | Zero => graph.distancesWith Graph.mapCosts sources
     | Succ _ => graph.distancesByNumbering numbering sources
 
---| `Graph.distances` with the costs of the vertices `numbering` numbers in arrays:
+--| `Graph.distances` with the costs of the vertices `numbering` numbers in an array:
 --| the search's table, as [`Numbering.Table.toMap`] reads it.
 def Graph.distancesByNumbering [auto ord: Ord v] (graph: Graph v) (numbering: Numbering v) (sources: List (v, Nat)):
     Map v Nat :=
   let table := graph.distancesWith (Graph.numberedCosts numbering) sources
-  (numbering.entries 0 table.cells.toList ++ table.rest.toList).toMap
-
---| A cost the search still has to account for: the vertex is queued for no
---| more, or settled for no more.
-def Graph.Pending [auto ord: Ord v] (costs: Graph.Costs v t) (queue: Set (Nat, v)) (settled: t) (cost: Nat) (vertex: v):
-    Prop :=
-  (Exists Nat (found => (found ≤ cost) ∧ ((found, vertex) ∈ queue))) ∨ (Graph.BoundBy (costs.get settled) cost vertex)
-
---| A pending cost is pending for any larger one.
-theorem Graph.pendingWeaken ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (queue: Set (Nat, v)) (settled: t)
-    (cost more: Nat) (vertex: v)
-    (pending: Graph.Pending costs queue settled cost vertex)
-    (le: cost ≤ more):
-    Graph.Pending costs queue settled more vertex :=
-  match pending with
-    | Inl (Witness found (Both below there)) => Inl (Witness found (Both (arithmetic) there))
-    | Inr bound => Inr (Graph.boundByWeaken (costs.get settled) cost more vertex bound le)
+  (numbering.entries 0 (table.cells.toList.map Numbering.Table.cellCost) ++ table.rest.toList).toMap
 
 --| What holds at each step of the search.
---| Every queued pair and settled vertex is reached for its cost; each
---| source, each edge out of a settled vertex, and each cost in `best` is
---| pending; and nothing settled costs more than anything queued.
+--| Every queued pair and every cost in `best` is reached; `best` has each
+--| source for no more than its starting cost; and each vertex in `best` is
+--| either queued at the cost it has there, or done: `best` has each of its
+--| edges' vertices for no more than the two costs together. That the queue
+--| gives its least pair first is not needed: it is why few pairs are looked
+--| at twice, not why the costs are the least.
 def Graph.SearchState [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
-    (reach: v → Nat → Prop) (queue: Set (Nat, v)) (settled best: t):
+    (reach: v → Nat → Prop) (queue: Set (Nat, v)) (best: t):
     Prop :=
   (∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ queue → reach vertex cost)
-    ∧ ((∀ (vertex: v) (cost: Nat) => costs.get settled vertex = Some cost → reach vertex cost)
-      ∧ ((∀ (source: v) (start: Nat) => (source, start) ∈ sources → Graph.Pending costs queue settled start source)
-        ∧ ((∀ (vertex: v) (cost: Nat) => costs.get settled vertex = Some cost
-          → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex
-            → Graph.Pending costs queue settled (cost + weight) next)
-          ∧ ((∀ (vertex: v) (cost: Nat) => costs.get settled vertex = Some cost
-            → ∀ (other: Nat) (otherVertex: v) => (other, otherVertex) ∈ queue → cost ≤ other)
-            ∧ (∀ (vertex: v) (cost: Nat) => costs.get best vertex = Some cost
-              → Graph.Pending costs queue settled cost vertex)))))
+    ∧ ((∀ (vertex: v) (cost: Nat) => costs.get best vertex = Some cost → reach vertex cost)
+      ∧ ((∀ (source: v) (start: Nat) => (source, start) ∈ sources → Graph.BoundBy (costs.get best) start source)
+        ∧ (∀ (vertex: v) (cost: Nat) => costs.get best vertex = Some cost
+          → ((cost, vertex) ∈ queue)
+            ∨ (∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex
+              → Graph.BoundBy (costs.get best) (cost + weight) next))))
 
---| A pending cost stays pending when the queue keeps all but the popped
---| pair, the settled vertices stay, and the popped vertex is settled for no
---| more than the popped cost.
-theorem Graph.pendingKept ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (queue newQueue: Set (Nat, v))
-    (settled newSettled: t) (poppedCost: Nat) (poppedVertex: v) (poppedFound: Nat)
-    (kept: ∀ (entry ∈ queue) => entry ≠ (poppedCost, poppedVertex) → entry ∈ newQueue)
-    (stays: ∀ (vertex: v) (found: Nat) => costs.get settled vertex = Some found
-      → costs.get newSettled vertex = Some found)
-    (popped: costs.get newSettled poppedVertex = Some poppedFound)
-    (cheaper: poppedFound ≤ poppedCost)
-    (cost: Nat) (vertex: v)
-    (pending: Graph.Pending costs queue settled cost vertex):
-    Graph.Pending costs newQueue newSettled cost vertex :=
-  match pending with
-    | Inr (Witness found (Both got le)) => Inr (Witness found (Both (stays vertex found got) le))
-    | Inl (Witness found (Both below there)) =>
-      match same: (found, vertex) == (poppedCost, poppedVertex) with
-        | True =>
-          let equal := DecEq.sound [x := (found, vertex)] [y := (poppedCost, poppedVertex)] same
-          let costsEqual: found = poppedCost := Eq.cong Pair.fst equal
-          Inr (Witness poppedFound (Both (rewrite Eq.cong Pair.snd equal then popped) (arithmetic)))
-        | False => Inl (Witness found (Both below (kept (found, vertex) there (DecEq.soundFalse _ _ same))))
+--| Relaxing edges keeps every bound `best` gives.
+theorem Graph.relaxBound ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (cost: Nat) (edges: List (v, Nat))
+    (queue: Set (Nat, v)) (best: t) (bound: Nat) (vertex: v)
+    (before: Graph.BoundBy (costs.get best) bound vertex):
+    Graph.BoundBy (costs.get (Graph.relaxEdges costs cost edges queue best).snd) bound vertex :=
+  let (Witness known (Both got le)) := before
+  Graph.boundByWeaken _ known bound vertex (Graph.relaxLowers costs cost edges queue best vertex known got) le
 
---| With nothing queued, a pending cost is a bound.
-theorem Graph.boundOfPending ∀ [auto ord: Ord v] (costs: Graph.Costs v t) (queue: Set (Nat, v)) (settled: t)
-    (empty: queue.popMin = None)
-    (cost: Nat) (vertex: v)
-    (pending: Graph.Pending costs queue settled cost vertex):
-    Graph.BoundBy (costs.get settled) cost vertex :=
-  match pending with
-    | Inr bound => bound
-    | Inl (Witness found (Both below there)) =>
-      Void.impossible
-        (Bool.falseNotTrue
-          (Eq.trans (Eq.flipped (Set.missingOfMinNone queue (Set.popMinNone queue empty) (found, vertex))) there))
-
---| Dropping a popped pair whose vertex is settled keeps the search state.
+--| Dropping a popped pair whose cost is not its vertex's in `best` keeps the
+--| search state.
 theorem Graph.skipKeeps ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
-    (reach: v → Nat → Prop) (queue: Set (Nat, v)) (settled best: t) (cost: Nat) (vertex: v)
-    (found: queue.min = Some (cost, vertex))
-    (taken: costs.has settled vertex = True)
-    (invariant: Graph.SearchState graph costs sources reach queue settled best):
-    Graph.SearchState graph costs sources reach (queue.remove (cost, vertex)) settled best :=
-  let (Both queuedReach (Both settledReached (Both sourcesPending (Both edgesPending (Both ordered bestPending))))) :=
-    invariant
-  let inQueue := Set.containsMin queue (cost, vertex) found
-  Exists.elim (costs.getOfHas taken) (settledCost got =>
-    let cheaper := ordered vertex settledCost got cost vertex inQueue
-    let keep :=
-      Graph.pendingKept costs queue
-        (queue.remove (cost, vertex))
-        settled
-        settled
-        cost
-        vertex
-        settledCost
-        (entry there apart => Eq.trans (Set.containsRemoveOther queue (cost, vertex) entry apart) there)
-        (other value got => got)
-        got
-        cheaper
-    Both
-      (other otherVertex there =>
-        queuedReach other otherVertex (Set.containsOfRemove queue (cost, vertex) (other, otherVertex) there))
-      (Both settledReached
-        (Both
-          (source start member => keep start source (sourcesPending source start member))
-          (Both
-            (from fromCost got next weight edge =>
-              keep (fromCost + weight) next (edgesPending from fromCost got next weight edge))
-            (Both
-              (from fromCost got other otherVertex there =>
-                ordered from fromCost got other otherVertex
-                  (Set.containsOfRemove queue (cost, vertex) (other, otherVertex) there))
-              (other otherCost got => keep otherCost other (bestPending other otherCost got)))))))
+    (reach: v → Nat → Prop) (queue: Set (Nat, v)) (best: t) (cost: Nat) (vertex: v)
+    (stale: Graph.isBest costs best vertex cost = False)
+    (invariant: Graph.SearchState graph costs sources reach queue best):
+    Graph.SearchState graph costs sources reach (queue.remove (cost, vertex)) best :=
+  let (Both queuedReach (Both bestReach (Both sourcesBound accounted))) := invariant
+  Both
+    (other otherVertex there =>
+      queuedReach other otherVertex (Set.containsOfRemove queue (cost, vertex) (other, otherVertex) there))
+    (Both bestReach
+      (Both sourcesBound (other otherCost got =>
+        match accounted other otherCost got with
+          | Inr closed => Inr closed
+          | Inl queued =>
+            if same: (otherCost, other) = (cost, vertex) then
+              let current: Graph.isBest costs best vertex cost = True :=
+                rewrite <- Eq.cong Pair.fst same, <- Eq.cong Pair.snd same, got then DecEq.refl otherCost
+              Void.impossible (Bool.falseNotTrue (Eq.trans stale.flipped current))
+            else Inl (Eq.trans (Set.containsRemoveOther queue (cost, vertex) (otherCost, other) same) queued))))
 
---| Settling the popped vertex and relaxing its edges keeps the search
---| state.
-theorem Graph.settleKeeps ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
+--| Relaxing the popped vertex's edges keeps the search state.
+theorem Graph.expandKeeps ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
     (reach: v → Nat → Prop)
     (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
       → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight))
-    (queue: Set (Nat, v)) (settled best: t) (cost: Nat) (vertex: v)
+    (queue: Set (Nat, v)) (best: t) (cost: Nat) (vertex: v)
     (found: queue.min = Some (cost, vertex))
-    (fresh: costs.has settled vertex = False)
-    (invariant: Graph.SearchState graph costs sources reach queue settled best):
+    (invariant: Graph.SearchState graph costs sources reach queue best):
     Graph.SearchState graph costs sources reach
       (Graph.relaxEdges costs cost (graph.edges vertex) (queue.remove (cost, vertex)) best).fst
-      (costs.set settled vertex cost)
       (Graph.relaxEdges costs cost (graph.edges vertex) (queue.remove (cost, vertex)) best).snd :=
-  let (Both queuedReach (Both settledReached (Both sourcesPending (Both edgesPending (Both ordered bestPending))))) :=
-    invariant
+  let (Both queuedReach (Both bestReach (Both sourcesBound accounted))) := invariant
   let rest := queue.remove (cost, vertex)
-  let relaxed := Graph.relaxEdges costs cost (graph.edges vertex) rest best
-  let inQueue := Set.containsMin queue (cost, vertex) found
-  let reached := queuedReach cost vertex inQueue
-  let poppedGot: costs.get (costs.set settled vertex cost) vertex = Some cost := costs.getSet settled vertex cost
-  let keep :=
-    Graph.pendingKept costs queue relaxed.fst settled
-      (costs.set settled vertex cost)
-      cost
-      vertex
-      cost
-      (entry there apart =>
-        Graph.relaxKeeps costs cost
-          (graph.edges vertex)
-          rest
-          best
-          entry
-          (Eq.trans (Set.containsRemoveOther queue (cost, vertex) entry apart) there))
-      (other value got => costs.getSetKeeps settled vertex cost fresh got)
-      poppedGot
-      (Nat.leRefl cost)
-  let atLeast: ∀ (other: Nat) (otherVertex: v) => (other, otherVertex) ∈ relaxed.fst → cost ≤ other :=
+  let edges := graph.edges vertex
+  let relaxed := Graph.relaxEdges costs cost edges rest best
+  let reached := queuedReach cost vertex (Set.containsMin queue (cost, vertex) found)
+  let relaxedReach: ∀ (other: Nat) (otherVertex: v) => (other, otherVertex) ∈ relaxed.fst → reach otherVertex other :=
     other otherVertex there =>
-      match Graph.relaxAdded costs cost (graph.edges vertex) rest best other otherVertex there with
-        | Inl inRest =>
-          Graph.minLeast queue cost vertex found other otherVertex
-            (Set.containsOfRemove queue (cost, vertex) (other, otherVertex) inRest)
-        | Inr (Witness weight (Both edge costsEqual)) => rewrite costsEqual then arithmetic
-  let newBest: ∀ (other: v) (otherCost: Nat) => costs.get relaxed.snd other = Some otherCost
-    → Graph.Pending costs relaxed.fst (costs.set settled vertex cost) otherCost other :=
-    other otherCost got =>
-      match Graph.relaxBest costs cost (graph.edges vertex) rest best other otherCost got with
-        | Inl old => keep otherCost other (bestPending other otherCost old)
-        | Inr queued => Inl (Witness otherCost (Both (Nat.leRefl otherCost) queued))
-  Both
-    (other otherVertex there =>
-      match Graph.relaxAdded costs cost (graph.edges vertex) rest best other otherVertex there with
+      match Graph.relaxAdded costs cost edges rest best other otherVertex there with
         | Inl inRest =>
           queuedReach other otherVertex (Set.containsOfRemove queue (cost, vertex) (other, otherVertex) inRest)
         | Inr (Witness weight (Both edge costsEqual)) =>
-          rewrite costsEqual then edgesReach vertex cost reached otherVertex weight edge)
+          rewrite costsEqual then edgesReach vertex cost reached otherVertex weight edge
+  Both relaxedReach
     (Both
       (other otherCost got =>
-        match costs.getSetCases got with
-          | Inl (Both same costsEqual) => rewrite same, costsEqual then reached
-          | Inr old => settledReached other otherCost old)
+        match Graph.relaxBest costs cost edges rest best other otherCost got with
+          | Inl old => bestReach other otherCost old
+          | Inr queued => relaxedReach otherCost other queued)
       (Both
-        (source start member => keep start source (sourcesPending source start member))
-        (Both
-          (from fromCost got next weight edge =>
-            match costs.getSetCases got with
-              | Inl (Both same costsEqual) =>
-                let (Witness bestCost (Both bestGot le)) :=
-                  Graph.relaxCovers costs cost (graph.edges vertex) rest best next weight (rewrite <- same then edge)
-                rewrite costsEqual then
-                  Graph.pendingWeaken costs relaxed.fst
-                    (costs.set settled vertex cost)
-                    bestCost
-                    (cost + weight)
-                    next
-                    (newBest next bestCost bestGot)
-                    le
-              | Inr old => keep (fromCost + weight) next (edgesPending from fromCost old next weight edge))
-          (Both
-            (from fromCost got other otherVertex there =>
-              match costs.getSetCases got with
-                | Inl (Both same costsEqual) => rewrite costsEqual then atLeast other otherVertex there
-                | Inr old =>
-                  arithmetic [ordered from fromCost old cost vertex inQueue, atLeast other otherVertex there])
-            newBest))))
+        (source start member =>
+          Graph.relaxBound costs cost edges rest best start source (sourcesBound source start member))
+        (other otherCost got =>
+          match Graph.relaxBest costs cost edges rest best other otherCost got with
+            | Inr queued => Inl queued
+            | Inl old =>
+              match accounted other otherCost old with
+                | Inr closed => Inr (to weight edge =>
+                  Graph.relaxBound costs cost edges rest best (otherCost + weight) to (closed to weight edge))
+                | Inl queued =>
+                  if same: (otherCost, other) = (cost, vertex) then
+                    Inr (to weight edge =>
+                      rewrite Eq.cong Pair.fst same then
+                        Graph.relaxCovers costs cost edges rest best to weight
+                          (rewrite <- Eq.cong Pair.snd same then edge))
+                  else
+                    Inl
+                      (Graph.relaxKeeps costs cost edges rest best
+                        (otherCost, other)
+                        (Eq.trans (Set.containsRemoveOther queue (cost, vertex) (otherCost, other) same) queued)))))
 
 --| The search returns what `SearchResultBy` says, from any search state.
 theorem Graph.searchFromCorrect ∀ [auto ord: Ord v] (graph: Graph v) (costs: Graph.Costs v t) (sources: List (v, Nat))
     (reach: v → Nat → Prop)
     (edgesReach: ∀ (vertex: v) (cost: Nat) => reach vertex cost
       → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight))
-    (queue: Set (Nat, v)) (settled best: t) (popped: Option ((Nat, v), Set (Nat, v)))
-    (queued: Graph.Queued graph sources popped)
+    (queue: Set (Nat, v)) (best: t) (popped: Option ((Nat, v), Set (Nat, v)))
     (found: queue.popMin = popped)
-    (invariant: Graph.SearchState graph costs sources reach queue settled best):
-    Graph.SearchResultBy graph sources reach (costs.get (graph.searchFrom costs sources settled best popped queued))
-    decreasing (Graph.unsettledAt costs (graph.universe sources) settled, queue.size)
+    (invariant: Graph.SearchState graph costs sources reach queue best):
+    Graph.SearchResultBy graph sources reach (costs.get (graph.searchFrom costs best popped))
+    decreasing (
+      Graph.unfoundIn costs graph.vertices best,
+      Graph.totalCost costs graph.vertices best,
+      Graph.poppedSize popped
+    )
 :=
   match popped with
     | None =>
-      rewrite Graph.searchFrom.eq1 graph costs sources settled best queued then
-        let (Both queuedReach (Both settledReached (Both sourcesPending (Both edgesPending others)))) := invariant
-        Both settledReached
-          (Both
-            (source start member =>
-              Graph.boundOfPending costs queue settled found start source (sourcesPending source start member))
-            (from fromCost got next weight edge =>
-              Graph.boundOfPending costs queue settled found
-                (fromCost + weight)
-                next
-                (edgesPending from fromCost got next weight edge)))
+      rewrite Graph.searchFrom.eq1 graph costs best then
+        let (Both _ (Both bestReach (Both sourcesBound accounted))) := invariant
+        Both bestReach
+          (Both sourcesBound (vertex cost got =>
+            match accounted vertex cost got with
+              | Inr closed => closed
+              | Inl queued =>
+                Void.impossible
+                  (Bool.falseNotTrue
+                    (Eq.trans
+                      (Eq.flipped (Set.missingOfMinNone queue (Set.popMinNone queue found) (cost, vertex)))
+                      queued))))
     | Some ((cost, vertex), rest) =>
       let (Both least restIs) := Set.popMinSome queue (cost, vertex) rest found
-      let restQueued := Graph.queuedRest graph sources (cost, vertex) rest queued
-      match taken: costs.has settled vertex with
-        | True =>
-          rewrite Graph.searchFrom.eq2.ifFalse graph costs sources settled best cost vertex rest queued taken then
-            Graph.searchFromCorrect graph costs sources reach edgesReach rest settled best rest.popMin
-              (Graph.queuedPop graph sources rest restQueued)
-              byComputing
-              (rewrite restIs then
-                Graph.skipKeeps graph costs sources reach queue settled best cost vertex least taken invariant)
-              [decreasing := Nat.LexLess.Second byComputing (Set.sizePopMin queue (cost, vertex) rest found)]
+      match current: Graph.isBest costs best vertex cost with
         | False =>
+          rewrite Graph.searchFrom.eq2.ifFalse graph costs best cost vertex rest current then
+            Graph.searchFromCorrect graph costs sources reach edgesReach rest best rest.popMin byComputing
+              (rewrite restIs then Graph.skipKeeps graph costs sources reach queue best cost vertex current invariant)
+              [decreasing := Nat.LexLess3.Third byComputing byComputing (arithmetic [Graph.poppedSizeAtMost rest])]
+        | True =>
           let relaxed := Graph.relaxEdges costs cost (graph.edges vertex) rest best
-          rewrite Graph.searchFrom.eq2.ifTrue graph costs sources settled best cost vertex rest queued taken then
-            Graph.searchFromCorrect graph costs sources reach edgesReach relaxed.fst
-              (costs.set settled vertex cost)
-              relaxed.snd
-              relaxed.fst.popMin
-              (Graph.queuedPop graph sources relaxed.fst
-                (Graph.relaxedQueued graph costs sources vertex cost rest best restQueued))
-              byComputing
-              (rewrite restIs then
-                Graph.settleKeeps graph costs sources reach edgesReach queue settled best cost vertex least taken
-                    invariant)
-              [decreasing := Nat.LexLess.First
-                (Graph.unsettledAtFewer costs
-                  (graph.universe sources)
-                  settled
-                  (costs.set settled vertex cost)
-                  (other there => costs.hasSetKeeps settled vertex cost there)
-                  vertex
-                  (Graph.queuedLeast graph sources cost vertex rest queued)
-                  taken
-                  (costs.hasSetSame settled vertex cost))]
+          rewrite Graph.searchFrom.eq2.ifTrue graph costs best cost vertex rest current then
+            Graph.searchFromCorrect graph costs sources reach edgesReach relaxed.fst relaxed.snd relaxed.fst.popMin
+                byComputing
+                (rewrite restIs then
+                  Graph.expandKeeps graph costs sources reach edgesReach queue best cost vertex least invariant)
+                [decreasing := Graph.expandSmaller graph costs cost vertex rest best]
 
 --| Dijkstra's search over any cost table returns what `SearchResultBy`
 --| says of the table it ends with, for any `reach` that holds at each
@@ -1222,38 +1147,31 @@ theorem Graph.distancesWithCorrect ∀ [auto ord: Ord v] (graph: Graph v) (costs
       → ∀ (next: v) (weight: Nat) => (next, weight) ∈ graph.edges vertex → reach next (cost + weight)):
     Graph.SearchResultBy graph sources reach (costs.get (graph.distancesWith costs sources)) :=
   let start := Graph.relaxEdges costs 0 sources Set.empty costs.empty
-  let nothing: ∀ (vertex: v) (cost: Nat) => costs.get costs.empty vertex = Some cost → Void := vertex cost got =>
-    Option.noneNotSome cost (Eq.trans (costs.getEmpty vertex).flipped got)
-  let startBest: ∀ (vertex: v) (cost: Nat) => costs.get start.snd vertex = Some cost
-    → Graph.Pending costs start.fst costs.empty cost vertex :=
+  let startQueued: ∀ (vertex: v) (cost: Nat) => costs.get start.snd vertex = Some cost → (cost, vertex) ∈ start.fst :=
     vertex cost got =>
       match Graph.relaxBest costs 0 sources Set.empty costs.empty vertex cost got with
-        | Inl none => (nothing vertex cost none).impossible
-        | Inr queued => Inl (Witness cost (Both (Nat.leRefl cost) queued))
-  let initial: Graph.SearchState graph costs sources reach start.fst costs.empty start.snd :=
-    Both
-      (cost vertex there =>
-        match Graph.relaxAdded costs 0 sources Set.empty costs.empty cost vertex there with
-          | Inl none => cases
-          | Inr (Witness begin (Both member costsEqual)) =>
-            let same: cost = begin := arithmetic
-            rewrite same then sourcesReach vertex begin member)
+        | Inl none => (Option.noneNotSome cost (Eq.trans (costs.getEmpty vertex).flipped none)).impossible
+        | Inr queued => queued
+  let startReach: ∀ (cost: Nat) (vertex: v) => (cost, vertex) ∈ start.fst → reach vertex cost := cost vertex there =>
+    match Graph.relaxAdded costs 0 sources Set.empty costs.empty cost vertex there with
+      | Inl none => cases
+      | Inr (Witness begin (Both member costsEqual)) =>
+        let same: cost = begin := arithmetic
+        rewrite same then sourcesReach vertex begin member
+  let initial: Graph.SearchState graph costs sources reach start.fst start.snd :=
+    Both startReach
       (Both
-        (vertex cost got => (nothing vertex cost got).impossible)
+        (vertex cost got => startReach cost vertex (startQueued vertex cost got))
         (Both
           (source begin member =>
-            let (Witness found (Both got le)) :=
-              Graph.relaxCovers costs 0 sources Set.empty costs.empty source begin member
-            Graph.pendingWeaken costs start.fst costs.empty found begin source
-              (startBest source found got)
+            Graph.boundByWeaken _
+              (0 + begin)
+              begin
+              source
+              (Graph.relaxCovers costs 0 sources Set.empty costs.empty source begin member)
               (arithmetic))
-          (Both
-            (vertex cost got => (nothing vertex cost got).impossible)
-            (Both (vertex cost got => (nothing vertex cost got).impossible) startBest))))
-  Graph.searchFromCorrect graph costs sources reach edgesReach start.fst costs.empty start.snd start.fst.popMin
-    (Graph.queuedPop graph sources start.fst (Graph.startQueued graph costs sources))
-    byComputing
-    initial
+          (vertex cost got => Inl (startQueued vertex cost got))))
+  Graph.searchFromCorrect graph costs sources reach edgesReach start.fst start.snd start.fst.popMin byComputing initial
 
 --| `SearchResultBy` for one lookup holds for any lookup that agrees with
 --| it.
