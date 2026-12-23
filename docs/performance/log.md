@@ -181,6 +181,22 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7491: walkers copied for their producer, to remove pipelines' lists: measured by hand, not built (23 Dec 2026)
+
+- **Why.** Intermediate lists are 42% of what natural code costs over plain code
+  in three programs; a copy of the walker was the mechanism with the widest reach.
+- **Measured** by hand-joined programs (cycles, least of 4, load 3; no compiler
+  change). disk with its search's lists gone -9.6% (instructions -13.4%), but
+  +2.4% in the form a pass would leave, with a stack over the map's tree.
+  dijkstra +0.2% in one function, +4.3% in two. 2020 day 17 0%, 2021 day 12
+  -4.3%. A list costs 21.8 cycles and 138 instructions an element.
+- **When joining loses.** A loop that takes apart a cell returned by a call it
+  makes loses 2 to 24 cycles an element, more with each value it carries. Loops
+  of `map` and `filter` gain 10 to 32, at every width tried (12 parameters).
+- **Not built:** under that bound it reaches at most 66 of 226 loop sites.
+  [walker-copies.md](../proposals/walker-copies.md);
+  [probes](../reviews/SW-7491-probes/README.md).
+
 ### SW-7490: a two-way match is two compares, and a known reuse token isn't tested again; core ten 2.2% fewer instructions, rbmap 7.7% (22 Dec 2026)
 
 - **Why.** SW-7477's trial found that much of what known kinds would save needs
