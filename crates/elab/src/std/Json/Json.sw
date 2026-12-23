@@ -190,11 +190,16 @@ def Json.Step.restText: (path: List Json.Step) → Text
 
 --| The error for a reader: `line 1, column 9: expected ':', found '1'`,
 --| `parcel.weight: expected a whole number, found "ten"`; with no path, for
---| the outermost value, the problem alone.
-def Json.Error.message: (error: Json.Error) → Text
-  | Malformed line column problem => "line ${line}, column ${column}: ${problem}"
-  | Mismatch [] problem => problem
-  | Mismatch path problem => "${Json.Step.pathText path}: ${problem}"
+--| the outermost value, the problem alone. A character in it that changes
+--| the direction of text is written as its escape ([`Text.showingDirection`]).
+def Json.Error.message (error: Json.Error): Text :=
+  let said := match error with
+    | Malformed line column problem => "line ${line}, column ${column}: ${problem}"
+    | Mismatch [] problem => problem
+    | Mismatch path problem => "${Json.Step.pathText path}: ${problem}"
+  -- A problem quotes the text that was read (a key, a value's start), which
+  -- may be a stranger's.
+  said.showingDirection
 
 --| The same error one step further in: a `Mismatch` found inside the value
 --| at `step`.

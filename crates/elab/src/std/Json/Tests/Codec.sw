@@ -405,3 +405,13 @@ test "Json: a number in quotes may be as long as a number's digits, and no longe
     ∧ readInt ("-" ++ "9".repeat 1001)
       == Err
           "expected a whole number of at most 1000 digits in quotes, found \"-99999999999999999999999999999999999999…"
+
+test "Json.Error.message: a direction mark in the text that was read is written out" :=
+  [(Json.parse "{\"a\u{202e}b\":1,\"a\u{202e}b\":2}").mapError (.message), (Json.parse "\u{202e}").mapError (.message)]
+    == [
+      Err "line 1, column 10: the key \"a\\u{202e}b\" a second time",
+      Err "line 1, column 1: expected a value, found '\\u{202e}'"
+    ]
+    ∧ (Json.toNat Described.Written.Bounded (JText "x\u{2066}y")).mapError (.message)
+      == Err "expected a whole number, found \"x\\u{2066}y\""
+    ∧ Json.parse "\"x\u{202e}y\"" == Ok (JText "x\u{202e}y")
