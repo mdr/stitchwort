@@ -34,6 +34,7 @@ pub mod fusion;
 pub mod hoist;
 pub mod host;
 pub mod ir;
+pub mod lend;
 pub mod linked;
 pub mod loop_records;
 pub mod lower;

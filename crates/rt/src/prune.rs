@@ -166,7 +166,7 @@ pub fn apply(program: &mut Program, roots: &[DefId]) -> usize {
             match &global.reuse {
                 Reuse::None => {}
                 Reuse::Copies(copies) => linked.extend(copies.iter().map(|(_, c)| *c)),
-                Reuse::Copy { of, .. } => linked.push(*of),
+                Reuse::Copy { of, .. } | Reuse::Lends { of, .. } => linked.push(*of),
             }
             for l in linked {
                 let l = l.0 as usize;
@@ -234,6 +234,10 @@ pub fn apply(program: &mut Program, roots: &[DefId]) -> usize {
             Reuse::Copy { of, size } => Reuse::Copy {
                 of: GlobalId(new_of[of.0 as usize]),
                 size,
+            },
+            Reuse::Lends { of, params } => Reuse::Lends {
+                of: GlobalId(new_of[of.0 as usize]),
+                params,
             },
         };
         kept.push(global);

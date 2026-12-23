@@ -357,7 +357,9 @@ mod enabled {
         // place of its original, so it is reached, and passed to, as that is.
         let mut copy_of: HashMap<u32, u32> = HashMap::default();
         for (c, global) in program.globals.iter().enumerate() {
-            if let crate::ir::Reuse::Copy { of, .. } = global.reuse {
+            if let crate::ir::Reuse::Copy { of, .. } | crate::ir::Reuse::Lends { of, .. } =
+                global.reuse
+            {
                 copy_of.insert(c as u32, of.0);
                 next.entry(BodyRef::Global(of.0))
                     .or_default()

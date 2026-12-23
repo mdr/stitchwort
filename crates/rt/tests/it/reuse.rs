@@ -401,3 +401,72 @@ fn sizes(program: &Program) -> (usize, usize, usize) {
     nodes += size(&program.entry.expr);
     (copies, nodes, added)
 }
+
+const LENT_PROGRAM: &str = r#"import Std (IO, List, Nat)
+
+def nth: Nat → List Nat → Nat
+  | n, [] => 0
+  | Zero, [x, ..rest] => x
+  | Succ n, [x, ..rest] => nth n rest
+
+def many: Nat → Nat → List Nat → Nat
+  | Zero, sum, xs => sum
+  | Succ n, sum, xs => many n (sum + nth n xs) xs
+
+def last: Nat → List Nat → Nat
+  | Zero, xs => nth 7 xs
+  | Succ n, xs => last n xs
+
+def main(): {IO} () :=
+  let xs := List.range 0 20
+  IO.print "${many 10 0 xs} ${last 3 xs}"
+"#;
+
+/// A lending copy ([`stitchwort_rt::lend`]) survives the codec, is called, is
+/// named by no expression, and must agree with its original.
+#[test]
+fn lending_copies_are_checked_and_survive_the_codec() {
+    with_stack(STACK, || {
+        let (_, program, limits) = lowered(LENT_PROGRAM);
+        let lent = |p: &Program| {
+            (p.globals.iter().enumerate())
+                .find_map(|(g, global)| match &global.reuse {
+                    Reuse::Lends { of, params } => Some((g, *of, params.clone())),
+                    _ => None,
+                })
+                .expect("a lending copy")
+        };
+        let (copy, of, params) = lent(&program);
+        let (decoded, _) = decode(&encode(&program, &limits)).expect("decodes");
+        assert_eq!(lent(&decoded), (copy, of, params));
+        let (a, b) = (code::compile(&program), code::compile(&decoded));
+        assert_eq!(format!("{:?}", a.codes), format!("{:?}", b.codes));
+        let called = |to: usize| {
+            b.codes.iter().any(|c| {
+                c.instrs.iter().any(|i| {
+                    matches!(i, Instr::Call { g, .. } | Instr::TailCall { g, .. } if *g as usize == to)
+                })
+            })
+        };
+        assert!(called(copy) && called(of.0 as usize));
+        assert_eq!(run(&decoded, limits), ("45 7\n".to_string(), Ok(())));
+
+        let with = |f: &dyn Fn(&mut Program)| {
+            let (_, mut program, _) = lowered(LENT_PROGRAM);
+            f(&mut program);
+            program.validate()
+        };
+        assert_eq!(with(&|_| ()), Ok(()));
+        let named = with(&|p| p.entry.expr = Expr::Global(GlobalId(copy as u32)));
+        assert!(named.is_err_and(|e| e.contains("a copy")));
+        for params in [vec![], vec![1, 0], vec![2]] {
+            let bad = with(&|p| {
+                p.globals[copy].reuse = Reuse::Lends {
+                    of,
+                    params: params.clone(),
+                }
+            });
+            assert!(bad.is_err_and(|e| e.contains("lending copy")), "{params:?}");
+        }
+    });
+}

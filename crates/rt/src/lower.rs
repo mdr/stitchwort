@@ -269,6 +269,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
     crate::dead_params::apply(&mut program);
     crate::reuse::apply(&mut program);
     crate::slots::apply(&mut program);
+    crate::lend::apply(&mut program);
     program
         .validate()
         .map_err(|e| internal(format!("the program isn't well formed after loops: {e}")))?;

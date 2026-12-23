@@ -303,6 +303,12 @@ pub enum Reuse {
     /// constructor of `size` fields. No expression names it: the bytecode
     /// compiler calls it in place of `of` where it holds such a token.
     Copy { of: GlobalId, size: u32 },
+    /// A copy of function `of`, with the same parameters and body, that
+    /// borrows what `of` owns only because of some of its callers
+    /// ([`crate::lend`]). No expression names it: borrowing calls it in
+    /// place of `of` where the caller lends all of `params` (parameters'
+    /// numbers, in increasing order).
+    Lends { of: GlobalId, params: Vec<u32> },
 }
 
 pub enum GlobalKind {

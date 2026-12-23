@@ -148,3 +148,86 @@ def main(): {IO} () :=
         every_limit_agrees(&program, limits);
     });
 }
+
+/// `lookups` lookups in a tree `main` keeps, beside `last`, which hands its
+/// tree over: `find` owns its tree for `last`, and the lookups call its
+/// lending copy ([`stitchwort_rt::lend`]). `drain` is a walk whose turns hand over
+/// what they made, and `both` calls `find` with a tree it keeps and one it
+/// doesn't.
+fn one_owner(lookups: u64) -> String {
+    format!(
+        "import Std (Bool, IO, List, Nat, Text)
+
+type Tree =
+  | Leaf
+  | Node (live: Nat) (left: Tree) (key: Nat) (right: Tree)
+
+ability Choice where
+  fork: () → {{Choice}} Bool
+
+def build: Nat → Nat → Nat → Tree
+  | Zero, lo, w => Leaf
+  | Succ d, lo, w => Node 1 (build d lo (w / 2)) (lo + w) (build d (lo + w) (w / 2))
+
+def find (key: Nat): Tree → Nat
+  | Leaf => 0
+  | Node live l k r =>
+    if live == 0 then 1
+    else if key < k then find key l
+    else if k < key then find key r
+    else k + live
+
+def many: Nat → Nat → Tree → Nat
+  | Zero, acc, t => acc
+  | Succ n, acc, t => many n (acc + find ((n * 7) % 32) t) t
+
+def last: Nat → Nat → Tree → Nat
+  | Zero, k, t => find k t
+  | Succ n, k, t => last n (k + 1) t
+
+def both (t: Tree): Nat := find 3 t + find 5 (build 3 0 4) + find 6 t
+
+def forked (t: Tree): {{Choice}} Nat :=
+  let b := Choice.fork()
+  find (if b then 4 else 9) t + find 2 t
+
+def collect (prog: () → {{Choice}} Nat): List Nat :=
+  handle prog() with
+    | return x => [x]
+    | fork (), k => List.append (k True) (k False)
+
+def main(): {{IO}} () :=
+  let t := build 5 0 16
+  let some := many {lookups} 0 t
+  let twice := collect (() => forked t)
+  let sum := some + both t + List.sum twice + last (some % 5) 2 t
+  IO.print (if sum > 0 then \"ran\" else \"nothing\")
+"
+    )
+}
+
+/// One caller that hands its tree over doesn't make the others count: the
+/// lookups in a kept tree take no references, however many there are.
+#[test]
+fn a_caller_that_hands_over_leaves_the_others_lending() {
+    assert_eq!(incs(&one_owner(40)), incs(&one_owner(3)));
+}
+
+/// The copy and the original drop what the machine drops, also when a
+/// handler resumes twice over a tree that is lent.
+#[test]
+fn lending_copies_agree_with_the_machine() {
+    same_trace(&one_owner(6));
+}
+
+#[test]
+fn every_error_exit_beside_a_lending_copy_agrees() {
+    with_stack(STACK, || {
+        let (program, limits) = lowered(&one_owner(3));
+        assert!(
+            (program.globals.iter()).any(|g| g.name.ends_with("find[lend]")),
+            "`find` has no lending copy"
+        );
+        every_limit_agrees(&program, limits);
+    });
+}

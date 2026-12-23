@@ -7,7 +7,8 @@
 //! each is a function with one parameter more than its original, which lists
 //! it; its token's slot, its last parameter, is never read or bound; and no
 //! expression names a copy (it's called only by the bytecode, which passes
-//! the token).
+//! the token). So are lending copies ([`crate::lend`]): as many parameters as
+//! the original, and no expression that names one.
 
 use crate::ir::{Body, Expr, GlobalId, GlobalKind, MatchKind, PrimOp, Program, Reuse};
 
@@ -162,6 +163,18 @@ impl Program {
                 }
                 Ok(())
             }
+            Reuse::Lends { of, params: lent } => {
+                let original = self.globals.get(of.0 as usize);
+                if !original.is_some_and(|o| matches!(o.reuse, Reuse::None | Reuse::Copies(_)))
+                    || params(me)? != params(*of)?
+                    || lent.is_empty()
+                    || !lent.is_sorted_by(|a, b| a < b)
+                    || lent.last() >= Some(&params(me)?)
+                {
+                    return Err(format!("isn't a lending copy of global {}", of.0));
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -205,7 +218,7 @@ impl<'p> Checker<'p> {
             .globals
             .get(g.0 as usize)
             .ok_or_else(|| format!("no global {}", g.0))?;
-        if let Reuse::Copy { .. } = global.reuse {
+        if let Reuse::Copy { .. } | Reuse::Lends { .. } = global.reuse {
             return Err(format!("{} is named, which is a copy", global.name));
         }
         Ok(global)
