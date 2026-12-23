@@ -221,7 +221,9 @@ impl Elaborator {
                 return Ok(());
             }
         };
-        if self.kernel.data(d).new_type() {
+        // A `new` type's order is stated with its `ext`, which a library
+        // file's doesn't have (`derive_ext.rs`): that one gets a record's.
+        if self.kernel.data(d).new_type() && self.has_member(d, "ext") {
             return self.derive_new_type_ord(d, &plan);
         }
         // The helpers `DecEq` declares, in case it didn't (its module wrote

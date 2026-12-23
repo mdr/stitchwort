@@ -1,0 +1,3 @@
+# An abstract type's home also declares ordinary types and an ability (SW-7679): what
+# their declarations generate (a derived `==`, an ability's result types) isn't sealed,
+# while the abstract types stay hidden outside.

@@ -144,8 +144,27 @@ impl Elaborator {
     /// Whether definition `id`, just declared, is sealed: checked as
     /// opaque, since it is in an abstract type's home (D3868, §6a rule 1).
     /// Its caller leaves out theorems, instances and synonyms.
+    ///
+    /// Not what the declaration of another type of the home, or of an
+    /// ability, generates ([`Self::generating_unsealed`]): the derived `==`
+    /// of `type Plain = { m: Nat }`, an ability's result types. Those must
+    /// compute for the type's own instances and for every user of it, as
+    /// they do in any namespace, and they say nothing of the abstract
+    /// type: what they do with a value of it goes through its functions,
+    /// which stay sealed.
     pub(crate) fn seals(&self, id: DefId) -> bool {
-        self.sealing_home(self.kernel.def(id).path()).is_some()
+        !self.decl.generating_unsealed.get()
+            && self.sealing_home(self.kernel.def(id).path()).is_some()
+    }
+
+    /// Runs `f`, which generates the definitions of a type that isn't
+    /// abstract or of an ability, so that no home seals them
+    /// ([`Self::seals`]).
+    pub(crate) fn generating_unsealed<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.decl.generating_unsealed.replace(true);
+        let result = f(self);
+        self.decl.generating_unsealed.set(before);
+        result
     }
 
     /// Whether `id` is a sealed definition: an opaque definition in an

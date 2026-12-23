@@ -254,6 +254,40 @@ fn the_range_hint_stays_quiet_in_a_library_file_that_does_not_load_ranges() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
+/// A `new` type in a library file has an order: no `T.ext` is generated
+/// there for the usual one to be stated with, so it gets a record's
+/// (SW-7679; it was an internal error deriving `Ord`).
+#[test]
+fn a_new_type_in_a_library_file_has_an_order() {
+    let scratch = scratch_dir("new-type-order");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::create_dir_all(std.join("Probe")).unwrap();
+    std::fs::write(
+        std.join("Probe/Ticket.sw"),
+        "--| A probe.\ntype Ticket = new Nat\n\n\
+         test \"tickets are ordered\" := Ticket 1 < Ticket 2 && Ticket 2 == Ticket 2\n",
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .arg("--std-dir")
+        .arg(&std)
+        .args(["test", "--std", "Probe/Ticket.sw", "--no-cache"])
+        .env("STITCHWORT_JOBS", "2")
+        .current_dir(&scratch)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let text = String::from_utf8_lossy(&output.stdout).to_string()
+        + &String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{text}");
+    assert!(text.contains("1 passed, 0 failed"), "{text}");
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
 /// Copies the directory `from` to `to`, recursively.
 fn copy_tree(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
