@@ -924,7 +924,8 @@ fn false_goal(
 
 /// For a `Bool` test that computed to `False`, notes saying which part of it
 /// did, where it is made of parts: the first false operand of an `&&` chain,
-/// and the first item an `all` is false for. The test is followed as
+/// the first item an `all` is false for, and what a check written with
+/// `Throw` threw (`(Throw.toOption read).isSome`). The test is followed as
 /// written, through the definitions it calls (a `fine` whose body is three
 /// rules joined by `&&`), for as long as each step is one of those; an
 /// opaque or sealed definition is not looked into. A part found in a
@@ -1057,6 +1058,34 @@ fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
             term = body;
             continue;
         }
+        // `(Throw.toOption prog).isSome`, a check that stops at the first
+        // rule broken: what `prog` threw, which names the rule.
+        if matches!(&**def.path(), "Std.Option.isSome" | "Option.isSome")
+            && let [.., option] = args[..]
+            && let (Term::Def(handler), _) = option.spine()
+            && matches!(
+                &**g.def(*handler).path(),
+                "Std.Throw.toOption" | "Throw.toOption"
+            )
+            && let Some(to_result) = thrown_handler(cx)
+        {
+            let kept = with_head(option, to_result);
+            let (result, err) = builtin_ctor(cx, Builtin::ResultErr)?;
+            if let Value::Ctor(d, c, fields) =
+                force(&g, stitchwort_core::value::eval(&g, &env, &kept)?)?
+                && d == result
+                && c == err
+                && let Some(thrown) = fields.last()
+            {
+                notes.extend(part.take());
+                let shown = cx.show_as_written(&force(&g, thrown.clone())?);
+                notes.push(format!(
+                    "the check stops with {}",
+                    crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN)
+                ));
+            }
+            break;
+        }
         // A call of a definition whose body is the next thing to follow.
         if def.opaque() {
             break;
@@ -1086,6 +1115,27 @@ fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
     }
     notes.extend(part);
     Ok(notes)
+}
+
+/// `Throw.toResult`, which keeps what a computation threw where
+/// `Throw.toOption` drops it; they take the same arguments. Looked up for a
+/// message only, in a file that a use of `Throw.toOption` has loaded.
+fn thrown_handler(cx: &Ctx) -> Option<DefId> {
+    crate::reads::for_diagnostic(|| match cx.e.resolve_any("%key:Std.Throw.toResult") {
+        crate::scope::Resolved::Found {
+            global: Global::Def(id),
+            ..
+        } => Some(id),
+        _ => None,
+    })
+}
+
+/// The call `term` with definition `head` in place of the one it calls.
+fn with_head(term: &Term, head: DefId) -> Term {
+    match term.strip_loc() {
+        Term::App(f, a, icit) => Term::App(Rc::new(with_head(f, head)), a.clone(), *icit),
+        _ => Term::Def(head),
+    }
 }
 
 /// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if
