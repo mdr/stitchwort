@@ -70666,7 +70666,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.\n\n23 Dec 11:33: say in the notes that spectral-norm mostly measures Lean's Float.ofNat, which goes through a big-number text parser (SW-7559).\n\n23 Dec 11:47: for the reviewer. (1) bigfact isn't like with like: ours prints the number and adds its digits, Lean splits by powers of ten because its toString divides once per digit; make both split, or label it mixed. (2) stream-take's L/L label. (3) The 10% rule was not tried on generic, buyers and pipeline (an all-array version). (4) k-nucleotide found getD+insert faster than alter, logsum the reverse: check both. (5) dbgTraceIfShared and the generated C weren't looked at for logsum, pipeline, validate, stream-take, bigfact, generic, buyers.\n\n23 Dec 12:13: review done (15 min, est. 30) and merged; spectral-norm's Lean conversion fixed too (4.4 G to 0.85 G instructions at N = 300). The five changed rows run through the harness, outputs equal: spectral-norm 1.02x with SW-7568, bigfact 6.3x now both sides split, nqueens 36x, pipeline 1.02x and 1.68x against Lean arrays. Left: the full measurement in quiet windows, after SW-7542, SW-7568 and SW-7569 land. Model result: Opus, worked.\n\n23 Dec 13:11: D4164, Matt: yes. This measurement closes the perf round: all sets, both compilers, quiet windows, once SW-7569, SW-7591 and SW-7580 to SW-7582 are in (or as far as they got, if a stage misses its target).",
+      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.\n\n23 Dec 11:33: say in the notes that spectral-norm mostly measures Lean's Float.ofNat, which goes through a big-number text parser (SW-7559).\n\n23 Dec 11:47: for the reviewer. (1) bigfact isn't like with like: ours prints the number and adds its digits, Lean splits by powers of ten because its toString divides once per digit; make both split, or label it mixed. (2) stream-take's L/L label. (3) The 10% rule was not tried on generic, buyers and pipeline (an all-array version). (4) k-nucleotide found getD+insert faster than alter, logsum the reverse: check both. (5) dbgTraceIfShared and the generated C weren't looked at for logsum, pipeline, validate, stream-take, bigfact, generic, buyers.\n\n23 Dec 12:13: review done (15 min, est. 30) and merged; spectral-norm's Lean conversion fixed too (4.4 G to 0.85 G instructions at N = 300). The five changed rows run through the harness, outputs equal: spectral-norm 1.02x with SW-7568, bigfact 6.3x now both sides split, nqueens 36x, pipeline 1.02x and 1.68x against Lean arrays. Left: the full measurement in quiet windows, after SW-7542, SW-7568 and SW-7569 land. Model result: Opus, worked.\n\n23 Dec 13:11: D4164, Matt: yes. This measurement closes the perf round: all sets, both compilers, quiet windows, once SW-7569, SW-7591 and SW-7580 to SW-7582 are in (or as far as they got, if a stage misses its target).\n\n23 Dec 19:02: Matt: \"I think we want to draw to a close the performance stuff.\" This run is the last performance job; SW-7642, SW-7661 and SW-7662 go back to the backlog.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -71765,9 +71765,9 @@
     {
       "id": 7628,
       "title": "xs.length <= i || xs.getLt i == x is a type mismatch, though docs/syntax.md says the i >= xs.length form works",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-7628",
       "labels": [
         "kind:bug"
       ],
@@ -71967,7 +71967,7 @@
     {
       "id": 7642,
       "title": "State.run written straight inside IO.print in main misses handler removal: 29,986 instructions a step against 489 through a pure function",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -72247,7 +72247,7 @@
     {
       "id": 7661,
       "title": "A forEach or map callback that uses a variable of the loop keeps a State loop with Partial on the runner: 38,615 instructions a step against 392",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -72262,7 +72262,7 @@
     {
       "id": 7662,
       "title": "A State loop whose result is dropped for a constant stays on the runner: 16,738 instructions a step against 151",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -72306,9 +72306,9 @@
     {
       "id": 7665,
       "title": "rewrite j runs out of memory where j is about something else and the goal also states a huge computation",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-7665",
       "labels": [
         "kind:bug"
       ],
