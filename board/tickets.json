@@ -1,5 +1,5 @@
 {
-  "next": 7601,
+  "next": 7604,
   "tickets": [
     {
       "id": 47,
@@ -16082,9 +16082,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Paper lane 15 Nov, combined with SW-3365 (recursion on a Text prefix rest). Expected: 1.5 h (Opus).\n\nFable soundness review docs/reviews/SW-3359-recursion-through-map-soundness.md: no proof of False found; D3612 safe with pinned wording; D3611 back for draft 2 (F1 accessors not Proj, F2 recursion with no case loops readback, F3 partial occurrences, lifted matches as cross-calls; end-state choice checker vs evaluator side). Filed SW-3373.\n\nDraft 2 (15 Nov, uncommitted): answers F1-F3, R1-R7. Rule 1 is accessor recognition from checked bodies; G1 guard (root case on a non-eta type) plus a second stated invariant; unsupplied indices unknown; signatures only for definitions alone in their group with kernel-run bodies (std list checked: map, filter, foldLeft, any, all, find, filterMap, concatMap, forEach, sumBy, count); rule 3 per R7. Stage 6 gains P1/P2 and rule 1/3 referees; stage 2 the review's must-rejects; Fable review before merge. Re-estimated ~22-24 Opus h. New D3613 (G1 vs G2) [rec G1].\n\n\nD3613 (Matt, 15 Nov 2026): \"happy to go with your suggestion [G1: recursion relying on another function must start with a match]. It feels like we're maybe treading uncharted territory a little bit here, so I think it would be good to be carefully reviewing these changes.\" So every kernel stage of recursion-through-map gets a Fable soundness review before merge, plus the oracle/P1/P2 tests before stage 2 merges.\n\nSW-3387: Rocq #17986 was later partly reverted and #21686 proposes a reimplementation; read both before rule 2 (callback signatures) is built. Lean's derive handler is a cross-check for derived-equality §5.6.\n\nD3611 deferred (Matt, 15 Nov 2026): \"So we could just put the spec on the backlog for a while.\" Rules 1-2 parked; tree code keeps hand-written helpers. Before resuming: read Rocq #17986's partial revert and #21686 (SW-3387).\n\nTriage (D3799, 2026-11-29): Rules 1 and 2 remain Size L. Evidence: termination.rs rules 1 and 2 parked, D3611 deferred (recursion-through-map.md); rule 3 built SW-3376",
+      "body": "Paper lane 15 Nov, combined with SW-3365 (recursion on a Text prefix rest). Expected: 1.5 h (Opus).\n\nFable soundness review docs/reviews/SW-3359-recursion-through-map-soundness.md: no proof of False found; D3612 safe with pinned wording; D3611 back for draft 2 (F1 accessors not Proj, F2 recursion with no case loops readback, F3 partial occurrences, lifted matches as cross-calls; end-state choice checker vs evaluator side). Filed SW-3373.\n\nDraft 2 (15 Nov, uncommitted): answers F1-F3, R1-R7. Rule 1 is accessor recognition from checked bodies; G1 guard (root case on a non-eta type) plus a second stated invariant; unsupplied indices unknown; signatures only for definitions alone in their group with kernel-run bodies (std list checked: map, filter, foldLeft, any, all, find, filterMap, concatMap, forEach, sumBy, count); rule 3 per R7. Stage 6 gains P1/P2 and rule 1/3 referees; stage 2 the review's must-rejects; Fable review before merge. Re-estimated ~22-24 Opus h. New D3613 (G1 vs G2) [rec G1].\n\n\nD3613 (Matt, 15 Nov 2026): \"happy to go with your suggestion [G1: recursion relying on another function must start with a match]. It feels like we're maybe treading uncharted territory a little bit here, so I think it would be good to be carefully reviewing these changes.\" So every kernel stage of recursion-through-map gets a Fable soundness review before merge, plus the oracle/P1/P2 tests before stage 2 merges.\n\nSW-3387: Rocq #17986 was later partly reverted and #21686 proposes a reimplementation; read both before rule 2 (callback signatures) is built. Lean's derive handler is a cross-check for derived-equality §5.6.\n\nD3611 deferred (Matt, 15 Nov 2026): \"So we could just put the spec on the backlog for a while.\" Rules 1-2 parked; tree code keeps hand-written helpers. Before resuming: read Rocq #17986's partial revert and #21686 (SW-3387).\n\nTriage (D3799, 2026-11-29): Rules 1 and 2 remain Size L. Evidence: termination.rs rules 1 and 2 parked, D3611 deferred (recursion-through-map.md); rule 3 built SW-3376\n\nAlso met in SW-7600's sample service: every function over a nested Json type needs list helpers by hand.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -16273,9 +16273,9 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -71319,6 +71319,48 @@
       "commits": [
         "13aee88256"
       ]
+    },
+    {
+      "id": 7601,
+      "title": "Handling several abilities at once takes one nested handler each: no flat way to stack them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From the sample service (docs/proposals/microservices/parcels.sw, SW-7600): a fake world for three abilities is three handlers, each naming State World. A language or library design, Matt's.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7602,
+      "title": "A handler clause's argument can't be a pattern: | Courier.quote (postcode, weight), resume is refused (E-HANDLER)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7603,
+      "title": "No typed failure in std: Fail carries only Text, so a typed error needs a hand-written ability, wrapper and handler (about ten lines)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-7600's sample service: a Throw e with toResult would replace its Stop ability. Std design, Matt's. The open-row work (SW-7580) treats such an ability like Fail, so it would be fast.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
     }
   ]
 }
