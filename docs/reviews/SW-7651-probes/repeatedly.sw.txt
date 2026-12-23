@@ -1,0 +1,37 @@
+namespace Probe
+
+import Std (Nat, Eq, List)
+
+def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
+  | Zero, b, _ => b
+  | Succ fuel, b, n => if b ≤ n then past fuel (b * b) n else b
+
+def twice (n: Nat): Nat := n * 100000000000000000000000 * 100000000000000000000000
+def sq (n: Nat): Nat := n * n
+def alias (n: Nat): Nat := sq n
+def inc (n: Nat): Nat := n + 1
+def wrap (n: Nat): Nat := inc n
+def tower: (k: Nat) → (b: Nat) → Nat
+  | Zero, b => b
+  | Succ k, b => tower k (b * b)
+def gap (k: Nat): Nat := tower k 2 - tower k 2
+theorem r31 ∀ (a c d: Nat) (k: a * a = c) (j: c = d): alias a + twice 2 = d + twice 2 := rewrite repeatedly [j, k]
+theorem r32 ∀ (a c d: Nat) (k: sq a = c) (j: c = d): alias a + twice 2 = d + twice 2 := rewrite repeatedly [j, k]
+theorem r33 ∀ (x c: Nat) (h: twice 2 = x) (j: sq x = c): sq (twice 2) + twice 3 = c + twice 3 := rewrite repeatedly [j, h]
+theorem r34 ∀ (x c: Nat) (h: twice 2 = x) (j: sq x = c): sq (twice 2) + twice 3 = c + twice 3 := rewrite repeatedly [h, j]
+theorem r35 ∀ (x c: Nat) (h: twice 2 = x) (j: x * x = c): sq (twice 2) + twice 3 = c + twice 3 := rewrite repeatedly [j, h]
+theorem r36 ∀ (a: Nat) (f: Nat → Nat) (h: ∀ (y: Nat) => f y = twice y): f a + f 2 = twice a + twice 2 := rewrite repeatedly [h]
+theorem r37 ∀ (x: Nat) (h: twice 2 = x): x + x = twice 2 + twice 2 := rewrite repeatedly [<- h]
+theorem r38 ∀ (x c: Nat) (h: gap 23 = x) (j: x = c) (k: c = 0): gap 23 + gap 22 = 0 := rewrite repeatedly [k, j, h]
+theorem r39 ∀ (a c: Nat) (k: a * a = c): alias a + gap 23 + (gap 23 + 1) = c + 1 := rewrite repeatedly [k]
+theorem r40 ∀ (a c: Nat) (k: sq a = c): alias a + (gap 23 + 1) = c + 1 := rewrite repeatedly [k] then byComputing
+theorem r41 ∀ (x: Nat) (h: gap 23 + 1 = x): gap 22 + 1 + gap 23 = x := rewrite repeatedly [h]
+theorem r42 ∀ (a c: Nat) (f: Nat → Nat) (k: f (a * a) = c): f (alias a) + gap 23 = c := rewrite repeatedly [k]
+theorem r43 ∀ (a c: Nat) (f: Nat → Nat) (k: f (a * a) = c): f (alias a) + twice 2 = c + twice 2 := rewrite repeatedly [k]
+theorem r44 ∀ (a c: Nat) (f: Nat → Nat) (k: f (sq a) = c) (j: f c = a): f (f (alias a)) + twice 2 = a + twice 2 := rewrite repeatedly [j, k]
+theorem r45 ∀ (a: Nat) (f: Nat → Nat): f (a * 1) + twice 2 = f a + twice 2 := rewrite repeatedly [Nat.mulOne]
+theorem r46 ∀ (a x: Nat) (f: Nat → Nat) (h: twice 2 = x): f (a * 1) + twice 2 = f a + x := rewrite repeatedly [h, Nat.mulOne a]
+theorem r47 ∀ (x: Nat) (h: twice 2 = x) (e: twice (1 + 1) + twice 2 = 7): x + x = 7 := rewrite repeatedly [h] at e then e
+theorem r48 ∀ (x: Nat) (h: twice 2 = x): twice 2 + 2 * 100000000000000000000000 * 100000000000000000000000 = x + x := rewrite h
+theorem r49 ∀ (x: Nat) (h: twice 2 = x): twice 2 + twice 2 = x + x := rewrite repeatedly [h, h]
+theorem r50 ∀ (x y: Nat) (h: twice 2 = x) (j: twice 2 = y): twice 2 + twice 2 = y + y := rewrite repeatedly [j, h]

@@ -42,6 +42,7 @@
 //! doesn't depend on the form (`arithmetic`, `cases`, ...);
 //! otherwise it is `W-REWRITE-REPEATEDLY-UNSTATED`.
 
+use std::cell::OnceCell;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -836,8 +837,11 @@ pub(super) fn rewrite_repeatedly(
     // the same pass until something has changed.
     let mut failed_written: Vec<Option<usize>> = vec![None; rules.len()];
     let mut failed_full: Vec<Option<usize>> = vec![None; rules.len()];
-    // The goal, forced and read back once per version, and its keys.
+    // The goal, forced and read back once per version, and its keys; and
+    // where that is too much big-number work, a place for the read, made only
+    // if a rule's search needs it.
     let mut present: Option<(usize, Option<Term>, Present)> = None;
+    let mut unread: Option<OnceCell<Term>> = None;
     let mut written_only = true;
     let mut idle = 0;
     let mut index = 0;
@@ -880,9 +884,18 @@ pub(super) fn rewrite_repeatedly(
         }
         if present.as_ref().is_none_or(|(v, _, _)| *v != version) {
             let g = cx.g();
-            let computed = force(&g, goal.clone())
-                .ok()
-                .and_then(|v| cx.quote_unfolded(&v).ok());
+            unread = None;
+            let computed = match force(&g, goal.clone()) {
+                Ok(v) => match cx.within_words(|| cx.quote_unfolded(&v)) {
+                    Ok(None) if cx.written_without_unknowns(&goal)? => {
+                        unread = Some(OnceCell::new());
+                        None
+                    }
+                    Ok(None) => cx.quote_unfolded(&v).ok(),
+                    read => read.ok().flatten(),
+                },
+                Err(_) => None,
+            };
             let keys = goal_keys(cx, &goal, computed.as_ref(), written_goal.as_ref());
             present = Some((version, computed, keys));
         }
@@ -914,6 +927,7 @@ pub(super) fn rewrite_repeatedly(
             Some(&Repeated {
                 written_only,
                 computed: computed.as_ref(),
+                unread: unread.as_ref(),
             }),
         );
         if crate::metrics::env_on("STITCHWORT_REWRITE_METRICS") {
@@ -1874,12 +1888,20 @@ fn check_rule_inner(cx: &mut Ctx, rule: &RewriteRule) -> Result<Shape> {
         return Err(error);
     }
     let g = cx.g();
-    let computed = cx.quote_unfolded(&force(&g, equation.lhs.clone())?)?;
+    let forced = force(&g, equation.lhs.clone())?;
+    // Only its key is wanted, which the forced value has already.
+    let computed_key = match cx.within_words(|| cx.quote_unfolded(&forced))? {
+        Some(computed) => key(&computed, 0),
+        None => match super::forced_key(&forced) {
+            Some(key) => Some(key),
+            None => key(&cx.quote_unfolded(&forced)?, 0),
+        },
+    };
     let shape = Shape {
         written: Some((lhs_key.clone(), calls(&lhs))),
         // Not the definitions it calls: computed with the rule's unknowns
         // open, a call can stay that computes away once they are solved.
-        computed: key(&computed, 0).map(|k| (k, Vec::new())),
+        computed: computed_key.map(|k| (k, Vec::new())),
     };
     let mut remaining = search_budget(cx);
     // A rule whose sides compute to each other (a definition's step) is
@@ -1958,7 +1980,15 @@ fn unfixed(cx: &Ctx, rule: &RewriteRule, equation: &Equation) -> Result<Option<D
         }
         out
     };
-    let lhs = own(&cx.quote_unfolded(&equation.lhs)?);
+    // Computed, a side has no unknown that it doesn't have as written.
+    let own_computed = |side: &Value| -> Result<Vec<usize>> {
+        match cx.within_words(|| cx.quote_unfolded(side))? {
+            Some(side) => Ok(own(&side)),
+            None if cx.written_without_unknowns(side)? => Ok(Vec::new()),
+            None => Ok(own(&cx.quote_unfolded(side)?)),
+        }
+    };
+    let lhs = own_computed(&equation.lhs)?;
     let g = cx.g();
     let mut premises = Vec::new();
     for premise in &equation.premises {
@@ -1967,7 +1997,7 @@ fn unfixed(cx: &Ctx, rule: &RewriteRule, equation: &Equation) -> Result<Option<D
             premises.extend(own(&premise.meta));
         }
     }
-    let open = own(&cx.quote_unfolded(&equation.rhs)?)
+    let open = own_computed(&equation.rhs)?
         .into_iter()
         .filter(|m| !lhs.contains(m) && !premises.contains(m))
         .collect::<Vec<_>>();

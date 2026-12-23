@@ -42,14 +42,14 @@
 //! different instance. Either leaves a goal that a later step may fail to
 //! prove, with that step's own error; neither can make a false goal check.
 
-use stitchwort_core::value::{Elim, Head, conv, eval, force, quote_at_most};
+use stitchwort_core::value::{Head, conv, eval, force, quote_at_most};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::RewriteRule;
 
 use super::{
-    Compare, Equation, Key, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule,
-    key, pending_metas, replace_occurrences, replace_occurrences_as,
+    Compare, Equation, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule, key,
+    pending_metas, replace_occurrences, replace_occurrences_as,
 };
 use crate::check::{Ctx, Result};
 use crate::lift::replace_with;
@@ -63,7 +63,11 @@ pub(super) enum First {
     /// say whether a copy is hidden: [`unconfirmed`] may use it if the usual
     /// search runs out too.
     RanOut,
-    Not,
+    /// `settled` if every search ran to its end: the left side isn't there
+    /// as written, or a copy of it is hidden.
+    Not {
+        settled: bool,
+    },
 }
 
 /// The rewrite as written, if it found something and left no hidden copy;
@@ -96,6 +100,8 @@ pub(super) fn first(
     // it steps to), so the result counts as the partial unfold's does, and a
     // `rewrite` that then fails is made again without it
     // ([`crate::unfold_path::retried`]).
+    let ended = |outcome: &Outcome| matches!(outcome, Outcome::Nothing | Outcome::Incomplete);
+    let mut settled = true;
     if crate::unfold_path::enabled() && steps_at_once(cx, goal)? {
         let (found, outcome) = attempt(
             cx,
@@ -115,6 +121,7 @@ pub(super) fn first(
             report(&outcome, Mode::Complete, Reading::AsWritten, rule);
             return Ok(First::Kept(Box::new(replaced)));
         }
+        settled = ended(&outcome);
     }
     let (found, outcome) = attempt(
         cx,
@@ -139,7 +146,7 @@ pub(super) fn first(
         && crate::unfold_path::enabled()
         && matches!(outcome, Outcome::Nothing | Outcome::Incomplete)
     {
-        let (found, _) = attempt(
+        let (found, on_path) = attempt(
             cx,
             rule,
             place,
@@ -152,6 +159,7 @@ pub(super) fn first(
             Compare::Converting,
             true,
         )?;
+        settled &= ended(&on_path);
         if let Some(replaced) = found {
             crate::unfold_path::note_kept();
             report(&Outcome::Partial, Mode::Complete, Reading::Folded, rule);
@@ -161,7 +169,9 @@ pub(super) fn first(
     report(&outcome, Mode::Complete, Reading::Folded, rule);
     Ok(match outcome {
         Outcome::RanOut => First::RanOut,
-        _ => First::Not,
+        _ => First::Not {
+            settled: settled && ended(&outcome),
+        },
     })
 }
 
@@ -896,13 +906,9 @@ fn no_candidate_for_huge(cx: &Ctx, lhs: &Value, motive: &Term) -> Result<bool> {
     let Some(lhs) = cx.within_words(|| Ok(force(&g, lhs.clone())?))? else {
         return Ok(false);
     };
-    let Value::Neutral(Head::Def(id), spine) = lhs else {
+    let Some(head) = super::forced_key(&lhs) else {
         return Ok(false);
     };
-    if !spine.iter().all(|e| matches!(e, Elim::App(..))) {
-        return Ok(false);
-    }
-    let head = Key::Def(id, spine.len());
     let unfolded = cx.within_words(|| cx.quote_unfolded(&motive))?;
     Ok(unfolded.is_some_and(|t| {
         !(t.subterms()).any(|(t, binders)| key(t, binders).as_ref() == Some(&head))

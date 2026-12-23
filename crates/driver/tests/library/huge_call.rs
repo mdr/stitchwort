@@ -69,6 +69,23 @@ fn rewrite_at_a_hypothesis_about_a_huge_call() {
     );
 }
 
+#[test]
+fn rewrite_repeatedly_by_a_rule_about_a_huge_call() {
+    checks(
+        "theorem repeatedly ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 :=
+  rewrite repeatedly [h]",
+    );
+}
+
+/// A rule that isn't in the goal yet is passed over without computing it.
+#[test]
+fn rewrite_repeatedly_by_rules_that_enable_each_other() {
+    checks(
+        "theorem enabled ∀ (n m: Nat) (h: past 40 3 n = m) (k: m = 3): past 40 3 n + 1 = 4 :=
+  rewrite repeatedly [k, h]",
+    );
+}
+
 /// A wrong claim about the call gets its error, whose notes read both sides
 /// as they compute.
 #[test]
@@ -108,6 +125,7 @@ fn a_proof_tried_at_a_goal_with_a_huge_call() {
                 .check_proof_at(&snapshot, &[], None, &proof)
                 .map(|_| ())
         });
-        assert!(checked.is_err());
+        let error = checked.expect_err("it can't be read within the limit");
+        assert_eq!(error.code, "E-RESOURCE", "{error:?}");
     });
 }
