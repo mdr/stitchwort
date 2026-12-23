@@ -1,5 +1,5 @@
 {
-  "next": 7558,
+  "next": 7559,
   "tickets": [
     {
       "id": 47,
@@ -70393,14 +70393,14 @@
     {
       "id": 7542,
       "title": "A State operation in a tight loop costs about 3,550 instructions with --optimize (41 times Lean's StateM), and 20,670 a step with Fail beside it (265 times): find out why handler removal misses it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.",
+      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70621,6 +70621,20 @@
       ],
       "epic": "performance",
       "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7558,
+      "title": "W-ARRAY-COPY still warns on State.modify (a => a.set …) under State.run alone, where compiled code now changes the array in place",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7542. Check after SW-7499's fix to that warning, and once SW-7542 is merged; the interpreter and other runtimes may still copy.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
