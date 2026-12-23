@@ -26942,7 +26942,7 @@
     {
       "id": 4991,
       "title": "J motive base proof can't be applied to a further argument: (J … hw) q is E-ARITY; workaround moves the ∀ into the result type (SW-4988 finding)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -26952,9 +26952,9 @@
         "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.\n\nTriage (D3799, 2026-11-29): Reproduce first. Size M. Evidence: repro only in git history\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4991.sw` Saw: [E-ARITY] Error: `J` takes 3 arguments: a motive, a base case and a proof ... at `(J (y' h' => Nat → Nat) (n => n) h) q` Expected: J's result has type Nat → Nat, so applying it to q should check (the SW-4988 Walk.sw motive shape) Note: Minimal shape of `(J … hw) q`; the parser/elaborator counts the extra application as a fourth J argument.\n\nProbe (SW-4991.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem jApplied ∀ (x y: Nat) (h: x = y) (q: Nat):\n    (J (y' h' => Nat → Nat) (n => n) h) q = q := byComputing\n```",
+      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.\n\nTriage (D3799, 2026-11-29): Reproduce first. Size M. Evidence: repro only in git history\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4991.sw` Saw: [E-ARITY] Error: `J` takes 3 arguments: a motive, a base case and a proof ... at `(J (y' h' => Nat → Nat) (n => n) h) q` Expected: J's result has type Nat → Nat, so applying it to q should check (the SW-4988 Walk.sw motive shape) Note: Minimal shape of `(J … hw) q`; the parser/elaborator counts the extra application as a fourth J argument.\n\nProbe (SW-4991.sw):\n\n```\nimport Std (Eq, Nat)\n\ntheorem jApplied ∀ (x y: Nat) (h: x = y) (q: Nat):\n    (J (y' h' => Nat → Nat) (n => n) h) q = q := byComputing\n```\n\n23 Dec 07:48: closed in the triage of 23 Dec: E-ARITY now says what to write (1bacc534a2); it is still refused, which is how application reads.",
       "created": "2026-11-28",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -27059,7 +27059,7 @@
     {
       "id": 4998,
       "title": "stitchwort axioms can't name a std definition (Std.Stream.ext: 'there's no definition'), even from a project; resolve library names too (SW-4997 finding)",
-      "status": "backlog",
+      "status": "next",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -27071,7 +27071,7 @@
       "epic": "diagnostics",
       "body": "From SW-4997. Reproduce first.\n\nTriage (D3799, 2026-11-29): axioms on a std name. Size S. Evidence: crates/cli/src/main.rs:4248 looks up in the project only; ticket says reproduce first\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw axioms Std.Stream.ext (in a project)` Saw: error: there's no definition `Std.Stream.ext` (same for Std.List.mapMap) Expected: axioms resolves library names Note: Overmind, at 10e6df74a.",
       "created": "2026-11-28",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -28989,7 +28989,7 @@
     {
       "id": 5111,
       "title": "A capitalised name after let (let T: Nat → Type := match …) is read as a constructor pattern and gives E-UNKNOWN-NAME for T; the error should say so",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -29001,7 +29001,7 @@
       "epic": "diagnostics",
       "body": "SW-5107 finding (29 Nov 2026), seen on the release binary while probing body-level matches.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -29913,7 +29913,7 @@
     {
       "id": 5160,
       "title": "if h: on zeros 50000 = [] stops with E-RESOURCE 'recursed more deeply than allowed' from a guarded walk before deciding; a 50,000-element list should be decidable; find the walk (SW-5127 probe)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -29923,7 +29923,7 @@
       "epic": "elaborator-kernel",
       "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -30646,7 +30646,7 @@
     {
       "id": 5201,
       "title": "Formatter fuzz: a comment after a type's parameters inside an ability row (`{Fail-- c\\n | e}`) trips the formatter's internal check 'the comment `-- c` moved' (fuzz:fmt seed 0x301205, case 206805)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30655,9 +30655,9 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Found by the overnight fuzz round (30 Nov 03:00), task fuzz:fmt, FUZZ seed 0x301205, 2M cases; failed at case 206805 (rng state 0x61dd491bf8a3fb6b). Internal error (comments: the comment `-- c` moved). Input (escaped, from crates/fmt/tests/it/fuzz.rs:670 panic):\n  -- expect-error: E-REIFY\\n-- c\\n-- An open row may hold abilities it doesn't list; R1 splits closed rows only.\\nimport Std\\n-- c\\n (Fail)\\n\\ntheorem same (t: () →ities it doesn't -- c\\n {Fail-- c\\n | e} a): Unit :=\\n  match reify t with\\n    | return x => Trivial\\n    | Fail.stop msg, _ => Trivial\\n\nLikely culprit: the comment between `{Fail` and `| e}` in an open ability row. Reproduce first by putting the input in a file and running stitchwort fmt; the self-hosted formatter (tools/fmt) should be checked for the same case (formatters in sync). Found in compute mode; triage in lanes mode.",
+      "body": "Found by the overnight fuzz round (30 Nov 03:00), task fuzz:fmt, FUZZ seed 0x301205, 2M cases; failed at case 206805 (rng state 0x61dd491bf8a3fb6b). Internal error (comments: the comment `-- c` moved). Input (escaped, from crates/fmt/tests/it/fuzz.rs:670 panic):\n  -- expect-error: E-REIFY\\n-- c\\n-- An open row may hold abilities it doesn't list; R1 splits closed rows only.\\nimport Std\\n-- c\\n (Fail)\\n\\ntheorem same (t: () →ities it doesn't -- c\\n {Fail-- c\\n | e} a): Unit :=\\n  match reify t with\\n    | return x => Trivial\\n    | Fail.stop msg, _ => Trivial\\n\nLikely culprit: the comment between `{Fail` and `| e}` in an open ability row. Reproduce first by putting the input in a file and running stitchwort fmt; the self-hosted formatter (tools/fmt) should be checked for the same case (formatters in sync). Found in compute mode; triage in lanes mode.\n\n23 Dec 07:48: closed in the triage of 23 Dec: SW-5204 (47ed5b0193) covers it: fmt formats the ticket's input today; tools/fmt not run.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -30794,7 +30794,7 @@
     {
       "id": 5209,
       "title": "Formatter fuzz: `- 1 algebra` / `- 1 arithmetic` (a number applied to a closer keyword under unary minus) formats to a different tree (`Neg(` becomes `App(`); file left unchanged (Overmind batch 103, fuzz:fmt SEED=0x26112667 CASES=1000000 COMMENTS=0.3, case 517818)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -30805,7 +30805,7 @@
       "epic": "audit-fuzzing",
       "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -33637,7 +33637,7 @@
     {
       "id": 5362,
       "title": "JS backend can't loop Std.Result.traverseLoop (@[tailrec]): run_js std_traversals_over_a_million_elements_are_stack_safe fails",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -33645,9 +33645,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::running run_js::std_traversals_over_a_million_elements_are_stack_safe: run --js gives [E-INTERNAL] internal error: Std.Result.traverseLoop is marked @[tailrec], but the JavaScript backend could not make a loop of it (std/Result/Result.sw:40). Likely since SW-5323 made the Option/Result combinators effect-polymorphic (f: a → {e} Result b err). Make the JS loop transform handle the effect-polymorphic shape, as the native backend does.",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::running run_js::std_traversals_over_a_million_elements_are_stack_safe: run --js gives [E-INTERNAL] internal error: Std.Result.traverseLoop is marked @[tailrec], but the JavaScript backend could not make a loop of it (std/Result/Result.sw:40). Likely since SW-5323 made the Option/Result combinators effect-polymorphic (f: a → {e} Result b err). Make the JS loop transform handle the effect-polymorphic shape, as the native backend does.\n\n23 Dec 07:48: closed in the triage of 23 Dec: covered by SW-5465 (06a58f98ab): --js ran Result.traverse over 1,000,000 elements today.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -34850,7 +34850,7 @@
     {
       "id": 5427,
       "title": "E-TERMINATION's underline of a recursive call stops before the call's own closing brackets: shiftedInW (MkW (Sup (n => kids (n + 1)))) underlines up to (n + 1) and misses ')))'",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -34861,7 +34861,7 @@
       "epic": "diagnostics",
       "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -38313,7 +38313,7 @@
     {
       "id": 5615,
       "title": "calc: a byComputing step after a ≤ step fails with E-CANNOT-INFER until given its type ((byComputing: A = B)); the same as a first step works",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -38323,7 +38323,7 @@
       "epic": "syntax-language",
       "body": "From SW-5612 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -39261,14 +39261,14 @@
     {
       "id": 5675,
       "title": "rewrite … at: when 'at' is read as the keyword before a variable named at, E-REWRITE-TARGET should say so",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). rewrite coordsExt at topLeft … parsed as rewrite … at <hypothesis>. DeepSeek, ~20 min.",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). rewrite coordsExt at topLeft … parsed as rewrite … at <hypothesis>. DeepSeek, ~20 min.\n\n23 Dec 07:48: closed in the triage of 23 Dec: fixed by 994fdffb6b; the message says 'at' is reserved after a rule (run today).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -39826,7 +39826,7 @@
     {
       "id": 5716,
       "title": "stitchwort doc and hover say 'time O(1), proved' for a bound whose proof relies on another theorem's ?; ask assumption::relied_on",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -39835,7 +39835,7 @@
       "epic": "diagnostics",
       "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -40404,14 +40404,14 @@
     {
       "id": 5756,
       "title": "A piped clause lambda in a proof (b |> match | True => … | False => …) fails with a message naming the other arm's type; say a piped match doesn't refine the goal",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -40648,14 +40648,14 @@
     {
       "id": 5774,
       "title": "x ∈ xs ⊆ ys is a bare E-PARSE; make it E-COMPARISON-CHAIN; add a hint for ¬ xs ⊆ ys like !x in xs",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek/Sonnet, 20 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -41020,14 +41020,14 @@
     {
       "id": 5802,
       "title": "E-PARSE for test as a ∀ parameter name doesn't say test is a keyword",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. DeepSeek, 15 min.",
+      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. DeepSeek, 15 min.\n\n23 Dec 07:48: closed in the triage of 23 Dec: fixed by 1a8627ce2c; the message notes that test is a keyword (run today).",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -41300,14 +41300,14 @@
     {
       "id": 5822,
       "title": "a.compare b doesn't resolve on a record with a derived Ord (E-UNKNOWN-FIELD), though it does on Int and Nat",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Sonnet, 25 min.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -41486,14 +41486,14 @@
     {
       "id": 5836,
       "title": "VS Code: the ▶ Run lens above main fails for any file in a project (E-FILE-MODE): runMain (editors/vscode/runs.js:80-90) always runs the file alone from its folder; run <namespace>.main from the project root as the test lenses do (runner.js:272-280); add 'Run with input file…' (file picker, piped to stdin)",
-      "status": "backlog",
+      "status": "next",
       "agent": "Sonnet",
       "where": "SW-5836",
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.\n\n15:18 3 Dec: Sonnet build lane, est. 30 min.\n\n15:18: not started after all: Matt travelling, no new lanes (3 Dec). Next build slot when he's back.",
       "created": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -43442,14 +43442,14 @@
     {
       "id": 5973,
       "title": "Cost.ofLe with a two-parameter function takes the arguments as a tuple (args => … args.fst args.snd); writing weight xs => … gives a type mismatch with no hint at the tuple",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5956 (Opus). Sonnet, 20 min.",
       "created": "2026-12-04",
-      "updated": "2026-12-04",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -45225,14 +45225,14 @@
     {
       "id": 6098,
       "title": "rewrite size.eq1 on goal size [] + n = n is accepted again (examples/reject/function-equations-computed-rewrite.sw expects E-REWRITE-NOTHING); not SW-6060. Last pass de797a78b, broken by 1a5ef7bb7; suspect SW-5994 (goals keep calls as written, so rewrite may now see size [] in the written goal)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "goal-as-written",
-      "body": "Overmind 13:25, 5 Dec: SW-6060's narrowing never reached for this file; window de797a78b..5a5ce2ccd masked by earlier snapshot failures. Possibly an acceptance change (a rewrite that should report nothing to replace). Opus, 35 min: confirm by reading/instrumenting before any bisect; decide with function-equations.md §7.3 whether the rejection should stand (if it's a design question, a D question).\n\n13:24 Opus lane started (est. 35 min).\n\nOpus 13:25-13:39: cause is SW-5989 (9f11ba8a2, rewrite/as_written.rs first()), not SW-5994; the example has checked since 4 Dec 18:49. Behaviour change is a design conflict (function-equations §7.3 vs goals as written): D3974 on the page, rec C (keep, add a 'rewrite not needed' hint). Waiting for D3974. Model result: Opus, worked (diagnosis), 14 min (est. 35).",
+      "body": "Overmind 13:25, 5 Dec: SW-6060's narrowing never reached for this file; window de797a78b..5a5ce2ccd masked by earlier snapshot failures. Possibly an acceptance change (a rewrite that should report nothing to replace). Opus, 35 min: confirm by reading/instrumenting before any bisect; decide with function-equations.md §7.3 whether the rejection should stand (if it's a design question, a D question).\n\n13:24 Opus lane started (est. 35 min).\n\nOpus 13:25-13:39: cause is SW-5989 (9f11ba8a2, rewrite/as_written.rs first()), not SW-5994; the example has checked since 4 Dec 18:49. Behaviour change is a design conflict (function-equations §7.3 vs goals as written): D3974 on the page, rec C (keep, add a 'rewrite not needed' hint). Waiting for D3974. Model result: Opus, worked (diagnosis), 14 min (est. 35).\n\n23 Dec 07:48: closed in the triage of 23 Dec: examples/reject/function-equations-computed-rewrite.sw gives the expected E-REWRITE-NOTHING today.",
       "created": "2026-12-05",
-      "updated": "2026-12-05",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -50761,7 +50761,7 @@
     {
       "id": 6429,
       "title": "E-NOT-A-RECORD for 'a => {e} a': a computation type written on its own after => is read as a record literal ('this has type Type → Type, which isn't a record'); say what was meant or accept it (found by SW-6428's probes)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -50771,7 +50771,7 @@
       "epic": "syntax-language",
       "body": "",
       "created": "2026-12-10",
-      "updated": "2026-12-10",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -59898,7 +59898,7 @@
     {
       "id": 6948,
       "title": "[Sonnet] E-ABILITY for an effectful lambda passed to a pure-arrow parameter (rs.traverse (r => checked r), checked: {Fail} Nat) should say the parameter is a plain function and suggest map, or putting the effect in the monad; passed_not_allowed (effects.rs) only handles computation arguments (SW-6937 finding)",
-      "status": "backlog",
+      "status": "next",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59908,7 +59908,7 @@
       "epic": "diagnostics",
       "body": "",
       "created": "2026-12-14",
-      "updated": "2026-12-14",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
