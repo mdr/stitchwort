@@ -69719,14 +69719,14 @@
     {
       "id": 7503,
       "title": "[Sonnet] Std: Map.find, findMap, findKey, findValue and minBy walk the tree instead of building the map's list (Set's too)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.",
+      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.\n\n23 Dec (lane, Sonnet): find, findMap, minBy, maxBy, Set.find, Set.findMap, BiMap.any and BiMap.all walk the tree; public statements unchanged. 100,000 entries: early match 49.1 G instructions to 0.25 G, late match and no match 36-60% fewer, minBy -37%, maxBy -33%. disk's search can't use any of them as it is. Figures in docs/performance/log.md. Branch lane/SW-7503.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
