@@ -1,5 +1,5 @@
 {
-  "next": 7606,
+  "next": 7608,
   "tickets": [
     {
       "id": 47,
@@ -71034,7 +71034,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71049,7 +71049,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71386,13 +71386,44 @@
     {
       "id": 7605,
       "title": "A general way for a library to declare an ability the host performs (clock, network, database, environment): the design (paper)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
-      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.",
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "b7d8354932",
+        "416000c17d"
+      ]
+    },
+    {
+      "id": 7606,
+      "title": "audit lists neither natives nor host operations, though the design plans it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7605 (DESIGN.md:967 plans the listing). Belongs with docs/proposals/host-abilities.md stage 2 if that is built.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7607,
+      "title": "The playground refuses file operations only when they run, not before the program starts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
