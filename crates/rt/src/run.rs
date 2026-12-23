@@ -35,6 +35,7 @@
 
 mod live;
 
+use crate::cells;
 use crate::value_census::new_fun;
 use std::io::{self, BufRead, Read, Write};
 use std::rc::Rc;
@@ -941,7 +942,7 @@ impl<'t, E: Executor> Runner<'t, E> {
 
     fn apply_cont(&mut self, cont: Cont, v: Value) -> Result<Value, ResourceError> {
         match cont {
-            Cont::Done => Ok(Value::data(self.m.shapes().done, [v])),
+            Cont::Done => Ok(cells::done(self.m.shapes(), v)),
             Cont::Fn(rest) => self.m.call(rest, vec![v]),
         }
     }
@@ -1213,7 +1214,7 @@ impl<'t, E: Executor> Runner<'t, E> {
         } else if tag == s.read_line {
             self.before_read(ReadNeed::Line, output)?;
             match read_line(input, &mut self.lines)? {
-                Some(line) => Value::data(s.some, [Value::text(Text::from(line))]),
+                Some(line) => cells::some(&s, Value::text(Text::from(line))),
                 None => Value::Tag(s.none),
             }
         } else if tag == s.read_all {
@@ -1222,8 +1223,8 @@ impl<'t, E: Executor> Runner<'t, E> {
         } else if tag == s.console {
             let console = self.terminal.console();
             let flag = |b: bool| Value::Tag(if b { s.true_ } else { s.false_ });
-            Value::data(
-                s.console_record,
+            cells::console(
+                &s,
                 [
                     flag(console.input_is_terminal),
                     flag(console.output_is_terminal),
@@ -1241,9 +1242,9 @@ impl<'t, E: Executor> Runner<'t, E> {
                 Some(bytes) => {
                     let mut list = Value::Tag(s.nil);
                     for &b in bytes.iter().rev() {
-                        list = Value::data(s.cons, [Value::Nat(b.into()), list]);
+                        list = cells::cons(&s, Value::Nat(b.into()), list);
                     }
-                    Value::data(s.some, [list])
+                    cells::some(&s, list)
                 }
                 None => Value::Tag(s.none),
             }
@@ -1255,7 +1256,7 @@ impl<'t, E: Executor> Runner<'t, E> {
         } else if tag == s.args {
             let mut list = Value::Tag(s.nil);
             for arg in crate::host::args().iter().rev() {
-                list = Value::data(s.cons, [Value::text(Text::from(arg.as_str())), list]);
+                list = cells::cons(&s, Value::text(Text::from(arg.as_str())), list);
             }
             list
         } else if tag == s.print_error {
@@ -1329,29 +1330,29 @@ fn perform_files(s: &Shapes, op: &Value) -> Value {
         files::list(&host).map(|entries| {
             let entries = entries
                 .into_iter()
-                .map(|(name, k)| Value::data(f.entry, [Value::text(name.into()), kind(k)]))
+                .map(|(name, k)| cells::entry(s, Value::text(name.into()), kind(k)))
                 .collect();
             crate::prims::list(s, entries)
         })
     } else if tag == f.info {
-        files::info(&host).map(|(k, size)| Value::data(f.info_record, [kind(k), Value::Nat(size)]))
+        files::info(&host).map(|(k, size)| cells::file_info(s, kind(k), Value::Nat(size)))
     } else {
         panic!("internal error: an unknown `Files` operation {op:?}")
     };
     match reply {
-        Ok(value) => Value::data(f.ok, [value]),
+        Ok(value) => cells::ok(s, value),
         Err(failure) => {
             let error = match failure {
-                files::Failure::NotFound => Value::data(f.not_found, [path]),
-                files::Failure::NotPermitted => Value::data(f.not_permitted, [path]),
-                files::Failure::NotAFile => Value::data(f.not_a_file, [path]),
-                files::Failure::NotAFolder => Value::data(f.not_a_folder, [path]),
-                files::Failure::NotText => Value::data(f.not_text, [path]),
+                files::Failure::NotFound => cells::path_error(f.not_found, path),
+                files::Failure::NotPermitted => cells::path_error(f.not_permitted, path),
+                files::Failure::NotAFile => cells::path_error(f.not_a_file, path),
+                files::Failure::NotAFolder => cells::path_error(f.not_a_folder, path),
+                files::Failure::NotText => cells::path_error(f.not_text, path),
                 files::Failure::Other(message) => {
-                    Value::data(f.other_error, [path, Value::text(message.into())])
+                    cells::other_error(s, path, Value::text(message.into()))
                 }
             };
-            Value::data(f.err, [error])
+            cells::err(s, error)
         }
     }
 }

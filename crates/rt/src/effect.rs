@@ -33,6 +33,7 @@
 //! non-tail calls.
 
 use crate::call_counts::{Made, hit_made};
+use crate::cells;
 use crate::value_census::{new_fun, new_handler, new_state_run};
 use std::rc::Rc;
 
@@ -524,7 +525,7 @@ pub(crate) fn state_handler(s: &Shapes, op: EffectOp, mut arg: impl FnMut() -> V
 /// handler's carrier is a computation.
 fn state_fn(s: &Shapes, comp: bool, run: StateRun) -> Value {
     let f = Value::Fun(new_fun(Fun::StateRun(new_state_run(run))));
-    if comp { Value::data(s.done, [f]) } else { f }
+    if comp { cells::done(s, f) } else { f }
 }
 
 /// The handler and the computation of `op` (`foldComp` and its lazy
@@ -895,7 +896,7 @@ pub(crate) fn skipped(
         }
         None => {
             hit_made(Made::SkipCall, 1);
-            Value::data(s.call, [o, r])
+            cells::call(s, o, r)
         }
     }
 }
@@ -914,7 +915,7 @@ pub(crate) fn resume_lazily(
     hit_made(Made::LazyResumeCells, 2);
     hit_made(Made::ResumeLazy, 1);
     let k = Value::Fun(new_fun(Fun::Resume(false, resume.clone())));
-    Value::data(s.bind_node, [Value::data(s.done, [y]), k])
+    cells::bind_node(s, cells::done(s, y), k)
 }
 
 // The effect runtime's function values that only build a value (leaves:
@@ -925,7 +926,7 @@ pub(crate) fn resume_lazily(
 #[inline]
 pub(crate) fn done_k(s: &Shapes, y: Value) -> Value {
     hit_made(Made::DoneCell, 1);
-    Value::data(s.done, [y])
+    cells::done(s, y)
 }
 
 /// A state-passing handler's `k y` (`StateK`): the loop from `rest y`, as a

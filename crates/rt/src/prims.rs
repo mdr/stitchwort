@@ -13,6 +13,7 @@
 //! as machine integers, falling back to big ones only when a result
 //! doesn't fit.
 
+use crate::cells;
 use crate::value_census::new_delay;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -43,15 +44,16 @@ fn decision(s: &Shapes, b: bool) -> Value {
 
 /// `LT`, `EQ` or `GT`.
 fn ordering(o: Ordering) -> Value {
-    Value::Tag(match o {
-        Ordering::Less => 0,
-        Ordering::Equal => 1,
-        Ordering::Greater => 2,
-    })
+    let ctor = match o {
+        Ordering::Less => cells::LT,
+        Ordering::Equal => cells::EQ,
+        Ordering::Greater => cells::GT,
+    };
+    Value::Tag(ctor.index as u32)
 }
 
 fn some(s: &Shapes, v: Value) -> Value {
-    Value::data(s.some, [v])
+    cells::some(s, v)
 }
 
 thread_local! {
@@ -66,7 +68,7 @@ pub fn char_value(s: &Shapes, c: char) -> Value {
     if code < 128 {
         return with_ascii(s, |ascii| ascii[code as usize].clone());
     }
-    Value::data(s.char_, [Value::Nat(u64::from(code))])
+    cells::char_cell(s, u64::from(code))
 }
 
 /// `f` of the ASCII characters' cells, indexed by code, made first if this
@@ -77,9 +79,7 @@ fn with_ascii<R>(s: &Shapes, f: impl FnOnce(&[Value]) -> R) -> R {
         if cache.0 != s.char_ {
             *cache = (
                 s.char_,
-                (0..128u64)
-                    .map(|n| Value::data(s.char_, [Value::Nat(n)]))
-                    .collect(),
+                (0..128u64).map(|n| cells::char_cell(s, n)).collect(),
             );
         }
         f(&cache.1)
@@ -110,9 +110,9 @@ fn chars_of(s: &Shapes, chars: impl DoubleEndedIterator<Item = char>) -> Value {
             let code = u32::from(c);
             let item = match ascii.get(code as usize) {
                 Some(cell) => cell.clone(),
-                None => Value::data(s.char_, [Value::Nat(u64::from(code))]),
+                None => cells::char_cell(s, u64::from(code)),
             };
-            list = Value::data(s.cons, [item, list]);
+            list = cells::cons(s, item, list);
         }
         list
     })
@@ -121,7 +121,7 @@ fn chars_of(s: &Shapes, chars: impl DoubleEndedIterator<Item = char>) -> Value {
 pub(crate) fn list(s: &Shapes, items: Vec<Value>) -> Value {
     let mut list = Value::Tag(s.nil);
     for item in items.into_iter().rev() {
-        list = Value::data(s.cons, [item, list]);
+        list = cells::cons(s, item, list);
     }
     list
 }
@@ -731,10 +731,7 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             let t = text_of(args[0]);
             match t.get(0) {
                 None => Value::Tag(s.none),
-                Some(c) => some(
-                    s,
-                    Value::data(s.pair, [char_value(s, c), Value::text(t.skip(1))]),
-                ),
+                Some(c) => some(s, cells::pair(s, char_value(s, c), Value::text(t.skip(1)))),
             }
         }
         TextTrim => {
@@ -1197,7 +1194,7 @@ pub fn eval_owned(
             let last = unshared(&mut items, site, "Array.pop")
                 .pop()
                 .expect("not empty");
-            some(s, Value::data(s.pair, [Value::Array(items), last]))
+            some(s, cells::pair(s, Value::Array(items), last))
         }
         _ => unreachable!("only the consuming natives get here"),
     }

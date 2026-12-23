@@ -430,6 +430,8 @@ const MAX_TABLE: usize = 250;
 /// `Direct.Step`'s constructors for [`PrimOp::DirectEntry`]'s result.
 pub const ENTRY: u32 = 2;
 pub const NO_ENTRY: u32 = 3;
+/// `Entry`'s fields: the twin.
+const ENTRY_FIELDS: usize = 1;
 
 /// [`PrimOp::DirectEntry`] on function value `g`: if it is a closure of a
 /// lambda, or a function, that `index` lists, `Entry` of its twin with the
@@ -462,7 +464,7 @@ pub fn entry(g: &Value, index: &Value, table: &Value) -> Value {
         })
     };
     match found() {
-        Some(twin) => Value::data(ENTRY, [twin]),
+        Some(twin) => Value::data::<ENTRY_FIELDS>(ENTRY, [twin]),
         None => Value::Tag(NO_ENTRY),
     }
 }
@@ -1110,7 +1112,7 @@ fn add_types(program: &mut Program, comp: TypeId) -> (TypeId, TypeId) {
         ctors: vec![
             ctor("Done", &["value", "state"]),
             ctor("Raised", &["op", "state"]),
-            ctor("Entry", &["twin"]),
+            ctor("Entry", &["twin"; ENTRY_FIELDS]),
             ctor("NoEntry", &[]),
         ],
     });
