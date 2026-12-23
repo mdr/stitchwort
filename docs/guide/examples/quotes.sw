@@ -113,6 +113,7 @@ test "a zone, as bytes" :=
   answered "GET /zones/2 HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
     == Some
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 37\r\nconnection: close\r\n\r\n{\"name\":\"Highlands\",\"pencePer100g\":7}"
+-- end bytes
 
 test "a quote, as bytes" :=
   answered (posted "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
@@ -133,7 +134,6 @@ test "the wrong method, as bytes" :=
   answered "DELETE /quotes HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
     == Some
         "HTTP/1.1 405 Method Not Allowed\r\ncontent-type: application/json\r\nallow: POST\r\ncontent-length: 94\r\nconnection: close\r\n\r\n{\"code\":\"method_not_allowed\",\"message\":\"this address takes POST\",\"details\":{\"allow\":[\"POST\"]}}"
--- end bytes
 
 -- begin never-over
 --| No quote is over £47.50, whatever is asked for.

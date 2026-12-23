@@ -195,7 +195,7 @@ connection: close
 {"code":"method_not_allowed","message":"this address takes POST","details":{"allow":["POST"]}}
 ```
 
-Those answers are held by tests too. `Http.Test.overBytes` takes the bytes of a request and gives the bytes of the answer, through the same reader and writer the server uses:
+Those answers are held by tests too. `Http.Test.overBytes` takes the bytes of a request and gives the bytes of the answer, through the same reader and writer the server uses. Here is the first; the example file has one for each answer above:
 
 <!-- snippet: quotes.sw#bytes -->
 ```stitchwort
@@ -210,26 +210,6 @@ test "a zone, as bytes" :=
   answered "GET /zones/2 HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
     == Some
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 37\r\nconnection: close\r\n\r\n{\"name\":\"Highlands\",\"pencePer100g\":7}"
-
-test "a quote, as bytes" :=
-  answered (posted "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
-    == Some
-        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\nconnection: close\r\n\r\n{\"pence\":320}"
-
-test "a refusal, as bytes" :=
-  answered (posted "{\"postcode\":\"IV27 4AA\",\"grams\":5000000}")
-    == Some
-        "HTTP/1.1 422 Unprocessable Content\r\ncontent-type: application/json\r\ncontent-length: 88\r\nconnection: close\r\n\r\n{\"code\":\"weight_refused\",\"message\":\"a parcel weighs between 1 g and 30 kg\",\"details\":{}}"
-
-test "a body that isn't an Ask, as bytes" :=
-  answered (posted "{\"postcode\":\"IV27 4AA\"}")
-    == Some
-        "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 68\r\nconnection: close\r\n\r\n{\"code\":\"bad_body\",\"message\":\"missing field \\\"grams\\\"\",\"details\":{}}"
-
-test "the wrong method, as bytes" :=
-  answered "DELETE /quotes HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
-    == Some
-        "HTTP/1.1 405 Method Not Allowed\r\ncontent-type: application/json\r\nallow: POST\r\ncontent-length: 94\r\nconnection: close\r\n\r\n{\"code\":\"method_not_allowed\",\"message\":\"this address takes POST\",\"details\":{\"allow\":[\"POST\"]}}"
 ```
 
 The reader is strict. A request whose end two programs could read differently (two lengths, a length beside `Transfer-Encoding`, a line that ends without a carriage return) is refused with a 400, so the service can sit behind a proxy without the two disagreeing about where a request stops.
