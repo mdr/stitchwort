@@ -1,3 +1,4 @@
+-- expect-error: E-NO-TIME
 -- `Bytes` has no times yet: at run time it is a buffer whose operations are
 -- natives, so a time derived from its definitions on a list would count
 -- another program (`length` is one step when run, a step a byte as
