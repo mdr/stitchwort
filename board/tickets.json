@@ -28989,7 +28989,7 @@
     {
       "id": 5111,
       "title": "A capitalised name after let (let T: Nat → Type := match …) is read as a constructor pattern and gives E-UNKNOWN-NAME for T; the error should say so",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -28999,7 +28999,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "SW-5107 finding (29 Nov 2026), seen on the release binary while probing body-level matches.\n\n23 Dec 08:34: Sonnet lane with SW-6429, SW-5774 and SW-5427, expected 35 min.",
+      "body": "SW-5107 finding (29 Nov 2026), seen on the release binary while probing body-level matches.\n\n23 Dec 08:34: Sonnet lane with SW-6429, SW-5774 and SW-5427, expected 35 min.\n\n23 Dec (Sonnet lane): done. The error now says the capital is read as a constructor and suggests the small-letter name (top-level let pattern only; let (A, b) := p is unchanged). Test: examples/reject/let-capital-name.sw.",
       "created": "2026-11-29",
       "updated": "2026-12-23",
       "commits": []
@@ -34850,7 +34850,7 @@
     {
       "id": 5427,
       "title": "E-TERMINATION's underline of a recursive call stops before the call's own closing brackets: shiftedInW (MkW (Sup (n => kids (n + 1)))) underlines up to (n + 1) and misses ')))'",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -34859,7 +34859,7 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.",
+      "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.\n\n23 Dec (Sonnet lane): done. Only the E-TERMINATION underline is widened (crates/driver/src/underline.rs); spans are unchanged, so hover, rename and fixes don't move. 59 termination snapshots gained the closing brackets (underline lines only).",
       "created": "2026-12-01",
       "updated": "2026-12-23",
       "commits": []
@@ -40648,12 +40648,12 @@
     {
       "id": 5774,
       "title": "x ∈ xs ⊆ ys is a bare E-PARSE; make it E-COMPARISON-CHAIN; add a hint for ¬ xs ⊆ ys like !x in xs",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek/Sonnet, 20 min.",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek/Sonnet, 20 min.\n\n23 Dec (Sonnet lane): done. x ∈ xs ⊆ ys (and other comparisons after in) is E-COMPARISON-CHAIN; ¬ xs ⊆ ys was read as (¬xs) ⊆ ys and is now E-PARSE saying to write ¬(a ⊆ b). Tests: examples/reject/chained-comparison-in-subset.sw, negated-subset-left-side.sw, parser test.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
@@ -50765,7 +50765,7 @@
     {
       "id": 6429,
       "title": "E-NOT-A-RECORD for 'a => {e} a': a computation type written on its own after => is read as a record literal ('this has type Type → Type, which isn't a record'); say what was meant or accept it (found by SW-6428's probes)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -50773,7 +50773,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "23 Dec (Sonnet lane): done. 'a => {e} a' and 'a => {Partial} a' now say the braces are read as a record and give '() → {Partial} Nat'. The form was not made legal (syntax change). Tests: examples/reject/computation-type-as-record.sw, parser test.",
       "created": "2026-12-10",
       "updated": "2026-12-23",
       "commits": []
