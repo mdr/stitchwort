@@ -69681,7 +69681,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\nReworked after the review (docs/reviews/SW-7500-review.md), on lane/SW-7500: a copy is refused only for the functions it builds, not for those it applies, and no original is simplified early. The review's loop takes 106 steps (117 on main, 179 before); steps rose in none of 918 programs and fell in 471; dijkstra -8.6% cycles, -7.3% instructions. Holds with SW-7513's change to shape_cost as well.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
