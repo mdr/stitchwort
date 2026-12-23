@@ -71196,17 +71196,26 @@
     {
       "id": 7591,
       "title": "Build a closure or constructor in the branch that reads it, not before the test: 747 to about 185 instructions a step",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.\n\n23 Dec 13:38: built by Opus, 34 min (est. 30). A loop with a print that never happens: 707 to 180 instructions a step; no real program gains, octopus +0.33% slower. With a Fable reviewer.\n\n23 Dec 13:51: Fable review (docs/reviews/SW-7591-review.md on the branch): merge; no wrong result. Orchestrator's call, before merging: (1) lowering time is cubic on long let chains (720 lets: 9 to 358 ms): scan the body only when the value reads x; (2) try the reuse rule (don't move a constructor that would take over a cell its Match arm just freed; 0.5 to 0.9% slower otherwise, octopus's case), keep it only if it measures; (3) unit tests for Match arms and PartialApp; module doc: a constant's first read can move.\n\n23 Dec 14:01: three fixes from the review, Opus, est. 25 min.\n\n23 Dec 14:23: the three fixes made, Opus, 20 min (est. 25): octopus -0.01% (was +0.31%), 720 lets 18 ms (was 386), tests. Merged, verifier running.",
+      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.\n\n23 Dec 13:38: built by Opus, 34 min (est. 30). A loop with a print that never happens: 707 to 180 instructions a step; no real program gains, octopus +0.33% slower. With a Fable reviewer.\n\n23 Dec 13:51: Fable review (docs/reviews/SW-7591-review.md on the branch): merge; no wrong result. Orchestrator's call, before merging: (1) lowering time is cubic on long let chains (720 lets: 9 to 358 ms): scan the body only when the value reads x; (2) try the reuse rule (don't move a constructor that would take over a cell its Match arm just freed; 0.5 to 0.9% slower otherwise, octopus's case), keep it only if it measures; (3) unit tests for Match arms and PartialApp; module doc: a constant's first read can move.\n\n23 Dec 14:01: three fixes from the review, Opus, est. 25 min.\n\n23 Dec 14:23: the three fixes made, Opus, 20 min (est. 25): octopus -0.01% (was +0.31%), 720 lets 18 ms (was 386), tests. Merged, verifier running.\n\n23 Dec 14:28: verifier passed (122 native, 148 rt, 14 clang tests, wasm). Model result: Opus, worked, 34 + 20 min (est. 30 + 25); its Fable review found the compile-time cost and the reuse loss.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e10f6e0e28",
+        "11bf41d260",
+        "3a73693fd7",
+        "7522fb4f88",
+        "24e8e44b43",
+        "26ed0b4483",
+        "be452f27ce",
+        "dffc39d7cc"
+      ]
     },
     {
       "id": 7592,
