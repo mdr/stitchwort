@@ -26,8 +26,8 @@ use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::value::{Head, proof_field, proof_param, quote_at_most};
 use stitchwort_core::{DataId, DefId, Ev, Name, Term, Value, pretty};
-use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::{self, Alt, Expr, MatchKind, Pattern, Scrutinee};
+use stitchwort_syntax::{Diagnostic, Kind};
 
 use crate::check::{Ctx, Result, infer, insert};
 use crate::lift::{self, Draft};
@@ -316,7 +316,7 @@ fn in_context(
     patterns: &[Pattern],
     columns: &[usize],
 ) -> Diagnostic {
-    if kind == MatchKind::Let && matches!(d.code, "E-UNKNOWN-NAME" | "E-NOT-A-CONSTRUCTOR") {
+    if kind == MatchKind::Let && matches!(d.kind, Kind::UnknownName | Kind::NotAConstructor) {
         return capital_in_let(d, patterns);
     }
     if d.code != "E-NONEXHAUSTIVE" || d.missing_words().is_none() {

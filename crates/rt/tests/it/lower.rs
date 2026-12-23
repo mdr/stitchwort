@@ -1464,7 +1464,11 @@ fn copies_of_one_function_stop_at_the_budget() {
         .collect::<Vec<_>>()
         .join(" + ");
     let ir = ir(&with_k(&defs, &body));
-    let copies = ir.matches("\nfn Std.List.foldLeft[empty][").count();
+    // Copies that lend have a limit of their own (`lend.rs`).
+    let copies = ir
+        .lines()
+        .filter(|l| l.starts_with("fn Std.List.foldLeft[empty][") && !l.contains("[lend]"))
+        .count();
     assert_eq!(copies, 64, "{ir}");
     let generic = (0..n)
         .filter(|i| function(&ir, &format!("Main.f{i}")).contains("Std.List.foldLeft[empty]("))

@@ -3746,7 +3746,9 @@ fn comp_check_in(
     cx.in_computation(|cx| {
         let term = match comp_check_in_unhinted(cx, expr, row, t, as_written) {
             Ok(term) => term,
-            Err(e) if e.code != "E-ABILITY" || crate::undo::fatal(&e) => return Err(e),
+            Err(e) if e.kind != stitchwort_syntax::Kind::Ability || crate::undo::fatal(&e) => {
+                return Err(e);
+            }
             Err(e) => return Err(lambda_not_allowed(cx, e, expr, row, t)?),
         };
         if matches!(expr, Expr::Match { .. }) {

@@ -181,7 +181,7 @@ def main(): {IO} () :=
         }
     });
     assert!(
-        report.contains("`Main.deep` (") && report.contains("`Std.List.map[empty]` ("),
+        report.contains("`Main.deep` (") && report.contains("`Std.List.map` ("),
         "{report}"
     );
     assert!(
