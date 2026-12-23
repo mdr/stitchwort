@@ -1,0 +1,2 @@
+# expect-error: E-ABSTRACT
+# An ordinary record's fields are read outside the home, but not those of the abstract tally in one (SW-7679).

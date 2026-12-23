@@ -1684,6 +1684,15 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   `==`. Running a program ignores all of this.
 - No derived `Eq`, `Show`, `Ord`, `Finite` or `Decide` instances: the home
   declares those it wants, with its own functions.
+- **Other declarations of the home** (SW-7679). A home may declare
+  ordinary types and abilities beside its abstract types. They are as
+  public as anywhere: built, read and matched outside, with their derived
+  instances, and what their declarations generate (a derived `==`, an
+  ability's result types) is not sealed. A `def` the home writes about
+  them is sealed like its others, so other namespaces reason about it by
+  the home's lemmas. An ordinary record with an abstract type in a field
+  derives `==`, `Show` and `<` only from the instances the home declared
+  for that type, and its field holds a value that is still abstract.
 - The flag is in no content hash; it is in the namespace's interface, so a
   dependent is rechecked when it changes.
 
@@ -1691,7 +1700,8 @@ In the library, `Bag` is abstract (D3869): its counts are read with
 `count`, `entries` or `toMap`, never its fields.
 
 Examples: `examples/projects/accept/abstract-type`,
-`examples/projects/reject/abstract-type-*`.
+`examples/projects/accept/abstract-type-neighbours` (ordinary types and an
+ability in the home), `examples/projects/reject/abstract-type-*`.
 
 ## Generated equations
 

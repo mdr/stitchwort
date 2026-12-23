@@ -1,0 +1,2 @@
+# expect-error: E-REFL
+# The derived == of an ordinary record of the home compares its abstract field with the home's instance, which doesn't compute on a variable outside (SW-7679).

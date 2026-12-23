@@ -1,0 +1,2 @@
+# expect-error: E-ABSTRACT
+# An ordinary record of the home is built outside it, but not the abstract tally it holds (SW-7679).
