@@ -360,3 +360,19 @@ generated, not tried; the `Wire` line of refused.sw.txt was run with a
 `Nat` port (which adds a second, unrelated error); the survey's
 quotations came through a summarising fetch; nothing here measures what a
 masked `Show` costs.
+
+## 7. As built, stage 1 (23 December 2026)
+
+`Std.Secret` (`crates/elab/src/std/Secret/Secret.sw`): `of`, `reveal`,
+`fromEnv`, a `Show` of `***`; no `==`, no codec (question 2 is open), and
+no `sameAs`, since a comparison in constant time needs the host. A printed
+`Http.Header` masks the four headers that sign a caller in. The guide's
+chapter 6 has "A type that is never shown".
+
+One thing the note got wrong. A failed `==` in a test does not print
+through `Show`: it prints both values' structure, so two requests that
+differ only in `authorization` are shown with the header's real value and
+the position of the first difference **[run]**. That is right for the
+test's author and means the mask holds for `${…}` only. A `Secret` is not
+reached this way in practice, because it has no `==` and a record holding
+one gets none.
