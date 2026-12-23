@@ -870,6 +870,9 @@ impl<'p> Interp<'p> {
                     FloatPrim::Bits => V::Nat(BigUint::from(a?)),
                 }
             }
+            // `Bytes`' natives are tested against their definitions on the
+            // real runners (the CLI's `running::bytes`).
+            PrimOp::Bytes(b) => return Err(format!("this interpreter has no `Bytes`: {b:?}")),
         })
     }
 }

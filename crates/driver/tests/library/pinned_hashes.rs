@@ -80,6 +80,17 @@ fn bindings(g: &stitchwort_core::Ev) -> Vec<(String, Option<String>, bool)> {
     for b in array.natives {
         out.push(rt(b.name, b.hash, b.bound));
     }
+    // A `Bytes` whose declaration changed runs as its list, and a native
+    // whose definition changed as written: slower, so each is checked here.
+    let bytes = natives::bind_bytes(g).expect("hashes");
+    out.push(rt(
+        "Bytes",
+        bytes.hash.clone(),
+        bytes.bound && bytes.data.is_some(),
+    ));
+    for b in bytes.natives {
+        out.push(rt(b.name, b.hash, b.bound));
+    }
     for (name, builtin, pinned, found) in [
         (
             "Nat",

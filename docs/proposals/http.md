@@ -934,6 +934,29 @@ the first milestone; 5 to 7 follow it in order; the proofs run beside.
 | 6 | **Postgres over `Net`** (host-abilities.md stage 5) | the parcels in a database | 10 to 15 | as there |
 | 7 | **Handlers that wait** (concurrency.md's stages, once decided) | a slow courier doesn't hold other requests | as there | as there |
 
+**Stage 1 as built (SW-7669, 23 Dec 2026).** `Bytes` is
+`std/Bytes/Bytes.sw` with its law in `std/Bytes/Utf8.sw`; the port is
+[http/reader-bytes.sw](http/reader-bytes.sw), with the same 20 tests.
+Measured once, `build --native --optimize`, instructions retired, less
+the start-up **[run]**:
+
+| | reader.sw (lists) | reader-bytes.sw |
+|---|---|---|
+| the 507-byte GET's head, by hand | 136,000 (269 a byte) | 350,000 (690 a byte) |
+| finding the head's end | 18,400 (36 a byte) | 4,100 (8 a byte) |
+| reading a 1 MB chunked POST | 587 million, 76 MB peak | 102 million, 10 MB peak |
+
+So the stop rule fires: the head reader is not under 100 instructions a
+byte, and is slower than the list version. The whole-buffer natives
+(`find`, `concat`, pieces) do what §1 hoped; the head doesn't, because
+`Bytes.span` is a loop of one `Bytes.get` a byte, and a call of a native
+from compiled code costs about 460 instructions whatever it does (a loop
+of `Text.slice` costs 454 a turn, of `Bytes.slice` 464, of `Bytes.get`
+473, against 99 for `Array.get`; why the array's is cheaper wasn't
+looked into).
+Before stage 2 builds on it: `span` and a byte class as natives, or
+`Bytes.get` and `length` read by compiled code itself, or a cheaper call of natives in general (finding 4 of §13).
+
 What the build order removes from the milestone: stages 5 and 6, `connect`,
 sign-in hashing for Postgres, and the `Sql` and `Http.Client` abilities:
 about 20 to 30 hours, moved, not dropped. What it adds to this paper's
