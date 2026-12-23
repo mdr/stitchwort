@@ -40,10 +40,10 @@ fn sources(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// A fresh folder holding the first service (docs/proposals/first-service)
+/// A fresh folder holding the guide's service (docs/guide/examples/quotes.sw)
 /// as the program, on a port the system picks: `Http.serve` says which.
 fn service_sources(name: &str) -> std::path::PathBuf {
-    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let anywhere = quotes.replace("Http.serve (port := 8080)", "Http.serve (port := 0)");
     assert_ne!(quotes, anywhere, "the service's `main` has changed");
     let dir = work_dir(name);
@@ -489,9 +489,9 @@ fn the_first_service_answers_in_native_code() {
 /// How long the service of [`stopping_sources`] has to stop cleanly.
 const STOP_TIME: Duration = Duration::from_secs(3);
 
-/// The first service again, with [`STOP_TIME`] in place of 8 seconds.
+/// The guide's service again, with [`STOP_TIME`] in place of 8 seconds.
 fn stopping_sources(name: &str) -> std::path::PathBuf {
-    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let quick = quotes.replace(
         "Http.serve (port := 8080) routes",
         "Http.serve (port := 0) routes (settings := { stopTime = Std.Duration.ofSeconds 3 })",
