@@ -69951,14 +69951,14 @@
     {
       "id": 7518,
       "title": "[Opus] Borrowing: one caller that hands its own reference stops every caller from lending theirs (2025 day 9: 15%)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).",
+      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).\n\n23 Dec 06:40: built on lane/SW-7518. A function whose parameter is owned only because of some callers gets a lending copy, f[lend] (crates/rt/src/lend.rs), and each call names the one that suits it; nobody drops later than before. The count, what else was weighed, the ownership argument for the reviewer and the results: docs/proposals/borrow-inference.md section 13. The review's loop -14.2% cycles (1.604 G; 1.617 before SW-7508), core ten -0.3%, bridge -1.4%, const-fold -2.1%; 2021 day 15 +1.1% at unchanged instructions. Needs an independent review.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
