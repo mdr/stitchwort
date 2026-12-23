@@ -1,5 +1,5 @@
 {
-  "next": 7549,
+  "next": 7551,
   "tickets": [
     {
       "id": 47,
@@ -41656,7 +41656,7 @@
     {
       "id": 5847,
       "title": "Playground: during a day link's first load the EXAMPLE dropdown shows the previous choice ('Proofs about lists') while the editor shows 2026 Day 1 (SW-5835 screenshot); also selectView renders single-file mid-load",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -41664,7 +41664,9 @@
       "body": "From SW-5835 (Fable). Sonnet, 25 min.\n\n23 Dec 09:53: Sonnet lane with SW-7489, expected 40 min; starts when the load is below 15.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1085fb15c3"
+      ]
     },
     {
       "id": 5848,
@@ -69533,7 +69535,7 @@
     {
       "id": 7489,
       "title": "[Sonnet] An open goal in a match arm prints as '⊢ …' when its call is costly to compute; print the call as written (SW-7451 review, F3; on main for calls over 2 M steps)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -69543,7 +69545,9 @@
       "body": "",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "cbe7cd6f00"
+      ]
     },
     {
       "id": 7490,
@@ -70484,6 +70488,34 @@
         "kind:improvement"
       ],
       "body": "From SW-7539's lane; misled it for a few minutes.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7549,
+      "title": "Playground: after an interrupted or failed load, a link with a line (#…:line) may still show the line against another project or none",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-5847, by reading: openFromHash calls showLinkedLine whatever became of the load. Not reproduced.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7550,
+      "title": "Printing an open goal runs inside the equation probe (flush_goals under probe_row_in): a costly print may use up the probe's steps, so whether equations are generated could depend on printing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7489: seen in backtraces; the consequence isn't verified.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
