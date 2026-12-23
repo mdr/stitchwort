@@ -1,5 +1,5 @@
 {
-  "next": 7625,
+  "next": 7626,
   "tickets": [
     {
       "id": 47,
@@ -70483,13 +70483,13 @@
     {
       "id": 7547,
       "title": "Native and the machine run both sides of a named condition: if h: a ∧ b computes b even when a is false (JavaScript, and if a ∧ b without the name, skip it), so adding h: can make a program slow or never finish",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.",
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\n23 Dec 14:34: built, Opus, 32 min (est. 30); lists and pairs under = also stop at the first difference. Fable review started (est. 30 min).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71692,6 +71692,18 @@
         "kind:perf"
       ],
       "body": "Found by SW-7591's lane, with or without that pass; lowering takes under 4 ms, so it is the checker. The generator is in docs/reviews/SW-7591-review.md.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7625,
+      "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
