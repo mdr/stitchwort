@@ -156,12 +156,10 @@ fn an_array_in_a_record_is_changed_in_place() {
 }
 
 /// Std's Dijkstra search with a numbering (`Graph.distances (numbering := …)`)
-/// keeps its two cost tables in arrays and changes them in place: each
-/// table is copied once, from the empty table the cost-table record keeps,
-/// and never again however many states are settled (dense-distances.md
-/// §7, risk 1).
+/// keeps its costs in one array and changes it in place, never copying it
+/// however many vertices are found (dense-distances.md §7, risk 1).
 #[test]
-fn an_indexed_search_changes_its_tables_in_place() {
+fn an_indexed_search_changes_its_table_in_place() {
     let (out, copies) = run(
         "import Std (Graph, List, Map, Nat, Numbering, Option, Void)\n\n\
          def chain (n: Nat): Graph Nat := Graph.fromEdges (k => [(k + 1, 2), (k + 2, 3)]) (List.range 0 n)\n\n\
@@ -170,7 +168,7 @@ fn an_indexed_search_changes_its_tables_in_place() {
          IO.print (Show.toText (found.get 4999) ++ \" \" ++ Show.toText found.size)\n",
     );
     assert_eq!(out, "Some 7499 5000");
-    assert_eq!(copies.count, 2, "{copies:?}");
+    assert_eq!(copies, ArrayCopies::default());
 }
 
 /// A fresh array changed at its last use is changed in place, whatever the
