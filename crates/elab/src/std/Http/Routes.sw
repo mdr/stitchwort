@@ -38,12 +38,15 @@ import Described.Shape (SRecord, SUnion)
 
 --| How one piece of an address (a path segment, a query value) is read as
 --| an `a` and printed back. `name` and `kind` are what a listing calls it:
---| `{id: ParcelId}`. `anyText` says that `read` takes every text, which is
+--| `{id: ParcelId}`. `expects` is what a client is told the hole takes when
+--| a query value doesn't read, in words for somebody who never saw the
+--| program: `a whole number`. `anyText` says that `read` takes every text, which is
 --| what lets [`Http.Routes.hidden`] see that the hole hides a fixed segment
 --| after it.
 type Http.Hole (a: Type) = {
   name: Text,
   kind: Text,
+  expects: Text,
   anyText: Bool,
   read: Text → Option a,
   show: a → Text
@@ -62,6 +65,7 @@ def Http.Link.isSegment (text: Text): Bool := text != "" ∧ text != "." ∧ tex
 def Http.Hole.text (name: Text): Http.Hole Text := {
   name,
   kind = "Text",
+  expects = "text",
   anyText = True,
   read = text => if Http.Link.isSegment text then Some text else None,
   show = text => text
@@ -69,14 +73,16 @@ def Http.Hole.text (name: Text): Http.Hole Text := {
 
 --| A hole that takes a number written in digits: `Hole.nat "id"`.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
-  { name, kind = "Nat", anyText = False, read = Text.toNat, show = Nat.toText }
+  { name, kind = "Nat", expects = "a whole number", anyText = False, read = Text.toNat, show = Nat.toText }
 
 --| A hole for a program's own type that wraps another:
 --| `(Hole.nat "id").as "ParcelId" ParcelId (.value)`. `kind` is the name a
---| listing shows; `unwrap` must undo `wrap`, or links won't read back.
+--| listing shows; `unwrap` must undo `wrap`, or links won't read back. A
+--| client is told it expects what `hole` does, since it reads the same texts.
 def Http.Hole.as (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b → a): Http.Hole b := {
   name = hole.name,
   kind,
+  expects = hole.expects,
   anyText = hole.anyText,
   read = text => (hole.read text).map wrap,
   show = hole.show ∘ unwrap
@@ -84,9 +90,16 @@ def Http.Hole.as (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b →
 
 --| A hole for a type that only some of another's values are:
 --| `(Hole.text "status").refine "Status" Status.read Status.name`. A segment
---| `read` refuses isn't this hole's.
-def Http.Hole.refine (hole: Http.Hole a) (kind: Text) (read: a → Option b) (show: b → a): Http.Hole b :=
-  { name = hole.name, kind, anyText = False, read = text => (hole.read text).flatMap read, show = hole.show ∘ show }
+--| `read` refuses isn't this hole's. A client is told it expects `a Status`:
+--| the kind, which is the only name the hole has for what it takes.
+def Http.Hole.refine (hole: Http.Hole a) (kind: Text) (read: a → Option b) (show: b → a): Http.Hole b := {
+  name = hole.name,
+  kind,
+  expects = "a ${kind}",
+  anyText = False,
+  read = text => (hole.read text).flatMap read,
+  show = hole.show ∘ show
+}
 
 --| One piece of a route's path, as data. A `Typed` piece keeps its reader's
 --| verdict on a text (`takes`), so routes can be compared without running
@@ -232,7 +245,7 @@ def Http.Path.ofQuery (hole: Http.Hole a): Http.Path (Option a) := {
                 Refused {
                   status = Http.Status.badRequest,
                   code = "bad_query",
-                  message = "${hole.name} isn't a ${hole.kind}",
+                  message = "${hole.name}: expected ${hole.expects}, got '${text}'",
                   details = JObject []
                 },
   print = value link =>
@@ -682,7 +695,7 @@ test "Routes: eleven requests" :=
       (201, "\"booked to EH1 1AA\""),
       (400, Http.Tests.refusal "bad_body" "line 1, column 1: expected a value, found 'a'"),
       (200, "\"list booked\""),
-      (400, Http.Tests.refusal "bad_query" "status isn't a Stage"),
+      (400, Http.Tests.refusal "bad_query" "status: expected a Stage, got 'lost'"),
       (200, "\"a blank form\""),
       (200, "\"parcel 7\""),
       (200, "\"parcel 7 event 2\""),
