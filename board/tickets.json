@@ -1,5 +1,5 @@
 {
-  "next": 7728,
+  "next": 7733,
   "tickets": [
     {
       "id": 47,
@@ -72610,7 +72610,7 @@
     {
       "id": 7683,
       "title": "A new type in a std library file can't derive Ord: internal error, as library files get no generated T.ext",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72825,17 +72825,19 @@
     {
       "id": 7697,
       "title": "auto doesn't compute a sealed function on a closed value outside its home, though byComputing does; and E-AUTO-FALSE hides what was computed",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/checked-text.md stage 0, findings 1, 2 and 4; reproducers in checked-text/today. Must not make anything sealed visible that byComputing doesn't already show.",
+      "body": "docs/proposals/checked-text.md stage 0, findings 1, 2 and 4; reproducers in checked-text/today. Must not make anything sealed visible that byComputing doesn't already show.\n\n23 Dec 20:45: merged; diff read by the orchestrator. auto also settles a call of a hidden Prop on closed text, one step past byComputing: kept, easy to take out. Model result: Fable, worked, 63 min for both (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "311f1bdaf2"
+      ]
     },
     {
       "id": 7698,
@@ -72871,8 +72873,8 @@
     {
       "id": 7700,
       "title": "E-AUTO-STUCK on the right side of a named && or ||: say 'leave out the name, or nest', not 'establish it first with if h'; with the hint of SW-7691",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
@@ -72885,8 +72887,8 @@
     {
       "id": 7701,
       "title": "auto: the else branch of if a || b knows neither a nor b is true, but auto doesn't take the negated or apart",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
@@ -72899,7 +72901,7 @@
     {
       "id": 7702,
       "title": "Two proofs of the same proposition are refused as different: q l against q (s byComputing), and h.left against a match arm's r",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72908,7 +72910,9 @@
       "body": "docs/core.md rule I says proofs are never compared, so probably the elaborator's gap. Reproducers docs/proposals/named-conditions/and-then-decision.sw and match-goal.sw.\n\n23 Dec 20:05: given to the same lane as SW-7697, after it, as its own commit.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e2e0b98242"
+      ]
     },
     {
       "id": 7703,
@@ -73156,8 +73160,8 @@
     {
       "id": 7719,
       "title": "cases on a function that uses if h: gives E-MATCH-MOTIVE, or E-TYPE-MISMATCH 'expected True = True'",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -73170,17 +73174,19 @@
     {
       "id": 7720,
       "title": "Paper: prove a fact about a helper that uses abilities once, and use it under any handlers",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/proving-a-service.md finding 1: 'a request authenticate turns away changes nothing' can't be proved; the goal is 1,600 characters of foldComp. Reproducer stuck/unknown-caller.sw.",
+      "body": "docs/proposals/proving-a-service.md finding 1: 'a request authenticate turns away changes nothing' can't be proved; the goal is 1,600 characters of foldComp. Reproducer stuck/unknown-caller.sw.\n\n23 Dec 20:45: checked by the orchestrator: the sign-in theorem holds for layered.sw unchanged, 10 lines, by splitting on what the helper did (match reify). Corrects SW-7703's finding 1. Model result: Fable, worked, 13 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e43077933b"
+      ]
     },
     {
       "id": 7721,
@@ -73282,6 +73288,78 @@
         "kind:improvement"
       ],
       "body": "From SW-7706.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7728,
+      "title": "Proving through handlers, stages 1 and 2: cases offers 'match reify' on a stuck helper and stops advising a change to the program; the guide shows it; Throw.isItsResult and Fail.isItsResult in std",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/proving-through-handlers.md, recommendation 1 and 2.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7729,
+      "title": "cases splits a helper that can only stop by its outcome",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/proving-through-handlers.md, stage 3; opt-in if it slows or breaks a proof.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7730,
+      "title": "A hypothesis rewritten with 'rewrite … at h then' can't be matched on: E-MATCH-MOTIVE",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Reproducer docs/proposals/proving-through-handlers/stuck/rewritten-hypothesis.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7731,
+      "title": "A text prefix pattern is opaque to proofs: a match on stripPrefix doesn't find it",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Reproducer docs/proposals/proving-through-handlers/stuck/only-unauthorized.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7732,
+      "title": "Audit the elaborator's unmarked Value::var sites for proofs wrongly taken as different",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7702: enter_branch lost the proof mark; about 150 other calls not looked at.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
