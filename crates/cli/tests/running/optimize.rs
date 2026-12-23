@@ -20,6 +20,9 @@ mod small_numbers;
 #[path = "../../../native/tests/it/inline_numbers.rs"]
 mod inline_numbers;
 
+#[path = "../../../native/tests/it/array_matches.rs"]
+mod array_matches;
+
 /// Whether there's a clang to test with; if not, says the test is skipped.
 fn have_clang() -> bool {
     let found = Command::new("clang")
@@ -169,6 +172,19 @@ fn optimized_inline_numbers_agree_to_the_bit() {
     let (source, expected) = inline_numbers::inline_numbers();
     let ran = same_as_cranelift(&work_dir("optimize-inline"), "inline", &source, &[]);
     assert_eq!((ran.0, ran.1.trim_end()), (Some(0), expected.as_str()));
+}
+
+/// Array lookups that are matched on, whose bounds check clang can merge with
+/// the read's.
+#[test]
+fn optimized_array_matches_agree() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-array-matches");
+    let ran = same_as_cranelift(&dir, "matches", &array_matches::program(), &[]);
+    let expected = array_matches::EXPECTED.trim_end();
+    assert_eq!((ran.0, ran.1.trim_end()), (Some(0), expected));
 }
 
 /// Large bodies are divided into parts that tail-call each other: here every

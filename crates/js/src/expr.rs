@@ -1686,6 +1686,8 @@ pub(crate) fn array_native_js(op: ArrayNative) -> &'static str {
         ArrayNative::Replicate => {
             "(count) => (x) => arrayOfItems(new Array(Number(count)).fill(x))"
         }
+        ArrayNative::Inside => "(a) => (i) => i < BigInt(arrayItems(a).length)",
+        ArrayNative::Copy => "(a) => arrayOfItems(arrayItems(a).slice())",
     }
 }
 

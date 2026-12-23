@@ -2024,3 +2024,56 @@ fn fin_natives_need_fin_as_a_number() {
         assert!(names(g).is_empty());
     });
 }
+
+/// Matches on `Array.get` and `Array.copy`, whose operations no definition
+/// is bound to (`stitchwort_rt::array_matches`), mean on the reference
+/// interpreter what the definitions mean to the evaluator.
+#[test]
+fn array_matches_mean_what_the_definitions_do() {
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", &crate::array_matches::as_test())
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        assert_eq!(lower_everything(&session, "array matches"), 1);
+    });
+}
+
+/// A search whose matcher passes the next lookup to itself is a loop, which
+/// inlining the matcher where it is called would unfold (union-find ran six
+/// times slower for it, SW-7569).
+#[test]
+fn a_search_by_lookups_is_not_unfolded() {
+    let source = r#"
+import Std (Array, IO, List, Nat, Result)
+
+def root (parents: Array Nat): Nat → Nat → Result Nat Text
+  | Zero, _ => Err "out of fuel"
+  | Succ fuel, n => match parents.get n with
+    | None => Err "no such node"
+    | Some parent => if parent == n then Ok n else root parents fuel parent
+
+def joined (parents: Array Nat) (a b: Nat): Bool := match root parents 9 a, root parents 9 b with
+  | Ok x, Ok y => x == y
+  | _, _ => False
+
+def main(): {IO} () := IO.print "${joined (Array.fromList [0, 0, 1, 3]) 2 3}"
+"#;
+    with_stack(STACK, || {
+        let mut session = Session::for_stack(STACK);
+        session
+            .load("test.sw", source)
+            .unwrap_or_else(|e| panic!("doesn't check: {e:?}"));
+        let main = session.main().expect("main");
+        let program = lower_main(
+            &session.elab.ev(),
+            session.elab.options.limits,
+            main.term(),
+            main.row,
+        )
+        .expect("lowers");
+        let ir = program.to_string();
+        let lookups = ir.matches("%ArrayGet").count();
+        assert!(lookups <= 6, "{lookups} lookups:\n{ir}");
+    });
+}
