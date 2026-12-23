@@ -173,3 +173,22 @@ source = "aoc/inputs/2024/day03.txt"
 repeat = 200
 scale = "lines"
 stitchwort = "bench/compare/scan-specialised/main.sw"
+
+# The general set (SW-7538, docs/proposals/lean-benchmarks.md §4). `style` is
+# Stitchwort's over Lean's: P plain, E effects (an ability or a monad).
+
+# effect-handlers-bench's countdown: a `State` read and put 300,000,000 times.
+[countdown]
+set = "general"
+style = "E/E"
+args = ["300000000"]
+stitchwort = "bench/compare/countdown/main.sw"
+
+# countdown without the ability, against countdown's Lean program, so a mixed
+# pair: what `State` costs.
+[countdown-plain]
+set = "general"
+style = "P/E"
+lean = "Compare.Countdown"
+args = ["300000000"]
+stitchwort = "bench/compare/countdown-plain/main.sw"
