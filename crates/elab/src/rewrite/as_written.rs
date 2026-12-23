@@ -42,14 +42,14 @@
 //! different instance. Either leaves a goal that a later step may fail to
 //! prove, with that step's own error; neither can make a false goal check.
 
-use stitchwort_core::value::{Head, conv, eval, quote_at_most};
+use stitchwort_core::value::{Elim, Head, conv, eval, force, quote_at_most};
 use stitchwort_core::{Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::RewriteRule;
 
 use super::{
-    Compare, Equation, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule, key,
-    pending_metas, replace_occurrences, replace_occurrences_as,
+    Compare, Equation, Key, Place, Reading, Replaced, Search, Shape, discharge, elaborate_rule,
+    key, pending_metas, replace_occurrences, replace_occurrences_as,
 };
 use crate::check::{Ctx, Result};
 use crate::lift::replace_with;
@@ -269,7 +269,18 @@ fn steps_at_once(cx: &mut Ctx, goal: &Value) -> Result<bool> {
     let g = cx.g();
     let written = stitchwort_core::value::quote_as_written(&g, cx.level(), goal);
     let snapshot = Snapshot::take(cx);
-    match (written, cx.quote_folded(goal)) {
+    let folded = match cx.within_words(|| cx.quote_folded(goal)) {
+        // A call was computed, to a huge number: the readings differ.
+        Ok(None) => {
+            return match written {
+                Ok(written) if !deeper_than(&written, DEEPEST_WRITTEN) => Ok(true),
+                _ => Ok(false),
+            };
+        }
+        Ok(Some(folded)) => Ok(folded),
+        Err(e) => Err(e),
+    };
+    match (written, folded) {
         // Too deep to compare on the stack: as [`search_with`] does, such a
         // goal is left to the usual search.
         (Ok(written), Ok(folded)) => Ok(!deeper_than(&folded, DEEPEST_WRITTEN)
@@ -774,7 +785,11 @@ fn hidden_copy_in(
     let g = cx.g();
     // The left side first: where it is too large to read back, the check
     // can't be made, and the goal's unfolding, often as large, isn't built.
-    let lhs_term = cx.quote_unfolded(&equation.lhs)?;
+    let lhs_term = match cx.within_words(|| cx.quote_unfolded(&equation.lhs))? {
+        Some(lhs_term) => lhs_term,
+        None if no_candidate_for_huge(cx, &equation.lhs, motive)? => return Ok(false),
+        None => cx.quote_unfolded(&equation.lhs)?,
+    };
     // A left side that is a native's call kept as written (`0 * xs.size +
     // start`, over the glued call `xs.size`, docs/proposals/lazy-natives.md)
     // and computes to the right side (`start`) changes nothing in a copy the
@@ -865,6 +880,33 @@ fn hidden_copy_in(
     drop(search);
     outcome?;
     Ok(matched > 0)
+}
+
+/// Whether the unfolded `motive` plainly has no copy of the left side `lhs`,
+/// whose own unfolding is too much big-number work to read back: neither
+/// mentions an unknown, and nothing in the motive has the left side's head,
+/// which the search compares before anything else ([`key`]). `false` where
+/// that can't be told cheaply.
+fn no_candidate_for_huge(cx: &Ctx, lhs: &Value, motive: &Term) -> Result<bool> {
+    let g = cx.g();
+    let motive = cx.eval(motive)?;
+    if !cx.written_without_unknowns(lhs)? || !cx.written_without_unknowns(&motive)? {
+        return Ok(false);
+    }
+    let Some(lhs) = cx.within_words(|| Ok(force(&g, lhs.clone())?))? else {
+        return Ok(false);
+    };
+    let Value::Neutral(Head::Def(id), spine) = lhs else {
+        return Ok(false);
+    };
+    if !spine.iter().all(|e| matches!(e, Elim::App(..))) {
+        return Ok(false);
+    }
+    let head = Key::Def(id, spine.len());
+    let unfolded = cx.within_words(|| cx.quote_unfolded(&motive))?;
+    Ok(unfolded.is_some_and(|t| {
+        !(t.subterms()).any(|(t, binders)| key(t, binders).as_ref() == Some(&head))
+    }))
 }
 
 /// The variables of the context that the left side `lhs_term` (read back

@@ -1,0 +1,113 @@
+//! Goals that state a call which steps at once and heads for a number too
+//! large to keep, as `Nat.bitLengthWhen False n` does (2^(2^64)): `rewrite`
+//! keeps it as the call, and `search --at` gives up a proof that computes it (SW-7616, SW-7639).
+//!
+//! Each test counts big-number work, allowing more than anything bounded does
+//! but only a few seconds' of it, on numbers of a few megabytes: code that
+//! computes the call with no bound fails there, before it takes memory.
+
+use stitchwort_driver::driver::{Session, with_session};
+use stitchwort_syntax::Severity;
+
+const STACK: usize = 64 * 1024 * 1024;
+
+const WORDS: u64 = 30_000_000_000;
+
+/// `past 40 3 n` squares a number at each of 40 levels, each under a test on
+/// `n`: computing it heads for 3^(2^40) in a few hundred steps.
+const PAST: &str = "\
+import Std (Eq, Nat)
+
+def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
+  | Zero, b, _ => b
+  | Succ fuel, b, n => if b ≤ n then past fuel (b * b) n else b
+
+";
+
+/// `f`'s result, which must take at most [`WORDS`] words in `session`.
+fn counted<T>(session: &mut Session, f: impl FnOnce(&mut Session) -> T) -> T {
+    let allowance = session.elab.kernel.machine.budget.start_words(WORDS);
+    let result = f(session);
+    let budget = &session.elab.kernel.machine.budget;
+    // An attempt takes running out of words as its own answer, so one more
+    // word is asked for at the end.
+    let _ = budget.number_words(|| 1);
+    assert!(!budget.end_words(allowance), "it computed the huge number");
+    result
+}
+
+/// `theorem` checks after [`PAST`], without computing its call.
+#[track_caller]
+fn checks(theorem: &'static str) {
+    with_session(STACK, Session::for_stack, move |session| {
+        let text = format!("{PAST}{theorem}\n");
+        let loaded = counted(session, |s| s.load("rewrites.sw", &text).map(|_| ()));
+        assert!(loaded.is_ok(), "{loaded:?}");
+    });
+}
+
+#[test]
+fn rewrite_by_a_hypothesis_about_a_huge_call() {
+    checks(
+        "theorem byHypothesis ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 := rewrite h",
+    );
+}
+
+#[test]
+fn rewrite_by_a_proof_about_a_huge_call() {
+    checks(
+        "theorem byProof ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 :=
+  rewrite Eq.flipped (Eq.flipped h)",
+    );
+}
+
+#[test]
+fn rewrite_at_a_hypothesis_about_a_huge_call() {
+    checks(
+        "theorem atHypothesis ∀ (n: Nat) (h: past 40 3 n = 3) (e: past 40 3 n = 4): 3 = 4 :=
+  rewrite h at e then e",
+    );
+}
+
+/// A wrong claim about the call gets its error, whose notes read both sides
+/// as they compute.
+#[test]
+fn a_wrong_claim_about_a_huge_call() {
+    for (proof, code) in [("byComputing", "E-REFL"), ("h", "E-TYPE-MISMATCH")] {
+        with_session(STACK, Session::for_stack, move |session| {
+            let text = format!(
+                "{PAST}theorem wrong ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n = 4 := {proof}\n"
+            );
+            let loaded = counted(session, |s| s.load("wrong.sw", &text).map(|_| ()));
+            let errors = loaded.expect_err("it is wrong");
+            assert!(errors.iter().any(|d| d.code == code), "{errors:?}");
+        });
+    }
+}
+
+/// A proof `search --at` tries is given up rather than computing the call:
+/// `algebra` reads both sides unfolded.
+#[test]
+fn a_proof_tried_at_a_goal_with_a_huge_call() {
+    with_session(STACK, Session::for_stack, |session| {
+        let text =
+            format!("{PAST}theorem goal ∀ (n: Nat): past 40 3 n + 1 = 1 + past 40 3 n := ?\n");
+        let mut diagnostics = match session.load("goal.sw", &text) {
+            Ok(_) => Vec::new(),
+            Err(d) => d,
+        };
+        diagnostics.append(&mut session.warnings);
+        let span = (diagnostics.iter())
+            .find(|d| d.severity == Severity::Goal)
+            .and_then(|d| d.primary_span())
+            .expect("a goal");
+        let snapshot = (session.elab.goal_snapshot(span)).expect("the goal as it was");
+        let proof = (session.parse_expression("<proof>", "algebra")).expect("it parses");
+        let checked = counted(session, |s| {
+            s.elab
+                .check_proof_at(&snapshot, &[], None, &proof)
+                .map(|_| ())
+        });
+        assert!(checked.is_err());
+    });
+}

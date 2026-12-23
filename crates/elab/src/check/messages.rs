@@ -749,7 +749,8 @@ impl<'e> Ctx<'e> {
         let mut plain: Vec<(String, String)> = Vec::new();
         let mut noted: Vec<(usize, String, String)> = Vec::new();
         for value in values {
-            let Ok(term) = crate::interfaces::scanned(self, value) else {
+            let read = self.within_words(|| crate::interfaces::scanned(self, value));
+            let Ok(Some(term)) = read else {
                 continue;
             };
             let Ok(term) = self.e.zonk_keeping(&term, self.level(), &|_| true) else {
