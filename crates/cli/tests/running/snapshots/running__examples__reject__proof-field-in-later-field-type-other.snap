@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/proof-field-in-later-field-type-other.sw:8:21 ]
+   │
+ 8 │   | BothThen l r => r
+   │                     ┬  
+   │                     ╰── expected `other at`, but this has type `q l`
+───╯
