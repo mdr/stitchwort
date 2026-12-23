@@ -12,7 +12,9 @@ nothing else below depends on that.
 `Http.Limits`, `Response.toBytes` and `Http.Test.overBytes` are in std
 (`Http/Wire.sw`). Beyond §3's row it reads chunked bodies (without
 extensions or trailers), since http.md §2.3's chunk rows needed it;
-`Expect` is refused with 417.
+`Expect` is refused with 417. The reader keeps its place (SW-7735):
+the head is read once, a body by length is counted, chunks are read once
+each, and a refused or closed reader reads nothing more.
 
 **Since** (23 Dec 2026): the build order of §3 is tickets SW-7705 to
 SW-7710, and `Throw` (step 1) is in std. For the first version the
