@@ -73,15 +73,21 @@ pub struct Net {
     opened: u64,
     /// The top of every handle's number, drawn when the first is opened.
     key: Option<u64>,
-    /// Made by the first `net.listen`. A byte written to it (nothing does
-    /// yet: docs/proposals/net.md §3) is never read, so every `accept`
-    /// from then on finds it readable and answers `Stopping`.
+    /// Made by the first `net.listen` or `stop.heed`. A byte written to it
+    /// (by the catcher of signals, once the program heeds:
+    /// [`super::stop`]) is never read, so every `accept` from then on
+    /// finds it readable and answers `Stopping`.
     stop: Option<(PipeReader, PipeWriter)>,
+    /// Whether this program is the one [`super::stop`] would ask.
+    heeds: bool,
 }
 
 impl Drop for Net {
     /// Closes what the program left open, newest first.
     fn drop(&mut self) {
+        if self.heeds {
+            super::stop::forget();
+        }
         let mut open: Vec<&mut Slot> = self.slots.iter_mut().filter(|s| s.open.is_some()).collect();
         open.sort_by_key(|slot| std::cmp::Reverse(slot.opened));
         for slot in open {
@@ -269,11 +275,8 @@ impl Net {
         if !self.has_room() {
             return failure("TooMany", format!("{MAX_OPEN} handles are open"));
         }
-        if self.stop.is_none() {
-            match io::pipe() {
-                Ok(pipe) => self.stop = Some(pipe),
-                Err(error) => return system_failure(&error),
-            }
+        if let Err(error) = self.stop_pipe() {
+            return system_failure(&error);
         }
         // The standard library's `bind` turns address reuse on (on Unix),
         // so a restarted service can listen at once.
@@ -465,8 +468,35 @@ impl Net {
         let _ = wait(&mut fds, Some(Instant::now() + length));
     }
 
-    /// Asks the program to stop, as a later stage's signal thread will:
-    /// from now on `accept` answers `Stopping`.
+    /// The stop pipe's writing end, the pipe made if there is none yet.
+    fn stop_pipe(&mut self) -> io::Result<&PipeWriter> {
+        if self.stop.is_none() {
+            self.stop = Some(io::pipe()?);
+        }
+        Ok(&self.stop.as_ref().expect("just made").1)
+    }
+
+    /// `stop.heed`: `Number millis`, at most a day. From now on the first
+    /// signal that would end the program asks it to stop instead
+    /// ([`super::stop`]): `accept` answers `Stopping` and a pause ends, and
+    /// the program has that long to end. Answers `Absent`; anything but a
+    /// number that is zero or more changes nothing, and nor does a system
+    /// that won't give a pipe: the program is then ended at once, as if it
+    /// had never asked.
+    pub fn heed(&mut self, argument: Wire) -> Wire {
+        if let Wire::Number(millis) = argument
+            && millis.sign() != num_bigint::Sign::Minus
+            && let Ok(wake) = self.stop_pipe().and_then(PipeWriter::try_clone)
+        {
+            let millis = u64::try_from(&millis).map_or(MAX_WAIT_MILLIS, |m| m.min(MAX_WAIT_MILLIS));
+            super::stop::heed(wake, Duration::from_millis(millis));
+            self.heeds = true;
+        }
+        Wire::Absent
+    }
+
+    /// Asks the program to stop, as the catcher of signals does: from now
+    /// on `accept` answers `Stopping`.
     #[cfg(test)]
     fn ask_to_stop(&mut self) {
         let (_, write) = self.stop.as_mut().expect("a listener has been made");
