@@ -306,8 +306,7 @@ stitchwort = "bench/compare/k-nucleotide/main.sw"
 
 # The same program of ours against a Lean one on `Std.HashMap`, what a Lean
 # programmer would likely count with. The structures differ in kind, so this is
-# a second row, to be left out of the means (the harness has no key for that
-# yet).
+# a second row, which its `-hash` name keeps out of the means.
 [k-nucleotide-hash]
 set = "general"
 style = "L/L"

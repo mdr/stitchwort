@@ -36,8 +36,9 @@ OPTIONAL = {"js", "jit"}
 SETS = ["core", "wide", "general"]
 
 # A program named <other> plus one of these is another way of writing <other>
-# on our side. It is in no set's or style's mean.
-TWIN_SUFFIXES = ("-plain", "-mechanical", "-specialised")
+# on our side, or for "-hash", <other> against a Lean program on a hash map,
+# which Stitchwort doesn't have. It is in no set's or style's mean.
+TWIN_SUFFIXES = ("-plain", "-mechanical", "-specialised", "-hash")
 
 
 def is_twin(name):

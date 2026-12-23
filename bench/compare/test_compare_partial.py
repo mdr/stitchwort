@@ -134,6 +134,14 @@ class PartialResults(unittest.TestCase):
         self.assertIn("| core P/P | 2.00x (1 programs) |", md)
         self.assertIn("Mixed, listed and in no style mean: beta (E/P).", md)
 
+    def test_a_hash_map_row_is_in_no_mean(self):
+        ratios = {"k": {"lean": 2.0}, "k-hash": {"lean": 8.0}}
+        sets = {"k": "general", "k-hash": "general"}
+        styles = {"k": "L/L", "k-hash": "L/L"}
+        text = compare.geomean_lines(ratios, sets, styles)
+        self.assertIn("| general | - | 2.00x (1 programs) |", text)
+        self.assertIn("| general L/L | 2.00x (1 programs) |", text)
+
     def test_resume_keeps_timed_pairs(self):
         prior = self.write_partial(self.root / "prior.json")
         self.assertEqual(self.run_compare("--runners", "run", "--resume", str(prior)).code, 0)
