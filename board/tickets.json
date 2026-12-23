@@ -1,5 +1,5 @@
 {
-  "next": 7746,
+  "next": 7757,
   "tickets": [
     {
       "id": 47,
@@ -71564,8 +71564,8 @@
     {
       "id": 7614,
       "title": "Two stitchwort-rt tests fail on main since SW-7542: resuming_inside_a_match_runs_as_a_loop, the_work_per_element_is_constant",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -71829,17 +71829,19 @@
     {
       "id": 7632,
       "title": "Files leaves main's type: Files.onDisk turns it into IO, as every other framework ability is (D4173)",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.\n\n23 Dec 19:40: Net needs, from docs/proposals/postgres.md section 9: a time limit on receive, an explicit close, and starting TLS on an open connection. From service-crypto.md: later, the server certificate's hash.\n\n23 Dec 19:48: from docs/proposals/scopes.md: handles need a sweep that closes what a program, later a request, left open, with a log line; a transaction as a handle rolls back when closed without a commit.",
+      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.\n\n23 Dec 19:40: Net needs, from docs/proposals/postgres.md section 9: a time limit on receive, an explicit close, and starting TLS on an open connection. From service-crypto.md: later, the server certificate's hash.\n\n23 Dec 19:48: from docs/proposals/scopes.md: handles need a sweep that closes what a program, later a request, left open, with a log line; a transaction as a handle rolls back when closed without a commit.\n\nBuilt (84 min, est. 75): Files.onDisk over four host operations, Files gone from main's row, errors byte-identical in 36 operations on four runners, the formatter over 5,465 files 14.2 s before and 14.5 s after. Orchestrator's calls: E-JS-FILES stays until Node has the file rows. A fresh Fable review is running; then it merges after SW-7709, both changing the host table.\n\nReviewed (docs/reviews/SW-7632-files.md): merge, with a false sentence corrected. The author is joining it with SW-7709 on lane/SW-7632-net and adding the small findings there.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "eaab20821c"
+      ]
     },
     {
       "id": 7633,
@@ -72755,7 +72757,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md stage 2, over SW-7668's library; section 9 there says how stage 1 was built. D4169-D4171, D4175, D4176.\n\nBuilt: records, unions, new types, parameters, defaults, optional and proof fields, recursion through List and Option, the four options, refusals with a path. A fresh Fable review is running. Not built: marks declared by libraries (SW-7742), types that hold each other.",
+      "body": "docs/proposals/deriving-from-shape.md stage 2, over SW-7668's library; section 9 there says how stage 1 was built. D4169-D4171, D4175, D4176.\n\nBuilt: records, unions, new types, parameters, defaults, optional and proof fields, recursion through List and Option, the four options, refusals with a path. A fresh Fable review is running. Not built: marks declared by libraries (SW-7742), types that hold each other.\n\nReviewed by a fresh Fable agent (docs/reviews/SW-7692-json-mark.md): merge after fixes. One wrong result: an optional field with a default loses None on the way out and back. Two valid types refused: a parameter that isn't a Type, an instance declared below. Fixes of the first two under way on the branch; the rest go with SW-7747.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -72813,8 +72815,8 @@
     {
       "id": 7696,
       "title": "A graceful stop: finish the request in hand when asked to stop (stop.heed, stop.asked, net.accept answers stopping)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
@@ -72992,7 +72994,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.\n\n23 Dec 20:40: D4183, Matt: \"pipes look nice, let's do them\". Lane started, est. 60 min. The orchestrator's choices, not his: query and body on the path, list order with a hidden route refused, one way to write a route, Path.at starts a path, the request only when asked for.\n\n23 Dec 21:04: merged; read and rerun by the orchestrator (8 tests; the mistakes with tonight's compiler: the hidden-route error now names both routes). A path's type is a tuple of its holes, Path (ParcelId, Nat), and the handler takes the tuple: not what the D4183 page showed, so it is asked as D4184. Model result: Fable, worked, 22 min (est. 60).",
+      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.\n\n23 Dec 20:40: D4183, Matt: \"pipes look nice, let's do them\". Lane started, est. 60 min. The orchestrator's choices, not his: query and body on the path, list order with a hidden route refused, one way to write a route, Path.at starts a path, the request only when asked for.\n\n23 Dec 21:04: merged; read and rerun by the orchestrator (8 tests; the mistakes with tonight's compiler: the hidden-route error now names both routes). A path's type is a tuple of its holes, Path (ParcelId, Nat), and the handler takes the tuple: not what the D4183 page showed, so it is asked as D4184. Model result: Fable, worked, 22 min (est. 60).\n\nD4184 (Matt, 23 Dec 2026): \"yes, agree with recommendation\". A handler with two holes takes them as a pair, Path (ParcelId, Nat), as built.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -73022,17 +73024,24 @@
     {
       "id": 7709,
       "title": "Listening sockets: listen, accept, receive with a time limit, send, close, as host operations, with a scripted Net",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.\n\n23 Dec 20:26: Matt: Overmind works as another Fable build lane, not on rolling checks. It builds this one, from the branch lane/SW-7709 on GitHub (main, the host door and Bytes); merged here.\n\n23 Dec 20:36: step 1: std's rule on instances means Byte, Bytes and their six instances move to core together, not the types alone. The orchestrator's call; no other type of those names in the repository. Overmind carries on through step 2.",
+      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.\n\n23 Dec 20:26: Matt: Overmind works as another Fable build lane, not on rolling checks. It builds this one, from the branch lane/SW-7709 on GitHub (main, the host door and Bytes); merged here.\n\n23 Dec 20:36: step 1: std's rule on instances means Byte, Bytes and their six instances move to core together, not the types alone. The orchestrator's call; no other type of those names in the repository. Overmind carries on through step 2.\n\nFinished on Overmind 21:37 (Fable, about 70 min, est. 90 to 120). Now: a fresh Fable review here and the tests on this Mac. Then the example hashes are re-recorded at the merge.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "63a8136dd8",
+        "bb72aa5d63",
+        "38167ea02b",
+        "39bc9b9729",
+        "3d6cf8b7ec",
+        "fb5500570a"
+      ]
     },
     {
       "id": 7710,
@@ -73150,13 +73159,15 @@
       "body": "From SW-7669, now in Bytes/Utf8.sw.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "f189cec9dd"
+      ]
     },
     {
       "id": 7718,
       "title": "The counterexample search through handlers, and trying the program's own constants",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
@@ -73170,7 +73181,7 @@
     {
       "id": 7719,
       "title": "cases on a function that uses if h: gives E-MATCH-MOTIVE, or E-TYPE-MISMATCH 'expected True = True'",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73223,10 +73234,16 @@
         "kind:bug"
       ],
       "epic": "microservice",
-      "body": "Review of SW-7669, findings F1, F2, F4 to F7; reproducer hole.sw. F3 (toTextLossy) in its own ticket.",
+      "body": "Review of SW-7669, findings F1, F2, F4 to F7; reproducer hole.sw. F3 (toTextLossy) in its own ticket.\n\nFinished, and its Rust read by the orchestrator: an unproved byte stops as E-UNREACHABLE instead of a panic or an abort, find is linear whatever the bytes, Bytes has no .time until it has trusted ones. Orchestrator's call: a program with open goals that reaches an unreachable branch is E-UNREACHABLE, not E-INTERNAL. Merges in the next batch. Model result: Fable, worked, 75 min with SW-7723 (est. 75).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "a4de05978f",
+        "113c63e9bd",
+        "a389a87aa5",
+        "8a67fd7ca3",
+        "2632698902"
+      ]
     },
     {
       "id": 7723,
@@ -73241,13 +73258,16 @@
       "body": "Review of SW-7669, question 7: without the lemmas every reader loop needs fuel.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "f189cec9dd",
+        "140fadb260"
+      ]
     },
     {
       "id": 7724,
       "title": "Bytes.toTextLossy: one U+FFFD for each bad byte, or for each bad run as other languages do",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
@@ -73387,7 +73407,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.\n\nSW-7710 hit it too: a named route list whose handlers perform an ability has no type today, and first-service.md §0's Http.Routes {Throw ApiError} doesn't parse.",
+      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.\n\nSW-7710 hit it too: a named route list whose handlers perform an ability has no type today, and first-service.md §0's Http.Routes {Throw ApiError} doesn't parse.\n\nSW-7745 (the service chapter) meets it as well: def routes: Http.Routes e has to be explained in a chapter that otherwise needs no row variable, and a service whose handlers perform anything can't be named.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73523,7 +73543,7 @@
     {
       "id": 7742,
       "title": "How a library declares a mark of its own (D4171, D4175): design, after @[json]",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73531,7 +73551,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "marks.rs has one row, JSON's, read when a file is lowered, before any library loads. Decided: libraries declare their own marks. Open: how it is written, when a library's marks are known, and whether generation moves to the elaborator, where proof fields could be told by their sort (SW-7692's second question).",
+      "body": "marks.rs has one row, JSON's, read when a file is lowered, before any library loads. Decided: libraries declare their own marks. Open: how it is written, when a library's marks are known, and whether generation moves to the elaborator, where proof fields could be told by their sort (SW-7692's second question).\n\nPaper written and read (docs/proposals/declaring-marks.md on lane/SW-7742; merges with SW-7692). Its four questions are held until a second library wants a mark: how a library writes its mark [rec: an attribute on the interface, options as records]; json.as for json.text and json.digits [rec: yes]; a library's own refusals [rec: yes]; a mark needs its import [rec: yes]. Model result: Fable, worked, 10 min (est. 35).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73571,7 +73591,7 @@
     {
       "id": 7745,
       "title": "Guide chapter: write a service, from @[json] types and routes to curl, with quotes-today as its example",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73579,7 +73599,182 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "first-service.md §3, straight after the serving loop. Written on a branch holding SW-7692 and SW-7710 before they merge; merges after both.",
+      "body": "first-service.md §3, straight after the serving loop. Written on a branch holding SW-7692 and SW-7710 before they merge; merges after both.\n\nWritten (5 min, est. 35) and read: good. Merges after SW-7692 and SW-7710; then the note under main goes and the curl commands are run for real. The byte tests in the chapter shrink to one. Model result: Fable, worked.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "e651a03adb",
+        "d9333bb961"
+      ]
+    },
+    {
+      "id": 7746,
+      "title": "One address per route (D4185): /admin/ is 404; an empty, . or .. segment, or an escaped plain character, is 400",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "D4185, Matt, 23 Dec 2026: \"agree with your recommendation\". Only /admin reaches the route admin. /admin/ is answered 404; an address with an empty part, a . or .. part, or an escape of a letter, digit, -, ., _ or ~ is answered 400. From docs/reviews/SW-7734-http-reader.md, question 1. To settle while building: a text hole's value that is empty, . or .. has no address, so what link prints for it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7747,
+      "title": "@[json] is written after the type is checked, as Show is, not while parsing",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "declaring-marks.md §3 and half of its stage 1: the move alone, nothing a user writes changes. Gains: proof fields told by their sort, marked types that hold each other, recursion through any container with an instance, fmt no longer refuses a file with a misused mark, the ordering rule in module.rs goes. Covers SW-7743 and SW-7744 if it goes well.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7748,
+      "title": "type Std = | S is E-INTERNAL: deriving == for Std failed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From the review of SW-7692; on main too.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7749,
+      "title": "File operations on Node: bodies for file.read, write, list and info; then E-JS-FILES and its check go",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "From SW-7632.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7750,
+      "title": "HTTP library, from writing the service chapter: answering a request takes the routes as serving does; an empty details is left out of a refusal's body; a request printed as bytes for tests",
+      "status": "next",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7745's report, items 1, 8 and 9. A reader will try Http.answer routes, where the function wants routes.respond, while Http.serve takes the list. Every error body ends with \"details\":{}. Byte tests are hand-written HTTP with a computed length.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7751,
+      "title": "Two decisions in one match: match on Weight.parse and Zone.of together fails in a proof about a handler, because the second only appears once the first is decided",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7745's report, item 7; quoteNeverOver in docs/guide/examples/quotes.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7752,
+      "title": "Trusted times for Bytes, as Array has them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7722 refuses a .time for code that reaches a Bytes's list, since the natives cost less than the definitions.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7753,
+      "title": "A Text longer than the runtime can hold relies on the step charge failing: refuse it directly, as Bytes does since SW-7722",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "From SW-7722 (its F5).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7754,
+      "title": "Sockets, after the review: Clock.elapsed starts at 0 under --js; EPROTOTYPE on macOS is PeerGone; no-delay and one write per send; a fake as unkind as a network; close checks the kind",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-7709-net.md, F1 to F7 and items 3 to 5. Merges after SW-7709.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7755,
+      "title": "The unnamed if a || b whose right side needs the left tells its else branch nothing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "From SW-7719; the second half of SW-7701's reproducer.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7756,
+      "title": "Reading a path a request names: a pipe with no writer waits for ever, and a file can grow past the size check while it is read",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/SW-7632-files.md, findings 5 and 6; so before SW-7632 too. Matters once a service reads files a client names. Also: a malformed host answer reads as 'there is no disk here'.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
