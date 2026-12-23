@@ -172,21 +172,27 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
       host.say "listening on ${Http.Serve.address reach}:${listening.port}"
       Http.Serve.loop host settings respond listening.listener
 
---| Serves `routes` on `port` until the program is stopped:
---| `def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes`.
---| A list in which a route can never answer doesn't compile
---| ([`Http.Routes.hidden`]). It listens on this machine only unless
---| `reach` is `Net.Interface.Everywhere`, which a container needs.
+--| Serves `respond` on `port` until the program is stopped: the server of
+--| [`Http.serve`], for a service written as a function from a request to
+--| its response. Use it when the handlers perform an ability of the
+--| program's own: the ability goes on `respond`'s arrow, and is handled
+--| round the server.
 --|
---| Whatever the routes' handlers perform besides refusing and failing
---| (`e`) is for the caller to handle: round the whole server, or inside
---| each handler.
+--| ```
+--| def respond (request: Http.Request): {Throw Http.ApiError, Fail, Log} Http.Response :=
+--|   Http.Routes.respond [...] request
+--|
+--| def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
+--| ```
+--|
+--| For routes whose handlers only refuse and fail, [`Http.serve`] takes
+--| the list itself. It listens on this machine only unless `reach` is
+--| `Net.Interface.Everywhere`, which a container needs.
 --|
 --| It returns when the program is asked to stop (SIGTERM or SIGINT), once
 --| the request in hand is answered: it asks for a clean stop
 --| ([`Net.stopCleanly`]) within `settings.stopTime`.
-def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
-    [auto reachable: Http.Routes.hidden routes = []]
+def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
   Net.stopCleanly settings.stopTime
@@ -200,7 +206,26 @@ def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
       reach
       port
       settings
-      (request => Http.outcome (Http.Routes.respondUnchecked routes) request))
+      (request => Http.outcome respond request))
+
+--| Serves `routes` on `port` until the program is stopped:
+--| `def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes`.
+--| A list in which a route can never answer doesn't compile
+--| ([`Http.Routes.hidden`]). It listens on this machine only unless
+--| `reach` is `Net.Interface.Everywhere`, which a container needs.
+--|
+--| Whatever the routes' handlers perform besides refusing and failing
+--| (`e`) is for the caller to handle, round the whole server. When they
+--| perform an ability of the program's own, write the service as a
+--| function and serve it with [`Http.serveWith`], which this calls.
+--|
+--| It returns when the program is asked to stop (SIGTERM or SIGINT), once
+--| the request in hand is answered ([`Http.serveWith`]).
+def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
+    [auto reachable: Http.Routes.hidden routes = []]
+    (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
+    {IO, Fail, Partial | e} () :=
+  Http.serveWith (port := port) (Http.Routes.respondUnchecked routes) (reach := reach) (settings := settings)
 
 -- Tests, against scripted callers: no network.
 
