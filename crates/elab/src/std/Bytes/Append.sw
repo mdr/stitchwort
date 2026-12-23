@@ -68,6 +68,16 @@ theorem List.dropAppendWithin ∀ (xs ys: List a) (count: Nat)
     | Zero, _ => cases
     | Succ fewer, [x, ..rest] => List.dropAppendWithin rest ys fewer (arithmetic)
 
+--| Taking from a prefix is taking from the list, while the prefix is long
+--| enough.
+theorem List.takeTakeWithin ∀ (xs: List a) (count fewer: Nat)
+    (within: fewer ≤ count):
+    List.take (List.take xs count) fewer = List.take xs fewer :=
+  match fewer, count, xs with
+    | Zero, _, _ => cases
+    | Succ less, Succ before, [] => byComputing
+    | Succ less, Succ before, [x, ..rest] => Eq.cong (Cons x) (List.takeTakeWithin rest before less (arithmetic))
+
 -- Searching
 
 --| What [`Bytes.findIn`] found is still found, at the same place, with
@@ -216,3 +226,41 @@ theorem Bytes.findAppendResumed ∀ (bytes more: Bytes) (from: Nat) (wanted: Byt
                 List.dropAppendWithin bytes.toList more.toList from within
           rewrite longer, reached, dropped, <- landed, List.dropAppendWithin bytes.toList more.toList from within then
             Bytes.findInAppendSkipped sought from (List.drop bytes.toList from) more.toList skip missing byComputing
+
+--| The first `count` bytes of a join: those of the first part, then as
+--| many of the second as `count` still asks for.
+theorem Bytes.takeAppend ∀ (bytes more: Bytes) (count: Nat):
+    (bytes.append more).take count = (bytes.take count).append (more.take (count - (bytes.take count).length)) :=
+  Bytes.toListInjective
+    ((bytes.append more).take count)
+    ((bytes.take count).append (more.take (count - (bytes.take count).length)))
+    (Eq.flipped (List.takeAppendRest bytes.toList more.toList count))
+
+--| Bytes of length 0 are the empty bytes.
+theorem Bytes.emptyOfLength ∀ (bytes: Bytes) (none: bytes.length = 0): bytes = Bytes.empty := match bytes, none with
+  | { toList = [] }, none => byComputing
+
+--| Taking as many bytes as there are, or more, takes them all.
+theorem Bytes.takeAll ∀ (bytes: Bytes) (count: Nat) (all: bytes.length ≤ count): bytes.take count = bytes :=
+  Bytes.toListInjective (bytes.take count) bytes (List.takeAll bytes.toList count all)
+
+--| Taking from a piece taken is taking from the whole, while the piece is
+--| long enough.
+theorem Bytes.takeTake ∀ (bytes: Bytes) (count fewer: Nat)
+    (within: fewer ≤ count):
+    (bytes.take count).take fewer = bytes.take fewer :=
+  Bytes.toListInjective
+    ((bytes.take count).take fewer)
+    (bytes.take fewer)
+    (List.takeTakeWithin bytes.toList count fewer within)
+
+--| [`Bytes.findAppendResumed`] for bytes all there: when nothing was
+--| found in the first `searched` of them, the search of them all can start
+--| `wanted.length - 1` before the end of those.
+theorem Bytes.findTakeResumed ∀ (bytes: Bytes) (searched from: Nat) (wanted: Bytes)
+    (within: searched ≤ bytes.length)
+    (missing: (bytes.take searched).find from wanted = None):
+    bytes.find from wanted = bytes.find (Nat.max from (searched + 1 - wanted.length)) wanted :=
+  let taken: (bytes.take searched).length = searched := arithmetic [Bytes.lengthTake bytes searched]
+  let resumed := Bytes.findAppendResumed (bytes.take searched) (bytes.drop searched) from wanted missing
+  rewrite Bytes.appendTakeDrop bytes searched, taken at resumed then resumed
