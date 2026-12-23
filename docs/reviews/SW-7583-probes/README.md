@@ -11,4 +11,5 @@ instructions a step.
   branches), `fold-hand` (the fold at a fixed row), `partial-out` (partial
   code that stops at each print), `print-once` (the text built, then printed
   once).
-- `pure-eager`, `pure-pair`, `pure-record`: no ability; a value only one branch reads.
+- `pure-eager`, `pure-pair`, `pure-record`: no ability; a value only one branch
+  reads. `state-pair`: the same in a `State` loop (SW-7591).

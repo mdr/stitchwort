@@ -181,6 +181,49 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7591: a value only some branches read is built in those branches; a print that doesn't happen costs nothing (23 Dec 2026)
+
+- **Why.** A loop with a print that never happens cost 707 instructions a step
+  against 180 without it: the closure "what to do after the print" was built
+  before the test, and freed when there was nothing to print
+  ([SW-7583](../reviews/SW-7583-io-code.md), cause A). Pure code pays the
+  same for a list or record that one branch reads.
+- **What** (`crates/rt/src/sink.rs`, a pass of its own after `crate::direct`
+  and `share_closed_data`). A `let` of a closure, partial application or
+  constructor moves into the arms that read it, if another arm doesn't.
+  Unlike the brief's rule it also follows the variable into another `let`'s
+  value, where a `State` loop's twin has its branches: without that
+  `state-pair` stayed at 370.
+- **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
+  compilers built by `dev/build-base`; all 43 probes, the others within
+  0.6%):
+
+  | Probe | Before | After |
+  |---|---:|---:|
+  | `tail-never` | 707 | 180 |
+  | `tail-thousand` | 783 | 253 |
+  | `two-notes` | 1,232 | 189 |
+  | `helper-io`, `own-row`, `own-to-io` | 708 | 190 |
+  | `pure-pair` | 426 | 190 |
+  | `pure-record` | 268 | 105 |
+  | `state-pair` (new) | 370 | 120 |
+  | `rec-never` | 1,389 | 1,004 |
+  | `fold-never` | 1,796 | 1,421 |
+  | `map-never` | 3,437 | 3,090 |
+
+- **No real program gains.** Of the core ten and the rest of `bench/compare`,
+  33 of 43 IR dumps are the same text (pidigits, binary-trees, unionfind,
+  countdown and n-body among them). The ten that change move by at most 0.13%
+  (`cycles.py`, least of 3), but for octopus, +0.33% in each of four further
+  runs: its hot loop now makes a pair in the branch that needs it, and
+  so carries the emptied cell it reuses through a test **(cause read from the
+  IR, not profiled)**. Most of the changes are in parsers' twins.
+- **Cost.** Building matcher takes 0.3% more instructions and gives a 0.7%
+  larger executable; octopus the same and 0.1% smaller.
+- **Left.** If every arm of the first branch reads the variable, it stays,
+  even where an arm goes on to a branch that doesn't: `foreach-never` (1,311)
+  has this shape. Computations aren't moved (`pure-eager`, 669).
+
 ### SW-7567: the derived `Show` of a type held in lists of itself is linear in a list's length (23 Dec 2026)
 
 - **Why.** `T.%m1%items` (`derive_show.rs`), left over from SW-7523, appended

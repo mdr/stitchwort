@@ -23,27 +23,31 @@ fn costs(program: fn(u32) -> String, turns: u32) -> (usize, u64) {
 }
 
 /// What to do after the print is a closure of the turn's variables, made
-/// only on the turn that prints.
+/// only on the turn that prints. (The trace doesn't count closures, so this
+/// reads the loop's code.)
 #[test]
 fn a_print_that_does_not_happen_makes_no_closure() {
-    let program = |turns| {
-        format!(
-            r#"import Std (IO, Nat)
-def loop (i acc: Nat): Nat → {{IO}} Nat
+    let source = r#"import Std (IO, Nat)
+def loop (i acc: Nat): Nat → {IO} Nat
   | Zero => acc
   | Succ rest =>
     let next := (acc + i * i % 7) % 1000
-    if i == 5000 then IO.print "half" else ()
+    if i == 5 then IO.print "half" else ()
     loop (i + 1) next rest
-def main(): {{IO}} () := IO.print "${{loop 0 0 {turns}}}"
-"#
-        )
-    };
-    assert_eq!(costs(program, 10), costs(program, 60));
+def main(): {IO} () := IO.print "${loop 0 0 9}"
+"#;
+    assert_eq!(agrees(source), "half\n15\n");
+    same_trace(source);
+    let ir = with_stack(STACK, || {
+        lowered(source).0.display_named("Main.loop").to_string()
+    });
+    let (before, after) = ir.split_once("if ").expect("a test");
+    assert!(!before.contains('λ'), "{ir}");
+    let (prints, goes_on) = after.split_once("else").expect("two branches");
+    assert!(prints.contains('λ') && !goes_on.contains('λ'), "{ir}");
 }
 
-/// The same for a record around an array: the branch that doesn't read it
-/// still changes the array in place.
+/// A record around an array: the branch that doesn't read it still changes the array in place.
 #[test]
 fn a_record_only_one_branch_reads_is_not_made() {
     let program = |turns| {
