@@ -71592,7 +71592,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.\n\n23 Dec 17:08: built, Opus, 47 min with SW-7639 (est. 35): the ticket's example checks in under a second at about 10 MB (1.5 GB in 1 s before). No newly refused program found; one theoretical case (steps charged twice near the step limit). Fable review started.",
+      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.\n\n23 Dec 17:08: built, Opus, 47 min with SW-7639 (est. 35): the ticket's example checks in under a second at about 10 MB (1.5 GB in 1 s before). No newly refused program found; one theoretical case (steps charged twice near the step limit). Fable review started.\n\n23 Dec 17:30: Fable review: merge. 117 probes give identical terms and messages on both compilers, at the real limit and a forced one (which reaches the new path in 7 of them, plus three files aimed at it); no declaration made to fail newly. Verifier running.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71922,7 +71922,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7631's lane; the editor's proof search shares the code. Other attempts in closing.rs and search.rs have a step limit but no word limit. Run anything here under a memory cap.\n\n23 Dec 17:08: built with SW-7616; the three probe searches end at 622 to 716 MB. Fable review started.",
+      "body": "Found by SW-7631's lane; the editor's proof search shares the code. Other attempts in closing.rs and search.rs have a step limit but no word limit. Run anything here under a memory cap.\n\n23 Dec 17:08: built with SW-7616; the three probe searches end at 622 to 716 MB. Fable review started.\n\n23 Dec 17:30: Fable review: merge; same output and times on ordinary goals. A tried proof is given up at READ_WORDS in total, not per read, so a goal whose honest proof does over 2e9 words of big-number work would lose suggestions.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72023,7 +72023,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.",
+      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.\n\n23 Dec 17:30: more shapes from SW-7616's review (finding 1, with one-line reproducers in docs/reviews/SW-7616-review.md): rewrite repeatedly [h] with a closed rule and goal has reads of its own that the fix didn't reach; a left side one unfolding step away; an existential's witness left open. All as before the fix. rewrite repeatedly is the one to do first: it needs no decision.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
