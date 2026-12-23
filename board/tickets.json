@@ -1,5 +1,5 @@
 {
-  "next": 7617,
+  "next": 7630,
   "tickets": [
     {
       "id": 47,
@@ -16273,7 +16273,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).\n\n23 Dec 14:23: D4169 accepted with the page's button; to be confirmed by Matt in chat before building.",
       "created": "2026-11-15",
       "updated": "2026-12-23",
       "commits": [
@@ -70489,7 +70489,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\nLane done 14:33: conditions find Decidable.andThen and the new Decidable.orElse, whose right side is decided only if needed; Decidable.and/or stay as plain functions. List.decEq and Pair.decEq had the same fault and now stop at the first difference. Commits a943106dcb be5709b1c9.",
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\n23 Dec 14:34: built, Opus, 32 min (est. 30); lists and pairs under = also stop at the first difference. Fable review started (est. 30 min).\n\n23 Dec 14:50: Fable review: merge. No wrong answer, nothing stopped checking (tools/fmt, three AoC days, probes at the limits). Small text and test fixes with the builder; the slowdown on 8 or more parts is the next ticket.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71019,29 +71019,37 @@
     {
       "id": 7580,
       "title": "State with Fail compiled to plain code (open-row handlers, stage 1): union-find 105.7 G instructions to about 2.7 G",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.\n\n23 Dec 13:50: built by Opus, 95 min (est. 60, incl. a stall). state-fail 20,594 to 252 instructions a step; union-find (200,000 nodes) 105.0 G to 2.78 G, peak memory 29 to 103 MB (plain twin 74). Over the 2% line: foreach and list +3 to 4% with identical IR, cause unknown. Depth: a non-tail recursion under such a handler now has the ordinary limit (17 million deep used to finish natively, now E-RESOURCE), as the design says. Needs an independent review, wasm check, JS output, AoC 2024 day 17. Compilers: scratchpad/lane-7580/build/base-d967471901 (before), base-3cdb2d566b (after).\n\n23 Dec 14:01: with a Fable reviewer, est. 30 min.",
+      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.\n\n23 Dec 13:50: built by Opus, 95 min (est. 60, incl. a stall). state-fail 20,594 to 252 instructions a step; union-find (200,000 nodes) 105.0 G to 2.78 G, peak memory 29 to 103 MB (plain twin 74). Over the 2% line: foreach and list +3 to 4% with identical IR, cause unknown. Depth: a non-tail recursion under such a handler now has the ordinary limit (17 million deep used to finish natively, now E-RESOURCE), as the design says. Needs an independent review, wasm check, JS output, AoC 2024 day 17. Compilers: scratchpad/lane-7580/build/base-d967471901 (before), base-3cdb2d566b (after).\n\n23 Dec 14:01: with a Fable reviewer, est. 30 min.\n\n23 Dec 14:17: Fable review: merge (docs/reviews/SW-7580-review.md). No wrong result on nine routes; foreach and list's +3 to 4% is the runtime library's layout, the program's own code is identical; union-find's extra memory doesn't grow with the array. Merged, verifier running.\n\n23 Dec 14:23: NOT merged: taken out of main before any push. The verifier found the compiler panics lowering std (lower::the_library_s_determined_fields, opt.rs:2471: a constructor without fields taken for one with three). Back with its builder. The review's random programs and nine routes missed it.\n\n23 Dec 14:40: the panic fixed (4ebd789117), Opus, 17 min (est. 25). main had the same bug before this ticket: two handlers in one program, each running a list of functions, crash the compiler. No wrong answer found (an argument and 120 new random programs, not a proof). Merged again, verifier running.\n\n23 Dec 14:44: verifier passed (132 native, 148 rt, 14 clang tests, wasm). Model result: Opus, worked, 95 + 17 min (est. 60 + 25, incl. a stall); the panic slipped past its tests and the Fable review, the verifier caught it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "404304c5a9",
+        "3cdb2d566b",
+        "bbc5e9b2d5",
+        "dcd3d5711a",
+        "4c330bd9e9",
+        "bf6f976a44",
+        "4ebd789117"
+      ]
     },
     {
       "id": 7581,
       "title": "Fail.toResult inside State code compiled to a match (open-row handlers, stage 2)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71189,17 +71197,26 @@
     {
       "id": 7591,
       "title": "Build a closure or constructor in the branch that reads it, not before the test: 747 to about 185 instructions a step",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.\n\n23 Dec 13:38: built by Opus, 34 min (est. 30). A loop with a print that never happens: 707 to 180 instructions a step; no real program gains, octopus +0.33% slower. With a Fable reviewer.\n\n23 Dec 13:51: Fable review (docs/reviews/SW-7591-review.md on the branch): merge; no wrong result. Orchestrator's call, before merging: (1) lowering time is cubic on long let chains (720 lets: 9 to 358 ms): scan the body only when the value reads x; (2) try the reuse rule (don't move a constructor that would take over a cell its Match arm just freed; 0.5 to 0.9% slower otherwise, octopus's case), keep it only if it measures; (3) unit tests for Match arms and PartialApp; module doc: a constant's first read can move.\n\n23 Dec 14:01: three fixes from the review, Opus, est. 25 min.",
+      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.\n\n23 Dec 13:38: built by Opus, 34 min (est. 30). A loop with a print that never happens: 707 to 180 instructions a step; no real program gains, octopus +0.33% slower. With a Fable reviewer.\n\n23 Dec 13:51: Fable review (docs/reviews/SW-7591-review.md on the branch): merge; no wrong result. Orchestrator's call, before merging: (1) lowering time is cubic on long let chains (720 lets: 9 to 358 ms): scan the body only when the value reads x; (2) try the reuse rule (don't move a constructor that would take over a cell its Match arm just freed; 0.5 to 0.9% slower otherwise, octopus's case), keep it only if it measures; (3) unit tests for Match arms and PartialApp; module doc: a constant's first read can move.\n\n23 Dec 14:01: three fixes from the review, Opus, est. 25 min.\n\n23 Dec 14:23: the three fixes made, Opus, 20 min (est. 25): octopus -0.01% (was +0.31%), 720 lets 18 ms (was 386), tests. Merged, verifier running.\n\n23 Dec 14:28: verifier passed (122 native, 148 rt, 14 clang tests, wasm). Model result: Opus, worked, 34 + 20 min (est. 30 + 25); its Fable review found the compile-time cost and the reuse loss.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e10f6e0e28",
+        "11bf41d260",
+        "3a73693fd7",
+        "7522fb4f88",
+        "24e8e44b43",
+        "26ed0b4483",
+        "be452f27ce",
+        "dffc39d7cc"
+      ]
     },
     {
       "id": 7592,
@@ -71402,7 +71419,7 @@
       "labels": [
         "kind:docs"
       ],
-      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).",
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.\n\n23 Dec 14:11: Matt, tentatively: \"Possibly Files is a mistake to be supported in main\". The revision weighs it and words the question.\n\n23 Dec 14:13: D4168, Matt: no user native integrations for now; an FFI is on the backlog. The revision covers only what comes with Stitchwort.\n\n23 Dec 14:14: Matt: fine that main's type doesn't show a database is needed; the playground can't do arbitrary network connections anyway; not an important detail. He expects databases mostly over network connections.\n\n23 Dec 14:23: revised to D4166 and D4168 and merged: one general operation IO.host, no new syntax, network connections as the basic operation. Questions D4173 (Files out of main) and D4174 (network connections before a built-in database) on the page.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -71562,6 +71579,189 @@
         "kind:bug"
       ],
       "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7617,
+      "title": "How a service handles many requests at once: concurrency, cancelling and time limits (paper)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.\n\n23 Dec 14:17: paper done, 11 sample tests pass. Parking a request: about 1,500 instructions and 1 KB; 100,000 waiting fit in 100 MB; an operation costs about 7,000 instructions per handler it passes. Its three questions are kept for when a build is considered (defaults: a branch of Task.both gets a copy of the handlers around it; cancelled work is dropped; parking before workers, which is sequencing and the orchestrator's). Model result: Fable, worked, 13 min (est. 25).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7618,
+      "title": "Users' own native code: some kind of FFI (a project binding its own native library)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "D4168, Matt, 23 Dec 2026: \"not yet, some kind of FFI might be something we add to the backlog, but for now we'll not support user native integrations.\" The first design, with providers named in stitchwort.yaml, is in docs/proposals/host-abilities.md at commit b7d8354932.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7619,
+      "title": "E-POSITIVITY refuses a type's own name in the result of an effectful function field: rest: Nat → {e} Parked e a",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 1.1, 8). A scheduler over requests with open rows needs it. May touch the kernel's positivity check: a design question first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7620,
+      "title": "Storing resume as a function needs answer => resume answer, and the error shows internal names (Comp Std.Effect.NoOp ...)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7621,
+      "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7622,
+      "title": "An operation costs about 7,000 instructions for each handler it passes on its way out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7617: benchmark docs/proposals/concurrency/cost.sw. layered.sw's courier call passes three to five handlers. Not part of the current round (D4164); see handler removal.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7623,
+      "title": "Build blows up on many failing abilities: 8 abilities and 120 functions (1,364 lines) take over 100 s and 6 GB",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7580's review, the same before and after that change: python3 grow.py 8 120 4 (in docs/reviews/SW-7580-review.md or scratchpad/review-7580). Phase not found.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7624,
+      "title": "check takes about 21 s on a generated file of 200 nested lets (g-nest-200.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "Found by SW-7591's lane, with or without that pass; lowering takes under 4 ms, so it is the checker. The generator is in docs/reviews/SW-7591-review.md.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7625,
+      "title": "if h: a = b in main on two million-element List.replicate lists fails to check with E-RESOURCE, but passes in a function",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "body": "Found by SW-7547's lane; the same before that change. Lists: List.replicate (n + 1000000) 7.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7626,
+      "title": "Optimiser panics don't say which definition was being compiled",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7580's lane: naming the definition would have saved a rebuild with a print, and would make a user's report useful.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7627,
+      "title": "A named condition with 8 or more ∨ parts runs 2.5 times slower since SW-7547: andThen and orElse stop being inlined about seven deep, leaving a closure per evaluation",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7628,
+      "title": "xs.length <= i || xs.getLt i == x is a type mismatch, though docs/syntax.md says the i >= xs.length form works",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7547's review, the same before that change. def useLeftOr (xs: List Nat) (i x: Nat): Nat := if xs.length <= i || xs.getLt i == x then 1 else 0 gives E-TYPE-MISMATCH: expected ¬(xs.length ≤ i), but this has type Unit.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7629,
+      "title": "Long closed ∧ chains cost up to 44% more to check since SW-7547 (byDecision on 750 operands, 24.4 to 32.8 G)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "Finding L1 of docs/reviews/SW-7547-review.md. Literal list equality costs about 25 to 30% more net; everything else tried is within 5%.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

@@ -223,13 +223,13 @@ impl Replay {
         Ok(())
     }
 
-    /// The variable at `x` is constructor `c` of `d`, which has no fields:
-    /// how an empty-row variant fixes a row parameter
-    /// (`crates/rt/src/specialise.rs`), as the kernel's branch for that
-    /// constructor would.
-    pub fn assume_ctor(&mut self, g: &Ev, x: usize, d: DataId, c: usize) -> Result<()> {
+    /// The variable at `x` is the closed `constant`: how a variant for one
+    /// row fixes a row parameter (`crates/rt/src/specialise.rs`), as the
+    /// kernel's branch for its constructor would.
+    pub fn assume_constant(&mut self, g: &Ev, x: usize, constant: &Term) -> Result<()> {
         let _modes = KernelModes::enter(g, self.def);
-        self.substitute(g, x, Value::Ctor(d, c, Vec::new().into()))
+        let value = eval(g, &[], constant)?;
+        self.substitute(g, x, value)
     }
 
     /// Into the arm for number `k` of a number case on the variable at `x`.

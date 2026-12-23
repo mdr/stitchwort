@@ -1,29 +1,41 @@
-# Host abilities: how a library declares what the host performs
+# The door to the host: one operation under `IO`
 
 **Status:** a design paper for Matt's decisions (SW-7605, D4165, 23 December
-2026, Fable). Nothing is built. It is groundwork for
-[microservices.md](microservices.md), and every option is judged by what
+2026, Fable), rewritten the same day after his answers. Nothing is built. It
+is groundwork for [microservices.md](microservices.md), judged by what
 [microservices/layered.sw](microservices/layered.sw)'s `main` and tests would
 look like.
+
+**Decided, and what each fixes here** (Matt, 23 Dec 2026):
+
+- **D4166**: "`main` should be `IO` only (and/or `Fail/Partial` etc), but not
+  these arbitrary effects. These framework effects would be provided by a
+  framework runner and translated into IO as needed." So `Clock`, `Sql` and
+  a server are ordinary abilities with ordinary handlers, real and fake, and
+  the door to the host is underneath `IO`.
+- **D4168**: "not yet ... for now we'll not support user native
+  integrations." So everything behind the door is ours, shipped with the
+  compiler. §7 says what keeps users' own native code possible later.
+- That `main`'s type no longer names a database: "that's fine". In the
+  playground, an operation it can't perform stops the run with a clear
+  message. Nothing is worked out in advance.
 
 Labels: **[run]** I ran it today with the release compiler; **[read]** from
 this repository's code or docs, with file and line; **[web]** looked up on 23
 December 2026 on the page linked, **[web, summary]** where only a search
-summary of that page was seen; **[guess]** an estimate with nothing measured
-behind it. Sizes are agent time, in lane-hours.
+summary was seen; **[guess]** an estimate with nothing measured behind it.
+Sizes are agent time, in lane-hours.
 
 ## 0. The page that stands alone
 
 **The problem.** Everything a program does to the outside world is wired into
-the compiler by hand. `IO` has ten operations and `Files` four; no attribute
-marks them, the compiler just knows their names. One operation, `randomSeed`,
-is named in 23 files under `crates/`. A service needs a clock, environment variables, a
-listener, an HTTP client, SQLite and password hashing: six more of these, and
-then whatever the next program needs. This is our foreign function interface,
-so it is hard to change later.
+the compiler by hand. `IO` has ten operations and `Files` four; one of them,
+`randomSeed`, is named in 23 files under `crates/`. A service needs a clock,
+environment variables, network connections and password hashing, and each
+would be wired the same way.
 
-**What you'd write.** Someone using a clock writes what they'd write for any
-ability, and the test hands it a fake:
+**What you'd write.** Someone using a clock writes an ordinary ability and
+hands a test an ordinary handler:
 
 ```
 def stamp (line: Text): {Clock} Text := "${(Clock.now ()).value} ${line}"
@@ -31,116 +43,93 @@ def stamp (line: Text): {Clock} Text := "${(Clock.now ()).value} ${line}"
 test "stamped" := Clock.fixed (Instant 7) (() => stamp "hello") == "7 hello"
 ```
 
-A library author writes one new word, `host`, and a fake:
+Someone running a service writes a `main` whose type says `IO` and no more,
+and a framework's runner puts the real handlers on:
 
 ```
-host ability Clock where                       -- NEW: `host`
-  now: () → {Clock} Instant
-
-@[fake]                                        -- NEW: a host ability must have one
-def Clock.fixed (at: Instant) (prog: () → {Clock | e} a): {e} a := …
+def main(): {IO, Fail, Partial} () :=
+  let config := Service.fromEnvironment ()
+  Service.run config (request =>
+    Parcels.inSql (() => Courier.overHttp config.courier (() => serve tokens request)))
 ```
 
-and the operation's body in Rust (or C, or JavaScript for the browser), in a
-*provider*: a small library with one entry point that takes an operation and
-its argument as plain data and gives back the answer as plain data. Someone
-running a service names the real things in `main`'s type and nowhere else:
+Nothing in either is new syntax. Only std's authors see the door:
 
 ```
-def main(): {IO, Clock, Sqlite, Http.Server, Fail, Partial} () := …
+def Clock.real (prog: () → {Clock | e} a): {IO | e} a :=
+  handle prog() with
+    | return result => result
+    | Clock.now _, resume => resume (Instant (IO.host ("clock.now", Absent)).asNat)   -- NEW: IO.host
 ```
 
-The compiler supplies each one, or refuses before the program starts: "the
-playground can't perform `Sqlite`; in a test or here, handle it with
-`Sql.inMemory`". The service's tests don't change at all.
+**The recommendation.** With only our own bindings to carry, the design
+shrinks to one thing:
 
-**The recommendation.** One declaration, one boundary, three places a provider
-can live:
+1. *`IO` gains one operation,* `IO.host: (Text, Wire) → {IO} Wire`: the name
+   of a host operation and its argument as plain data (numbers, text, bytes,
+   lists, handles), answered with plain data. It is wired through the
+   runners once. After that a new host operation is a Rust function in a
+   table keyed by name, plus an ordinary Stitchwort wrapper in std beside the
+   library that uses it. No declaration form, no new syntax, nothing for
+   either formatter, and `IO.simulate` gains one clause for good.
+2. *The wrapper is where an answer is checked.* It is a `match` on plain
+   data, written in Stitchwort and total, so a wrong answer becomes an
+   error value or a default, and a value with a proof in it (a validated
+   weight) is rebuilt by checking. The checker never runs an operation, and
+   no host operation can claim to be pure, so none can make a proof wrong.
+3. *Network connections are the basic operation,* not SQLite (§5.4): Matt
+   expects a service's database to be across a network, and with no user
+   native code, sockets are how anyone adds a database or a client we didn't
+   ship: by writing its protocol in Stitchwort.
+4. *`Files` goes the same way* (Matt's tentative thought; question 1 in §6):
+   an ordinary ability with a real handler in std, `Files.onDisk`, out of
+   `main`'s row. Then there is one pattern, and `{IO}` means "the outside
+   world, all of it", which is what D3596 wanted the name to mean.
 
-1. *The declaration is Stitchwort's* (`host ability`), and a host operation is
-   always an ability operation, never a function that claims to be pure. The
-   checker never runs operations, so no host code can make a proof wrong.
-2. *The boundary is a message, not a C call into our values.* The argument is
-   copied out as plain data (numbers, text, bytes, lists, records, handles);
-   the answer is checked to be a value of the declared type as it comes back
-   in. Foreign code never touches the runtime's memory or reference counts,
-   which is where OCaml, Lean and Roc all report their binding bugs. It is
-   also the shape that lets a waiting request be parked later.
-3. *A provider is built in* (ours: `IO`, `Files`, `Clock`, in one table),
-   *linked in* (SQLite; a project's own, named in `stitchwort.yaml`), or
-   *another process* over a pipe. The last works today with no compiler
-   change: [host-abilities/sidecar.sw](host-abilities/sidecar.sw) is
-   `layered.sw` with its tests untouched and a `main` whose database, clock,
-   courier and request loop are a 64-line Python script holding real SQLite,
-   at 17 µs an operation **[run]**.
+This works today in miniature:
+[host-abilities/sidecar.sw](host-abilities/sidecar.sw) is `layered.sw` with
+its tests untouched and a `main` in `{IO, Partial}`, over a one-operation
+ability of exactly this shape (a name and text out, text back), with real
+SQLite and a clock on the other side of a pipe **[run]**.
 
-`IO` and `Files` move under the same declaration, so there is one mechanism,
-not two.
-
-**The cost.** About 35 to 55 lane-hours to a `curl` against the layered
-service with SQLite **[guess]**, in four stages of which the first (one table
-for the built-ins, 6 to 10 hours) pays for itself whatever is decided next.
-Linked-in providers are trusted not to corrupt memory, and `audit` must list
-them. Every operation pays a copy in and a copy out, which is noise beside a
-system call but rules this door out for hot pure functions (those stay
-compiler natives, pinned by hash as now). And binding authors must write a
-fake, which for a raw driver may be a handler that only refuses.
+**The cost.** About 30 to 45 lane-hours to a `curl` against the layered
+service with its data in Postgres **[guess]**; the first stage (`IO.host`,
+the clock and the environment) is 5 to 8. Names are strings, so a misspelt
+one is found when it runs, by std's own tests. Every host operation pays for
+building a small value each way and one handler above it, which is noise
+beside a system call.
 
 ## 1. What people would write
 
-### 1.1 Using one
+**Using an ability:** nothing new. [host-abilities/clock.sw](host-abilities/clock.sw)
+checks today **[run]**: the ability, two fakes (`Clock.fixed`,
+`Clock.ticking`), `stamp` and `timed`, two tests, two theorems about the
+fakes.
 
-Nothing new. A host ability is an ability: `{Clock}` in a row, `Clock.now ()`
-in the body, a handler in a test. [host-abilities/clock.sw](host-abilities/clock.sw)
-checks today **[run]**, with two fakes (`Clock.fixed`, `Clock.ticking`), a
-`timed` helper, a test, and two theorems about the fakes (§4.7).
+**Writing a framework ability** (std, or a framework's author): the ability,
+a real handler into `IO`, fakes. All ordinary code. A real handler either
+builds on other abilities' real handlers (`Sql.postgres` on `Net`) or, in
+std only by convention, calls `IO.host`. No rule requires a fake: it is just
+another handler.
 
-### 1.2 Binding one
-
-The Stitchwort half is the declaration, its fake, and ordinary code over them.
-The foreign half is a provider. §5 shows a clock, SQLite and a server in full.
-
-### 1.3 Running one: what `main`'s type says
-
-Today `main`'s row is `{IO}` with any of `Fail`, `Files` and `Partial`
-(`MainRow::ALL`, `crates/rt/src/ir.rs:84-95` **[read]**), and a declared
-ability left in it is refused: "other abilities must be handled inside `main`"
-(`E-MAIN-TYPE` **[run]**). Two ways to go:
-
-| | `main: {IO}` for everything | `main: {IO, Clock, Sqlite, Http.Server}` |
-|---|---|---|
-| Real handlers | `Clock.real: (() → {Clock \| e} a) → {IO \| e} a`, written by the binder | none: the runner is the handler |
-| What `{IO}` means | anything at all | the console |
-| What the build links | must scan the program for uses | what `main`'s row names |
-| Refusing in the playground | at the first operation, mid-run | before the run, naming the ability and its fake |
-| `audit` | needs its own analysis | reads the row |
-| Who else does it | Unison (`{IO, Exception}`), Roc (effectful `!` functions, one colour) | WASI worlds list imports; Koka and Effekt carry the effect on each extern **[web]** |
-
-**Recommended: the row names them.** It is D3595 carried on ("one ability per
-part of the outside world", `docs/worklog/2026-11-14.md:63` **[read]**), and
-it keeps the claim in `ability-granularity.md:350-355` that there is no raw
-layer under the abilities, "which is what makes `{Files}` a guarantee and not
-a habit" **[read]**. D3596's set names (`IO` as a name for several) still
-apply: a set is an abbreviation, and the row is what it expands to.
-
-**Who may add to it:** any `host ability` in scope for which the build has a
-provider. Providers come from two places only: the compiler's own, and the
-`hosts:` key of the *running project's* `stitchwort.yaml` (§4.10). A library
-can declare a host ability; it can't make your program link foreign code
-without a line in your project file.
+**Running:** `main`'s row stays `{IO}` with any of `Fail` and `Partial` (and
+`Files`, until question 1): `MainRow::ALL`, `crates/rt/src/ir.rs:84-95`;
+anything else is `E-MAIN-TYPE`, whose note already says "other abilities
+must be handled inside `main`" **[run]**. An application's own abilities
+(`Parcels`, `Courier`) are handled by the application into the framework's,
+inside the function it gives the runner (§5.2).
 
 ## 2. What we have
 
 **Declared like any ability, known by name.** `ability IO where …` is
 `crates/elab/src/std/core/IO.sw:24-34`; `Files` is
-`std/Files/Files.sw:168-172`. Nothing in the source marks them. They are host
-abilities because `crates/core/src/registry.rs:608-621` lists `Io` and a
-`Ctor(Builtin::Io)` per operation (`%print` … `%printError`), and `:631-649`
-does the same for `Files` and its reply types **[read]**. The elaborator names
-each operation's constructor `%op` and the registry matches names while the
-prelude loads (`registry.rs:903-921`); lowering turns each into a constructor
-index held in `Shapes` (`crates/rt/src/lower.rs:306-394`, `ir.rs:170-251`).
-No content hash is involved for operations **[read]**.
+`std/Files/Files.sw:168-172`. Nothing in the source marks them. They are
+performed by the host because `crates/core/src/registry.rs:608-621` lists
+`Io` and a `Ctor(Builtin::Io)` per operation, and `:631-649` does the same
+for `Files` and its reply types **[read]**. The registry matches names while
+the prelude loads (`registry.rs:903-921`); lowering turns each into a
+constructor index in `Shapes` (`crates/rt/src/lower.rs:306-394`,
+`ir.rs:170-251`) **[read]**.
 
 **Performed in three hand-written dispatches.**
 
@@ -150,264 +139,192 @@ No content hash is involved for operations **[read]**.
 | Machine (also `run --native`, built executables, the playground) | `Runner::perform`, `crates/rt/src/run.rs:1173-1269`; `perform_files` `:1290-1356` | an `if` chain on constructor tags |
 | JavaScript | `const perform`, a `switch` in the `RUNNER` string, `crates/js/src/run.rs:681-769` | JavaScript source in a Rust string |
 
-The first two share the actual system calls (`crates/rt/src/host.rs`,
-`files.rs`). **Native code performs nothing itself**: built executables run
-the same `Runner`, generic over an `Executor` (`rt/src/run.rs:185`,
+The first two share the system calls (`crates/rt/src/host.rs`, `files.rs`).
+**Native code performs nothing itself**: built executables run the same
+`Runner`, generic over an `Executor` (`rt/src/run.rs:185`,
 `native_abi.rs:1506`), and compiled code hands each operation back to it
-**[read]**. `partial.md:780-785` states this as a rule: a step "describes host
-requests; it never performs them", and "a foreign function that may not return
-is an operation of a host signature" **[read]**. So the runtime already has
-the shape this paper recommends; what's missing is a table and a declaration.
+**[read]**. `partial.md:780-785`: a step "describes host requests; it never
+performs them" **[read]**. So an operation is already a message to the
+runner; `IO.host` only makes one of them general.
 
 **The other runners.** `build --js` exports pure functions only
-(`crates/js/src/exports.rs:148-152`), so it performs nothing; `run --js` does,
-and refuses a `Files` main with `E-JS-FILES` (`driver/src/driver.rs:2031-2039`).
+(`crates/js/src/exports.rs:148-152`); `run --js` performs operations and
+refuses a `Files` main with `E-JS-FILES` (`driver/src/driver.rs:2031-2039`).
 The playground is the machine compiled to WebAssembly
-(`crates/web/src/lib.rs:699-745`, `live.rs:103-125`), with entropy swapped for
-`crypto.getRandomValues` through a `set_random_source` hook (`rt/src/host.rs:308-313`);
-it has no `Files` handling of its own, and operations answer "not supported on
+(`crates/web/src/lib.rs:699-745`), with entropy swapped in through a hook
+(`rt/src/host.rs:308-313`); `Files` operations there answer "not supported on
 this platform" (`docs/reviews/SW-3338-files.md:140-149`) **[read]**.
 `IO.simulate` and `Files.simulate` are ordinary handlers in std
-(`IO.sw:75-92`, `Files.sw:287`) **[read]**: they are the fakes, already.
+(`IO.sw:75-92`, `Files.sw:287`).
 
-**What adding one operation touches.** `randomSeed` (case-insensitive, with
-`random_seed`) is in 23 files under `crates/` and one browser test: the
-registry, lowering, the IR's shapes, the wire encoding, both runners, the
-JavaScript runner, the playground, `IO.simulate`, `Terminal`'s handler, four
-unit-test stubs and nine test files **[read]**. SW-3258 (consider a shared
-table) is on the board.
+**What adding one operation touches.** `randomSeed` is in 23 files under
+`crates/` and one browser test: the registry, lowering, the IR's shapes, the
+wire encoding, both runners, the JavaScript runner, the playground,
+`IO.simulate`, `Terminal`'s handler, four unit-test stubs and nine test files
+**[read]**. SW-3258 (consider a shared table) is on the board.
 
 **Natives are a different thing.** A runtime native replaces a definition
-*written in Stitchwort* when that definition's content hash equals the hash
-the Rust was written for (`crates/rt/src/natives.rs:208-235`; 60 such, and 31
-kernel pins in `crates/core/src/pins.rs:84`); on a mismatch the definition is
-compiled as written **[read]**. There is no per-native function pointer: one
-`eval(shapes, op, args: &[&Value]) -> Value` (`rt/src/prims.rs:506`) matches
-on the operation. `backend-trust.md:263-269` rejects putting the pin in std
-source, and notes that Lean binds `@[extern]` by name, unchecked **[read]**.
-Nothing here changes that: natives are trusted *to agree with a definition*,
-host operations have no definition to agree with.
+*written in Stitchwort* when its content hash equals the one the Rust was
+written for (`crates/rt/src/natives.rs:208-235`; 60 of them, and 31 kernel
+pins in `crates/core/src/pins.rs:84`) **[read]**. A native is trusted *to
+agree with a definition*; a host operation has no definition to agree with.
+Nothing here changes natives.
 
-**A value at the boundary today** is the machine's `Value`
-(`rt/src/value.rs:34-60`): `Nat(u64)` or `BigNat`, `Int`, `Float`, `Text` (a
-slice of a shared buffer), `Array`, `Fun`, constructors as `Tag` or `Data`,
-lists as cons cells, counted with `Rc`. There is no bytes variant:
-`readBytes` builds a list of `Nat` (`rt/src/run.rs:1240-1245`). The reference
-runner uses the kernel's own, separate, value type **[read]**. So "the
-boundary" is already two representations, converted by hand per operation.
+**Values.** The machine's `Value` (`rt/src/value.rs:34-60`) has `Nat(u64)` or
+`BigNat`, `Int`, `Float`, `Text`, `Array`, `Fun`, constructors as `Tag` or
+`Data`, counted with `Rc`; there is no bytes variant (`readBytes` builds a
+list of `Nat`, `rt/src/run.rs:1240-1245`), and the reference runner has its
+own value type **[read]**. So each operation's reply is built twice by hand
+today.
 
-**Linking.** `build --native` links the program's objects with
-`libstitchwort_standalone.a` (core, rt, syntax, host and the allocator;
-`crates/standalone/Cargo.toml:12`) using `$CC`, the system libraries and
-`-dead_strip` or `--gc-sections` (`crates/cli/src/build.rs:56-78,631-656`).
-No ability is feature-gated **[read]**. The sidecar sample builds to 2,265,384
-bytes with `--optimize` **[run]**.
+**Speed at the root.** "An operation is a trip to the runner": printing
+every step costs 7,583 instructions a step, of which crossing one
+translating handler is 3,333 (`docs/reviews/SW-7583-io-code.md:41,87-94`).
+Its fix performs `IO` in place when no handler is pending (`:141-155`)
+**[read]**.
 
-**Performing at the root is slow, and SW-7583 would change how.** "An
-operation is a trip to the runner": a loop that prints every step costs 7,583
-instructions a step (`docs/reviews/SW-7583-io-code.md:41,87-94`). Its fix is
-`%perform(op)` done in place when no handler is pending (`:141-155`)
-**[read]**. That review is about speed, not about the duplication (the survey
-found the duplication discussed in `file-io-and-text.md:72-77` and
-`docs/reviews/SW-3338-files.md:356-360` instead). The two meet in one place:
-an operation performed in place can't be parked, so the table of §5 needs a
-flag per operation, "never waits", and only those may take SW-7583's path.
+**Earlier positions.** D3595: `Files` its own ability, "one per part of the
+outside world"; D3596: `IO` becomes the name for the set of them
+(`docs/worklog/2026-11-14.md:63`; `ability-granularity.md:710-721`; the set
+names are SW-3267 and SW-3268) **[read]**. `ability-granularity.md:350-355`:
+"Stitchwort has no foreign functions: the runner performs a fixed table of
+operations". D1289: system `cc` and a prebuilt library. `build --native`
+links `libstitchwort_standalone.a` with `-dead_strip` or `--gc-sections`
+(`crates/cli/src/build.rs:56-78,631-656`); the sample is 2,265,384 bytes
+with `--optimize` **[run]**.
 
-**Earlier positions.** No decision on foreign functions exists. `DESIGN.md:967`
-plans a command "listing every `assume`, foreign function, proof hole and
-conjecture"; `audit` today lists axioms and unfinished proofs, not natives or
-host operations (`crates/driver/src/audit.rs:34,56-69`). File host code is
-"trusted to that extent" by a conformance test of real against simulated
-(`file-io-and-text.md:372-381`). D1289: system `cc` and a prebuilt library.
-The repository is MIT (`README.md:75`); no paper mentions the licences of
-linked code **[read]**.
-
-## 3. The options
-
-### 3.1 What others do, and what they regret
+## 3. What others do, and the options
 
 | Language | Mechanism | Regret or cost |
 |---|---|---|
-| Roc | The *platform*'s host owns `main` and implements every effect; hosted functions are declared without bodies in the platform header; compiled Roc reaches the host only through `roc_alloc` and friends plus those symbols **[web, summary: [platforms](https://roc-lang.org/platforms), [modules](https://www.roc-lang.org/docs/main/langref/modules/)]** | Generated glue with wrong struct sizes and tag offsets ([#13716](https://github.com/roc-lang/roc/issues/13716), **[web, summary]**); unhelpful link errors for platform authors ([#12067](https://github.com/roc-lang/roc/issues/12067)); older threads show host authors managing reference counts by hand. `Task` was replaced by effectful `!` functions ([0.1.0 notes](https://rtfeldman.com/roc-0.1.0)) **[web]** |
-| Koka | `extern` with a body per target (`c`, `js`, `cs`), the effect in its type: `extern xprints(s: string): console ()` ([console.kk](https://raw.githubusercontent.com/koka-lang/koka/dev/lib/std/core/console.kk)) **[web]** | Nothing found saying the types are checked; presumably trusted |
-| Effekt | `extern def` with `js`, `chez`, `llvm` bodies and an Effekt fallback; captures written by hand "since Effekt doesn't know anything about externs": `io` by default, `{}` pure, `async`; `extern resource` ([FFI tour](https://effekt-lang.org/tour/ffi)) **[web]** | A wrong `{}` is unchecked purity |
-| Unison | For years no user FFI: `IO` builtins fixed in the runtime; Cloud's `Remote`, `Storage`, `Http` handled by the cloud runtime ([docs](https://www.unison.cloud/docs/core-concepts/)). 1.0 lists "dynamic FFI to DLLs" and 2.0 adds C callbacks ([1.0](https://github.com/unisonweb/unison/releases/tag/release/1.0.0), [2.0](https://github.com/unisonweb/unison/releases/tag/release/2.0.0)) **[web]** | They ended up adding the C door anyway, callbacks included |
-| Gleam | `@external(erlang, "mod", "fn")`, one per target, a Gleam body as fallback ([externals](https://gleam.run/documentation/externals/)) **[web]** | The compiler "cannot verify that the function implemented in the other language returns the specified types"; "should be used sparingly" |
-| Lean 4 | `@[extern "c_name"]` on a definition, `@[implemented_by]`, external classes with `finalize` for handles | The FFI "was designed for internal use in Lean and should be considered unstable"; owned and borrowed (`@&`) parameters ([reference](https://lean-lang.org/doc/reference/latest/Run-Time-Code/Foreign-Function-Interface/)). `native_decide` trusts every `@[extern]` and "can create invalid proofs" when one disagrees with its definition ([validating proofs](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)) **[web]**. Link-order trouble with several `extern_lib` **[web, summary]** |
-| OCaml | `external f: t = "stub"`; C stubs follow `CAMLparam`/`CAMLreturn` rooting rules; custom blocks with finalisers; release the runtime lock to block, and then "must not access any OCaml data" ([manual](https://ocaml.org/manual/5.3/intfc.html)) **[web]** | The rooting rules are a known bug source ([a checker built for them](https://arxiv.org/abs/2307.14909), **[web, summary]**). "It is not possible for an effect to cross a call to `caml_callback`" ([effects](https://ocaml.org/manual/5.3/effects.html)) **[web]** |
-| Rust | `unsafe extern` blocks (required since edition 2024), signatures the author's responsibility; `foo-sys` crates with `links`, one package per native library ([edition guide](https://doc.rust-lang.org/edition-guide/rust-2024/unsafe-extern.html), [build scripts](https://doc.rust-lang.org/cargo/reference/build-scripts.html)) **[web]** | Build scripts; a safe wrapper crate per library is the convention, not a check |
-| WASI, component model | WIT *worlds* list imports and exports; values are copied between memories ("shared-nothing"); *resources* are handles with `own`/`borrow` and destructors ([WIT](https://component-model.bytecodealliance.org/design/wit.html), [explainer](https://github.com/WebAssembly/component-model/blob/main/design/mvp/Explainer.md)). `wasi:http/proxy` *exports* `incoming-handler`: the host calls the guest ([proxy.wit](https://raw.githubusercontent.com/WebAssembly/wasi-http/main/wit/proxy.wit)) **[web]** | 0.2's async didn't compose; 0.3, with native `async`, was announced in June 2026 with toolchains catching up ([article](https://bytecodealliance.org/articles/WASI-0.3)) **[web]**. Copying costs; a reported 3.5× on synchronous paths under async **[web, summary]** |
-| Erlang | Ports: another OS process over standard input and output. NIFs: C in the VM | "A native function that crashes will crash the whole VM"; a NIF should return within about 1 ms or use dirty schedulers ([erl_nif](https://www.erlang.org/doc/apps/erts/erl_nif.html), [ports](https://www.erlang.org/doc/system/ports.html)) **[web]** |
+| Unison | For years no user FFI: `IO` builtins fixed in the runtime, and Cloud's `Remote`, `Storage`, `Http` handled by its runner ([docs](https://www.unison.cloud/docs/core-concepts/)). 1.0 lists "dynamic FFI to DLLs", 2.0 adds C callbacks ([1.0](https://github.com/unisonweb/unison/releases/tag/release/1.0.0), [2.0](https://github.com/unisonweb/unison/releases/tag/release/2.0.0)) **[web]** | The closest to where D4166 and D4168 put us; they added the C door years later |
+| Roc | The *platform*'s host owns `main` and implements every effect **[web, summary: [platforms](https://roc-lang.org/platforms)]** | Generated glue with wrong struct sizes ([#13716](https://github.com/roc-lang/roc/issues/13716), **[web, summary]**); poor link errors for platform authors ([#12067](https://github.com/roc-lang/roc/issues/12067)) **[web]** |
+| Koka, Effekt | `extern` with a body per target, the effect written by hand ([console.kk](https://raw.githubusercontent.com/koka-lang/koka/dev/lib/std/core/console.kk), [FFI tour](https://effekt-lang.org/tour/ffi)) **[web]** | Effekt: "doesn't know anything about externs"; a wrong pure mark is unchecked |
+| Gleam | `@external(erlang, "mod", "fn")` ([externals](https://gleam.run/documentation/externals/)) **[web]** | "cannot verify that the function implemented in the other language returns the specified types" |
+| Lean 4 | `@[extern "c_name"]`, `@[implemented_by]` | The FFI "should be considered unstable" ([reference](https://lean-lang.org/doc/reference/latest/Run-Time-Code/Foreign-Function-Interface/)); `native_decide` trusts every `@[extern]` and "can create invalid proofs" ([validating proofs](https://lean-lang.org/doc/reference/latest/ValidatingProofs/)) **[web]** |
+| OCaml | `external f: t = "stub"`; C stubs follow GC rooting rules ([manual](https://ocaml.org/manual/5.3/intfc.html)) **[web]** | Rooting rules are a known bug source **[web, summary]**; "it is not possible for an effect to cross a call to `caml_callback`" ([effects](https://ocaml.org/manual/5.3/effects.html)) **[web]** |
+| WASI, component model | Worlds list imports and exports; values copied between memories; resources are handles with destructors ([WIT](https://component-model.bytecodealliance.org/design/wit.html), [explainer](https://github.com/WebAssembly/component-model/blob/main/design/mvp/Explainer.md)) **[web]** | 0.2's async didn't compose; 0.3 announced June 2026 ([article](https://bytecodealliance.org/articles/WASI-0.3)) **[web]** |
+| Erlang | Ports: another OS process on standard input and output. NIFs: C in the VM | "A native function that crashes will crash the whole VM" ([erl_nif](https://www.erlang.org/doc/apps/erts/erl_nif.html), [ports](https://www.erlang.org/doc/system/ports.html)) **[web]** |
 
-Three lessons recur. Exposing the runtime's own value layout to foreign code
-is what people regret (OCaml's roots, Lean's ownership marks, Roc's glue).
-Letting foreign code claim purity is what breaks proofs (Lean). And systems
-that started closed opened a general door later (Unison), while the newest
-design in the list (the component model) chose copied values, handles and
-declared worlds.
+Two lessons matter for what is left of the design: foreign code that can
+claim purity is what breaks proofs (Lean), and handing foreign code the
+runtime's own value layout is what binding authors regret (OCaml, Lean, Roc).
+Neither can happen here while the bindings are ours and under `IO`.
 
-### 3.2 The five options against the service
+**Is a declaration in Stitchwort needed at all?** Three forms were weighed,
+for bindings only we write:
 
-| | What `main` and tests look like | For | Against |
-|---|---|---|---|
-| **(a) Built-ins, one table** | As §1.3, for abilities we ship | Small; no new trust; fixes today's 23 files | Closed: nobody else can bind Postgres or Redis; every binding is our maintenance; every executable carries everything unless gated |
-| **(b) `host ability`, provider linked at build** | As §1.3, for any ability | Open; the declaration is checked Stitchwort; one mechanism | A provider interface to keep stable; linked foreign code is trusted for memory safety |
-| **(c) Platforms** | `main` belongs to the host; the project picks one platform and gets its fixed abilities | Host-owned loop and concurrency for free; exact control of size | Every new *shape* of program needs someone to write a host; a library needing an effect is tied to platforms that offer it; two languages before "hello" |
-| **(d) Messages to another process** | As §1.3 written with one `Host.call` ability over `IO` | Works today **[run]**; a crash or leak is the other process's; any language; nothing to trust in-process | 17 µs an operation **[run]**; two things to deploy; no browser |
-| **(e) A C function interface, wrappers in Stitchwort** | `extern "C" def sqlite3_open: …` plus a hand-written ability over it | Bind a C library with no provider at all | The regrets above, all of them: layout, ownership, purity claims, callbacks, blocking calls, and no JavaScript target |
-
-**The mix recommended:** (b)'s declaration with (d)'s boundary. The interface
-between the runtime and a provider is one message-shaped call, *perform this
-operation on this plain data, answer with plain data*, and a provider behind
-it may be (a) a row in the runtime's table, (b) a linked library, or (d) a
-process on a pipe. From (c) take the idea that the project file, not a
-dependency, says what foreign code is linked (WIT's world). From (e) take
-nothing user-visible: C calls happen inside a provider, written in a language
-with a C interface of its own.
-
-## 4. What each question comes to
-
-### 4.1 Trust and soundness
-
-"Checking never runs effects" is principle 2 (`DESIGN.md:966` **[read]**), and
-an operation has no defining equation: the kernel knows a host operation only
-as a constructor of its ability's signature. So nothing true or false can be
-proved about a *real* answer, and a provider can't make a checked proof wrong.
-What it can do is break the *running program*, which trusts its types:
-compiled code doesn't test constructor tags it has proved impossible, and
-proofs are erased. So:
-
-| Hazard | Rule |
-|---|---|
-| An ill-shaped answer (a tag out of range, text that isn't UTF-8, a list where a number goes) | The runtime decodes every answer *at the declared type*; a failure is a run error naming the provider and operation. Today's hand-written operations get this by construction; a general door has to do it |
-| An answer carrying a proof (`Weight`, with its `ok` field) | Not allowed in a host operation's types (`E-HOST-TYPE`). The library's wrapper makes the proof by checking, as `Parcel.fromRow` does in the sample: a row whose weight fails `Weight.parse` is no parcel **[run]**. `Fin n` with a literal bound is the one exception, range-checked at the boundary |
-| An answer type the kernel thinks is empty (`exit: Nat → {Process} Empty`) | Legal, and it means "doesn't come back". No value decodes at an empty type, so a provider that answers anyway gets the run error above, not a proof of `False` at run time |
-| A function as an argument | Not in the first version (§4.5); later, only functions the *runtime* calls, never a pointer the provider calls |
-| An argument carrying a proof | Fine: the proof is erased and the provider never sees it. The provider can't rely on it either, since a fake-built value never reached it |
-| An operation that claims to be pure | Can't be said. `host` applies to an ability's operations only. A fast pure function (SHA-256, say) is written in Stitchwort and may get a compiler native pinned by hash as today, trusted to agree with its definition; that stays ours, in the pin table |
-| Linked foreign code scribbles on memory | Trusted not to; nothing checks it. The process transport (d) is the answer when that trust isn't wanted |
-
-**What `audit` must list**, for a program: each host ability reachable from
-`main` (they are in its row); for each, where its provider comes from (built
-in, the project's `hosts:` line, a process), the content hash of the
-declaration the provider was built for, its fake, and its stated licence.
-`DESIGN.md:967` planned this listing; today's `audit` doesn't have it.
-
-### 4.2 Values crossing
-
-One *wire value* format, defined once, that both of our value types
-(`rt::Value` and the kernel's) convert to and from, so a provider is written
-once for every runner:
-
-| Stitchwort type | On the wire | Notes |
+| | What a new operation costs | Against |
 |---|---|---|
-| `Nat`, `Int` | a length and magnitude bytes | no limit; the provider's helper gives a `u64`/`i64` or fails the operation, so "too big" is an error, not a wrap |
-| `Float`, `Bool`, `Char`, `()` | fixed forms | |
-| `Text` | length and UTF-8, validated on the way in | as `RunError::InvalidUtf8` today |
-| `Bytes` | length and bytes | needs the bytes type (microservices.md, layer 2); until then `List Nat` as `readBytes` |
-| `List a`, `Option a`, `Result a b`, tuples | a count or a tag, then parts | |
-| records, enumerations, `new` types | fields in order; a constructor index | declared types with no proof or function fields |
-| `Host.Handle` | a provider's number, with a generation | below |
+| (i) More operations in `ability IO`, with a table making that cheap | A line in `IO.sw`, a row, a clause in `IO.simulate` and in every other handler of `IO` (`Terminal.sw:322` is one) | `IO` grows to thirty-odd operations in the core that every program loads, with each one's reply types as registry built-ins; every handler of `IO` changes with each |
+| (ii) `host def f: A → {IO, Fail} B`, a typed declaration with its body in the table | A declaration and a row | New syntax, in the parser and both formatters; the compiler must write an encoder and decoder per type; `Fail` forced into every row. It earns that only when someone other than us writes bindings |
+| **(iii) One operation, `IO.host`, taking a name and plain data** | A Rust function under a name, and a wrapper function in std | Names are strings; wrappers code and decode by hand. Both are costs to std's authors only |
 
-A value is copied out when the operation is performed and nothing of ours is
-borrowed. That costs a copy for a large body or blob, and in exchange foreign
-code never sees `Rc`, never needs to know about in-place update, and works
-unchanged when the runtime's representation changes, when the provider is a
-process, and when a request is parked on another thread.
+**Recommended: (iii).** It is the smallest thing that removes the 23 files,
+it leaves `IO` and `IO.simulate` fixed for good, and (ii) can be added on top
+later as a typed way to write the same call (§7). The table that (i) wanted
+still exists, inside the runtime, keyed by name. Today's ten `IO` operations
+stay as they are: `IO.simulate` gives them meanings that tests rely on, and
+moving their dispatches into a shared table (SW-3258) is a tidy-up that this
+design no longer depends on.
 
-**Handles.** A socket or a connection is a `Host.Handle`: on our side a small
-counted value holding the provider and a number; on the provider's side an
-entry in its own table. When the last reference goes, the runtime tells the
-provider to release it. Counting is exact and there are no cycles (immutable
-data), so release is prompt, and a handler that is abandoned because an outer
-handler threw still releases what it held, with no `finally` in the language.
-A library wraps it: `type Connection = new Host.Handle`. Use after an explicit
-close is an ordinary error answer (the number's generation is stale), so every
-operation taking a handle must have a failure in its answer type. A fake makes
-its own handles from numbers (`Host.Handle.fake 0`); a real provider given one
-answers with an error. Handles don't cross between workers: each worker has
-its own provider instance and table.
+**What is kept from the earlier drafts, and why it still earns its place:**
 
-### 4.3 Failure, time limits, cancellation
+| Kept | Why |
+|---|---|
+| The boundary as a message of plain data | It is what makes the operation *one* operation; it is also what lets a waiting request be parked later (§4.4) |
+| Checked answers | Now free: the wrapper's `match` is the check |
+| Handles | A socket has to be something; a counted handle released on its last reference is the simplest sound thing (§4.3) |
+| One table | Keyed by name, one Rust body serving both runners |
+| **Dropped** | `host ability`, `host def`, `@[fake]`, `hosts:` in `stitchwort.yaml`, a public provider crate and C header, process and JavaScript providers for projects, licences of users' code, `audit` listing foreign code, working out in advance what a program needs, copying for isolation's sake (our own Rust may share a text's buffer) |
 
-Expected failures are data in the answer type, as `Files` does with
-`Result … FileError`. A time limit is an argument (`timeout := Seconds 2`) and
-its expiry is such a failure. *Boundary faults* (no provider, an answer that
-doesn't decode, a dead process) end the run as resource errors do now; a
-server will want them to end one request instead, which is the "nothing
-catches a failure in one request" gap in microservices.md §3 and not this
-mechanism's to solve. Cancellation needs one thing from day one: every
-operation in flight has a number, so that "drop request 17" can be said to a
-provider later. Until parking exists nothing uses it.
+## 4. The operation underneath
 
-### 4.4 Blocking, workers, parking
+### 4.1 `IO.host` and `Wire`
 
-The first version performs an operation by calling the provider and waiting,
-as `readLine` does now. What keeps later concurrency open is the shape, and
-all of it is already implied by the message boundary:
+```
+--| Plain data: what crosses to the host and back.                 -- NEW, all of it, in std's core
+type Host.Wire =
+  | Absent                              -- no argument; no answer
+  | Number (value: Int)
+  | Words (text: Text)
+  | Bytes (bytes: Bytes)                -- needs the bytes type (microservices.md, layer 2); `List Nat` until then
+  | Items (items: List Host.Wire)       -- a record's fields, a list, a tagged choice as [Number tag, …]
+  | Handle (handle: Host.Handle)        -- a socket, a listener (§4.3)
 
-- an operation is *a request that is answered later*: a number, an operation,
-  owned data out; the same number and owned data back. Never a call that must
-  return its answer on a stack that compiled code is waiting on;
-- nothing borrowed survives the request, so the answer can arrive on another
-  thread and the provider can be written as blocking code and run on a pool
-  (Erlang's dirty schedulers, without the 1 ms rule leaking to authors);
-- handles are numbers in the provider, not pointers into it;
-- provider state belongs to one runtime instance, so shared-nothing workers
-  are N instances;
-- the table marks operations that never wait (`Clock.now`, `IO.print`), and
-  only those may be performed in place (SW-7583).
+ability IO where
+  …
+  host: (Text, Host.Wire) → {IO} Host.Wire
+```
 
-The runtime side is ready in outline: an operation already reaches the runner
-as a value with the rest of the computation (§2). What parking costs in
-native code is still the experiment microservices.md §6.3 describes.
+- *In the runners:* one more constructor, wired once through the same places
+  as `randomSeed`. Each runner converts its own value for a `Wire` to and
+  from one Rust `Wire` enum, then looks the name up in
+  `crates/rt/src/host/table.rs`: `fn(&mut HostState, Wire) -> Wire`, with a
+  JavaScript body beside it where there is one.
+- *A name the runner doesn't have* (a socket in the playground) stops the run
+  with a clear message: "this runner can't perform `net.connect`".
+- *`IO.simulate`* gains one clause, answering `Absent`, and never changes
+  again. Wrappers turn `Absent` into their failure or a zero, as
+  `randomSeed` gives 0 under `IO.simulate` today.
+- *Does a host operation need simulating in a test?* No. Tests use fakes one
+  level up (`Clock.fixed`, `Sql.inMemory`), and tests are pure, so a real
+  handler can't run in one. If scripted answers are ever wanted,
+  `IO.simulateWith` can take a function from call to answer.
+- *Names* are `"clock.now"`, `"net.connect"`: a dotted namespace, so that a
+  later source of operations (§7) can't collide with ours. std has one test
+  per wrapper that runs it once, which is where a misspelt name is caught.
 
-### 4.5 The host calling us
+### 4.2 Trust
 
-`respond` looks like the mechanism turned round, and the component model does
-turn it round (`wasi:http/proxy` exports the handler). We don't need to, yet.
-In the sample **[run]** the program asks: `server.next` is an operation that
-waits for a request, `server.reply` answers it, and the loop is a `Partial`
-function in Stitchwort with the handlers put on inside it, once per request.
-Workers need nothing more: N copies of the program each ask `next` on the
-same port.
+"Checking never runs effects" is principle 2 (`DESIGN.md:966` **[read]**),
+and `IO.host` is an ordinary operation with ordinary types, so the kernel
+learns nothing about any answer and nothing false can follow. The remaining
+hazards are settled by where the code lives:
 
-Parking does need the host to start `respond` for a new request while others
-wait, so `serve` becomes an operation that takes the function. Two things
-make that safe, and both are restrictions on the declaration, not new
-machinery. The *runtime* applies the function; the provider still only says
-"a request arrived" and hears "here is the reply", the same two messages as
-`next` and `reply`, so no foreign code calls into ours (OCaml's and Unison's
-callback troubles don't arise). And the function's row may name host
-abilities only, because a handler placed around the call to `serve` would not
-be around runs the root starts. How to write that restriction is the open
-design question of the last stage; nothing earlier depends on it.
+| Hazard | What happens |
+|---|---|
+| An answer of the wrong shape | The wrapper's `match` has a last arm; it returns its error or default |
+| An answer that should carry a proof (`Weight`, with its `ok` field) | `Wire` can't hold one. The handler makes it by checking, as `Parcel.fromRow` does in the sample: a row whose weight fails `Weight.parse` is no parcel **[run]** |
+| A claim to be pure | Can't be written: the only door is an `IO` operation. A fast pure function (SHA-256) is written in Stitchwort and may get a compiler native, pinned by hash, as now |
+| The host's own Rust is wrong | Trusted, as the ten operations are today; file operations have a conformance test of real against simulated (`file-io-and-text.md:372-381`) and sockets should get the same against a loopback server |
 
-### 4.6 Handlers that resume twice
+### 4.3 Handles
 
-Our continuations are values, so a handler that resumes twice around
-`Sqlite.execute` performs it twice. That is a meaning, not a crash, and
-handles are counted, so nothing is released twice. What goes wrong is intent:
-two inserts. OCaml avoids the question by making continuations one-shot
-(resuming twice raises) **[web]**; "Soundly Handling Linearity" reports
-multi-shot handlers meeting file handles as a soundness problem in Links
-**[web, summary: [paper](https://dl.acm.org/doi/10.1145/3632896)]**. For us it
-is a lint at most: `Each` and a host ability in one row, with the host ability
-handled outside. Lifetimes stay scopes or handles, never open/close pairs
-(microservices.md §4.2).
+A socket is a `Host.Handle`: a small counted value holding a number; the
+runtime keeps the real thing in a table. When the last reference goes, the
+runtime closes it. Counting is exact and there are no cycles, so release is
+prompt, and a handler abandoned because an outer one threw still releases
+what it held, with no `finally` in the language. Libraries wrap it: `type
+Socket = new Host.Handle`. Use after an explicit close is an error answer (a
+stale generation in the number). A handler that resumes twice around a host
+operation performs it twice, which is a meaning, not a crash; nothing is
+released twice. Handles don't cross between workers.
 
-### 4.7 Fakes and laws
+### 4.4 Waiting, and what concurrency will need
 
-**Can the declaration require a fake?** Yes, cheaply: a host ability must have
-at least one `@[fake]` definition, checked by type alone: it takes a
-`() → {A | e} a` and its own row has neither `A` nor any host ability. That
-buys three things. Every refusal can name what to use instead. Every host
-ability works in tests and the playground on the day it is written. And
-someone has shown each operation's answer type can be produced. It doesn't
-buy a *good* fake: a raw driver's may only refuse ("no database here"), with
-the useful fake one level up (`Parcels` in a list), as in the sample.
+The first version performs `IO.host` by calling the Rust function and
+waiting, as `readLine` does. What keeps concurrency open is the shape it
+already has: the argument is owned plain data and nothing of ours is
+borrowed, so a call can be *a numbered request answered later*, on another
+thread or from an event loop; handles are numbers, not pointers; host state
+belongs to one runtime instance, so shared-nothing workers are N instances.
+The table marks operations that never wait (`clock.now`), and only those
+could be performed in place (SW-7583).
 
-**Laws.** Stated as theorems about the fakes, today's language
+**The host calling us.** `respond` looks like the mechanism turned round. It
+isn't yet: in the sample **[run]** the program asks. One operation waits for
+a request, one answers it, and the loop is a `Partial` function in
+Stitchwort with the handlers put on inside, once per request. That loop is
+D4166's framework runner. Workers need nothing more: N copies of the program
+each ask on the same port. Parking needs the host to start `respond` while
+others wait, so the loop becomes one host operation taking the function,
+applied by the runtime; that function is plain `{IO}` code with every
+handler already inside it, so D4166 has removed what was hard about it.
+
+### 4.5 Fakes and laws
+
+Fakes are handlers, and laws are theorems about them, in today's language
 **[run, clock.sw]**:
 
 ```
@@ -418,270 +335,317 @@ theorem Clock.tickingNeverGoesBack ∀ (start step: Nat):
   arithmetic
 ```
 
-The real clock is *assumed* to keep the law, and usefully the assumption can't
-leak into the kernel: there is no term for the real handler to state it about.
-I found no language whose effect declarations carry laws or require a test
-handler; research on effect theories types handlers against equations
-**[web, summary: [1](https://arxiv.org/pdf/2005.13654)]**. Don't build law
-syntax. What ties real to fake in practice is what `Files` already has: a
-conformance test running one script against both
-(`file-io-and-text.md:372-381`). It suits SQLite and files; it can't suit a
-clock.
+The real clock is assumed to keep the law. `Clock.real` is a term, so the
+statement can be written about it; it can't be proved, because `IO.host`'s
+answer is unknown, and that is right: the assumption can't leak into a
+proof. I found no language whose effect declarations carry laws **[web]**;
+don't build syntax for it.
 
-### 4.8 What each command does
+### 4.6 Speed and size
 
-| Command | Built-in provider | Project provider | Otherwise |
-|---|---|---|---|
-| `check` | needs none: checks the declaration's rules and the fake | same | |
-| `test` | tests are pure, so a host ability must be handled | same | "a test can't perform `Clock`: handle it with `Clock.fixed`" |
-| `run`, `run --reference` | performed through the table | loaded as a dynamic library built from the same source, or started as a process | `E-HOST-MISSING`, naming the `hosts:` line to add |
-| `build --native`, `--optimize` | the archive for each ability in `main`'s row is linked | its static library is linked | same error, at build time |
-| `run --js` | where the table has a JavaScript body | where `hosts:` names a JavaScript module | refused before running, as `E-JS-FILES` is today |
-| `build --js` | exports are pure (`exports.rs:148-152`), so nothing to do | | |
-| Playground | where the table has a browser body (`IO`, clock, entropy) | never | refused before running, naming the fake |
-| `IO.simulate` | is `IO`'s fake | | |
+Over a pipe, the sample costs 17 µs a call and 100 µs for a request of six,
+20,000 requests in 2.0 s on a busy machine **[run]**; that is the upper
+bound, with a process switch in it. In process, `IO.host` costs what any
+operation costs (a trip to the runner), plus a small `Wire` built each way
+and a name looked up **[guess: under a microsecond]**, plus the one
+translating handler D4166 puts above it, 3,333 instructions by SW-7583's
+measure **[read]**. With a handler always pending, SW-7583's in-place `IO`
+wouldn't apply inside a runner as that review describes it. All of it is
+small beside a system call, and the handler cost is the general one the
+open-row work is for.
 
-### 4.9 Size, licences, speed
-
-Dead-stripping can't remove a provider that a table points at, so linking
-goes by `main`'s row: each shipped provider with real weight (SQLite, an HTTP
-stack) is its own archive beside `libstitchwort_standalone.a`, linked only
-when named. A program that doesn't name `Http.Server` carries no server.
-Baseline today is about 2.2 MB (roguelike 2,196,880 bytes,
-`standalone-executables.md:937-939` **[read]**; the sidecar sample 2,265,384
-**[run]**). `audit` and `build` print the licences of what was linked;
-microservices.md §4.1 found the likely ones all permissive.
-
-Speed per operation: over a pipe, 17 µs a call and 100 µs for a request of six
-calls, 20,000 requests in 2.0 s on a busy machine **[run]**. In process, the
-copy and check should be well under a microsecond for small values
-**[guess]**, beside the several thousand instructions an operation already
-costs as a trip to the runner (SW-7583). A database round trip is hundreds of
-microseconds **[guess]**.
-
-### 4.10 Depending on such a library, with no packages
-
-A source folder outside the project is refused: `sources: [src, ../lib]` gives
-`E-PROJECT-CONFIG`, "the source folder `../lib` is outside the project folder"
-**[run]**. So until packages exist there are two homes: std with the runtime
-(clock, environment, SQLite, the server), and a folder inside the project
-(the `.sw` files under `src/`, the provider under `host/`, one `hosts:` line).
-When packages come, a package with a provider needs a flag the depending
-project must accept; the rule that only the running project's file links
-foreign code is what makes that enforceable.
-
-Version skew gets caught for free: the provider's generated interface file
-carries the content hash of the declaration it was written for, and a build
-or load with a different hash is refused, as a stale pin refuses std today
-(`E-BUILTIN`, `pins.rs:19-23` **[read]**).
+Size: the table's functions are in `libstitchwort_standalone.a` and each is
+reached only through the table, so dead-stripping can't drop them. Sockets,
+a clock and the environment are the Rust standard library's and add little
+**[guess]**. Anything heavy (TLS, SQLite, an HTTP stack) should be its own
+archive, linked when the program's code contains its operations' names;
+that is a string search over literals, and it can wait until the first
+heavy one.
 
 ## 5. Recommendation
 
-### 5.1 The end state, as code
+### 5.1 The operations, as std would write them
 
-`-- NEW` marks what doesn't exist. Everything else is today's syntax.
-
-**A clock** (std, built in):
+**A clock:**
 
 ```
-namespace Std.Clock
+type Instant = new Nat                                        -- milliseconds since 1970
 
-type Instant = new Nat                          -- milliseconds since 1970
-
-host ability Clock where                        -- NEW
+ability Clock where
   now: () → {Clock} Instant
 
-@[fake]                                         -- NEW
-def Clock.fixed (at: Instant) (prog: () → {Clock | e} a): {e} a :=
+def Clock.real (prog: () → {Clock | e} a): {IO | e} a :=
   handle prog() with
     | return result => result
-    | Clock.now _, resume => resume at
+    | Clock.now _, resume => resume (Instant (IO.host ("clock.now", Absent)).asNat)   -- asNat: 0 unless a Number
+
+def Clock.fixed (at: Instant) (prog: () → {Clock | e} a): {e} a := …                  -- as clock.sw [run]
 ```
 
 ```rust
-// crates/rt/src/host/table.rs: the one place a built-in operation is written.
-// The registry, lowering, both runners, the JavaScript switch and the
-// playground read this table.
-host_ability!("Clock", archive: none, [
-    op!("now", never_waits, native: |_| Wire::nat(unix_millis()), js: "() => BigInt(Date.now())"),
-]);
+// crates/rt/src/host/table.rs: the one place a host operation is written
+op!("clock.now", never_waits, native: |_, _| Wire::number(unix_millis()), js: "() => BigInt(Date.now())"),
 ```
 
-**SQLite** (std, its own archive; a project's own provider looks the same with
-a `hosts:` line):
+**Network connections**, the basic operation (§5.4):
 
 ```
-namespace Std.Sqlite
-
-type Connection = new Host.Handle               -- NEW: Host.Handle
-type SqlValue = | Null | Integer (value: Int) | Real (value: Float) | Words (text: Text) | Blob (bytes: List Nat)
-type SqlError = { code: Nat, message: Text }
-
-host ability Sqlite where                       -- NEW
-  open: Text → {Sqlite} Result Connection SqlError
-  query: (Connection, Text, List SqlValue) → {Sqlite} Result (List (List SqlValue)) SqlError
-
-@[fake]                                         -- NEW; a driver's fake may only refuse
-def Sqlite.absent (prog: () → {Sqlite | e} a): {e} a :=
-  handle prog() with
-    | return result => result
-    | Sqlite.open _, resume => resume (Err { code = 14, message = "no database here" })
-    | Sqlite.query _, resume => resume (Err { code = 21, message = "no database here" })
-```
-
-```rust
-// host/sqlite/src/lib.rs. The macro checks names and types against
-// sqlite.host.json, which `stitchwort host interface Std.Sqlite` writes with
-// the declaration's hash, and generates the one exported entry point.
-#[stitchwort_host::provider("Std.Sqlite")]
-impl Sqlite {
-    fn open(&mut self, path: String) -> Result<Handle<rusqlite::Connection>, SqlError> { … }
-    fn query(&mut self, on: &Handle<rusqlite::Connection>, sql: String, values: Vec<SqlValue>)
-        -> Result<Vec<Vec<SqlValue>>, SqlError> { … }
-}   // dropping the last Stitchwort reference to a Connection drops the rusqlite one
-```
-
-```yaml
-# stitchwort.yaml, for a provider that isn't the compiler's own          NEW
-hosts:
-  Redis.Raw: { native: host/redis, js: none, licence: MIT }
-```
-
-**A server** (std, its own archive). First version, the program asks:
-
-```
-namespace Std.Http.Server
-
+type Socket = new Host.Handle
 type Listener = new Host.Handle
-type Exchange = new Host.Handle                 -- one request awaiting its reply
 
-host ability Http.Server where                  -- NEW
-  listen: Nat → {Http.Server} Result Listener Text              -- a port on localhost
-  next: Listener → {Http.Server} Option (Exchange, RawRequest)  -- waits; None on shutdown
-  reply: (Exchange, RawResponse) → {Http.Server} ()
+ability Net where
+  connect: (Text, Nat) → {Net} Result Socket Text             -- a host and a port
+  send: (Socket, Bytes) → {Net} Result () Text
+  receive: Socket → {Net} Result (Option Bytes) Text          -- waits; None when the other end has closed
+  listen: Nat → {Net} Result Listener Text                    -- a port on localhost
+  accept: Listener → {Net} Result Socket Text                 -- waits
 
---| Answers requests on `port` until the host shuts down.
-def Http.serve (port: Nat) (respond: Request → {e} Response): {Http.Server, Fail, Partial | e} () := …
+def Net.real (prog: () → {Net | e} a): {IO | e} a :=
+  handle prog() with
+    | return result => result
+    | Net.connect address, resume => resume (match IO.host ("net.connect", Items [Words address.fst, Number address.snd]) with
+      | Handle socket => Ok (Socket socket)
+      | Words why => Err why
+      | _ => Err "no network here")
+    | …
 ```
 
-Later, for parking, `Http.serve` becomes a thin wrapper over one more
-operation, `serve: (Listener, RawRequest → {…host abilities…} RawResponse) → {Http.Server} ()`
-(§4.5), and callers of `Http.serve` change only in losing `Partial`.
+A fake `Net` is a handler holding scripted conversations; a test of a
+Postgres client plays the server's bytes back to it.
+
+**A database**, written in Stitchwort over `Net`:
+
+```
+ability Sql where
+  query: (Text, List SqlValue) → {Sql} Result (List (List SqlValue)) SqlError
+
+--| Speaks the Postgres protocol on one connection.
+def Sql.postgres (db: Socket) (prog: () → {Sql | e} a): {Net | e} a := …
+```
+
+### 5.2 The framework runner (D4166)
+
+A framework decides what a request handler may touch, as an ability row, and
+its runner translates that row into `IO`:
+
+```
+def Service.run (config: Service.Config)
+    (respond: Request → {Clock, Log, Sql, Http.Client, Fail} Response): {IO, Fail, Partial} () :=
+  Net.real (() =>
+    let db := (Net.connect (config.databaseHost, config.databasePort)).orFail "can't reach the database"
+    let listener := (Net.listen config.port).orFail "can't listen on ${config.port}"
+    Service.loop db listener respond)
+
+def Service.loop (db: Socket) (listener: Listener)
+    (respond: Request → {Clock, Log, Sql, Http.Client, Fail} Response): {Net, IO, Fail, Partial} () :=
+  let Ok connection := Net.accept listener else _ => ()
+  let request := Http.read connection                                       -- HTTP/1.1, in Stitchwort over `Parse`
+  let response := Fail.recover Response.serverError (() =>                  -- one request's failure ends that request
+    Clock.real (() => Log.asJsonLines (() => Sql.postgres db (() => Http.Client.overNet (() =>
+      respond request)))))
+  Http.write connection response
+  Service.loop db listener respond
+```
 
 **`layered.sw`'s `main`**, with its service, controller, fakes and tests as
-they are:
+they are. An application adds an ability of its own by handling it into the
+framework's, inside the function it hands over; the runner never hears of
+`Parcels` or `Courier`:
 
 ```
-def Parcels.inSqlite (db: Connection) (prog: () → {Parcels | e} a): {Sqlite, Fail | e} a := …
+def Parcels.inSql (prog: () → {Parcels | e} a): {Sql, Fail | e} a := …       -- each operation becomes a query
 def Courier.overHttp (base: Text) (prog: () → {Courier | e} a): {Http.Client | e} a := …
-def Log.asJsonLines (prog: () → {Log | e} a): {IO, Clock | e} a := …
 
-def main(): {IO, Clock, Env, Sqlite, Http.Client, Http.Server, Fail, Partial} () :=
-  let db := (Sqlite.open (Env.need "DATABASE")).orFail "can't open the database"
-  Http.serve (port := 8080) (request =>
-    Log.asJsonLines (() => Parcels.inSqlite db (() => Courier.overHttp (Env.need "COURIER") (() =>
-      serve tokens request))))
+def main(): {IO, Fail, Partial} () :=
+  let config := Service.fromEnvironment ()
+  Service.run config (request =>
+    Parcels.inSql (() => Courier.overHttp config.courier (() => serve tokens request)))
 ```
 
-The working stand-in for this is `sidecar.sw`'s last 80 lines **[run]**; its
-`serveAll` is what `Http.serve` would be.
+`sidecar.sw` has this shape today **[run]**, with a pipe where the host is:
 
-### 5.2 Stages
+| End state | In `sidecar.sw` |
+|---|---|
+| `IO.host: (Text, Wire) → {IO} Wire` | `Host.call: (Text, List Text) → {Host} Text`, handled by `Host.overPipes` into `IO.print` and `IO.readLine` |
+| Real handlers into it: `Clock.real`, `Sql.postgres`, `Http.Client.overNet` | `logOverHost` (which asks the host's clock), `parcelsInSqlite`, `courierOverHost` |
+| The application's handlers composed | `real` |
+| `Service.loop` | `serveAll`: ask for a request, put the handlers on, answer, go round; `{IO, Partial}` |
+| `main: {IO, Fail, Partial}` | `main: {IO, Partial}` |
+| The tests | `layered.sw`'s two, unchanged and passing, on fakes |
+
+A framework open to other backends takes the handler as an argument:
+`Service.run config (database := Sql.postgres db) …`.
+
+### 5.3 `Files`, D3595 and D3596
+
+**What is consistent.** D3595's substance is that code whose row says
+`{Files}` touches files and nothing else, with one ability per part of the
+outside world. D4166 keeps both: `{Clock}`, `{Net}`, `{Sql}` and `{Files}`
+are narrow rows; what narrows them is a handler. D3596 wanted `IO` to *mean*
+the whole outside world; with every host operation under it, it does.
+
+**What isn't.** (1) D3595 as built puts `Files` in `main`'s row, performed by
+the runner, and `file-io-and-text.md:276-280` says the next host abilities
+follow that pattern; D4166 says they don't. (2) D3596's mechanism, names for
+sets of abilities (SW-3267, SW-3268), has nothing left to do for `main` if
+`IO` is one ability with everything under it. (3)
+`ability-granularity.md:350-355` argued for no raw `IO` layer underneath;
+D4166 makes `IO` that layer.
+
+**`Files` treated like the others** (Matt, 23 Dec, tentative: "Possibly
+`Files` is a mistake to be supported in `main`"):
+
+```
+-- before
+def main(): {IO, Files, Fail} () :=
+  let notes := (Files.read (Path "notes.txt")).orFail "no notes"
+  IO.print notes
+
+-- after
+def main(): {IO, Fail} () := Files.onDisk (() =>
+  let notes := (Files.read (Path "notes.txt")).orFail "no notes"
+  IO.print notes)
+
+-- the self-hosted formatter, tools/fmt/src/Fmt/Twin.sw:270, before and after
+def main(): {Files, IO} ExitStatus := Args.runStatus program options run
+def main(): {IO} ExitStatus := Files.onDisk (() => Args.runStatus program options run)
+```
+
+| | Effect |
+|---|---|
+| `Files.simulate`, `Files.tracing` | Unchanged: they are ordinary handlers already. `Files.onDisk` is one more, over four `IO.host` names, decoding `FileError`, `Entry` and `FileInfo` from `Wire` in about 40 lines of std **[guess]** |
+| The guarantee | `{Files}` code still touches only files. `{IO}` code can touch files (by `IO.host ("file.read", …)`), so `{IO}` promises nothing: it means "anything outside". That *is* D3596's meaning for the name. What D3596 also kept, a row meaning "the console and nothing else", would be an ordinary `Console` ability handled into `IO`, if it is ever wanted |
+| Speed | One translating handler between the program and the disk: about 3,333 instructions an operation by SW-7583's measure, not removed when compiled today, small beside reading a file. Printing inside `Files.onDisk` also crosses it, and loses SW-7583's in-place path. The formatter is the program to measure before and after |
+| Error messages | `E-MAIN-TYPE` on `{Files}` should say "wrap `main`'s body in `Files.onDisk`". File errors are data and don't change. In the playground a file operation stops the run with the clear message of §4.1, where today it answers "not supported on this platform" as a `FileError` |
+| The runners | `perform_files` in two runners, `E-JS-FILES`, `MainRow`'s `files` flag and the `Files` registry entries go; four table rows replace them |
+
+**Recommended end state: yes, `Files` out of `main`**, and set names not
+built for this. One pattern for every part of the outside world, one root
+ability, one dispatch. It is question 1 below, since it reverses part of
+D3595 and retires D3596's mechanism.
+
+### 5.4 Sockets first, or SQLite built in?
+
+Matt expects a service's database to be reached mostly over a network. That
+does change the order.
+
+| | Sockets as the basic operation, protocols in Stitchwort | SQLite built in |
+|---|---|---|
+| What we ship | five operations over the Rust standard library | a C library in the runtime, its own archive |
+| What users can add without native code (D4168) | any protocol: Postgres, Redis, an HTTP client, SMTP | nothing; each further database is ours to bind |
+| First database | a Postgres client in Stitchwort: start-up, password or trust sign-in, the simple query protocol, rows as text | three operations |
+| Needs | the bytes type; `Parse` fast enough over bytes; SHA-256 and MD5 for sign-in (written in Stitchwort, natives if slow); TLS later, as a flag on `connect` | the bytes type for blobs only |
+| Risk | protocol code is ours to maintain; speed of parsing unknown | none technical; little learned |
+
+**Recommend sockets first, and no SQLite for now.** With no user native code,
+sockets are the only way anything we didn't foresee gets connected, so they
+have to be good; a Postgres client written on them is the proof that they
+are, and it is what a real service would use. This sharpens, not reopens,
+microservices.md's "who owns the socket": the *listening* side can still be
+a Rust HTTP library behind one operation if parsing HTTP in Stitchwort
+proves slow (stage 4's stop test). SQLite stays a good later addition for
+tools that want a file, at 8 to 12 hours **[guess]**.
+
+### 5.5 Stages
 
 Sizes are lane-hours, **[guess]**, already scaled to how lanes have run.
 
 | # | Stage | Ends in | Size | Stop if |
 |---|---|---|---|---|
-| 1 | **One table for the built-ins.** `IO` and `Files` operations described once (name, wire types, native body, JavaScript body, browser body or refusal, never-waits); the registry entries, shapes, lowering, the three dispatches and `MainRow` read it. No syntax, no behaviour change. Then `Clock.now` and `Env.get` as the first entries | adding an operation is one table row and its fake | 6 to 10 | the table can't express `keysMode`'s state or `readBytes` without special cases in more than a couple of places: then the dispatches differ for a reason and (a) is dearer than it looks |
-| 2 | **The declaration.** `host ability`, `@[fake]`, the type rules of §4.1, `main`'s row taken from the declarations, refusals that name the fake, the `audit` listing. `IO` and `Files` are redeclared this way; `IO.simulate` and `Files.simulate` are marked as their fakes | the clock of §5.1 in std; `main: {IO, Clock}` runs everywhere, playground included | 8 to 12 | redeclaring `IO` needs exceptions to the rules (its `Console` record, say): the rules are wrong, fix them before anyone else binds |
-| 3 | **Wire values and linked providers.** The wire format with conversions from both value types and checked decoding; `Host.Handle` with release on last reference; the provider crate and C header; `hosts:`; per-ability archives in `build --native`; dynamic loading for `run`. SQLite as the first | the SQLite of §5.1; a program that keeps data across runs | 12 to 20 | the copy and check cost over about 2 µs an operation for small values, or handles can't be released promptly from native code: measure before SQLite goes further |
-| 4 | **The server, the program asking.** `Http.Server` over a Rust HTTP library behind a proxy, then workers | `curl localhost:8080/parcels` against `layered.sw` with SQLite | 8 to 12; workers 10 to 20 | microservices.md §6.2's tests |
-| 5 | **Process providers and JavaScript modules** for projects, as wanted | a provider in any language; `run --js` with a project's host ability | 4 to 8 each | nobody asks |
-| 6 | **Functions the runtime calls; parking** | thousands of waiting requests in one runtime | after microservices.md §6.3's experiment | |
+| 1 | **`IO.host`.** `Host.Wire`, the operation through the three dispatches, the name table with one Rust body for both runners, the `IO.simulate` clause, the playground's message. `Clock` and `Env` in std with real handlers, fakes and the laws of §4.5 | `Clock.real` runs under `run`, `build --native`, `run --js` and the playground | 5 to 8 | converting a `Wire` in the reference runner needs more than a small function: then the two value types are further apart than they look |
+| 2 | **`Files.onDisk`**, if question 1 is yes: the four operations as table rows, `perform_files` and `MainRow`'s flag removed, the formatter's and examples' `main`s wrapped | one root ability | 4 to 6 | the formatter runs measurably slower on the repository: fix handler cost first, or keep `Files` at the root until then |
+| 3 | **Handles and `Net`.** `Host.Handle` with release on the last reference, in the machine and native code; the five operations; a loopback conformance test; needs the bytes type (microservices.md layer 2, 8 to 12, not counted here) | a program that fetches a page from a local server | 6 to 10 | handles can't be released promptly from native code |
+| 4 | **HTTP and `Service.run`.** HTTP/1.1 requests and responses over `Parse`, the runner of §5.2, one request at a time; then workers | `curl localhost:8080/parcels` against `layered.sw` on fakes behind a real socket | 8 to 12; workers 10 to 20 | a request costs over about 50 µs of our own time: bind a Rust HTTP library behind one operation instead |
+| 5 | **A Postgres client** over `Net`: sign-in, simple queries, text rows; `Sql.postgres`, `Parcels.inSql` | the same `curl`, with the parcels in Postgres | 10 to 15 | the protocol code passes about 1,500 lines or needs TLS on day one: weigh a bound driver |
+| 6 | **Parking** | thousands of waiting requests in one runtime | after microservices.md §6.3's experiment | |
 
-Stage 1 alone is worth doing if everything after it were refused. Stages 1
-and 2 together are option (a) done properly, with nothing foreign opened.
-
-### 5.3 What moves
-
-`IO` and `Files` end up declared `host ability` in std, provided by the
-table. The registry keeps `IO` only as far as the runners need its reply
-types built (`Console`, `FileError`). Natives and pins don't move. D3595 and
-D3596 stand. The sentence "Stitchwort has no foreign functions"
-(`ability-granularity.md:353`) becomes "foreign code is reachable only
-through a host ability named in `main`'s row", which keeps what it was
-defending.
+Stage 1 is worth doing if everything after it were refused.
 
 ## 6. The questions that are Matt's
 
-1. **May a project link its own native provider, or only the compiler's?**
-   *Recommend: yes, by a `hosts:` line in the running project's file, listed
-   by `audit`.* Cost: such a program's memory safety rests on code we never
-   saw, and the provider interface becomes something we must keep stable. Saying no
-   means stages 1 and 2 only, plus process providers for everything else: safe, and
-   every database driver is then ours to ship or 17 µs away.
-2. **Does `main`'s type name each host ability (`{IO, Clock, Sqlite}`), or is
-   everything `{IO}` with real handlers written into it?** *Recommend naming
-   them.* Cost: long rows on real programs' `main` (set names, D3596, shorten
-   them) and a row change when a program starts using the clock. It decides
-   stage 2's design and what every binding's "real" side looks like.
-3. **Must every host ability come with a fake, refused by the compiler
-   otherwise?** *Recommend yes.* Cost: for raw drivers the fake will often
-   only refuse, which looks like ceremony; in exchange every refusal can say
-   what to write instead and every host ability is usable in a test from its
-   first day.
-4. **Stage 1 before the first server?** microservices.md leaned to adding the
-   server as one more hand-wired built-in first. *Recommend the table first,
-   then the server as rows in it.* Cost: 6 to 10 lane-hours before the first
-   `curl`; saving: the server isn't wired by hand through twenty-odd files and then
-   rewired.
+1. **Should `Files` leave `main`'s row?** *The problem:* under D4166 a clock
+   or a database is an ordinary ability with a real handler into `IO`, but
+   `Files` is performed by the runner and named in `main`'s type (D3595), so
+   there are two patterns, and D3596's set names exist mostly to make the
+   second comfortable. *The change:* `Files` becomes ordinary; std gains
+   `Files.onDisk`; a program that reads files wraps `main`'s body in it (the
+   formatter's `main` gains one call); set names aren't built for this. *The
+   effect:* one pattern and one root ability; `{Files}` still means "only
+   files"; `{IO}` means "anything outside", files included. *The cost:* one
+   wrapper in every file-using `main`; about 3,333 instructions more a file
+   operation until handlers get cheaper; D3595's "in `main`" half reversed,
+   SW-3267 and SW-3268 closed; 4 to 6 lane-hours. *Recommend yes.*
+2. **Sockets first, with database protocols written in Stitchwort, and no
+   SQLite for now?** *Recommend yes* (§5.4). Cost: the first stored parcel
+   comes after a Postgres client (10 to 15 hours) where built-in SQLite
+   would be 8 to 12, and protocol code becomes ours to keep.
 
-## 7. What the experiments showed
+The earlier questions are answered or gone: `main`'s row (D4166), users'
+native code (D4168), a required fake (withdrawn), and "the table before the
+server" (stage 1 is now small enough to be the orchestrator's sequencing).
+
+## 7. Later: users' own native code
+
+D4168 leaves this for the backlog. Five things in the design above keep it
+possible, and none costs anything now:
+
+- **The door is a message of plain data.** A user's provider would be
+  another source of names for the same table: a linked library or another
+  process with one entry point, `(name, Wire) → Wire`. Nothing of the
+  runtime's layout is exposed, so nothing has to be kept stable but `Wire`.
+- **Names are dotted and ours start with words we own** (`clock.`, `net.`,
+  `file.`), so a project's can't collide.
+- **Handles are numbers with a release message**, not pointers.
+- **No foreign code is pure.** If that ever changes it is a separate,
+  trust-bearing decision.
+- **A typed declaration can come later.** `host def f: A → {IO, Fail} B`, as
+  option (ii) of §3, is a way to write a call to `IO.host` with the coding
+  generated and the names listable, for the day `audit` must show a
+  project's foreign code and a project file must grant it. It would not
+  change what any existing program means.
+
+## 8. What the experiments showed
 
 All in [host-abilities/](host-abilities/), release compiler of 23 December.
 
-- **`sidecar.sw` with `sidecar.py`** (run `python3 sidecar.py stitchwort run
-  sidecar.sw`). `layered.sw` unchanged but for its header comment and `main` (251 lines
-  the same, both tests passing), plus 80 lines: a one-operation `Host` ability interpreted into
-  `IO.print` and `IO.readLine`, real handlers for `Parcels` (SQLite), `Courier`
-  and `Log` (stamped by the host's clock), and a request loop. Six requests
-  give 201, 200, 422, 502, 404, 401 with the structured bodies. It checked on
-  the first attempt. Built with `--optimize`: 20,000 bookings, 120,001 host
-  calls, 1.99 s. What it showed beyond "it works": the weight's proof had to be
-  rebuilt on our side from the row's text, which is §4.1's rule discovered,
-  not imposed; the loop had to be `Partial` with handlers inside it; and
-  standard output was the protocol, so the program's own messages went to
-  standard error.
-- **`clock.sw`**: the ability, two fakes, a test and the two laws of §4.7
-  check. Leaving `Clock` in `main`'s row gives `E-MAIN-TYPE` with a note that
-  already says what to do.
-- **A source folder outside the project** is refused (§4.10).
+- **`sidecar.sw` with `sidecar.py`** (`python3 sidecar.py stitchwort run
+  sidecar.sw`). `layered.sw` unchanged but for its header comment and `main`
+  (251 lines the same, both tests passing), plus 80 lines: §5.2's table. Six
+  requests give 201, 200, 422, 502, 404, 401 with the structured bodies.
+  Built with `--optimize`: 20,000 bookings, 120,001 host calls, 1.99 s. What
+  it taught: one general operation is enough to carry a database, a clock, a
+  courier and a server; the weight's proof had to be rebuilt on our side
+  from the row's text (§4.2); the loop had to be `Partial` with handlers
+  inside it (the runner's shape); and `main` needed nothing but `IO`.
+- **`serve.py`** is the same program behind a real socket: it owns the HTTP
+  connection, the JSON on the wire, SQLite in a file and the clock, one
+  request at a time on localhost. Booking, reading back, a refused weight
+  and a missing token gave 201, 200, 422 and 401, a read in about 1 ms
+  **[run, by the orchestrator]**.
+- **`clock.sw`**: the ability, two fakes, two tests and the two laws check.
+  `Clock` left in `main`'s row gives `E-MAIN-TYPE`.
 
-### The same program behind `curl`
+## 9. What I couldn't verify
 
-[host-abilities/serve.py](host-abilities/serve.py) is the sidecar with a real
-socket: it owns the HTTP connection, the JSON on the wire, SQLite in a file
-and the clock, and answers one request at a time on localhost; `sidecar.sw`
-is the same executable as above. Booking, reading back, a refused weight and
-a missing token gave 201, 200, 422 and 401 with the structured bodies, a read
-in about 1 ms **[run]**.
-
-## 8. What I couldn't verify
-
-- Web claims marked **[web, summary]** rest on a search summary, not the page.
-  All quotations came through a fetcher that extracts text with a small model;
-  check any before repeating it. The WASI 0.3 date and Unison's 1.0 and 2.0
-  FFI are as their pages were reported to me; I didn't read the release notes
-  myself. Whether Koka checks externs' types: nothing found either way. The
-  state of Roc's surgical linker: not found.
-- The in-process cost of the copy and check (§4.9) is a guess; only the pipe
-  was measured, once, on a busy machine.
-- Whether `run --js`'s generated code could wait on a promise from a
-  JavaScript provider: not read.
-- That a total fake always shows answer types can be produced is false for a
-  fake that never resumes; §4.7 claims only the weaker thing.
-- SQLite's size as its own archive, and how dynamic loading for `run` behaves
-  on musl: not looked at.
+- Web claims marked **[web, summary]** rest on a search summary. Quotations
+  came through a fetcher that extracts text with a small model; check any
+  before repeating it. Unison's 1.0 and 2.0 FFI and the WASI 0.3 date are as
+  their pages were reported to me.
+- The in-process cost of `IO.host` is a guess; only the pipe was measured,
+  once, on a busy machine. The 3,333 instructions for a crossed handler is
+  SW-7583's figure for a `translate` in a printing loop, applied by analogy.
+- Whether the handler-removal work in progress would take `Files.onDisk` or
+  `Clock.real` out of compiled code: not read.
+- Everything about a Postgres client in Stitchwort is unmeasured: its size,
+  the speed of `Parse` over bytes, and whether SHA-256 written in Stitchwort
+  is fast enough for sign-in. microservices.md found whole client libraries
+  in other languages at 138 KB and 840 KB of source.
+- Whether `run --js` can perform a waiting operation such as `net.receive`:
+  not read; it may be that `Net` is refused there as `Files` is today.
+- `Service.run`, `Net.real`, `Clock.real` and the other §5 code are
+  sketches; only `sidecar.sw` and `clock.sw` were checked. `let Ok x := e
+  else _ => …` in `Service.loop` is microservices.md's proposed form, not
+  today's.
 - The code survey of §2 was done by a search agent; I re-read the registry,
-  `MainRow`, the machine's dispatch, `host.rs`, and the quoted lines of the
+  `MainRow`, the machine's dispatch, `host.rs` and the quoted lines of the
   proposals and SW-7583, not every line number in the tables.

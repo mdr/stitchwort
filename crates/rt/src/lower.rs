@@ -26,7 +26,7 @@ use crate::effect::{Carrier, EffectNatives, EffectOp, Forwards};
 use crate::erasure::{
     DefShape, def_shape, is_done_continuation, nat_shape, stored_count, stored_fields, text_literal,
 };
-use crate::fusion::StateFusion;
+use crate::fusion::{Fused, StateFusion};
 use crate::hoist::SigMaps;
 use crate::ir::{
     Arm, Body, CtorInfo, Expr, FileShapes, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit,
@@ -37,7 +37,7 @@ use crate::natives::{
     fin_natives,
 };
 use crate::opt::{Types, optimize};
-use crate::specialise::{self, RowConstant, Specialiser};
+use crate::specialise::{self, RowConstant, Specialiser, Variant};
 
 type Result<T> = std::result::Result<T, Diagnostic>;
 
@@ -109,12 +109,18 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         return Err(e);
     }
     let used = &reach.used;
+    let finals = |id: DefId| {
+        (reach.finals)
+            .range((id, Variant::EMPTY)..)
+            .take_while(move |(d, _)| *d == id)
+            .map(|(_, variant)| *variant)
+    };
     // The globals, in declaration order (dependency order), each variant
     // just after its definition's place.
     let mut plans = Vec::new();
     for id in (0..g.env.defs().len())
         .map(DefId)
-        .filter(|id| used[id.0] || reach.empty[id.0])
+        .filter(|id| used[id.0] || reach.empty[id.0] || finals(*id).next().is_some())
     {
         let shape = cx.shape(id)?;
         if shape.result_erased {
@@ -144,14 +150,14 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         if used[id.0] {
             let gid = GlobalId(u32::try_from(plans.len()).expect("globals fit"));
             cx.global_of.insert(id, (gid, params, native));
-            plans.push((id, params, native, false));
+            plans.push((id, params, native, None));
         }
-        if reach.empty[id.0] {
+        for variant in (reach.empty[id.0].then_some(Variant::EMPTY).into_iter()).chain(finals(id)) {
             let mask = cx.spec.empty_mask(id, &mask)?;
             let params = u32::try_from(mask.iter().filter(|e| !**e).count()).expect("arity fits");
             let gid = GlobalId(u32::try_from(plans.len()).expect("globals fit"));
-            cx.empty_of.insert(id, (gid, params, mask));
-            plans.push((id, params, None, true));
+            cx.variant_of.insert((id, variant), (gid, params, mask));
+            plans.push((id, params, None, Some(variant)));
         }
     }
     cx.hoisted_base = plans.len();
@@ -160,7 +166,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         let def = g.def(id);
         let kind = match native {
             Some(op) => GlobalKind::Native(op),
-            None if !variant && cx.fin_natives.contains_key(&id) => GlobalKind::Function {
+            None if variant.is_none() && cx.fin_natives.contains_key(&id) => GlobalKind::Function {
                 params,
                 body: cx.fin_identity(id, cx.fin_natives[&id])?,
             },
@@ -174,8 +180,8 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
                 },
             },
             None => {
-                let body = if variant {
-                    cx.empty_body(id)
+                let body = if let Some(variant) = variant {
+                    cx.variant_body(id, variant)
                 } else {
                     cx.def_body(id)
                 }
@@ -188,8 +194,8 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
             }
         };
         globals.push(Global {
-            name: if variant {
-                format!("{}[empty]", def.path()).into()
+            name: if let Some(variant) = variant {
+                format!("{}{}", def.path(), variant.mark()).into()
             } else if let Some(message) = def
                 .is_open_goal()
                 .then(|| crate::host::goal_message(def.path()))
@@ -262,6 +268,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
     crate::direct::apply(&mut program, &facts);
     crate::array_matches::apply(&mut program);
     crate::opt::share_closed_data(&mut program);
+    crate::sink::apply(&mut program);
     if crate::prune::enabled() {
         crate::prune::apply(&mut program, &root_defs);
     }
@@ -414,8 +421,8 @@ enum Bind {
 /// field to rebuild ([`stitchwort_core::determined`]).
 struct Tree {
     def: DefId,
-    /// The row parameters an empty-row variant fixes, by level, and the
-    /// constructor each is fixed at.
+    /// The row parameters a variant fixes, by level, and the row each is
+    /// fixed at.
     assumed: Vec<RowConstant>,
     steps: Vec<TreeStep>,
 }
@@ -477,10 +484,11 @@ struct Lowerer<'g> {
     classifier: Option<Classifier>,
     /// Each global's id, runtime arity and native operation.
     global_of: HashMap<DefId, (GlobalId, u32, Option<PrimOp>)>,
-    /// Decides which calls are at the empty row, and makes the variants.
+    /// Decides which calls are at the empty row or a failure row, and makes
+    /// the variants.
     spec: Specialiser<'g>,
-    /// Each empty-row variant's global, runtime arity and erasure mask.
-    empty_of: HashMap<DefId, (GlobalId, u32, Vec<bool>)>,
+    /// Each variant's global, runtime arity and erasure mask.
+    variant_of: HashMap<(DefId, Variant), (GlobalId, u32, Vec<bool>)>,
     lambdas: Vec<Lambda>,
     types: Vec<TypeInfo>,
     type_of: HashMap<DataId, TypeId>,
@@ -543,8 +551,16 @@ impl<'g> Lowerer<'g> {
             fusion: EffectNatives::new(g).and_then(|_| StateFusion::new(g)),
             classifier: EffectNatives::new(g).and_then(|_| Classifier::new(g)),
             global_of: HashMap::default(),
-            spec: Specialiser::new(g),
-            empty_of: HashMap::default(),
+            // State handlers at failure rows are lowered to loops only for
+            // handler removal to compile.
+            spec: if crate::direct::handlers::enabled()
+                && crate::direct::handlers::handlers_enabled()
+            {
+                Specialiser::with_final_rows(g)
+            } else {
+                Specialiser::new(g)
+            },
+            variant_of: HashMap::default(),
             lambdas: Vec::new(),
             types: Vec::new(),
             type_of: HashMap::default(),
@@ -816,8 +832,8 @@ impl<'g> Lowerer<'g> {
         let tree = (self.tree.as_ref())
             .ok_or_else(|| internal("a field to rebuild outside a case tree"))?;
         let mut replay = Replay::of_def(g, tree.def)?;
-        for (x, (d, c)) in &tree.assumed {
-            replay.assume_ctor(g, *x, *d, *c)?;
+        for (x, row) in &tree.assumed {
+            replay.assume_constant(g, *x, row)?;
         }
         let Some((last, path)) = tree.steps.split_last() else {
             return Err(internal("a field to rebuild outside a branch"));
@@ -849,17 +865,17 @@ impl<'g> Lowerer<'g> {
         }
     }
 
-    /// The body of `id`'s empty-row variant: its row parameters are erased.
-    fn empty_body(&mut self, id: DefId) -> Result<Body> {
+    /// The body of `id`'s `variant`: its row parameters are erased.
+    fn variant_body(&mut self, id: DefId, variant: Variant) -> Result<Body> {
         let body = self
             .spec
-            .empty_body(id)?
-            .ok_or_else(|| internal("an empty-row variant that can't be made"))?;
-        let mask = self.empty_of[&id].2.clone();
+            .body(id, variant)?
+            .ok_or_else(|| internal("a variant that can't be made"))?;
+        let mask = self.variant_of[&(id, variant)].2.clone();
         let params: Vec<bool> = (0..self.g.def(id).arity())
             .map(|i| mask.get(i).copied().unwrap_or(false))
             .collect();
-        let assumed = self.spec.row_constants(id)?;
+        let assumed = self.spec.row_constants(id, variant)?;
         self.in_tree(id, assumed, |cx| {
             cx.frame_body(&params, |cx| cx.expr(&body))
         })
@@ -1108,30 +1124,48 @@ impl<'g> Lowerer<'g> {
             && let Some(fused) =
                 fusion.fuse(self.g, args, Some(&|id, args| self.match_body(id, args)))?
         {
-            let op = if fused.comp {
-                EffectOp::FoldStateComp
-            } else {
-                EffectOp::FoldState
-            };
-            let done = self.expr(&fused.done)?;
-            let call = match &self.dispatch {
-                Some(dispatch) => match dispatch.rewrite_term(self.g, &fused.call, true)? {
-                    Some(step) => self.dispatch_step(step)?,
-                    None => self.expr(&fused.call)?,
-                },
-                None => self.expr(&fused.call)?,
-            };
-            let runtime = vec![done, call, self.expr(args[6])?];
+            let fold = self.state_fold(&fused, args[6])?;
             let rest = self.exprs(&args[7..])?;
-            return Ok(apply(Expr::Prim(PrimOp::Effect(op), runtime), rest));
+            return Ok(apply(fold, rest));
         }
-        // A call at the empty row calls the variant, which takes no row.
-        let variant = self.empty_of.contains_key(&id) && self.spec.empty_call(id, args)?;
-        let mask = if variant {
-            self.empty_of[&id].2.clone()
-        } else {
-            shape.mask().to_vec()
+        // One at a row whose operations never resume, given its state at
+        // once: a loop too, whose result is a computation
+        // ([`crate::final_rows`]).
+        if let Some(finals) = self.spec.finals()
+            && id == finals.bind
+            && let Some(fusion) = &self.fusion
+            && let Some(site) = finals.site(self.g, args)?
+            && let Some(fused) = fusion.fuse_final(
+                self.g,
+                &site.fold,
+                finals.bind,
+                Some(&|id, args| self.match_body(id, args)),
+            )?
+        {
+            // The state is under the binder of the continuation, which it
+            // doesn't use.
+            let state = site.state.instantiate_var(self.g, 0)?;
+            let fold = self.state_fold(&fused, site.fold[6])?;
+            let state = self.expr(&state)?;
+            let run = Expr::Prim(PrimOp::Effect(EffectOp::RunPure), vec![fold]);
+            let run = apply(run, vec![state]);
+            let Some(rest) = &site.rest else {
+                return Ok(run);
+            };
+            let mark = self.mark();
+            let slot = self.bind_slot();
+            let rest = self.expr(rest);
+            self.leave(mark);
+            return Ok(Expr::Let(slot, Box::new(run), Box::new(rest?)));
+        }
+        // A call at the empty row, or a failure row, calls the variant, which
+        // takes no row.
+        let variant = (self.spec.variant(id, args)?).and_then(|v| self.variant_of.get(&(id, v)));
+        let mask = match variant {
+            Some((_, _, mask)) => mask.clone(),
+            None => shape.mask().to_vec(),
         };
+        let variant = variant.map(|(gid, params, _)| (*gid, *params));
         // A definition used as a value while an erased parameter is still
         // unsupplied: whoever receives it knows only its type, so it passes
         // the type and proof arguments too. Eta-expand over all the
@@ -1183,11 +1217,9 @@ impl<'g> Lowerer<'g> {
             .map(|(_, a)| *a)
             .collect();
         let mut runtime = self.exprs(&runtime)?;
-        let (gid, params, native) = if variant {
-            let (gid, params, _) = &self.empty_of[&id];
-            (*gid, *params, None)
-        } else {
-            self.global(id)?
+        let (gid, params, native) = match variant {
+            Some((gid, params)) => (gid, params, None),
+            None => self.global(id)?,
         };
         let params = params as usize;
         if runtime.len() < params {
@@ -1205,6 +1237,26 @@ impl<'g> Lowerer<'g> {
             None => Expr::Call(gid, runtime),
         };
         Ok(apply(call, rest))
+    }
+
+    /// The loop of state handler `fused` ([`crate::fusion`]) on computation
+    /// `c`: a function of the state.
+    fn state_fold(&mut self, fused: &Fused, c: &Term) -> Result<Expr> {
+        let op = if fused.comp {
+            EffectOp::FoldStateComp
+        } else {
+            EffectOp::FoldState
+        };
+        let done = self.expr(&fused.done)?;
+        let call = match &self.dispatch {
+            Some(dispatch) => match dispatch.rewrite_term(self.g, &fused.call, true)? {
+                Some(step) => self.dispatch_step(step)?,
+                None => self.expr(&fused.call)?,
+            },
+            None => self.expr(&fused.call)?,
+        };
+        let c = self.expr(c)?;
+        Ok(Expr::Prim(PrimOp::Effect(op), vec![done, call, c]))
     }
 
     /// `foldComp done call c` with its runtime arguments `runtime`: a
@@ -1253,11 +1305,11 @@ impl<'g> Lowerer<'g> {
 
     /// The case tree of lifted `match` `id` for a call with `args`, under
     /// its parameters, for a state-passing handler's clause to inline: the
-    /// body its call would run (its empty-row variant's, if the call is at
-    /// the empty row).
+    /// body its call would run (its variant's, if the call is at the empty
+    /// row or a failure row).
     fn match_body(&self, id: DefId, args: &[&Term]) -> Option<Rc<Term>> {
-        if self.spec.empty_call(id, args).ok()? {
-            return self.spec.empty_body(id).ok()?;
+        if let Some(variant) = self.spec.variant(id, args).ok()? {
+            return self.spec.body(id, variant).ok()?;
         }
         if let Some(body) = self.spec.generic_body(id).ok()? {
             return Some(body);

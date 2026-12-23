@@ -2440,17 +2440,20 @@ impl Simp<'_> {
     }
 
     fn match_(&mut self, x: Expr, k: MatchKind, arms: Vec<Arm>) -> Expr {
-        // A known constructor takes its arm.
+        // A known constructor takes its arm: one of the type matched on. In
+        // code that runs it always is; a handler twin made for a lambda of
+        // another handler's code (`crate::direct::handlers`, `T::table`),
+        // which never runs, may match on an answer of another type.
         let known: Option<(u32, Vec<Expr>)> = match (&x, k) {
             (Expr::Local(s), MatchKind::Data(t)) => match self.env.get(s) {
                 Some(Known::Ctor(u, c, fields)) if *u == t => Some((*c, fields.clone())),
                 _ => None,
             },
-            (Expr::Ctor(_, c, fields), MatchKind::Data(_)) => Some((*c, fields.clone())),
-            (Expr::Global(g), MatchKind::Data(_)) => self.cx.consts[g.0 as usize]
+            (Expr::Ctor(u, c, fields), MatchKind::Data(t)) if *u == t => Some((*c, fields.clone())),
+            (Expr::Global(g), MatchKind::Data(t)) => self.cx.consts[g.0 as usize]
                 .as_deref()
                 .and_then(|e| match e {
-                    Expr::Ctor(_, c, fields) => Some((*c, fields.clone())),
+                    Expr::Ctor(u, c, fields) if *u == t => Some((*c, fields.clone())),
                     _ => None,
                 }),
             (Expr::Lit(Lit::Chars(s)), MatchKind::Data(_)) => self.chars_ctor(s),
@@ -5133,7 +5136,7 @@ fn prim(op: PrimOp, mut args: Vec<Expr>) -> Expr {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::ir::{FileShapes, MainRow, Reuse, Shapes, TypeId};
     use stitchwort_core::DefId;
@@ -5150,7 +5153,7 @@ mod tests {
         }
     }
 
-    fn program(globals: Vec<Global>) -> Program {
+    pub(crate) fn program(globals: Vec<Global>) -> Program {
         Program {
             globals,
             lambdas: Vec::new(),

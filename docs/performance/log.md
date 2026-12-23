@@ -199,6 +199,69 @@ in [../proposals/README.md](../proposals/README.md).
   search take all the binders outside it: 300 conditions joined by `∧` went
   from 5.8 to 24.1 G instructions. Bound as a definition instead
   (`auto::decide_under`), the `()` isn't an argument: 6.5 G.
+### SW-7591: a value only some branches read is built in those branches; a print that doesn't happen costs nothing (23 Dec 2026)
+
+- **Why.** A loop with a print that never happens cost 707 instructions a step
+  against 180 without it: the closure "what to do after the print" was built
+  before the test, and freed when there was nothing to print
+  ([SW-7583](../reviews/SW-7583-io-code.md), cause A). Pure code pays the
+  same for a list or record that one branch reads.
+- **What** (`crates/rt/src/sink.rs`, a pass of its own after `crate::direct`
+  and `share_closed_data`). A `let` of a closure, partial application or
+  constructor moves into the arms that read it, if another arm doesn't.
+  Unlike the brief's rule it also follows the variable into another `let`'s
+  value, where a `State` loop's twin has its branches: without that
+  `state-pair` stayed at 370.
+- **A constructor that fills an emptied cell stays.** The first version moved
+  a pair in octopus's hot loop, built straight after a pair was taken apart,
+  into the branch that reads it, and cost 0.33%: filling the cell at once is
+  nearly free, and carrying it to a branch isn't. So a constructor of as many
+  fields as its `match` arm took apart isn't moved, unless a branch stands
+  between. With SW-7569 merged, in G instructions (the probe is the
+  [review](../reviews/SW-7591-review.md)'s, finding 1):
+
+  | | Without the pass | Without this rule | With it |
+  |---|---:|---:|---:|
+  | octopus | 5.2563 | 5.2727 (+0.31%) | 5.2557 (-0.01%) |
+  | pair always read | 9.1050 | 9.1852 (+0.88%) | 9.1048 |
+  | read half the time | 8.5648 | 8.6249 (+0.70%) | 8.5648 |
+  | never read | 8.0251 | 8.0647 (+0.49%) | 8.0252 |
+
+- **Compile time.** The first version was cubic in a chain of `let`s. Lowering
+  one function of 360, 720 and 480 (nothing moves in the last): 3.8, 9.3 and
+  7.3 ms without the pass; 52, 386 and 189 ms at first; 6.1, 18.1 and 10.1 ms
+  now, which is quadratic at worst.
+- **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
+  compilers built by `dev/build-base`, with SW-7569 in both; none of the 43
+  probes is dearer beyond the noise):
+
+  | Probe | Before | After |
+  |---|---:|---:|
+  | `tail-never` | 751 | 179 |
+  | `tail-thousand` | 821 | 253 |
+  | `two-notes` | 1,303 | 190 |
+  | `helper-io`, `own-row`, `own-to-io` | 748 | 190 |
+  | `pure-pair` | 432 | 178 |
+  | `pure-record` | 271 | 106 |
+  | `state-pair` (new) | 369 | 124 |
+  | `rec-never` | 1,399 | 1,015 |
+  | `fold-never` | 1,851 | 1,473 |
+  | `map-never` | 3,526 | 3,180 |
+
+- **No real program gains clearly.** Of the core ten and the rest of
+  `bench/compare`, 33 of 43 IR dumps are the same text (pidigits,
+  binary-trees, unionfind, countdown and n-body among them). The ten that
+  change, mostly in parsers' twins, run from 0.48% fewer instructions
+  (expressions-plain, one constructor moved) to 0.08% more (memory-game)
+  (`cycles.py`, least of 3), which is no more than two such runs of one
+  program have differed by.
+- **Cost.** Building matcher takes 0.2% more instructions and gives a 0.8%
+  larger executable.
+- **Left.** If every arm of the first branch reads the variable, it stays,
+  even where an arm goes on to a branch that doesn't: `foreach-never` (1,364)
+  has this shape. A value isn't followed
+  through a `match` with one arm (a field read). Computations aren't moved
+  (`pure-eager`, 669).
 
 ### SW-7569: a `match` on `Array.get` makes no `Option`, `Array.copy` no list; fannkuch 3.2 times faster (23 Dec 2026)
 
@@ -348,6 +411,61 @@ in [../proposals/README.md](../proposals/README.md).
 - **Left:** the `Show` derived for a type held in lists of itself
   (`T.%m1%items`, `derive_show.rs`) still appends texts, so is quadratic:
   4.5 s for 20,000 elements, 17 s for 40,000.
+### SW-7580: a loop under `State` beside `Fail` runs as a plain loop; union-find 38 times fewer instructions (23 Dec 2026)
+
+- **Why.** SW-7542 made a loop under `State` alone plain. One `Fail` beside
+  it put the loop back on the runtime's tree of computations: 20,594
+  instructions a step, and `bench/compare/unionfind` 105 G where its plain
+  twin takes 3.3 G ([open-row-handlers.md](../proposals/open-row-handlers.md)
+  §8).
+- **What.** An operation whose answer type has no values never resumes, so at
+  a row of only such operations a computation is its result or its first
+  operation. A state handler there is lowered to the form of a handler at the
+  empty row whose answer is a computation, and handler removal does the rest
+  ([handler-removal.md](../proposals/handler-removal.md) §3.1). It goes by the
+  operations' types and the handler's shape: nothing names `State` or `Fail`.
+- **Less than the design had.** §8 asked for operations to be marked, with a
+  primitive of their own for the fold's result. The type is at hand when the
+  program is lowered, and the empty row's form with a computation for its
+  answer is that primitive, so the runtime and std core are unchanged.
+- **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
+  compilers built the same way):
+
+  | Probe | Before | After | Predicted |
+  |---|---:|---:|---:|
+  | `state-fail` | 20,594 | 252 | 218 |
+  | `foreach-state-fail`: the same through `List.forEach` | 11,838 | 568 | |
+  | `user-both`: a state-like and a failing ability of the program's own | 12,843 | 214 | |
+  | `user-state`: its own state, std's `Fail` | 20,995 | 263 | |
+  | `user-fail`: std's `State`, its own failure | 12,848 | 215 | |
+  | `bench/compare/unionfind`, 200,000 nodes, whole run | 105.0 G | 2.78 G | 2.7 G |
+  | the same, 100,000 nodes | 48.5 G | 1.32 G | |
+
+  With std's `Fail` a step costs 40 to 50 more than with the program's own
+  `quit`, which the probe raises from an `if`, not through a function; why
+  wasn't looked into.
+- **Cycles** weren't measured: the one booking of a quiet window tried didn't
+  open in two minutes.
+- **Unchanged.** The optimised code of every other `bench/compare` program
+  (33), of expressions, scan, dijkstra, bridge and buyers, and of every other
+  probe is the same, line for line. Even so `foreach` and `list` measure 3 to
+  4% more (425 to 441, 426 to 440, three runs each, all alike): the same
+  optimised code in another build of the compiler and its runtime library.
+  Which part of that build it comes from wasn't found.
+- **Memory and size.** Union-find's peak went from 29 MB to 103 MB at 200,000
+  nodes (its plain twin: 74 MB): its finds recurse, and pending calls are now
+  native frames in place of heap cells. Its executable is 4% smaller; building
+  it takes 6% fewer instructions, other programs' builds are within 1%.
+- **The depth limit reaches these programs now**, as it did `State` alone: a
+  recursion under the handler that isn't a tail call has the ordinary limit,
+  16 million calls natively and 2 million on the machine, where its pending
+  calls used to sit on the heap. 17 million deep (3 million on the machine)
+  finished before and now stops with E-RESOURCE naming the function; a
+  million deep takes 419 MB where it took 67 MB.
+- **Left**: a catch inside the state's computation (stage 2); a clause that
+  fails on some paths and resumes on others; a handler that captures; a state
+  that might itself stop the run.
+
 ### SW-7542: a loop under std's `State` runs as a plain loop; 9 to 38 times fewer instructions (23 Dec 2026)
 
 - **Why.** One `State.modify` in a loop cost 3,500 instructions
