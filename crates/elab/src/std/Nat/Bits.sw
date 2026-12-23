@@ -2,26 +2,6 @@
 --| XOR, AND and OR, with the lemmas that relate them to division by powers
 --| of 2 and to each bit.
 
---| Regrouping `(q * d + s) * 2 + t`, for dividing by 2 and then by `d`.
-theorem Nat.regroupHalf ∀ (q d s t: Nat): (q * d + s) * 2 + t = q * (d * 2) + (s * 2 + t) := algebra
-
---| Halving and then dividing by `2 ^ k` is dividing by `2 ^ (k + 1)`.
-theorem Nat.halfDivPow ∀ (n k: Nat): n / 2 / Nat.pow 2 k = n / Nat.pow 2 (Succ k) :=
-  let power := Nat.pow 2 k
-  let positive := Nat.nonzeroOfPos power (Nat.powSuccPos 1 k)
-  Eq.flipped
-    (Nat.divUnique n
-      (Nat.pow 2 (Succ k))
-      (n / 2 / power)
-      (n / 2 % power * 2 + n % 2)
-      (arithmetic [Nat.modLess (n / 2) power positive, Nat.modLess n 2 (Nat.succNotZero 1)])
-      (calc n
-        _ = n / 2 * 2 + (n % 2) := Nat.divModEq n 2
-        _ = (n / 2 / Nat.pow 2 k * Nat.pow 2 k + (n / 2 % Nat.pow 2 k)) * 2 + (n % 2) :=
-          Eq.cong (half => half * 2 + n % 2) (Nat.divModEq (n / 2) power)
-        _ = n / 2 / Nat.pow 2 k * (Nat.pow 2 k * 2) + (n / 2 % Nat.pow 2 k * 2 + (n % 2)) :=
-          Nat.regroupHalf (n / 2 / power) power (n / 2 % power) (n % 2)))
-
 --| `n` shifted right by `count` bits: `n / 2 ^ count` ([`Nat.shiftRightDiv`]),
 --| in at most one step per bit of `n`.
 @[tailrec]
@@ -39,20 +19,62 @@ theorem Nat.shiftRightDiv ∀ (n count: Nat): Nat.shiftRight n count = n / Nat.p
   | Zero => rewrite Nat.shiftRightNone n then Eq.flipped (Nat.divOne n)
   | Succ count => rewrite Nat.shiftRightSucc n count, Nat.shiftRightDiv (n / 2) count then Nat.halfDivPow n count
 
+--| [`Nat.bitLength`] of a long `n`: squares `power`, which is `2 ^ width`, until
+--| it passes `n`, keeping the earlier ones, then splits `n` at each of them
+--| ([`Nat.bitLengthBy`]). Starts at `width` 1, `power` 2 and no `powers`.
+@[tailrec]
+def Nat.bitLengthSquaring: (fuel: Nat) → (n: Nat) → (width: Nat) → (power: Nat) → (powers: List Nat) → Nat
+  | Zero, n, width, _, powers => Nat.bitLengthBy powers (width / 2) n
+  | Succ fuel, n, width, power, powers =>
+    if power ≤ n then Nat.bitLengthSquaring fuel n (width * 2) (power * power) [power, ..powers]
+    else Nat.bitLengthBy powers (width / 2) n
+
 --| The number of binary digits of `n`, 0 for 0: the number of halvings it takes
 --| to reach 0 ([`Nat.bitLengthSome`]). It is the smallest `k` with `n < 2 ^ k`
 --| ([`Nat.ltPowBitLength`], [`Nat.bitLengthLeOfLt`]), so `Nat.bitLength 255` is 8 and
---| `Nat.bitLength 256` is 9. One step per bit, so about 10,000 steps for a number
---| of 3,000 decimal digits.
-def Nat.bitLength (n: Nat): Nat
-    decreasing n
-:=
-  if n ≤ 0 then 0 else Succ (Nat.bitLength (n / 2))
+--| `Nat.bitLength 256` is 9. A number of at most 64 bits is halved, a step per
+--| bit; a longer one is split at powers of 2, a few steps for each doubling of
+--| its length.
+-- Split on the size first, so that for an unknown `n` it stays a call.
+def Nat.bitLength (n: Nat): Nat := Nat.bitLengthWhen (Nat.leq n 18446744073709551615) n
 
-theorem Nat.bitLengthZero ∀ (n: Nat) (none: n ≤ 0): Nat.bitLength n = 0 := rewrite Nat.bitLength.unfold n, none
+--| [`Nat.bitLength`], given whether `n` is below `2 ^ 64`.
+@[noReceiver]
+def Nat.bitLengthWhen: (small: Bool) → (n: Nat) → Nat
+  | True, n => Nat.bitLengthSlow n
+  | False, n => Nat.bitLengthSquaring (fuel := 64) n (width := 1) (power := 2) []
+
+--| Every `fuel` gives the halving count, so long as `power` and `powers` are the
+--| powers of 2 that `width` says they are.
+--|
+--| Proof idea: by induction on `fuel`; where the fuel runs out, or `power` passes
+--| `n`, [`Nat.bitLengthByEq`] finishes, and each squaring keeps the powers' shape.
+theorem Nat.bitLengthSquaringEq ∀ (fuel n width power: Nat) (powers: List Nat)
+    (isPower: power = Nat.pow 2 width)
+    (fit: Nat.powersFit powers (width / 2) = True):
+    Nat.bitLengthSquaring fuel n width power powers = Nat.bitLengthSlow n :=
+  match fuel with
+    | Zero => Nat.bitLengthByEq powers (width / 2) n fit
+    | Succ fuel =>
+      match passed: Nat.leq power n with
+        | False => Nat.bitLengthByEq powers (width / 2) n fit
+        | True =>
+          let doubled: width * 2 / 2 = width := arithmetic
+          let squared: power * power = Nat.pow 2 (width * 2) :=
+            rewrite isPower, (arithmetic: width * 2 = width + width), Nat.powAdd 2 width width
+          let kept: Nat.powersFit [power, ..powers] (width * 2 / 2) = True := rewrite doubled then Both isPower fit
+          Nat.bitLengthSquaringEq fuel n (width * 2) (power * power) [power, ..powers] squared kept
+
+theorem Nat.bitLengthEqSlow ∀ (n: Nat): Nat.bitLength n = Nat.bitLengthSlow n :=
+  match small: Nat.leq n 18446744073709551615 with
+    | True => byComputing
+    | False => Nat.bitLengthSquaringEq 64 n 1 2 [] byComputing byComputing
+
+theorem Nat.bitLengthZero ∀ (n: Nat) (none: n ≤ 0): Nat.bitLength n = 0 :=
+  rewrite Nat.bitLengthEqSlow n, Nat.bitLengthSlow.unfold n, none
 
 theorem Nat.bitLengthSome ∀ (n: Nat) (some: 0 < n): Nat.bitLength n = Succ (Nat.bitLength (n / 2)) :=
-  rewrite Nat.bitLength.unfold n, some.leqFalse
+  rewrite Nat.bitLengthEqSlow n, Nat.bitLengthEqSlow (n / 2), Nat.bitLengthSlow.unfold n, some.leqFalse
 
 --| A number is below 2 to its own bit length.
 theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
@@ -111,6 +133,10 @@ test "Nat.bitLength" :=
     ∧ Nat.bitLength (Nat.pow 2 64 - 1) == 64
     ∧ Nat.bitLength (Nat.pow 2 64) == 65
     ∧ Nat.bitLength (Nat.pow 2 10000) == 10001
+    ∧ Nat.bitLength (Nat.pow 2 100000 - 1) == 100000
+    ∧ Nat.bitLength (Nat.pow 2 100000) == 100001
+    ∧ Nat.bitLength (Nat.pow 2 100000 + 1) == 100001
+    ∧ Nat.log2 (Nat.pow 2 100000) == 100000
 
 --| The smallest `k` with `n ≤ 2 ^ k` ([`Nat.lePowCeilLog2`], [`Nat.ceilLog2LeOfLe`]),
 --| the number of levels of a binary tree with `n` leaves: 0 for 0 and 1, and 3 for 5 to 8.
