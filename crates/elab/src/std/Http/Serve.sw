@@ -48,7 +48,10 @@ import Http.Reading (More, Complete, Refused)
 --| It prints one line when it is listening, and one for each 500 with the
 --| reason, which the client is never sent. Nothing else. The path in that
 --| line is percent-encoded again, so nothing a client puts in an address
---| can look like a line of the service's own.
+--| can look like a line of the service's own. The line leaves out the query
+--| and the headers, where tokens travel; the reason is the handler's own
+--| text, so a failure's message shouldn't quote a secret (a [`Secret`] prints
+--| as `***` there).
 -- docs/proposals/first-service.md step 6; the loop is over `Net`
 -- (docs/proposals/net.md) and is tested against `Net.scripted`.
 
