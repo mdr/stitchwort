@@ -45,8 +45,9 @@
 //!   the expressions evaluated after it (a later operand, a `let`'s body, the
 //!   arms after a scrutinee), and the constructor or call whose operand it
 //!   is ([`Later`]). So `Node (insert x l) y r` reuses the cell in `Node`,
-//!   and `balance (insert x l) y r` in `balance`. A token made in a branch
-//!   is out of reach of what comes after the branch.
+//!   and `balance (insert x l) y r` in `balance`. A later branch keeps a token
+//!   only if every arm can use it, and a token made in a branch is out of
+//!   reach of what comes after the branch.
 //! - A match keeps the token of a cell it takes apart if its arm builds a
 //!   constructor of the size or calls a function with such a copy;
 //!   [`Instr::DropReuse`] keeps one if there are fewer than that, counting
@@ -781,6 +782,34 @@ fn builds(e: &Expr, n: usize, call: &dyn Fn(GlobalId) -> bool) -> usize {
     }
 }
 
+/// How many tokens of size `n` every path of `e` could use: as [`builds`],
+/// but of the branch that uses fewest. `None` if no path goes on from `e`.
+fn surely(e: &Expr, n: usize, call: &dyn Fn(GlobalId) -> bool) -> Option<usize> {
+    let all = |es: &[Expr]| -> Option<usize> { es.iter().map(|a| surely(a, n, call)).sum() };
+    let least = |es: &mut dyn Iterator<Item = &Expr>| es.filter_map(|a| surely(a, n, call)).min();
+    match e {
+        Expr::Unreachable => None,
+        Expr::Local(_)
+        | Expr::Captured(_)
+        | Expr::Global(_)
+        | Expr::Erased
+        | Expr::Lit(_)
+        | Expr::DoneK => Some(0),
+        Expr::Ctor(_, _, args) => Some(usize::from(args.len() == n) + all(args)?),
+        Expr::Call(g, args) => Some(usize::from(call(*g)) + all(args)?),
+        Expr::Prim(_, args) | Expr::PartialApp(_, args) | Expr::Closure(_, args) => all(args),
+        Expr::Apply(f, args) => Some(surely(f, n, call)? + all(args)?),
+        Expr::Let(_, value, body) => Some(surely(value, n, call)? + surely(body, n, call)?),
+        Expr::Match(_, _, arms) => least(&mut arms.iter().map(|arm| &arm.body)),
+        Expr::NumSwitch(_, arms, default) => {
+            least(&mut arms.iter().map(|(_, body)| body).chain([&**default]))
+        }
+        Expr::If(cond, then, otherwise) => {
+            Some(surely(cond, n, call)? + least(&mut [&**then, &**otherwise].into_iter())?)
+        }
+    }
+}
+
 /// A reuse token held: a register that may hold an emptied cell for a
 /// constructor of `size` fields.
 #[derive(Clone, Copy)]
@@ -851,9 +880,9 @@ struct Compiler<'a> {
     token_regs: Slots,
     /// What is evaluated after the expression being compiled ([`Later`]).
     later: Vec<Later<'a>>,
-    /// How many tokens of a size an expression could use, by its address
-    /// ([`Compiler::wanted`]), for [`Compiler::spare`].
-    wanted_by: HashMap<(*const Expr, usize), usize>,
+    /// How many tokens of a size every path of an expression could use, by
+    /// its address ([`surely`]), for [`Compiler::spare`].
+    sure: HashMap<(*const Expr, usize), Option<usize>>,
     /// The loop this is the body of, if it's one that carries a record as
     /// its fields ([`crate::loop_records`]): see [`Compiler::claim_for_call`].
     own: Option<GlobalId>,
@@ -893,7 +922,7 @@ impl<'a> Compiler<'a> {
             tokens: Vec::new(),
             token_regs: Slots::default(),
             later: Vec::new(),
-            wanted_by: HashMap::default(),
+            sure: HashMap::default(),
             own: None,
             passed: None,
             planned: Vec::new(),
@@ -1566,24 +1595,26 @@ impl<'a> Compiler<'a> {
     }
 
     /// Whether what is evaluated later ([`Later`]) can fill as many tokens
-    /// without the one at `i` as with it: it may be given to a call now.
+    /// without the one at `i` as with it: it may be given to a call now. A
+    /// later branch counts as the arm that can use fewest: a cell kept for a
+    /// call that seldom runs is wasted every other time.
     fn spare(&mut self, i: usize) -> bool {
         let n = self.tokens[i].size;
-        let mut memo = std::mem::take(&mut self.wanted_by);
-        let mut wanted = |e: &Expr| {
+        let mut memo = std::mem::take(&mut self.sure);
+        let mut sure = |e: &Expr| {
             *memo
                 .entry((e as *const Expr, n))
-                .or_insert_with(|| self.wanted(e, n))
+                .or_insert_with(|| surely(e, n, &|g| self.takes(g, n)))
         };
         let uses: Vec<usize> = (self.later.iter())
             .map(|l| match l {
-                Later::Expr(e) => wanted(e),
-                Later::Either(a, b) => wanted(a).max(wanted(b)),
+                Later::Expr(e) => sure(e).unwrap_or(0),
+                Later::Either(a, b) => (sure(a).into_iter().chain(sure(b))).min().unwrap_or(0),
                 Later::Ctor(m) => usize::from(*m == n),
                 Later::Call(g) => usize::from(self.takes(*g, n)),
             })
             .collect();
-        self.wanted_by = memo;
+        self.sure = memo;
         // What is evaluated last is reached by the fewest tokens, and any
         // that reaches it reaches the rest, so it takes its tokens first.
         let filled = |without: Option<usize>| {

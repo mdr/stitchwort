@@ -460,6 +460,9 @@ softer 3, and a mend for a cause none of them named.
   node. With this mended, dijkstra makes 25% fewer new cells.
 - *Rule 1:* **a cell is kept for whatever later can fill it, a call as well as a constructor,
   as long as that can still reach it** (a cell taken apart inside a branch is gone after it).
+  A later `if` or `match` counts as its arm that can use fewest cells: counted by the
+  hungriest, a call made once in 1,024 turns kept the cell from the one made every turn, and
+  two loops of the [review](../reviews/SW-7508-review.md) ran 26% slower. Now they run as before.
 - *Rule 2:* **a function gets a copy only if more than half of its exits use the cell.** An
   exit fills the cell, passes it on, or leaves with it unused. Passing it to a function with no copy is no use, nor is
   passing it round a loop that never fills it.
@@ -469,22 +472,27 @@ softer 3, and a mend for a cause none of them named.
 
 | cycles, against `main` at `77cf2ce39d` | change | | change |
 |---|---:|---|---:|
-| **core ten** | **-3.3%** | rbmap | -4.6% |
-| bridge | -10.0% | const-fold | -1.4% |
-| octopus | -7.6% | scan-mechanical | -2.8% |
-| dijkstra | -6.0% | 2025 day 9 | +0.6% |
-| matcher | -5.1% | expressions-plain | -12.1% |
-| expressions | -2.3% | 2024 day 6 | -10.1% |
-| scan | -1.4% | the worst of the other 15 | +0.9% |
+| **core ten** | **-3.0%** | rbmap | -4.2% |
+| bridge | -8.6% | const-fold | -1.5% |
+| dijkstra | -5.3% | scan-mechanical | -2.6% |
+| octopus | -5.2% | 2025 day 9 | +0.5% |
+| matcher | -4.6% | expressions-plain | -12.4% |
+| expressions | -2.3% | 2024 day 6 | -9.8% |
+| scan | -1.9% | the review's two loops | +0.1%, 0.0% |
 
-New cells rise where a copy went: scan-mechanical +9.1%, scan +6.8%, 2020 day 21 +5.1%,
+Before the later `if` was counted by its fewest, bridge gained 10.0% and scan-specialised 3.0% (now
+5.8%).
+
+New cells, counted before that change, rise where a copy went: scan-mechanical +9.1%, scan +6.8%, 2020 day 21 +5.1%,
 expressions +1.4%, disk +0.4%. Peak memory rises only in scan, from 284 to 286 MB. The other three
 programs whose cells moved make fewer: 2024 day 8 -20%, expressions-plain -1.7%, 2024 day 6 -0.3%.
 
 2025 day 9's 15% never came from the cells: the copy took the one caller that hands
 `Map`'s lookup its own reference, so the other callers could go on lending theirs. The rule
-keeps that copy, but the lending is decided by one caller for all, which is worth mending in
-itself.
+keeps that copy, but the lending is decided by one caller for all. **Fewer copies make that
+matter more:** a function that loses its copy can lose its borrowed parameter too, for every
+caller. The review's program for this runs 16% slower than before SW-7508 (58% more
+instructions). The mend belongs in `borrow.rs` (SW-7518).
 
 ## 8. What I couldn't explain
 

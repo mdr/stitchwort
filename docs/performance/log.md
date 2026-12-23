@@ -181,7 +181,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
-### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.3% fewer cycles, rbmap 4.6%, 2024 day 6 10% (23 Dec 2026)
+### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.0% fewer cycles, rbmap 4.2%, 2024 day 6 10% (23 Dec 2026)
 
 - **Why.** SW-7501: the reuse copies (SW-2391) cost the core ten 3.0% of cycles, but rbmap,
   scan-mechanical and 2025 day 9 gained from them.
@@ -200,6 +200,15 @@ in [../proposals/README.md](../proposals/README.md).
 - **New cells** [counted on the machine, steps the same in all 20 programs]: dijkstra -25%, 2024 day 8
   -20%; up where a copy went: scan-mechanical +9.1%, scan +6.8%, 2020 day 21 +5.1%, expressions
   +1.4%, disk +0.4%. Peak memory is up only in scan (284 to 286 MB); const-fold's falls from 503 to 487.
+- **After the review:** a later `if` or `match` is now counted by its arm that can use fewest
+  cells, not most. Its two loops with a call that seldom runs were 26.7% and 25.6% slower than `main`, and
+  are now +0.1% and 0.0%. Timed again, least of 3: core ten **-3.0%** cycles (-2.7% instructions), bridge -8.6%
+  (was -10.0%), rbmap -4.2%, scan-mechanical -2.6%, const-fold -1.5%, 2025 day 9 +0.5%, 2024 day 6
+  -9.8%, scan-specialised -5.8% (was -3.0%). mapops and the review's `expire` first read +7.0% and
+  +4.2% at unchanged instructions; over 12 rounds beside a copy of the baseline, the
+  medians were +0.3% and -0.5%. The new cells above were counted before this.
+- **Known loss, left for SW-7518:** a function that loses its copy can lose its borrowed
+  parameter for every caller; the review's program for it is 16% slower.
 - **Rejected on the way:** at least a third of the exits (scan-mechanical and disk +3%); any use
   at all with rule 1 (const-fold +58%, again at the same instructions: SW-7510); a loop's own next
   turn never given a cell it took apart (disk +5.6%). A copy that jumps to itself with an empty token (-0.0%) had nothing left to

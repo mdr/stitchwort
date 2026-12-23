@@ -722,3 +722,41 @@ def main(): {IO} () :=
     assert_eq!((fresh, reused), (3, 2));
     same_trace(source);
 }
+
+/// A cell isn't kept for a call that only one arm of a later `if` makes:
+/// `flush` runs once in 16 turns, so `tally` fills the cell on every turn
+/// (SW-7508's review, finding 1).
+#[test]
+fn a_cell_is_not_kept_for_a_call_that_may_not_run() {
+    let source = r#"import Std (IO, Nat)
+
+type Acc =
+  | MkAcc (total: Nat) (count: Nat)
+
+def tally: Nat → Nat → Nat → Acc
+  | Zero, t, c => MkAcc (t + 1) (c + 1)
+  | Succ n, t, c => tally n (t + 2) c
+
+def flush: Nat → Nat → Nat → Acc
+  | Zero, t, c => MkAcc (t % 1000) c
+  | Succ n, t, c => flush n t (c + 1)
+
+def total: Acc → Nat
+  | MkAcc t c => t
+
+def loop: Nat → Nat → Acc → Nat
+  | Zero, sum, MkAcc t c => sum + t + c
+  | Succ n, sum, MkAcc t c =>
+    let next := tally (c % 2) t c
+    if n % 16 == 0 then loop n (sum + total next) (flush 1 t c)
+    else loop n (sum + c % 2) next
+
+def main(): {IO} () :=
+  IO.print "${loop 160 0 (MkAcc 0 0)}"
+"#;
+    let (_, fresh, reused) = cells_and_copies(source, 2, &[("Main.tally", true)]);
+    // The constant to begin with, and `flush`'s, once in 16 turns.
+    assert!(fresh <= 12, "{fresh} new, {reused} reused");
+    assert!(reused >= 158, "{fresh} new, {reused} reused");
+    same_trace(source);
+}
