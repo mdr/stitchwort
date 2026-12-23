@@ -494,12 +494,35 @@ theorem Set.anyHeld ∀ [auto ord: Ord k] (s: Set k) (p: k → Bool) (held: s.an
   let ((x, unit), inEntries, passes) := (List.anyReads (Map.toList s.items) (e => p e.fst)).forward listed
   (x, (Set.containsToList s x).backward (match unit with | () => inEntries), passes)
 
+--| Searching entries for a key that passes is searching their keys.
+theorem Set.Spec.findMapKeys ∀ (p: k → Bool) (entries: List (k, ())):
+    List.findMap entries (e => if p e.fst then Some e.fst else None) = List.find (List.map entries Pair.fst) p :=
+  match entries with
+    | [] => byComputing
+    | [(key, unit), ..rest] =>
+      match c: p key with
+        | True => byComputing
+        | False => Set.Spec.findMapKeys p rest
+
+--| `findMap` over entries, by their keys, is `findMap` over the keys.
+theorem Set.Spec.findMapMapKeys ∀ (f: k → Option b) (entries: List (k, ())):
+    List.findMap entries (e => f e.fst) = List.findMap (List.map entries Pair.fst) f :=
+  match entries with
+    | [] => byComputing
+    | [(key, unit), ..rest] =>
+      match c: f key with
+        | Some _ => byComputing
+        | None => Set.Spec.findMapMapKeys f rest
+
 --| `find` is `List.find` over the keys in order.
-theorem Set.findEq ∀ (set: Set k [ord := o]) (p: k → Bool): set.find p = List.find set.toList p := byComputing
+theorem Set.findEq ∀ (set: Set k [ord := o]) (p: k → Bool): set.find p = List.find set.toList p :=
+  Eq.trans
+    (Map.findMapToList set.items (key unit => if p key then Some key else None))
+    (Set.Spec.findMapKeys p (Map.toList set.items))
 
 --| `findMap` is `List.findMap` over the keys in order.
 theorem Set.findMapEq ∀ (set: Set k [ord := o]) (f: k → Option b): set.findMap f = List.findMap set.toList f :=
-  byComputing
+  Eq.trans (Map.findMapToList set.items (key unit => f key)) (Set.Spec.findMapMapKeys f (Map.toList set.items))
 
 --| What `find` finds is a key of the set that passes `p`.
 theorem Set.findSomeMem ∀ [auto ord: Ord k] (set: Set k) (p: k → Bool) (x: k)

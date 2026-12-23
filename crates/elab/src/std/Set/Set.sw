@@ -285,13 +285,17 @@ def Set.any (set: Set k [ord := o]) (p: k → {e} Bool): {e} Bool := Map.any set
 --| `(Set.fromList [3, 1, 4]).find (> 2)` is `Some 3`. The walk stops at the
 --| first match, O(n) at worst ([`Set.findEq`]). `p` may perform abilities, which
 --| run in key order until the first match.
-def Set.find (set: Set k [ord := o]) (p: k → {e} Bool): {e} Option k := List.find set.toList p
+def Set.find (set: Set k [ord := o]) (p: k → {e} Bool): {e} Option k := match e with
+  | Effect.Effects.Empty => Map.findMap set.items (key unit => if p key then Some key else None)
+  | Effect.Effects.Ops _ _ => List.find set.toList p
 
 --| The first `Some` that `f` gives for a key, in the set's order; `None` when
 --| `f` gives none: `(Set.fromList [3, 1, 4]).findMap (n => if n > 2 then Some (n * 10) else None)`
 --| is `Some 30` ([`Set.findMapEq`]). `f` may perform abilities, which run in key
 --| order until the first `Some`.
-def Set.findMap (set: Set k [ord := o]) (f: k → {e} Option b): {e} Option b := List.findMap set.toList f
+def Set.findMap (set: Set k [ord := o]) (f: k → {e} Option b): {e} Option b := match e with
+  | Effect.Effects.Empty => Map.findMap set.items (key unit => f key)
+  | Effect.Effects.Ops _ _ => List.findMap set.toList f
 
 --| The number of keys satisfying `p`. `p` may perform abilities, which run in key order.
 def Set.count (set: Set k [ord := o]) (p: k → {e} Bool): {e} Nat := Set.foldLeft set 0 (n key => Nat.succIf n (p key))
@@ -321,6 +325,13 @@ test "set: find" :=
     ∧ Set.find (Set.fromList [5, 1, 4, 2]) (> 2) == Some 4
     ∧ Set.find Set.example (> 3) == None
     ∧ Set.find (Set.empty: Set Nat) (x => True) == None
+test "set: find stops calling at the first match" :=
+  Fail.toResult (() =>
+    Set.find Set.example (n =>
+      if n == 2 then True
+      else if n > 2 then Fail.fail "${n}"
+      else False))
+    == Ok (Some 2)
 test "set: findMap" :=
   Set.findMap Set.example (n => if n > 1 then Some (n * 10) else None) == Some 20
     ∧ Set.findMap (Set.fromList [5, 1, 4, 2]) (n => if n > 2 then Some (n * 10) else None) == Some 40

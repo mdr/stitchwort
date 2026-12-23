@@ -305,15 +305,81 @@ def Map.indexBy [auto ord: Ord k] (xs: List a) (key: a → k): Map k a :=
 -- More looking up
 
 --| The first entry, in key order, for which `p` holds. `p` may perform
---| abilities, which run in key order until the first match.
-def Map.find (m: Map k v [ord := o]) (p: k → v → {e} Bool): {e} Option (k, v) := m.toList.find (e => p e.fst e.snd)
+--| abilities, which run in key order until the first match. The tree is walked
+--| in key order and the walk stops there ([`Map.findToList`]).
+def Map.find (m: Map k v [ord := o]) (p: k → v → {e} Bool): {e} Option (k, v) := match e with
+  | Effect.Effects.Empty => Quot.lift (Map.Raw.find p) (a b same => Map.Raw.findRespects p a b same) m.raw
+  | Effect.Effects.Ops _ _ => m.toList.find (e => p e.fst e.snd)
+
+--| `find` is `List.find` over the entries (for a pure `p`).
+theorem Map.findToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
+    Map.find m p = List.find (Map.toList m) (e => p e.fst e.snd) :=
+  Map.indRaw [p := m' => Map.find m' p = List.find (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.findToList p r) m
+
+--| One step of `Map.maxBy`: the new entry if its key is larger than the best's so far.
+def Map.Spec.maxByStep [auto bOrd: Ord b] (f: k → v → b) (best: Option (k, v)) (key: k) (value: v): Option (k, v) :=
+  match best with
+    | None => Some (key, value)
+    | Some (bestKey, bestValue) =>
+      match Ord.compare (f bestKey bestValue) (f key value) with
+        | Less => Some (key, value)
+        | _ => best
+
+--| One step of `Map.minBy`: the new entry if its key is smaller than the best's so far.
+def Map.Spec.minByStep [auto bOrd: Ord b] (f: k → v → b) (best: Option (k, v)) (key: k) (value: v): Option (k, v) :=
+  match best with
+    | None => Some (key, value)
+    | Some (bestKey, bestValue) =>
+      match Ord.compare (f bestKey bestValue) (f key value) with
+        | Greater => Some (key, value)
+        | _ => best
+
+--| Folding `maxByStep` from an entry is `List.maxBy`'s fold from it.
+theorem Map.Spec.maxByStepFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)) (first: (k, v)):
+    Map.Spec.foldLeft (Map.Spec.maxByStep f) (Some first) entries
+      = Some (List.foldLeft entries first (best y => List.maxByStep (e => f e.fst e.snd) best y)) :=
+  match entries with
+    | [] => byComputing
+    | [(key, value), ..rest] =>
+      match first with
+        | (bestKey, bestValue) =>
+          match Ord.compare (f bestKey bestValue) (f key value) with
+            | Less => Map.Spec.maxByStepFold f rest (key, value)
+            | Equal => Map.Spec.maxByStepFold f rest (bestKey, bestValue)
+            | Greater => Map.Spec.maxByStepFold f rest (bestKey, bestValue)
+
+--| Folding `minByStep` from an entry is `List.minBy`'s fold from it.
+theorem Map.Spec.minByStepFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)) (first: (k, v)):
+    Map.Spec.foldLeft (Map.Spec.minByStep f) (Some first) entries
+      = Some (List.foldLeft entries first (best y => List.minByStep (e => f e.fst e.snd) best y)) :=
+  match entries with
+    | [] => byComputing
+    | [(key, value), ..rest] =>
+      match first with
+        | (bestKey, bestValue) =>
+          match Ord.compare (f bestKey bestValue) (f key value) with
+            | Less => Map.Spec.minByStepFold f rest (bestKey, bestValue)
+            | Equal => Map.Spec.minByStepFold f rest (bestKey, bestValue)
+            | Greater => Map.Spec.minByStepFold f rest (key, value)
+
+theorem Map.Spec.maxByFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)):
+    Map.Spec.foldLeft (Map.Spec.maxByStep f) None entries = List.maxBy entries (e => f e.fst e.snd) :=
+  match entries with
+    | [] => byComputing
+    | [(key, value), ..rest] => Map.Spec.maxByStepFold f rest (key, value)
+
+theorem Map.Spec.minByFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)):
+    Map.Spec.foldLeft (Map.Spec.minByStep f) None entries = List.minBy entries (e => f e.fst e.snd) :=
+  match entries with
+    | [] => byComputing
+    | [(key, value), ..rest] => Map.Spec.minByStepFold f rest (key, value)
 
 --| The entry with the largest key `f` gives, or `None` for an empty map:
 --| `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxBy (key value => Text.length value)`
 --| is `Some (2, "bb")`. Where keys are largest, the entry with the smallest
 --| key wins, the first in key order, as for [`List.maxBy`] ([`Map.maxByToList`]).
 def Map.maxBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=
-  m.toList.maxBy (e => f e.fst e.snd)
+  m.foldLeft None (Map.Spec.maxByStep f)
 
 --| The key of the entry with the largest key `f` gives, or `None` for an empty
 --| map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxKeyBy (key value => Text.length value)`
@@ -326,7 +392,7 @@ def Map.maxKeyBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): 
 --| is `Some (1, "a")`. Where keys are smallest, the entry with the smallest
 --| key wins, the first in key order, as for [`List.minBy`] ([`Map.minByToList`]).
 def Map.minBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=
-  m.toList.minBy (e => f e.fst e.snd)
+  m.foldLeft None (Map.Spec.minByStep f)
 
 --| The key of the entry with the smallest key `f` gives, or `None` for an
 --| empty map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].minKeyBy (key value => Text.length value)`
@@ -357,7 +423,17 @@ def Map.findValue (m: Map k v [ord := o]) (p: k → v → Bool): Option v := (m.
 
 --| The first `Some` that `f` gives over the entries, in key order, like [`List.findMap`]:
 --| `m.findMap (key value => if value > 2 then Some (key + value) else None)` ([`Map.findMapSome`]).
-def Map.findMap (m: Map k v [ord := o]) (f: k → v → Option b): Option b := m.toList.findMap (e => f e.fst e.snd)
+--| The walk stops at the first `Some` ([`Map.findMapToList`]).
+def Map.findMap (m: Map k v [ord := o]) (f: k → v → Option b): Option b :=
+  Quot.lift (Map.Raw.findMap f) (a b same => Map.Raw.findMapRespects f a b same) m.raw
+
+--| `findMap` is `List.findMap` over the entries.
+theorem Map.findMapToList ∀ (m: Map k v [ord := o]) (f: k → v → Option b):
+    Map.findMap m f = List.findMap (Map.toList m) (e => f e.fst e.snd) :=
+  Map.indRaw
+    [p := m' => Map.findMap m' f = List.findMap (Map.toList m') (e => f e.fst e.snd)]
+    (r => Map.Raw.findMapToList f r)
+    m
 
 --| The entry with the smallest key, O(log n): the first of `Map.toList` ([`Map.minToList`]).
 def Map.min (m: Map k v [ord := o]): Option (k, v) :=
@@ -540,7 +616,7 @@ theorem Map.memValues ∀ [auto ord: Ord k] (m: Map k v) (value: v):
 
 --| `any` is whether `find` finds something.
 theorem Map.anyFind ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.any p = Option.isSome (m.find p) :=
-  Eq.trans (Map.anyToList m p) (List.anyFind (e => p e.fst e.snd) (Map.toList m))
+  rewrite Map.findToList m p then Eq.trans (Map.anyToList m p) (List.anyFind (e => p e.fst e.snd) (Map.toList m))
 
 --| A map with no entry passing a test has none under any key.
 theorem Map.anyFalseGet ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool)
@@ -557,7 +633,7 @@ theorem Map.anyFalseGet ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool)
 theorem Map.findSome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool) (key: k) (value: v)
     (found: m.find p = Some (key, value)):
     m.get key = Some value ∧ p key value = True :=
-  match List.findSome (Map.toList m) (e => p e.fst e.snd) (key, value) found with
+  match List.findSome (Map.toList m) (e => p e.fst e.snd) (key, value) (rewrite <- Map.findToList m p then found) with
     | Both passes inList => Both ((Map.memToList m key value).forward inList) passes
 
 --| `find` finds nothing exactly when no entry passes the test.
@@ -609,7 +685,10 @@ theorem Map.findValueNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Boo
 --| value.
 theorem Map.maxByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
     m.maxBy f = m.toList.maxBy (e => f e.fst e.snd) :=
-  byComputing
+  Map.indRaw
+    [p := m' => m'.maxBy f = m'.toList.maxBy (e => f e.fst e.snd)]
+    (r => Eq.trans (Map.Raw.foldLeftToList (Map.Spec.maxByStep f) None r) (Map.Spec.maxByFold f r.toList))
+    m
 
 --| `maxKeyBy` is the key of `maxBy`'s entry.
 theorem Map.maxKeyByMaxBy ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
@@ -620,7 +699,10 @@ theorem Map.maxKeyByMaxBy ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k �
 --| value.
 theorem Map.minByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
     m.minBy f = m.toList.minBy (e => f e.fst e.snd) :=
-  byComputing
+  Map.indRaw
+    [p := m' => m'.minBy f = m'.toList.minBy (e => f e.fst e.snd)]
+    (r => Eq.trans (Map.Raw.foldLeftToList (Map.Spec.minByStep f) None r) (Map.Spec.minByFold f r.toList))
+    m
 
 --| `minKeyBy` is the key of `minBy`'s entry.
 theorem Map.minKeyByMinBy ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
@@ -1000,7 +1082,7 @@ theorem Map.minKeyByNotNone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v
 theorem Map.findMapSome ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Option b) (y: b)
     (found: m.findMap f = Some y):
     ∃ (key: k) => ∃ (value: v) => m.get key = Some value ∧ f key value = Some y :=
-  match List.memOfFindMap (e => f e.fst e.snd) (Map.toList m) y found with
+  match List.memOfFindMap (e => f e.fst e.snd) (Map.toList m) y (rewrite <- Map.findMapToList m f then found) with
     | Witness (key, value) (Both inList made) => (key, value, (Map.memToList m key value).forward inList, made)
 
 --| A key is among the keys exactly when the map contains it.
@@ -2522,6 +2604,28 @@ test "map: findKey, findValue and findMap" :=
     ∧ Map.findKey Map.example2 (key t => key > 7) == None
     ∧ Map.findValue Map.example2 (key t => key > 7) == None
     ∧ Map.findMap Map.example2 (key t => if key > 2 then Some (key + 1) else None) == Some 4
+test "map: find and findMap on empty and one-entry maps" :=
+  Map.find (Map.empty: Map Nat Nat) (key v => True) == None
+    ∧ Map.findMap (Map.empty: Map Nat Nat) (key v => Some key) == None
+    ∧ Map.find (Map.fromList [(1, 2)]) (key v => v == 2) == Some (1, 2)
+    ∧ Map.findMap (Map.fromList [(1, 2)]) (key v => if v > 2 then Some v else None) == None
+test "map: find at the first, last and no key of a larger map" :=
+  let m := Map.fromList (List.range 0 50 |> .map (n => (n, n % 10)))
+  Map.find m (key v => True) == Some (0, 0)
+    ∧ Map.find m (key v => key == 49) == Some (49, 9)
+    ∧ Map.find m (key v => key == 50) == None
+    ∧ Map.findMap m (key v => if key == 49 then Some v else None) == Some 9
+    ∧ Map.findMap m (key v => if key == 50 then Some v else None) == None
+test "map: find and findMap take the first in key order of several matches" :=
+  let m := Map.fromList (List.range 0 50 |> .map (n => (n, n % 10)))
+  Map.find m (key v => v == 7) == Some (7, 7) ∧ Map.findMap m (key v => if v == 7 then Some key else None) == Some 7
+test "map: find stops calling at the first match" :=
+  Fail.toResult (() =>
+    Map.find Map.example (key t =>
+      if key == 2 then True
+      else if key > 2 then Fail.fail "${key}"
+      else False))
+    == Ok (Some (2, "b"))
 test "map: maxBy" :=
   Map.maxBy (Map.fromList [(1, "a"), (2, "bb"), (3, "c")]) (key value => Text.length value) == Some (2, "bb")
 test "map: maxBy empty" := Map.maxBy (Map.empty: Map Nat Nat) (key value => value) == None

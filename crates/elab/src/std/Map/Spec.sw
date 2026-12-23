@@ -446,6 +446,76 @@ theorem Map.Tree.allOnto ∀ (p: k → v → Bool) (t: Map.Tree k v) (acc: List 
                   | True => byComputing
                   | False => byComputing
 
+--| `Map.Tree.find` over a tree is `List.find` over its entries followed by `acc`.
+theorem Map.Tree.findOnto ∀ (p: k → v → Bool) (t: Map.Tree k v) (acc: List (k, v)):
+    List.find (Map.Tree.toListOnto t acc) (e => p e.fst e.snd)
+      = (match Map.Tree.find p t with
+        | Some found => Some found
+        | None => List.find acc (e => p e.fst e.snd)) :=
+  match t with
+    | Tip => byComputing
+    | Bin s l kk vv r =>
+      rewrite Map.Tree.findOnto p l [(kk, vv), ..Map.Tree.toListOnto r acc] then
+        match Map.Tree.find p l with
+          | Some _ => byComputing
+          | None =>
+            match p kk vv with
+              | True => byComputing
+              | False =>
+                rewrite Map.Tree.findOnto p r acc then
+                  match Map.Tree.find p r with
+                    | Some _ => byComputing
+                    | None => byComputing
+
+--| `Map.Tree.findMap` over a tree is `List.findMap` over its entries followed by `acc`.
+theorem Map.Tree.findMapOnto ∀ (f: k → v → Option b) (t: Map.Tree k v) (acc: List (k, v)):
+    List.findMap (Map.Tree.toListOnto t acc) (e => f e.fst e.snd)
+      = (match Map.Tree.findMap f t with
+        | Some found => Some found
+        | None => List.findMap acc (e => f e.fst e.snd)) :=
+  match t with
+    | Tip => byComputing
+    | Bin s l kk vv r =>
+      rewrite Map.Tree.findMapOnto f l [(kk, vv), ..Map.Tree.toListOnto r acc] then
+        match Map.Tree.findMap f l with
+          | Some _ => byComputing
+          | None =>
+            match f kk vv with
+              | Some _ => byComputing
+              | None =>
+                rewrite Map.Tree.findMapOnto f r acc then
+                  match Map.Tree.findMap f r with
+                    | Some _ => byComputing
+                    | None => byComputing
+
+theorem Map.Raw.findToList ∀ (p: k → v → Bool) (m: Map.Raw k v [ord := o]):
+    Map.Raw.find p m = List.find (Map.Raw.toList m) (e => p e.fst e.snd) :=
+  match c: Map.Tree.find p m.tree with
+    | Some _ => rewrite Map.Tree.findOnto p m.tree [], c
+    | None => rewrite Map.Tree.findOnto p m.tree [], c
+
+theorem Map.Raw.findMapToList ∀ (f: k → v → Option b) (m: Map.Raw k v [ord := o]):
+    Map.Raw.findMap f m = List.findMap (Map.Raw.toList m) (e => f e.fst e.snd) :=
+  match c: Map.Tree.findMap f m.tree with
+    | Some _ => rewrite Map.Tree.findMapOnto f m.tree [], c
+    | None => rewrite Map.Tree.findMapOnto f m.tree [], c
+
+theorem Map.Raw.findRespects ∀ (p: k → v → Bool) (m n: Map.Raw k v [ord := o])
+    (h: Map.Raw.Equiv m n):
+    Map.Raw.find p m = Map.Raw.find p n :=
+  calc Map.Raw.find p m
+    _ = List.find (Map.Raw.toList m) (e => p e.fst e.snd) := Map.Raw.findToList p m
+    _ = List.find (Map.Raw.toList n) (e => p e.fst e.snd) := Eq.cong (l => List.find l (e => p e.fst e.snd)) h
+    _ = Map.Raw.find p n := (Map.Raw.findToList p n).flipped
+
+theorem Map.Raw.findMapRespects ∀ (f: k → v → Option b) (m n: Map.Raw k v [ord := o])
+    (h: Map.Raw.Equiv m n):
+    Map.Raw.findMap f m = Map.Raw.findMap f n :=
+  calc Map.Raw.findMap f m
+    _ = List.findMap (Map.Raw.toList m) (e => f e.fst e.snd) := Map.Raw.findMapToList f m
+    _ = List.findMap (Map.Raw.toList n) (e => f e.fst e.snd) := Eq.cong (l => List.findMap l (e => f e.fst e.snd)) h
+    _ = Map.Raw.findMap f n := (Map.Raw.findMapToList f n).flipped
+
 theorem Map.Raw.anyToList ∀ (p: k → v → Bool) (m: Map.Raw k v [ord := o]):
     Map.Raw.any p m = List.any (Map.Raw.toList m) (e => p e.fst e.snd) :=
   match c: Map.Tree.any p m.tree with
