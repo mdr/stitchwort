@@ -80,3 +80,7 @@ root = "Compare.Fannkuch"
 [[lean_exe]]
 name = "n_body"
 root = "Compare.NBody"
+
+[[lean_exe]]
+name = "deriv"
+root = "Compare.Deriv"

@@ -213,3 +213,10 @@ set = "general"
 style = "P/P"
 args = ["2000000"]
 stitchwort = "bench/compare/n-body/main.sw"
+
+# Lean's deriv (compile_bench): the derivative of x^x, ten times over.
+[deriv]
+set = "general"
+style = "P/P"
+args = ["10"]
+stitchwort = "bench/compare/deriv/main.sw"
