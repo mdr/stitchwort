@@ -71006,14 +71006,14 @@
     {
       "id": 7580,
       "title": "State with Fail compiled to plain code (open-row handlers, stage 1): union-find 105.7 G instructions to about 2.7 G",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.",
+      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.\n\nBuilt (23 Dec), for review: state-fail 20,594 to 252 instructions a step (predicted 218), union-find at 200,000 nodes 105.0 G to 2.78 G (predicted 2.7 G). With the program's own state-like and failing abilities: 214 to 263 a step. Rules go by answer type and handler shape; no change to std core or the runtime. A recursion under such a handler now has the ordinary depth limit, as the design says. Cycles not measured (no quiet window). Two stale tests on main, from SW-7542: state_match resuming_inside_a_match_runs_as_a_loop and effect_runtime the_work_per_element_is_constant. Details: docs/performance/log.md.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
