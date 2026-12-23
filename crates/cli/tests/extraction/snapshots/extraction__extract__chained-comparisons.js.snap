@@ -743,12 +743,12 @@ const $Std$dDecidable$dholds = (v1) => {
 };
 const $Main$dtwice = (v0) => $Std$dNat$dadd(v0, v0);
 const $Main$dinRange = (v0) => (((v1) => ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" }))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
-const $Main$dnamed = (v0) => (((v1) => ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" }))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
+const $Main$dnamed = (v0) => (((v1) => ((v2) => ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq((v2)(undefined), 9n) : { tag: "False" }))(((v2) => v1)))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
 const $Main$dasBool = (v0) => { const v1 = $Main$dtwice(v0); return ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" }); };
-const $Main$dnested = (v0) => (((v1) => (({ tag: !(($Std$dNat$dequal(v0, 0n)).tag === "True") ? "True" : "False" }).tag === "True" ? ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" }) : { tag: "False" }))($Main$dtwice(v0)).tag === "True" ? v0 : 0n);
-const $Main$deither = (v0) => (((v1) => ($Std$dNat$dequal(v0, 0n).tag === "True" ? { tag: "True" } : ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" })))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
-const $Main$dnegated = (v0) => (((v1) => ({ tag: !((($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" })).tag === "True") ? "True" : "False" }))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
-const $Main$dguarded = (v0) => (((v1) => (({ tag: !(($Std$dNat$dequal(v0, 0n)).tag === "True") ? "True" : "False" }).tag === "True" ? ($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq(v1, 9n) : { tag: "False" }) : { tag: "False" }))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
+const $Main$dnested = (v0) => (((v1) => ((v2) => ((v3) => (({ tag: !(($Std$dNat$dequal(v0, 0n)).tag === "True") ? "True" : "False" }).tag === "True" ? ($Std$dNat$dleq(3n, (v2)(undefined)).tag === "True" ? $Std$dNat$dleq((v3)(undefined), 9n) : { tag: "False" }) : { tag: "False" }))(((v3) => v1)))(((v2) => v1)))($Main$dtwice(v0)).tag === "True" ? v0 : 0n);
+const $Main$deither = (v0) => (((v1) => ((v2) => ((v3) => ($Std$dNat$dequal(v0, 0n).tag === "True" ? { tag: "True" } : ($Std$dNat$dleq(3n, (v2)(undefined)).tag === "True" ? $Std$dNat$dleq((v3)(undefined), 9n) : { tag: "False" })))(((v3) => v1)))(((v2) => v1)))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
+const $Main$dnegated = (v0) => (((v1) => ((v2) => ({ tag: !((($Std$dNat$dleq(3n, v1).tag === "True" ? $Std$dNat$dleq((v2)(undefined), 9n) : { tag: "False" })).tag === "True") ? "True" : "False" }))(((v2) => v1)))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
+const $Main$dguarded = (v0) => (((v1) => ((v2) => ((v3) => (({ tag: !(($Std$dNat$dequal(v0, 0n)).tag === "True") ? "True" : "False" }).tag === "True" ? ($Std$dNat$dleq(3n, (v2)(undefined)).tag === "True" ? $Std$dNat$dleq((v3)(undefined), 9n) : { tag: "False" }) : { tag: "False" }))(((v3) => v1)))(((v2) => v1)))($Main$dtwice(v0)).tag === "True" ? 1n : 0n);
 
 function $$inRange(arg0) {
   try {

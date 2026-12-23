@@ -88,3 +88,84 @@ fn bytes_natives_agree_with_their_definitions_under_optimize() {
         assert_eq!(text(&ran.stdout), EXPECTED, "built with {how}");
     }
 }
+
+/// `bytes/hole.sw` makes a `Bytes` of a `Byte` whose bound is an open goal,
+/// and false: 300. A buffer can't hold it, so the runners with buffers stop
+/// as they do wherever only a false goal's proof leads (`E-UNREACHABLE`),
+/// with no internal error; the reference evaluator and JavaScript, where a
+/// `Bytes` is its list, go on with the number.
+fn hole(flag: &str) -> std::process::Output {
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/running/bytes/hole.sw");
+    let mut command = crate::common::cli_plain("run");
+    command.arg(flag).arg("--no-cache").arg(program);
+    command
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort")
+}
+
+fn stops_at_the_open_goal(flag: &str) {
+    let output = hole(flag);
+    let (out, err) = (text(&output.stdout), text(&output.stderr));
+    assert!(!output.status.success(), "{flag}: {out}{err}");
+    assert!(err.contains("E-UNREACHABLE"), "{flag}: {err}");
+    assert!(err.contains("open goal"), "{flag}: {err}");
+    assert!(
+        !err.contains("internal error") && !err.contains("panicked"),
+        "{flag}: {err}"
+    );
+    assert_eq!(out, "", "{flag}");
+}
+
+#[test]
+fn a_byte_with_an_unproved_bound_stops_the_machine_cleanly() {
+    stops_at_the_open_goal("--machine");
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn a_byte_with_an_unproved_bound_stops_native_code_cleanly() {
+    stops_at_the_open_goal("--native");
+}
+
+#[test]
+fn a_byte_with_an_unproved_bound_is_its_number_to_the_reference_evaluator() {
+    let output = hole("--reference");
+    assert_eq!(
+        text(&output.stdout),
+        "2 [300, 300]\n",
+        "{}",
+        text(&output.stderr)
+    );
+}
+
+/// `bytes/too-long.sw` joins more bytes than a `Bytes` can hold, from pieces
+/// that share a megabyte: the run ends out of resources before any buffer
+/// is made, not with a panic after asking for four gigabytes.
+fn too_long_is_out_of_resources(flag: &str) {
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/running/bytes/too-long.sw");
+    let mut command = crate::common::cli_plain("run");
+    command.arg(flag).arg("--no-cache").arg(program);
+    let output = command
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let (out, err) = (text(&output.stdout), text(&output.stderr));
+    assert_eq!(out, "1048576\n", "{flag}: {err}");
+    assert!(err.contains("E-RESOURCE"), "{flag}: {err}");
+    assert!(
+        !err.contains("internal error") && !err.contains("panicked"),
+        "{flag}: {err}"
+    );
+}
+
+#[test]
+fn bytes_too_long_to_hold_end_the_machine_s_run_out_of_resources() {
+    too_long_is_out_of_resources("--machine");
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn bytes_too_long_to_hold_end_native_code_s_run_out_of_resources() {
+    too_long_is_out_of_resources("--native");
+}

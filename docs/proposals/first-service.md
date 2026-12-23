@@ -8,6 +8,12 @@ D4171, D4173 to D4176, D4178 and D4179. How a route is written is with Matt
 as D4183; this paper writes routes the way routing.md recommends (pipes) and
 nothing else below depends on that.
 
+**Step 4 is built** (SW-7708, 23 Dec 2026): `Http.read`, `Http.Reader`,
+`Http.Limits`, `Response.toBytes` and `Http.Test.overBytes` are in std
+(`Http/Wire.sw`). Beyond §3's row it reads chunked bodies (without
+extensions or trailers), since http.md §2.3's chunk rows needed it;
+`Expect` is refused with 417.
+
 **Since** (23 Dec 2026): the build order of §3 is tickets SW-7705 to
 SW-7710, and `Throw` (step 1) is in std. For the first version the
 orchestrator takes §7's three recommendations (one error body, a line when
@@ -18,10 +24,31 @@ edits of §8 are made (SW-7711). One correction from building `Throw`: a row
 holds `Throw` at one error type only, so a layer with its own error type
 converts the layer under it at the call, with `Throw.mapError`.
 
+Step 2, the HTTP values, is in std too (SW-7706, `Std.Http`), and
+[first-service/quotes-today.sw](first-service/quotes-today.sw) is rewritten
+over it: 173 lines where it was 220, with 28 lines of stand-in left for the
+library (the loop over standard input and a path segment read as a number)
+where there were 73, and the 47 of hand-written codecs that the mark
+replaces. The figures on the first page are the earlier file's. How it came
+out against this paper: every name is under `Http.` and an import shortens
+them; `Http.answer` gives the response and `Http.outcome` the response with
+a failure's reason beside it, which is how the reason reaches whoever
+prints it without ever being in the answer; `Response` is still an ordinary
+record (§5.4 is a rule in its documentation, not yet a hidden type).
+
 Labels: **[run]** I ran it today, with tonight's compiler and this branch's
 standard library (samples in [first-service/](first-service/)); **[read]**
 from a paper or this repository, with the place; **[guess]** an estimate or
 a design claim with nothing run behind it. Sizes are agent hours.
+
+Step 3, the routes, is in std (SW-7707, `Http.Routes`), and
+quotes-today.sw's route list is the library's: 405 and the listing work,
+and the only stand-ins left are the loop over standard input and the
+codecs. Against the first page's file: a route reads `Route.on Post
+(Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask))`, with no
+`Path.root |>` and no `_` for the request; the list's type is `Http.Routes
+e`, not `Http.Routes {Throw ApiError}`, which doesn't parse; and a test
+calls `Http.answer routes.respond request`.
 
 ## 0. The page that stands alone
 

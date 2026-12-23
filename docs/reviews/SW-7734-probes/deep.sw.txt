@@ -1,0 +1,25 @@
+namespace Deep
+
+import Std (Bytes, Http, Text, List, Json, Throw)
+import Std.Http.Reading (More, Complete, Refused)
+
+-- A POST of `body` read by the reader, then its body as text and as JSON: what `request.json` does first.
+def main(): {IO} () :=
+  let args := IO.args ()
+  let kind := args.head.getOr ""
+  let n := ((args.get 1).flatMap (.toNat)).getOr 1
+  let body :=
+    if kind == "brackets" then Text.repeat "[" n
+    else if kind == "braces" then Text.repeat "{\"a\":" n
+    else if kind == "accents" then "\"${Text.repeat "é" n}\""
+    else "\"${Text.repeat "x" n}\""
+  let bytes := "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: ${body.utf8.length}\r\n\r\n".utf8.append body.utf8
+  match (Http.read bytes).fst with
+    | Complete request _ =>
+      match request.body.toText with
+        | None => IO.print "${kind} ${n}: not UTF-8"
+        | Some text =>
+          match Json.parse text with
+            | Ok _ => IO.print "${kind} ${n}: body ${request.body.length} bytes, JSON read"
+            | Err why => IO.print "${kind} ${n}: body ${request.body.length} bytes, JSON refused"
+    | _ => IO.print "${kind} ${n}: not read"

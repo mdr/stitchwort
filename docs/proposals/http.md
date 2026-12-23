@@ -6,6 +6,16 @@ takes HTTP with JSON, computes, and answers HTTP with JSON, shown by `curl`.
 The database and the outgoing HTTP client come later in the build order
 (Matt, 23 Dec 2026), and every choice below is checked against them (§10).
 
+**Built** (SW-7708, 23 Dec 2026): §2's reader and printer, in std's
+`Http/Wire.sw`, as `Http.read` and `Response.toBytes`. Differences from the
+text below: the reader gives the whole request, not the head first; it keeps
+the unread bytes and reads them again from the front when more arrive,
+instead of keeping its place; chunk extensions and trailers are refused, not
+skipped; `Expect` is a 417; a header value that isn't UTF-8 is a 400. Where
+§4.4 says nothing about the path, the reader refuses a bad escape and a
+decoded control byte (NUL too) with 400, drops empty segments, and leaves
+`+` in a query as it is.
+
 **Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
 which set the service papers side by side. Where they differed, the first
 version takes one spelling; these are the orchestrator's choices for the first

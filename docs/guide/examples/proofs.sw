@@ -15,7 +15,11 @@ import Std (
   Option,
   Parse,
   Quot,
+  Result,
   Set,
+  State,
+  Text,
+  Throw,
   Vec,
   Void,
   auto,
@@ -441,6 +445,37 @@ theorem orElseIsGetOrElse ∀ (fallback: a) (t: () → {Fail} a):
     | return x => byComputing
     | Fail.stop message, _ => byComputing
 -- end reify
+
+-- begin reify-helper
+type Refusal = | NoToken | UnknownToken (token: Text)
+
+def caller (token: Option Text): {Throw Refusal} Text :=
+  let Some given := token else Throw.throw NoToken
+  if given == "s3cret" then "ada" else Throw.throw (UnknownToken given)
+
+--| Counts a visit by a known caller: the count afterwards, and the greeting
+--| or the refusal.
+def visit (count: Nat) (token: Option Text): (Nat, Result Text Refusal) := State.run count (() =>
+  Throw.toResult (() =>
+    let name := caller token
+    State.modify (n => n + 1)
+    "hello ${name}"))
+
+theorem refusedVisitsDontCount ∀ (count: Nat) (token: Option Text) (refusal: Refusal)
+    (refused: (visit count token).snd = Err refusal):
+    (visit count token).fst = count :=
+  match reify (() => caller token) with
+    | return name => cases
+    | Throw.raise thrown, _ => byComputing
+-- end reify-helper
+
+-- begin reify-law
+theorem visitsCountAtMostOne ∀ (count: Nat) (token: Option Text): (visit count token).fst ≤ count + 1 :=
+  rewrite Throw.isItsResult (() => caller token) then
+    match Throw.toResult (() => caller token) with
+      | Ok name => arithmetic
+      | Err refusal => arithmetic
+-- end reify-law
 
 -- begin walk
 def nextNumber(): {Parse Nat} Option Nat := Parse.next (n => True)

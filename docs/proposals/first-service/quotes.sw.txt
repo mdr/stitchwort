@@ -1,11 +1,11 @@
 -- The first service as it would read with everything built. NOT CHECKED: it
--- needs `Std.Http` (not built), the `@[json]` mark (SW-7692, being built)
--- and routes as D4183 recommends them (pipes; not decided). Part 3 and the
+-- needs the `@[json]` mark (SW-7692, being built), a route table (routes as
+-- D4183 recommends them, pipes; not decided) and `Http.serve` (not built). Part 3 and the
 -- tests of quotes-today.sw are this file with stand-ins, and those run.
 namespace Quotes
 
-import Std (Http, Json, SafeNat)
-import Http (ApiError, Path, Route, Status)
+import Std (Http, Json, SafeNat, Throw)
+import Std.Http (ApiError, Path, Route, Status)
 
 @[json]
 type Ask = { postcode: Text, grams: SafeNat }

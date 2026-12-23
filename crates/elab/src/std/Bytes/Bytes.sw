@@ -113,13 +113,16 @@ def Bytes.findIn (wanted: List Byte): (at: Nat) → (bytes: List Byte) → Optio
 
 --| The first position at or after `from` where `wanted` begins:
 --| `request.find 0 "\r\n\r\n".utf8` is where a head ends. `None` when it
---| isn't there, or when `from` is past the end; no bytes at all are found
---| at `from`.
+--| isn't there, or when `from` is past the end. A `wanted` of no bytes
+--| begins at `from` itself (at the end too: `bytes.find bytes.length
+--| Bytes.empty` is `Some bytes.length`). When run it takes time in
+--| proportion to the two lengths added, whatever the bytes.
 def Bytes.find (bytes: Bytes) (from: Nat) (wanted: Bytes): Option Nat :=
   if from ≤ bytes.length then Bytes.findIn wanted.toList from (List.drop bytes.toList from) else None
 
---| The position of the first byte at or after `from` that doesn't pass, or
---| the length if all of the next `fuel` do.
+--| The position of the first byte at or after `from` that doesn't pass,
+--| looking at no more than `fuel` bytes: `from + fuel` if all of those
+--| pass, and the length if the bytes end first.
 def Bytes.countWhile (bytes: Bytes) (passes: Byte → Bool) (from: Nat): (fuel: Nat) → Nat
   | 0 => from
   | Succ fuel =>
@@ -131,6 +134,58 @@ def Bytes.countWhile (bytes: Bytes) (passes: Byte → Bool) (from: Nat): (fuel: 
 --| `line.span isTokenByte`. Neither piece is copied when run.
 def Bytes.span (bytes: Bytes) (passes: Byte → Bool): (Bytes, Bytes) :=
   bytes.splitAt (Bytes.countWhile bytes passes 0 bytes.length)
+
+-- More reading
+
+--| The bytes after the longest run at the front that all pass.
+def Bytes.dropWhile (bytes: Bytes) (passes: Byte → Bool): Bytes := (bytes.span passes).snd
+
+--| How many of the first `length` bytes are left when the run of passing
+--| bytes that ends there is taken off.
+def Bytes.countEndWhile (bytes: Bytes) (passes: Byte → Bool): (length: Nat) → Nat
+  | 0 => 0
+  | Succ before =>
+    match bytes.get before with
+      | Some byte => if passes byte then Bytes.countEndWhile bytes passes before else Succ before
+      | None => Succ before
+
+--| The bytes without the longest run at the end that all pass. The piece
+--| shares the buffer.
+def Bytes.dropEndWhile (bytes: Bytes) (passes: Byte → Bool): Bytes :=
+  bytes.take (Bytes.countEndWhile bytes passes bytes.length)
+
+--| Whether `bytes` ends with `suffix`: `line.endsWith "\r\n".utf8`.
+def Bytes.endsWith (bytes suffix: Bytes): Bool :=
+  suffix.length ≤ bytes.length ∧ bytes.drop (bytes.length - suffix.length) == suffix
+
+--| Whether `wanted` occurs anywhere in `bytes`. No bytes occur in any.
+def Bytes.contains (bytes wanted: Bytes): Bool := (bytes.find 0 wanted).isSome
+
+--| Each byte changed by `change`, in one new buffer.
+def Bytes.map (bytes: Bytes) (change: Byte → Byte): Bytes := { toList = bytes.toList.map change }
+
+--| The bytes folded from the left: `step` takes the result so far and the
+--| next byte. `bytes.foldLeft 0 (sum byte => sum + byte.value)`.
+def Bytes.foldLeft (bytes: Bytes) (initial: a) (step: a → Byte → a): a := bytes.toList.foldLeft initial step
+
+test "Bytes.dropWhile and dropEndWhile" :=
+  "  a b ".utf8.dropWhile (byte => byte.value == 32) == "a b ".utf8
+    ∧ "  a b ".utf8.dropEndWhile (byte => byte.value == 32) == "  a b".utf8
+    ∧ "   ".utf8.dropEndWhile (byte => byte.value == 32) == Bytes.empty
+    ∧ Bytes.empty.dropEndWhile (byte => byte.value == 32) == Bytes.empty
+test "Bytes.endsWith" :=
+  "line\r\n".utf8.endsWith "\r\n".utf8
+    ∧ "line".utf8.endsWith Bytes.empty
+    ∧ !("line".utf8.endsWith "\r\n".utf8)
+    ∧ !("n".utf8.endsWith "\r\n".utf8)
+test "Bytes.contains" :=
+  "a=1; b=2".utf8.contains "; ".utf8
+    ∧ !("a=1".utf8.contains ";".utf8)
+    ∧ "a".utf8.contains Bytes.empty
+    ∧ Bytes.empty.contains Bytes.empty
+test "Bytes.map and foldLeft" :=
+  "abc".utf8.map (byte => Byte.wrap (byte.value + 1)) == "bcd".utf8
+    ∧ "abc".utf8.foldLeft 0 (sum byte => sum + byte.value) == 294
 
 -- Text
 

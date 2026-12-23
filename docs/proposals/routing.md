@@ -29,6 +29,26 @@ in §2, so quotations should be checked before they are copied on; **[guess]**
 a design claim with nothing run behind it. Other languages' code in §2 is
 adapted from their documentation and was not compiled.
 
+**Built** (SW-7707, 23 Dec 2026): candidate A is in the library as
+`Http.Routes` (`crates/elab/src/std/Http/Routes.sw`; guide chapter 8,
+"Routes"), after D4183 ("pipes look nice, let's do them"). It differs from
+§4.1's sample in four ways, each the builder's choice and easy to change.
+A path's type is what its holes hold, `Path ParcelId` and `Path (ParcelId,
+Nat)`, where the sample has `Path (ParcelId → h) h`; so a handler of two
+holes takes a pair, a link is `Paths.event.link (ParcelId 7, 2)`, and a
+path with no holes is its own type, `Http.FixedPath`, with `Route.fixed`.
+The reason is the handler's row: a handler `ParcelId → {Throw ApiError}
+Response` is not `ParcelId → h` for any type `h`, so the curried form can
+only drop the trailing `Request` by putting a row on every hole's arrow. A
+path starts `Path.from "parcels"`, since `Path.at` can't be both the starter
+and the method. A handler gets the request by asking: `path |> .request`.
+And `Http.Routes e` fixes `Throw ApiError` and `Fail` in every handler's
+row with `e` the rest, since a row can't be written as a type's argument
+(`Http.Routes {Throw ApiError}` doesn't parse). The mistakes of §4.1 and
+their messages as built are in
+[routing/mistakes/std-routes-messages.txt](routing/mistakes/std-routes-messages.txt).
+`_h` is gone; `_e` has taken its place in two of them.
+
 ## 0. The page that stands alone
 
 **The problem.** A service has to say which function answers which address.
