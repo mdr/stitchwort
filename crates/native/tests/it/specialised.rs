@@ -8,7 +8,7 @@ use stitchwort_driver::driver::with_stack;
 use stitchwort_rt::host::RunError;
 use stitchwort_rt::{array_copies, reset_array_copies, run_main};
 
-use crate::common::{STACK, agrees, lowered, same_trace};
+use crate::common::{STACK, agrees, every_limit_agrees, lowered, same_trace};
 
 /// Two different captures, used where swapping them changes the result: a
 /// copy that took its open values in the wrong order would print other
@@ -224,4 +224,49 @@ def main(): {IO} () :=
         "[(0, [3, 6, 9]), (1, [1, 4]), (2, [2, 5])] [(\"even\", [2, 4, 6]), (\"odd\", [1, 3, 5, 9])]\n"
     );
     same_trace(source);
+}
+
+/// `decreasing` loops with a `match`, and two, before the recursive call,
+/// given a record of functions and a closure: the optimiser simplifies the
+/// step while it is copying it (SW-7500). Native code stops where the
+/// machine does under every step and frame limit, freeing every cell.
+#[test]
+fn matches_before_a_decreasing_call_agree_at_every_limit() {
+    let rest = "walk cave f (a % 1000) (f b % 1000) k [decreasing := arithmetic]";
+    let two = format!("match relax cave f (cave.near k) b a with\n        | (a, b) => {rest}");
+    for (body, expected) in [(rest, "69\n"), (&two, "112\n")] {
+        let source = format!(
+            r#"import Std (IO, List, Nat)
+
+type Cave = {{ after: Nat → List (Nat, Nat), weigh: Nat → Nat → Nat }}
+
+def Cave.near (cave: Cave) (i: Nat): List (Nat, Nat) := cave.after i
+
+def relax: (cave: Cave) → (f: Nat → Nat) → (edges: List (Nat, Nat)) → (cost total: Nat) → (Nat, Nat)
+  | cave, f, [], cost, total => (f cost % 1009, total)
+  | cave, f, [(i, w), ..rest], cost, total =>
+    relax cave f rest ((cost + cave.weigh w i) % 997) ((total + f w) % 991)
+
+def walk (cave: Cave) (f: Nat → Nat) (cost total n: Nat): Nat
+    decreasing n
+:=
+  match n with
+    | Zero => cost
+    | Succ k =>
+      match relax cave f (cave.near k) cost total with
+        | (a, b) => {body}
+
+def main(): {{IO}} () :=
+  let a := List.length IO.args() + 2
+  let cave: Cave := {{ after = i => [(i, a), (i + 4, 2)], weigh = x y => if y % 2 == 0 then y * a else x }}
+  IO.print "${{walk cave (x => x + a) 3 a (a + 3)}}"
+"#
+        );
+        assert_eq!(agrees(&source), expected);
+        same_trace(&source);
+        with_stack(STACK, move || {
+            let (program, limits) = lowered(&source);
+            every_limit_agrees(&program, limits);
+        });
+    }
 }
