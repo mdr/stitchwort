@@ -72,12 +72,12 @@ test('in a project, Run runs `<namespace>.main` from the project root, and the t
   assert.match(out, /press Enter to close/);
 });
 
-test('a file outside a project runs by its own name, as before', async () => {
+test('a file outside a project runs by its own name, and the terminal stays open', async () => {
   await commands.get(run.RUN_MAIN)(lone);
-  assert.deepStrictEqual(
-    { cwd: terminal.cwd, shellPath: terminal.shellPath, shellArgs: terminal.shellArgs },
-    { cwd: path.dirname(lone), shellPath: cli, shellArgs: ['run', 'a b.sw'] },
-  );
+  assert.strictEqual(terminal.cwd, path.dirname(lone));
+  const out = inTerminal('typed\n');
+  assert.deepStrictEqual(out.split('\n').slice(1, 4), ['run', 'a b.sw', 'typed']);
+  assert.match(out, /press Enter to close/);
 });
 
 test('Run with input file gives the picked file to the program, whatever its name', async () => {

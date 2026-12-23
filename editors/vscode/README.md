@@ -74,8 +74,7 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   project folder; a file outside one runs as `stitchwort run FILE`. Beside it,
   "Run with input file…" (added by the extension, not the server) asks for a
   file, starting in the project folder, and gives it to the program as
-  standard input. A project run and a run with input leave the terminal open
-  until you press Enter.
+  standard input. The terminal stays open until you press Enter.
 - **Testing panel** (D2245: project tests only). A Test Explorer controller,
   "Stitchwort", lists the tests of every `.sw` file under a `stitchwort.yaml`
   (project, then file, then test; listed by the server's `stitchwort/tests`

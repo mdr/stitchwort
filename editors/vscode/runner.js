@@ -291,17 +291,16 @@ function testTarget(file, project, text) {
 // by its name. `input`, a path, is the program's standard input; without it
 // the program reads what is typed.
 //
-// VS Code closes a terminal as soon as its program exits, so a project run and
-// a run with input go through `sh`, which then waits for Enter. Every value
-// reaches the script as a positional parameter, never as part of its text, so
-// no character in a path needs quoting.
+// VS Code closes a terminal as soon as its program exits, taking the output
+// with it, so the run goes through `sh`, which then waits for Enter. Every
+// value reaches the script as a positional parameter, never as part of its
+// text, so no character in a path needs quoting.
 function mainTerminal(cli, file, project, text, input) {
   const where = testTarget(file, project, text);
   if (where.error) {
     return { error: `${path.basename(file)} is in a project but has no \`namespace\` line, so its \`main\` can't be named` };
   }
   const args = ['run', project ? `${where.target}.main` : where.target];
-  if (!project && input === undefined) return { cwd: where.cwd, shellPath: cli, shellArgs: args };
   const program = input === undefined ? '"$0" "$@"' : 'input=$1; shift; "$0" "$@" < "$input"';
   const script = `${program}\nprintf '\\n[exit %s: press Enter to close]' "$?"; read -r _`;
   const values = input === undefined ? args : [input, ...args];
