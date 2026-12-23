@@ -1,5 +1,5 @@
 {
-  "next": 7613,
+  "next": 7614,
   "tickets": [
     {
       "id": 47,
@@ -70847,19 +70847,24 @@
     {
       "id": 7569,
       "title": "Array.swap builds two Options and Array.copy a list: compile both directly; fannkuch down about 68% (measured with the source changed)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 2 in docs/reviews/SW-7559-floats-and-arrays.md §6. After SW-7568: both touch the native templates. Covers SW-5951.\n\n23 Dec 13:03: built in 55 min (est. 35): fannkuch -69% cycles (7.7 to 2.4 times Lean), 78 to 3 MB. Opus review started. Open: expressions +2.4% cycles with identical IR.\n\n23 Dec 13:20: Opus review: merge after one fix. Mutually recursive functions that match on a lookup are unfolded into each other, 1.6 to 3.6 times slower; no wrong answers in 248 random programs. expressions' +2.4% is the runtime library's layout. The builder has the fix.",
+      "body": "Brief 2 in docs/reviews/SW-7559-floats-and-arrays.md §6. After SW-7568: both touch the native templates. Covers SW-5951.\n\n23 Dec 13:03: built in 55 min (est. 35): fannkuch -69% cycles (7.7 to 2.4 times Lean), 78 to 3 MB. Opus review started. Open: expressions +2.4% cycles with identical IR.\n\n23 Dec 13:20: Opus review: merge after one fix. Mutually recursive functions that match on a lookup are unfolded into each other, 1.6 to 3.6 times slower; no wrong answers in 248 random programs. expressions' +2.4% is the runtime library's layout. The builder has the fix.\n\n23 Dec 13:40: the review's fix made (a function that can come back to itself isn't inlined), merged, verifier running.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
         "53cd37c2a9",
-        "f26b1f3f17"
+        "f26b1f3f17",
+        "8c07273446",
+        "2619b36a83",
+        "5b1b0780a1",
+        "c4468efb0f",
+        "bdd87a3d8f"
       ]
     },
     {
@@ -71496,6 +71501,21 @@
         "kind:perf"
       ],
       "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Costs a generic codec 6 to 10 times hand-written speed; also parsers over grammars and Args. Not part of the current perf round (D4164).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7613,
+      "title": "Partial loops whose matcher calls back into the loop keep the Option of an array lookup",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7569: a loop that is one match on a.get and its lifted matcher call each other, so the matcher isn't inlined. Probe ch.sw: 0.27 G cycles and 80 MB against 0.064 G and 3 MB if inlined once into its only caller. Not part of the current round (D4164).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
