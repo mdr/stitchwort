@@ -70530,7 +70530,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.\n\n23 Dec 11:18: reviewed, merged; 20 harness tests pass. bridge is a mixed pair too (Std.Parse against splitOn), so the like-for-like core mean swaps four programs: orchestrator's call under D4158/D4160. Model result: Sonnet, worked, 26 min (est. 40).",
+      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.\n\n23 Dec 11:18: reviewed, merged; 20 harness tests pass. bridge is a mixed pair too (Std.Parse against splitOn), so the like-for-like core mean swaps four programs: orchestrator's call under D4158/D4160. Model result: Sonnet, worked, 26 min (est. 40).\n\n23 Dec 11:20: task script tried end to end on the four new programs (one run, busy machine): cycles P/P 7.94x, E/E 1.69x; instructions P/P 11.50x, E/E 2.89x; every output matched.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -70657,7 +70657,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7552 (bench/compare/n-body, first look, one run). A sample is topped by the runtime's primitive dispatch (prims::eval, sw_prim, charge_prim, to_f64). spectral-norm, also Floats, was 0.83 of Lean on 22 Dec, so find what differs. fannkuch (about 8 times) and collatz (4 times) to be split by cause in the same diagnosis.",
+      "body": "From SW-7552 (bench/compare/n-body, first look, one run). A sample is topped by the runtime's primitive dispatch (prims::eval, sw_prim, charge_prim, to_f64). spectral-norm, also Floats, was 0.83 of Lean on 22 Dec, so find what differs. fannkuch (about 8 times) and collatz (4 times) to be split by cause in the same diagnosis.\n\n23 Dec 11:20: peak memory too: n-body 19 MB, fannkuch 78 MB, collatz 187 MB (the range list), each against Lean's 4 MB.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
