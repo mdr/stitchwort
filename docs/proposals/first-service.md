@@ -18,6 +18,18 @@ edits of §8 are made (SW-7711). One correction from building `Throw`: a row
 holds `Throw` at one error type only, so a layer with its own error type
 converts the layer under it at the call, with `Throw.mapError`.
 
+Step 2, the HTTP values, is in std too (SW-7706, `Std.Http`), and
+[first-service/quotes-today.sw](first-service/quotes-today.sw) is rewritten
+over it: 173 lines where it was 220, with 28 lines of stand-in left for the
+library (the loop over standard input and a path segment read as a number)
+where there were 73, and the 47 of hand-written codecs that the mark
+replaces. The figures on the first page are the earlier file's. How it came
+out against this paper: every name is under `Http.` and an import shortens
+them; `Http.answer` gives the response and `Http.outcome` the response with
+a failure's reason beside it, which is how the reason reaches whoever
+prints it without ever being in the answer; `Response` is still an ordinary
+record (§5.4 is a rule in its documentation, not yet a hidden type).
+
 Labels: **[run]** I ran it today, with tonight's compiler and this branch's
 standard library (samples in [first-service/](first-service/)); **[read]**
 from a paper or this repository, with the place; **[guess]** an estimate or

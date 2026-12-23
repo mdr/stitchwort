@@ -1,86 +1,43 @@
 -- The first service as it runs today: POST /quotes with JSON, GET /zones/{id},
--- its tests, and a `main` that serves requests. Three parts: stand-ins for
--- what the library will give, stand-ins for what the `@[json]` mark will
--- write, and the service. `Std.Json` is the real library. Standard input
--- stands for the socket: one request a line, `POST /quotes {…}`.
+-- its tests, and a `main` that serves requests. `Std.Http`, `Std.Json` and
+-- `Throw` are the real library. Two parts are stand-ins: the loop, where
+-- standard input stands for the socket (one request a line, `POST /quotes
+-- {…}`), and the codecs the `@[json]` mark will write.
 namespace Quotes
 
-import Std (Described, Empty, IO, Fail, Json, List, Nat, Option, Result, SafeNat, Text)
+import Std (Bytes, Described, Fail, Http, IO, Json, List, Nat, Option, Result, SafeNat, Text, Throw)
 import Std.Described.Data (DCase)
 import Std.Described.Shape (SRecord)
+import Std.Http (ApiError, Request, Response, Status)
+import Std.Http.Method (Get, Post)
 
--- Part 1. Stand-ins for `Std.Http`
-
-type Method = | Get | Post
-
---| Stand-in: the library's body is `Bytes`, its status a `Status`.
-type Request = { method: Method, path: List Text, body: Text }
-
-type Response = { status: Nat, body: Text }
-
---| A refusal, as every client sees one: a status, and a body of `code`,
---| `message` and `details`.
-type ApiError = { status: Nat, code: Text, message: Text, details: Json }
-
-ability Throw (e: Type) where
-  raise: e → {Throw e} Empty
-
-def throw (error: e): {Throw e} a := Empty.absurd (Throw.raise error)
-
-def Http.refuse (status: Nat) (code message: Text): {Throw ApiError} a :=
-  throw { status, code, message, details = JObject [] }
-
-def ApiError.toResponse (error: ApiError): Response := {
-  status = error.status,
-  body = (JObject [("code", JText error.code), ("message", JText error.message), ("details", error.details)]).toText
-}
-
---| A successful answer: 200 and the value as JSON.
-def Http.ok [auto codec: Json.Codec a] (value: a): Response := { status = 200, body = Json.encodeText value }
-
---| The request's body as an `a`, or a 400 saying where it went wrong.
-def Request.json (request: Request) (a: Type) [auto codec: Json.Codec a]: {Throw ApiError} a :=
-  match Json.decodeText [a := a] request.body with
-    | Ok value => value
-    | Err why => Http.refuse 400 "bad_body" why.message
-
---| A path segment as a number, or the 404 a path that names nothing gets.
-def Http.natSegment (segment: Text): {Throw ApiError} Nat := match segment.toNat with
-  | Some n => n
-  | None => Http.refuse 404 "no_such_route" "nothing here"
-
---| One request to its answer: a refusal becomes its response, and a failure
---| nobody meant becomes a 500 that doesn't say why. What `Http.serve` runs
---| for each request, and what a test calls.
-def Http.answer (respond: Request → {Throw ApiError, Fail | e} Response) (request: Request): {e} Response :=
-  Fail.recover (_ => { status = 500, body = "{\"code\":\"internal\",\"message\":\"something went wrong\"}" }) (() =>
-    handle respond request with
-      | return response => response
-      | Throw.raise error, _ => error.toResponse)
-
-def Http.Test.get (path: Text): Request :=
-  { method = Get, path = (path.split '/').filter (segment => segment != ""), body = "" }
-
-def Http.Test.post [auto codec: Json.Codec a] (path: Text) (value: a): Request :=
-  { method = Post, path = (path.split '/').filter (segment => segment != ""), body = Json.encodeText value }
+-- Part 1. Stand-ins for the socket and the route table
 
 --| A line of standard input as a request: `POST /quotes {"grams":1}`.
-def Http.readLine (line: Text): Option Request := match line with
-  | "GET " ++ path => Some (Http.Test.get path)
-  | "POST " ++ rest =>
-    (rest.splitOnce " ").map (cut => { method = Post, path = (Http.Test.get cut.fst).path, body = cut.snd })
+def readLine (line: Text): Option Request := match line with
+  | "GET " ++ target => Some (Http.Test.get target)
+  | "POST " ++ rest => (rest.splitOnce " ").map (cut => Http.Test.postText cut.fst cut.snd)
   | _ => None
 
---| The loop: a request in, its answer out, until the input ends.
-def Http.serve (respond: Request → {Throw ApiError, Fail | e} Response): {IO, Partial | e} () :=
-  match IO.readLine () with
-    | None => ()
-    | Some line =>
-      let response := match Http.readLine line with
-        | Some request => Http.answer respond request
-        | None => { status = 400, body = "{\"code\":\"bad_request\"}" }
-      IO.print "${response.status} ${response.body}"
-      Http.serve respond
+--| The loop: a request in, its answer out, until the input ends. The reason
+--| for a 500 goes to the output, never into the answer.
+def serve (respond: Request → {Throw ApiError, Fail | e} Response): {IO, Partial | e} () := match IO.readLine () with
+  | None => ()
+  | Some line =>
+    match readLine line with
+      | None => IO.print "400"
+      | Some request =>
+        let outcome := Http.outcome respond request
+        match outcome.failure with
+          | Some why => IO.print "failed: ${why}"
+          | None => ()
+        IO.print "${outcome.response.status} ${outcome.response.body.toTextLossy}"
+    serve respond
+
+--| A path segment as a number, or the 404 a path that names nothing gets.
+def natSegment (segment: Text): {Throw ApiError} Nat := match segment.toNat with
+  | Some n => n
+  | None => Http.refuse Status.notFound "no_such_route" "nothing here"
 
 -- Part 2. Stand-ins for `@[json]`: one mark each when SW-7692 lands
 
@@ -173,48 +130,44 @@ theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone we
 
 def quote (ask: Ask): {Throw ApiError} Quote :=
   let Some weight := Weight.parse ask.grams.toNat
-    else Http.refuse 422 "weight_refused" "a parcel weighs between 1 g and 30 kg"
-  let Some zone := Zone.of ask.postcode else Http.refuse 422 "no_delivery" "we don't deliver there"
+    else Http.refuse Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+  let Some zone := Zone.of ask.postcode else Http.refuse Status.unprocessable "no_delivery" "we don't deliver there"
   { pence = Tariff.pence zone weight }
 
 def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
-  let Some zone := Zone.numbered id else Http.refuse 404 "no_such_zone" "zones are numbered 1 to 3"
+  let Some zone := Zone.numbered id else Http.refuse Status.notFound "no_such_zone" "zones are numbered 1 to 3"
   { name = zone.name, pencePer100g = zone.rate }
 
 --| Stand-in for the route list: a `match`, so no 405 and no listing.
 def routes (request: Request): {Throw ApiError} Response := match (request.method, request.path) with
   | (Post, ["quotes"]) => Http.ok (quote (request.json Ask))
-  | (Get, ["zones", id]) => Http.ok (zoneRate (Http.natSegment id))
-  | _ => Http.refuse 404 "no_such_route" "nothing here"
+  | (Get, ["zones", id]) => Http.ok (zoneRate (natSegment id))
+  | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
 
-def main(): {IO, Partial} () := Http.serve routes
+def main(): {IO, Partial} () := serve routes
 
 -- Tests
 
 test "a quote" :=
-  let answer := Http.answer routes (Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 1000 })
-  (answer.status, answer.body) == (200, "{\"pence\":320}")
+  Http.answer routes (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
+    == Http.ok ({ pence = 320 }: Quote)
 
 test "a zone by its number" :=
-  (Http.answer routes (Http.Test.get "/zones/2")).body == "{\"name\":\"Highlands\",\"pencePer100g\":7}"
+  Http.answer routes (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
 
 test "each way of going wrong has its status" :=
   [
-    Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 5000000 },
-    Http.Test.post "/quotes" { postcode = "ROCKALL", grams = 10 },
-    { method = Post, path = ["quotes"], body = "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}" },
-    { method = Post, path = ["quotes"], body = "{\"postcode\":" },
+    Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 5000000 }: Ask),
+    Http.Test.post "/quotes" ({ postcode = "ROCKALL", grams = 10 }: Ask),
+    Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
+    Http.Test.postText "/quotes" "{\"postcode\":",
     Http.Test.get "/zones/9",
     Http.Test.get "/zones/seven",
     Http.Test.get "/nowhere"
   ].map
-    (request => (Http.answer routes request).status)
+    (request => (Http.answer routes request).status.code)
     == [422, 422, 400, 400, 404, 404, 404]
 
 test "a bad body says where" :=
-  (Http.answer routes {
-    method = Post,
-    path = ["quotes"],
-    body = "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}"
-  }).body
-    == "{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\",\"details\":{}}"
+  (Http.answer routes (Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}")).body.toText
+    == Some "{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\",\"details\":{}}"
