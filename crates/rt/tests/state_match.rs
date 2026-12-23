@@ -1,14 +1,23 @@
 //! State-passing handlers whose clauses resume inside a `match` run as a
-//! loop (`stitchwort_rt::fusion`): every operation is a jump, and the most
-//! bytes live at once during a run don't grow with the number of
-//! operations. Each handler counts in its state; the program performs `n`
-//! operations and keeps nothing else, so a run's memory is a constant.
+//! loop: the most bytes live at once during a run don't grow with the
+//! number of operations. Each handler counts in its state; the program
+//! performs `n` operations and keeps nothing else, so a run's memory is a
+//! constant.
+//!
+//! There are two ways to that loop, and both are run. Handler removal
+//! (`stitchwort_rt::direct::handlers`) compiles a handler it can see whole
+//! into plain code, which performs nothing at run time. A handler it
+//! declines (one over the twin allowance, say) is the runtime's fold
+//! (`stitchwort_rt::fusion`), where every operation is a jump; these
+//! programs take that way with handler removal switched off.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicIsize, Ordering};
 
 use stitchwort_core::DefId;
 use stitchwort_driver::driver::{Session, with_stack};
+use stitchwort_rt::direct::handlers::with_handlers;
+use stitchwort_rt::effect::EffectCounts;
 use stitchwort_rt::value::Value;
 use stitchwort_rt::{Limits, Machine, lower_global};
 
@@ -114,9 +123,11 @@ fn def_named(session: &Session, name: &str) -> DefId {
         .unwrap_or_else(|| panic!("no definition `{name}`"))
 }
 
-/// Each export performs `n` of each operation: each is a jump of its
-/// handler's loop, the sum is `0 + 1 + … + (n - 1)`, and the bytes live at once
-/// during a run of 100,000 operations are about those of a run of 1,000.
+/// Each export performs `n` of each operation: the sum is `0 + 1 + … +
+/// (n - 1)`, and the bytes live at once during a run of 100,000 operations
+/// are about those of a run of 1,000, with the handler compiled away and
+/// with it left to the runtime, where each operation is a jump of its
+/// handler's loop.
 #[test]
 fn resuming_inside_a_match_runs_as_a_loop() {
     with_stack(STACK, || {
@@ -126,9 +137,15 @@ fn resuming_inside_a_match_runs_as_a_loop() {
             .unwrap_or_else(|e| panic!("state-match.sw doesn't check: {e:?}"));
         let g = &session.elab.ev();
         let limits = Limits::from_core(session.elab.options.limits);
-        for name in ["byState", "byPair", "nested", "opened"] {
-            let program = lower_global(g, session.elab.options.limits, def_named(&session, name))
-                .unwrap_or_else(|e| panic!("lowering {name}: {e:?}"));
+        let exports = ["byState", "byPair", "nested", "opened"];
+        for (name, removed) in exports
+            .iter()
+            .flat_map(|name| [(name, true), (name, false)])
+        {
+            let program = with_handlers(removed, || {
+                lower_global(g, session.elab.options.limits, def_named(&session, name))
+            })
+            .unwrap_or_else(|e| panic!("lowering {name}: {e:?}"));
             let mut peaks = Vec::new();
             for n in [1_000u64, 100_000] {
                 let mut m = Machine::new(&program, limits);
@@ -144,11 +161,19 @@ fn resuming_inside_a_match_runs_as_a_loop() {
                     matches!(value, Value::Nat(sum) if sum == n * (n - 1) / 2),
                     "{name} at {n}: {value:?}"
                 );
-                assert_eq!(counts.jumps, 2 * n, "{name} at {n}: {counts:?}");
+                if removed {
+                    // Compiled away, or left to the runtime's loop whole.
+                    assert!(
+                        counts == EffectCounts::default() || counts.jumps == 2 * n,
+                        "{name} at {n}: {counts:?}"
+                    );
+                } else {
+                    assert_eq!(counts.jumps, 2 * n, "{name} at {n}: {counts:?}");
+                }
             }
             assert!(
                 peaks[1] < peaks[0] + 64 * 1024,
-                "{name}: {} bytes live at 1,000 operations, {} at 100,000",
+                "{name} (handler removal {removed}): {} bytes live at 1,000 operations, {} at 100,000",
                 peaks[0],
                 peaks[1]
             );
