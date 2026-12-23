@@ -69863,14 +69863,14 @@
     {
       "id": 7512,
       "title": "[Opus] A fold step that matches Some entry and returns best rebuilds the Some for every element it keeps",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.",
+      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\nResult (23 Dec 2026): the cause in this ticket is not the cause. The Some built again refills the cell just emptied, so it is nearly free: a pass that returned the matched value instead ran 0.5% to 13% more instructions on all five Option probes, since the fields are then counted up and down. Dropped. The cost was the step applying its function as a closure, mended with SW-7513: 41% fewer cycles with Nat keys, 60% with pairs (SW-7500 alone: none). The 43% on SW-7503's own program was not measured again.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69878,14 +69878,14 @@
     {
       "id": 7513,
       "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\nResult (23 Dec 2026, on lane/SW-7500): SW-7500 alone mends this ticket's first shape, a let before the match (4.15 to 0.84 G cycles). This lane mends what it leaves: an accumulator of three (-27%, pair keys -62%), and a step partly applied to an order built there (-76%). Causes: a lifted match was given the function and order it never reads, so the copy built them each round; an order built from others inside the step's partial application wasn't known; a step applying the function itself wasn't copied with its loop. No program takes more steps than on main or SW-7500 (68 programs, 100 random ones). Rare in existing code: over 24 days of 2024, 9 of 2025, the roguelike and tools/fmt, function values built fell 0.2% (measured on an earlier version of the change).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
