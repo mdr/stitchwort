@@ -6,6 +6,22 @@ is groundwork for [microservices.md](microservices.md), judged by what
 [microservices/layered.sw](microservices/layered.sw)'s `main` and tests would
 look like.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). §5.1's `Net` takes
+http.md §10's form: `receive` with a time limit (`(Socket, Duration) → {Net}
+Result Net.Received Text`), `send` of a list of pieces, and `close`; without a
+limit one silent client holds a one-at-a-time server for ever. §5.2's
+`Service.run`, with its fixed row `{Clock, Log, Sql, Http.Client, Fail}` and
+its database connection before listening, is one possible later wrapper, not
+the first runner: the first is `Http.serve (port := …) routes`, whose handlers
+have the open row `{Throw ApiError, Fail | e}`, so an application handles
+`Clock` or its own abilities itself, round one request or round the server.
+Where a listen or connect fails, keep the system's reason in the message
+(running-a-service.md, finding 5). §5.1's `Sql` gives way to postgres.md §5's.
+
 **Decided, and what each fixes here** (Matt, 23 Dec 2026):
 
 - **D4166**: "`main` should be `IO` only (and/or `Fail/Partial` etc), but not

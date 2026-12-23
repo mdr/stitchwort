@@ -9,6 +9,15 @@ only) and D4168 (no user native code) as given. How requests share a program
 isn't decided; everything here is written for one request at a time and
 says where that matters.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). In §3.3, the first
+version has no database to reach before it listens; "listening is ready" stays
+true. In §3.2, `Service.loop` is `Http.serve`'s loop. Settings in the first
+version are `port := 8080` and whatever a service reads from `Env` itself.
+
 Labels: **[run]** I ran it today, on this Mac (arm64), with a release
 compiler of tonight's `main` (`e31688882b`); **[read]** from this
 repository's code or docs, with the file; **[web]** from the page linked,

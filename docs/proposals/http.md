@@ -6,6 +6,24 @@ takes HTTP with JSON, computes, and answers HTTP with JSON, shown by `curl`.
 The database and the outgoing HTTP client come later in the build order
 (Matt, 23 Dec 2026), and every choice below is checked against them (§10).
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). Changed below, in §0 and
+§4.4: a refusal is `Throw ApiError`, not `Http.Stop`; the JSON interface is
+`Json.Codec`, as built; a test calls `Http.answer routes request`, which is
+what the loop runs for each request; the first `main` is `Http.serve (port :=
+8080) routes`. To read differently: §4.5's `refused` hook goes, since the
+reader's own 400s, 413s and 408s are made by `ApiError.toResponse` like every
+other refusal, and the router's 404 and 405 are thrown `ApiError`s;
+`Http.answer` and `ApiError` are part of §11's stage 2; a handler's row is
+`{Throw ApiError, Fail | e}` with `e` open. Not said anywhere and to be
+settled by stage 2: whether `request.json` looks at `Content-Type` (the `curl
+-d` of §0 sends `application/x-www-form-urlencoded`; first-service.md §6
+suggests not looking), and the default body limit, given that reading JSON
+holds about 140 bytes for each byte of body today.
+
 Labels: **[run]** I ran it today with the papers' compiler (samples in
 [http/](http/)); **[read]** from this repository; **[web]** from a page read
 on 23 December 2026, linked in §9, through a tool that summarises pages, so
@@ -41,17 +59,17 @@ type QuoteRequest = { postcode: Text, grams: SafeNat }
 @[json]
 type Quote = { pence: SafeNat }
 
-def quote (request: QuoteRequest): {Http.Stop} Quote := …            -- a computation, no I/O
+def quote (request: QuoteRequest): {Throw ApiError} Quote := …       -- a computation, no I/O
 
-def routes: Http.Routes {Http.Stop} := [                              -- NEW: routes are a list of values
+def routes: Http.Routes {Throw ApiError} := [                         -- NEW: routes are a list of values
   Route.on Post (Path.root |> .at "quotes") (request => Http.ok (quote (request.json QuoteRequest))),
   Route.on Get (Path.root |> .at "parcels" |> .hole ParcelId.hole) (id request => showParcel id request)
 ]
 
-def main(): {IO, Fail, Partial} () := Http.serve Http.Config.fromEnvironment routes.respond   -- NEW
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes                        -- NEW
 
-test "a quote" :=                                                     -- no network: `respond` is a function
-  (routes.respond (Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 1000 })).status == Status.ok
+test "a quote" :=                                                     -- no network: `Http.answer` is a function
+  (Http.answer routes (Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 1000 })).status == Status.ok
 ```
 
 ```
@@ -519,8 +537,8 @@ type Http.Request = {
 
 type Http.Response = { status: Status, headers: Headers, body: Bytes }
 
-def Http.ok (value: a) [Json a]: Response          -- `content-type: application/json`, the encoded body
-def Request.json (request: Request) (as: Type) [Json as]: {Http.Stop} as
+def Http.ok (value: a) [Json.Codec a]: Response          -- `content-type: application/json`, the encoded body
+def Request.json (request: Request) (as: Type) [Json.Codec as]: {Throw ApiError} as
 ```
 
 - **The path** is split first and decoded second, so `%2F` can't make a
