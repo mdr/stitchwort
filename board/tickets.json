@@ -71733,14 +71733,14 @@
     {
       "id": 7627,
       "title": "A named condition with 8 or more ∨ parts runs 2.5 times slower since SW-7547: andThen and orElse stop being inlined about seven deep, leaving a closure per evaluation",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.",
+      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
