@@ -1016,6 +1016,24 @@ tasks:
       - cargo build --release -p stitchwort-cli -p stitchwort-standalone
       - nix develop .#compare -c bash bench/compare/compare.sh --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
+  bench:cycles:
+    desc: 'Cycles, instructions and peak memory against Lean (bench/compare/cycles.py); under a quiet window (args after --: program names, --set core|wide|general, --sw LABEL=PATH, --optimize yes|no, --runs N, --build-only)'
+    summary: |
+      Builds `stitchwort` and its runtime non-incrementally into target/bench
+      (as `bench:compare`), then bench/compare/cycles.py builds each program
+      with it, labelled `new`, ordinarily and with --optimize, and runs it in
+      turns with the Lean program under `/usr/bin/time -l` (macOS only):
+      least of 5, startup taken off. `-- --sw base=PATH` adds another
+      compiler beside it. Cycles need a quiet machine:
+      `dev/quiet ask LANE 10 && dev/quiet run LANE -- task bench:cycles`.
+      bench/compare/README.md.
+    env:
+      CARGO_TARGET_DIR: '{{.BENCH_TARGET}}'
+      CARGO_PROFILE_RELEASE_INCREMENTAL: 'false'
+    cmds:
+      - cargo build --release -p stitchwort-cli -p stitchwort-standalone
+      - nix develop .#compare -c python3 -I bench/compare/cycles.py --sw new={{.BENCH_SW}} {{.CLI_ARGS}}
+
   bench:aoc:
     desc: 'Native speed of every AoC day (bench/aoc): answers checked, instructions retired and wall time, against the previous run (task bench:aoc FILTER=2024; args after --)'
     summary: |
@@ -1064,7 +1082,7 @@ tasks:
       - nix develop .#compare -c bash bench/compare/compare.sh --check --sw {{.BENCH_SW}} {{.CLI_ARGS}}
 
   bench:instructions:
-    desc: 'Instructions retired by bench/compare programs, repeated, saved and compared (args after --: program names, --runs N, --set core|wide, --machine, --save NAME, --against NAME)'
+    desc: 'Instructions retired by bench/compare programs, repeated, saved and compared (args after --: program names, --runs N, --set core|wide|general, --machine, --save NAME, --against NAME)'
     summary: |
       Builds `stitchwort` and its runtime non-incrementally into target/bench
       (as `bench:compare`), builds each program natively once, runs it N

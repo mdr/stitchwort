@@ -20,7 +20,9 @@ compare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(compare)
 
 COMMIT = "abc1234"
-MEDIANS = {("null", "run"): 0.1, ("alpha", "run"): 1.1, ("beta", "run"): 2.1}
+MEDIANS = {("null", "run"): 0.1, ("alpha", "run"): 1.1, ("beta", "run"): 2.1,
+           ("null", "native"): 0.0, ("alpha", "native"): 2.0, ("beta", "native"): 8.0,
+           ("null", "lean"): 0.0, ("alpha", "lean"): 1.0, ("beta", "lean"): 1.0}
 
 
 class PartialResults(unittest.TestCase):
@@ -33,9 +35,9 @@ class PartialResults(unittest.TestCase):
             (self.here / name).mkdir(parents=True)
             (self.here / name / "expected.txt").write_text("ok\n")
         (self.here / "programs.toml").write_text(
-            '[null]\nstitchwort = "null.sw"\n'
-            '[alpha]\nstitchwort = "alpha.sw"\n'
-            '[beta]\nstitchwort = "beta.sw"\n'
+            '[null]\nstyle = "P/P"\nstitchwort = "null.sw"\n'
+            '[alpha]\nstyle = "P/P"\nstitchwort = "alpha.sw"\n'
+            '[beta]\nstyle = "E/P"\nstitchwort = "beta.sw"\n'
         )
         self.out = self.root / "target" / "compare"
         self.timed = []
@@ -120,6 +122,17 @@ class PartialResults(unittest.TestCase):
         self.assertEqual(final["timings"]["alpha"]["run"]["median"], 1.1)
         self.assertTrue((self.out / (path.stem + ".md")).exists())
         self.assertEqual([p.name for p in self.out.iterdir() if p.name.endswith(".tmp")], [])
+
+    def test_tables_show_styles_and_their_means(self):
+        self.assertEqual(self.run_compare("--runners", "native,lean").code, 0)
+
+        md = (self.out / (self.finished()[0].stem + ".md")).read_text()
+        self.assertIn("| Program | style | native | lean |", md)
+        self.assertIn("| beta | E/P mixed |", md)
+        self.assertIn("| core | - | 4.00x (2 programs) |", md)
+        self.assertIn("| core, like for like | - | 2.00x (1 programs) |", md)
+        self.assertIn("| core P/P | 2.00x (1 programs) |", md)
+        self.assertIn("Mixed, listed and in no style mean: beta (E/P).", md)
 
     def test_resume_keeps_timed_pairs(self):
         prior = self.write_partial(self.root / "prior.json")

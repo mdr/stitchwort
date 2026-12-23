@@ -15,6 +15,7 @@ task bench:compare -- --runs 3 pidigits      # options and program names after -
 task bench:compare -- --all                  # also `run --js` and `run --native` (the JIT)
 task bench:compare -- --instructions         # also instructions retired (second table, JSON "instructions")
 task bench:compare -- --runners native,cpython,pypy,lean   # only these runners (a slow machine skips `run`, `lean-run`)
+task bench:cycles                            # cycles, instructions, peak memory against Lean (below)
 ```
 
 Both tasks build `stitchwort` and its native runtime library, then run
@@ -62,10 +63,32 @@ proxy for one machine. Raw counts (startup not subtracted) are in the JSON
 under `instructions`. Parsing is tested by
 `python3 -I bench/compare/test_instructions.py`.
 
+### Cycles against Lean: `task bench:cycles`
+
+```
+task bench:cycles -- --build-only                                  # build everything first
+dev/quiet ask LANE 10 && dev/quiet run LANE -- task bench:cycles   # then measure, in a quiet window
+task bench:cycles -- --set core --runs 3                           # one set (plain twins come along)
+task bench:cycles -- --sw base=/path/to/base/stitchwort scan       # another compiler beside this one
+task bench:cycles -- --optimize yes                                # only the --optimize builds
+```
+
+`cycles.py` builds each program with each compiler, ordinarily and with
+`--optimize` (columns `new` and `new+opt`; `--sw LABEL=PATH` adds more), and
+prints three tables, cycles, instructions and peak memory, each with its
+ratio to Lean, and the means below under the first two. Each program is run
+`--runs` times (5), the runners taking turns within each round, every run's
+output checked. A figure is the least of the runs; the `null` program's is
+taken off cycles and instructions, not off memory. Without names it runs
+every program that has a Lean side. It needs macOS (`/usr/bin/time -l`), and
+it warns when it is not in a `dev/quiet` window: instructions and memory hold
+on a busy machine, cycles don't. Output goes to `target/cycles/`. The
+bookkeeping is tested by `python3 -I bench/compare/test_cycles.py`.
+
 ### Before and after a change: `task bench:instructions`
 
 ```
-task bench:instructions -- --save before                 # all core and wide programs, 5 runs each
+task bench:instructions -- --save before                 # all programs, 5 runs each
 task bench:instructions -- --against before              # after the change: % change of medians + geomean
 task bench:instructions -- --set wide --runs 3 --save wide-before
 task bench:instructions -- --machine --runs 3 --save machine-before   # the bytecode machine, not native
@@ -125,19 +148,58 @@ Startup of `run` and `native` is measured on `null/main.sw`, a file, while the
 AoC programs run as functions of the `aoc/` project, which loads the project
 first. The AoC rows' startup is therefore a little more than the null row's.
 
+## Styles
+
+**The fairness rule:** each side is written as a competent user of that
+language would write it, with the same algorithm and the same kind of data
+structure, and like is paired with like; a pair that mixes two kinds is shown
+but not counted as like for like
+([docs/proposals/lean-benchmarks.md](../../docs/proposals/lean-benchmarks.md) §2).
+
+Every entry in `programs.toml` has a `style`, ours/theirs, from three letters:
+
+| Letter | The side is |
+|---|---|
+| P | plain: the algorithm written out over numbers, constructors, lists, arrays or a container, including Lean's `Id.run do` loops with `let mut` |
+| E | written through abilities (`State`, `Fail`, a `Parse` parser) or, in Lean, a monad that stands for them |
+| L | a library's work: the library runs the algorithm (`Graph.distances`), or the program is little but calls into one container (`mapops`) |
+
+`P/P`, `E/E` and `L/L` are like for like; anything else is **mixed**, marked
+in the tables. An ability pairs with the monad a Lean programmer would use for
+the same job, and one Lean has no counterpart for (a handler that resumes
+twice) is always mixed. Today `expressions` and `scan` are `E/P` (our
+`Std.Parse` against hand-written loops over bytes), `bridge` is `E/P` (it
+reads its input with `Std.Parse`, about 60% of its cycles, where Lean splits
+it) and `dijkstra` is `L/P` (std's search against a written-out one). The letters don't say everything:
+`octopus` is `P/P` although ours is a grid of lists and Lean's a flat array,
+and `matcher` is `P/P` although ours looks rules up in a `Map` and Lean's in a
+`HashMap`, and reads its input with `Std.Parse` (3% of its instructions).
+
 ## Sets and geometric means
 (For the twin programs' own ratios, see "Twins" below.)
 
 `programs.toml` gives each program a `set`: `core` (the default) is the
-original ten, and `wide` is the programs added to catch over-fitting to them
-(SW-2450, docs/reviews/SW-2450-benchmark-breadth.md). After the tables,
-`compare.py` prints the geometric mean of native / CPython and native / Lean
-three ways: over the core programs, over the wide ones, and over all. Each
-cell says how many programs it covers (a skipped or failed runner leaves a
-program out of that cell), so a run of one program gives a mean of one. With
-`--instructions` the same three means are printed for the instruction
-counts. The wide mean is separate from the core one and is never folded into
-the core ten's line in `history.toml`; a run that times the wide set adds
+original ten, `wide` is the programs added to catch over-fitting to them
+(SW-2450, docs/reviews/SW-2450-benchmark-breadth.md), and `general` is the
+second comparison set (docs/proposals/lean-benchmarks.md §4). A **twin** is a
+program named another plus `-plain`, `-mechanical` or `-specialised`; it is
+in none of the means below, except where the like-for-like mean takes it.
+
+After the tables, `compare.py` (and `cycles.py`) prints:
+
+- the geometric mean of native / CPython and native / Lean over `core`, over
+  `wide`, over `general` where there is one, and over `core` and `wide`
+  together, mixed pairs included;
+- beside them, `core, like for like`: the core mean with each mixed program
+  replaced by its `-plain` twin (`expressions-plain`, `scan-plain`,
+  `dijkstra-plain`, `bridge-plain`), and any mixed one with no such twin left out, saying so;
+- a mean against Lean for each set and style, over like-for-like rows only;
+- the mixed programs, named and in no style mean.
+
+Each cell says how many programs it covers (a skipped or failed runner leaves
+a program out of that cell), so a run of one program gives a mean of one. With
+`--instructions` the same is printed for the instruction counts. The `core`
+mean is the one `history.toml` records; a run that times the wide set adds
 `wide_*` keys beside the core ones (format in `history.toml`'s header).
 
 ## Adding a program
@@ -145,14 +207,16 @@ the core ten's line in `history.toml`; a run that times the wide set adds
 1. A folder `bench/compare/<name>/` with `expected.txt` (the answer, byte for
    byte; for a generated input, all languages must agree before it is
    committed) and `main.py` (Python, natural structures, same algorithm).
-2. An entry in `programs.toml`: `set` (`wide` for anything beyond the
-   original ten; default `core`), `stitchwort` (an `aoc/` function such as
+2. An entry in `programs.toml`: `set` (`general` for the second comparison
+   set, `wide` for anything else beyond the original ten; default `core`),
+   `style` (required, "Styles" above), `stitchwort` (an `aoc/` function such as
    `Aoc.Year2020.Day15.main`, or a `.sw` file), and `input` / `args` if any.
    An AoC day is run from `aoc/` as it is; if it needs a size, give it an
    `IO.args()` entry as 2020 day 15 has.
 3. Optionally the Lean port, `lean/Compare/<CamelCaseName>.lean` with a
    `main`, and a `[[lean_exe]]` in `lean/lakefile.toml` named `<name>` with
-   `-` as `_`.
+   `-` as `_`. An entry that shares another's Lean program names it instead:
+   `lean = "Compare.Scan"`.
 4. `task bench:compare:check -- <name>`.
 
 A program should take at least 0.3 s in its fastest language and at most about
@@ -195,6 +259,13 @@ twice.
 
 ## Twins (SW-7242)
 
+`dijkstra-plain` is the written-out twin of `dijkstra`: the Lean program's
+flat array and packed queue, with std's `Set` for Lean's `TreeSet`, on the
+same input (from docs/reviews/SW-7456-probes). The building warns
+`W-ARRAY-COPY` on it, wrongly: `stitchwort run --machine --profile` counts no
+array copies. `bridge-plain` is `bridge`'s: the same search, with the input
+split into lines, at ':' and at spaces as the Lean program does it.
+
 `expressions` and `scan` each have three Stitchwort-only twins that read the
 same scaled input and print the same answers (the same `expected.txt`), so a
 run can split their gap to Lean in two (docs/proposals/native-performance-rethink.md
@@ -206,10 +277,10 @@ run can split their gap to Lean in two (docs/proposals/native-performance-rethin
 | `expressions-mechanical`, `scan-mechanical` | the original's `Std.Parse` code with its handlers removed by hand, as a copying pass would (SW-7241, docs/reviews/SW-7241-mechanical-twins.md) |
 | `expressions-specialised`, `scan-specialised` | the mechanical twin with its combinators copied for their known closures and literal lists of alternatives unrolled, as handler removal's stage 5 would compile them (SW-7371, docs/reviews/SW-7371-stage5-twin.md) |
 
-They have no `main.py` or Lean file, so those runners show SKIP and the
-geometric means leave them out; they are in the `wide` set only because every
-entry needs one. Nothing else marks a Stitchwort-only entry: a program with no
-port is simply skipped.
+They have no `main.py`, so those runners show SKIP, and they are in no set's
+mean; their `set = "wide"` only says which `--set` runs them. The `-plain`
+ones run their original's Lean program (`lean = "Compare.Scan"`); a program
+with no port is simply skipped.
 
 Run a twin with its original, `task bench:compare -- expressions
 expressions-plain expressions-mechanical`, and `compare.py` adds a table after

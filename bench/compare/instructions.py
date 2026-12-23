@@ -93,7 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--sw", required=True, type=Path, help="the stitchwort binary (with the native feature)")
     parser.add_argument("--runs", type=int, default=5, help="runs per program (default 5)")
-    parser.add_argument("--set", choices=compare.SETS, help="only the core or the wide programs")
+    parser.add_argument("--set", choices=compare.SETS, help="only the programs of one set")
     parser.add_argument("--machine", action="store_true", help="run each program with `stitchwort run --machine` instead of a native executable")
     parser.add_argument("--save", metavar="NAME", help=f"write the result to {SAVE_DIR.relative_to(compare.ROOT)}/NAME.json")
     parser.add_argument("--against", metavar="NAME", help="compare the medians with a saved run")
