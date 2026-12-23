@@ -147,6 +147,29 @@ pub fn std_origin() -> Option<StdOrigin> {
     STD_ORIGIN.get().copied()
 }
 
+/// Where this process's library was read from and what to do if it is from
+/// another version than the binary, for the error of a library that the
+/// binary can't use. `None` for a bundle, or before the library is read.
+pub fn std_mismatch_note() -> Option<String> {
+    let dir = STD.get()?.dir.as_ref()?.display();
+    let (which, remedy) = match std_origin() {
+        Some(StdOrigin::Env) => (
+            format!("which {STD_DIR_VAR} names"),
+            format!("unset {STD_DIR_VAR}, or rebuild `stitchwort` from those sources"),
+        ),
+        Some(StdOrigin::Installed) => ("installed with it".into(), "reinstall".into()),
+        Some(StdOrigin::Checkout) => ("a checkout's".into(), "rebuild (`task build`)".into()),
+        None => (
+            "which `--std-dir` names".into(),
+            "leave out `--std-dir`, or rebuild `stitchwort` from those sources".into(),
+        ),
+    };
+    Some(format!(
+        "the standard library was read from {dir}, {which}; if it is from another version \
+         than this `stitchwort`, {remedy}"
+    ))
+}
+
 /// Reads the standard library from `dir` (the CLI's `--std-dir`). It must
 /// come before anything uses the library.
 pub fn use_std_dir(dir: &Path) -> Result<(), String> {

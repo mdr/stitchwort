@@ -62,12 +62,22 @@ impl StartFault {
     /// where.
     fn broken(sources: SourceMap, what: &str, diagnostics: Vec<Diagnostic>) -> Self {
         let head = format!("{what}: fix it in the standard library's source");
-        let mut all = vec![Diagnostic::error("E-STD-BROKEN", head)];
+        let mut all = vec![with_std_source(Diagnostic::error("E-STD-BROKEN", head))];
         all.extend(diagnostics);
         StartFault {
             sources,
             diagnostics: all,
         }
+    }
+
+    /// A library that lacks what the compiler needs of it, `missing`: the
+    /// binary and the library it read are from different versions, or the
+    /// library has been edited.
+    fn mismatch(missing: &str) -> Self {
+        Self::single(with_std_source(Diagnostic::error(
+            "E-STD-BROKEN",
+            format!("the standard library doesn't match this `stitchwort`: {missing}"),
+        )))
     }
 
     /// A fault with one diagnostic and no source to point at.
@@ -81,6 +91,14 @@ impl StartFault {
     /// The fault for the library index's error.
     fn from_index(error: stitchwort_elab::IndexError) -> Self {
         Self::single(error.into_diagnostic())
+    }
+}
+
+/// `d`, saying where the library was read from.
+fn with_std_source(d: Diagnostic) -> Diagnostic {
+    match stitchwort_elab::std_mismatch_note() {
+        Some(note) => d.with_note(note),
+        None => d,
     }
 }
 
@@ -1530,21 +1548,15 @@ impl Session {
         eager: bool,
         std_cache: StdCache,
     ) -> Result<Self, StartFault> {
-        let internal = |message: &str| {
-            StartFault::single(Diagnostic::error(
-                "E-INTERNAL",
-                format!("internal error: {message}"),
-            ))
-        };
         let session = &mut self;
         if let Err(missing) = session.elab.finish_core(prelude) {
-            return Err(internal(&missing.message));
+            return Err(StartFault::mismatch(&missing.message));
         }
         if matches!(library, Library::Standard | Library::Index(_)) {
             stitchwort_core::registry::check_library_declares_all(|n| {
                 index.owner(&format!("Std.{n}"))
             })
-            .map_err(|d| internal(&d.message))?;
+            .map_err(|d| StartFault::mismatch(&d.message))?;
         }
         if !matches!(library, Library::None) {
             session.elab.install_library(index);

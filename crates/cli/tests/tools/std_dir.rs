@@ -38,6 +38,55 @@ fn a_missing_std_dir_is_a_clean_error() {
     assert!(!stderr.contains("RUST_BACKTRACE"), "stderr:\n{stderr}");
 }
 
+/// A library from another version than the binary, here one without a
+/// declaration the compiler needs: an error naming the declaration, the
+/// directory read and what to do about it, not an internal error.
+#[test]
+fn a_std_from_another_version_says_where_it_was_read_and_what_to_do() {
+    let scratch = scratch_dir("std-mismatch");
+    let std = scratch.join("std");
+    copy_tree(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &std,
+    );
+    std::fs::write(
+        std.join("core/Function.sw"),
+        "def Function.uncurry (f: a → b → c) (pair: (a, b)): c := f pair.fst pair.snd\n",
+    )
+    .unwrap();
+    std::fs::write(scratch.join("hi.sw"), "def two: Nat := 2\n").unwrap();
+    let dir = std.display().to_string();
+    let by_variable = stitchwort_with_std_dir(
+        &dir,
+        &["check", &scratch.join("hi.sw").display().to_string()],
+    );
+    let by_flag = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["--std-dir", &dir, "check"])
+        .arg(scratch.join("hi.sw"))
+        .env_remove("STITCHWORT_STD_DIR")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let _ = std::fs::remove_dir_all(&scratch);
+    for (output, remedy) in [
+        (by_variable, "unset STITCHWORT_STD_DIR"),
+        (by_flag, "leave out `--std-dir`"),
+    ] {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "stderr:\n{stderr}");
+        for wanted in [
+            "E-STD-BROKEN",
+            "doesn't match this `stitchwort`",
+            "`Function.compose`",
+            &dir,
+            remedy,
+        ] {
+            assert!(stderr.contains(wanted), "{wanted}:\n{stderr}");
+        }
+        assert!(!stderr.contains("E-INTERNAL"), "stderr:\n{stderr}");
+    }
+}
+
 /// `test --std Nat/Iterate.sw` runs the tests declared in that file and no
 /// others, and a target that names no library file fails.
 #[test]
