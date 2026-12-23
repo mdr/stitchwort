@@ -1,0 +1,6 @@
+name = "probe"
+defaultTargets = ["loop"]
+
+[[lean_exe]]
+name = "loop"
+root = "Loop"
