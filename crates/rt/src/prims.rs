@@ -1140,7 +1140,7 @@ fn array(s: &Shapes, op: PrimOp, a: ArrayNative, args: &[&Value]) -> Value {
             let Some(count) = index_of(op, args[0]) else {
                 panic!("internal error: `Array.replicate` of more elements than memory holds")
             };
-            Value::array(vec![args[1].clone(); count])
+            Value::array(args[1].repeated(count))
         }
         ArrayNative::Set | ArrayNative::Push | ArrayNative::Pop => {
             unreachable!("a consuming array native is run by `eval_owned`")
