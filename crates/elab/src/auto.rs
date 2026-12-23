@@ -541,22 +541,49 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 0 => how_to_write(cx, &goal)?,
                 _ => None,
             };
-            let error = cx.error(
-                "E-AUTO-STUCK",
-                format!("can't decide `{shown}` here"),
-                match &how {
-                    Some((label, _)) => label.as_str(),
+            // Where there is no such advice: a check of a text, on one put
+            // together from parts, says which part isn't known, not what
+            // the check computed to.
+            let spliced = match how {
+                None => text_with_variable(cx, &written),
+                Some(_) => None,
+            };
+            let error = match (&how, &spliced) {
+                (Some((label, _)), _) => cx.error(
+                    "E-AUTO-STUCK",
+                    format!("can't decide `{shown}` here"),
+                    label.as_str(),
+                ),
+                (None, Some(variable)) => {
+                    let text = match &cx.auto_call {
+                        Some(Wanted::Call(call)) => format!("the text given to `{call}`"),
+                        _ => "this text".to_string(),
+                    };
+                    cx.error(
+                        "E-AUTO-STUCK",
+                        format!("{text} has `{variable}` in it, so it can't be checked here"),
+                        format!("`{variable}` isn't known here"),
+                    )
+                    .with_note(format!(
+                        "the check is `{shown}`, and it is made as the program is compiled: \
+                         only a text written out in full can pass it"
+                    ))
+                }
+                (None, None) => cx.error(
+                    "E-AUTO-STUCK",
+                    format!("can't decide `{shown}` here"),
                     // Not "it depends on run-time values": `most + 1 ≠ 0` before
                     // `Nat.decAddSuccNotZero` holds for every `most`, but
                     // didn't compute (games/rogue/NOTES.md §2).
-                    None => {
-                        "it involves values that aren't known here, and computing it doesn't settle it"
-                    }
-                },
-            );
+                    "it involves values that aren't known here, and computing it doesn't settle it",
+                ),
+            };
             let mut error = match how {
                 Some((_, note)) => error.with_note(note),
-                None => error.with_generic_note(if named_match_tried {
+                None => error.with_generic_note(if spliced.is_some() {
+                    "for a text made while the program runs, test it there, with `if h: … then … \
+                     else …`, and say what happens when it fails"
+                } else if named_match_tried {
                     "establish it first, with `if h: … then … else …`"
                 } else {
                     "establish it first, with `if h: … then … else …` or `match h: … with`"
@@ -570,7 +597,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
             // What the goal computes to, where that isn't how it is shown
             // (`E-REFL`'s "computing gives" note).
             let computed = cx.show_unfolded(&goal);
-            if computed != shown {
+            if computed != shown && spliced.is_none() {
                 error = error.with_note(format!("computing it gives `{computed}`"));
             }
             if let Some(note) = hidden_name_note(&shown) {
@@ -936,6 +963,25 @@ fn same_sides(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     };
     let (a, b) = ((**a).clone(), (**b).clone());
     attempt(cx, |cx| Ok(cx.unify(&a, &b)?.then_some(Term::Refl)))
+}
+
+/// For a goal about a text put together from parts with a variable of the
+/// context among them (`"… '" ++ postcode ++ "'"`, which `"… '${postcode}'"`
+/// is too), the variable as it is shown: the first one in the outermost such
+/// text of the goal as written. A check of a text computes on its
+/// characters, so on this one it is stuck however it is written.
+fn text_with_variable(cx: &Ctx, written: &Value) -> Option<String> {
+    let g = cx.g();
+    let append = g.env.registry().loaded_def(Builtin::TextAppend)?;
+    let term = stitchwort_core::value::quote_as_written_shown(&g, cx.level(), written).ok()?;
+    let (text, under) = term.subterms().find(
+        |(t, _)| matches!(t.spine(), (Term::Def(id), args) if *id == append && args.len() == 2),
+    )?;
+    text.subterms().find_map(|(t, inner)| match t {
+        // Bound by the context, not inside the goal.
+        Term::Var(i) if *i >= inner + under => Some(cx.show_term(&Term::Var(i - inner - under))),
+        _ => None,
+    })
 }
 
 /// For a goal shown with a generated helper's name, `(helper 1 of
