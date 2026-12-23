@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 700
 expression: output
 ---
 [E-UNKNOWN-NAME] Error: unknown name `split`
@@ -10,6 +9,5 @@ expression: output
    │                                      ──┬──  
    │                                        ╰──── not in scope
    │ 
-   │ Note: the library has `Std.Text.split`: write it in full, or `import Std.Text (split)`
+   │ Note: the library has `Std.Bytes.split` or `Std.Text.split`: write it in full, or `import Std.Bytes (split)`
 ───╯
-try: add `import Std.Text (split)`
