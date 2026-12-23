@@ -656,3 +656,13 @@ fn composition_directions_dont_mix() {
         "((Std.Function.compose h) ((Std.Function.compose g) f))"
     );
 }
+
+/// A `-` before a keyword that can be an argument still subtracts: only an
+/// atom's `-` makes an argument (SW-5209).
+#[test]
+fn a_minus_before_a_keyword_subtracts() {
+    for body in ["f -algebra", "f - algebra", "f -Type"] {
+        let e = expr(body);
+        assert!(matches!(e, Expr::Binary(BinOp::Sub, ..)), "{body}: {e:?}");
+    }
+}

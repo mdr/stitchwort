@@ -78,7 +78,7 @@ impl<'t> Parser<'t> {
     }
 
     pub(super) fn starts_atom(&self) -> bool {
-        self.peek().is_some_and(opens_atom)
+        self.peek().is_some_and(opens_argument)
             || (self.peek() == Some(&Tok::Dot) && self.section_at(self.pos))
             || self.bare_cases()
             || self.argument_prefix_at(self.pos)

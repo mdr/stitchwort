@@ -24,7 +24,7 @@ use crate::ast::{Expr, MatchKind, Pattern};
 use crate::lexer::{Tok, Token, Trivia};
 use crate::lower::Lower;
 use crate::negation::{
-    argument_bang, argument_minus, argument_prefix, negative_numeral, opens_atom,
+    argument_bang, argument_minus, argument_prefix, negative_numeral, opens_argument, opens_atom,
 };
 use crate::stack::StackLimit;
 use crate::tree::{DeclMarks, Mark, NodeKind, Recovery, RecoveryPoint, SyntaxFile};
@@ -456,7 +456,9 @@ pub fn record_braces(tokens: &[Token], open: usize) -> bool {
     if matches!(first, Some(Tok::Upper(_))) {
         return false;
     }
-    tokens.get(close + 1).is_some_and(|t| !opens_atom(&t.tok))
+    tokens
+        .get(close + 1)
+        .is_some_and(|t| !(opens_atom(&t.tok) || matches!(t.tok, Tok::TypeU | Tok::Prop)))
 }
 
 /// For each opening bracket in `tokens`, the index of its closing partner.
