@@ -1,7 +1,7 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
-Main.test "annotated nil" 513d59fc3c760a5601f14c99ca4a5a127ee676bcc35251ab80dbce395c7ef20e
-Main.test "annotated brackets" 7e4a902fc6207a575febea7ac80d345a930699f6423080dbc8ecc7634e0ce85d
-Main.test "unannotated, from the other side" b855bb709bd3a5d18dd5167e6b92ae359e62adcced2511dd821c371d09d19376
+Main.test "annotated nil" 76fc4c0132d1ffc01cbcb7fc8a1736eebf6043c263abfc48fde429e57089f16e
+Main.test "annotated brackets" 54c7e4838f398538a069a306857a10e79364e8a7ded0c7408aff5c9f7a38d750
+Main.test "unannotated, from the other side" a317294321f97cf175bac56fc138c299e47eb5eb43fa54d564cd8bb6b4582222

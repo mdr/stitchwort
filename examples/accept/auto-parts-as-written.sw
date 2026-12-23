@@ -1,8 +1,8 @@
 -- `auto` on a goal whose part a procedure decides only as written:
 -- `Nat.pow 2 (Succ k)` computes one step, to `Nat.pow 2 k * 2`, so the
 -- decision of the conjunction as computed is stuck on its first part. Retried
--- as written, `Decidable.and` fits, and its first part is matched as written
--- too, where `Nat.decPowSuccNotZero` decides it.
+-- as written, `Decidable.andThen` fits, and its first part is matched as
+-- written too, where `Nat.decPowSuccNotZero` decides it.
 import Std (Nat)
 
 def bothNonzero (n k: Nat) [auto ok: Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2]: Nat := n / Nat.pow 2 (Succ k)

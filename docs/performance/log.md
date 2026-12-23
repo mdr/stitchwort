@@ -181,6 +181,30 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7547: `if h: a ∧ b` skips `b`, and `=` on lists and pairs stops at the first difference (23 Dec 2026)
+
+- **Why.** A bug, not a speed lane: `Decidable.and` and `or` take both
+  decisions as arguments, so native code and the machine computed the right
+  side of a named condition whatever the left said. `List.decEq` and
+  `Pair.decEq` were made with them, so they compared the whole tails of two
+  lists whose heads differ.
+- **What.** The search finds `Decidable.andThen` and `Decidable.orElse`, whose
+  right side is a function of `()`. The optimiser removes the function in a
+  condition of up to about seven operands, which is then nested `if`s.
+  `List.decEq` makes a tail call.
+- **Slower: wide conditions.** Past about seven operands a call stays, with a
+  closure made on every evaluation: 3 M turns on 8 equalities joined by `∨`
+  went from 1.193 to 2.966 G, and on 30 from 3.96 to 12.62 G
+  ([review](../reviews/SW-7547-review.md), M1). A follow-up ticket is to
+  remove it.
+- **Measured** (native instructions, Cranelift, whole program, one run each):
+  three loops of 3 M turns on `if h:` with `∧`, `∨` and both, 1.76 to 1.31 G;
+  100 comparisons of equal lists of 100,000, 1.29 to 0.57 G; 100 each of lists
+  and of pairs that differ at the front, 2.45 to 0.07 G.
+- **Cost of checking.** Nesting a binder per operand made each unknown of the
+  search take all the binders outside it: 300 conditions joined by `∧` went
+  from 5.8 to 24.1 G instructions. Bound as a definition instead
+  (`auto::decide_under`), the `()` isn't an argument: 6.5 G.
 ### SW-7591: a value only some branches read is built in those branches; a print that doesn't happen costs nothing (23 Dec 2026)
 
 - **Why.** A loop with a print that never happens cost 707 instructions a step

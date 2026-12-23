@@ -12,7 +12,7 @@ def keys: List Key := [K0, K1, K2]
 -- `arithmetic` proves a disjunction of equations of keys.
 theorem inKeys: K1 ∈ keys := cases
 
--- `Decidable.or` decides left to right: a left side whose test is `True` is
+-- `Decidable.orElse` decides left to right: a left side whose test is `True` is
 -- enough, with the right side stuck on `flag`.
 theorem leftYes ∀ (flag: Bool): (K1 ∈ keys) ∨ (flag = True) := cases
 

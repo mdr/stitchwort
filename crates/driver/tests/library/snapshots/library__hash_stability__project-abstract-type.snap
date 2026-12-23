@@ -53,4 +53,4 @@ Voting.lineExample.%match1 4723df174035f916edbf818dd53e2e4192b3f8ae3285dce15fb49
 Voting.countTotal 0ba03705bd2a285d8d6b6dc262f1a33ef53a88feecc0a6e27c2f0e4b0580c0fb
 Voting.countTotal.%match1 a8acb26b53cca074cf5eec29140b39a29e14d3598cf4bd550996b871a16e45f8
 Voting.test "counting votes" a91eebe4db7b805064efa539f9265b30ee5c4cfc54fb7ae1d428dbd01f66ddf9
-Voting.test "a tally shows as its votes" e1644958bdfe6d2507ca3a1e7e2234488cd4c1cf9d379e2174c83436b7f8c021
+Voting.test "a tally shows as its votes" 0b88845af7d418ff9ec3fc5591107991ec511d0e82fd69420cb15c587493f8d7

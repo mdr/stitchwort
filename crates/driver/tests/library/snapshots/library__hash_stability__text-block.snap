@@ -4,12 +4,12 @@ expression: lines
 ---
 Main.example 4284ae2fabf6f18161a36fcfb59120f38a29aea66e92346a49c4418d4b763096
 Main.test "the example has ten lines" 7a89e8f62eca87db5d9022055bb1e61e724f8bee1d826157ca0c83a6dc5676d8
-Main.test "its first line" 8f5db12f05737c69e3ef4e730992d907681df1fc38405b92aa86ce463d23b1ad
-Main.test "it is the same as one line" 05e00f263a3f2d8d78baa58156c36eb74a104ff83ccef154c4ac86bd39cb269f
-Main.test "no trailing newline" 774ac5a8f07432ae13f0ed3d2e147c53d0d508dc1a9aac87ec8435a4348789f3
-Main.test "relative indentation and blank lines" ef95a56058bf2404d98b5a8ac081f5fa5e43a223cee9cc21e9ef65583f4fb057
-Main.test "the closing line sets the indentation" b393d444ab3310ef3c4d88de7897ab8dcf927dbe43618d4518d448cb8894f6fe
-Main.test "quotes, escapes and interpolation" 3d083b7c358f57bf50f7489d4c1b354579ba09d2267b1ef8820b92a5b8e6ac2c
+Main.test "its first line" 738e3e0bc3ead9c492edc51a7aca5ebd4af174eb44c7417d073e9764b3e3b6ec
+Main.test "it is the same as one line" 6516457b4b87cac564e6eb3218abf16909020628568a1d9452580194f0b138f3
+Main.test "no trailing newline" b541032788a5c7919bd5f08d43c3bd0534d9c4912daba11ab1a3a9e20a037f24
+Main.test "relative indentation and blank lines" 4eb14892b2c9518d04412c54adc605ee9e2d280de369e3950daade2b6a4e986a
+Main.test "the closing line sets the indentation" 55b22d926e8fd2a9a39ceac8f9f694d72dd705dec106e785782a5dc372f7978f
+Main.test "quotes, escapes and interpolation" 4fe6130f532a8ba229055d3536e9d08aac99c74e93fb0a98110835ecb8179844
 Main.twice fbce0dca2f606ca687c4018f8b79f0c57a1d018b957acab98405052f9a6142c2
-Main.test "interpolation over lines" 45a55b822504b521ce89011b793951bff911818b3fe850c53b605b6bc37d2884
+Main.test "interpolation over lines" c7a328218148865cc0d1361f78c3cc0544148aaa89f35679855d32c67728bf39
 Main.main efb6cd53af041f82b0b8105d4419055f810479fe077242ca90b693873610c89b

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.addLines.Request 1a1eb539e2cb57d6c48066048aa1b12d67b2ae9ea125814b39635cbaf3128267
 Main.textOr 63e50db82b53621f45dc2264a933ac904bb3ed3b8ed186a111643e7bc8506eb0
@@ -14,5 +14,5 @@ Main.addLines.recur 4cde80f103555a705d9d2e300921aab5d8a17de88f208a8478c54d743e12
 Main.addLines.description 85a5d9b5e4b51cace55342597de149832bbab4fefc1da42d840c00530091663a
 Main.addLines.body da33ae60e03bf5d6c9393f9a1483ba115fa9823096692e65d0180ee93449ea2b
 Main.main dca0a516b20ee172c079fc3a3b2d90bf1f8e4af313c82c02e10f5ed5683b2af4
-Main.test "a name" f9ff540dcac43a4a7f001611ea403566f4acd68a8472d4af03e23218097d1796
-Main.test "no name" c6c70d403d3aca203b9ce7f75aa83b5dd603b2c6a7ec920bc3e09fb9cdd0310f
+Main.test "a name" f02e48590fb07abbfff627d14472d0616dd25840db569b46f8f780a62fa70dae
+Main.test "no name" 115dea0316c69fd2b00bb5e6308b980c9ae9121d8f8f9078b316e907bc17ec2b

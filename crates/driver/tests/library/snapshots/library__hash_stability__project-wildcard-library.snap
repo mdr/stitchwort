@@ -1,8 +1,8 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Lib.reverse fce476075e74d17039ac6dcaa5d44b3089d346d033920c03f9e437a449a912d6
-Day.test "library" 925e742ba70dae974c9a5faa2725a358dd294a4ba9436eeb7c7066761a8fcc4a
-Day.test "project" dcd1de34352243ef21d8ca3aad458dfaff56933e96133d82e3fc55e75dfa5625
+Day.test "library" fc93739ba0ecfd0ad23deae4c080fd7cda2c913707ba25134dc5ada9469b802d
+Day.test "project" f2906e1bf06fe937ed5897b4eb89e819a4582fc39642274d78f7eec542ecdb03
 Day.test "unqualified" 52f91a35006131fdeb830483dcb8d7c79e2f76eb114d4f2cfe4e80ba51d75cae

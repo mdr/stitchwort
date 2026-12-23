@@ -1898,7 +1898,7 @@ fn own_proposition(g: &Ev, prop: &Value) -> Result<bool> {
 
 /// What instance `id` decides, if it is a decision made by its own test:
 /// `p` for `Decidable p`. `None` for one that takes a decision (as
-/// `Decidable.and` does): its test is built from the decisions it is
+/// `Decidable.andThen` does): its test is built from the decisions it is
 /// given, which it doesn't choose.
 fn decided(g: &Ev, id: DefId) -> Result<Option<Value>> {
     let Some(decidable) = g.env.registry().data(Builtin::Decidable) else {

@@ -100,7 +100,7 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
     (
         Builtin::DecEqText,
         TextNative::DecEqText,
-        "0f003359b3919698adaabdc22b653967aa6195cabb758663eb5bb653caad097f",
+        "10601589084265cd93ef2c585caa5c129c2bf6b4c12d6d89c3d5eb0b781d8f88",
     ),
     (
         Builtin::TextCompare,

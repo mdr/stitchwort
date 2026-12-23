@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.countdown.Request 4ae4abdb8d29a16e71be8ba68ad638ad0ceb1e3a87dc4cf6690bc4743d74e867
 data Main.spin.Request 7d2923a10292e08b339b7ba22818ecb7083f13dba1676e4663fe3aa02a77b72b
@@ -28,9 +28,9 @@ Main.rollsUntilSix.Response 476865e9b5ef2d960f3aa2670ef66de1e41bf169884c58e91c5c
 Main.rollsUntilSix.recur 16e439ee351b8bb7620f343da5247676f8f66c3efcb70ee6bd5b3e379adb9e5d
 Main.rollsUntilSix.description 04c9d8244cf0a918cdf7d28d7a191057eaf5284deac3fb8636d9aa7d1dd94d8e
 Main.rollsUntilSix.body ea8e89265c84126e8baefacf09d9b09e88c1f40fd10877aa72f0a7452b618f76
-Main.test "a failure is caught" 8d706d34c7d028a0ce2a3d0b12da48eec7b5db7eebe7796a32ab1fabb178356c
-Main.test "no failure" f643c2ebf73a155d17b43449b6b608d236dde07f9b17a954080770f8061463dd
-Main.test "stopping drops the loop" baed667e9aafbf8d3680449e9e9c414df8949f475d23e63294fa43a645a61512
+Main.test "a failure is caught" 4c8c82e25d61e0499eebf30d64d91eab873641ca17c4939b95f901973cd69a04
+Main.test "no failure" f592cd8a12de56644039f2006caefffcc08250474cf8f21a45be721169aa7410
+Main.test "stopping drops the loop" b7c3002ddf6435c92f842747c6ace92d5d2dd20defad05cdbead1bfd0c17ed28
 Main.test "a seeded loop" 4afbaa5d9ee652f3782d7efa7a8a0e492bae81c5b3462b9e5bfacdfa1f2b9b66
 Main.test "the same seed, the same rolls" 85abe7c58d95ee83fde8be44559f3f65b5e4745c3ae7377449bd3af890abad97
 Main.showResult d42f0eb0d9e7400745e5f0b79a5266200f47544dd86bc2f4ece73f45264e8ed5

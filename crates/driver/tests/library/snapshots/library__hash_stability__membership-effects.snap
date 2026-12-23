@@ -17,12 +17,12 @@ Main.loud 7dd27788f4b162c924f030c1ffb935447bef5efcca1d842a7736617193e10d9c
 Main.loudList e476686b46edd051cf932766f72edae4fa0e9942ba5fca908e4dc18cf5ffc00b
 Main.loudMember 90a7b90ccf9b98bed3fb96e5651b91c2c87a9c06f9da2e4b2f410691a26ba58e
 Main.loudNotMember a5a6ab6ceae5f3abbc0d5652d744573e34826e420c4c5ef7b29136d6c2fcfa22
-Main.test "in a map, in a filter" 41b49ab48f0560e32f2f7a4e6ef5744fa954df8c549f3d2d68852dcd1a74c5d9
-Main.test "not in a map, in a filter" 9d097bd55984af4fa7309d1d48ecf03c041849e1f0a82a490f4083f72bb437d3
+Main.test "in a map, in a filter" f534b467be22d28e0e655686a76709929c87f3f891deb85a59ff189e37b87ea7
+Main.test "not in a map, in a filter" 792429ad4be49699441fd1f7cf83d3ed29536f4f7fb9b85e88663621b70273eb
 Main.test "in a map, in all" 69d7762ad76cae46b5eeadaefd8839f965d29dd0c227533fd0fe05d4bd09c7a2
-Main.test "join by key" 997911082af1c01dd1172fad8215cd64083030ef3bc2781644c11035bd7d491a
-Main.test "comparison" 9fd6255c3e93ffab63d559a52f88089856374c4b6756485f9765e0b316ec4076
-Main.test "not a comparison" a18642bae9fe21bf4b4e0f4bae69fb3913f62eee84741ffb32a9fbc3d2b68c06
-Main.test "not equal" 501c0f7d704acddc7f9f13b02256694f2cf60f90b64089b8b62b8cf6ff068b38
-Main.test "the element runs first" cfa4722f06c53236b9d5ae3c5eac35f0ffc2e9bfddadffc8e7f4e2efb4f4eba0
-Main.test "not in, the element first" 2560921a098ae822bb795afa9ce521d0f8a1195a2e55eeb9bb8c2e2284f91758
+Main.test "join by key" 62e656e5ff73cca074989d9696cf4d3a5dcd3f33661f6bb837929b69141cd71b
+Main.test "comparison" 455776c8e37e68a61aefd837fa8d5067f67c30e6fe4b7532efb31a8410ba0a60
+Main.test "not a comparison" 729537b303b993228ee10a2759c4ec4521502c386b0a9337a584f44f8d94bad0
+Main.test "not equal" 5c97061d453de6d2623803df0ac01f27cf79801dcf007bc725143c4882144eb2
+Main.test "the element runs first" 2db81b6eee81b6e4b7cdbe24960d591468f45cca95d9cb8ac2ff3fbe5274f333
+Main.test "not in, the element first" e6a236f75a3b1088b8fc557629110a378ac5b55ebbf8df9d3da14b96486bb606

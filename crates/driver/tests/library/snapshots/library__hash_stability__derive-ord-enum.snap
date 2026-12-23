@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Suit 1b844bd5a200565c27b440cd488c868e35fe20ed1c2d46630dbc0f80297ca55d
 Main.Suit.%tag 2cd8a7dfe05b73cdfa1d90b66fa97e74f1ef8769bcba03bf8500b11ebd61aacd
@@ -57,7 +57,7 @@ Main.Suit.afterBefore d409b82a1c5a42a257ab0578fa87acff1ef2ea91ff1d3f54f9c3566830
 Main.test "declared order" a216c5eb7379c2b63b50a3e58742ad156b81d5c712d77bfb31cd50b4d9f28ad2
 Main.test "the other way" b36ab418258bb2768400dcbdfad2af11ebe3f6455a6e4b6873ea57e25c6cedf7
 Main.test "equal" f1330598df0a3528e85a83c729c92c10a8d71fc4f8f2ec76d10f0cc68f920fa9
-Main.test "sort" f6fab20a977f45e3348ce1347192f39f2d0813df7b6d2e87b01ba06934a5db5c
+Main.test "sort" bb45f090fdaa6e3ff332f53982715d5c35be53f5901cfeebc46e90d72b6c521e
 Main.test "max" 534e542852a7fe233dfab4a4c560e24c8463f0e6e4f7ba11ef541e4b263d8a48
 Main.test "maximum" 672495d30382a84bea59c8020bcfd9e299d8008d1a76680a67f55e3fe666a835
 Main.suitSelf 73236b1fffc579515bf9dd5750f595a2cff8facbcfeb50117c4c048e81a72b52

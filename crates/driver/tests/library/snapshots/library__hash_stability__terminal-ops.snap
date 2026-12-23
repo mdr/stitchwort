@@ -13,18 +13,18 @@ Main.yesNo.eq.ifTrue fef6803361b7d9d6697321f59cbd8a0d551ab231daecbffb04a7ab24da8
 Main.yesNo.eq.ifFalse c088d84037ecb5427c962dbe5759dcf08c41ce2d41dc88643a81f7085d023aff
 Main.main f1cbe6404a264a2860569287047443f4a5257815ffe3dcfcada9293caedd1a8b
 Main.transcript f53c1055fb858269b04cb16501ede6c5e40d2fb7982939c370ab26932c44f55f
-Main.test "what main does under IO.simulate" 4bd784f3ea616c09b915dcfebe678b03c39c5945043323c08924cbb098c30a40
-Main.test "with no input, readBytes gives None" 420ffad7d39ebc568a0a982640465ccef5a156337402864170e62198f43bae29
+Main.test "what main does under IO.simulate" e809a5c4b88d0a9c8b6913c4eb6074ee15242909621a8975f16361c1a74c50fa
+Main.test "with no input, readBytes gives None" c95efc841d1fc91bf6d0c7a5aaa050f19812ea00a2cff0eb8e726d78dd1efa03
 Main.console 082ed6f98282b10bce831d50bb268842aba2668050fc34038e4c2464a9fa3e1f
 Main.test "console: no terminals, size unknown" e41926f43fc851bf17ddd3004ea5ed7ea50e07338efa4b56fbb4dfea55f54408
 Main.keysThenRead 6b27625cd547bfa3025e681ca3c8da89340ae4d565b6bfecc1e09ca6670c95b0
-Main.test "keysMode does nothing" 6ce0f3280cb0b483d14797a42465c48fb31caba2e4926f9ef4e73bf48dd57a70
+Main.test "keysMode does nothing" 4993d3307d07b318a77301c6f642d5c2882e0cc8b98dc1f88e7aa415f4bfe8c8
 Main.bytesThenLine 306b687497bb614d137c1c84ee4d6beaa2258a0eae3fc0dc3d30c9f7d4678380
-Main.test "readBytes takes the rest of the input, each line ending in LF" c33447b9903cd14dba524d7bb3a484083ed524657ae12da9af492fa26f8c0640
+Main.test "readBytes takes the rest of the input, each line ending in LF" 66a69a0601e0e1bd5cf78a33e738e387547b12cac3ba9460ba0cb52ef7a09779
 Main.lineThenBytes f50574ba77336045bf4c43fa4876ea7365ac680eb5d68d693a6e0066e0794175
-Main.test "readBytes after readLine takes what's left" 0959db8fb13576bea1c10614d0ccbd4287e5a5e754ecfaad0b0e6255b24de8b9
-Main.test "readBytes at the end is None" 5f67d75a4338c815f590eea8d32a271ba0d6e33d6df759e7b77a3fc3829430e6
+Main.test "readBytes after readLine takes what's left" 00580100732c5403c7656a84a25e3db59ecf0fb647647deed08255d6157b54d8
+Main.test "readBytes at the end is None" de104f7e115e07c88b27a740d0c4df20340b9d32ce91fdbea1e51d0690cc19ef
 Main.writes 04f283dc1b6fa64c45016fe327c9eb0370ad21d0c4d3797257606f3898f5e1bf
-Main.test "write records one payload each, in order with print" 5f957bc49bf140a1cfb9a9bb907a0bfa501784cdb99c8bc82a21ac1b07d28dd5
-Main.test "UTF-8 of one to four bytes" 0ca86277666443ea6174331db8410f22923e16f0ca1e92adacfaa70163480667
-Main.test "UTF-8 at the edges of each length" 1905ae34d960578058b34842d2c5534a3716f5079acf7b7f7e0a2da7cbd748c5
+Main.test "write records one payload each, in order with print" b5bcd5ec483e0d658c740a8d14ecfc258a2c563fd39847a603fcb5b1a658c7f6
+Main.test "UTF-8 of one to four bytes" 7bff45b39a203cd2545d3f4a39294ab99565c820922f2a3ae6fd3b3390071a88
+Main.test "UTF-8 at the edges of each length" 92382db721e88f97f948a261cac286b8762986fcaea00cb22b63f5b55ead5feb

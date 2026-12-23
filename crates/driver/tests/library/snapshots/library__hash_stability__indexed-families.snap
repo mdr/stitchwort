@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Vec 4cc4104f40e64ca89957132f93fe7cb53692d7d69310cda043fe66224774bb54
 data Main.Fin 913221cec7759a9fbc31e47bc13c363ec8c941df5390e48da42e596a01f59595
@@ -60,10 +60,10 @@ Main.sameK 92495efea01e2f7a6ffb5bf14e1e488aad51d777b2cc0dfead2d1662b7435153
 Main.vec12 1400fbf0cbedec9d3afab1368d1e44a34b5381eb95dae3da078e34db6e808ca4
 Main.test "head" c7b659dd6898d22863545dce9c4f78724270d54607b21b6a499a80859a33b724
 Main.test "tail" 5207c745839c9e92e84ae0e58d80d3e890007279f3bb008893b69cf4033ab7f8
-Main.test "map" 66cfea751d7672d811edcf0def63d161c621b984adcaf4d73b3a4811982606a6
-Main.test "zipWith" 2138df82103157a2d648da22e9e4e79771aa7a438e3c3cbe1f8c02af02396918
-Main.test "append" 0cf5830cb7c769f04ebd29a802c83e8b920668522701af1de55a6a8a5a995aa6
-Main.test "replicate" 8470fe4962680e0310d0dc9bc47da9064b5a3b7f39ef40591f12d94766a70772
+Main.test "map" e2f34783ad6a443110127ef3e9f2cc0a88c8473a0dacdb4439231d1679a23a54
+Main.test "zipWith" 374a8654beeffee0ab4f32f48cb1e37d9d200e372c407d9edd24b9edbfc9479c
+Main.test "append" e90922adb0f33b53ede654456db626bc2d7b322717572e8e19cfb05c8deb6abc
+Main.test "replicate" b3ea50e9cd9415c9f7b7a8f99ed84abbadc4f58c97f97917a1d1ca3189c1e9d7
 Main.test "length" 73ab19a04f0ee59fb25209772ca6c76500955d89f772e91babf9bac2f07d6f67
 Main.test "get" 7b266d0d8c4666a64ab229ffc4a73d62034ebfacf5193968d4b6bcb0c9d54b76
 Main.test "depth" a1a0a6659e47c7c20589a1de94494ed994eb40692549cf64881c9fd7c79c3d8e

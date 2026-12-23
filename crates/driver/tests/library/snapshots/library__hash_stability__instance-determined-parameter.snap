@@ -73,5 +73,5 @@ Main.Scaling.instPair 1d959d0c83567ecf838d451b904ba434d48424b9de187da2f574cf5b20
 Main.count 20ec2fff92f11bbc1d09344305672cbfe9ba88f79196f2140b6b9710d119f61c
 Main.triple 202c04104109399aef5c3d9d50ef9aef077a53aeddf1362ec6b47c8147fdd559
 Main.test "the item type comes from inside the wrapper" b403817accf9e791d5ecb816a3df0f619cb01e8b739af89f2effc4ac42ef0159
-Main.test "a pair scales by its halves' scalars" 763ccec5ee381d5276dcb5df7f3739af59886350ccf46d4598c1747531463644
-Main.test "nested pairs" 91f098a5813160300bd2425ad17a8a9040f286089b1ea74d45de21f378250789
+Main.test "a pair scales by its halves' scalars" d4ee21e15b09bca98ac17adff691b5678d344480edf782164dbe85640c26a1e6
+Main.test "nested pairs" a79b0685190a14de07200b0d000a76e7a5cbe58c3a60bd5008bcb1a2652c4f3b

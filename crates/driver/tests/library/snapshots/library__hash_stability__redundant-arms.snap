@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Colour 92decf87bd22a27f283e2d322bbc0fc4e4990f0b832d7e3873af50d30db8dc47
 Main.Colour.%tag 9a97f838e8ea817a69b120484821fdd58693f62a2156d382aaaf1a94efbb4d05
@@ -69,7 +69,7 @@ Main.both 2a769880c7350a7220c6447b4802a60a87a1e56070044873cfb6d050e48faf81
 Main.both.eq1 507999fc027c05a2461624f4ec9f90439710c3c41b560ffc391bf36d8f218201
 Main.both.eq2 7c7901ed007daf22596db2f5eecf634c667036b4d94641077f156bfa43edfab3
 Main.both.eq3 e0b6239d59b6ad2b8c5e972a8be2080102b74cf1fe2dec6703e59148d3a29902
-Main.test "key" 77d25a43c0ad039f2af391eea46d9d5c70de0ccb646bd5912b19f1772f2e9ca1
-Main.test "isRed" 083ce04a0f682011c5e6b568a014099ead90b524074f3e5d7f3b6452fc5c1282
-Main.test "step" cca4ab63e7339d145592f3639976f2aa90dbd54a66f1dec842fbeebc95c83be8
-Main.test "both" 6bc6cd67d1b742e8c07ced1f379a23a1e007eeffd17c7d950b9a5924d62623b4
+Main.test "key" 6fda3cf8616556a226ff94420621b5d69bb230e12741e48a78904907bdd76ae0
+Main.test "isRed" 1b1c05fe0983dfa6dfb4cd288b83ca491ed89447834d787e8d80d872c4cfa9ca
+Main.test "step" 186fe4765e05f4e006950b3e60989be9956db8a276b233171a2b0c76255753e6
+Main.test "both" 21e7c9e78efb7954abfad7eaabe050401028511a5c2bac2fc4b57f978b29dcf9

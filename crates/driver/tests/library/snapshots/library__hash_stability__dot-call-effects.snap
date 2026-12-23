@@ -32,18 +32,18 @@ Main.inSum 659475df2bfbeec43ff887c7cd1393b710d718016a7a52d2c0c5d9b573b162e4
 Main.chain 879a3410e5384321e0691bc2cdee824e00bdf121482c689c69ac3b7c5e9e9cff
 Main.chainInSum efbfc1aa90282b57e2105b2c34e5237901b948dacce931d7d757fe1cc6b59ae0
 Main.chainInPair 3def20028dfa5c70240edd7e7e40c4dc6272cf81ab58168836eac15ea1c1ab50
-Main.test "as an argument" 091eca336d6821b651c06be9dbc5e51b94b408080103acd899f746e460bb1dec
-Main.test "after a call" 6cef0dd855ab16edf93853a50a1f455ed5e4219f1ee1a27847279425ff96810c
-Main.test "in a sum" d7b11977794dbfa0cbd039c23b33b19d595e280736ddc64fcf1ad4b5d01391b6
+Main.test "as an argument" 0f7948b72cefa92576f024a8996ab46105e6c74370c208168928f8dfbb6b029a
+Main.test "after a call" 55bb3140ba7c151fe10db2df60cbf3443e39b7ee5726c5dc00317cda9e4c6711
+Main.test "in a sum" 9556d5c220b9c92a7487ea73747d6dccb7e4adb1552356577da9d7f422e567ea
 Main.test "a chain" 580192095444749754bb16b35725dc3d16ba30d050ed8dfe0a1512bdea3872b9
 Main.test "a chain in a sum" f3e5c63feb2a8aa21bf9c9587e746519b9a8776a9ba66878dfb2df07db3d4222
-Main.test "a chain in a pair" 449e9b54a9c4ddc751b2dead68ad6aa46481373a4ca4383ff6b0edf0fc3ff90c
+Main.test "a chain in a pair" fcb60c7953ba2832d143aa340425546f66413b6620872674be6ecad77ea005e8
 Main.spaced f6c340de20dd7e0dc464118f2f3cadbde036cdfae1a3669ffbb38f4153161766
-Main.test "a literal's dot call, last" 8d082e6b0c5db702fbc68e27cfe4735691806c20fd8403316b2922fdf64216b5
-Main.test "as the full-name call" 0e99204709f2d2a5569f19464c9ca4afdef52d7e576079d3edd3eea23f0557be
+Main.test "a literal's dot call, last" 51a4fc230b033a34e64552a7ca6033eb6f0f0c4dec1055598ba9371edb6fe344
+Main.test "as the full-name call" f7c2f3fc859b0ea0ad629c6f2929cd2abf49e201c2a422e01b7b3a9e95389ceb
 Main.test "a literal's chain, with Abort" fb5456b5f7e301ea23e5c4f0f110b54e7a19a41c39c5d9d5b956ed76416fbf32
-Main.test "a chain after a pure call" 5d17432ef37c7ecd147e997e01463ad571b83eb974d50eef72df3dadebacc529
-Main.test "an appended receiver" 3a53db44961203485c86674fda258e516001b543d0fce78ad6586d41eb361429
-Main.test "in a let" 7708455daeda193b0d09caa69a70bccc4b5a1352ee5913f4371c35d8fb400ab4
+Main.test "a chain after a pure call" b84740d294dea7652710a2720872856f5268114f5ca1a609f7a51096f927fd5c
+Main.test "an appended receiver" d7a46cb54ae8736d5d405c8f3ecb300162e9853e38c1ee94de99c29a7af1fc4d
+Main.test "in a let" 9f14c9c4ccd7b6826753be45b97754e8ca382803c43ce2369a6f97c1369b712a
 Main.test "a literal's chain in a sum" 4308fae470a5d7fe1e5fd6f78272200ef85df824f53bd9663292aef5f7713f7f
-Main.test "pure dot calls are values" 9a41e25dde937324c36a92b6da06f02c4754e3f209667a34d7691b6fcdabf898
+Main.test "pure dot calls are values" e94576d8cbc9186910627b445c320f13406a273b8fb952ff4fd509f5613a6c40

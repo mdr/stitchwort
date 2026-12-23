@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.fold 693be8783f4d1b03ecf91b21e22a80a1f6a1adcbcf2e06e9a4d2d83c28551340
 Main.fold.eq1 9fd02a24ae6d734b8539ff7dc1c65d7aabd1d0cf2708f35c95ad8ab9272af9cc
@@ -12,8 +12,8 @@ Main.sameFold 7b06f4dbe7f55237fd421846a262ef83567f0266c59065428b67472e2a4a5664
 Main.appendMapped f99e1286d08d9a63d300a5def401a8a1956d7799d130230026014e269b9605b8
 Main.mappedFirst 2996f969b093f728bab85afb5c5b2a97b9cd0e4c9e3e8bfa6e83936fe75d53da
 Main.pickKeys c43fa7e51fa991a6cc201514add94d2e5f64532eea13059f0b65265a48ab7727
-Main.test "mapped first" cc5b07928a55290e4c9382dd0138b8d21879a94f9bc87f518f35741f9263c8cd
-Main.test "picked keys" acd9d109008f1da6848f40df698809b8a879b17afaa0c151242f5d5e5cb0088a
+Main.test "mapped first" 4298e1a0570a65bf91f8c7ba0a5674b3a5a5d67ecd52b4540f40219e00b52a08
+Main.test "picked keys" 169f30f5b1f2ed1ff1e103d79b9844a6f5841312bd0a1118f14802ddab4ef1b5
 Main.foldMappedIf 54cd71e95967ca95d7c791535cc28107fc27097c1ff0f4febe29ffcd0ae50cc7
 Main.sameFoldIf 72368bb4d406222c269cf0a3c7fe64bee3bbfc13a869ad6a9eba410600070a46
 Main.foldMappedMatch.%match1 47a9dc42fe79daacbc87e8d6ba1c4c5214a3febed0e21d86093a60a75856cff9

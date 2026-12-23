@@ -1184,8 +1184,8 @@ fn a_main_returning_an_exit_status_exits_with_it() {
 
 /// In JavaScript, `if h: a ∧ b` runs `b` only if `a` is true, and `a ∨ b`
 /// only if `a` is false, whatever `b`'s operands are bound to while it is
-/// decided (SW-5160). Native code and the machine work out both sides of a
-/// condition that is named (`Decidable.and`), and skip only in `if a ∧ b`.
+/// decided (SW-5160). Native code and the machine do the same
+/// (`run::the_right_side_of_a_named_condition_is_skipped`).
 ///
 /// `deep k` recurses `k` deep, so running it for the `k` given would run
 /// out of stack.

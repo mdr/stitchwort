@@ -74,7 +74,7 @@ const LEVEL: usize = 256;
 
 /// How deep decision procedures may depend on each other: eight levels. A
 /// procedure that needs the decision of a smaller part of its own proposition
-/// (`Decidable.or` on `a ∨ rest`, which membership in a literal list unfolds
+/// (`Decidable.orElse` on `a ∨ rest`, which membership in a literal list unfolds
 /// to) costs 1 instead of `LEVEL`, so such a chain may be a couple of
 /// thousand steps long and the search is still bounded.
 const MAX_DEPTH: usize = 8 * LEVEL;
@@ -868,7 +868,7 @@ pub(crate) fn verdict(cx: &mut Ctx, decision: &Term) -> Result<Option<bool>> {
 /// computes to `Nat.pow 2 k * 2 ≠ 0`, which it doesn't fit.
 ///
 /// A procedure that fits but whose test is stuck is tried again with its
-/// parts matched as written too ([`Ctx::parts_as_written`]): `Decidable.and`
+/// parts matched as written too ([`Ctx::parts_as_written`]): `Decidable.andThen`
 /// fits `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2`, but its first part, decided as
 /// computed, is stuck. Only then, so no goal proved the first way changes
 /// its proof; and only that second try may find the goal false.
@@ -976,7 +976,7 @@ fn decision_as_written(cx: &mut Ctx, prop: &Value, depth: usize) -> Result<Optio
 /// `List.decMem` (a test, `xs.contains x`, run to `True`), for [`prove`]:
 /// the proof is one call, whatever the list's length. Computed, the
 /// membership is the disjunction `y1 = x ∨ y2 = x ∨ …`, whose decision
-/// (`Decidable.or` nested once per item) carries, in each level's implicit
+/// (`Decidable.orElse` nested once per item) carries, in each level's implicit
 /// arguments, the whole rest of the disjunction, so it grows with the
 /// square of the list (SW-6572). `None` for any other goal, for a
 /// membership `List.decMem` doesn't decide as true (a false one, or one with
@@ -2541,9 +2541,16 @@ fn instantiate(
     // Whether each parameter is mentioned by the ones after it or the
     // result: one that isn't needs no solution for its unknown.
     let mut mentioned = Vec::new();
+    // Whether each parameter is a function of `()` whose result type doesn't
+    // mention it: a decision passed unevaluated.
+    let mut delayed = Vec::new();
     let mut written = g.def(id).ty().clone();
-    while let Term::Pi(_, _, _, cod, _) = written.strip_loc() {
+    let unit = cx.g().env.registry().data(Builtin::Unit);
+    while let Term::Pi(_, _, dom, cod, _) = written.strip_loc() {
         mentioned.push(cod.mentions(0));
+        delayed.push(matches!(dom.strip_loc(), Term::Pi(_, _, of, result, _)
+            if matches!(of.strip_loc(), Term::Data(d, _) if Some(*d) == unit)
+                && !result.mentions(0)));
         written = (**cod).clone();
     }
     let mut args = Vec::new();
@@ -2562,7 +2569,7 @@ fn instantiate(
     let wanted = Value::Data(decidable, vec![prop.clone()].into());
     let fits = if as_written {
         // Retrying parts as written, an unknown for a part (`p` of
-        // `Decidable.and`) holds it as written too.
+        // `Decidable.andThen`) holds it as written too.
         let _calls =
             crate::state::ScopedCell::set(&g.attempt.calls_as_written, cx.parts_as_written);
         crate::unify::unify_solving_arguments(g, cx.level(), &ty, &wanted)?
@@ -2581,11 +2588,14 @@ fn instantiate(
                 decide(cx, &params[0], depth + premise_cost(g, &params[0], prop)?)
             }
             dom if icit == Icit::Auto => prove(cx, &dom, depth + LEVEL),
-            dom @ Value::Pi(..) => match decide_under(cx, dom, decidable, prop, depth) {
-                Ok(Some(found)) => Ok(found),
-                Ok(None) => return Ok(None),
-                Err(e) => Err(e),
-            },
+            dom @ Value::Pi(..) => {
+                let delayed = delayed.get(i).copied().unwrap_or(false);
+                match decide_under(cx, dom, decidable, prop, depth, delayed) {
+                    Ok(Some(found)) => Ok(found),
+                    Ok(None) => return Ok(None),
+                    Err(e) => Err(e),
+                }
+            }
             _ => return Ok(None),
         };
         let found = match found {
@@ -2596,7 +2606,7 @@ fn instantiate(
         // solution read back, and the unknown is solved only if something
         // after it depends on it: a decision is a record that computes to
         // its fields, each holding the decisions it was made from
-        // (`Decidable.or dp dq`'s test and proofs all mention `dp` and
+        // (`Decidable.orElse dp dq`'s test and proofs all mention `dp` and
         // `dq`), so read back it grows with each level of nesting.
         if mentioned.get(i).copied().unwrap_or(true) && !cx.unify(&value, &cx.eval(&found)?)? {
             return Ok(None);
@@ -2625,6 +2635,12 @@ fn instantiate(
 /// with a value that mentions them, since its arguments don't cover them
 /// (`unify.rs`, `rename`). The caller's transaction undoes the unknowns
 /// made here if the instance fails.
+///
+/// `delayed`: the first binder is a `()` that `X` doesn't mention
+/// (`Decidable.andThen`'s `Unit → Decidable q`). It is bound as a
+/// definition, `()` itself, which unknowns don't take as an argument: a
+/// conjunction of n parts nests n of them, and each part's unknowns would
+/// otherwise be applied to all those outside it.
 // Depth: not recursive itself; `decide` re-enters `instantiate` at a
 // greater `depth`, bounded by MAX_DEPTH as for a `Decidable X` premise.
 fn decide_under(
@@ -2633,6 +2649,7 @@ fn decide_under(
     decidable: DataId,
     prop: &Value,
     depth: usize,
+    delayed: bool,
 ) -> Result<Option<Term>> {
     let g = &cx.u();
     let mark = cx.mark();
@@ -2643,8 +2660,17 @@ fn decide_under(
             // The variable's mark, as `bind_hidden` gives it, is the
             // lambda's too.
             let proof = cx.mark_of_type(&dom);
-            let x = cx.fresh_var(&dom);
-            cx.bind_hidden(name.clone(), (*dom).clone());
+            let x = if delayed && binders.is_empty() {
+                let (unit, trivial) = crate::check::builtin_ctor(cx, Builtin::Trivial)?;
+                let value = Term::Ctor(unit, trivial, Vec::new());
+                let ty = Term::Data(unit, Vec::new());
+                cx.define(None, name.clone(), (*dom).clone(), ty, value)?;
+                Value::Ctor(unit, trivial, Vec::new().into())
+            } else {
+                let x = cx.fresh_var(&dom);
+                cx.bind_hidden(name.clone(), (*dom).clone());
+                x
+            };
             binders.push((name, icit, proof));
             ty = force(g, cod.apply(g, x)?)?;
         }

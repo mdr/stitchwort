@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.descend.Request 27159b30d5df854f7b7f7b821d071d5306e40fdcc48a3e6050cf8c749afa3f93
 data Main.countdown.Request 4677410fa8497bc34633152f86e180121b2f96bf5a304a58e2de1270c3182391
@@ -14,4 +14,4 @@ Main.countdown.Response eeede95ae9612c3860a18ddeaa358df2ae38590ea624de1b155efba3
 Main.countdown.recur 77506ab937a80135c341207a6f06b750ce507fd9c2350a43a1ab1a6a8a25d803
 Main.countdown.description 5f461dbc3480d2b0dfb6378e366f71f21fcb1152138e3676151189689693a5f0
 Main.countdown.body 05a049a13b01c0ef53f8d3168d68b3d1ff4f4f69302f1c0ee1ce9214ca1fae96
-Main.main 209c3233afa1a686018925f70bb9ceb43a17de4c8a95240bb2e47f63562256e4
+Main.main 3b10bcacac4803c85755ae1299557c41c2fcef5747700c38e23b62df4f5bd981

@@ -1197,7 +1197,7 @@ impl<'g> Gen<'g> {
     /// projection of that field the record, and a full call of a
     /// [`Gen::forwarder`] definition the application it makes (applied
     /// to any arguments after). So a loop sees a call to itself through
-    /// `Decidable.map` and `Decidable.and`, as `List.decEq` makes one.
+    /// `Decidable.map` and `Decidable.andThen`, as `List.decEq` makes one.
     pub(crate) fn passed_through(&self, term: &Term) -> Option<Term> {
         match term.strip_loc() {
             Term::Ctor(d, 0, fields) => Some((*fields[self.unboxed(*d)?]).clone()),

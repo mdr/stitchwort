@@ -1,10 +1,10 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.viaRange 5e812660d6f98e8490804a6337105c59bd9ff2a7bbe38d4c7859468f4628b1ae
 Main.viaCall 5e812660d6f98e8490804a6337105c59bd9ff2a7bbe38d4c7859468f4628b1ae
 Main.bracketed 6253c670d435350061f0beaa89f4d33a80e02681c786139b5a1c83f95c5a822f
-Main.test "a range starts a chain" 6ed295109893be8cd940d401bbbd6fcfefe7c9be3d567e1405ebd61970d1a055
-Main.test "the chain's values" 03e9fa5db2435311d47077e265ed5c13065c486999611e948913d6d9b411e094
-Main.test "a bracketed range" c82f6b0191cad135b13c8a97f5fe9881f79ae729cec3f6e53e1b53ff1607b865
+Main.test "a range starts a chain" 8407d5cc08b043612528e9136dcb342b1f21a8a27f8b564764c14c5c811807c2
+Main.test "the chain's values" da20174e37a67e83efc9702352a4a2a73ceb232a29dc3f6c29037cb1da5f96f5
+Main.test "a bracketed range" ba9d4ffa8de089e97a6ab840bd14e630f24194ec869213d9cc6c97e747072200
