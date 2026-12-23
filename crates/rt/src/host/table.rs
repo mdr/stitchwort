@@ -169,33 +169,33 @@ pub const TABLE: &[Operation] = &[
         waits: false,
     },
     // The disk, for `Files.onDisk`: the answers' shapes are in
-    // [`crate::files`]. Node has no bodies for them yet, so `run --js`
-    // refuses a program that reads or writes files.
+    // [`crate::files`], and Node's bodies are in [`crate::files::JS`],
+    // which the JavaScript runner puts before its table.
     // They don't count as waiting: a regular file answers at once, and the
     // program's output was never written out before one. (A read of a pipe
     // by its path can wait; nothing depends on what was printed before it.)
     Operation {
         name: "file.read",
         native: |_, argument| crate::files::read_operation(argument),
-        js: None,
+        js: Some("__files.read"),
         waits: false,
     },
     Operation {
         name: "file.write",
         native: |_, argument| crate::files::write_operation(argument),
-        js: None,
+        js: Some("__files.write"),
         waits: false,
     },
     Operation {
         name: "file.list",
         native: |_, argument| crate::files::list_operation(argument),
-        js: None,
+        js: Some("__files.list"),
         waits: false,
     },
     Operation {
         name: "file.info",
         native: |_, argument| crate::files::info_operation(argument),
-        js: None,
+        js: Some("__files.info"),
         waits: false,
     },
     // For tests only: the argument as it arrived, so that each runner's

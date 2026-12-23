@@ -726,7 +726,7 @@ def main(): {IO} () := Net.real (() =>
 
 A `Path` is a small record of its parts, not a bare `Text`: `"notes/today.txt".toPath` (or `Path.parse`) makes one, `folder.child "today.txt"` puts a name inside a folder (and `folder.childPath other` a relative path), and `path.name`, `path.parent`, `path.extension` and `path.show` take it apart. `/` separates parts on every system, and a path that doesn't start with `/` is relative to the folder the program was started in. A failure is a `FileError`: `NotFound`, `NotPermitted`, `NotAFile` (a folder where a file was wanted), `NotAFolder` (a file where a folder was wanted), `NotText`, or `OtherError` with the system's own message. Each holds its path, and `${error}` says what went wrong for people.
 
-`main` can't leave `Files` in its row: it wraps its body in `Files.onDisk`, the handler that performs the operations on the real disk, with your permissions, as a program in any other language would. What is left is `IO`, so the body may print too. Under `--js` it isn't supported yet. This one counts the lines of the files it's given:
+`main` can't leave `Files` in its row: it wraps its body in `Files.onDisk`, the handler that performs the operations on the real disk, with your permissions, as a program in any other language would. What is left is `IO`, so the body may print too. It works the same under `--js`, with Node. This one counts the lines of the files it's given:
 
 <!-- snippet: files.sw#count -->
 ```stitchwort
