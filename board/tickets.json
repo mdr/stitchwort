@@ -1,5 +1,5 @@
 {
-  "next": 7633,
+  "next": 7634,
   "tickets": [
     {
       "id": 47,
@@ -16265,7 +16265,7 @@
     {
       "id": 3382,
       "title": "[Opus paper] A general way for libraries to derive code from a type's shape (macros? a derived description of a record's fields?), so things like Args' record form, JSON encoders or config readers are ordinary library code, not compiler special cases. Backlog per D3614",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -16273,7 +16273,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).\n\n23 Dec 14:23: D4169 accepted with the page's button; to be confirmed by Matt in chat before building.\n\n23 Dec 15:20: D4170 (Matt, in chat), against the recommendation: only types marked for it. \"there's lots of types that don't have a sensible JSON serialisation, e.g. a record with function valued fields. My feeling is that this should be marked explicitly, and it serves as documentation for the type, and helps people realise this must be kept serialisable. Stitchwort should enforce that types marked as serialisable to JSON are safe to do so.\" The paper's §5 and §6 need revising: the mark, and an error at the marked type naming the field that can't be converted. Revise once D4169 and D4171 are answered too.\n\n23 Dec 15:21: D4169 confirmed by Matt in chat: libraries work from a description of each type, no macros for now.\n\n23 Dec 15:23: D4171 (Matt, in chat): yes, a field's JSON name is an annotation on the field when it differs from its own; \"Maybe it should be @[json.name] idk\", so the spelling is open. Revision of the paper started on Fable: D4169, D4170, D4171.\n\n23 Dec 15:24: Matt leans to a separate mark for each format: \"I think separate marks might make sense, it could be completely different convention on wire to DB (if the same record is reused for both purposes, which might be an antipattern - but perhaps we shouldn't close the door on that use)\". Passed to the paper.",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).\n\n23 Dec 14:23: D4169 accepted with the page's button; to be confirmed by Matt in chat before building.\n\n23 Dec 15:20: D4170 (Matt, in chat), against the recommendation: only types marked for it. \"there's lots of types that don't have a sensible JSON serialisation, e.g. a record with function valued fields. My feeling is that this should be marked explicitly, and it serves as documentation for the type, and helps people realise this must be kept serialisable. Stitchwort should enforce that types marked as serialisable to JSON are safe to do so.\" The paper's §5 and §6 need revising: the mark, and an error at the marked type naming the field that can't be converted. Revise once D4169 and D4171 are answered too.\n\n23 Dec 15:21: D4169 confirmed by Matt in chat: libraries work from a description of each type, no macros for now.\n\n23 Dec 15:23: D4171 (Matt, in chat): yes, a field's JSON name is an annotation on the field when it differs from its own; \"Maybe it should be @[json.name] idk\", so the spelling is open. Revision of the paper started on Fable: D4169, D4170, D4171.\n\n23 Dec 15:24: Matt leans to a separate mark for each format: \"I think separate marks might make sense, it could be completely different convention on wire to DB (if the same record is reused for both purposes, which might be an antipattern - but perhaps we shouldn't close the door on that use)\". Passed to the paper.\n\n23 Dec 15:30: paper revised to D4169, D4170, D4171 and separate marks, and merged. Model result: Fable, worked, 7 min (est. 20). Two questions on the page: D4175 (how the mark is spelt, rec @[json]) and D4176 (very large numbers in JSON, rec always a number, with @[json.text] on a field). 26 to 42 agent hours in seven stages, a guess; stage 1 needs no compiler change.",
       "created": "2026-11-15",
       "updated": "2026-12-23",
       "commits": [
@@ -71811,6 +71811,20 @@
         "kind:improvement"
       ],
       "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7633,
+      "title": "Printing is derived for every type, so a record holding a password prints it in a log line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
