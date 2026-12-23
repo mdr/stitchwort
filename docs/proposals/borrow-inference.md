@@ -771,7 +771,8 @@ function is what it was, and the lenders get the copy, `f[lend]`. So function va
 copies and every caller that hands over keep the code they had, and only calls that gain are
 changed. A call names the copy unless it hands over a value at a parameter the copy borrows.
 The copy borrows the parameters that are owned only because of callers and that the function takes
-apart, itself or in what it passes them to. The caps are the reuse copies' (§9).
+apart, itself or in what it passes them to. Lending copies have a cap of their own, as large as the reuse copies' (§9) and counted after them: a
+program that reaches both grows by 56% at most. One shared cap was tried: 2020 day 21 kept 2 of its 13 copies.
 
 ### 13.1 The count
 
@@ -815,10 +816,14 @@ doesn't show it now, because SW-7508 left its lookup the reuse copy that keeps t
 3. **The inference ends, with each call judged under its final choice.** A call only moves from copy to original
    (`Inference::refused`), a flag only from borrowed to owned. Either change scans the body again.
    A body with a backward jump refuses every copy.
-4. **Nobody drops late.** A call that hands over an owned value the copy would borrow is refused the copy: in a tail
-   call any owned value, otherwise one whose only known reference it is (`hands_over`). What still reaches the copy owned is a value the caller
-   keeps, or one with another reference (`Shared`), dropped after the call as §12 has it. So no tail call ends,
-   and nothing is held longer that would have been freed.
+4. **Nobody drops late.** A call that is an owned value's last use is refused the copy if the copy would borrow
+   the value (`hands_over`): in a tail call that is every owned value; otherwise one moved at
+   this operand or at another of the same call (`f x x`). Whether the value had a second holder when it was read
+   (`Shared`) doesn't count. It did at first, and the [review](../reviews/SW-7518-review.md) broke it: a state is read
+   out of a pack, the pack is freed, and the state, now held once, was lent; so the array in it, changed in place on
+   `main`, was copied at every step. At every parameter the copy isn't there to borrow it owns what the original owns
+   (`Params::follow`): the same fault was open there. So what a copy borrows beyond the original, its caller goes
+   on holding; no tail call ends, and nothing is held longer that would have been freed or changed in place.
 5. **Cells reused.** A parameter whose cell the function reuses is owned in the copy too (O5), and a copy that takes a token has
    no lending copy.
 6. **Handlers that resume twice.** A resumption holds values; a lent register in a captured frame is
@@ -830,33 +835,39 @@ value dropped after the call and not during it: slower, not unsafe.
 
 ### 13.4 Results
 
-Cycles against `main` at 450da9ecfe, both built fresh, ordinary build, least of 5 in one quiet
-window; a copy of the baseline's executable beside them moved by at most 1.0%. Every output was right.
+Cycles of the final code against `main` at ba10bf0d02, both built fresh with `task build:base`, least of 5 in one quiet
+window; `same` is a copy of the baseline's executable. Every output was right.
 
-| | cycles | instructions | | cycles | instructions |
-|---|---:|---:|---|---:|---:|
-| the review's loop (`p5b`) | **-14.2%** | -37.4% | **core ten** | **-0.3%** | -0.33% |
-| the same, owner inlined | **-15.4%** | -37.4% | bridge | -1.4% | -1.7% |
-| const-fold | -2.1% | -2.3% | disk | -1.2% | -0.1% |
-| scan-mechanical | -1.5% | -0.7% | scan | -1.0% | -0.6% |
-| scan-specialised | -1.4% | -0.9% | matcher | -0.3% | -0.3% |
-| rbmap | +0.1% | 0.0% | expressions | +0.1% | -0.6% |
-| 2025 day 9 | +0.3% | -0.2% | binary-trees | +0.1% | 0.0% |
+| | cycles | instructions | `same`, cycles |
+|---|---:|---:|---:|
+| the review's loop (`p5b`) | **-13.4%** | -37.4% | +0.4% |
+| the same, owner inlined | **-14.2%** | -37.4% | -0.2% |
+| **core ten** | **-0.26%** | -0.33% | +0.17% |
+| const-fold | -2.0% | -2.3% | 0.0% |
+| expressions | -1.5% | -0.6% | +0.2% |
+| bridge | -1.1% | -1.7% | +0.1% |
+| scan | -0.8% | -0.6% | -0.2% |
+| scan-mechanical | -0.6% | -0.7% | -0.1% |
+| matcher | -0.5% | -0.4% | 0.0% |
+| rbmap, binary-trees, 2025 day 9, 2021 day 15 | 0.0 to +0.1% | -0.2 to 0.0% | -0.2 to +0.2% |
+| disk | +0.4% | -0.1% | -0.1% |
+| memory-game | +0.6% | 0.0% | +1.1% |
+| second review: a list converted | +0.4% | +0.1% | -0.6% |
+| second review: an array changed in a loop | +0.3% | -0.1% | +0.4% |
+| second review: a list of arrays converted | +0.5% | 0.0% | +0.9% |
 
-The review's loop takes 1.604 G cycles; before SW-7508 it took 1.617. dijkstra read +0.9%, and
-2021 day 15, the same program, +1.0%, both at unchanged instructions; over 11 rounds more, +0.4% and
-+1.1%. Only 20,705 of their 23.5 million calls go to a copy, so this is taken to be where
-the code lands, not counting; that wasn't shown. Peak memory is within 1% everywhere, and at
-most 0.2% higher.
+**What the gain is.** A loop that walks a structure beside an owner, by a lot, and const-fold and bridge by 1 to 2%. On the core ten as a whole it
+is about the size of what a rebuild moves: the review's build read -0.01%. Nothing measured is more than 0.6% slower.
+The second review's three programs, which the first version made up to 2,600 times slower, are back at `main`'s level, in
+memory too. Peak memory moves with `main`'s own noise (pidigits +2.7%, its copy +2.3%), and by at most 0.7% elsewhere.
 
-Steps and frames can't differ, and didn't: 300 random programs, each with at least one lending copy,
-have the same least step and frame limits and output with the copies and with them taken out; at about 16
-step limits and 16 frame limits each, native code stops where the machine does and frees every
-cell; and the two make the same allocation trace.
+A sharper rule, lending a value whose other holder is still live at the call, isn't needed: refusing
+them all kept every gain above.
 
-Compiling again with everything cached takes 1.3% more instructions for 2020 day 21 and 4.7% more for the
-self-hosted formatter (57.2 to 59.9 G): the program is compiled to bytecode twice, once to plan. It was
-14.8% before the inference stopped scanning bodies again when nothing they read had changed; its answers
-are the same (flags, reasons and rewritten bytecode compared over the formatter and two AoC days). From
-nothing, before that mend, +0.3% and +3.2%. The executables are 1.4% and 2.6% larger.
+**Compile cost**, in instructions with everything cached: the self-hosted formatter +3.8% (57.2 to 59.4 G), 2020 day 21 +1.1%;
+from nothing, +1.9% and +0.1%. The program is compiled to bytecode twice, once to plan. Before the inference stopped scanning
+bodies again when nothing they read had changed, the formatter took 14.8% more. Executables are 2.3% and 1.0% larger.
 
+**Random programs.** 420 with the mend (90 of them read states with arrays out of packs, the shape of the review's fault: with the fault put back, 6 of 10 fail), 180 of them on the final code, each with a lending copy: the same output, least step limit and least frame
+limit with the copies and with them taken out, and never more array copies; at about 16 step and 16 frame limits
+each, native code stops where the machine does and frees every cell; the allocation traces agree.
