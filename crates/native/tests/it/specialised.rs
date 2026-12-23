@@ -65,6 +65,49 @@ def main(): {IO} () :=
     });
 }
 
+/// A call rebuilt where copies may no longer be checked never uses an
+/// argument left out because the first copy didn't read it (SW-7513).
+/// `walk`'s copy for `i j => i + c` reads no `p`, so `run` leaves it out.
+/// Eight loops deep (`EARLY_DEPTH` in `opt.rs`), `c` is found to be 5, but a
+/// copy of `walk` can be made there only for `dbl`: that one would multiply
+/// the missing `p` by 3. One loop fewer or more doesn't get there, so the
+/// depths around it are tried too, should that limit move.
+#[test]
+fn a_call_is_not_rebuilt_from_an_argument_left_out() {
+    for depth in 7..=10 {
+        let mut inner = "run (cfg 0) (x0 + w) ys".to_string();
+        for i in 0..depth {
+            inner = format!("each (x{i} => {inner} + x{i}) ys {i}");
+        }
+        let source = format!(
+            r#"import Std (IO, List, Nat)
+
+def dbl (x: Nat): Nat := x * 2 + 1
+def five (x: Nat): Nat := x + 5
+
+def walk (f: Nat → Nat → Nat) (k: Nat → Nat) (p: Nat): List Nat → Nat → Nat
+  | [], acc => acc
+  | [x, ..rest], acc => walk f k (x + 1) rest (f (k acc) (p * 3 + 1) % 1009)
+
+def run (c p: Nat) (xs: List Nat): Nat := walk (i j => i + c) dbl p xs 0
+
+def each (f: Nat → Nat): List Nat → Nat → Nat
+  | [], acc => acc
+  | [x, ..rest], acc => each f rest (acc + f x)
+
+def nest (cfg: Nat → Nat) (w: Nat) (ys: List Nat): Nat := {inner}
+
+def main(): {{IO}} () :=
+  let w := List.length IO.args() + 1
+  IO.print "${{nest five w (List.range 0 (w + 1))}}"
+"#
+        );
+        // As printed without the copies of SW-7513.
+        let expected = (20 << depth) - (depth + 2);
+        assert_eq!(agrees(&source), format!("{expected}\n"), "{depth} deep");
+    }
+}
+
 /// Two arguments specialised at once, each with its own capture: the
 /// second's open values come after the first's.
 #[test]
