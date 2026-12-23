@@ -644,6 +644,15 @@ pub fn is_test(op: PrimOp) -> bool {
     )
 }
 
+/// Whether `e` is a native test ([`is_test`]) under any `let`s.
+fn ends_in_test(e: &Expr) -> bool {
+    match e {
+        Expr::Let(_, _, b) => ends_in_test(b),
+        Expr::Prim(op, _) => is_test(*op),
+        _ => false,
+    }
+}
+
 // ---------------------------------------------------------------- liveness
 
 /// A set of slots.
@@ -1087,6 +1096,39 @@ impl<'a> Compiler<'a> {
         self.push_ops(regs)
     }
 
+    /// Compiles condition `cond`: the instruction that jumps, to a target
+    /// to be patched, if it's false. `live` is what the branches read, and
+    /// what's read after them. A native test makes no `Bool`, under `let`s
+    /// too (`let m = n + 7; k == m`): their slots are added to `lets` and
+    /// stay bound, for the caller to have dropped.
+    fn jump_unless(&mut self, cond: &'a Expr, live: &Slots, lets: &mut Vec<Slot>) -> usize {
+        match cond {
+            Expr::Prim(op, args) if is_test(*op) => {
+                let args = self.operand_ops(args, live, false);
+                self.emit(Instr::Test {
+                    op: *op,
+                    args,
+                    target: 0,
+                })
+            }
+            Expr::Let(slot, value, body) if ends_in_test(body) && !live.contains(*slot) => {
+                let mut l = live.clone();
+                self.uses(body, &mut l);
+                l.remove(*slot);
+                self.later.push(Later::Expr(body));
+                self.expr(value, *slot, false, &l);
+                self.later.pop();
+                self.bound.insert(*slot);
+                lets.push(*slot);
+                self.jump_unless(body, live, lets)
+            }
+            _ => {
+                let cond = self.operand(cond, live);
+                self.emit(Instr::JumpIfFalse { cond, target: 0 })
+            }
+        }
+    }
+
     /// Writes `dst`, then returns it if `tail`.
     fn simple(&mut self, instr: Instr, dst: Reg, tail: bool) {
         self.emit(instr);
@@ -1283,30 +1325,23 @@ impl<'a> Compiler<'a> {
                 let mut l = live.clone();
                 l.add(&inside);
                 self.later.push(Later::Either(then, otherwise));
-                let jump = match &**cond {
-                    Expr::Prim(op, args) if is_test(*op) => {
-                        let args = self.operand_ops(args, &l, false);
-                        self.emit(Instr::Test {
-                            op: *op,
-                            args,
-                            target: 0,
-                        })
-                    }
-                    _ => {
-                        let cond_reg = self.operand(cond, &l);
-                        self.emit(Instr::JumpIfFalse {
-                            cond: cond_reg,
-                            target: 0,
-                        })
-                    }
-                };
+                let mut lets = Vec::new();
+                let jump = self.jump_unless(cond, &l, &mut lets);
                 self.later.pop();
                 self.uses(cond, &mut inside);
+                // The branches drop what the test read, as they do for a
+                // variable of the scope outside.
+                for s in &lets {
+                    inside.insert(*s);
+                }
                 self.branch(then, &inside, live, &[], dst, tail);
                 let end = (!tail).then(|| self.emit(Instr::Jump { target: 0 }));
                 let here = self.here();
                 self.patch(jump, here);
                 self.branch(otherwise, &inside, live, &[], dst, tail);
+                for s in &lets {
+                    self.bound.remove(*s);
+                }
                 if let Some(end) = end {
                     let here = self.here();
                     self.patch(end, here);
@@ -1774,6 +1809,32 @@ mod tests {
         assert!(data[..bound].iter().all(|d| *d), "the first are data");
         assert!(data[bound..len].iter().all(|d| !*d), "the deepest count");
         assert!(!data[len] && !data[len + 1], "a cycle is not data");
+    }
+
+    /// `if (let m = n + 7; n == m) then n else n + 8`, a test under a `let`,
+    /// jumps on the test without making a `Bool`, and both branches drop
+    /// `m`, whose slot one of them uses again (SW-7627).
+    #[test]
+    fn a_test_under_a_let_makes_no_bool() {
+        use Expr::Local;
+        use stitchwort_core::native::Native;
+        let nat = |op, a, b| Expr::Prim(PrimOp::Nat(op), vec![a, b]);
+        let lit = |n: u32| Expr::Lit(Lit::Nat(n.into()));
+        let add = |n| Box::new(nat(Native::Add, Local(0), lit(n)));
+        let test = nat(Native::EqNat, Local(0), Local(1));
+        let body = Expr::If(
+            Box::new(Expr::Let(1, add(7), Box::new(test))),
+            Box::new(Local(0)),
+            Box::new(Expr::Let(1, add(8), Box::new(Local(1)))),
+        );
+        let program = program(vec![]);
+        let mut pool = Pool::default();
+        let mut c = Compiler::new(&program, &mut pool, Copies::Made, 1, 2);
+        c.compile(&body, None);
+        let count = |f: fn(&Instr) -> bool| c.code.instrs.iter().filter(|i| f(i)).count();
+        assert_eq!(count(|i| matches!(i, Instr::Test { .. })), 1);
+        assert_eq!(count(|i| matches!(i, Instr::JumpIfFalse { .. })), 0);
+        assert_eq!(count(|i| matches!(i, Instr::Drop { reg: 1 })), 2);
     }
 
     /// A loop over a list that carries a pair as its fields and builds it

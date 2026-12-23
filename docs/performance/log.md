@@ -181,6 +181,75 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7627: a named condition of many parts makes no closure, and a test under a `let` makes no `Bool` (23 Dec 2026)
+
+- **Why.** Since SW-7547 the right side of `∧` and `∨` in `if h:` is a lambda.
+  Each part inlined a few levels deeper than the last, so inlining's depth
+  limit (12) ran out at the eighth: a call of `Decidable.orElse` stayed, with a
+  closure made for it on every turn. In `∧`s joined by `∨` the closures and
+  the code around them were copied for each way the left could fail.
+- **What.** (`opt.rs`, `Simp::used_up`) A small function that applies a
+  parameter in one place, called with a lambda written there, is inlined
+  without spending fuel or depth, and so is the lambda. Nothing is copied:
+  the call and its closure are both gone. (`code.rs`, `jump_unless`) An `if`
+  whose condition is a comparison under `let`s (`let m = n + 7; j == m`)
+  jumps on it, as it did for one without; it used to make a `Bool` and test it.
+- **No join point was needed.** The copies came from the calls left over. With
+  none left, a test's parts nest inside one `let`, and the right side is there
+  once: 260 lines of IR at 12 terms and 344 at 16.
+- **Measured** (3 M turns, G instructions, native, Cranelift). "Before
+  SW-7547" is today's compiler with that library; closures are those in the
+  IR, before and after this change:
+
+  | Condition | Before SW-7547 | Before | After | Closures |
+  |---|---:|---:|---:|---:|
+  | 6 equalities joined by `∨` | 0.935 | 0.974 | 0.728 | 0, 0 |
+  | 7 | 1.070 | 1.303 | 0.819 | 0, 0 |
+  | 8 | 1.193 | 2.966 | 0.908 | 1, 0 |
+  | 12 | 1.691 | 3.777 | 1.316 | 1, 0 |
+  | 30 | 3.962 | 12.619 | 2.937 | 5, 0 |
+  | 9 clauses `(j ≠ c ∨ n = d)` joined by `∧` | 1.769 | 0.881 | 0.860 | 0, 0 |
+  | 10 | 1.952 | 6.512 | 0.917 | 6, 0 |
+  | 12 `(a ∧ b ∧ c)` joined by `∨` | 6.254 | 17.135 | 2.793 | 49, 0 |
+  | 16 | 24.224 | 19.072 | 2.889 | 268, 0 |
+  | 30 `j ≠ c` joined by `∧` | 2.367 | 2.031 | 1.929 | 0, 0 |
+  | `(i, n, "a") = (i, n + 1, "a") ∨ (j, [n]) = (j, [n])` | 1.641 | 1.991 | 1.991 | 0, 0 |
+
+- **Code that exploded.** The table understates it: the IR grew
+  exponentially. "No end" is a build stopped at 30 s. The last shape has no
+  named condition, so SW-7547 didn't cause it: `unless b (u => …)`, each inside
+  the last, where `unless` is `if b then 1 else f ()`.
+
+  | Shape | Parts | IR lines before | After |
+  |---|---:|---:|---:|
+  | `(a ∧ b)` joined by `∨` | 24 | 96,331 | 233 |
+  | | 48 | no end | 449 |
+  | `(a ∧ b ∧ c ∧ d)` joined by `∨` | 24 | 5,183,409 | 448 |
+  | `(a ∨ b ∨ c)` joined by `∧` | 24 | 97,180 | 305 |
+  | nested calls of `unless` | 12 | 9,119 | 285 |
+  | | 24 | no end | 519 |
+
+- **`bench/compare`** (all 35 programs): collatz takes 6.0% fewer instructions,
+  the rest from 1.0% fewer (bridge-plain) to 0.1% more (deriv). No executable is
+  more than 0.2% larger.
+- **Left: pairs beside another part.** The last row is still 21% dearer. The
+  test now stops at the first difference, so a tail's two fields are read in
+  different branches: each read takes the pair apart again (`match v7 { MkPair(fst)
+  => fst }` as an operand), where the eager form took it apart once.
+- **Left: big conditions in native code.** 24 `(a ∧ b)` parts take 1.59 G and 48
+  take 23.2 G (4.2 and 38.5 G before SW-7547): the profile shows the frame's
+  registers allocated and freed on each turn.
+  Nests of a program's own helpers reach it too, and now sooner, since no call
+  is left over to split the loop: 48 `unless (a || b) (u => ...)` take 0.353 G
+  where they took 0.148 G, and 20 steps of an `Option` chain 0.244 G where they
+  took 0.092 G. Below about 16 to 20 they are as fast or faster.
+- **Left: very deep nests build slowly.** 1,600 helpers applied inside each
+  other build in 22 s and 726 MB, where they took 4 s and 221 MB; at 800 it is
+  4 s against 2 s.
+- **Left: about 200 parts.** The pushes of the condition use up the fuel, so
+  `Decidable.elim` itself stays a call with two closures a turn, whatever the
+  number of parts. At 150 there is none.
+
 ### SW-7547: `if h: a ∧ b` skips `b`, and `=` on lists and pairs stops at the first difference (23 Dec 2026)
 
 - **Why.** A bug, not a speed lane: `Decidable.and` and `or` take both
@@ -195,8 +264,7 @@ in [../proposals/README.md](../proposals/README.md).
 - **Slower: wide conditions.** Past about seven operands a call stays, with a
   closure made on every evaluation: 3 M turns on 8 equalities joined by `∨`
   went from 1.193 to 2.966 G, and on 30 from 3.96 to 12.62 G
-  ([review](../reviews/SW-7547-review.md), M1). A follow-up ticket is to
-  remove it.
+  ([review](../reviews/SW-7547-review.md), M1). SW-7627, below, removes it.
 - **Measured** (native instructions, Cranelift, whole program, one run each):
   three loops of 3 M turns on `if h:` with `∧`, `∨` and both, 1.76 to 1.31 G;
   100 comparisons of equal lists of 100,000, 1.29 to 0.57 G; 100 each of lists
