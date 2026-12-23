@@ -210,6 +210,60 @@ in [../proposals/README.md](../proposals/README.md).
 - **Left:** the `Show` derived for a type held in lists of itself
   (`T.%m1%items`, `derive_show.rs`) still appends texts, so is quadratic:
   4.5 s for 20,000 elements, 17 s for 40,000.
+### SW-7542: a loop under std's `State` runs as a plain loop; 9 to 38 times fewer instructions (23 Dec 2026)
+
+- **Why.** One `State.modify` in a loop cost 3,500 instructions
+  ([SW-7542-slow-state-loops.md](../reviews/SW-7542-slow-state-loops.md)).
+  Handler removal looked for one of the two forms a state handler is lowered
+  to, and std's `State`, written for any row, has the other.
+- **What** (`crates/rt/src/direct/handlers.rs`). `site` takes both forms. A
+  convention never looks at `k`, the one thing they do differently.
+- **Handle sites inside twins are rewritten too**, which the diagnosis didn't
+  foresee. A twin is made from its original's own body, so a handler that was
+  already compiled away went back to the runtime once the computation around
+  it was handled here: `handler-inside` went from 7,000 to 63,000 before
+  this, and is 1,110 with it.
+- **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
+  compilers built by `dev/build-base`):
+
+  | Probe | Before | After |
+  |---|---:|---:|
+  | `modify` | 3,496 | 175 |
+  | `get-put` | 6,145 | 180 |
+  | `update` | 7,660 | 208 |
+  | `list` | 3,621 | 440 |
+  | `foreach` | 3,927 | 442 |
+  | `not-tail` | 9,446 | 792 |
+  | `handler-inside`: a closed handler run in a `State` loop | 6,967 | 1,110 |
+  | `array-state`: `modify` with `Array.set`, 5,000 elements | 307,708 | 258 |
+  | `caught-each-step`: `Fail.toResult` once a step | 9,281 | 9,275 |
+  | **`partly-applied`**: partial applications from a list | 9,485 | **13,124** |
+
+  `array-state` was copying the array at every step; now it is written in
+  place. The open rows (`state-fail`, `state-io`, `two-states`), clauses that
+  capture and handlers without a state are within 0.5%.
+- **Cycles**, SW-7538's `loop.sw`, **under load** (two bookings of a quiet window gave up), median of three: `state` 641 to 26 a step, the plain loop 28. Memory is unchanged at 3 MB.
+- **A handler written inside another's** `State.exec` is removed too, which
+  the first version missed: `nestlit` went from 3,310 to 65.
+- **A loop that would start more runtime folds than it answers operations in
+  place is left to one fold** (`losing`). Without this, `caught-each-step`
+  was 31% slower than before. It applies per cycle of calls, and the
+  translation is repeated without the refused loops, at most 8 times.
+- **expressions and scan**: instructions +0.16% and +0.28%, executables 18 KB
+  and 2 KB larger (medians of three). The optimised code is the same as that
+  of another build of these rules, which measured +0.13% and -0.13%, so the
+  difference between those two is not in the programs' code; its cause wasn't
+  found.
+- **Open: three shapes are slower**: `partly-applied` by 38%, and the
+  review's `foreach-two` by 51% (8,802 to 13,248) and `stored-record` by 71%
+  (3,795 to 6,484). Each step starts a runtime fold for a function value with
+  no direct entry, and the rule doesn't catch them. Direct entries for
+  partial applications should mend the first (not tried).
+- **The depth limit reaches `State` now** (Q1 of handler-removal.md). A
+  handled recursion that isn't a tail call kept its pending calls on the heap;
+  now it has the ordinary limit, 16 million calls natively and 2 million on
+  the machine, and past it stops with E-RESOURCE naming the function
+  (`deep.sw`: 17 million deep finished before, natively).
 
 ### SW-7513, SW-7512: more ways to write a fold step are copied for its function and order; 27% to 76% fewer cycles on those (23 Dec 2026)
 
