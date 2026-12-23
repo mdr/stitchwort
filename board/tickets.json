@@ -1,5 +1,5 @@
 {
-  "next": 7600,
+  "next": 7601,
   "tickets": [
     {
       "id": 47,
@@ -71300,6 +71300,20 @@
         "kind:perf"
       ],
       "body": "From docs/reviews/SW-7589-big-numbers.md. Divide and conquer over SW-7589's multiplication; printing likewise.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7600,
+      "title": "Stitchwort for a microservice: what we'd have to build, where to start, which frameworks to learn from (paper)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "Matt, 23 Dec 2026: \"Let's discuss a new direction after we finish our current round of perf work - I'd like to see how Stitchwort might be used to write a microservice. So accepting HTTP/JSON REST requests, doing some processing, maybe making a DB call or HTTP client call, and returning a response, logging, auth etc. We might need to do a fair amount of foundational work to support a microservice framework. Have a Fable paper lane ponder this at a high-level - what might we have to build, where might we start, what are some good strict typed FP frameworks we might imitate etc\". Goes to docs/proposals/microservices.md. Nothing is built before he has discussed it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
