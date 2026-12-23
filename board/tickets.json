@@ -1,5 +1,5 @@
 {
-  "next": 7534,
+  "next": 7538,
   "tickets": [
     {
       "id": 47,
@@ -29915,7 +29915,7 @@
     {
       "id": 5160,
       "title": "if h: on zeros 50000 = [] stops with E-RESOURCE 'recursed more deeply than allowed' from a guarded walk before deciding; a 50,000-element list should be decidable; find the walk (SW-5127 probe)",
-      "status": "doing",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
@@ -29923,7 +29923,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.",
       "created": "2026-11-29",
       "updated": "2026-12-23",
       "commits": []
@@ -30796,7 +30796,7 @@
     {
       "id": 5209,
       "title": "Formatter fuzz: `- 1 algebra` / `- 1 arithmetic` (a number applied to a closer keyword under unary minus) formats to a different tree (`Neg(` becomes `App(`); file left unchanged (Overmind batch 103, fuzz:fmt SEED=0x26112667 CASES=1000000 COMMENTS=0.3, case 517818)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -30805,7 +30805,7 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.",
+      "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.\n\n23 Dec 09:24: DeepSeek, expected 15 min.",
       "created": "2026-11-30",
       "updated": "2026-12-23",
       "commits": []
@@ -38315,7 +38315,7 @@
     {
       "id": 5615,
       "title": "calc: a byComputing step after a ≤ step fails with E-CANNOT-INFER until given its type ((byComputing: A = B)); the same as a first step works",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -38326,7 +38326,9 @@
       "body": "From SW-5612 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "8df544d958"
+      ]
     },
     {
       "id": 5616,
@@ -40408,12 +40410,12 @@
     {
       "id": 5756,
       "title": "A piped clause lambda in a proof (b |> match | True => … | False => …) fails with a message naming the other arm's type; say a piped match doesn't refine the goal",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.",
+      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.\n\n23 Dec 09:24: Sonnet lane with SW-5973 and SW-7504, expected 35 min.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
@@ -43450,7 +43452,7 @@
     {
       "id": 5973,
       "title": "Cost.ofLe with a two-parameter function takes the arguments as a tuple (args => … args.fst args.snd); writing weight xs => … gives a type mismatch with no hint at the tuple",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
@@ -59906,7 +59908,7 @@
     {
       "id": 6948,
       "title": "[Sonnet] E-ABILITY for an effectful lambda passed to a pure-arrow parameter (rs.traverse (r => checked r), checked: {Fail} Nat) should say the parameter is a plain function and suggest map, or putting the effect in the monad; passed_not_allowed (effects.rs) only handles computation arguments (SW-6937 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59917,7 +59919,9 @@
       "body": "",
       "created": "2026-12-14",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "fbed9d3656"
+      ]
     },
     {
       "id": 6949,
@@ -69762,7 +69766,7 @@
     {
       "id": 7504,
       "title": "[Sonnet] Lint: List.concat (xs.map f) should be xs.flatMap f",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69905,14 +69909,14 @@
     {
       "id": 7513,
       "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\n23 Dec 06:13: built on top of SW-7500, which mends only the let before a match. Cycles against SW-7500 alone, quiet window: accumulator of three -27% (pair keys -62%), Option of the best so far -41% (-60%), a step partly applied to a built order -76%. No step more in 167 programs; core ten within 1%. Opus review started, to report by 06:55.\n\n23 Dec 06:57: review says not yet (docs/reviews/SW-7513-review.md, 16f563ae04 on lane/SW-7513). A fold ordered by a pair uses two of foldLeft's 64 allowed copies though one is kept, so with 35 or more such folds a later plain fold loses its copy: 12,578 to 20,840 steps, +44% cycles. Likely mend: don't count the first copy when the second replaces it. Also: a constant read as an unread argument is dropped though it is computed when first read. Results right in 420 programs. Not checked: core ten in a quiet window with SW-7508, planted faults, growth and memory of the formatter's build. Next: back to a lane, then a second look. The reviewer's programs are in the scratchpad's review-7513.\n\n23 Dec 07:42: back to its lane for the review's findings, expected 35 min.\n\n23 Dec 08:36: round 2 done (af1e89e69e): natural fold steps -27% to -76% cycles, least/greatest by a key -80%, core ten level, no program of 590 with more steps. Guards left_out and copying have no test. Second look by the same Opus reviewer. Took 53 min (est. 35).",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\n23 Dec 06:13: built on top of SW-7500, which mends only the let before a match. Cycles against SW-7500 alone, quiet window: accumulator of three -27% (pair keys -62%), Option of the best so far -41% (-60%), a step partly applied to a built order -76%. No step more in 167 programs; core ten within 1%. Opus review started, to report by 06:55.\n\n23 Dec 06:57: review says not yet (docs/reviews/SW-7513-review.md, 16f563ae04 on lane/SW-7513). A fold ordered by a pair uses two of foldLeft's 64 allowed copies though one is kept, so with 35 or more such folds a later plain fold loses its copy: 12,578 to 20,840 steps, +44% cycles. Likely mend: don't count the first copy when the second replaces it. Also: a constant read as an unread argument is dropped though it is computed when first read. Results right in 420 programs. Not checked: core ten in a quiet window with SW-7508, planted faults, growth and memory of the formatter's build. Next: back to a lane, then a second look. The reviewer's programs are in the scratchpad's review-7513.\n\n23 Dec 07:42: back to its lane for the review's findings, expected 35 min.\n\n23 Dec 08:36: round 2 done (af1e89e69e): natural fold steps -27% to -76% cycles, least/greatest by a key -80%, core ten level, no program of 590 with more steps. Guards left_out and copying have no test. Second look by the same Opus reviewer. Took 53 min (est. 35).\n\n23 Dec 09:11: second look: merge. left_out is needed (crash at eight nested loops without it; test c033fea9b4). Small fix first: only_builds is exponential on a chain of constants sharing their parts.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70208,6 +70212,63 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-4998's lane.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7534,
+      "title": "expressions-mechanical runs 1.6% more instructions after SW-7513, with the same steps: find out why",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "SW-7513's second look, findings 2 and 3 (one of 400 generated programs also takes 75 steps instead of 74). Also undecided: whether left_out's half for captured values is ever needed.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7535,
+      "title": "let (A, b) := p with a capitalised name still says unknown name: give it the message let A := … now has",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-5111's lane; tuple lets take another path (patlet.rs).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7536,
+      "title": "test:examples:mentioning should list guide chapters that quote the code's message",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test"
+      ],
+      "body": "From SW-5427: a guide chapter quoted a termination underline that changed, found only by searching at the end.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7537,
+      "title": "The plain-function message for an effectful lambda: also for a pure caller and for let ys := ns.traverse (…)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-6948's lane: both still print the old advice.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
