@@ -1,5 +1,5 @@
 {
-  "next": 7561,
+  "next": 7563,
   "tickets": [
     {
       "id": 47,
@@ -69705,7 +69705,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).\n\n23 Dec 11:12: two more false warnings to check it against, from lane/SW-7552: bench/compare/fannkuch's reverse (decreasing) and n-body (one copy, at the start).",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).\n\n23 Dec 11:12: two more false warnings to check it against, from lane/SW-7552: bench/compare/fannkuch's reverse (decreasing) and n-body (one copy, at the start).\n\n23 Dec 11:18: also four false warnings on bench/compare/dijkstra-plain (no copies in the machine profile).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70523,32 +70523,40 @@
     {
       "id": 7551,
       "title": "Lean benchmarks 1: harness: style and lean keys, an average per style, the core ten's three mixed pairs labelled with a corrected average beside, gap.py as task bench:cycles; the note brought in line with Matt's answers",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.",
+      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.\n\n23 Dec 11:18: reviewed, merged; 20 harness tests pass. bridge is a mixed pair too (Std.Parse against splitOn), so the like-for-like core mean swaps four programs: orchestrator's call under D4158/D4160. Model result: Sonnet, worked, 26 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e43d3eb526",
+        "ba1b4ff41d"
+      ]
     },
     {
       "id": 7552,
       "title": "Lean benchmarks 2: countdown, collatz, fannkuch and n-body in both languages",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.\n\n23 Dec 11:12: Sonnet done in 20 min (est. 45); reviewed: fair pairs. Waits for SW-7551's keys, then both merge. First look, one run each: countdown 1.6 times Lean (with SW-7542), collatz 4.0, fannkuch about 8, n-body about 15.",
+      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.\n\n23 Dec 11:12: Sonnet done in 20 min (est. 45); reviewed: fair pairs. Waits for SW-7551's keys, then both merge. First look, one run each: countdown 1.6 times Lean (with SW-7542), collatz 4.0, fannkuch about 8, n-body about 15.\n\n23 Dec 11:18: merged. Model result: Sonnet, worked, 20 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "20bde51bc1",
+        "608731cbed",
+        "bf12f2672b",
+        "f4134a8440"
+      ]
     },
     {
       "id": 7553,
@@ -70665,6 +70673,35 @@
       ],
       "epic": "performance",
       "body": "From SW-7552: written as plain recursion, collatz takes 9.05 G cycles, not 13.7 G. Lean's for over a range allocates nothing. See what SW-7513 (folds written naturally) covers and why not this one.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7561,
+      "title": "dev/quiet: bookings give up after 5 minutes while others' runs carry on: queue the window, and hold new runs once one is waiting",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7562,
+      "title": "scan-plain peaks at 236 MB against Lean's 17 MB",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7551, bench/compare/scan-plain.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
