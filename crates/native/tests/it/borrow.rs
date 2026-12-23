@@ -231,3 +231,103 @@ fn every_error_exit_beside_a_lending_copy_agrees() {
         every_limit_agrees(&program, limits);
     });
 }
+
+/// Out of frames in a lending copy: the depth note counts its frames with its
+/// original's and names that.
+#[test]
+fn the_depth_note_counts_a_lending_copy_as_its_original() {
+    let source = "import Std (IO, Nat)
+
+type Tree =
+  | Leaf
+  | Node (left: Tree) (key: Nat) (right: Tree)
+
+def deep: Nat → Tree → Nat
+  | Zero, t => 1
+  | Succ n, t => match t with
+    | Leaf => 1
+    | Node l k r =>
+      let x := deep n (if k == n then l else t)
+      let y := deep n r
+      if x > y then x / 2 else y + k
+
+def last: Nat → Tree → Nat
+  | Zero, t => deep 5 t
+  | Succ n, t => last n t
+
+def main(): {IO} () :=
+  let t := Node Leaf 1 Leaf
+  IO.print \"${deep 100000 t} ${last 2 t}\"
+";
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        assert!(
+            (program.globals.iter()).any(|g| &*g.name == "Main.deep[lend]"),
+            "`deep` has no lending copy"
+        );
+        let limits = stitchwort_rt::Limits {
+            frames: 5_000,
+            ..limits
+        };
+        let error = stitchwort_rt::run_main(&program, limits, &mut "".as_bytes(), &mut Vec::new())
+            .expect_err("runs out of frames");
+        let text = format!("{error} {error:?}");
+        assert!(text.contains("`Main.deep` ("), "{text}");
+        assert!(!text.contains("[lend]"), "{text}");
+    });
+}
+
+/// `turn` reads the state out of a pack that is then freed, so the array in it
+/// has one holder when `step` is called, though the bytecode marks it shared
+/// (`St::Shared`). `step` must change it in place, as it does when it owns
+/// its state; `cold` is the owner that makes `step[lend]` worth having.
+#[test]
+#[ignore = "fails: SW-7518's review, finding 1"]
+fn a_field_whose_holder_is_gone_is_not_lent() {
+    let source = "import Std (IO, List, Nat, Array)
+
+type State =
+  | MkState (cells: Array Nat) (at: Nat)
+
+type Pack =
+  | MkPack (state: State) (size: Nat)
+
+type Out =
+  | MkOut (cells: Array Nat) (sum: Nat) (extra: Nat)
+
+def step: Nat → State → Nat → Out
+  | Zero, MkState cells at, n =>
+    let i := (at + n) % 100
+    let old := cells.getOr i 0
+    MkOut (cells.set i n) old n
+  | Succ k, s, n => step k s (n + k)
+
+def sizeOf: Pack → Nat → Nat
+  | MkPack state size, Zero => size
+  | MkPack state size, Succ n => sizeOf (MkPack state (size + 1)) n
+
+def turn (p: Pack) (n: Nat): Pack :=
+  let state := p.state
+  let s := sizeOf p (n % 3)
+  match step (n % 2) state n with
+    | MkOut cells sum extra => MkPack (MkState cells extra) ((s + sum) % 1000)
+
+def loop: Nat → Pack → Nat
+  | Zero, p => sizeOf p 0
+  | Succ n, p => loop n (turn p n)
+
+def cold (k: Nat): Nat :=
+  match step (k % 5) (MkState (Array.replicate 10 k) k) k with
+    | MkOut cells sum extra => sum + extra
+
+def main(): {IO} () :=
+  IO.print \"${loop 50 (MkPack (MkState (Array.replicate 100 1) 0) 0)} ${cold 12}\"
+";
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        stitchwort_rt::reset_array_copies();
+        let (_, ran) = on_machine(&program, limits);
+        assert!(ran.is_ok(), "{ran:?}");
+        assert_eq!(stitchwort_rt::array_copies().count, 0);
+    });
+}
