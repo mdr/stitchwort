@@ -40,7 +40,7 @@ A parameter `p` of a function `g` that calls itself, where:
 
 1. `p`'s type has one constructor, with 1 to 8 runtime fields.
 2. In each call of `g` in its own body, the argument for `p` is that constructor,
-   `p` unchanged, or an `if` or `match` whose every end is one of these. At least
+   `p` unchanged, or a `let`, `if` or `match` whose every end is one of these. At least
    one is the constructor.
 3. Every other read of `p` is one of:
    - a match on it;
@@ -90,7 +90,7 @@ doesn't reach them.
 - **Nested** (`Probe` of two `Coords`): the same pass run again on its own output,
   since a field is then a parameter. Two rounds, and the 8-field bound counts all
   fields of the outermost record. Left out of the first version; 2021-17 is the
-  one day that wants it.
+  one day in the count's table that would use it.
 - **Results as fields:** left out. A loop's result is built once a run. It would
   matter for a helper that returns a record every turn, as in 2020-11 and 2021-11,
   which take few turns.
@@ -99,8 +99,8 @@ doesn't reach them.
 
 One copy for each loop and one for each helper, never a copy of a copy except the
 second round's. The original usually goes. The bound is `reuse`'s: 256 copies, and
-a quarter of the program's nodes or 2,000. `tools/fmt` is the program to watch: 35
-parameters of one type, but rule 3 refuses nearly all of them.
+a quarter of the program's nodes or 2,000. `tools/fmt` is the program to watch: 36
+parameters of one type, but rule 3 should refuse nearly all of them.
 
 ## 6. Agreement
 
@@ -118,24 +118,29 @@ D3447 allows this. A program at its step limit may get further, never less far.
 
 Tests: `agrees`, `same_trace` and `every_limit_agrees` in `crates/native/tests`,
 each on a new program for each rule in section 2 (an argument with branches, a
-returned record, a helper, a shared array, each refusal); the pinned step counts
-in the snapshots; and the copy-model check, which `docs/testing.md` asks of any
-change to `opt.rs`.
+returned record, a helper, a shared array, each refusal); and the copy-model
+check, `copy_model_charges_match_machine_copies`, since an array moves from a
+record's field to an argument. I didn't look for tests that pin step or
+allocation counts; the lane should.
 
 ## 7. The smallest first version
 
 Sections 2 and 3, no nesting, no results, self-recursion only.
 
-- **Gives:** memory-game −30 to −36% [the ceiling measured, the rest estimated];
-  disk −5%. Among `aoc/` days, nine meet the rules as counted and two more may
-  (2026-07 and 2026-09, whose branches I didn't read). Apart from the two
-  benchmarks none is known to gain over 5%; 2021-17 might, with nesting.
+- **Gives:** memory-game −36% and disk −5% [both measured by hand; a pass may get
+  less]. Without inlining the helper, memory-game gets −21%, barely over the stop
+  line, so the inlining is part of this version. Ten of the 89 days have a loop
+  that meets the rules (2018-06, 2020-12, 2020-15, 2021-17, 2024-09, 2025-06,
+  2026-06, 2026-07, 2026-09, 2026-10), read from the count and the optimised code,
+  not tried. Apart from the two benchmarks none is known to gain over 5%;
+  2021-17 might.
 - **Stop line:** memory-game under 20%, or any of the fifteen more than 1% worse.
 - **Cost:** one Opus lane [estimated].
 - **Main risk:** wide records. Eight fields are 24 words moved every turn, so a
   loop that changes one field of eight may lose. Measure a synthetic one at 3, 5
   and 8 fields first, and set the bound from that.
 
-**My recommendation: build this version and stop there.** The count passed by one
-day and 0.2 points. The case is memory-game, and a common way to write a loop
-that costs nothing after it, not a broad speed-up.
+**My recommendation: build this version and stop there.** The count passed
+narrowly: 15 days where the line is 14.8, and disk at 5.2% where it is 5%. The
+case is memory-game, and that keeping a loop's state in a record would cost
+almost nothing, not a broad speed-up.

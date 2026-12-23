@@ -409,8 +409,8 @@ that recur through function values aren't seen.
 | 2020-15 | `Nat.iterate` | `Game`, 3 fields | always | helper `nextAfter` | 36% [measured by hand] |
 | 2024-09 | `List.foldLeft` | pair | always | | 5.2% [measured by hand] |
 | 2021-17 | `hitsWithin` | `Probe` of two `Coords` | always | helper `past` | 7 to 21% [estimated] |
-| 2020-14, twice | `List.foldLeft` | `Computer` | on some branches | passed to a function value | under 26% |
-| 2018-06 | `List.foldLeft` | pair | only when a nearer one is found | | under 7% |
+| 2020-14, twice | `List.foldLeft` | `Computer` | on some branches | passed to a function value | at most 26% |
+| 2018-06 | `List.foldLeft` | pair | only when one as near or nearer is found | | at most 7% |
 | 2025-06, twice | `List.foldLeft` | pair | always | | under 5% |
 | 2026-09, twice | `List.foldLeft` | pair, `Agenda` | on some branches | | under 2% |
 | 2026-07, twice | `List.foldLeft` | pair, `Agenda` | on some branches | | under 1% |
@@ -419,19 +419,19 @@ that recur through function values aren't seen.
 | 2020-11, 2021-11 | `settle`, `cascade` | `Grid` | by a helper | stored, passed on | about 0 |
 | 2024-15, twice | `foldLeft`, `firstFree` | `Warehouse`, `Offset` | some, or by a helper | captured, stored | not run: no input here |
 
-"Under" is an upper bound: every call of that std function in the run [measured,
+"Under" and "at most" are upper bounds: every call of that std function in the run [measured,
 the machine's profile] times memory-game's 132 instructions a turn, over the
 native run's instructions [measured]. 2021-17's range is one to three cells a turn.
 
-- **In every path, or only some:** "always" and "on some branches" above. All but
-  2021-17 may also return the value whole when the loop ends.
-- **Two more days** (2020-08, 2024-06) only hand the record to a helper that takes
-  it apart; both are under 1%.
+- **In every path, or only some:** "always" and "on some branches" above. Most
+  also return the value whole when the loop ends.
+- **Loops that only hand the record to a helper**, which takes it apart, are not in
+  the table. They add two days (2020-08, 2024-06), both under 1%.
 - **Benchmarks, all fifteen:** memory-game and disk as above; octopus and pidigits
   have such loops at under 0.1% [estimated from turns]; the other eleven have none.
-- **games/rogue:** one (`actAll`), which stores the record. **tools/fmt:** 47
-  parameters, 35 of them `Fmt.Around` (5 fields), nearly all handed on whole
-  round a group of 83 functions. How hot they are wasn't measured.
+- **games/rogue:** one (`actAll`), which stores the record. **tools/fmt:** 46
+  parameters, 36 of them `Fmt.Around` (5 fields), all handed on whole, most of
+  them round a group of 83 functions. How hot they are wasn't measured.
 - **Lists, options and trees** taken apart and rebuilt (`List.last`,
   `List.append`, a fold into a map) are in every day and are not this pass's: a
   value with several constructors has no one set of fields to carry.
