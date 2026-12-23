@@ -1,5 +1,5 @@
 {
-  "next": 7712,
+  "next": 7714,
   "tickets": [
     {
       "id": 47,
@@ -72543,10 +72543,13 @@
         "kind:bug"
       ],
       "epic": "microservice",
-      "body": "Found twice on 23 Dec (SW-7671, SW-7673): namespace Probe / import Std (Nat) / abstract type Hidden = { n: Nat } / type Plain = { m: Nat }. A guess: the home's sealing reaches generated definitions. Also: abstract type Verified (a: Type) = new a makes Verified a in a later signature 'a constructor, so it isn't a type'.",
+      "body": "Found twice on 23 Dec (SW-7671, SW-7673): namespace Probe / import Std (Nat) / abstract type Hidden = { n: Nat } / type Plain = { m: Nat }. A guess: the home's sealing reaches generated definitions. Also: abstract type Verified (a: Type) = new a makes Verified a in a later signature 'a constructor, so it isn't a type'.\n\n23 Dec 20:11: reviewed by the orchestrator and merged; checked with the next batch. Broken since 2 December (SW-5532). Model result: Fable, worked, 24 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "4f18417617",
+        "584c94dd52"
+      ]
     },
     {
       "id": 7680,
@@ -72787,10 +72790,13 @@
         "kind:bug"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/running-a-service.md, findings 1 to 4; reproducer docs/proposals/running-a-service/failing.sw and signals.py. stitchwort run keeps the line.",
+      "body": "docs/proposals/running-a-service.md, findings 1 to 4; reproducer docs/proposals/running-a-service/failing.sw and signals.py. stitchwort run keeps the line.\n\n23 Dec 20:11: reviewed by the orchestrator and merged: a built program's output appears within 20 ms and survives a signal; a million lines take the same time as before. 8c0c3a999c closes a gap found in review (a write error met by the output thread just as the program ends). Checked with the next batch. Model result: Fable, worked, 15 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "ebec35bb83",
+        "8c0c3a999c"
+      ]
     },
     {
       "id": 7696,
@@ -73025,6 +73031,34 @@
       ],
       "epic": "microservice",
       "body": "docs/proposals/first-service.md section 8 lists the edits.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7712,
+      "title": "A pattern on an abstract new type outside its home says 'can't be built by hand': the message for building, not for matching",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7679; snapshot abstract-type-neighbour-match.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7713,
+      "title": "std: DecEq.byKey, like Ord.byKey, so that an abstract type's home declares == in a line",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "Found by SW-7679: today it takes a four-line if h: …",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
