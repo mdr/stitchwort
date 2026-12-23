@@ -1,5 +1,5 @@
 {
-  "next": 7543,
+  "next": 7544,
   "tickets": [
     {
       "id": 47,
@@ -37770,7 +37770,7 @@
     {
       "id": 5583,
       "title": "A release binary reading an older std at run time panics ('the prelude doesn't declare what the compiler needs: Function.compose') instead of a clear error naming the mismatch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37781,7 +37781,9 @@
       "body": "From SW-5578, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "2e11ddc2f9"
+      ]
     },
     {
       "id": 5584,
@@ -69284,7 +69286,7 @@
     {
       "id": 7475,
       "title": "Ctrl-C during a build leaves its temporary folder, with and without --optimize (SW-7469 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -69294,7 +69296,10 @@
       "body": "23 Dec 09:37: Sonnet lane with SW-5583 and SW-5618, expected 35 min.",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "d7ce381eb2",
+        "69513970c6"
+      ]
     },
     {
       "id": 7476,
@@ -70392,6 +70397,20 @@
       ],
       "epic": "performance",
       "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7543,
+      "title": "On Linux, nohup stitchwort check (and lint, and run --js) would probably stop when the terminal closes: use interrupt::heeded_signals there too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7475, by reading: catch_check_signals (crates/cli/src/main.rs) and crates/cli/src/node_wait.rs block the four signals whatever their disposition. Not tried. macOS discards an ignored signal even when blocked, so an end-to-end test can only fail on Linux; build::a_build_ignoring_a_signal_carries_on and run::a_run_ignoring_a_signal_carries_on should also be run there once.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
