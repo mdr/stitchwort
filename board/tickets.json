@@ -70825,14 +70825,14 @@
     {
       "id": 7568,
       "title": "Floating-point arithmetic, Int arithmetic and Array.size compiled in line, not as runtime calls: n-body down about 65%, spectral-norm 71% (prototype)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).\n\n23 Dec 12:13: against a fair Lean program spectral-norm is level (1.02x), not 0.20x: Lean's old one converted Nat to Float through big-number code (SW-7557). The performance log's 'Times Lean' cell needs a line.\n\n23 Dec 12:31: Opus review: merge, no faults; 200 random programs agree on the machine and both native builds; x86-64 checked by reading and by C under Rosetta only.",
+      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).\n\n23 Dec 12:13: against a fair Lean program spectral-norm is level (1.02x), not 0.20x: Lean's old one converted Nat to Float through big-number code (SW-7557). The performance log's 'Times Lean' cell needs a line.\n\n23 Dec 12:31: Opus review: merge, no faults; 200 random programs agree on the machine and both native builds; x86-64 checked by reading and by C under Rosetta only.\n\n23 Dec 12:40: verifier passed: 95 native and 12 clang tests, wasm. Pushed. Model result: Opus, worked, 34 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
