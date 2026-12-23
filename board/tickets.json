@@ -69809,7 +69809,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.\n\n23 Dec 04:28: built with another rule than briefed (the count showed option 3 loses the gains): a cell is kept for whatever can still fill it, a call too, and a function gets a copy only if more than half its exits use the cell. Cycles: core ten -3.3%, rbmap -4.6%, scan-mechanical -2.8%, const-fold -1.4%, 2025 day 9 +0.6%. Opus review started, expected 45 min.",
+      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.\n\n23 Dec 04:28: built with another rule than briefed (the count showed option 3 loses the gains): a cell is kept for whatever can still fill it, a call too, and a function gets a copy only if more than half its exits use the cell. Cycles: core ten -3.3%, rbmap -4.6%, scan-mechanical -2.8%, const-fold -1.4%, 2025 day 9 +0.6%. Opus review started, expected 45 min.\n\n23 Dec 05:22: review: safe to merge (220 random programs, eight faults, five new tests). Two natural loops slower: a cell kept for a call that seldom runs, +26%; lookups with one cold owner, +16% (SW-7518). The lane tries the reviewer's mend for the first before the merge.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69958,7 +69958,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.",
+      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
