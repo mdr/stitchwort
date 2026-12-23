@@ -189,8 +189,14 @@ in [../proposals/README.md](../proposals/README.md).
   `Pair.decEq` were made with them, so they compared the whole tails of two
   lists whose heads differ.
 - **What.** The search finds `Decidable.andThen` and `Decidable.orElse`, whose
-  right side is a function of `()`; the optimiser removes the function, so a
-  condition is nested `if`s. `List.decEq` makes a tail call.
+  right side is a function of `()`. The optimiser removes the function in a
+  condition of up to about seven operands, which is then nested `if`s.
+  `List.decEq` makes a tail call.
+- **Slower: wide conditions.** Past about seven operands a call stays, with a
+  closure made on every evaluation: 3 M turns on 8 equalities joined by `∨`
+  went from 1.193 to 2.966 G, and on 30 from 3.96 to 12.62 G
+  ([review](../reviews/SW-7547-review.md), M1). A follow-up ticket is to
+  remove it.
 - **Measured** (native instructions, Cranelift, whole program, one run each):
   three loops of 3 M turns on `if h:` with `∧`, `∨` and both, 1.76 to 1.31 G;
   100 comparisons of equal lists of 100,000, 1.29 to 0.57 G; 100 each of lists

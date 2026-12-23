@@ -971,6 +971,9 @@ fn list_builders_run_on_two_million_elements() {
 /// lists and pairs stops at the first difference. JavaScript's is
 /// `run_js::the_right_side_of_a_condition_is_skipped`.
 ///
+/// Where the left side doesn't settle it, the right side decides: the second
+/// line, each condition with a right side that holds and one that doesn't.
+///
 /// `deep k` is a frame per number, so running it for the `k` given is
 /// `E-RESOURCE`, not a test that hangs; so was `=` on lists this long when
 /// the tails were compared before the heads were looked at.
@@ -984,9 +987,9 @@ def deep (k: Nat): Nat := match k with
   | 0 => 3
   | Succ m => deep m + 1 - 1
 
-def both (n k: Nat): Nat := if h: n = 1 ∧ deep k = 3 then 1 else 0
+def both (n k want: Nat): Nat := if h: n = 1 ∧ deep k = want then 1 else 0
 
-def either (n k: Nat): Nat := if h: n = 0 ∨ deep k = 3 then 1 else 0
+def either (n k want: Nat): Nat := if h: n = 0 ∨ deep k = want then 1 else 0
 
 def nested (n k: Nat): Nat :=
   let m := k + n
@@ -1002,7 +1005,9 @@ def main(): {IO} () :=
   let n := IO.readAll().length
   let k := 1000000000
   let xs := List.replicate (n + 2100000) 7
-  IO.print \"${both n k} ${either n k} ${nested n k} ${named n k}\"
+  IO.print \"${both n k 3} ${either n k 3} ${nested n k} ${named n k}\"
+  let one := n + 1
+  IO.print \"${both one 2 3} ${both one 2 4} ${either one 2 3} ${either one 2 4}\"
   IO.print \"${same [1, ..xs] [2, ..xs]} ${same xs (List.replicate (n + 2100000) 7)}\"
 ",
     );
@@ -1020,7 +1025,7 @@ def main(): {IO} () :=
         assert!(output.status.success(), "{route}: {}", stderr(&output));
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "0 1 1 0\n0 1\n",
+            "0 1 1 0\n1 0 1 0\n0 1\n",
             "{route}"
         );
     }
