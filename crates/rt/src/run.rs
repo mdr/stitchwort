@@ -1277,6 +1277,11 @@ impl<'t, E: Executor> Runner<'t, E> {
             let Some(argument) = wire_of(&s, &call[1], MAX_DEPTH) else {
                 return Err(RunError::WireTooDeep);
             };
+            // As before a read: what the program printed before it waits
+            // ("listening on 8080") is seen while it waits.
+            if crate::host::table::waits(&name) {
+                output.flush().map_err(RunError::Write)?;
+            }
             match crate::host::table::perform(&mut self.host, &name, argument) {
                 Some(answer) => wire_value(&s, answer),
                 None => {
@@ -1292,7 +1297,7 @@ impl<'t, E: Executor> Runner<'t, E> {
 }
 
 /// A `Host.Wire` value as plain data, or `None` if its `Items` nest more
-/// than `room` deep. A checked program's is always one of the four
+/// than `room` deep. A checked program's is always one of the five
 /// constructors.
 fn wire_of(s: &Shapes, value: &Value, room: usize) -> Option<Wire> {
     Some(match value {
@@ -1309,6 +1314,19 @@ fn wire_of(s: &Shapes, value: &Value, room: usize) -> Option<Wire> {
                 .map(|item| wire_of(s, item, room.checked_sub(1)?))
                 .collect::<Option<_>>()?,
         ),
+        Value::Data(tag, fields) if *tag == s.wire_bytes => match &fields[0] {
+            Value::Bytes(bytes) => Wire::Bytes(bytes.as_slice().to_vec()),
+            // A `Bytes` that is its list (`Shapes::bytes_buffered`), each
+            // byte its number.
+            listed => Wire::Bytes(
+                crate::prims::items(s, listed)
+                    .map(|byte| match byte {
+                        Value::Nat(n) => *n as u8,
+                        _ => 0,
+                    })
+                    .collect(),
+            ),
+        },
         _ => Wire::Absent,
     })
 }
@@ -1323,6 +1341,18 @@ fn wire_value(s: &Shapes, wire: Wire) -> Value {
         Wire::Items(items) => {
             let items = items.into_iter().map(|item| wire_value(s, item)).collect();
             cells::wire_items(s, crate::prims::list(s, items))
+        }
+        // An answer longer than a `Bytes` can hold is cut to what one can:
+        // no operation gives one, and a run mustn't end in a panic here.
+        Wire::Bytes(mut bytes) => {
+            bytes.truncate(crate::bytes::MAX_LEN);
+            let bytes = if s.bytes_buffered == 1 {
+                Value::bytes(crate::bytes::Bytes::whole(bytes))
+            } else {
+                let numbers = bytes.into_iter().map(|b| Value::Nat(u64::from(b)));
+                crate::prims::list(s, numbers.collect())
+            };
+            cells::wire_bytes(s, bytes)
         }
     }
 }

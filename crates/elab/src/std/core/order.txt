@@ -19,6 +19,7 @@ Text
 Int
 Effect
 Function
+Bytes
 IO
 DecEq
 Compare
@@ -26,5 +27,6 @@ CompareData
 Ord
 OrdDerived
 Show
+BytesInstances
 Arith
 AddMul

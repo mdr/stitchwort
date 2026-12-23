@@ -73,6 +73,7 @@ std_ctors! {
     WIRE_NUMBER: wire_number = "Host.Wire" "Number" 1 1;
     WIRE_WORDS: wire_words = "Host.Wire" "Words" 2 1;
     WIRE_ITEMS: wire_items = "Host.Wire" "Items" 3 1;
+    WIRE_BYTES: wire_bytes = "Host.Wire" "Bytes" 4 1;
 }
 
 /// `Ordering`'s tags, which the comparing natives make: it isn't in
@@ -160,6 +161,10 @@ pub(crate) fn wire_words(s: &Shapes, text: Value) -> Value {
 
 pub(crate) fn wire_items(s: &Shapes, items: Value) -> Value {
     Value::data::<{ WIRE_ITEMS.fields }>(s.wire_items, [items])
+}
+
+pub(crate) fn wire_bytes(s: &Shapes, bytes: Value) -> Value {
+    Value::data::<{ WIRE_BYTES.fields }>(s.wire_bytes, [bytes])
 }
 
 pub(crate) fn other_error(s: &Shapes, path: Value, message: Value) -> Value {

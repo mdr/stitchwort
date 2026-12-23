@@ -1,9 +1,8 @@
 -- The first service as it runs today: POST /quotes with JSON, GET /zones/{id},
 -- its tests, and the one-line `main` of first-service.md §0. Everything it
--- uses is the real library. What is left of the stand-ins: the codecs the
--- `@[json]` mark will write (SW-7692), and, inside the library, the
--- sockets under `Http.serve` (SW-7709): until they arrive `main` stops at
--- once, saying it can't listen.
+-- uses is the real library, sockets included: `stitchwort build` it, run
+-- it, and `curl 127.0.0.1:8080/zones/3`. What is left of the stand-ins: the
+-- codecs the `@[json]` mark will write (SW-7692).
 namespace Quotes
 
 import Std (Bytes, Described, Fail, Http, IO, Json, List, Nat, Option, Result, SafeNat, Text, Throw)

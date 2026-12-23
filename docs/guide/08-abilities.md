@@ -610,7 +610,7 @@ theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComp
 def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 ```
 
-It listens, then takes one connection at a time: reads one request (within 30 seconds for the whole request), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end. It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it aren't in the library yet: until they are, `main` stops at once and says so.
+It listens, then takes one connection at a time: reads one request (within 30 seconds for the whole request), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end. It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it are `Net`'s ([the network](#the-network)), so it serves under `stitchwort run`, `--native` and in a built executable, on Linux and macOS, and not under `--js` or in the playground.
 
 ## `IO` and `main`
 
@@ -667,6 +667,62 @@ def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ()))
 ```
 
 In the playground there is no environment, so every variable reads as not set.
+
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits. Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+
+### The network
+
+`Net` is the ability for listening on a port and talking to whoever calls. `Net.listen (interface, port)` starts listening (`Net.Interface.Loopback` for this machine only, `Everywhere` for every address; port 0 lets the system choose, and the answer says which), `Net.accept listener` waits for the next caller and gives a `Socket`, `Net.receive (socket, limit)` gives the bytes that have arrived, `Net.send (socket, pieces, limit)` sends a list of `Bytes`, and `Net.close` and `Net.stopListening` give things back. Each of the first four answers a `Result` whose error is a `Net.Error`.
+
+A `receive` answers `Arrived bytes` with whatever has come so far, at most 64 KiB, and never waits for a whole message; `Closed` when the caller has hung up; and `TimedOut` when nothing came within the limit. Both `receive` and `send` take a `Duration` (`Duration.ofSeconds 5`, `ofMillis`, `ofMicros`), so one caller who goes quiet can't hold up a server. A program may have 1,024 listeners and sockets open at once, and any it leaves open are closed when it ends. A socket that has been closed is `Stale` in every operation.
+
+`Net.close` hangs up at once. If the caller has sent bytes the program hasn't received, that can cost the caller the answer just sent, so a server that answers and hangs up calls `Net.finish socket` first: it says no more will be sent, the caller sees the end of the answer, and the program goes on receiving until `Closed` (or a time limit), then closes.
+
+`main` puts the real network on with `Net.real`; a test uses `Net.scripted`, which takes what each caller says, in order, and gives back what each one heard, so the loop is tested with no socket and no waiting. A scripted caller with nothing left to say is silent, and when no caller is left `accept` answers `Stopping`, which ends the loop:
+
+<!-- snippet: net.sw -->
+```stitchwort
+-- Chapter 8: an echo server, on the real network in `main` and against scripted callers in a test.
+import Std (Bytes, Duration, IO, Listener, Net, Socket)
+import Std.Net.Received (Arrived)
+import Std.Net.Step (HangsUp, Says)
+
+-- Sends back what arrives, for at most `turns` pieces, then hangs up.
+def echo (socket: Socket): (turns: Nat) → {Net} ()
+  | 0 => Net.close socket
+  | Succ turns =>
+    match Net.receive (socket, Duration.ofSeconds 5) with
+      | Ok (Arrived bytes) =>
+        match Net.send (socket, [bytes], Duration.ofSeconds 5) with
+          | Ok _ => echo socket turns
+          | Err _ => Net.close socket
+      | _ => Net.close socket
+
+-- One caller at a time, for `callers` of them, or until `accept` fails.
+def serve (listener: Listener): (callers: Nat) → {Net} ()
+  | 0 => Net.stopListening listener
+  | Succ callers =>
+    match Net.accept listener with
+      | Ok socket =>
+        echo socket 100
+        serve listener callers
+      | Err _ => Net.stopListening listener
+
+test "each caller hears what it said, and is hung up on" :=
+  let callers :=
+    (Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "quiet after this".utf8]] (() =>
+      serve (Listener.fromNumber 0) 5)).snd
+  callers.map (.heard) == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
+
+def main(): {IO} () := Net.real (() =>
+  match Net.listen (Net.Interface.Loopback, 0) with
+    | Ok listening =>
+      IO.print "listening on ${listening.port}"
+      serve listening.listener 3
+    | Err _ => IO.print "can't listen")
+```
+
+`Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`". The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
 
 ## Files
 

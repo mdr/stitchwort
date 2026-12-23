@@ -18,6 +18,8 @@ mod float_paths;
 mod host;
 #[cfg(unix)]
 mod keys_mode;
+#[cfg(unix)]
+mod net;
 #[cfg(feature = "native")]
 mod optimize;
 mod partial_handlers;

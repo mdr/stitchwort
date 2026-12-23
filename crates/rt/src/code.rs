@@ -1777,6 +1777,8 @@ mod tests {
                 wire_number: zero,
                 wire_words: zero,
                 wire_items: zero,
+                wire_bytes: zero,
+                bytes_buffered: zero,
                 console_record: zero,
                 stop: zero,
                 files: FileShapes::NONE,
