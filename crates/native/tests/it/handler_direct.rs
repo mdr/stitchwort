@@ -1937,19 +1937,29 @@ def main(): {IO} () := IO.print "${go 2 3}"
 /// A loop that would start a runtime fold on each round, answering nothing
 /// itself, isn't translated, nor is the loop around it; one that answers as
 /// many operations as it starts folds is.
+/// The handler inside resumes, so it is such a fold (one that only catches
+/// is read in place: SW-7581).
 #[test]
 fn a_loop_of_residual_folds_is_left_to_one_fold() {
     let source = r#"
-import Std (Fail, IO, Nat, State)
+import Std (IO, Nat, State)
 
-def one (i: Nat): {State Nat, Fail} () :=
-  Fail.ensure (i > 0) "zero"
-  State.modify (n => (n * 3 + i) % 1009)
+ability Ask where
+  ask: () → {Ask} Nat
+
+def answered (prog: () → {Ask | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask _, k => k 0
+
+def one (i: Nat): {State Nat, Ask} () :=
+  let a := Ask.ask ()
+  if i > 0 then State.modify (n => (n * 3 + i + a) % 1009) else ()
 
 def caught: Nat → {State Nat} ()
   | Zero => ()
   | Succ rest =>
-    let result := Fail.toResult (() => one rest)
+    let result := answered (() => one rest)
     caught rest
 
 def around: Nat → {State Nat} ()
@@ -1962,7 +1972,7 @@ def mixed: Nat → {State Nat} ()
   | Zero => ()
   | Succ rest =>
     State.modify (n => n + rest)
-    let result := Fail.toResult (() => one rest)
+    let result := answered (() => one rest)
     mixed rest
 
 def main(): {IO} () :=
@@ -2735,6 +2745,15 @@ def main(): {{IO}} () := IO.print "${{State.run 0 (() => nestedAll 5)}}"
         true,
     );
     caught_in_place(&source, &["nestedAll"]);
+    // Neither catch is left as a fold in the direct code.
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        let twins = program.display_named("*nested*[handled]*");
+        assert!(
+            !twins.is_empty() && !twins.contains("%EffectFoldIn("),
+            "{twins}"
+        );
+    });
 }
 
 /// A catching handler of the program's own, written for one row, whose

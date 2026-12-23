@@ -2036,9 +2036,8 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         consts: HashMap::default(),
         size: 0,
     };
-    let mut stack: Vec<(&mut Expr, Option<Rc<Scope>>)> = vec![(&mut expr, None)];
-    let mut children = Vec::new();
-    while let Some((e, scope)) = stack.pop() {
+    let mut stack: Vec<&mut Expr> = vec![&mut expr];
+    while let Some(e) = stack.pop() {
         if let Some((ret, dispatch, c, s0)) = site(e)
             && let Some(conv) = cx.convention(ret, dispatch)
         {
@@ -2047,134 +2046,19 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
             // enclosing body: a site in a large function is as free to
             // inline as one in a small one.
             t.size = size(c);
-            let bound = bound_outside(&scope, c);
             // The walk goes on into the new code, which holds a copy of
             // each lambda it inlined, with the handle sites in it.
-            if let Some(new) = t.site(c, s0, bound) {
+            if let Some(new) = t.site(c, s0) {
                 *e = new;
             }
         }
-        match e {
-            Expr::Let(x, v, b) => {
-                // A computation or closure read once may be read where a
-                // handle site runs it, as one bound inside the site is
-                // ([`T::comp`]).
-                let read_once = |b: &Expr| {
-                    let mut reads = 0;
-                    super::walk_expr(b, |e| {
-                        reads += usize::from(matches!(e, Expr::Local(y) if y == x))
-                    });
-                    reads == 1
-                };
-                let value = (t.movable(v) && read_once(b)).then(|| (**v).clone());
-                let inner = Rc::new(Scope {
-                    slot: *x,
-                    value,
-                    parent: scope.clone(),
-                });
-                stack.push((v, scope));
-                stack.push((b, Some(inner)));
-            }
-            Expr::Match(x, _, arms) => {
-                stack.push((x, scope.clone()));
-                for arm in arms {
-                    let inner = arm.fields.iter().fold(scope.clone(), |parent, (_, slot)| {
-                        Some(Rc::new(Scope {
-                            slot: *slot,
-                            value: None,
-                            parent,
-                        }))
-                    });
-                    stack.push((&mut arm.body, inner));
-                }
-            }
-            _ => {
-                children_mut(e, &mut children);
-                stack.extend(children.drain(..).map(|e| (e, scope.clone())));
-            }
-        }
+        children_mut(e, &mut stack);
     }
     t.report("a handle site's body");
     Some(Body {
         frame: t.next,
         expr,
     })
-}
-
-/// A variable in scope at a point of a body, the innermost first: its slot,
-/// and its value if it is bound by a `let` to a closure or a computation
-/// that its scope reads once.
-struct Scope {
-    slot: Slot,
-    value: Option<Expr>,
-    parent: Option<Rc<Scope>>,
-}
-
-/// The variables in `scope` that computation `c` reads and whose value
-/// could as well be computed where `c` is: each with that value. The value's
-/// own variables must mean there what they meant at its `let`, so none of
-/// them is bound again in between.
-fn bound_outside(scope: &Option<Rc<Scope>>, c: &Expr) -> Vec<(Slot, Expr)> {
-    let mut out = Vec::new();
-    // The slots bound between a variable and `c`.
-    let mut inside: HashSet<Slot> = HashSet::default();
-    let mut node = scope;
-    while let Some(n) = node {
-        if !inside.contains(&n.slot)
-            && let Some(value) = &n.value
-            && mentions(c, n.slot)
-            && free(value)
-                .is_some_and(|free| free.iter().all(|y| *y != n.slot && !inside.contains(y)))
-        {
-            out.push((n.slot, value.clone()));
-        }
-        inside.insert(n.slot);
-        node = &n.parent;
-    }
-    out
-}
-
-/// The variables `e` reads from outside it. `None` if it nests too deeply
-/// to say.
-fn free(e: &Expr) -> Option<HashSet<Slot>> {
-    fn go(e: &Expr, bound: &mut Vec<Slot>, out: &mut HashSet<Slot>, depth: usize) -> Option<()> {
-        if depth > MAX_DEPTH {
-            return None;
-        }
-        let depth = depth + 1;
-        match e {
-            Expr::Local(x) => {
-                if !bound.contains(x) {
-                    out.insert(*x);
-                }
-            }
-            Expr::Let(x, v, b) => {
-                go(v, bound, out, depth)?;
-                bound.push(*x);
-                go(b, bound, out, depth)?;
-                bound.pop();
-            }
-            Expr::Match(x, _, arms) => {
-                go(x, bound, out, depth)?;
-                for arm in arms {
-                    bound.extend(arm.fields.iter().map(|(_, slot)| *slot));
-                    go(&arm.body, bound, out, depth)?;
-                    bound.truncate(bound.len() - arm.fields.len());
-                }
-            }
-            _ => {
-                let mut children = Vec::new();
-                super::push_children(e, &mut children);
-                for child in children {
-                    go(child, bound, out, depth)?;
-                }
-            }
-        }
-        Some(())
-    }
-    let mut out = HashSet::default();
-    go(e, &mut Vec::new(), &mut out, 0)?;
-    Some(out)
 }
 
 fn children_mut<'e>(e: &'e mut Expr, stack: &mut Vec<&'e mut Expr>) {
@@ -2747,17 +2631,13 @@ impl T<'_, '_> {
     /// A handle site: `let s = s0`, then a match on `T(c, s)` that runs the
     /// return clause or the raised operation's clause. `None` leaves the
     /// site as it is.
-    ///
-    /// `bound` are variables `c` reads from outside it, each with a value
-    /// that may be read in its place ([`bound_outside`]).
-    fn site(&mut self, c: &Expr, s0: &Expr, bound: Vec<(Slot, Expr)>) -> Option<Expr> {
+    fn site(&mut self, c: &Expr, s0: &Expr) -> Option<Expr> {
         // What an earlier site in the same body learned is about its own
         // slots: the lowerer reuses slot numbers across sibling scopes, so
         // a slot that site bound may be a variable this one reads from
         // outside `c`, which `T` never sees bound.
         self.known.clear();
         self.consts.clear();
-        self.known.extend(bound);
         let conv = self.conv();
         let (ret, dispatch) = (conv.ret, conv.dispatch);
         let program = self.cx.program;
