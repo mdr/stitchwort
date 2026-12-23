@@ -26,33 +26,33 @@ Main.takeWhileOrder 321fac6b9815352ce4a69e90c09755e7fc6206b92497e3e94524ed69d50a
 Main.flatMapOrder 95b59a1c88873dc6bd294d30f50a9e22031c477cf22fa7157f05d6206739f482
 Main.partitionOrder 757395b29c4f2de5a8ff246982aa91628191e22b896f0ae03f1088a06b54f5f4
 Main.spanOrder 68acbff1493b5d70ee0f40f0b55cdc3349bed88ad1da8fe1e85c73395374ecc0
-Main.test "filter: in order, once each" df6d1567cd4a330c067c74a72a0d304af32ba8485833a98412f5f9bd72ff35ca
-Main.test "foldLeft: in order" 21be09629ab082dde4a1d739a6f02e6717f945ba15aa9d97474d3074a6684a64
-Main.test "foldRight: last to first" c609e099daee3bb895ae301b2d5102402a79c778b754805259e02cf16249cdab
-Main.test "sumBy: in order" 237de5acb96668cc93f568ab325e40dc4039daa70ac9ae7af8f959eb39aaf499
-Main.test "count: in order" 907af12166d4b7e8ae459479258353dfa0527725c5bf6e5184715686fb3ff0c2
-Main.test "any: stops at the first yes" f972a43749985d08c554bd10eaefac2e0242300c0885628d6cd2d4ad43f8d070
-Main.test "any: all of them for no" 1c3182c86bd7bdad4256a62083577fe404ac348e61506e87b7144bbdf420a544
-Main.test "all: stops at the first no" 982ddde2c676e0be8e2cf4b78feb3533e0864531d9c4b0d4ccd69bd17ae3d4ea
-Main.test "all: all of them for yes" 09248522a3749adaf683f29da99932ba53e3d29d50897573d55ef8304b27b996
-Main.test "find: stops at the element found" a9fd1c98f0391276e12e07bf0207afec7755d523693a01979cbdbedab93f7f61
-Main.test "filterMap: in order" a69bb69164fb7bbcef1778894d186d31f48b60f866010fb3ea6593b4118e522b
-Main.test "findMap: stops at the first Some" fb23c182bd7a2cafab2ec2612cc3fcff30d7ea17f0e4f13ee0c6599d8ae19428
-Main.test "findMap: all of them for None" 5caf3e6dce975d7523307a86becd350226e5c5f7351029763ff85a8fd2ea6aaf
-Main.test "takeWhile: stops at the first no" 895a8127a42dbed04139591a59c3310322f8483af950dba8566470bf03774031
-Main.test "flatMap: in order" 5e4516416704eea64c5c079490be5ff4bb65b3086ad07b881601786c79f4e2d0
-Main.test "partition: one pass, in order" a7e7e4447e419cbee95907b602fb03091e9143a0148d9ea708abd48a117bc0d7
-Main.test "span: one pass, stops at the first no" d71c0837c4ea5189026645ad2b534eb4ad2e006fd966e6bace5a43f2eccb62e2
+Main.test "filter: in order, once each" 9a8956b17bf0b5c335854a46b6756fbb14675340eb104c39bd15ca59c29327c1
+Main.test "foldLeft: in order" 1b5172e99ad8b9a8edb47398cc5a528296d9489a286cace0fd8346d40cced475
+Main.test "foldRight: last to first" c0d6bdaf3f12feab1a1691f0c9a94275d99a5230f081729bfe72fef288d56691
+Main.test "sumBy: in order" 16f2721baa5f075a540f2e56b56ff9df3fbbfac5de21911564d819f5bd9ea85c
+Main.test "count: in order" eac44e2f9e9244910fd35ec81c846c89b5c2f3fb8df67959f5864edb15c0d910
+Main.test "any: stops at the first yes" 7ce648643b3fd9c5e962460f89d9f72cb95e6bb90016b5e696f888d8929ef7e7
+Main.test "any: all of them for no" e51e98441f79be6a05b0b1ddc85991d3b2c809b74bd7f66ddaee65a0815c3fa9
+Main.test "all: stops at the first no" 5a0e5d47009c140e1f288d892d922413525c7863a60c98a6cebcb830f81604fc
+Main.test "all: all of them for yes" 2d5fdf62e17ebf9fdd35425d7c8b7095d0e99b49a437d9c85b4f8ee42f79f379
+Main.test "find: stops at the element found" 4b997aff28d242e48abbe1f4a461f21ecf89a1e1da19c3834df229025d36e0d0
+Main.test "filterMap: in order" 1642f3af0a6480ff85095c20575cd84c2af7fc6936a4f856a92150b03338e456
+Main.test "findMap: stops at the first Some" 773a0489ff796a7516a715b4d7fa44613226a4c642bfa3f8ef705242bf6f51d4
+Main.test "findMap: all of them for None" c74a35cb7de49c2213d4c9a7ae00a3fa242ba642bff2efe584b42da74f963e42
+Main.test "takeWhile: stops at the first no" 4abd5715d057f507230c6766a3f9ac036cefe14975c3caf52d3360f2e89d00b9
+Main.test "flatMap: in order" 98de7a3928220449e40ebe8985feb08a16336c9c3e199a71f06aaac78cc6450b
+Main.test "partition: one pass, in order" f5cc16661342c8a3b7499d1cc56ad5954f880069e17e02c6550396288e6eeda6
+Main.test "span: one pass, stops at the first no" 44578d92985059cda690b3ebc094a552fce89e75e02801ec8b59d19d2fae1288
 Main.isSmall 41b0dfd6a2bdf5a14283128304661a05a671e55f1aa01556ede2ffc345ed4c34
 Main.filterFirstBad bda47d8271fdf7bf21b5007f845cb0780dcf941966587748b914bed93ac3524d
 Main.partitionFirstBad 1fd94350052e24a2c952a7ae96410fb841c51f41cdf71e550ea4575f9d8d5606
 Main.countFirstBad 2f63928127f8952f73c792d9cc4c36c4f88c4970b8cefd02ce468fb3e2ac3127
 Main.allFirstBad 1396fc065ab4cc528596cb4b674ce278a9d319d7fa9b4814ac0e841da7dddb43
-Main.test "filter: the first bad element" 1e4ea1f98aae2712fcebce79187965635a58be3d6e818adae79b75c0b31fd9a0
-Main.test "filter: all good" 7efa8172d0cd7d26e82eb0efa9139c27c3bb1cd357ba705374718f1524dce4e9
-Main.test "partition: the first bad element" c79396d52774456287030ffa6875d6f8aa49d31a8007d4c99efab39a7a9826ae
-Main.test "count: the first bad element" d3120747b622d3121f0187261c4d88acb7ea088adc4eccb9f11661272b58f461
-Main.test "all: the first bad element" 81015a9a6b838878213729ad03460c79d8fdf0336439458ecbee32001066bd1f
+Main.test "filter: the first bad element" 21c1a30320eaa145e2a3e6cf6f4f935d557deb15a90fb8ac69a32d80b33aa5f2
+Main.test "filter: all good" f6f72bb2cd83cad42662e3f78f1648f496902ffbc9bb41faa8e64d2f89bd8f83
+Main.test "partition: the first bad element" 2241b772a215c03daccbe828f1cee3b88b19d39dc6ddeec7b2de8b45ffa141cd
+Main.test "count: the first bad element" 79c9b8da81ce14b5bab8bc6117831a0b41017e27260beb1a91826dabde85f55d
+Main.test "all: the first bad element" 6d561cf7b9e59b3ba5d3e92a53d3bbb875a5c14b8afb2b6a0beabb4ae2d2d4cc
 Main.pureFilter 3f522ae4eb659917d5bb6678eacf363e8c8dd3e3f981c7437326e05d584443b4
 Main.pureFilter.eq1 28ad810927d8cedba36ebd07592b27c09c537b3d6c476a86f238a30332a56469
 Main.pureFilter.eq2 e697e88e487db26ffca814dbdf9258894c463af64b6c33d54ed5258c7034015e

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Colour e9f261d3ae42b20b81f9ee97185adac5766e100ed3335d3bacb45221c44383e5
 Main.Colour.%tag a934adbac6a85b8773a850138b17dea37a162903216fb833e857af47d67387de
@@ -98,10 +98,10 @@ Main.both.eq1.or3 ec53039515b7387103ab3f2c7ebcdac9fad82b76ec2d481846b877616bd6ee
 Main.both.eq1.or4 f383e68c952b08dc2c46c141c152fdeaa2666172eb3b456f303d0eaa7d0b3876
 Main.both.eq2 7f3716c3bcae31b9d2d7fbaf2367210573240757303a044f9088b512012e746e
 Main.vowelsScore 7d822b8bc73c596536ec5488855ac881aaa4039a0511407c3a95d7a8e24f2f4d
-Main.test "warm" 284ba878c53d30f6f023f40c7d58b2a1f298caa2d691ed668a0b0d502eafcb79
-Main.test "vowels" 3420c69b288487c63b3ab1a70ba088a3a8553eca05cde97060472ee768d2ba4f
-Main.test "score" 8f8eb4c77b42d0a56ef10c4a778ee900bb1422725c03066afbce0e8b4b869957
-Main.test "inside a constructor" d043a495c9cefd9170b5cc1ebaed3de4cbaf3004e3b12afabaee65651822ccb2
-Main.test "inside a tuple" 199213266f2090294d1bbceaa4f75eaee9dfafa8c7d8efc565c789329d78a475
-Main.test "inside a list" d8423d426ddc8f71cd57c1c445245845aa1eb8a7fc8a9e55b4c656cc1a57d100
-Main.test "several patterns" f6c608aa70e3f56a2888dfd88c7d2b4f041f12f769b62fd4d7f99c8d2f9c58ee
+Main.test "warm" 38b33a8bd9f9e870292b929038590a9c9b756126d75b1b9aacc8b664b35231cd
+Main.test "vowels" 9b78fd5a45a1061f3721275281a6b75ad874e4b2c9af2814c8770e5bf2d5021e
+Main.test "score" 1ec2c3e071464ff275c5245950624d420d56f17f6792e9e65298473b1bb7d63e
+Main.test "inside a constructor" fe6f011cfaf377f7ab706470bc952a7bb2b0971216ab2ac0d40d9ae896ba4f63
+Main.test "inside a tuple" 227b67e84835d4b8eb6b2904da0d2d660d5793f41acba3412933c7f075da6d0f
+Main.test "inside a list" f83f01e7af1d2562169c33c5d48eb6e0d4b6b9aeedf0cf867d7f11a74ba6f2c5
+Main.test "several patterns" 46c6737ed793acd470a978fb69f683f761948e1f7d51ad859ef96b3a5b659e71

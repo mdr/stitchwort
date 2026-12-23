@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Pretty 3848de3611a3314e5ca58a11a6734eeb69218f34018f3ece702be04d1b54bd29
 data Main.Root f90303ee8c9890b406d3e1e392c878b04fbec7afe9b20f717af2447c81ba1245
@@ -32,8 +32,8 @@ Main.loud 8f89df3344c8e5fd32631b5c0183717893163995c2b581322438ba4f194ad514
 Main.local 6c53ed3880fe5a793a6a983af3282485e098e1cdef84cb2c79186a10878db55e
 Main.sideBySide 40e9820a9287e9d1a45e1c1a1d9d1cb4963c5ab284883b9d865487ab0c79fef0
 Main.viaLeft f78049d06189755950b71383395098eaef5f447840eeca078a4db464411f4c4d
-Main.test "global" 01136f6f5255c499a9dfe1f0664aaabf5a2fcad2f01890ddc105e3df484d6ffb
-Main.test "local wins" 2c563789fcbdbae56dbb4b01617e133e14b5f775090b084184122d3ca0297741
-Main.test "side by side" eaa9654bcc650843d03529defd9a66ad5d3d1c222bd34459e6fde78df18bb604
-Main.test "via left" 39d882380862b54709ea11180071bd702d47bc1b60d01858ade20709d3ea7ff3
-Main.test "same routes" 8d0a2964abc267d5457d754781e3d4c0f28acd27362dad7eefad7e2e39175cbb
+Main.test "global" aa1ee4e9046e60f67e42e00658bce25768c91f0e4d07acfc255a5467b04c2580
+Main.test "local wins" f9454ee8cd6a32c7cd9071857eab3a9884356b553ff9e6a92d31b35f59dae1f1
+Main.test "side by side" 0ba5413808aa1011d5e4d3112630c27ed72f37019ac2f65b00f84dc19eb5a275
+Main.test "via left" da5214927dfbcc475b0273baaa3a107e82fb1c989fc2b23376cb45fe391068a6
+Main.test "same routes" 4c8382dcc53579194324a5e052e0793b355285da5768c6b72b527a0d46b7a952

@@ -29,40 +29,61 @@ def List.tailOf: (xs: List a) → List a
   | [] => []
   | [_, ..xs] => xs
 
---| Decides whether two non-empty lists are equal, from decisions about their heads and tails.
+--| Decides whether two non-empty lists are equal, from a decision about their
+--| heads, and one about their tails that is made only if the heads are equal.
+@[noReceiver]
+def List.decConsThen (x y: a) (xs ys: List a)
+    (headEq: Decidable (x = y))
+    (tailEq: Unit → Decidable (xs = ys)):
+    Decidable ([x, ..xs] = [y, ..ys]) :=
+  Decidable.map
+    (Decidable.andThen headEq tailEq)
+    (pq => J (y' p' => [x, ..xs] = [y', ..ys]) (Eq.cong (Cons x) pq.right) pq.left)
+    (e => Both (Eq.cong (.headOr x) e) (Eq.cong List.tailOf e))
+
+--| Decides whether two non-empty lists are equal, from decisions about their
+--| heads and tails, both already made; see [`List.decConsThen`].
 @[noReceiver]
 def List.decCons (x y: a) (xs ys: List a)
     (headEq: Decidable (x = y))
     (tailEq: Decidable (xs = ys)):
     Decidable ([x, ..xs] = [y, ..ys]) :=
-  Decidable.map
-    (Decidable.and headEq tailEq)
-    (pq => J (y' p' => [x, ..xs] = [y', ..ys]) (Eq.cong (Cons x) pq.right) pq.left)
-    (e => Both (Eq.cong (.headOr x) e) (Eq.cong List.tailOf e))
+  List.decConsThen x y xs ys headEq (u => tailEq)
 
---| Equality of lists, from equality of their elements.
+--| Equality of lists, from equality of their elements, which are compared up
+--| to the first that differ.
 @[noReceiver]
 def List.decEq (d: (x: a) → (y: a) → Decidable (x = y)): (xs: List a) → (ys: List a) → Decidable (xs = ys)
   | [], [] => Decidable.yes byComputing
   | [], [y, ..ys] => Decidable.no (List.nilNotCons y ys)
   | [x, ..xs], [] => Decidable.no (List.consNotNil x xs)
-  | [x, ..xs], [y, ..ys] => List.decCons x y xs ys (d x y) (List.decEq d xs ys)
+  | [x, ..xs], [y, ..ys] => List.decConsThen x y xs ys (d x y) (u => List.decEq d xs ys)
 
---| Decides whether two pairs are equal, from decisions about their parts.
+--| Decides whether two pairs are equal, from a decision about their first
+--| parts, and one about their second that is made only if the first are equal.
+def Pair.decMkThen (x1 x2: a) (y1 y2: b)
+    (fstEq: Decidable (x1 = x2))
+    (sndEq: Unit → Decidable (y1 = y2)):
+    Decidable (MkPair x1 y1 = MkPair x2 y2) :=
+  Decidable.map
+    (Decidable.andThen fstEq sndEq)
+    (pq => J (x' p' => MkPair x1 y1 = MkPair x' y2) (Eq.cong (MkPair x1) pq.right) pq.left)
+    (e => Both (Eq.cong Pair.fst e) (Eq.cong Pair.snd e))
+
+--| Decides whether two pairs are equal, from decisions about their parts,
+--| both already made; see [`Pair.decMkThen`].
 def Pair.decMk (x1 x2: a) (y1 y2: b)
     (fstEq: Decidable (x1 = x2))
     (sndEq: Decidable (y1 = y2)):
     Decidable (MkPair x1 y1 = MkPair x2 y2) :=
-  Decidable.map
-    (Decidable.and fstEq sndEq)
-    (pq => J (x' p' => MkPair x1 y1 = MkPair x' y2) (Eq.cong (MkPair x1) pq.right) pq.left)
-    (e => Both (Eq.cong Pair.fst e) (Eq.cong Pair.snd e))
+  Pair.decMkThen x1 x2 y1 y2 fstEq (u => sndEq)
 
---| Equality of pairs, from equality of their parts.
+--| Equality of pairs, from equality of their parts, the second compared only
+--| if the first are equal.
 @[noReceiver]
 def Pair.decEq (da: (x: a) → (y: a) → Decidable (x = y)) (db: (x: b) → (y: b) → Decidable (x = y)):
     (p: Pair a b) → (q: Pair a b) → Decidable (p = q)
-  | MkPair x1 y1, MkPair x2 y2 => Pair.decMk x1 x2 y1 y2 (da x1 x2) (db y1 y2)
+  | MkPair x1 y1, MkPair x2 y2 => Pair.decMkThen x1 x2 y1 y2 (da x1 x2) (u => db y1 y2)
 
 --| `Unit` (true) for `None` and `Void` (false) for a `Some`: how `None ≠ Some x` is proved.
 def Option.IsNone: (option: Option a) → Prop

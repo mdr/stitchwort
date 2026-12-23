@@ -12,7 +12,7 @@ Main.test "a name" ec2e4f61dd5cd47a30ef22d672fef25cea13edb5dc0a4fd4937c2cd2cd93f
 Main.fstOf 3ca7a9e33d0a180ec42e0506d402840101c706233ca2cc31703403dd6f84e377
 Main.test "a field" 621ce258781f294d057695958936b6f19d26ee03c7172b3e5ce5ec0ee5ffda22
 Main.test "a later argument" ae56ea919a9b858d3cc1f5ddc6b8816a63fbda501f6411744a299bb520028766
-Main.test "an argument of a lambda body" 5640674228c38e580bd71138c690ad18c9c20a262f88e1ef4c0746bc958285d3
+Main.test "an argument of a lambda body" 1a7d768d395cd3ec8c2cd5582d5a641c4f23279dacbaf336b04afc73b92e6735
 Main.test "the arguments take one atom each" fdcd17299ce46583a9efa62f2343b460b6af2ee65fda702d121fee76ddda0f80
 Main.test "the same term as the brackets" a789b080643b4419a11b7a2c966ebe53616a9fe182b3df015f70141161a9abce
 Main.sameTerm 6f58002e9196e781f0705510b56a6b35977714be1a4bb90a7c732ffade0e9e5a

@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.square fb06ad2a2a3d454e27287e89407d058fbd432286f6785fd4dc06f6b483f621de
 Main.test "square" db85301b25ea5000723b1163c8fe25ef89af39bf998cad36e50e29be87cb94d4
@@ -16,7 +16,7 @@ Main.inArm c372b410eec15de6642d742e994097426fa1aba526e3d2d752cf9bae9b72ed09
 Main.inArm.eq1 ac78404fae3091b596ebf955e2a9548c46704a01ba41dd8c6668049e6e44f3d1
 Main.inArm.eq2 c12cf7c6a5c81c066b932a48538e6b925d5fe44f058e37daea5c1ba3d6028e36
 Main.inLambda 15755a1244fbaa69a55f8f0082fa566e62520ee15cf0eb387c77c252f9717b33
-Main.test "positions" 774ec5edbccc27edd8313e0413526a992ba75dc270dbb7dafd3434b876986f1e
+Main.test "positions" 65c57d2bbd470d7feaa588abf994a1986f25320ed5ceca69f89f3b0c7d0f1aa9
 Main.hasIt ccdd78d06279b2713ebb048f4ecae15c918bd4a327d3b65cbb4092a3f10ba822
 Main.test "hasIt" e71081e2188dab4be407cdf29844a57701025dbd97c2d15ef85c0e6217084e2f
 Main.count c6d2ac1dc00ccc64173ef9a1b024ecda7b5313026122064a60b1fce0867545a4

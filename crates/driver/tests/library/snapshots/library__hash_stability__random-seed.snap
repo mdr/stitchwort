@@ -1,9 +1,9 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.main 5e3c8ceca8531a33489a1e81a24373a0bd730043a4370865d4aba28f034b6d46
-Main.test "main under simulate rolls the same every time" 21ff47dd08e1c5d43c1984ca4f184306fd3c0e4c844e7d3246700f7b8e72f27a
+Main.test "main under simulate rolls the same every time" 7418ef58820338498b8d375ea6892eed7c22d653c26bc4159fd861bc2aefe750
 Main.test "the seed is 0 under simulate" 1642ebf7c552300994e363a8b91bd6d32e9e98b18e61ca34fc01c72e14680311
 Main.test "simulateWith gives the seed" b2a9b9b0cceeb113827233f243c4d7b90c1944f4d698a99cc2151896aaa98443
-Main.test "main under simulateWith rolls what that seed gives" d46083863e4f3a1bfd13f0d71b0fbf56d79f6277ee76f2b24116bb0e30748edc
+Main.test "main under simulateWith rolls what that seed gives" 643a82c4cec71aced32f02c1337a9517262ca4c6ee9c245fffcb9c2e7fd84c35

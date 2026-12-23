@@ -40,4 +40,4 @@ Main.Turn.distance.update.distance.%match1 35f47031d4c90bef56fac06745075be8a3530
 Main.Turn.distance.update.distance a613bbe8c8ad11ae253a2cc0091a5b5062914ce81e0100b2eb912a069830e954
 Main.split b8857933a4836e49ad4f6e6d5bfa1369cfe5ba9bf47ef58f10e6c9d7b70c2fb3
 Main.split.%match1 dd4fde5fbf5f8eaa7a94c97ab32ffb8e48f512fdcee0f4caa8b7e8b715b348e5
-Main.test "own constructors beside Either's" 50cb5e85f055b7e9c903c6fbfc0f67ec0fbc069b8e1dde265f16b3cdaa678373
+Main.test "own constructors beside Either's" 399151513d586cce1da65fedd170918913250cf79967130f3f6c6221603ca745

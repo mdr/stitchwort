@@ -2,13 +2,13 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
-Main.test "a record of the library compares" 0f2a4ee1d9e8d359f1198011621a2ec57036d4d5fea49a64d90d80706dd7b2fc
-Main.test "records differing in a field are unequal" ca182f205b0b762bfd06f6956e81e164b4b9394c42e3dcefcd45eaa7be5f40b1
-Main.test "a record of the library orders by its fields in turn" e6ca121891069019a676ec8e63b33b4d8bfbce50770b95c7b9c1d14437feb236
-Main.test "its text lists the fields" 4b12c12dd079a9a040d4cb837d8b087468301b55575bf4d31cd179268f2b0993
+Main.test "a record of the library compares" d3d9f15f8a82e9916ae9576597d2846d3674d0d761747cb0a7d7f8bef968e085
+Main.test "records differing in a field are unequal" 81be3814bf381248c4e6af3e749c4c7567376312d94d6bebc73193d328268b2a
+Main.test "a record of the library orders by its fields in turn" e0de6890ff7ad2f43cc7fbf9777c31b774b5b4210aa84a83fecc7b5f624d6402
+Main.test "its text lists the fields" ed39aab3015673a0701c2643e1f6e5a7194ca75928136eb895352df8e813aa80
 Main.test "keys compare and keep their declaration order" ef47add0b923739fc07db710806056384e2355b5f49026a6ef4ad528b0347c0a
 Main.test "the kinds of a path" c1c7539dfe2a63ce88fbe4da3fd0ceda25824dec03427ffa3fcb79c130524564
-Main.test "file errors compare by constructor, then by what they carry" 8e9ed8e37b6a64a9cdfd0a23c435658569d5fc8d8d80fefb3a96ab1b99526965
-Main.test "entries and file information compare" 6f92554aefd11c4350f66de1147325fca3132cbf9abaaaa8f54ce4e0f789bd41
-Main.test "paths order by parts, then relative before absolute" a0c1454ae29ee4a4a71a5b47a89297a79342518e56f5eb6b685068a4c9161d0c
-Main.test "disks compare" f28ecb289005079281bc361cdbf422702eba7876a62a10f2c64aef795f07b2f5
+Main.test "file errors compare by constructor, then by what they carry" cfd7c2474de73d4f5c7169de5946378a0c926d12f23a5f36ff4c88fb9d07ca72
+Main.test "entries and file information compare" 4c62ed3921fcc08cd277ef5a70d3b7d0c80ec3388868b0ab6798f7542df46580
+Main.test "paths order by parts, then relative before absolute" badb5123702dbdae34991fc958ddbc8060c919e91eb94c1478a33572c009b6d1
+Main.test "disks compare" 32d0095bff2e4edf27637d15b092e3e3bbd0a561d252695a90679e665a6d0cd3

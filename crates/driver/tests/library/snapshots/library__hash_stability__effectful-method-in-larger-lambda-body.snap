@@ -52,17 +52,17 @@ Main.bodySays 24e941a149be534cee648087253a717b5b8b60847e88997b37da0ca1bef2a2d9
 Main.polyEffectful 3d44c914974838c125109b23cbd5dcf35dd7c8368d564a26c32dac808280cd9d
 Main.polyPure 956be539987e9b34f90535f5b89e1320b5468dbca94508b1290411b09ff30b48
 Main.productPlusOne 7717ed419836b15889ae0709bc90330da397fe10f532ba1c4db3eb9f14bbc31f
-Main.test "plus one" 31b7608489e86f8652cacb973f8621535d78e73c49a3231b6ae8e3ce37073a5e
-Main.test "the let fails as the method does" 5612e1d3cfc684c7b9e911be9b66ce795427ef03e10a3b560cb5b5a3793a742f
-Main.test "twice" 4ed2b2f2c08bee0314f87a4c6e63c36fbf982eba8e41b708104a6f861a487dc9
-Main.test "in a condition" 6a00cd54a404bc4ae77fd3b2a8d636c187c04f30027b457f14f778cb0ac508f2
-Main.test "a match on the result" c9aa350eb78f0cc53f01d5dc6523154485c1e30e7b061027f2e03fcf5cbf77f9
-Main.test "a match on the call" 3a058e8c01631e5aee678b1bf1150279575a9827b6f54a19558e3a5839236fe0
-Main.test "a match on the call, other branch" b09dd3a2ab31bd546cd8664174ef72a533ab0a735ea29969e9c869f41e5c0fd2
-Main.test "a match on the call fails as the method does" bab3c67ab10f64633166771f39ed14247444798901effd7533a67b342925f6f2
-Main.test "a match on a pure call" 41e620d3e6bbd842c424c5dbe2bac392cac53985152b8c737966cfbdbb5baa67
-Main.test "a match on a Bool call" e6f8f1383e5fe3cea435eebb434aa04a3bb9cc29ede9358c1e1469a0c01f4b2a
-Main.test "in a list" bddc2a8239c5344b11d8f129d549ccdcf8d17c5c50865267014e9a07b2463288
-Main.test "the body says the type" 19c24f2bd9f33f8ff348c95ffe6bc768627e7d74791be48da204fecc1579c1ce
-Main.test "a row variable, effectful" 26a8a94d9aa64675b3501d4f0ae0f2cd3dbdf6610b04e155b70d5ac0075b19b3
-Main.test "a row variable, pure" 28456d83fe7cf2325a3ef81a9f8fe86fb472dffc6284aee274fcfc1cf6d7dc23
+Main.test "plus one" 49a9583ece361692efb640e985468410fac219b067750d6fb08e56e534cc0a93
+Main.test "the let fails as the method does" a6e95a808af4c71acaf549d1589d6bea13b57ada3128f4b8d12fdf134425141a
+Main.test "twice" 8fbacc964049a7d199de5a211129617d9599d618794a1b4b9b6c4bd86e358976
+Main.test "in a condition" c67507b9b5401b7b2196f94910bcf412e8706f7cd75f7104803426aabd3376b1
+Main.test "a match on the result" c57ad9996e0f2713532045ab1f46db0124561c2f0758b4530bae2106318f3979
+Main.test "a match on the call" 1afb25ba00ded82b45ade0f14004564e58fe96b2a3f3454a8412dca2763889bd
+Main.test "a match on the call, other branch" c9985f02c86a52955a735699b93b6692c7f3c7fbfdc3cae1078cd175d90c0e81
+Main.test "a match on the call fails as the method does" 6ad28cebaa2fcde47a1d78f03b14b7ae2598e13bcc1808eea3299d1eb1bd0407
+Main.test "a match on a pure call" 7c4e79465fffcd90859764306b44b57fcb017cb7c39bc69d148d1e1ec1cc3f9e
+Main.test "a match on a Bool call" cd3289a95f7242409141d21d0d80aba7162ee96505de6c0cbb20318d39606257
+Main.test "in a list" de34c4ed80aa9bff31c2da1903969da7893e749e08a9f44b36d984616f8fcc8c
+Main.test "the body says the type" 94f59030829d7c0d840a9e0bb9ee1249bef466509a4b8c328463b8ab5792b9b2
+Main.test "a row variable, effectful" 57d4d0814342ccab41dc5dca0160056f09a2755f1f14215208a78e44b52cbf0d
+Main.test "a row variable, pure" bcdea451834e0af2965db4efa857ec6dad673e79364e12d6d7cb72cf601583fa

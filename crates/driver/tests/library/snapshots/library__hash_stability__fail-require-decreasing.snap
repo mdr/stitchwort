@@ -13,5 +13,5 @@ Main.countdown.%irrel a41086801c83c00c02dc69e7a7ee59ccfaa5c81063f46a03c12a41c507
 Main.countdown.%step.%match1.%plain 47f68413093f9588a291eb23c5b107472c4a56a1fef14599c6e81fe15d21543e
 Main.countdown.%step.%match1.%plain.%same cdb6094b9e1a4fb418113af7f30743e66f38f61b6abd872d051c2177e7b82b9b
 Main.countdown.unfold 088922bbe106a43207a9797645e7c5ad77f35d49dbf56c3e4b7db4e64f78997e
-Main.test "counts down" fcd36ebee5150b219173893e53cddad1e5a225edd844d7b13667d07869657acb
-Main.test "no rounds" b44e94d2d6a4feaf884b17d21c5ac344f1a15855ce7071f91096d968f70f0e8b
+Main.test "counts down" e22f498ee467ad0d8048bf1be424307dd25e5faaa6a0480925d2eff17566c64f
+Main.test "no rounds" 38bb464d9038f756d629a078a2c6f1390870cc7f0f21e095dbafea26ba7ceb7b

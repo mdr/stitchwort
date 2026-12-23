@@ -4,8 +4,8 @@ expression: lines
 ---
 Main.swap 0e5992a9a9685a141909f4dafb4bb596224681a64ee05ebcf198ede97bec2d87
 Main.there 098b4df2f23dfb8f34338964d3f4410ad8b7a8a95bab8709a4d1119ba7e96a95
-Main.test "a dot call to a method named then" 267e8f3ce4f626686147a97ab4c940cd089d7d3f23049eeec8dd03ed2953f295
-Main.test "then as a method section" d16ffebe0fdc266677fa00ce4cba40bbb2151b2d15cd53db1a9d78f94eef6fe3
-Main.test "a dot then inside an if's then" 1f142b0d6adaa4570e70cdfc65419caba67e66d964df3dea5b1b7d4892c188e0
-Main.test "the qualified name still works" abb07e80bc88b90aa0d54e6bc23f8f7d97436903037fde7369e7228bc01d1025
-Main.test "a spread of an if keeps its keywords" 5a21de9545d2451e703a4d9802fd4d2ae9b68217df1901a60ccf17da31c94b61
+Main.test "a dot call to a method named then" 553d8bae2eff49711d341abfce73cb45e176141f65e0b4764d825601ca59b132
+Main.test "then as a method section" 3a556799e175560b3e10cb6d85545a689d9203ab37153dccf8b6b9e6ffc82377
+Main.test "a dot then inside an if's then" 4b4812e8e0cba4e68264623ab3a7b1394cf87331a1f8932217afaf577df9e850
+Main.test "the qualified name still works" 7524cdb465a0cf60b92ef579e4199aca5abb2b3a2ecc3e6a13acffdd22f23736
+Main.test "a spread of an if keeps its keywords" 205d17615bc8d77c6bbc7940b7d85c86870712c376ecd470c2466a6c75531741

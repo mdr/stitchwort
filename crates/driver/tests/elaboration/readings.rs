@@ -316,7 +316,7 @@ theorem both [auto eq: DecEq a] (x y z: a) (h: (x == y && y == z) = True): x = z
 
 /// A decision whose test isn't the one its proposition's reading reads is
 /// warned about, whichever is declared first (§13); a reading of a
-/// connective, which `Decidable.and` decides generically, isn't.
+/// connective, which `Decidable.andThen` decides generically, isn't.
 #[test]
 fn a_decision_with_another_test_is_warned_about() {
     let program = "import Std (Bool, Nat)

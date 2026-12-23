@@ -34,7 +34,7 @@ P.Spec.test "dot" 9d3cf4b9db419bb4a5dfa02e2381aa1c38e9771129018f718758bafdde1584
 P.Spec.test "the type's own" 41ac102ee67960bbe82ffed548bda62470f8d18e225f7c7f9712b95a61ae8ee1
 P.Spec.test "qualified" 9d3cf4b9db419bb4a5dfa02e2381aa1c38e9771129018f718758bafdde158409
 P.Spec.test "full name" 9d3cf4b9db419bb4a5dfa02e2381aa1c38e9771129018f718758bafdde158409
-P.Spec.test "section" 1a3923c43f13d4c0d470fb616c41fb310f4e2bf277b29b4c239ecd88361b42cf
+P.Spec.test "section" ee98b75124cc17d0d246772bdc343451ffca5ea0d5eca4833aa9b184a53088fc
 P.Spec.test "nickname" a83785c96e82c42bca8bf93c6449565746cdf17a47fe428fb843525dae2c6458
 P.Spec.test "through a nickname" 50e5382f6fa91b134691c8c9d6ffa491f94f7eaedb459a8f44190932ef6cb88a
 P.Proofs.Grid.twice 16e721eaab11201bb7f19e52c666803c86e29cbd2753692faae5b5ea24e8b9d1

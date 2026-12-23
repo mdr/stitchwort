@@ -29,8 +29,8 @@ instance decBig (n: Nat): Decidable (Big n) :=
   { holds = isBig n, sound = (isBigReads n).forward, complete = (isBigReads n).backward }
 
 -- A reading whose proposition is a connective, decided generically by
--- `Decidable.and` from decisions of each side, isn't paired with that
--- decision: `Decidable.and` doesn't choose its test. No warning.
+-- `Decidable.andThen` from decisions of each side, isn't paired with that
+-- decision: `Decidable.andThen` doesn't choose its test. No warning.
 def inRange (lo x hi: Nat): Bool := Nat.leq lo x && Nat.leq x hi
 
 @[reading]

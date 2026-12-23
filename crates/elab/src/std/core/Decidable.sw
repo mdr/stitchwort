@@ -203,10 +203,11 @@ theorem Decidable.andComplete ∀ [p q: Prop] (dp: Decidable p) (dq: Decidable q
     | { holds = True, sound = s, complete = c } => dq.complete h.right
     | { holds = False, sound = s, complete = c } => c h.left
 
---| `p && q` is decided from decisions of each side: its test is the `Bool`
---| `&&` of theirs. Both are worked out before this is called (an argument
---| is), while [`Decidable.andThen`] decides `q` only once `p` holds.
-instance Decidable.and [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable (p ∧ q) := {
+--| A decision of `p && q` from decisions of each side, for two that are at
+--| hand: its test is the `Bool` `&&` of theirs. Both are worked out before
+--| this is called (an argument is); [`Decidable.andThen`], which conditions
+--| use, decides `q` only once `p` holds.
+def Decidable.and [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable (p ∧ q) := {
   holds = Bool.ifThenElse dp.holds (u => dq.holds) (u => False),
   sound = Decidable.andSound dp dq,
   complete = Decidable.andComplete dp dq
@@ -226,11 +227,10 @@ theorem Decidable.andThenComplete ∀ [p q: Prop] (dp: Decidable p) (dq: Unit �
     | { holds = True, sound = s, complete = c } => (dq Trivial).complete h.right
     | { holds = False, sound = s, complete = c } => c h.left
 
---| `p && q` decided as `if p && q` decides it: `q` only once `p` holds, so
---| `q`'s decision is passed unevaluated, and the test is the `Bool` `&&`. An
---| `if` on `p && q` whose branches use its proof (`if b != 0 && c != 0 then a
---| % b`) is decided by this.
-def Decidable.andThen [p q: Prop] (dp: Decidable p) (dq: Unit → Decidable q): Decidable (p ∧ q) := {
+--| `p && q` is decided from a decision of `p`, and of `q` only once `p`
+--| holds: `q`'s decision is passed unevaluated, and the test is the `Bool`
+--| `&&`. So `if h: p && q` skips `q` when `p` is false, as `if p && q` does.
+instance Decidable.andThen [p q: Prop] (dp: Decidable p) (dq: Unit → Decidable q): Decidable (p ∧ q) := {
   holds = Bool.ifThenElse dp.holds (u => (dq Trivial).holds) (u => False),
   sound = Decidable.andThenSound dp dq,
   complete = Decidable.andThenComplete dp dq
@@ -253,12 +253,38 @@ theorem Decidable.orComplete ∀ [p q: Prop] (dp: Decidable p) (dq: Decidable q)
     | { holds = False, sound = s, complete = c }, Inl a => Void.impossible (Bool.falseNotTrue (c a))
     | { holds = False, sound = s, complete = c }, Inr b => dq.complete b
 
---| `p || q` is decided from decisions of each side, both worked out first, as
---| for [`Decidable.and`]: its test is the `Bool` `||` of theirs.
-instance Decidable.or [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable (p ∨ q) := {
+--| A decision of `p || q` from decisions of each side, both worked out first,
+--| as for [`Decidable.and`]: its test is the `Bool` `||` of theirs.
+def Decidable.or [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable (p ∨ q) := {
   holds = Bool.ifThenElse dp.holds (u => True) (u => dq.holds),
   sound = Decidable.orSound dp dq,
   complete = Decidable.orComplete dp dq
+}
+
+--| What [`Decidable.orElse`]'s test says when it is `True`.
+theorem Decidable.orElseSound ∀ [p q: Prop] (dp: Decidable p) (dq: Unit → Decidable q)
+    (h: Bool.ifThenElse dp.holds (u => True) (u => (dq Trivial).holds) = True):
+    p ∨ q :=
+  match dp with
+    | { holds = True, sound = s, complete = c } => Inl (s byComputing)
+    | { holds = False, sound = s, complete = c } => Inr ((dq Trivial).sound h)
+
+--| What [`Decidable.orElse`]'s test says when `p ∨ q` holds.
+theorem Decidable.orElseComplete ∀ [p q: Prop] (dp: Decidable p) (dq: Unit → Decidable q)
+    (h: p ∨ q):
+    Bool.ifThenElse dp.holds (u => True) (u => (dq Trivial).holds) = True :=
+  match dp, h with
+    | { holds = True, sound = s, complete = c }, h => byComputing
+    | { holds = False, sound = s, complete = c }, Inl a => Void.impossible (Bool.falseNotTrue (c a))
+    | { holds = False, sound = s, complete = c }, Inr b => (dq Trivial).complete b
+
+--| `p || q` is decided from a decision of `p`, and of `q` only if `p` is
+--| false, as [`Decidable.andThen`] decides `p && q`: the test is the `Bool`
+--| `||`.
+instance Decidable.orElse [p q: Prop] (dp: Decidable p) (dq: Unit → Decidable q): Decidable (p ∨ q) := {
+  holds = Bool.ifThenElse dp.holds (u => True) (u => (dq Trivial).holds),
+  sound = Decidable.orElseSound dp dq,
+  complete = Decidable.orElseComplete dp dq
 }
 
 --| What [`Decidable.iff`]'s test says when it is `True`.
@@ -280,8 +306,8 @@ theorem Decidable.iffComplete ∀ [p q: Prop] (dp: Decidable p) (dq: Decidable q
     | { holds = True, sound = s, complete = c } => dq.complete (h.forward (s byComputing))
     | { holds = False, sound = s, complete = c } => Decidable.notComplete dq (y => Bool.falseNotTrue (c (h.backward y)))
 
---| `p ↔ q` is decided from decisions of each side, both worked out first, as
---| for [`Decidable.and`]: its test is whether their tests agree.
+--| `p ↔ q` is decided from decisions of each side, both always needed: its
+--| test is whether their tests agree.
 instance Decidable.iff [p q: Prop] (dp: Decidable p) (dq: Decidable q): Decidable (p ↔ q) := {
   holds = Bool.ifThenElse dp.holds (u => dq.holds) (u => Bool.not dq.holds),
   sound = Decidable.iffSound dp dq,

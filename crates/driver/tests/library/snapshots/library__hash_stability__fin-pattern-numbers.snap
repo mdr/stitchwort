@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.size 73613e3d81fb6e5314b0624480d08f7b548d61b0b5b9f9456117f814ea29359a
 Main.size.eq1 612c57863f4eb822a1b4459ee816f7783dbbb105b10eb0a52aeb34d60e4d024d
@@ -10,5 +10,5 @@ Main.sizeTwelve f387f692966c845779911ed000cae6aae2a5d39d4dd08866b36547ee614071c7
 Main.sizeOther e7d9776b161ea2aacb2745371f2c30c9d8e553e98e721941ed686b8a203e3658
 Main.far daec3d48de4d8f181facee174e57b160b4fc2e7f0481a2da8d0cfa5ab33dcd78
 Main.far.eq1 28318e04a2d93bc65d362ff026071559bcc8a9c1d01280979cbfe2de6fec1df6
-Main.test "a million" 2ee21e46077b2a48a56b0d5bf8c1c6edbb98c881768c38c11744bf616a2a43f0
-Main.test "one less" c0e44c1dc34154ecdeb5f37a86f1a986781a42123d9d6857b8fd7c681487317c
+Main.test "a million" 9b96a1d1afd77b9492786f354e5d778702e7e737d500c995e29a357ee51a97a9
+Main.test "one less" 10d9547f132a57a00d9a9fa914844f2a5572c0791776467eb0da90edb8b23bf0

@@ -1,12 +1,12 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
-Main.eqTexts 05975e52e1d01f6ca1130450cad7081dc1196f4209cad9c563d83e0a548ab2ae
-Main.eqTexts.eq1 0d848b138b7182fcbcd8a4d80437a963a2afaeddcad46737ab48eaebaa3a08f4
-Main.eqTexts.eq2 ea146df246ccc298d8b18a5bffe9ab8cacc4000a0edb9cb590dae865ae102053
-Main.eqTexts.eq3 b8b5d25c4bf07250c009f72e202ea163af294f6c2b42480df63d70c21d6faed6
-Main.eqTexts.induct 5e44ecce6c8a07e32e718f8099ddb55dcaa418f34b15d1e6fe10b5ac7c132f26
+Main.eqTexts 9d52f5392fbd31f2c7d4c8009076e3af2a982d5831ee2b5b9d660311d869edab
+Main.eqTexts.eq1 8f4e24c4d3433f9e75dcdc774b80e00e1b740c0397c1aeaee36d996eeb949094
+Main.eqTexts.eq2 e5b5aa840e34e7c2428162cb099a4bd01d720fea322d6006d093f7826b74c703
+Main.eqTexts.eq3 34ac5b6e7a512b5b973c14d50ee70c9903b924227a121d29dfe60e0a699a7ac3
+Main.eqTexts.induct c27dd42988d119a4e7c58d52d51d07f36b68d37b28379ee93c3d81a8dc26cc23
 Main.eqTexts.induct.%apart1 c19cccf83f4faf809802771549e2d68956cfd1ac5ea57b49220b6346180d2c5d
 Main.eqTexts.induct.%apart2 04c79910fd19165e20bc9cdd4e78d22b815f2614c0538deb6b7a24219955e618
 Main.eqTexts.induct.%field1 27636e6d793431afcb187c2e5bfb03ae3ab52afca323eb0072817942fe8879aa
@@ -19,32 +19,32 @@ Main.slurp 9eb9cdfbb669b60894105a9805fdecaa2682a36676a931da739116c6f14478d0
 Main.afterOne bc80e4227e2ad68acd4cedd8043dc3613a9ba4b4c3470eaa5eb54340a0c97b03
 Main.afterAll 5c2888bbfc22100ca524b58eb29ae0c94a8c9f99f91f2418311717d1f1ee4595
 Main.twice d797d67c8674f1d452b6023207af30e1971b0c4d161f608d3fb0533ab9ed9487
-Main.test "readAll gives every line, each followed by LF" a99e3bcfbb1724e8512415e438f5c32489bb0a2c591ff7c8365f9fb2629c78f0
-Main.test "IO.readAll is the same operation" 2eaeb8ce12b381276e7a92489952b52186b9798fb6844df27c12043badd9e962
-Main.test "readAll of empty input is empty" 9ddb8a9b1b73349625079882299cec4a5eafa4e2f581177b32c8ed4064bf0550
-Main.test "an empty line is kept" 0ab6c9ec5e90d6c494cac6ad5c57ff7635d59c740433c574e898667945595488
-Main.test "readAll after a readLine gives the rest" b6d539c3b1d90dedb1a52c4f1b37700c5ef916254c9ae25116a153e8052149d2
-Main.test "readAll after the last line is empty" 0de780408045f3cc819ec38000e71b9e6814ae89e3266899de929c42573ba66c
-Main.test "readLine after readAll is end of input" b5b3d7507c09035e6d7dbf7c4acb603554119919ca3bdcaef4c2e52f0afab3af
-Main.test "a second readAll is empty" 04890bd905a742d16df3b15e26d69f17408e02c7efb0fee9e4a31098944f546c
-Main.test "lines splits on LF" c841fa1cd32afdb1e53aa6ee982a40dca23425f35f5ec9dbc4f45d7dbd663d81
-Main.test "a trailing LF ends the last line" 91c4d071f2dc70f1c44bad597085c15df0e9d93353be93875a3686bc5f03beea
-Main.test "no trailing LF is fine" 063be967dcb41bac97e1e8b4c371c7f60db4093f5b5fe853b5a581a3643ee03b
-Main.test "CRLF is one line ending" 7d782a5e7683dd2df4a5668581d7856bf3162444492e1d61973e87c1cdb26370
-Main.test "CRLF without a final ending" 4cd0260e750657448ec8d7a1ce9a7e79ae71a33292c125b46cb152e9ee0b1568
-Main.test "empty text has no lines" 3d1eea09e76306434c8c60460fdb8dadb3d1f57c59072a284c63024a5ef867dd
-Main.test "a lone LF is one empty line" dc3723168c16e5810f3a875e2ab7a6394e0dba66df3f8d035ba1a2acdb88989e
-Main.test "empty lines are kept" e8d9a8f4d00065ffcfbcbbd16dc443c9c473795f5ff4c8b7c2837b0fdcb172f4
-Main.test "a CR elsewhere stays" bc817b44f16c37909ed1e9c79329b1878a618efec14414de2ce77136d220f741
-Main.test "a final CR without LF stays" 4882261b5f8e53e35fa6457e1a9c82708d0f63af523947242dc6a19c6ce7e5b3
-Main.test "only one CR goes before an LF" 028fcd2032bffaf60d4c62578483d8b7cc874a0a459abdcd7ecc20daabaf0bff
+Main.test "readAll gives every line, each followed by LF" 6ae49f4fdf6c1f364f035959e2c49d67241cc5b6699eb8a880688a815e4de190
+Main.test "IO.readAll is the same operation" f9de2b5ed6e7c26443a7e59c289e3de8f36d45cb7c89acceff48c13be1be6cea
+Main.test "readAll of empty input is empty" 16bd147c53ee7b7dbe61cd3dbc0d0949bbe465023fbc6312e2ee5318dd914e8d
+Main.test "an empty line is kept" e119ab7e1cff46996c7006b14342073504848fc722401e253fc8292f4b549595
+Main.test "readAll after a readLine gives the rest" 6be8fb3bfa1265a5c4f0019d228c934618eae65c2e4a4ea3034bf76f6d174cb0
+Main.test "readAll after the last line is empty" be9837bcd37cf30fb54ee4424e2c04deda90623b3e944b3deb4fb37394061120
+Main.test "readLine after readAll is end of input" a4c5fc7465bd2ae034a2fb0d1af9ebc248abcf5023c42baac601f31f60c64531
+Main.test "a second readAll is empty" b2d8ebe19ca01e7c05126c63dad7821329888009a60955966cb0be131159378d
+Main.test "lines splits on LF" 3fe30b3dc947a462e301077e7564d6e56c57d8e8e2e26f113d10a04d2e5ae091
+Main.test "a trailing LF ends the last line" b6c55616b079ceb6fbc2b7297d39a626a50d40e0567ca454508db5085ed6e9e3
+Main.test "no trailing LF is fine" 16922ca060ecd3991a99969140c6faa398a8ce8599abc2c908f00cf11507e9f3
+Main.test "CRLF is one line ending" ee8b1700d7c4c82373ae419376fc4bb7e0ab5982fe028e4eaa4baec027c6dba7
+Main.test "CRLF without a final ending" 2958cb5f8bb7b4f2c96620fb0e6ce82fdab214cb022a7a6102cb5ccc5a718734
+Main.test "empty text has no lines" d5b3a7cdb126b8168d510471c8ee71f406e59f36f5d985f872967105bd225a64
+Main.test "a lone LF is one empty line" 1f3b6dc7b85aaff18833ff55be72485a1fe72fd7a3384ce15b7e4984a06e4b4e
+Main.test "empty lines are kept" 95dad1a9bb8e7054d4873e8c90df086c916e75482c877a25798278d9ff7812a5
+Main.test "a CR elsewhere stays" f25fb3d610c44afd346066995c3ada2ab3de5812d0fa831b915a2f92d82a26be
+Main.test "a final CR without LF stays" 70099d08ddf12d45b529366faca748d51a05967b4b345e62cf27cbdf54c8e67c
+Main.test "only one CR goes before an LF" 5032f51e10b7bd77bae0f3244995f2ae31215aff2832b1638ab889dbfb212158
 Main.test "lines method style" f9c3fcc4c9da47504f137c8fe262a333bf2b7692808347a3bc8ee0ebb4f7897b
 Main.allLines 5af1b5c0496eb0be2f6b5d2f68260bf2a4cde9b36c90a7f3fb4183e7eb41002d
-Main.test "readAllLines is total under simulate" de0fc677adae70d8dee22bca6c26aa50b319d7d8a2fd89a976ed31cc3456180f
-Main.test "readAllLines of empty input is empty" 0807a30e37c990a1168e5a6f8abf88e318f53533aebf8a744230d5b2b5945479
-Main.test "readAllLines keeps an empty line" 97f5bfde8d897ea9a13ade131ecae5a25b0ec61e38697c64c2daed75414f7bae
+Main.test "readAllLines is total under simulate" b76dd15b1395bfdb4fd2ea89f98e36de245c3109dabdfcf8129bb6ee8944be71
+Main.test "readAllLines of empty input is empty" 35bc3144a48befc2f8a1e9a6d353c2e7af27bd91003c11150514c4db54898b17
+Main.test "readAllLines keeps an empty line" 7626c40e6de7cbc5efbc25ae034e2c0cc7ca013f114a9fe8b4d46bf5fcb4b19f
 Main.inputLines ee77d8f37be2ef911541588780af08a3492642a4feaef653fa19927d4fd14542
-Main.test "dot notation applies to the result of a zero-argument call" 5947e2f85d6f2c0b8119358dddc0903f2f498725ab03a792f8d05d92496a5591
+Main.test "dot notation applies to the result of a zero-argument call" 174de51b2ef8d054a9ed9bd5d8c75fe87f90c79b224bf0f1e32a52cf41b01338
 Main.countLines cb771a7bcf02f6d36fdfa1002b8d53c3b6375a0ae2461e49d80efb5d8b62d775
 Main.lineCount 3a2a52d7ea5163eca4ff95058a0e5f18a9869bd217258d9d35adb6c28d07db95
 Main.test "a call with no space is a single argument" 80ee9e68aeafa5507594d0cdb9410de07fe481c34edbd70a5e1744e6074069c1

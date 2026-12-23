@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.roll b64f3067c458c3ff8187530de2e4f55b191a8a8c57eb859b4b8cc9c7ec3e214c
 Main.test "unit parameter".%match1 c86eeff910bbb579e208a9afa70b0ad00c39505260be48f25cfa4cd84f00a3c8
@@ -8,7 +8,7 @@ Main.test "unit parameter" 722a08a4863e085f1c28ceb18ad33843b49c9e58fe6f7dc2c36c7
 Main.test "fixed by the use" 30c1de9b2864f35a65c89204f26f1b68a33a27cfde628ec432cfe3ddc9e9cc44
 Main.test "fixed by the body" a4349ae246f5ba56f9fd99c35bd275dba3e216233df8ac199282870ac930d423
 Main.test "several parameters" 30037acbfcf7333ab6b94bbb96a5409d143344dbf6bef14db002b86a2c75b5d8
-Main.test "used twice" 5a34edcdb49d6025161f5b7df9f0a8182544b529d0b59d0062d3c40baf5de151
-Main.test "passed on" 33fad84824b638f72e1ba6df2656fc3ff7982edc8c43237c295319392480624d
-Main.test "passed on, prefix" 33fad84824b638f72e1ba6df2656fc3ff7982edc8c43237c295319392480624d
+Main.test "used twice" ffa090e78dcf91665f88757ddcfff1e9d94c2af69b81c857d7b496c64643dbda
+Main.test "passed on" 755936e3aae617d1aa65068265d64216ea5b8687e04597905f4a6dafc6bdc506
+Main.test "passed on, prefix" 755936e3aae617d1aa65068265d64216ea5b8687e04597905f4a6dafc6bdc506
 Main.doubled cc933abf2e975f2f58ff6874755bd85225124eb535da4cc8100f2aad7335c536

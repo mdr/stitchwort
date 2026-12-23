@@ -1,11 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.parseAll 6c1858ea80017d253da4d5b11add6aff01a091b5937054a7fbe7d0e334b4d05d
 Main.small fb0a74d126082ca8dd198137a60f9927eaacf9aca01062c93c51c865b5262b35
 Main.smallOnes 6aaf432a90afd38fc971b8c07972af820292c2a65aeb117ebb3fa8f7d2fdb412
-Main.test "all numbers" 01854ec79e9da59b7ee10fcc90981197d241b92e09e56d07cbdfd646b0ab1d09
-Main.test "a bad line fails" b9040c095766b532ca20e6d20078f0b40a76d2e4378d496167e5ce7dfd2c8d73
-Main.test "a guard with an ability" efc12717744d01301bf9c63ee089e67c4ebfcf084f41502d0fadd4f014cb9f6e
-Main.test "a guard that fails" ce05f76e02abddf4c03f368fdfcfa22d04078a45f7562ac2e125e3913a333f56
+Main.test "all numbers" d5bb1150c1cf11d496879b89145a8f79a19f2b6036700091129d9c71e09e9ff4
+Main.test "a bad line fails" 14cc471c6291fa9fe75a5934946501563b16c36b7f179275f9354266595c3107
+Main.test "a guard with an ability" 4bdf07c8d1f0eea7bab2b0aa7da0dad2f9acfd2360e4aa767232d5d9a1e2526c
+Main.test "a guard that fails" 8dd97bbc7a102724ef56961f45c07c3170bf2811bcc68c8347d45770226987c6

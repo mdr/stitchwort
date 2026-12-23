@@ -966,6 +966,66 @@ fn list_builders_run_on_two_million_elements() {
     }
 }
 
+/// `if h: a ∧ b` runs `b` only if `a` is true, and `if h: a ∨ b` only if `a`
+/// is false, as the conditions without the name do (SW-7547), and `=` on
+/// lists and pairs stops at the first difference. JavaScript's is
+/// `run_js::the_right_side_of_a_condition_is_skipped`.
+///
+/// `deep k` is a frame per number, so running it for the `k` given is
+/// `E-RESOURCE`, not a test that hangs; so was `=` on lists this long when
+/// the tails were compared before the heads were looked at.
+#[test]
+fn the_right_side_of_a_named_condition_is_skipped() {
+    let path = source_file(
+        "skips-named-condition.sw",
+        "import Std (List)
+
+def deep (k: Nat): Nat := match k with
+  | 0 => 3
+  | Succ m => deep m + 1 - 1
+
+def both (n k: Nat): Nat := if h: n = 1 ∧ deep k = 3 then 1 else 0
+
+def either (n k: Nat): Nat := if h: n = 0 ∨ deep k = 3 then 1 else 0
+
+def nested (n k: Nat): Nat :=
+  let m := k + n
+  if h: (n = 0 ∨ deep m ∈ [1, 2, 3]) ∧ ¬(n = 1 ∧ deep m = 3) then 1 else 0
+
+def Guard (n k: Nat): Prop := n = 1 ∧ (deep k = 3 ∨ deep k = 4)
+
+def named (n k: Nat): Nat := if h: Guard n k then 1 else 0
+
+def same (xs ys: List Nat): Nat := if h: (0, xs) = (0, ys) then 1 else 0
+
+def main(): {IO} () :=
+  let n := IO.readAll().length
+  let k := 1000000000
+  let xs := List.replicate (n + 2100000) 7
+  IO.print \"${both n k} ${either n k} ${nested n k} ${named n k}\"
+  IO.print \"${same [1, ..xs] [2, ..xs]} ${same xs (List.replicate (n + 2100000) 7)}\"
+",
+    );
+    let mut routes = vec!["--machine"];
+    if cfg!(feature = "native") {
+        routes.push("--native");
+    }
+    for route in routes {
+        let output = common::cli_with("run", &[route])
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        assert!(output.status.success(), "{route}: {}", stderr(&output));
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            "0 1 1 0\n0 1\n",
+            "{route}"
+        );
+    }
+}
+
 /// A run that `timeout` (`SIGTERM`) or Ctrl-C (`SIGINT`) ends keeps what the
 /// program had already printed, with standard output a pipe, which doesn't
 /// flush as a terminal does (SW-1635).

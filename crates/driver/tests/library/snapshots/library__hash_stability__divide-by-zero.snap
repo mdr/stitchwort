@@ -1,11 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.ratio 8e8fe4ee66cf811b51f5f446a9829bd83c723359edcc91d53a6abf32474d1780
 Main.test "Nat by 0" bb878f83e3eee8f6fd001a894059c88f9f5d63d759ab0b56348c4dc1f15ffb04
 Main.test "a variable divisor" 7e1a58ca30ceb0109c330f9fce2362829c4fdfa6ea3e4e8517bfb39bded78fa1
-Main.test "Nat.divMod and Nat.ceilDiv by 0" 34524b357f2698a3b277e09d4ac9eb3f072ded6696d0c7dab74675129e6afba6
+Main.test "Nat.divMod and Nat.ceilDiv by 0" c5b209066a399cda7fd0d45bac62d9475cc088b86f3e54d4e604e9ff8588b3a3
 Main.test "Int by 0" f184f73ba54d8ca8d2920873e710cd8046b1807d521fa514716282ca1cfe821c
 Main.test "every Int convention by 0" b26c42fdbffc73774d220b90cc0da94405c0bbe7ffa78faca98eeaf248088cee
 Main.test "Int.modNat by 0" a537bbf9ed2feac712c271e496bd66dfd5135d096ec9eb770acf902fdc15beb0

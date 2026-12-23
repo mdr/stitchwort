@@ -459,7 +459,7 @@ fn printed_goals_paste_back_as_lemmas() {
         ),
         // SW-934: a decision computed a step (`Nat.decEq (Succ m) (Succ
         // m)` is `Nat.decEqFrom (Succ m) (Succ m) (Nat.equal m m) rfl`, and
-        // a list's is `List.decCons …`) is printed as the `==` it came from.
+        // a list's is `List.decConsThen …`) is printed as the `==` it came from.
         (
             "computed",
             "import Std (List)\n\ntheorem keep (m: Nat) (rest: List Nat): \

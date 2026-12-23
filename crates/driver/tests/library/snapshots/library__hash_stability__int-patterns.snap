@@ -1,18 +1,18 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.describe 4ce5049ca9a493648243a224d1b579d11c67048aae5017491ea9e1b8b5507676
 Main.describe.eq1 2e64b6ba63018712e06b6b736ee1ee2214632ab13ed08979cca1e3e4f7c9fdce
 Main.describe.eq2 f7c71e32307bb36586bb916695f698c84224fb4ec4e52aa07fc682055b910bb0
 Main.describe.eq3 bf0c7ea76773c0129b303779055da1c7c0bd59226bf58e10de8dd70ff33a2913
 Main.describe.eq4 9ac99234ed799b6ece114f5a00f8cf0ecfb1dd5dbbcdab3725f57a910028040c
-Main.test "describe 0 == zero" d3d37cfffcfddc167b648a1f0b0b5e3745f2a2ffd727ff7cdc5cf1c023bf4dd2
-Main.test "describe (-1) == minus one" c4c38733dbf1113df881b8b397ad6eee66398b5835ef2ba4c70cb38cd0e7118a
-Main.test "describe 404 == not found" 1db5cb601a5a29628922efc9b8d8ae4812ad8e79148ed3ae5304b7659fda6cd4
-Main.test "describe (-404) == something else" 8efa3a7d67bd52502ab18867a3175e9763823714c4a02cf1377f1f7cd2faaf8a
-Main.test "describe 1 == something else" 845db1279f74cc4becc145bce5123ed60767fa593d3d09bd3f235c7ab1aeaf25
-Main.test "describe (-2) == something else" 58a2db50cda9632f71b2fe67ebec0a319359231e7bc879e33004d0642a0e3d04
+Main.test "describe 0 == zero" c917a80de3402b8b037fec5ab4a348fa9e91b4df8eb8e05f7da5c8f9f2a368de
+Main.test "describe (-1) == minus one" 153e8d3f2051513fb99c0994d4dc7bb3176f2e03f776cf6a49378d1502376653
+Main.test "describe 404 == not found" a1d10964ce02718abdee8aaab517d40d5edc7471a353218b54d4fbb39f61d6fc
+Main.test "describe (-404) == something else" be3e38d048a91d2214bb8af75bc857435cfb2ee198d2a68a3f89bf0f81980bb9
+Main.test "describe 1 == something else" 590800d39026d64b8f4acbb47b12005420a6ea030c53aa6d22c4cd7b9b204d00
+Main.test "describe (-2) == something else" 0d88257eb7e86df1ff33956d396b3c8e9b9de4011c622923bc654ee21c8edb7d
 Main.pick 0442dab3ae5664d4c7bbc1086ebf16b1bc13812e56ac392604e13695c17bfde3
 Main.pick.eq1 bb84101663ad32c63def1c166308649f1c0a0f1359835ec013c2532f1703d77f
 Main.pick.eq2 8772ca3a343baaf56cc3b8df165e624d927c231e66c6373ecb52e0ae3802eecb
@@ -65,12 +65,12 @@ Main.quadrant.eq2 ec78f935c706fcecc8305820495c51b21f3d71910319aaefea3269f98da50f
 Main.quadrant.eq3 b0484748f51a71de0e957e120070a37b920d9e97c23ae37a6cb4f368774553e9
 Main.quadrant.eq4 84fde22a2a3fbcad9b440e83f5ff892e229ab32135b2d15cf43c945cc88abab4
 Main.quadrant.eq5 23293d4535cf27e2abbc95e03e65f32cb7545c6ec01677c61c33820091d1cfcc
-Main.test "quadrant 0 0 == origin" 7450c716979cf9813c147ab22a1d7d42140bfc71773780813c639792bdfcfe3a
-Main.test "quadrant 0 (-3) == y axis" 41fe096353008bbf7155e8c82db0511137c25c17328c69eaf5339fb2a84062f8
-Main.test "quadrant (-3) 0 == x axis" 466f03edb19cf3c472f5798bab36c6b660f11b84f3fb87a185d2ce29f252f682
-Main.test "quadrant (-1) (-1) == diagonal" 851d221b6d06a0349fd02e95558b9a10d3d73bdcc515a6e67faab36c7c54cf55
-Main.test "quadrant (-1) 1 == elsewhere" a4cd29f01686f63c3cc19057c1a5971a95a0fa183a1bde905fa8298306a4b648
-Main.test "quadrant 2 2 == elsewhere" 0671145948de2e3c2bee9934e8c257e78c5afa3a62efaf0b098e71cf95f03935
+Main.test "quadrant 0 0 == origin" 2ed8ee89568fce5b2aafd9f539bff6c9d088c12a9d4983533511ce21c0567ba1
+Main.test "quadrant 0 (-3) == y axis" ac56f57f3f38115db7ae44026d14cfe79ce6328b2a1c411986f69a0bc42680e9
+Main.test "quadrant (-3) 0 == x axis" b9519894eb425f0dd9d4401818af8083588fe0dc46ef864a9e1853a16dfebc67
+Main.test "quadrant (-1) (-1) == diagonal" ac8f6b4afb29f42d1fa32eb16ecfcc74298f7769ba4a0a6769b140215f0e5b17
+Main.test "quadrant (-1) 1 == elsewhere" 69620e47c28746f1ae439a4d461f59b933a2d69a03c37215caa12fcbb863b928
+Main.test "quadrant 2 2 == elsewhere" 016bec4bf37e63acac61d723c7330828dcc6d7279b429c4207abb64d4be2e8e4
 Main.inSome f3f184b2f86e682a263734bdc41ce8892e0b919b313055986d41e22ced458d28
 Main.inSome.eq1 2b99f7a4aac401c63e0b1ef1f0b7e6fae55869260695505ab3e73c8e59ec3e08
 Main.inSome.eq2 f138fd604fe981e92ef42cf56167f70fc4e47629578920ee8ae2dc86295cc2ff
@@ -88,9 +88,9 @@ Main.priceLabel 82d4dd39d0faeda7c184f2a10e4c22157bc8034e8f41da143f00c67bbfc4670b
 Main.priceLabel.eq1 2332c3005e2e058a2307cdc49b0b3f80a31cb8648796f54db773105071b351e5
 Main.priceLabel.eq2 8d460ae0e69c0110b3fd5f42d1e375e4636cefd62f36ca91013cf0e819b3229f
 Main.priceLabel.eq3 5c88d71538d250a02bf4e779922f2021305a03993335ebf92d6423b7fc569fa1
-Main.test "priceLabel 0 == free" 9c72978f250ff39f451432220738779f75d4b7d72bab61dbab6336fcce24dcee
-Main.test "priceLabel (-1) == refund" 60911e30f4a3d11de52ab0dff8f5183aa6cc8b6d1f7f837b4c825ddad4c9fd1d
-Main.test "priceLabel 3 == paid" 660794610f1fb77e1c04f89a67cf6c77d778b04856865503f53b6d7e45818b44
+Main.test "priceLabel 0 == free" 60802f4f875f442a5ff43aaf3a74799df27d3a22cf87d68899ae596151713ea6
+Main.test "priceLabel (-1) == refund" 7c702fe684e672ec80514de400ec774d46bf81c52b5a8a15e9b502c77cf18c41
+Main.test "priceLabel 3 == paid" 39f4a63b23894d2403f11a7bea5e36b8602aea3975744609be8f225d037604a4
 Main.sign 3d0c06a06ac69b557413d85c2409bb3524a2ff49b1eeffac92d5a3502e61d15b
 Main.sign.eq1 884b706aab1c01494414893ce818f1d19908a9f2aba7d17aba51bd36b6ecbdf8
 Main.sign.eq2 0a136a9eeb58c737b65e6beeed0b938d55a9dce3bee3b45789f4e7ce20ea66c9
