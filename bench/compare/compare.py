@@ -11,6 +11,7 @@ import json
 import math
 import os
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -28,10 +29,34 @@ OUT = ROOT / "target" / "compare"
 RUNNERS = ["run", "native", "js", "jit", "cpython", "pypy", "lean", "lean-run"]
 OPTIONAL = {"js", "jit"}
 
-# `set` in programs.toml: the original ten programs are "core", the wider
-# programs added to catch over-fitting to them are "wide". Their geometric
-# means are reported apart so the core ten's history stays comparable.
-SETS = ["core", "wide"]
+# `set` in programs.toml: the original ten programs are "core", the programs
+# added to catch over-fitting to them are "wide", and the second comparison
+# set (docs/proposals/lean-benchmarks.md) is "general". Their geometric means
+# are reported apart so the core ten's history stays comparable.
+SETS = ["core", "wide", "general"]
+
+# A program named <other> plus one of these is another way of writing <other>
+# on our side. It is in no set's or style's mean.
+TWIN_SUFFIXES = ("-plain", "-mechanical", "-specialised")
+
+
+def is_twin(name):
+    return name.endswith(TWIN_SUFFIXES)
+
+
+def is_mixed(style):
+    """Whether a "ours/theirs" style pairs two different kinds of code."""
+    ours, theirs = style.split("/")
+    return ours != theirs
+
+
+def lean_exe_name(module):
+    """The `lean_exe` lakefile.toml builds from a module such as Compare.Scan."""
+    lakefile = tomllib.loads((HERE / "lean" / "lakefile.toml").read_text())
+    for exe in lakefile.get("lean_exe", []):
+        if exe.get("root") == module:
+            return exe["name"]
+    raise ValueError(f"no lean_exe with root {module!r} in lean/lakefile.toml")
 
 
 def camel(name):
@@ -78,13 +103,24 @@ class Program:
         self.set = entry.get("set", "core")
         if self.set not in SETS:
             raise ValueError(f"{name}: unknown set {self.set!r}; known: {', '.join(SETS)}")
+        # What kind of code each side is, ours/theirs: P plain, E effects or
+        # a monad, L library (README.md, "Styles").
+        self.style = entry.get("style", "")
+        if not re.fullmatch("[PEL]/[PEL]", self.style):
+            raise ValueError(f'{name}: style must be ours/theirs from P, E, L (such as "E/E"), not {self.style!r}')
         self.target = entry["stitchwort"]
         self.dir = HERE / name
         self.expected = (self.dir / "expected.txt").read_bytes()
         self.is_file = self.target.endswith(".sw")
         self.python = self.dir / "main.py"
-        self.lean_exe = name.replace("-", "_")
-        self.lean_file = HERE / "lean" / "Compare" / (camel(name) + ".lean")
+        # `lean` names another entry's Lean program, for two entries to share.
+        if "lean" in entry:
+            module = entry["lean"]
+            self.lean_exe = lean_exe_name(module)
+            self.lean_file = (HERE / "lean" / Path(*module.split("."))).with_suffix(".lean")
+        else:
+            self.lean_exe = name.replace("-", "_")
+            self.lean_file = HERE / "lean" / "Compare" / (camel(name) + ".lean")
         self.native_exe = OUT / "bin" / name
 
     def command(self, runner, sw):
@@ -120,14 +156,14 @@ class Program:
             return f"lean --run {shlex.quote(str(self.lean_file))} {args}"
         raise ValueError(runner)
 
-    def build_native(self, sw):
+    def build_native(self, sw, flags=("--native",)):
         """Build the native executable; returns (seconds, error or None)."""
         self.native_exe.parent.mkdir(parents=True, exist_ok=True)
         target = str(ROOT / self.target) if self.is_file else self.target
         cwd = ROOT if self.is_file else ROOT / "aoc"
         start = time.monotonic()
         done = subprocess.run(
-            [str(sw), "build", "--native", target, "-o", str(self.native_exe)],
+            [str(sw), "build", *flags, target, "-o", str(self.native_exe)],
             cwd=cwd, capture_output=True, text=True,
         )
         seconds = time.monotonic() - start
@@ -175,6 +211,16 @@ def instructions_wrapper(system):
     return None
 
 
+def run_wrapped(program, command, wrapper):
+    """One run of a shell command on the program's input under `wrapper`."""
+    stdin = open(program.input, "rb") if program.input else subprocess.DEVNULL
+    try:
+        return subprocess.run(wrapper + ["sh", "-c", command], stdin=stdin, capture_output=True)
+    finally:
+        if program.input:
+            stdin.close()
+
+
 def run_counted(program, command):
     """(instructions retired or None, stdout bytes, return code) of one run
     of a command (children included), counted by the platform's wrapper.
@@ -183,12 +229,7 @@ def run_counted(program, command):
     wrapper = instructions_wrapper(system)
     if wrapper is None:
         return None, b"", 0
-    stdin = open(program.input, "rb") if program.input else subprocess.DEVNULL
-    try:
-        done = subprocess.run(wrapper + ["sh", "-c", command], stdin=stdin, capture_output=True)
-    finally:
-        if program.input:
-            stdin.close()
+    done = run_wrapped(program, command, wrapper)
     return parse_instructions(done.stderr.decode(errors="replace"), system), done.stdout, done.returncode
 
 
@@ -202,21 +243,93 @@ def geomean(values):
     return math.exp(sum(math.log(v) for v in values) / len(values))
 
 
-def geomean_lines(ratios, sets):
-    """Markdown rows of the geometric mean of native/CPython and native/Lean
-    over the core programs, the wide ones, and all. `ratios` is
-    {program: {"cpython": x, "lean": y}} (a pair missing where a runner was
-    skipped or failed), `sets` {program: "core" or "wide"}. A mean covers the
-    programs that have the pair, and the row says how many."""
-    lines = ["| Geometric mean | native / CPython | native / Lean |", "|---|---:|---:|"]
-    groups = [("core", ["core"]), ("wide", ["wide"]), ("all", SETS)]
-    for label, members in groups:
-        cells = []
-        for pair in ("cpython", "lean"):
-            values = [r[pair] for n, r in ratios.items() if sets[n] in members and pair in r]
-            cells.append(f"{geomean(values):.2f}x ({len(values)} programs)" if values else "-")
-        lines.append("| " + " | ".join([label] + cells) + " |")
-    return "\n".join(lines)
+# The columns of the mean tables: a key of the ratios and its heading. Set
+# means cover every column; the style means and the like-for-like core mean
+# are about pairs with Lean, so leave out "cpython".
+COLUMNS = (("cpython", "native / CPython"), ("lean", "native / Lean"))
+
+
+def mean_row(label, ratios, names, columns):
+    cells = []
+    for key, _ in columns:
+        values = [ratios[n][key] for n in names if key in ratios.get(n, {})]
+        cells.append(f"{geomean(values):.2f}x ({len(values)} programs)" if values else "-")
+    return "| " + " | ".join([label] + cells) + " |"
+
+
+def mean_table(head, rows, columns):
+    head = [head] + [heading for _, heading in columns]
+    return "\n".join(["| " + " | ".join(head) + " |", "|---|" + "---:|" * len(columns)] + rows)
+
+
+def like_for_like(sets, styles):
+    """(rows the core mean takes when only like-for-like pairs count, the
+    swaps made, the programs left out). A mixed core program is replaced by
+    its plain twin where that is like for like."""
+    names, swapped, dropped = [], [], []
+    for name, of_set in sets.items():
+        if of_set != "core" or name == "null" or is_twin(name):
+            continue
+        twin = name + "-plain"
+        if not is_mixed(styles[name]):
+            names.append(name)
+        elif twin in styles and not is_mixed(styles[twin]):
+            names.append(twin)
+            swapped.append(f"{twin} for {name}")
+        else:
+            dropped.append(name)
+    return names, swapped, dropped
+
+
+def geomean_lines(ratios, sets, styles=None, columns=COLUMNS):
+    """Markdown of the geometric means over the core programs, the wide ones,
+    the general ones if any, and core with wide. `ratios` is
+    {program: {column: x}} (a pair missing where a runner was skipped or
+    failed), `sets` {program: set}. A mean covers the programs that have the
+    pair, and the row says how many; twins are in none.
+
+    With `styles` ({program: "ours/theirs"}) also the core mean over
+    like-for-like rows, a mean per set and style over like-for-like rows, and
+    the mixed rows, which no style mean takes."""
+    counted = {n: s for n, s in sets.items() if not is_twin(n) and n != "null"}
+    groups = [("core", ["core"]), ("wide", ["wide"])]
+    if "general" in counted.values():
+        groups.append(("general", ["general"]))
+    groups.append(("all (core and wide)", ["core", "wide"]))
+    rows = [mean_row(label, ratios, [n for n, s in counted.items() if s in members], columns)
+            for label, members in groups]
+    if styles is None:
+        return mean_table("Geometric mean", rows, columns)
+    against_lean = [c for c in columns if c[0] != "cpython"]
+    names, swapped, dropped = like_for_like(sets, styles)
+    if names:
+        # A column for CPython has no like-for-like reading.
+        lean_only = {n: {k: v for k, v in ratios.get(n, {}).items() if k != "cpython"} for n in names}
+        rows.append(mean_row("core, like for like", lean_only, names, columns))
+    out = mean_table("Geometric mean", rows, columns)
+    notes = []
+    if swapped:
+        notes.append("Like for like takes " + ", ".join(swapped) + ".")
+    if dropped:
+        notes.append("Left out of it for want of a like-for-like row: " + ", ".join(dropped) + ".")
+    by_style = {}
+    for name, of_set in counted.items():
+        if not is_mixed(styles[name]):
+            by_style.setdefault((SETS.index(of_set), styles[name]), []).append(name)
+    style_rows = [mean_row(f"{SETS[index]} {style}", ratios, members, against_lean)
+                  for (index, style), members in sorted(by_style.items())
+                  if any(key in ratios.get(n, {}) for n in members for key, _ in against_lean)]
+    if style_rows:
+        notes.append(mean_table("Like for like, by set and style", style_rows, against_lean))
+    mixed = [f"{n} ({styles[n]})" for n in counted if is_mixed(styles[n]) and ratios.get(n)]
+    if mixed:
+        notes.append("Mixed, listed and in no style mean: " + ", ".join(mixed) + ".")
+    return "\n\n".join([out] + notes)
+
+
+def style_cell(styles, name):
+    style = styles[name]
+    return f"{style} mixed" if is_mixed(style) else style
 
 
 def twin_lines(timings, startup):
@@ -261,12 +374,12 @@ def fmt_count(n):
     return str(n)
 
 
-def instruction_table(counts, order, shown):
+def instruction_table(counts, order, shown, styles=None):
     """(markdown rows, ratios) of instructions retired net of the null
     program's, with the same ratios as the time table."""
     ratios = {}
     startup = counts.get("null", {})
-    head = ["Program (instructions)"] + shown + ["run / CPython", "native / CPython", "native / Lean"]
+    head = ["Program (instructions)"] + (["style"] if styles else []) + shown + ["run / CPython", "native / CPython", "native / Lean"]
     lines = ["| " + " | ".join(head) + " |", "|---|" + "---:|" * (len(head) - 1)]
     for name in order:
         cells, net = [], {}
@@ -284,8 +397,8 @@ def instruction_table(counts, order, shown):
             return "-"
 
         ratios[name] = pair_ratios(net)
-        lines.append("| " + " | ".join([name] + cells + [ratio("run", "cpython"), ratio("native", "cpython"), ratio("native", "lean")]) + " |")
-    lines.append("| " + " | ".join(["startup"] + [fmt_count(startup.get(r)) if r in startup else "-" for r in shown] + ["", "", ""]) + " |")
+        lines.append("| " + " | ".join([name] + ([style_cell(styles, name)] if styles else []) + cells + [ratio("run", "cpython"), ratio("native", "cpython"), ratio("native", "lean")]) + " |")
+    lines.append("| " + " | ".join(["startup"] + ([""] if styles else []) + [fmt_count(startup.get(r)) if r in startup else "-" for r in shown] + ["", "", ""]) + " |")
     return "\n".join(lines), ratios
 
 
@@ -306,7 +419,7 @@ def build_lean(programs, built):
     lean_dir = HERE / "lean"
     if not (have("lake") and any(p.lean_file.exists() for p in programs)):
         return None, "lake not on PATH" if not have("lake") else None
-    exes = [p.lean_exe for p in programs if p.lean_file.exists()]
+    exes = list(dict.fromkeys(p.lean_exe for p in programs if p.lean_file.exists()))
     start = time.monotonic()
     done = subprocess.run(["lake", "build", *exes], cwd=lean_dir, capture_output=True, text=True)
     seconds = time.monotonic() - start
@@ -383,10 +496,10 @@ def fmt(seconds):
     return f"{seconds:.2f} s"
 
 
-def table(timings, startup, order, shown):
+def table(timings, startup, order, shown, styles=None):
     """(markdown rows, ratios): medians net of startup, ratios, and a * on wide spreads."""
     ratios = {}
-    head = ["Program"] + shown + ["run / CPython", "native / CPython", "native / Lean"]
+    head = ["Program"] + (["style"] if styles else []) + shown + ["run / CPython", "native / CPython", "native / Lean"]
     lines = ["| " + " | ".join(head) + " |", "|---|" + "---:|" * (len(head) - 1)]
     for name in order:
         cells, net = [], {}
@@ -407,8 +520,8 @@ def table(timings, startup, order, shown):
             return "-"
 
         ratios[name] = pair_ratios(net)
-        lines.append("| " + " | ".join([name] + cells + [ratio("run", "cpython"), ratio("native", "cpython"), ratio("native", "lean")]) + " |")
-    start = ["startup"] + [fmt(startup.get(r)) for r in shown] + ["", "", ""]
+        lines.append("| " + " | ".join([name] + ([style_cell(styles, name)] if styles else []) + cells + [ratio("run", "cpython"), ratio("native", "cpython"), ratio("native", "lean")]) + " |")
+    start = ["startup"] + ([""] if styles else []) + [fmt(startup.get(r)) for r in shown] + ["", "", ""]
     lines.append("| " + " | ".join(start) + " |")
     return "\n".join(lines), ratios
 
@@ -563,8 +676,9 @@ def main():
     shown = [r for r in runners if any(r in timings[n] for n in timings)]
     order = [n for n in names if n != "null"]
     sets = {p.name: p.set for p in programs}
-    md, time_ratios = table(timings, startup, order, shown)
-    md += "\n\n" + geomean_lines(time_ratios, sets)
+    styles = {p.name: p.style for p in programs}
+    md, time_ratios = table(timings, startup, order, shown, styles)
+    md += "\n\n" + geomean_lines(time_ratios, {n: sets[n] for n in order}, styles)
     twins = twin_lines(timings, startup)
     if twins:
         md += "\n\n" + twins
@@ -574,8 +688,8 @@ def main():
         if instructions_wrapper(platform.system()) is None:
             md += "\n\nInstructions retired: n/a (needs macOS /usr/bin/time or Linux perf)"
         else:
-            rows, instruction_ratios = instruction_table(counts, order, shown)
-            md += "\n\n" + rows + "\n\n" + geomean_lines(instruction_ratios, sets)
+            rows, instruction_ratios = instruction_table(counts, order, shown, styles)
+            md += "\n\n" + rows + "\n\n" + geomean_lines(instruction_ratios, {n: sets[n] for n in order}, styles)
     if builds:
         md += "\n\nBuild times (not in the run times): " + ", ".join(f"{k} {v:.1f} s" for k, v in builds.items())
     if failed:

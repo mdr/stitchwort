@@ -11,29 +11,40 @@
 #              target/compare/inputs/ and given to every runner (`scaled_input`
 #              in compare.py lists the scales)
 #   args       command-line arguments for every runner
-#   set        "core" (default: the original ten) or "wide" (programs added to
-#              catch over-fitting to them); compare.py reports a geometric
-#              mean for each and for all
+#   set        "core" (default: the original ten), "wide" (programs added to
+#              catch over-fitting to them) or "general" (the second comparison
+#              set, docs/proposals/lean-benchmarks.md); compare.py reports a
+#              geometric mean for each
+#   style      required: ours/theirs from P (plain), E (effects or a monad),
+#              L (library), such as "E/E"; sides that differ make the pair
+#              mixed (README.md, "Styles")
+#   lean       the Lean module to run instead of the one named after the entry,
+#              such as "Compare.Scan", for two entries to share a program
 #   stitchwort a function of the aoc project ("Aoc.Year2020.Day15.main", run
 #              from aoc/), or a .sw file relative to the repository
 
 [null]
+style = "P/P"
 stitchwort = "bench/compare/null/main.sw"
 
 [pidigits]
+style = "P/P"
 stitchwort = "bench/compare/pidigits/main.sw"
 
 [binary-trees]
+style = "P/P"
 stitchwort = "bench/compare/binary-trees/main.sw"
 
 # 2020 day 15, part 2 at the puzzle's full 30,000,000 turns (14 s on `run`).
 [memory-game]
+style = "P/P"
 input = "aoc/inputs/2020/day15.txt"
 args = ["30000000"]
 stitchwort = "Aoc.Year2020.Day15.main"
 
 # 2021 day 15, both parts.
 [dijkstra]
+style = "L/P"
 input = "aoc/inputs/2021/day15.txt"
 stitchwort = "Aoc.Year2021.Day15.main"
 
@@ -44,6 +55,7 @@ stitchwort = "Aoc.Year2021.Day15.main"
 # (it would run to the limit and fail), and one that does makes `run` take
 # over two minutes.
 [octopus]
+style = "P/P"
 source = "aoc/inputs/2021/day11.txt"
 repeat = 2
 scale = "tile"
@@ -52,6 +64,7 @@ stitchwort = "Aoc.Year2021.Day11.main"
 # 2024 day 9, both parts, the real disk map repeated 45 times with a "0"
 # between copies, so files and gaps still alternate.
 [disk]
+style = "P/P"
 source = "aoc/inputs/2024/day09.txt"
 repeat = 45
 scale = "join0"
@@ -59,6 +72,7 @@ stitchwort = "Aoc.Year2024.Day09.main"
 
 # 2020 day 18, the real input repeated 180 times.
 [expressions]
+style = "E/P"
 source = "aoc/inputs/2020/day18.txt"
 repeat = 180
 scale = "lines"
@@ -66,6 +80,7 @@ stitchwort = "Aoc.Year2020.Day18.main"
 
 # 2024 day 3, the real input repeated 200 times.
 [scan]
+style = "E/P"
 source = "aoc/inputs/2024/day03.txt"
 repeat = 200
 scale = "lines"
@@ -74,6 +89,7 @@ stitchwort = "Aoc.Year2024.Day03.main"
 # 2020 day 19, both parts, the real rules and the real messages repeated 16
 # times.
 [matcher]
+style = "P/P"
 source = "aoc/inputs/2020/day19.txt"
 repeat = 16
 scale = "messages"
@@ -81,6 +97,7 @@ stitchwort = "Aoc.Year2020.Day19.main"
 
 # 2024 day 7, both parts, the real equations repeated 150 times.
 [bridge]
+style = "E/P"
 source = "aoc/inputs/2024/day07.txt"
 repeat = 150
 scale = "lines"
@@ -88,6 +105,7 @@ stitchwort = "Aoc.Year2024.Day07.main"
 
 # Benchmarks Game spectral-norm at N = 1000: Float arithmetic over arrays.
 [spectral-norm]
+style = "P/P"
 set = "wide"
 args = ["1000"]
 stitchwort = "bench/compare/spectral-norm/main.sw"
@@ -96,12 +114,14 @@ stitchwort = "bench/compare/spectral-norm/main.sw"
 # of 2^20 leaves, five rounds starting the leaf values at 1 to 5. Lean's own
 # depth is 23, which needs a 4 GB stack; the native code's limit is 2M frames.
 [const-fold]
+style = "P/P"
 set = "wide"
 args = ["20", "5"]
 stitchwort = "bench/compare/const-fold/main.sw"
 
 # Lean's rbmap (IFL19): 2,000,000 inserts into a hand-written red-black tree.
 [rbmap]
+style = "P/P"
 set = "wide"
 args = ["2000000"]
 stitchwort = "bench/compare/rbmap/main.sw"
@@ -109,6 +129,7 @@ stitchwort = "bench/compare/rbmap/main.sw"
 # Lean's rbmap_checkpoint (IFL19): rbmap keeping every version alive, at
 # 400,000 inserts (Lean's 2,000,000 would need about 20 GB natively).
 [rbmap-ck]
+style = "P/P"
 set = "wide"
 args = ["400000", "1"]
 stitchwort = "bench/compare/rbmap-ck/main.sw"
@@ -117,6 +138,7 @@ stitchwort = "bench/compare/rbmap-ck/main.sw"
 # Park-Miller generator), then a fold to a checksum. Python: dict; Lean:
 # Std.TreeMap.
 [mapops]
+style = "L/L"
 set = "wide"
 args = ["1000000"]
 stitchwort = "bench/compare/mapops/main.sw"
@@ -130,6 +152,8 @@ stitchwort = "bench/compare/mapops/main.sw"
 # handlers removed by hand. compare.py's "Twin ratios" table reads them
 # against the original and Lean.
 [expressions-plain]
+style = "P/P"
+lean = "Compare.Expressions"
 set = "wide"
 source = "aoc/inputs/2020/day18.txt"
 repeat = 180
@@ -137,6 +161,7 @@ scale = "lines"
 stitchwort = "bench/compare/expressions-plain/main.sw"
 
 [expressions-mechanical]
+style = "L/P"
 set = "wide"
 source = "aoc/inputs/2020/day18.txt"
 repeat = 180
@@ -144,6 +169,8 @@ scale = "lines"
 stitchwort = "bench/compare/expressions-mechanical/main.sw"
 
 [scan-plain]
+style = "P/P"
+lean = "Compare.Scan"
 set = "wide"
 source = "aoc/inputs/2024/day03.txt"
 repeat = 200
@@ -151,16 +178,38 @@ scale = "lines"
 stitchwort = "bench/compare/scan-plain/main.sw"
 
 [scan-mechanical]
+style = "L/P"
 set = "wide"
 source = "aoc/inputs/2024/day03.txt"
 repeat = 200
 scale = "lines"
 stitchwort = "bench/compare/scan-mechanical/main.sw"
 
+# 2021 day 15 written out as the Lean program is (flat array, a queue of
+# packed numbers), for the like-for-like core mean.
+[dijkstra-plain]
+set = "wide"
+style = "P/P"
+lean = "Compare.Dijkstra"
+input = "aoc/inputs/2021/day15.txt"
+stitchwort = "bench/compare/dijkstra-plain/main.sw"
+
+# 2024 day 7 reading its input by splitting it, as the Lean program does, for
+# the like-for-like core mean.
+[bridge-plain]
+set = "wide"
+style = "P/P"
+lean = "Compare.Bridge"
+source = "aoc/inputs/2024/day07.txt"
+repeat = 150
+scale = "lines"
+stitchwort = "bench/compare/bridge-plain/main.sw"
+
 # `*-specialised` (SW-7371): the mechanical twin with its combinators copied
 # for their known closures and literal lists of alternatives unrolled, as
 # handler removal's stage 5 would compile them (handler-removal.md §7).
 [expressions-specialised]
+style = "L/P"
 set = "wide"
 source = "aoc/inputs/2020/day18.txt"
 repeat = 180
@@ -168,6 +217,7 @@ scale = "lines"
 stitchwort = "bench/compare/expressions-specialised/main.sw"
 
 [scan-specialised]
+style = "L/P"
 set = "wide"
 source = "aoc/inputs/2024/day03.txt"
 repeat = 200

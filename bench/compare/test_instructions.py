@@ -53,6 +53,7 @@ class Geomean(unittest.TestCase):
         core, wide, everything = self.rows()[2:]
         self.assertEqual(core, "| core | 4.00x (2 programs) | 20.00x (2 programs) |")
         self.assertEqual(wide, "| wide | 1.00x (1 programs) | - |")
+        self.assertTrue(everything.startswith("| all (core and wide) |"))
         self.assertIn("2.52x (3 programs)", everything)
         self.assertIn("20.00x (2 programs)", everything)
 
