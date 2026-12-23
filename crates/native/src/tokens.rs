@@ -7,7 +7,10 @@
 //!
 //! - `Unpack` keeps the cell only on the path where its count was 1, after
 //!   the cell was made to fit the fields named (`Gen::fitted`); on the path
-//!   where it was shared the token is empty.
+//!   where it was shared the token is empty. (Traced code,
+//!   `Options::trace_refcounts`, unpacks in the runtime, which doesn't fit
+//!   the cell; but it never relies on a known token, since there the runtime
+//!   tests each token before it refills it.)
 //! - `DropReuse` keeps the cell only if its count was 1 and it has the
 //!   number of fields the instruction gives (`sw_drop_reuse`).
 //! - A copy's last parameter is a token of the copy's size, since every
@@ -123,7 +126,9 @@ fn step(
         Instr::Global { g, .. } | Instr::Pap { g, .. } if takes(g).is_some() => {
             return Err(format!("instruction {pc} makes a value of a copy"));
         }
-        Instr::Drop { reg } => used = Some(reg),
+        // Any other register would only make the map larger: a body may drop
+        // thousands, and the map is copied at each instruction.
+        Instr::Drop { reg } if held.contains_key(&reg) => used = Some(reg),
         _ => {}
     }
     touched(code, instr, &mut |r| {
@@ -324,9 +329,17 @@ mod tests {
             size,
         };
         assert_eq!(paths(keep(2)), [4]);
-        assert_eq!(paths(Instr::Drop { reg: 4 }), [4]);
         assert_eq!(paths(keep(3)), []);
         assert_eq!(paths(Instr::Const { dst: 4, k: 0 }), []);
+        // Dropped on one path only.
+        let code = vec![
+            unpack(),
+            Instr::JumpIfFalse { cond: 1, target: 3 },
+            Instr::Drop { reg: 4 },
+            refill(TWO),
+            Instr::Return { src: 5 },
+        ];
+        assert_eq!(known(&body(code, operands(), Vec::new()), None), [3]);
     }
 
     /// A copy relies on its last argument, so a call that doesn't pass it a
