@@ -1724,3 +1724,27 @@ fn a_solution_is_not_computed_to_a_huge_number() {
         assert!(matches!(applied, Ok(Value::Call(id, ..)) if id == past));
     });
 }
+
+/// A goal is printed without computing a huge number, also once it has been
+/// forced, which leaves no call to print (SW-7639).
+#[test]
+fn a_goal_is_not_computed_to_a_huge_number_to_print() {
+    with_a_huge_call(|e, _, call| {
+        let g = &e.unifier();
+        let budget = &g.machine.budget;
+        let show = |value: &Value| {
+            let shown = || {
+                let shown =
+                    stitchwort_core::pretty::value_for_goal(g, e, &["n".into()], &[], value);
+                budget.number_words(|| 1).map(|()| shown)
+            };
+            let shown: Result<_> = budget.limited_words(HUGE_CALL_WORDS, shown);
+            shown.unwrap().expect("it computed the number")
+        };
+        assert_eq!(show(&call), "past 40 3 n");
+        for glue in [true, false] {
+            g.machine.glue.set(glue);
+            show(&stitchwort_core::value::force(g, call.clone()).unwrap());
+        }
+    });
+}

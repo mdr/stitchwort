@@ -848,11 +848,16 @@ pub fn value_for_goal(
         // as the one that failed may have ended the running operation.
         let t = match read.map(Option::flatten) {
             Ok(Some(t)) => t,
+            // It does compute where a value was made without its calls, or
+            // to apply a function to show its body, so its big-number work
+            // is bounded too.
             _ => match g.machine.budget.aside(Limits::default(), || {
-                quote_as_written_shown(g, names.len(), value)
+                (g.machine.budget).limited_words(crate::budget::read_words(), || {
+                    quote_as_written_shown(g, names.len(), value)
+                })
             }) {
-                Ok(t) => t,
-                Err(_) => return "…".into(),
+                Ok(Some(t)) => t,
+                _ => return "…".into(),
             },
         };
         term_within(
@@ -878,7 +883,9 @@ pub fn value_for_goal_as_written(
     value: &Value,
 ) -> Option<String> {
     with_operation(g, || {
-        let t = quote_as_written_shown(g, names.len(), value).ok()?;
+        let read = || quote_as_written_shown(g, names.len(), value);
+        let words = crate::budget::read_words();
+        let t = g.machine.budget.limited_words(words, read).ok()??;
         Some(term_within(
             g,
             Some(scope),
