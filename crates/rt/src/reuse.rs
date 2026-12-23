@@ -333,7 +333,7 @@ fn settle(
 }
 
 /// The program's IR nodes: its globals', lambdas' and entry's.
-fn program_size(program: &Program) -> usize {
+pub(crate) fn program_size(program: &Program) -> usize {
     let globals: usize = program
         .globals
         .iter()

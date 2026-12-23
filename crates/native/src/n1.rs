@@ -1196,7 +1196,7 @@ pub(crate) fn emit(
     let mut adapters: BTreeMap<u32, (FuncId, u32)> = BTreeMap::new();
     for (g, global) in program.globals.iter().enumerate() {
         if let GlobalKind::Function { params, .. } = global.kind
-            && !matches!(global.reuse, Reuse::Copy { .. })
+            && !matches!(global.reuse, Reuse::Copy { .. } | Reuse::Lends { .. })
             && let Some(code) = image.global_code[g]
             && plan.bodies.contains(&code)
         {

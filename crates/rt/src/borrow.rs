@@ -46,6 +46,12 @@
 //!   the runtime. (SW-2565: binary-trees' `check (make depth)` ran 83%
 //!   more instructions without this rule.)
 //!
+//! Fed, O4, O7, O8 and fresh are about callers: one of them makes the
+//! parameter owned for all. Where that costs the others much, the function has
+//! a second body that lends ([`crate::lend`]), and each call names the one that
+//! suits it: the copy, unless it hands over a value the copy borrows
+//! ([`Inference::refused`]).
+//!
 //! The note's O6 is not a rule (SW-2530's measurements): a field of a lent
 //! value that goes where values are kept (a constructor, an owned
 //! parameter, a result) is incremented there, once, and its parent stays
@@ -83,7 +89,7 @@
 //! discipline above; it is what makes the rewrite's mistakes a panic at
 //! compile time rather than a use after free in native code.
 
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 
 use crate::code::{Code, Image, Instr, MOVE, NO_REG, Ops, Reg};
 use crate::ir::{GlobalKind, HoleOp, PrimOp, Program, Reuse};
@@ -159,6 +165,7 @@ pub enum Fixed {
 }
 
 /// A function the inference looks at.
+#[derive(Clone)]
 pub struct Func<'a> {
     pub code: &'a Code,
     pub fixed: Fixed,
@@ -178,7 +185,24 @@ pub struct Inference {
     pub reason: Vec<Vec<Option<Reason>>>,
     /// The strongly connected group of each function.
     pub group: Vec<u32>,
+    /// The calls of a function with a lending copy that hand it a value
+    /// where the copy borrows, and so call the original.
+    pub refused: HashSet<Site>,
 }
+
+/// A function's lending copy, for [`infer`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lender {
+    /// Its global index.
+    pub copy: u32,
+    /// The parameters it is there to borrow, in increasing order. A call that
+    /// hands over a value at one of them calls the original.
+    pub lends: Vec<u32>,
+}
+
+/// A call: its body (a function's global index, or the number of globals
+/// plus its place among the bodies that take no part) and its pc.
+pub type Site = (u32, u32);
 
 /// What a register holds at a point in a body.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -215,6 +239,8 @@ enum Mark {
     /// at its last use, which the caller drops after the call if the
     /// parameter is borrowed.
     Fed(usize, usize),
+    /// The call at this pc can't call the lending copy.
+    Refuse(u32),
 }
 
 /// The inference's state: per function, per parameter.
@@ -240,6 +266,7 @@ impl Params {
                 let why = self.escapes[t].get(p).copied().flatten();
                 (t, p, why.unwrap_or(Reason::Fed))
             }
+            Mark::Refuse(_) => unreachable!("not about a parameter"),
         };
         if self.borrowed[t].get(p) != Some(&true) {
             return None;
@@ -537,15 +564,38 @@ fn escape(marks: &mut Vec<Mark>, s: &[St], r: Reg, why: Reason) {
     }
 }
 
+/// Whether a call hands an owned value to one of the parameters `lends` that
+/// `borrowed` says are borrowed: one the caller would have to drop itself.
+/// Another reference seen earlier ([`St::Shared`]) is no excuse: it may be
+/// gone by now, and the callee, the only holder, could reuse the value.
+fn hands_over(
+    code: &Code,
+    args: Ops,
+    tail: bool,
+    s: &[St],
+    borrowed: &[bool],
+    lends: &[u32],
+) -> bool {
+    let args = ops(code, args);
+    lends.iter().any(|p| {
+        let reg = args[*p as usize] & !MOVE;
+        // The value may be moved at another operand (`f x x`).
+        let ends = tail || args.contains(&(reg | MOVE));
+        borrowed[*p as usize] && ends && owned(s[reg as usize])
+    })
+}
+
 /// The rules an instruction applies, given the registers' states before
 /// it.
-fn rules(
+#[allow(clippy::too_many_arguments)]
+fn rules<'l>(
     me: usize,
     code: &Code,
-    instr: &Instr,
+    (pc, instr): (usize, &Instr),
     s: &[St],
     flags: &[Vec<bool>],
     group: &[u32],
+    lending: &dyn Fn(u32, u32) -> Option<&'l Lender>,
     marks: &mut Vec<Mark>,
 ) {
     let all = |marks: &mut Vec<Mark>, o: Ops| {
@@ -556,6 +606,17 @@ fn rules(
     match *instr {
         Instr::Call { g, args, .. } | Instr::TailCall { g, args } => {
             let tail = matches!(instr, Instr::TailCall { .. });
+            let pc = u32::try_from(pc).expect("instructions fit");
+            let g = match lending(g, pc) {
+                Some(to)
+                    if hands_over(code, args, tail, s, &flags[to.copy as usize], &to.lends) =>
+                {
+                    marks.push(Mark::Refuse(pc));
+                    g
+                }
+                Some(to) => to.copy,
+                None => g,
+            };
             let callee = flags.get(g as usize).map_or(&[][..], |f| &f[..]);
             for (j, r) in ops(code, args).iter().enumerate() {
                 if callee.get(j) == Some(&true) {
@@ -664,11 +725,103 @@ fn strong_groups(edges: &[Vec<u32>], live: &[bool]) -> Vec<u32> {
     group
 }
 
+/// For each function, the parameters whose cell it takes apart, itself or in a
+/// function it passes them to: owned, that costs a count for every field when
+/// another reference is held.
+pub fn taken_apart(funcs: &[Option<Func>]) -> Vec<Vec<bool>> {
+    // Each function's parameters passed on as they are: to which function's.
+    let mut passed: Vec<(usize, usize, usize, usize)> = Vec::new();
+    let mut found: Vec<Vec<bool>> = Vec::with_capacity(funcs.len());
+    for (g, f) in funcs.iter().enumerate() {
+        let Some(f) = f else {
+            found.push(Vec::new());
+            continue;
+        };
+        let params = f.code.params as usize;
+        let mut mine = vec![false; params];
+        forward(
+            f.code,
+            entry_state(f.code, &vec![true; params]),
+            f.plain_consts,
+            |pc, s| {
+                let whole = |r: Reg| match s[(r & !MOVE) as usize] {
+                    St::Lent { root, direct: true } => Some(root as usize),
+                    _ => None,
+                };
+                match f.code.instrs[pc] {
+                    Instr::Unpack { src, .. } | Instr::Field { src, .. } => {
+                        if let Some(p) = whole(src) {
+                            mine[p] = true;
+                        }
+                    }
+                    Instr::Call { g: t, args, .. } | Instr::TailCall { g: t, args } => {
+                        for (j, r) in ops(f.code, args).iter().enumerate() {
+                            if let Some(p) = whole(*r) {
+                                passed.push((g, p, t as usize, j));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            },
+            |_, _, _| {},
+        );
+        found.push(mine);
+    }
+    loop {
+        let mut changed = false;
+        for &(g, p, t, j) in &passed {
+            if !found[g][p] && found[t].get(j) == Some(&true) {
+                found[g][p] = true;
+                changed = true;
+            }
+        }
+        if !changed {
+            return found;
+        }
+    }
+}
+
 /// Infers which parameters of `funcs` (by global index) are borrowed.
 /// `others` are the bodies that call them but take no part (lambdas,
 /// constants, the entry): only their tail calls matter (O8).
 pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Inference {
+    solve(funcs, others, plain, &HashMap::default(), None)
+}
+
+/// [`infer`] for functions some of which have a lending copy: `copies` gives
+/// it, by the function's global index: another of `funcs`, with the same
+/// code. A call of the function calls the copy instead, unless it hands over a
+/// value at a parameter the copy is there to borrow ([`hands_over`]).
+///
+/// `alone` is what [`infer`] finds with no copies, and this starts from it, a
+/// copy with its original's flags but for its `lends`. Flags only move towards
+/// owned, so: **no function, original or copy, borrows a parameter that is
+/// owned in `alone`, except a copy at the parameters it was made to lend, and
+/// those only from callers that keep the value.** Starting with everything
+/// borrowed would not do: a call sorted to one body would leave the other
+/// without the mark it gives both in `alone`, and a value marked
+/// [`St::Shared`], which marks nothing, may be the last reference by the time
+/// the other body borrows it and copies the array in it.
+pub fn infer_lending(
+    funcs: &[Option<Func>],
+    others: &[&Code],
+    plain: &[bool],
+    copies: &HashMap<u32, Lender>,
+    alone: &Inference,
+) -> Inference {
+    solve(funcs, others, plain, copies, Some(alone))
+}
+
+fn solve(
+    funcs: &[Option<Func>],
+    others: &[&Code],
+    plain: &[bool],
+    copies: &HashMap<u32, Lender>,
+    alone: Option<&Inference>,
+) -> Inference {
     let n = funcs.len();
+    let mut refused: HashSet<Site> = HashSet::default();
     let live: Vec<bool> = funcs.iter().map(Option::is_some).collect();
     let mut at = Params {
         borrowed: vec![Vec::new(); n],
@@ -700,12 +853,52 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
                 && funcs.get(*t as usize).is_some_and(Option::is_some)
             {
                 edges[g].push(*t);
+                edges[g].extend(copies.get(t).map(|to| to.copy));
+            }
+        }
+    }
+    if let Some(alone) = alone {
+        for (g, why) in alone.reason.iter().enumerate() {
+            let to = copies.get(&(g as u32));
+            for (p, why) in why.iter().enumerate().filter(|(_, why)| why.is_some()) {
+                at.borrowed[g][p] = false;
+                at.reason[g][p] = *why;
+                if let Some(to) = to.filter(|to| !to.lends.contains(&(p as u32))) {
+                    at.borrowed[to.copy as usize][p] = false;
+                    at.reason[to.copy as usize][p] = *why;
+                }
             }
         }
     }
     let group = strong_groups(&edges, &live);
     let mut order: Vec<usize> = (0..n).filter(|g| live[*g]).collect();
     order.sort_by_key(|g| group[*g]);
+    // The bodies that call each function, and those to scan again: a scan
+    // reads the body's own flags and refused calls and its callees' flags,
+    // so while none of these change it would find only what it found.
+    let mut callers: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (g, called) in edges.iter().enumerate() {
+        for t in called {
+            callers[*t as usize].push(g as u32);
+        }
+    }
+    for (k, code) in others.iter().enumerate() {
+        for i in &code.instrs {
+            if let Instr::Call { g: t, .. } | Instr::TailCall { g: t, .. } = i {
+                let copy = copies.get(t).map(|to| to.copy);
+                for t in [Some(*t), copy].into_iter().flatten() {
+                    callers[t as usize].push((n + k) as u32);
+                }
+            }
+        }
+    }
+    let mut stale = vec![true; n + others.len()];
+    let flipped = |stale: &mut Vec<bool>, t: usize| {
+        stale[t] = true;
+        for c in &callers[t] {
+            stale[*c as usize] = true;
+        }
+    };
     let mut marks = Vec::new();
     loop {
         let mut outer = false;
@@ -718,10 +911,17 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
             loop {
                 let mut changed = false;
                 for &g in &order[i..j] {
+                    if !std::mem::take(&mut stale[g]) {
+                        continue;
+                    }
                     let f = funcs[g].as_ref().expect("live");
                     marks.clear();
                     let entry = entry_state(f.code, &at.borrowed[g]);
                     let mut met = Vec::new();
+                    let lending = |t: u32, pc: u32| {
+                        let to = copies.get(&t)?;
+                        (!refused.contains(&(g as u32, pc))).then_some(to)
+                    };
                     let ok = forward(
                         f.code,
                         entry,
@@ -730,10 +930,11 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
                             rules(
                                 g,
                                 f.code,
-                                &f.code.instrs[pc],
+                                (pc, &f.code.instrs[pc]),
                                 s,
                                 &at.borrowed,
                                 &group,
+                                &lending,
                                 &mut marks,
                             )
                         },
@@ -746,9 +947,16 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
                     if !ok {
                         marks
                             .extend((0..at.borrowed[g].len()).map(|p| Mark::Own(p, Reason::Fixed)));
+                        marks.extend((0..f.code.instrs.len()).map(|pc| Mark::Refuse(pc as u32)));
                     }
                     for m in marks.drain(..) {
-                        if let Some(t) = at.mark(g, m) {
+                        if let Mark::Refuse(pc) = m {
+                            if refused.insert((g as u32, pc)) {
+                                stale[g] = true;
+                                changed = true;
+                            }
+                        } else if let Some(t) = at.mark(g, m) {
+                            flipped(&mut stale, t);
                             changed = true;
                             if t != g && group[t] != group[g] {
                                 outer = true;
@@ -762,10 +970,18 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
             }
             i = j;
         }
-        for code in others {
+        for (k, code) in others.iter().enumerate() {
+            if !std::mem::take(&mut stale[n + k]) {
+                continue;
+            }
             marks.clear();
             let entry = entry_state(code, &[]);
-            forward(
+            let me = (n + k) as u32;
+            let lending = |t: u32, pc: u32| {
+                let to = copies.get(&t)?;
+                (!refused.contains(&(me, pc))).then_some(to)
+            };
+            let ok = forward(
                 code,
                 entry,
                 plain,
@@ -773,18 +989,29 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
                     rules(
                         usize::MAX,
                         code,
-                        &code.instrs[pc],
+                        (pc, &code.instrs[pc]),
                         s,
                         &at.borrowed,
                         &group,
+                        &lending,
                         &mut marks,
                     )
                 },
                 |_, _, _| {},
             );
+            if !ok {
+                marks.extend((0..code.instrs.len()).map(|pc| Mark::Refuse(pc as u32)));
+            }
             for m in marks.drain(..) {
-                if matches!(m, Mark::Callee(..) | Mark::Fed(..)) && at.mark(usize::MAX, m).is_some()
+                if let Mark::Refuse(pc) = m {
+                    if refused.insert((me, pc)) {
+                        stale[n + k] = true;
+                        outer = true;
+                    }
+                } else if matches!(m, Mark::Callee(..) | Mark::Fed(..))
+                    && let Some(t) = at.mark(usize::MAX, m)
                 {
+                    flipped(&mut stale, t);
                     outer = true;
                 }
             }
@@ -797,6 +1024,7 @@ pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Infere
         borrowed: at.borrowed,
         reason: at.reason,
         group,
+        refused,
     }
 }
 
@@ -830,14 +1058,13 @@ impl Inference {
     }
 }
 
-/// Infers the borrowed parameters of a compiled program's functions,
-/// rewrites every body to lend them ([`rewrite`]) and checks the result
-/// ([`check`]), a body that fails named with its rewritten bytecode in the
-/// panic. With `STITCHWORT_BORROW_DUMP` set, lists the functions with a
-/// borrowed parameter on standard error (those whose name contains its
-/// value, if it is longer than one character) before the check runs, so a
-/// body it refuses is still dumped.
-pub fn apply(program: &Program, image: &mut Image) {
+/// The functions of a compiled program for [`infer`], by global index, and
+/// the codes of the other bodies.
+pub fn bodies<'a>(
+    program: &Program,
+    image: &'a Image,
+    plain: &'a [bool],
+) -> (Vec<Option<Func<'a>>>, Vec<u32>) {
     let n = program.globals.len();
     let mut used = vec![false; n];
     for code in &image.codes {
@@ -856,48 +1083,97 @@ pub fn apply(program: &Program, image: &mut Image) {
             }
         }
     }
-    let plain: Vec<bool> = image.pool.iter().map(|v| !v.owns()).collect();
-    let inference = {
-        let funcs: Vec<Option<Func>> = (0..n)
-            .map(|g| {
-                let global = &program.globals[g];
-                if !matches!(global.kind, GlobalKind::Function { .. }) {
-                    return None;
-                }
-                let code = &image.codes[image.global_code[g]? as usize];
-                if code.params == 0 {
-                    return None;
-                }
-                let fixed = if code.regs > MAX_REGS || code.instrs.len() > MAX_INSTRS {
-                    Fixed::All
-                } else if matches!(global.reuse, Reuse::Copy { .. }) {
-                    Fixed::Last
-                } else {
-                    Fixed::No
-                };
-                Some(Func {
-                    code,
-                    fixed,
-                    value_used: used[g],
-                    plain_consts: &plain,
-                })
+    let funcs: Vec<Option<Func>> = (0..n)
+        .map(|g| {
+            let global = &program.globals[g];
+            if !matches!(global.kind, GlobalKind::Function { .. }) {
+                return None;
+            }
+            let code = &image.codes[image.global_code[g]? as usize];
+            if code.params == 0 {
+                return None;
+            }
+            let fixed = if code.regs > MAX_REGS || code.instrs.len() > MAX_INSTRS {
+                Fixed::All
+            } else if matches!(global.reuse, Reuse::Copy { .. }) {
+                Fixed::Last
+            } else {
+                Fixed::No
+            };
+            Some(Func {
+                code,
+                fixed,
+                value_used: used[g],
+                plain_consts: plain,
             })
-            .collect();
-        let mut others: Vec<&Code> = image
-            .lambda_code
-            .iter()
-            .chain([&image.entry_code])
-            .map(|c| &image.codes[*c as usize])
-            .collect();
-        for (g, code) in image.global_code.iter().enumerate() {
-            if let Some(code) = code
-                && funcs[g].is_none()
-            {
-                others.push(&image.codes[*code as usize]);
+        })
+        .collect();
+    let mut others: Vec<u32> = image.lambda_code.clone();
+    others.push(image.entry_code);
+    for (g, code) in image.global_code.iter().enumerate() {
+        if let Some(code) = code
+            && funcs[g].is_none()
+        {
+            others.push(*code);
+        }
+    }
+    (funcs, others)
+}
+
+/// Infers the borrowed parameters of a compiled program's functions,
+/// rewrites every body to lend them ([`rewrite`]) and checks the result
+/// ([`check`]), a body that fails named with its rewritten bytecode in the
+/// panic. With `STITCHWORT_BORROW_DUMP` set, lists the functions with a
+/// borrowed parameter on standard error (those whose name contains its
+/// value, if it is longer than one character) before the check runs, so a
+/// body it refuses is still dumped.
+pub fn apply(program: &Program, image: &mut Image) {
+    let n = program.globals.len();
+    let copies: HashMap<u32, Lender> = program
+        .globals
+        .iter()
+        .enumerate()
+        .filter_map(|(c, global)| match &global.reuse {
+            Reuse::Lends { of, params } => {
+                let copy = u32::try_from(c).expect("globals fit");
+                let lends = params.clone();
+                Some((of.0, Lender { copy, lends }))
+            }
+            _ => None,
+        })
+        .collect();
+    let plain: Vec<bool> = image.pool.iter().map(|v| !v.owns()).collect();
+    let (inference, other_codes) = {
+        let (mut funcs, others) = bodies(program, image, &plain);
+        let codes: Vec<&Code> = others.iter().map(|c| &image.codes[*c as usize]).collect();
+        let found = if copies.is_empty() {
+            infer(&funcs, &codes, &plain)
+        } else {
+            let all = funcs.clone();
+            for to in copies.values() {
+                funcs[to.copy as usize] = None;
+            }
+            let alone = infer(&funcs, &codes, &plain);
+            infer_lending(&all, &codes, &plain, &copies, &alone)
+        };
+        (found, others)
+    };
+    if !copies.is_empty() {
+        let sites = (image.global_code.iter().enumerate())
+            .filter_map(|(g, code)| Some((g, (*code)?)))
+            .filter(|(g, _)| matches!(program.globals[*g].kind, GlobalKind::Function { .. }))
+            .chain((n..).zip(other_codes));
+        for (me, code) in sites {
+            for (pc, i) in image.codes[code as usize].instrs.iter_mut().enumerate() {
+                if let Instr::Call { g, .. } | Instr::TailCall { g, .. } = i
+                    && let Some(to) = copies.get(g)
+                    && !inference.refused.contains(&(me as u32, pc as u32))
+                {
+                    *g = to.copy;
+                }
             }
         }
-        infer(&funcs, &others, &plain)
-    };
+    }
     let by_global: Vec<Box<[bool]>> = inference
         .borrowed
         .iter()
