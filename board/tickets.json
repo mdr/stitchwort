@@ -1,5 +1,5 @@
 {
-  "next": 7722,
+  "next": 7725,
   "tickets": [
     {
       "id": 47,
@@ -72376,17 +72376,22 @@
     {
       "id": 7669,
       "title": "Bytes: a standard library type for bytes, one shared buffer at run time, UTF-8 both ways",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/http.md section 1, stage 1.\n\n23 Dec 20:13: built; text to bytes and back proved to give the same text, for every text. A fresh Fable review is running. The paper's stop rule fired: reading a request's head costs about 690 instructions a byte, against 100 allowed and 269 for lists; reading a 1 MB body got six times cheaper. The orchestrator's ruling: go on, since a typical head is still about 350,000 instructions, well under a millisecond, and performance work is closed; the cost is filed.",
+      "body": "docs/proposals/http.md section 1, stage 1.\n\n23 Dec 20:13: built; text to bytes and back proved to give the same text, for every text. A fresh Fable review is running. The paper's stop rule fired: reading a request's head costs about 690 instructions a byte, against 100 allowed and 269 for lists; reading a 1 MB body got six times cheaper. The orchestrator's ruling: go on, since a typical head is still about 350,000 instructions, well under a millisecond, and performance work is closed; the cost is filed.\n\n23 Dec 20:28: Fable review: merge; no native differed from its definition on any input tried, on five runners; no memory mistake found. Three things to fix soon, filed. Model result: Fable, worked, 47 min (est. 120).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "466ce6e52f",
+        "da02fdd533",
+        "f0f7e74994",
+        "ac47200676"
+      ]
     },
     {
       "id": 7670,
@@ -73008,7 +73013,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.",
+      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.\n\n23 Dec 20:26: Matt: Overmind works as another Fable build lane, not on rolling checks. It builds this one, from the branch lane/SW-7709 on GitHub (main, the host door and Bytes); merged here.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73186,6 +73191,51 @@
       ],
       "epic": "microservice",
       "body": "docs/proposals/proving-a-service.md section 5.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7722,
+      "title": "Bytes, after its review: a Byte with an unproved bound crashes two runners; time functions don't know Bytes' costs; find's worst case; over-long results; docs",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "Review of SW-7669, findings F1, F2, F4 to F7; reproducer hole.sw. F3 (toTextLossy) in its own ticket.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7723,
+      "title": "Bytes for HTTP: length lemmas (uncons, drop, take, slice, append), endsWith, split, trim, lower case, case-blind equality, numbers, copy, folds",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "Review of SW-7669, question 7: without the lemmas every reader loop needs fuel.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7724,
+      "title": "Bytes.toTextLossy: one U+FFFD for each bad byte, or for each bad run as other languages do",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "Review of SW-7669, F3: decide before anything is proved about it. The orchestrator leans to what other languages do, once looked up. It also needs over 1.5 GB for 2 MB.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
