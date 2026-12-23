@@ -1069,3 +1069,65 @@ format (his leaning, 23 Dec 2026).
 - The stage sizes are guesses from this session's experiments (both files
   written and proved inside the paper's 45 minutes) and from
   `derive_show.rs` being 627 lines.
+
+## 9. As built, stage 1 (SW-7668, 23 December 2026)
+
+`Std.Described` (`crates/elab/src/std/Described/Described.sw`) and
+`Std.Json` (`std/Json/`: `Json.sw` the value and its text, `Read.sw` the
+reader, `Codec.sw` the conversions, `Tests/Codec.sw`), with no compiler
+change. `examples/accept/json-quote-service.sw` has `layered.sw`'s types
+and a quote service with instances written by hand where each mark will
+be, and the same conversion written by hand for comparison.
+
+**Differences from §5.3, and why.**
+
+- `Shape` has a record of its own (`SRecord name fields`) beside `SUnion
+  name tag alts`, so a record is an object with no tag; the union carries
+  its tag key (§5.4's `json.tag`). It also has `SMap` (a map with text
+  keys), `SAny` (a free-form value in the format's own terms, which is how
+  `Json` itself has an instance), and `SNat`/`SInt` say how the number is
+  written (`Bounded`, `Digits`, `Quoted`): D4176's three forms. `Field` has
+  no `doc` yet.
+- `SRef name` means the nearest enclosing record or union of that name.
+  A generic type that holds itself at another parameter (`Tree Nat` inside
+  `Tree Text`) needs names that include the arguments; stage 2 decides.
+- `Described` has `shape`, `toData` and `fromData` only. The three proof
+  fields (`thereAndBack`, `fits`, `sound`) are stage 4's, with the law;
+  adding them changes every hand-written instance.
+- `fromData`'s refusals (a proof field that doesn't hold) carry no path:
+  the message is the problem alone. A `SafeNat`'s bound is checked by the
+  JSON layer, with the path.
+- `Json.Codec (Map k v)` asks for a `Json.Key k` instance (text has one):
+  an instance can't be for `Map Text v`, only for `Map k v`.
+- An option is `null` or the value, and a `None` field is left out. So
+  that reading undoes writing for an option of an option (or of free-form
+  JSON), `Some x` is there the one-item list `[x]` outside a record, and
+  inside a record the field's own `None` is the missing key. Reading takes
+  `null` for a missing optional field.
+- `Json.outline Booking` takes the type as an ordinary argument.
+- Paths have no `$`: `parcel.weight: expected a whole number, found "ten"`,
+  and the problem alone for the outermost value.
+- Numbers are as json-numbers.md §3 and §5; `Json.digits`, `Json.text`,
+  `Json.intDigits` and `Json.intText` are named codecs, not instances.
+- No instance for pairs yet (`List (k, v)` as an array of pairs).
+
+**What the reader refuses beyond RFC 8259's grammar**, each for a reason
+in the RFC: a key twice in one object (§4: behaviour "unpredictable";
+RFC 7493 §2.3 forbids it), an escaped surrogate without its partner (§8.2;
+RFC 7493 §2.1), a byte order mark (§8.1 lets a parser ignore one), and
+nesting over 128 deep (§9 lets a parser limit it; `Json.parseWithin`
+takes another limit). Sizes of texts, strings and numbers are not limited.
+
+**The stop rule of §5.9.** A two-field record's instance is 15 lines
+against 8 for the two hand-written functions, and it is in terms of
+`DCase 0 […]` where the functions speak of `JObject` and field names. It
+is written once per type by a generator, not read; what it buys is in the
+library and not in the hand-written pair: paths in errors, skipped and
+missing keys, options, the bound on numbers, and the outline. Whether that
+passes the rule is a judgement for the stage 2 decision.
+
+**Found on the way.** `let p <- e` in a library file is an internal error
+(the loader's reference analysis misses `Monad`), so std's own code uses
+`flatMap`; a user's instance may use it. `Described.Data`'s constructors
+and the shapes need two import lines in every file with an instance, which
+generated code would not.

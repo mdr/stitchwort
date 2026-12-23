@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/or-right-side-needs-more-than-left.sw:4:69 ]
+   │
+ 4 │ def atMostOrIs (xs: List Nat) (i x: Nat): Bool := i <= xs.length || xs.getLt i == x
+   │                                                                     ───────┬───────  
+   │                                                                            ╰───────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯

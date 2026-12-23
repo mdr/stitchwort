@@ -1,0 +1,201 @@
+import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
+import Described.Written (Bounded)
+import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+
+--| `Described`: a description of a type, for libraries that read and write
+--| values by walking their constructors and fields: a JSON codec, a settings
+--| reader, a database row. A description is three things: the type's
+--| `Shape` (its constructors and fields, by name), a function from a value
+--| to `Data` (one first-order value any described type converts to), and a
+--| function back, which may refuse. A format is ordinary library code over
+--| `Shape` and `Data`: `Json.encode` is `Json.ofData shape (toData x)`.
+--|
+--| A description is a plain record, not an interface: there is no instance
+--| of it to find, so the only way to a type's description is through a
+--| format's own instance (`Json.Codec`), and a type is described only for
+--| the formats its author chose.
+--|
+--| How each kind of type is laid out as `Data`:
+--|
+--| - a number, text or boolean is `DNat`, `DInt`, `DText` or `DBool`;
+--| - a list is `DList` of its items;
+--| - `None` is `DCase 0 []` and `Some x` is `DCase 1 [x]`;
+--| - a map with text keys is `DList` of entries `DCase 0 [DText key, value]`;
+--| - a record is `DCase 0` of its fields in declared order;
+--| - a value of a union is `DCase index` of its constructor's fields, where
+--|   `index` counts the constructors from 0 in declared order;
+--| - a free-form value (`SAny`) is whatever the format puts there.
+
+--| Any value of a described type, with its type forgotten: which constructor,
+--| and its fields in declared order. The file doc says how each kind of type
+--| is laid out.
+type Described.Data =
+  | DNat (number: Nat)
+  | DInt (number: Int)
+  | DText (text: Text)
+  | DBool (bool: Bool)
+  | DList (items: List Described.Data)
+  | DCase (index: Nat) (fields: List Described.Data)
+
+--| How a whole number is written by a format that has both numbers and
+--| text. `Bounded` is a number within ±(2^53 − 1), which every reader that
+--| keeps 64-bit floats holds exactly (`SafeNat`, `SafeInt`); `Digits` is a
+--| number of any size, exact only for readers that keep every digit;
+--| `Quoted` is a number of any size written as text.
+type Described.Written = | Bounded | Digits | Quoted
+
+--| What the `Data` of a type looks like, with the names a format needs.
+type Described.Shape =
+  | SNat (written: Described.Written)
+  | SInt (written: Described.Written)
+  | SText
+  | SBool
+  | SList (item: Described.Shape)
+  | SOption (item: Described.Shape)
+  -- A map from text to `item`.
+  | SMap (item: Described.Shape)
+  | SRecord (name: Text) (fields: List Described.Field)
+  -- `tag` is the name a format gives the entry that says which constructor a value is.
+  | SUnion (name: Text) (tag: Text) (alts: List Described.Alt)
+  -- The record or union called `name` that this shape is inside: how a recursive type refers to itself.
+  | SRef (name: Text)
+  -- A free-form value in the format's own terms, such as any JSON.
+  | SAny
+
+--| One constructor of a union: the `tag` a format writes for it, and its fields.
+type Described.Alt = { tag: Text, fields: List Described.Field }
+
+--| One field: the `name` a format writes for it, its shape, and the data to
+--| use when a reader finds no such field (`None`: the field is required,
+--| unless its shape is `SOption`, where a missing field is `None`).
+type Described.Field = {
+  name: Text,
+  shape: Described.Shape,
+  default: Option Described.Data := None
+}
+
+--| A type's description: what its data looks like, the way there, and the
+--| way back. `fromData` gives the reason when it refuses: data of another
+--| shape, or a value that fails a check the type carries (a `SafeNat` over
+--| its bound, a proof field that doesn't hold).
+type Described (a: Type) = {
+  shape: Described.Shape,
+  toData: a → Described.Data,
+  fromData: Described.Data → Result a Text
+}
+
+--| The refusal of data that isn't laid out as a `what`.
+def Described.notA (what: Text): Result a Text := Err "not the data of ${what}"
+
+--| The named records and unions a shape is inside, innermost first: what an
+--| `SRef` may name.
+type Described.Scope = { enclosing: List (Text, Described.Shape) }
+
+--| The scope outside every shape.
+def Described.Scope.empty: Described.Scope := { enclosing = [] }
+
+--| The scope inside `shape`: with `shape` added, if it is a record or union.
+def Described.Scope.inside (scope: Described.Scope): (shape: Described.Shape) → Described.Scope
+  | SRecord name fields => { enclosing = [(name, SRecord name fields), ..scope.enclosing] }
+  | SUnion name tag alts => { enclosing = [(name, SUnion name tag alts), ..scope.enclosing] }
+  | _ => scope
+
+--| The shape itself, or for an `SRef` the nearest enclosing shape of that
+--| name. An `SRef` that names nothing stays as it is.
+def Described.Scope.resolve (scope: Described.Scope): (shape: Described.Shape) → Described.Shape
+  | SRef name => (scope.enclosing.lookup name).getOrElse (SRef name)
+  | shape => shape
+
+--| Text is itself.
+def Described.text: Described Text := {
+  shape = SText,
+  toData = text => DText text,
+  fromData = match
+    | DText text => Ok text
+    | _ => Described.notA "Text"
+}
+
+--| A boolean is itself.
+def Described.bool: Described Bool := {
+  shape = SBool,
+  toData = bool => DBool bool,
+  fromData = match
+    | DBool bool => Ok bool
+    | _ => Described.notA "Bool"
+}
+
+--| A `Nat` of any size, written as `written` says. `Bounded` is not for a
+--| `Nat`, which has no bound: use [`Described.safeNat`].
+def Described.nat (written: Described.Written): Described Nat := {
+  shape = SNat written,
+  toData = number => DNat number,
+  fromData = match
+    | DNat number => Ok number
+    | _ => Described.notA "Nat"
+}
+
+--| An `Int` of any size, written as `written` says; see [`Described.nat`].
+def Described.int (written: Described.Written): Described Int := {
+  shape = SInt written,
+  toData = number => DInt number,
+  fromData = match
+    | DInt number => Ok number
+    | _ => Described.notA "Int"
+}
+
+--| A `SafeNat` is a bounded number. Reading checks the bound again.
+def Described.safeNat: Described SafeNat := {
+  shape = SNat Bounded,
+  toData = number => DNat number.value,
+  fromData = match
+    | DNat number => (SafeNat.ofNat number).toResult "${number} is over 9007199254740991"
+    | _ => Described.notA "SafeNat"
+}
+
+--| A `SafeInt` is a bounded number. Reading checks the bounds again.
+def Described.safeInt: Described SafeInt := {
+  shape = SInt Bounded,
+  toData = number => DInt number.value,
+  fromData = match
+    | DInt number => (SafeInt.ofInt number).toResult "${number} is outside ±9007199254740991"
+    | _ => Described.notA "SafeInt"
+}
+
+--| A list of described items.
+def Described.list (item: Described a): Described (List a) := {
+  shape = SList item.shape,
+  toData = items => DList (items.map item.toData),
+  fromData = match
+    | DList items => Result.traverse items item.fromData
+    | _ => Described.notA "List"
+}
+
+--| An optional described item.
+def Described.option (item: Described a): Described (Option a) := {
+  shape = SOption item.shape,
+  toData = match
+    | None => DCase 0 []
+    | Some value => DCase 1 [item.toData value],
+  fromData = match
+    | DCase 0 [] => Ok None
+    | DCase 1 [value] => (item.fromData value).map Some
+    | _ => Described.notA "Option"
+}
+
+--| One entry of a map's data.
+def Described.entry (item: Described a) (keyOf: Text → Result k Text): Described.Data → Result (k, a) Text
+  | DCase 0 [DText text, data] => (keyOf text).flatMap (key => (item.fromData data).map (value => (key, value)))
+  | _ => Described.notA "a Map's entry"
+
+--| A map of described items whose keys are written as text (`keyText`) and
+--| read back with `keyOf`, which may refuse; its entries are in key order.
+--| Reading data with a key twice keeps the later entry.
+def Described.map [auto ord: Ord k] (item: Described a) (keyText: k → Text) (keyOf: Text → Result k Text):
+    Described (Map k a) :=
+  {
+    shape = SMap item.shape,
+    toData = map => DList (map.toList.map ((key, value) => DCase 0 [DText (keyText key), item.toData value])),
+    fromData = match
+      | DList entries => (Result.traverse entries (Described.entry item keyOf)).map .toMap
+      | _ => Described.notA "Map"
+  }

@@ -1,0 +1,478 @@
+import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
+import Described.Written (Bounded, Digits, Quoted)
+import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Json.Step (AtKey, AtIndex)
+import Json.Error (Mismatch)
+import Json.Whole (Whole, Fraction, TooBig)
+
+-- Conversion between JSON and a program's types, through their
+-- descriptions (`Described`): `Json.Codec`, `Json.encode`, `Json.decode`.
+--
+-- How each shape is written:
+--
+-- - `SafeNat`, `SafeInt`: a number. Reading takes any whole number within
+--   the bounds, also `1200.0` and `1.2e3`.
+-- - `Json.digits`: a number of any size. Reading takes only digits: no
+--   fraction, no exponent.
+-- - `Json.text`: the digits in quotes. Reading takes only what is written.
+-- - text, booleans, lists: themselves.
+-- - a map with text keys: an object.
+-- - a record: an object of its fields. A field that is `None` is left out.
+--   Reading skips keys the record doesn't have, takes a missing field as its
+--   default or as `None`, and otherwise refuses.
+-- - a union: an object of the constructor's fields and one more entry, the
+--   shape's `tag`, whose value is the constructor's tag.
+-- - an option outside a record: `null`, or the value. Where the value could
+--   itself be `null` (an option of an option, or of free-form JSON) `Some x`
+--   is the one-item list `[x]`, so that reading tells `Some None` from
+--   `None`. An optional field holding such a value is written as the value,
+--   `null` included, since its own `None` is the missing key.
+-- - `Json`: itself.
+
+--| The promise that values of `a` can be written as JSON and read back: an
+--| instance holds the description of `a` that [`Json.encode`] and
+--| [`Json.decode`] work from. The library gives instances for text,
+--| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text keys and
+--| `Json`. A function has none, and neither has a plain `Nat` or `Int`
+--| ([`Json.digits`] says why).
+--|
+--| A program's own type has one where it gives one. For a record:
+--|
+--|   type Booking = { postcode: Text, grams: SafeNat }
+--|
+--|   instance Booking.json: Json.Codec Booking := {
+--|     described = {
+--|       shape = SRecord "Booking" [
+--|         { name = "postcode", shape = Json.shapeOf Text },
+--|         { name = "grams", shape = Json.shapeOf SafeNat }
+--|       ],
+--|       toData = booking => DCase 0 [Json.dataOf booking.postcode, Json.dataOf booking.grams],
+--|       fromData = match
+--|         | DCase 0 [postcode, grams] =>
+--|           (Json.valueOf postcode).flatMap (postcode =>
+--|             (Json.valueOf grams).map (grams => { postcode, grams }))
+--|         | _ => Described.notA "Booking"
+--|     }
+--|   }
+--|
+--| A union is `SUnion "Name" "tag" [{ tag = "Leaf", fields = […] }, …]`,
+--| with `DCase index` for its constructor number `index`. A type that
+--| refers to itself writes `SRef "Name"` there, and converts its lists with
+--| helper functions of its own (the tests in `Json/Tests` have one).
+interface Json.Codec (a: Type) = { described: Described a }
+
+--| The JSON shape of a type with a codec.
+def Json.shapeOf (a: Type) [auto codec: Json.Codec a]: Described.Shape := codec.described.shape
+
+--| A value's data, by its type's codec.
+def Json.dataOf [auto codec: Json.Codec a] (value: a): Described.Data := codec.described.toData value
+
+--| The value some data describes, by its type's codec.
+def Json.valueOf [auto codec: Json.Codec a] (data: Described.Data): Result a Text := codec.described.fromData data
+
+-- Writing data
+
+--| Whether JSON for this shape may be `null`: an option, or free-form JSON.
+def Json.nullable: (shape: Described.Shape) → Bool := matches
+  | SOption _
+  | SAny
+
+--| Free-form JSON as data: `null` is `DCase 0 []`, a number is `DCase 1` of
+--| its digits and exponent, an object is `DCase 2` of its entries, each
+--| `DCase 0 [DText key, value]`; booleans, text and lists are themselves.
+def Json.toAny: (json: Json) → Described.Data
+  | JNull => DCase 0 []
+  | JBool bool => DBool bool
+  | JNumber number => DCase 1 [DInt number.digits, DInt number.exponent]
+  | JText text => DText text
+  | JList items => DList (Json.toAnyItems items)
+  | JObject fields => DCase 2 (Json.toAnyFields fields)
+
+def Json.toAnyItems: (items: List Json) → List Described.Data
+  | [] => []
+  | [item, ..rest] => [Json.toAny item, ..Json.toAnyItems rest]
+
+def Json.toAnyFields: (fields: List (Text, Json)) → List Described.Data
+  | [] => []
+  | [(key, value), ..rest] => [DCase 0 [DText key, Json.toAny value], ..Json.toAnyFields rest]
+
+--| The free-form JSON that [`Json.toAny`] made this data from; `null` for
+--| data it never makes.
+def Json.ofAny: (data: Described.Data) → Json
+  | DCase 0 [] => JNull
+  | DBool bool => JBool bool
+  | DCase 1 [DInt digits, DInt exponent] => JNumber { digits, exponent }
+  | DText text => JText text
+  | DList items => JList (Json.ofAnyItems items)
+  | DCase 2 entries => JObject (Json.ofAnyFields entries)
+  | _ => JNull
+
+def Json.ofAnyItems: (items: List Described.Data) → List Json
+  | [] => []
+  | [item, ..rest] => [Json.ofAny item, ..Json.ofAnyItems rest]
+
+def Json.ofAnyFields: (entries: List Described.Data) → List (Text, Json)
+  | [] => []
+  | [DCase 0 [DText key, value], ..rest] => [(key, Json.ofAny value), ..Json.ofAnyFields rest]
+  | [_, ..rest] => Json.ofAnyFields rest
+
+--| The JSON for `data` of this `shape`, which is inside the shapes in
+--| `scope`. Data that isn't of the shape is written as `null`; a
+--| description's `toData` never makes such data.
+@[noReceiver]
+def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: Described.Data) → Json
+  | SNat Quoted, DNat number => JText number.toText
+  | SNat _, DNat number => Json.nat number
+  | SInt Quoted, DInt number => JText number.toText
+  | SInt _, DInt number => Json.int number
+  | SText, DText text => JText text
+  | SBool, DBool bool => JBool bool
+  | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
+  | SOption _, DCase 0 [] => JNull
+  | SOption item, DCase 1 [value] =>
+    if Json.nullable item then JList [Json.ofData scope item value] else Json.ofData scope (scope.resolve item) value
+  | SMap item, DList entries => JObject (Json.ofEntries scope (scope.resolve item) entries)
+  | SRecord name fields, DCase 0 values => JObject (Json.ofFields (scope.inside (SRecord name fields)) fields values)
+  | SUnion name tag alts, DCase index values =>
+    match alts.get index with
+      | Some alt =>
+        JObject [(tag, JText alt.tag), ..Json.ofFields (scope.inside (SUnion name tag alts)) alt.fields values]
+      | None => JNull
+  | SAny, data => Json.ofAny data
+  | _, _ => JNull
+
+@[noReceiver]
+def Json.ofItems (scope: Described.Scope) (item: Described.Shape): (items: List Described.Data) → List Json
+  | [] => []
+  | [value, ..rest] => [Json.ofData scope item value, ..Json.ofItems scope item rest]
+
+@[noReceiver]
+def Json.ofEntries (scope: Described.Scope) (item: Described.Shape): (entries: List Described.Data) → List (Text, Json)
+  | [] => []
+  | [DCase 0 [DText key, value], ..rest] => [(key, Json.ofData scope item value), ..Json.ofEntries scope item rest]
+  | [_, ..rest] => Json.ofEntries scope item rest
+
+--| The entries for a record's or constructor's fields. A field that is
+--| `None` has no entry; one that is `Some x` has `x`'s JSON.
+@[noReceiver]
+def Json.ofFields (scope: Described.Scope):
+    (fields: List Described.Field) → (values: List Described.Data) → List (Text, Json)
+  | [field, ..fields], [value, ..values] =>
+    match field.shape, value with
+      | SOption _, DCase 0 [] => Json.ofFields scope fields values
+      | SOption item, DCase 1 [inner] =>
+        [(field.name, Json.ofData scope (scope.resolve item) inner), ..Json.ofFields scope fields values]
+      | shape, _ => [(field.name, Json.ofData scope (scope.resolve shape) value), ..Json.ofFields scope fields values]
+  | _, _ => []
+
+-- Reading data
+
+--| The refusal of `json` where `expected` was needed, at the value itself.
+@[noReceiver]
+def Json.mismatch (expected: Text) (json: Json): Result a Json.Error :=
+  Err (Mismatch [] "expected ${expected}, found ${json.brief}")
+
+--| A `Nat` from its JSON, written as `written` says.
+@[noReceiver]
+def Json.toNat (written: Described.Written) (json: Json): Result Described.Data Json.Error := match written, json with
+  | Bounded, JNumber number =>
+    match number.whole with
+      | Whole (OfNat value) => Ok (DNat value)
+      | Fraction => Json.mismatch "a whole number" json
+      | _ => Json.mismatch "a whole number from 0 to 9007199254740991" json
+  | Digits, JNumber { digits = OfNat value, exponent } =>
+    if exponent == 0 then Ok (DNat value) else Json.mismatch "a whole number written out in full" json
+  | Digits, JNumber _ => Json.mismatch "a whole number of 0 or more" json
+  | Quoted, JText text =>
+    match text.toNat with
+      | Some value => if value.toText == text then Ok (DNat value) else Json.mismatch "a whole number in quotes" json
+      | None => Json.mismatch "a whole number in quotes" json
+  | Quoted, _ => Json.mismatch "a whole number in quotes" json
+  | _, _ => Json.mismatch "a whole number" json
+
+--| An `Int` from its JSON, written as `written` says.
+@[noReceiver]
+def Json.toInt (written: Described.Written) (json: Json): Result Described.Data Json.Error := match written, json with
+  | Bounded, JNumber number =>
+    match number.whole with
+      | Whole value => Ok (DInt value)
+      | Fraction => Json.mismatch "a whole number" json
+      | TooBig => Json.mismatch "a whole number from -9007199254740991 to 9007199254740991" json
+  | Digits, JNumber number =>
+    if number.exponent == 0 then Ok (DInt number.digits) else Json.mismatch "a whole number written out in full" json
+  | Quoted, JText text =>
+    match text.toInt with
+      | Some value => if value.toText == text then Ok (DInt value) else Json.mismatch "a whole number in quotes" json
+      | None => Json.mismatch "a whole number in quotes" json
+  | Quoted, _ => Json.mismatch "a whole number in quotes" json
+  | _, _ => Json.mismatch "a whole number" json
+
+--| What JSON a shape needs, for a message.
+def Json.expects: (shape: Described.Shape) → Text
+  | SNat _ => "a whole number"
+  | SInt _ => "a whole number"
+  | SText => "text"
+  | SBool => "true or false"
+  | SList _ => "a list"
+  | SRef _ => "an object"
+  | SAny => "any JSON"
+  | SOption _ => "a value or null"
+  | _ => "an object"
+
+--| The constructor with this tag, and its number.
+def Json.altNamed (tag: Text) (index: Nat): (alts: List Described.Alt) → Option (Nat, Described.Alt)
+  | [] => None
+  | [alt, ..rest] => if alt.tag == tag then Some (index, alt) else Json.altNamed tag (index + 1) rest
+
+--| `None` as data, and `Some` of some data.
+def Json.noneData: Described.Data := DCase 0 []
+
+def Json.someData (value: Described.Data): Described.Data := DCase 1 [value]
+
+--| The fields' data in declared order, from the entries that were read. A
+--| field with no entry takes its default, or is `None` if it is an option;
+--| any other is refused as missing.
+def Json.inOrder (found: List (Text, Described.Data)):
+    (fields: List Described.Field) → Result (List Described.Data) Json.Error
+  | [] => Ok []
+  | [field, ..rest] =>
+    let value: Result Described.Data Json.Error := match found.lookup field.name, field.default, field.shape with
+      | Some value, _, _ => Ok value
+      | None, Some default, _ => Ok default
+      | None, None, SOption _ => Ok Json.noneData
+      | None, None, _ => Err (Mismatch [] "missing field ${Json.quote field.name}")
+    match value, Json.inOrder found rest with
+      | Ok value, Ok values => Ok [value, ..values]
+      | Err error, _ => Err error
+      | _, Err error => Err error
+
+--| The data of this `shape` that `json` writes, or the first thing wrong
+--| with it, with the path to it. `scope` holds the shapes this one is
+--| inside. See the top of this file for how each shape is written.
+@[noReceiver]
+def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Json) → Result Described.Data Json.Error
+  | SNat written, json => Json.toNat written json
+  | SInt written, json => Json.toInt written json
+  | SText, JText text => Ok (DText text)
+  | SBool, JBool bool => Ok (DBool bool)
+  | SList item, JList items => (Json.toItems scope (scope.resolve item) 0 items).map DList
+  | SOption _, JNull => Ok Json.noneData
+  | SOption (SOption item), JList [value] => (Json.toData scope (SOption item) value).map Json.someData
+  | SOption (SOption _), json => Json.mismatch "null or a list of one item" json
+  | SOption SAny, JList [value] => Ok (Json.someData (Json.toAny value))
+  | SOption SAny, json => Json.mismatch "null or a list of one item" json
+  | SOption (SRef name), JObject entries => (Json.toObject scope (scope.resolve (SRef name)) entries).map Json.someData
+  | SOption (SRef _), json => Json.mismatch "an object or null" json
+  | SOption item, json => (Json.toData scope item json).map Json.someData
+  | SMap item, JObject entries => (Json.toEntries scope (scope.resolve item) entries).map DList
+  | SRecord name fields, JObject entries => Json.toObject scope (SRecord name fields) entries
+  | SUnion name tag alts, JObject entries => Json.toObject scope (SUnion name tag alts) entries
+  | SAny, json => Ok (Json.toAny json)
+  | SRef name, _ => Err (Mismatch [] "a reference to ${name}, which nothing encloses")
+  | shape, json => Json.mismatch (Json.expects shape) json
+
+--| The data of a record or union from an object's entries.
+@[noReceiver]
+def Json.toObject (scope: Described.Scope) (shape: Described.Shape) (entries: List (Text, Json)):
+    Result Described.Data Json.Error :=
+  match shape with
+    | SRecord _ fields =>
+      (Json.toFound (scope.inside shape) fields entries).flatMap (found => Json.inOrder found fields) |> .map (DCase 0)
+    | SUnion _ tag alts =>
+      match entries.lookup tag with
+        | None => Err (Mismatch [] "missing field ${Json.quote tag}")
+        | Some (JText case) =>
+          match Json.altNamed case 0 alts with
+            | None =>
+              Err
+                (Mismatch
+                  [AtKey tag]
+                  "no case ${Json.quote case}: expected ${alts.map (alt => Json.quote alt.tag) |> .joinWith " or "}")
+            | Some (index, alt) =>
+              (Json.toFound (scope.inside shape) alt.fields entries).flatMap (found => Json.inOrder found alt.fields)
+                |> .map (DCase index)
+        | Some other => (Json.mismatch "text" other).mapError (error => error.under (AtKey tag))
+    | _ => Err (Mismatch [] "a reference to a shape that is no record or union")
+
+@[noReceiver]
+def Json.toItems (scope: Described.Scope) (item: Described.Shape) (index: Nat):
+    (items: List Json) → Result (List Described.Data) Json.Error
+  | [] => Ok []
+  | [json, ..rest] =>
+    match Json.toData scope item json with
+      | Err error => Err (error.under (AtIndex index))
+      | Ok value => (Json.toItems scope item (index + 1) rest).map (values => [value, ..values])
+
+@[noReceiver]
+def Json.toEntries (scope: Described.Scope) (item: Described.Shape):
+    (entries: List (Text, Json)) → Result (List Described.Data) Json.Error
+  | [] => Ok []
+  | [(key, json), ..rest] =>
+    match Json.toData scope item json with
+      | Err error => Err (error.under (AtKey key))
+      | Ok value => (Json.toEntries scope item rest).map (values => [DCase 0 [DText key, value], ..values])
+
+--| The data of each entry that is one of `fields`, by key; other entries
+--| are skipped.
+@[noReceiver]
+def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
+    (entries: List (Text, Json)) → Result (List (Text, Described.Data)) Json.Error
+  | [] => Ok []
+  | [(key, json), ..rest] =>
+    match fields.find (field => field.name == key) with
+      | None => Json.toFound scope fields rest
+      | Some field =>
+        let value := match field.shape, json with
+          | SOption (SOption item), _ => (Json.toData scope (SOption item) json).map Json.someData
+          | SOption SAny, _ => Ok (Json.someData (Json.toAny json))
+          | SOption _, JNull => Ok Json.noneData
+          | SOption item, _ => (Json.toData scope (scope.resolve item) json).map Json.someData
+          | shape, _ => Json.toData scope (scope.resolve shape) json
+        match value with
+          | Err error => Err (error.under (AtKey key))
+          | Ok value => (Json.toFound scope fields rest).map (found => [(key, value), ..found])
+
+-- The interface's functions
+
+--| The value as JSON, by its type's codec.
+def Json.encode [auto codec: Json.Codec a] (value: a): Json :=
+  Json.ofData Described.Scope.empty codec.described.shape (codec.described.toData value)
+
+--| The value some JSON writes, by its type's codec, or the first thing
+--| wrong with it: `error.message` is `parcel.weight: expected a whole
+--| number, found "ten"`. Keys a record doesn't have are skipped. Reading
+--| what [`Json.encode`] wrote gives the value back.
+def Json.decode [auto codec: Json.Codec a] (json: Json): Result a Json.Error :=
+  (Json.toData Described.Scope.empty codec.described.shape json).flatMap (data =>
+    (codec.described.fromData data).mapError (why => Mismatch [] why))
+
+--| The value as JSON text: [`Json.encode`], then [`Json.toText`].
+def Json.encodeText [auto codec: Json.Codec a] (value: a): Text := (Json.encode value).toText
+
+--| The value some JSON text writes: [`Json.parse`], then [`Json.decode`].
+def Json.decodeText [auto codec: Json.Codec a] (text: Text): Result a Json.Error :=
+  (Json.parse text).flatMap Json.decode
+
+--| A codec for `a` from one for `b`: a value is written as `to` of it, and
+--| read by reading a `b` and giving it to `from`, which may refuse. `from
+--| (to x)` should be `Ok x`. "A timestamp is its text in JSON" is
+--| `Json.Codec.via Timestamp.toText Timestamp.parse`.
+def Json.Codec.via [auto inner: Json.Codec b] (to: a → b) (from: b → Result a Text): Json.Codec a := {
+  described = {
+    shape = inner.described.shape,
+    toData = value => inner.described.toData (to value),
+    fromData = data => (inner.described.fromData data).flatMap from
+  }
+}
+
+-- The outline
+
+--| A shape's JSON form as text; see [`Json.outline`].
+def Json.outlineOf: (shape: Described.Shape) → Text
+  | SNat Bounded => "SafeNat"
+  | SNat Digits => "Nat"
+  | SNat Quoted => "\"Nat\""
+  | SInt Bounded => "SafeInt"
+  | SInt Digits => "Int"
+  | SInt Quoted => "\"Int\""
+  | SText => "Text"
+  | SBool => "Bool"
+  | SList item => "[${Json.outlineOf item}]"
+  | SOption item => "${Json.outlineOf item}?"
+  | SMap item => "{Text: ${Json.outlineOf item}}"
+  | SRecord _ fields => "{${Json.outlineOfFields fields |> .joinWith ", "}}"
+  | SUnion _ _ alts => Json.outlineOfAlts alts |> .joinWith " | "
+  | SRef name => name
+  | SAny => "Json"
+
+def Json.outlineOfFields: (fields: List Described.Field) → List Text
+  | [] => []
+  | [{ name, shape = SOption item, default = _ }, ..rest] =>
+    ["${name}?: ${Json.outlineOf item}", ..Json.outlineOfFields rest]
+  | [{ name, shape, default = Some _ }, ..rest] => ["${name}?: ${Json.outlineOf shape}", ..Json.outlineOfFields rest]
+  | [{ name, shape, default = None }, ..rest] => ["${name}: ${Json.outlineOf shape}", ..Json.outlineOfFields rest]
+
+def Json.outlineOfAlts: (alts: List Described.Alt) → List Text
+  | [] => []
+  | [{ tag, fields = [] }, ..rest] => [tag, ..Json.outlineOfAlts rest]
+  | [{ tag, fields }, ..rest] =>
+    ["${tag} {${Json.outlineOfFields fields |> .joinWith ", "}}", ..Json.outlineOfAlts rest]
+
+--| The JSON form of a type as one line of text, for a test that pins it:
+--|
+--|   test "Booking's JSON" := Json.outline Booking == "{postcode: Text, grams: SafeNat}"
+--|
+--| so that renaming a field, which changes what callers must send, fails a
+--| test that says what they were promised. A record is `{name: T, …}`, with
+--| `name?: T` for a field that may be left out; a union is its
+--| constructors, `Leaf {weight: SafeNat} | Node {…}`, each an object that
+--| also has the tag; a list is `[T]`, an option outside a record `T?`, a
+--| map `{Text: T}`; `"Nat"` is a number in quotes; a type inside itself is
+--| its name.
+def Json.outline (a: Type) [auto codec: Json.Codec a]: Text := Json.outlineOf codec.described.shape
+
+-- The library's instances
+
+--| Text is a JSON string.
+instance Text.instJsonCodec: Json.Codec Text := { described = Described.text }
+
+--| A boolean is `true` or `false`.
+instance Bool.instJsonCodec: Json.Codec Bool := { described = Described.bool }
+
+--| A `SafeNat` is a JSON number, exact for every reader that keeps at
+--| least a 64-bit float (RFC 8259 §6; RFC 7493 §2.2). Reading refuses a
+--| fraction, a negative number and one over 2^53 − 1.
+instance SafeNat.instJsonCodec: Json.Codec SafeNat := { described = Described.safeNat }
+
+--| A `SafeInt` is a JSON number; see `SafeNat.instJsonCodec`.
+instance SafeInt.instJsonCodec: Json.Codec SafeInt := { described = Described.safeInt }
+
+--| A list is a JSON array.
+instance List.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (List a) :=
+  { described = Described.list codec.described }
+
+--| An option is `null` or the value; as a record's field, a missing key or
+--| the value. The top of this file says how an option of an option is told
+--| apart.
+instance Option.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (Option a) :=
+  { described = Described.option codec.described }
+
+--| A type that can be an object's key: text, or a type that is text
+--| underneath. `toText` writes a key and `fromText` reads it back, or says
+--| why it can't.
+interface Json.Key (k: Type) = {
+  toText: k → Text,
+  fromText: Text → Result k Text
+}
+
+instance Text.instJsonKey: Json.Key Text := { toText = text => text, fromText = text => Ok text }
+
+--| A map is a JSON object, its entries in key order, where its keys are
+--| text ([`Json.Key`]). A map with other keys has no JSON form: use a list
+--| of entries.
+instance Map.instJsonCodec [auto key: Json.Key k] [auto codec: Json.Codec v]: Json.Codec (Map k v [ord := o]) :=
+  { described = Described.map codec.described key.toText key.fromText [ord := o] }
+
+--| JSON is itself: a field of type `Json` holds free-form JSON.
+instance Json.instJsonCodec: Json.Codec Json :=
+  { described = { shape = SAny, toData = Json.toAny, fromData = data => Ok (Json.ofAny data) } }
+
+--| A `Nat` of any size as a JSON number with all its digits. Not an
+--| instance: `Nat` has no JSON form of its own, because a reader that keeps
+--| numbers as 64-bit floats (JavaScript's `JSON.parse`) rounds a whole
+--| number above 9007199254740991 with no error. A field that can stay
+--| within that bound is a `SafeNat`; one that can't says which form it
+--| takes, by passing this codec or [`Json.text`] where its type's is asked
+--| for: `Json.shapeOf Nat [codec := Json.digits]`. Use this one between
+--| programs that keep every digit.
+def Json.digits: Json.Codec Nat := { described = Described.nat Digits }
+
+--| A `Nat` of any size as its digits in quotes, `"9007199254740993"`,
+--| which every reader keeps exactly; see [`Json.digits`].
+def Json.text: Json.Codec Nat := { described = Described.nat Quoted }
+
+--| An `Int` of any size as a JSON number with all its digits; see [`Json.digits`].
+def Json.intDigits: Json.Codec Int := { described = Described.int Digits }
+
+--| An `Int` of any size as its digits in quotes; see [`Json.digits`].
+def Json.intText: Json.Codec Int := { described = Described.int Quoted }

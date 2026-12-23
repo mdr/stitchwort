@@ -558,32 +558,30 @@ pub(crate) fn short_circuit(
             // The assumption's type is `a`'s value, and the evaluator is
             // strict: evaluating `cost < 5` computes `cost`. So `b` is
             // checked first with the assumption's type left as `Unit`, and
-            // `a` is evaluated only if `b` turns out to need it. Only the
-            // search for an auto argument's proof looks at the type, so if
-            // `b` checks, the obligations it recorded are given the real
-            // type afterwards; if it doesn't, it's checked again assuming
-            // `a`, in case a search made while checking it needed `a`.
-            let level = cx.level();
+            // `a` is evaluated only if `b` turns out to need it: it asked
+            // for an auto argument's proof (only that search looks at the
+            // type), or it didn't check. Then that check is undone and `b`
+            // is checked again assuming `a`, as a branch of `if a` is.
+            // Giving the recorded obligations the real type afterwards
+            // isn't enough: a proof lifted into a helper of its own
+            // (arithmetic's `i < xs.length` from `¬(xs.length ≤ i)`) takes
+            // the variable with the type its unknown was made under, the
+            // `Unit`, and the kernel refuses the helper (SW-7628).
             let before = cx.e.attempt.obligations.borrow().len();
-            let first = crate::undo::attempt(cx, |cx| {
+            let first = crate::undo::transaction(cx, |cx| {
                 let mark = cx.mark();
                 cx.bind("_", unit.clone());
                 let b = rhs(cx);
                 cx.reset(mark);
-                b
+                match b {
+                    Ok(_) if needs_proofs(cx, before)? => Ok(None),
+                    Ok(b) => Ok(Some(b)),
+                    Err(e) if crate::undo::fatal(&e) => Err(e),
+                    Err(_) => Ok(None),
+                }
             })?;
             let b = match first {
-                Some(b) => {
-                    if needs_proofs(cx, before)? {
-                        let assumption = assumption(cx, &prop, and)?;
-                        for ob in &mut cx.e.attempt.obligations.borrow_mut()[before..] {
-                            if ob.types.len() > level {
-                                ob.types[level] = assumption.clone();
-                            }
-                        }
-                    }
-                    b
-                }
+                Some(b) => b,
                 None => {
                     let assumption = assumption(cx, &prop, and)?;
                     let mark = cx.mark();
