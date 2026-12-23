@@ -400,6 +400,7 @@ def Http.Status.reason (status: Http.Status): Text :=
     (403, "Forbidden"),
     (404, "Not Found"),
     (405, "Method Not Allowed"),
+    (408, "Request Timeout"),
     (409, "Conflict"),
     (413, "Content Too Large"),
     (414, "URI Too Long"),

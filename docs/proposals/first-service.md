@@ -8,6 +8,16 @@ D4171, D4173 to D4176, D4178 and D4179. How a route is written is with Matt
 as D4183; this paper writes routes the way routing.md recommends (pipes) and
 nothing else below depends on that.
 
+**Step 6 is built** (SW-7710, 23 Dec 2026), against step 5's design
+(net.md) and a stand-in for it (`Net/Net.sw`, deleted when SW-7709 lands):
+`Http.serve (port := 8080) routes` in `Http/Serve.sw`, its loop tested
+against scripted callers, and [first-service/quotes-today.sw](first-service/quotes-today.sw)
+is §0's program but for the hand-written codecs. Until the sockets land its
+`main` stops at once, saying it can't listen. The loop needed two things
+net.md didn't have, a pause and a time that never goes back, both asked of
+`Clock` (`Clock.pause`, `Clock.elapsed`), and `Net.real` with `IO` inside
+its row.
+
 **Step 4 is built** (SW-7708, 23 Dec 2026): `Http.read`, `Http.Reader`,
 `Http.Limits`, `Response.toBytes` and `Http.Test.overBytes` are in std
 (`Http/Wire.sw`). Beyond §3's row it reads chunked bodies (without

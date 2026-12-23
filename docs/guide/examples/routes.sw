@@ -1,5 +1,5 @@
 -- Chapter 8: routes as a list of values.
-import Std (Fail, Http, List, Nat, Option, Result, SafeNat, Text, Throw)
+import Std (Fail, Http, IO, List, Nat, Option, Result, SafeNat, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Response, Route, Status)
 import Std.Http.Method (Get, Post)
 
@@ -50,3 +50,7 @@ test "links come from the same paths" :=
 -- begin routes-hidden
 theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComputing
 -- end routes-hidden
+
+-- begin routes-main
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+-- end routes-main
