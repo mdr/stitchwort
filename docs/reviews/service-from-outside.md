@@ -46,8 +46,8 @@ limits a number's length; the range check comes after. A limit on digits
 (a few hundred would hold any sensible number; the exponent is already
 handled without building the number: `1e999999999` answers at once) or
 refusing in the codec before conversion. *Case:*
-`cases/78-json-number-5000-digits.bin` is the shape;
-`part1.py` and the script in §"Sizes" make the long ones (too big to keep).
+`cases/78-json-number-5000-digits.bin` is the shape; the long ones are
+the same with more nines (too big to keep).
 
 I know runaway computation was set aside for now. This is here because a
 stranger needs one request, inside every stated limit, and because it is a
