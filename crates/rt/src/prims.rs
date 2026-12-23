@@ -862,7 +862,8 @@ pub fn bytes_of(v: &Value) -> &crate::bytes::Bytes {
     }
 }
 
-/// A `Byte`: its number, which the record's proof says is under 256.
+/// A `Byte`: its number, which is under 256 ([`bytes_build_cost`] refused
+/// the list otherwise).
 fn byte_of(op: PrimOp, v: &Value) -> u8 {
     match v {
         Value::Nat(n) if *n < 256 => *n as u8,
@@ -870,27 +871,64 @@ fn byte_of(op: PrimOp, v: &Value) -> u8 {
     }
 }
 
-/// The steps a native that builds a `Bytes` from pieces (`Bytes.append`,
-/// `Bytes.concat`, `Text.utf8`) is charged beyond its own, as
-/// [`text_build_cost`] charges the text builders: more than any limit when
-/// the result would be longer than a `Bytes` can hold, and with `by_size` a
-/// step per eight bytes of the result. Charged before the buffer is made.
-pub fn bytes_build_cost(s: &Shapes, op: PrimOp, args: &[&Value], by_size: bool) -> u64 {
-    let PrimOp::Bytes(b) = op else { return 0 };
+/// Why a `Bytes` native can't build its result ([`bytes_build_cost`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BytesRefused {
+    /// The result would be longer than a `Bytes` can hold
+    /// ([`crate::bytes::MAX_LEN`]): the run is out of resources, whatever
+    /// its step limit.
+    TooLong,
+    /// A `Byte` in the list isn't a number under 256. Its record's proof
+    /// says it is, so that proof relies on an open goal (`?`) whose
+    /// statement is false: the run stops as it does at any place only such
+    /// a proof reaches (D3820), where the reference evaluator, which has no
+    /// buffer to fill, goes on with the number.
+    UnprovedByte,
+}
+
+/// The steps a native that builds a `Bytes` (`Bytes.append`,
+/// `Bytes.concat`, `Text.utf8`, and the constructor) is charged beyond its
+/// own, as [`text_build_cost`] charges the text builders: with `by_size` a
+/// step per eight bytes of a result joined from pieces. Or why it can't
+/// build it. Asked before the buffer is made, so [`bytes`] is only run on
+/// arguments this accepts.
+pub fn bytes_build_cost(
+    s: &Shapes,
+    op: PrimOp,
+    args: &[&Value],
+    by_size: bool,
+) -> Result<u64, BytesRefused> {
+    let PrimOp::Bytes(b) = op else { return Ok(0) };
+    let too_long = |len: u64| len > crate::bytes::MAX_LEN as u64;
     let len = match b {
+        BytesNative::FromList => {
+            let mut len = 0u64;
+            for item in items(s, args[0]) {
+                if !matches!(item, Value::Nat(n) if *n < 256) {
+                    return Err(BytesRefused::UnprovedByte);
+                }
+                len += 1;
+            }
+            // Making the list was charged a step a cell.
+            return if too_long(len) {
+                Err(BytesRefused::TooLong)
+            } else {
+                Ok(0)
+            };
+        }
         BytesNative::Append => bytes_of(args[0]).len() as u64 + bytes_of(args[1]).len() as u64,
         BytesNative::Concat => items(s, args[0])
             .map(|piece| bytes_of(piece).len() as u64)
             .fold(0, u64::saturating_add),
         BytesNative::Utf8 => text_of(args[0]).utf8_len() as u64,
-        _ => return 0,
+        _ => return Ok(0),
     };
-    if len > crate::bytes::MAX_LEN as u64 {
-        u64::MAX
+    if too_long(len) {
+        Err(BytesRefused::TooLong)
     } else if by_size {
-        len.div_ceil(8)
+        Ok(len.div_ceil(8))
     } else {
-        0
+        Ok(0)
     }
 }
 
