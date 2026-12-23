@@ -1,5 +1,5 @@
 {
-  "next": 7531,
+  "next": 7532,
   "tickets": [
     {
       "id": 47,
@@ -27059,7 +27059,7 @@
     {
       "id": 4998,
       "title": "stitchwort axioms can't name a std definition (Std.Stream.ext: 'there's no definition'), even from a project; resolve library names too (SW-4997 finding)",
-      "status": "next",
+      "status": "doing",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -39826,14 +39826,14 @@
     {
       "id": 5716,
       "title": "stitchwort doc and hover say 'time O(1), proved' for a bound whose proof relies on another theorem's ?; ask assumption::relied_on",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.\n\n23 Dec 08:08: Sonnet lane with SW-4998 and SW-5822, expected 35 min; starts when the load is below 15.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
@@ -41300,7 +41300,7 @@
     {
       "id": 5822,
       "title": "a.compare b doesn't resolve on a record with a derived Ord (E-UNKNOWN-FIELD), though it does on Int and Nat",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
@@ -69803,16 +69803,18 @@
     {
       "id": 7507,
       "title": "The depth message still shows the optimiser's marks [sum] and [cells] in a function's name",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7484's review; older than that pass. source_name in crates/rt/src/shared.rs.",
+      "body": "From SW-7484's review; older than that pass. source_name in crates/rt/src/shared.rs.\n\n23 Dec 08:08: merged and verified: 48 rt and native, 24 CLI tests, wasm. Model result: Sonnet, worked, 22 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "0ba1fc987b"
+      ]
     },
     {
       "id": 7508,
@@ -70134,16 +70136,18 @@
     {
       "id": 7529,
       "title": "Names of compiled copies reach the user: 'copied in Main.step[reuse]' in the array-copy note and --profile",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "On main today for [reuse]; SW-7518 would add [lend]. shared::source_name could drop both. From SW-7518's review. Goes with SW-7507.\n\n23 Dec 07:42: Sonnet lane with SW-7507 started, expected 25 min.",
+      "body": "On main today for [reuse]; SW-7518 would add [lend]. shared::source_name could drop both. From SW-7518's review. Goes with SW-7507.\n\n23 Dec 07:42: Sonnet lane with SW-7507 started, expected 25 min.\n\n23 Dec 08:08: merged and verified: 48 rt and native, 24 CLI tests, wasm. Model result: Sonnet, worked, 22 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "0ba1fc987b"
+      ]
     },
     {
       "id": 7530,
@@ -70156,6 +70160,20 @@
       ],
       "epic": "performance",
       "body": "SW-7518's review, finding 1: main is as slow on the first two programs once the cold caller is removed. Same cause: Shared means another reference existed when the register was filled, not now.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7531,
+      "title": "Derived instance names (T.%instOrd, T.%decEq) reach run-time messages and profiles; the checker's messages say (Ord instance of T)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7529. def_display in crates/core/src/pretty.rs does it for the checker; shared::user_name keeps the raw name.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
