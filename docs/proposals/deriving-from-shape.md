@@ -1104,6 +1104,10 @@ be, and the same conversion written by hand for comparison.
   JSON), `Some x` is there the one-item list `[x]` outside a record, and
   inside a record the field's own `None` is the missing key. Reading takes
   `null` for a missing optional field.
+  A field with a default is the exception (review of SW-7692, finding 1):
+  its missing key means the default, so its `None` is written `null`, and
+  where its value could itself be `null` the field is written as an option
+  outside a record, `null` or `[x]`.
 - `Json.outline Booking` takes the type as an ordinary argument.
 - Paths have no `$`: `parcel.weight: expected a whole number, found "ten"`,
   and the problem alone for the outermost value.

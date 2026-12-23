@@ -18,16 +18,20 @@ import Json.Whole (Whole, Fraction, TooBig)
 -- - `Json.text`: the digits in quotes. Reading takes only what is written.
 -- - text, booleans, lists: themselves.
 -- - a map with text keys: an object.
--- - a record: an object of its fields. A field that is `None` is left out.
---   Reading skips keys the record doesn't have, takes a missing field as its
---   default or as `None`, and otherwise refuses.
+-- - a record: an object of its fields. A field that is `None` is left out,
+--   unless the field has a default: a missing key then means the default,
+--   so `None` is written `null`. Reading skips keys the record doesn't
+--   have, takes a missing field as its default or as `None`, and otherwise
+--   refuses.
 -- - a union: an object of the constructor's fields and one more entry, the
 --   shape's `tag`, whose value is the constructor's tag.
 -- - an option outside a record: `null`, or the value. Where the value could
 --   itself be `null` (an option of an option, or of free-form JSON) `Some x`
 --   is the one-item list `[x]`, so that reading tells `Some None` from
 --   `None`. An optional field holding such a value is written as the value,
---   `null` included, since its own `None` is the missing key.
+--   `null` included, since its own `None` is the missing key. With a default
+--   as well, the missing key is taken too, and the field is written as an
+--   option outside a record: `null`, or `[x]`.
 -- - `Json`: itself.
 
 --| The promise that values of `a` can be written as JSON and read back: an
@@ -154,16 +158,29 @@ def Json.ofEntries (scope: Described.Scope) (item: Described.Shape): (entries: L
   | [DCase 0 [DText key, value], ..rest] => [(key, Json.ofData scope item value), ..Json.ofEntries scope item rest]
   | [_, ..rest] => Json.ofEntries scope item rest
 
+--| Whether a field's JSON is that of an option outside a record, `null` or
+--| `[x]`: it has a default, which a missing key means, and its value could
+--| itself be `null`, so neither is left to mean `None`.
+def Json.boxed (field: Described.Field): Bool := match field.default, field.shape with
+  | Some _, SOption item => Json.nullable item
+  | _, _ => False
+
 --| The entries for a record's or constructor's fields. A field that is
---| `None` has no entry; one that is `Some x` has `x`'s JSON.
+--| `None` has no entry, or `null` where the field has a default, which no
+--| entry would mean; one that is `Some x` has `x`'s JSON.
 @[noReceiver]
 def Json.ofFields (scope: Described.Scope):
     (fields: List Described.Field) → (values: List Described.Data) → List (Text, Json)
   | [field, ..fields], [value, ..values] =>
     match field.shape, value with
-      | SOption _, DCase 0 [] => Json.ofFields scope fields values
+      | SOption _, DCase 0 [] =>
+        match field.default with
+          | None => Json.ofFields scope fields values
+          | Some _ => [(field.name, JNull), ..Json.ofFields scope fields values]
       | SOption item, DCase 1 [inner] =>
-        [(field.name, Json.ofData scope (scope.resolve item) inner), ..Json.ofFields scope fields values]
+        if Json.boxed field then
+          [(field.name, JList [Json.ofData scope item inner]), ..Json.ofFields scope fields values]
+        else [(field.name, Json.ofData scope (scope.resolve item) inner), ..Json.ofFields scope fields values]
       | shape, _ => [(field.name, Json.ofData scope (scope.resolve shape) value), ..Json.ofFields scope fields values]
   | _, _ => []
 
@@ -324,12 +341,15 @@ def Json.toFound (scope: Described.Scope) (fields: List Described.Field):
     match fields.find (field => field.name == key) with
       | None => Json.toFound scope fields rest
       | Some field =>
-        let value := match field.shape, json with
-          | SOption (SOption item), _ => (Json.toData scope (SOption item) json).map Json.someData
-          | SOption SAny, _ => Ok (Json.someData (Json.toAny json))
-          | SOption _, JNull => Ok Json.noneData
-          | SOption item, _ => (Json.toData scope (scope.resolve item) json).map Json.someData
-          | shape, _ => Json.toData scope (scope.resolve shape) json
+        let value :=
+          if Json.boxed field then Json.toData scope field.shape json
+          else
+            match field.shape, json with
+              | SOption (SOption item), _ => (Json.toData scope (SOption item) json).map Json.someData
+              | SOption SAny, _ => Ok (Json.someData (Json.toAny json))
+              | SOption _, JNull => Ok Json.noneData
+              | SOption item, _ => (Json.toData scope (scope.resolve item) json).map Json.someData
+              | shape, _ => Json.toData scope (scope.resolve shape) json
         match value with
           | Err error => Err (error.under (AtKey key))
           | Ok value => (Json.toFound scope fields rest).map (found => [(key, value), ..found])

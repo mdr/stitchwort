@@ -434,7 +434,7 @@ impl<'a> Gen<'a> {
             }
         }
         for p in self.params.iter().rev() {
-            ty = pi(p.name.clone(), false, Expr::Hole(self.span), ty);
+            ty = pi(p.name.clone(), false, p.ty.clone(), ty);
         }
         ty
     }
