@@ -1,5 +1,5 @@
 {
-  "next": 7636,
+  "next": 7637,
   "tickets": [
     {
       "id": 47,
@@ -71854,6 +71854,20 @@
       ],
       "epic": "performance",
       "body": "Left out of SW-7581: docs/proposals/open-row-handlers.md 2.2 says what it needs.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7636,
+      "title": "Numbers in JSON: how functional languages handle values other systems can't read exactly (research paper, D4176)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design"
+      ],
+      "body": "Matt, 23 Dec 2026, on D4176: \"this is a tricky question. Maybe this alone deserves a Fable research lane to see how FP languages of various types handle it (including Lean, Unison, Haskell libs etc)\". Started 23 Dec 15:48 on Fable, expected 25 min. Goes with docs/proposals/deriving-from-shape.md (SW-3382).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
