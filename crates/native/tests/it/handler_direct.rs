@@ -1673,8 +1673,8 @@ def main(): {IO} () := IO.print "${both [1, 2, 3]} ${State.run 10 (() => outer [
 }
 
 /// Computations reached only as function values under `State.run`: from a
-/// list, partly applied, and performing nothing. Without direct entries
-/// each runs by the residual fold.
+/// list, partly applied, and performing nothing. With direct entries off
+/// each would run by a residual fold, so the loop over them has no twin.
 #[test]
 fn stored_computations_under_state_run_agree() {
     let source = r#"
@@ -1695,7 +1695,11 @@ def main(): {IO} () :=
   let fs := [add 2, x => State.put (State.get () + x), x => ()]
   IO.print "${runs fs} ${runs (fs ++ fs)}"
 "#;
-    agrees(source, "53 4543\n", true);
+    agrees(source, "53 4543\n", None);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(source), true, true);
+        assert!(twins(&program) > 0);
+    });
 }
 
 /// A handler for any row with a clause that resumes twice stays with the
@@ -1814,11 +1818,32 @@ def plain (program: () → {Ask} Nat): Nat :=
       | Ask.ask n, k => state => k n (state + 1)
   go 0
 
-def main(): {IO} () :=
+def always (program: () → {Ask} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => k n state + k n (state + 2)
+  go 0
+
+def stateless (program: () → {Ask} Nat): Nat :=
+  handle program() with
+    | return value => value
+    | Ask.ask n, k => k (n + 1)
+
+def failing (program: () → {Ask, Fail} Nat): {Fail} Nat :=
+  let go: Nat → {Fail} Nat :=
+    handle program() with
+      | return value => state => value + state
+      | Ask.ask n, k => state => k n (state + 1)
+  go 0
+
+def main(): {IO, Fail} () :=
   let by := IO.args().length
   IO.print "${twice (() => asks 1)} ${adding by (() => asks 1)} ${plain (() => asks 1)}"
+  IO.print "${always (() => asks 1)} ${stateless (() => asks 1)} ${failing (() => asks 1)}"
 "#
-    );
+    )
+    .replace("import Std (IO,", "import Std (Fail, IO,");
     with_stack(STACK, move || {
         let (program, _) = lowered(&mut session(&source), false, false);
         let plus = (program.types.iter())
@@ -1830,12 +1855,129 @@ def main(): {IO} () :=
             .map(|line| line.split_once(": ").expect("a reason").1.to_string())
             .collect();
         why.sort();
+        why.dedup();
         assert_eq!(
             why,
             [
                 "a clause doesn't resume last on every path, or never",
                 "a clause uses a variable from outside the handler",
+                "it has no state",
+                "its row may hold other abilities",
+                "no clause of it resumes last",
             ]
+        );
+    });
+}
+
+/// An operation's argument with a `let` of its own (`%`'s), which has the
+/// slot the operation itself is bound to: read in place, the argument gets
+/// slots of its own, or the validator finds one bound twice.
+#[test]
+fn an_operation_whose_argument_binds_its_slot_agrees() {
+    let source = r#"
+import Std (Array, IO, List, Nat, State)
+
+def step (x: Nat): Nat :=
+  State.eval (Array.replicate 4 1) (() =>
+    let cells := State.get ()
+    State.put (cells.set (x % 1009 % 4) 1)
+    x)
+
+def main(): {IO} () := IO.print "${step (IO.args().length + 2)}"
+"#;
+    agrees(source, "2\n", None);
+}
+
+/// A handler written directly inside another's computation, inlined there
+/// with it, is translated too: no state fold is left where they were.
+#[test]
+fn a_handle_site_written_inside_another_is_translated() {
+    use stitchwort_rt::ir::GlobalKind;
+    let source = r#"
+import Std (IO, Nat, State)
+
+ability Source where
+  next: () → {Source} Nat
+
+def total: Nat → Nat → {Source} Nat
+  | Zero, sum => sum
+  | Succ rest, sum => total rest (sum + Source.next ())
+
+def runSource (init: Nat) (program: () → {Source} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle program() with
+      | return value => state => value
+      | Source.next u, k => state => k state (state + 1)
+  go init
+
+def go: Nat → Nat → Nat
+  | Zero, n => n
+  | Succ more, n =>
+    go more (State.exec 1 (() =>
+      let seen := State.get ()
+      State.put (seen + runSource seen (() => total n 0))))
+
+def main(): {IO} () := IO.print "${go 2 3}"
+"#;
+    agrees(source, "29\n", true);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(source), true, true);
+        let folds = (program.globals.iter())
+            .filter(|g| g.name.starts_with("Main.go"))
+            .filter_map(|g| match &g.kind {
+                GlobalKind::Function { body, .. } => Some(format!("{:?}", body.expr)),
+                _ => None,
+            })
+            .map(|body| body.matches("FoldState").count())
+            .sum::<usize>();
+        assert_eq!(folds, 0);
+    });
+}
+
+/// A loop that would start a runtime fold on each round, answering nothing
+/// itself, isn't translated, nor is the loop around it; one that answers as
+/// many operations as it starts folds is.
+#[test]
+fn a_loop_of_residual_folds_is_left_to_one_fold() {
+    let source = r#"
+import Std (Fail, IO, Nat, State)
+
+def one (i: Nat): {State Nat, Fail} () :=
+  Fail.ensure (i > 0) "zero"
+  State.modify (n => (n * 3 + i) % 1009)
+
+def caught: Nat → {State Nat} ()
+  | Zero => ()
+  | Succ rest =>
+    let result := Fail.toResult (() => one rest)
+    caught rest
+
+def around: Nat → {State Nat} ()
+  | Zero => ()
+  | Succ rest =>
+    caught 3
+    around rest
+
+def mixed: Nat → {State Nat} ()
+  | Zero => ()
+  | Succ rest =>
+    State.modify (n => n + rest)
+    let result := Fail.toResult (() => one rest)
+    mixed rest
+
+def main(): {IO} () :=
+  IO.print "${State.exec 1 (() => around 2)} ${State.exec 1 (() => mixed 4)}"
+"#;
+    agrees(source, "151 163\n", true);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(source), true, true);
+        let made = |name: &str| {
+            let twin = format!("Main.{name}[handled]");
+            program.globals.iter().any(|g| *g.name == *twin)
+        };
+        assert_eq!(
+            [made("caught"), made("around"), made("mixed")],
+            [false, false, true]
         );
     });
 }
