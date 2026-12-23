@@ -225,7 +225,7 @@ in [../proposals/README.md](../proposals/README.md).
   | | G instructions | | G cycles | | |
   |---|---:|---:|---:|---:|---:|
   | n-body | 130.39 | 28.12 | 21.69 | 5.08 | -77% (15.1 to 3.5 times Lean) |
-  | spectral-norm | 36.41 | 10.87 | 5.73 | 1.40 | -76% (0.83 to 0.20) |
+  | spectral-norm | 36.41 | 10.87 | 5.73 | 1.40 | -76% (level with Lean, 1.02 times in a rough run, since SW-7557 made its program convert Nat to Float the fast way) |
   | fannkuch | 73.68 | 72.11 | 12.17 | 11.91 | -2% |
   | octopus | 5.41 | 5.24 | 0.781 | 0.759 | -3% |
 
