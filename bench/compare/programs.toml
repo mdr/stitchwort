@@ -312,3 +312,49 @@ set = "general"
 style = "L/L"
 args = ["1000000"]
 stitchwort = "bench/compare/k-nucleotide/main.sw"
+
+# A generated log of 300,000 lines split, totalled per key and level, and
+# printed as a 2,000-line report with its 64-bit FNV-1a hash (on `Nat` both
+# sides): std's `Map` against `Std.TreeMap`.
+[logsum]
+set = "general"
+style = "L/L"
+args = ["300000"]
+stitchwort = "bench/compare/logsum/main.sw"
+
+# `map`, `filter`, `zip`, a fold, a sort with a comparator and 50 composed
+# closures over 2,000,000 numbers, each library's own functions.
+[pipeline]
+set = "general"
+style = "L/L"
+args = ["2000000"]
+stitchwort = "bench/compare/pipeline/main.sw"
+
+# 20,000,000 records, one in ten invalid, each checked by code that fails three
+# calls down, caught per record: `Fail` against `Except`.
+[validate]
+set = "general"
+style = "E/E"
+args = ["20000000"]
+stitchwort = "bench/compare/validate/main.sw"
+
+# validate with `Result` passed up by hand, against validate's Lean program, so a
+# mixed pair: what `Fail` costs.
+[validate-plain]
+set = "general"
+style = "P/E"
+lean = "Compare.Validate"
+args = ["20000000"]
+stitchwort = "bench/compare/validate-plain/main.sw"
+
+# The first 50,000,000 values of a generator, mapped, filtered and summed:
+# `Std.Stream` against `Std`'s iterators, both libraries' lazy sequences. The
+# weakest pair. Both hold no values and compute one at a time, but ours has no
+# `filter` (a stream is infinite), so the choosing is inside the fold, and
+# Lean's iterators are inlined into a loop by their library's design where ours
+# builds a cell for each value.
+[stream-take]
+set = "general"
+style = "L/L"
+args = ["50000000"]
+stitchwort = "bench/compare/stream-take/main.sw"
