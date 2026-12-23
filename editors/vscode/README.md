@@ -66,8 +66,15 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   file on its own), and the results are narrowed to the file. The
   result is a message, the Output channel "Stitchwort Tests" lists each test
   and for a failure the two sides, and failed tests are marked as errors in
-  the file until the next edit. "▶ Run" starts `stitchwort run FILE` in a
-  terminal, so input works.
+  the file until the next edit.
+
+  "▶ Run" runs `main` in a terminal, so that a program reading standard input
+  can be typed to (end the input with Ctrl+D). In a project that is
+  `stitchwort run Aoc.Year2026.Day03.main` (the file's namespace) in the
+  project folder; a file outside one runs as `stitchwort run FILE`. Beside it,
+  "Run with input file…" (added by the extension, not the server) asks for a
+  file, starting in the project folder, and gives it to the program as
+  standard input. The terminal stays open until you press Enter.
 - **Testing panel** (D2245: project tests only). A Test Explorer controller,
   "Stitchwort", lists the tests of every `.sw` file under a `stitchwort.yaml`
   (project, then file, then test; listed by the server's `stitchwort/tests`
@@ -191,7 +198,7 @@ on unless noted (D3468):
 | Setting | Effect |
 | --- | --- |
 | `stitchwort.inlayHints.letTypes` | the type after a `let` whose type isn't written |
-| `stitchwort.codeLens.run` | the "▶ Run" and "▶ Run test" icons |
+| `stitchwort.codeLens.run` | the "▶ Run", "Run with input file…" and "▶ Run test" icons |
 | `stitchwort.proofSearch.enabled` | "Search for a proof" on a `?` (and the "Split" quick fixes there) |
 | `stitchwort.proofSearch.timeLimitMs` | how long one "Search for a proof" may run (default 5000) |
 | `stitchwort.semanticColours` | colours from what the checker resolved each name to |
