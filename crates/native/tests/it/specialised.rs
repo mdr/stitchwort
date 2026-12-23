@@ -27,7 +27,7 @@ def main(): {IO} () :=
 }
 
 /// A fold step given a function and an order built from others, both put in
-/// the copies of the loop, the step and the step's `match` (SW-7513): native
+/// the loop's copy, which has the step in line (SW-7513): native
 /// code stops where the machine does at every step and frame limit. The key
 /// takes its two captures apart, so a swap would show.
 #[test]
@@ -56,9 +56,9 @@ def main(): {IO} () :=
     with_stack(STACK, move || {
         let (program, limits) = lowered(source);
         let text = program.to_string();
-        let step = (text.split("\nfn ").filter(|f| f.starts_with("Main.step"))).last();
+        let folds = (text.split("\nfn ")).filter(|f| f.starts_with("Std.List.foldLeft[empty]["));
         assert!(
-            step.is_some_and(|f| f.starts_with("Main.step.%match1[")),
+            folds.clone().count() > 0 && folds.clone().all(|f| !f.contains("apply")),
             "{text}"
         );
         every_limit_agrees(&program, limits);

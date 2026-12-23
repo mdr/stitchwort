@@ -1052,6 +1052,76 @@ fn a_fold_step_with_a_let_before_its_match_is_copied_for_its_function_and_order(
     }
 }
 
+/// So too where the accumulator is a triple: the step's `match` is given
+/// the function and the order, and reads neither. A copy that built them
+/// each round to pass would be refused (SW-7513).
+#[test]
+fn a_fold_step_whose_match_does_not_read_its_function_is_copied() {
+    let defs = "def step [auto bOrd: Ord b] (f: k → v → b) (best: (k, v, b)) (key: k) (value: v): (k, v, b) :=\n\
+         \x20 let score := f key value\n\
+         \x20 match best with\n\
+         \x20   | (_, _, old) => match Ord.compare score old with\n\
+         \x20     | Less => (key, value, score)\n\
+         \x20     | _ => best\n\
+         def smallest [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option k := match m.min with\n\
+         \x20 | None => None\n\
+         \x20 | Some (key, value) => Some (m.foldLeft (key, value, f key value) (step f)).fst\n\
+         def keyOf (found: Option Nat): Nat := match found with\n\
+         \x20 | None => 0\n\
+         \x20 | Some key => key\n\
+         def table (k: Nat): Map Nat Nat := [(k, 3), (k + 1, 2), (k + 2, 9)].toMap";
+    for key in ["value * k + key", "(value * k, key + k)"] {
+        let ir = ir_pruned(&with_map(
+            defs,
+            &format!("keyOf (smallest (table k) (key value => {key}))"),
+        ));
+        assert_direct(
+            &ir,
+            &["Std.Map.Tree.foldLeft", "Main.step", "Main.smallest"],
+        );
+    }
+}
+
+/// An order built where a loop is called, that the loop's step never
+/// reads, isn't built: it is bound before the call, and the loop copied
+/// without it (SW-7513).
+#[test]
+fn a_built_order_a_step_does_not_read_is_not_built() {
+    let ir = ir_pruned(&with_k(
+        "def step [auto bOrd: Ord b] (f: Nat → Nat) (key: Nat → b) (acc: (Nat, Nat)) (x: Nat): (Nat, Nat) :=\n\
+         \x20 match acc with\n\
+         \x20   | (a, c) => match c % 4 with\n\
+         \x20     | 0 => (x % 13, f (a + x))\n\
+         \x20     | 1 => (c + x, a)\n\
+         \x20     | _ => (a % 7, c * 6)",
+        "([1, 2, 3].foldLeft (k, 2) (step (i => i * k + 1) (i => (i % k, i % 3)))).fst",
+    ));
+    assert_direct(&ir, &["Std.List.foldLeft", "Main.step", "Main.run"]);
+}
+
+/// An argument the function called never reads is left out only where
+/// making it does no more than read and build: a call is still made, so
+/// that a program stops at a step or frame limit where it did (SW-7513).
+#[test]
+fn an_unread_argument_that_computes_is_kept() {
+    let ir = ir_pruned(&with_k(
+        "def slow (n: Nat): Nat := match n with\n\
+         \x20 | Zero => 1\n\
+         \x20 | Succ m => slow m + 1\n\
+         def ignore (unused: Nat) (n: Nat): Nat := match n with\n\
+         \x20 | Zero => 7\n\
+         \x20 | Succ m => ignore m m\n\
+         def total (n: Nat): Nat := match n with\n\
+         \x20 | Zero => 0\n\
+         \x20 | Succ m => ignore (slow m) m + total m",
+        "total k",
+    ));
+    let total = ir.split("\nfn ").filter(|f| f.starts_with("Main.total"));
+    assert!(total.clone().count() > 0, "{ir}");
+    assert!(ir.contains("Main.ignore(erased, "), "{ir}");
+    assert!(total.clone().any(|f| f.contains("Main.slow(")), "{ir}");
+}
+
 /// So too where the step is partly applied where the order of its keys, a
 /// record built from others, is known only there: the record is bound
 /// first, and the loop copied for it (SW-7513).

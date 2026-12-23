@@ -1326,6 +1326,17 @@ pub(crate) fn trivial(e: &Expr) -> bool {
     }
 }
 
+/// Whether evaluating `e` only reads values and builds functions and
+/// constructors of them, so that a result nothing reads can be left out.
+fn only_builds(e: &Expr) -> bool {
+    match e {
+        Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => {
+            a.iter().all(only_builds)
+        }
+        _ => trivial(e),
+    }
+}
+
 /// An expression that reads no variables: it means the same anywhere.
 fn closed(e: &Expr) -> bool {
     match e {
@@ -2662,9 +2673,13 @@ impl Simp<'_> {
     /// scope, so in a copy for a closure it would be given that closure,
     /// built each round for nothing to read, and the copy be refused
     /// ([`Cost`]).
+    ///
+    /// Only an argument that does no more than read and build
+    /// ([`only_builds`]): any other takes steps, which a limit counts, and
+    /// may not end.
     fn without_unread(&self, g: GlobalId, mut args: Vec<Expr>) -> Vec<Expr> {
         for (arg, unread) in args.iter_mut().zip(&self.cx.unread[g.0 as usize]) {
-            if *unread {
+            if *unread && only_builds(arg) {
                 *arg = Expr::Erased;
             }
         }
@@ -3665,19 +3680,11 @@ impl Simp<'_> {
         count
     }
 
-    /// Adds to `cost` what the functions in `shape` cost when applied: the
-    /// bodies of its lambdas and of the functions partly applied.
+    /// Adds to `cost` what the functions in `shape` cost when applied: its
+    /// lambdas' bodies.
     fn shape_cost(&self, shape: &Expr, cost: &mut Cost) {
-        match shape {
-            Expr::Closure(l, _) => {
-                cost.add(cost_of(&self.cx.lambdas[l.0 as usize].body.expr));
-            }
-            Expr::PartialApp(h, _) => {
-                if let GlobalKind::Function { body, .. } = &self.cx.globals[h.0 as usize].kind {
-                    cost.add(cost_of(&body.expr));
-                }
-            }
-            _ => {}
+        if let Expr::Closure(l, _) = shape {
+            cost.add(cost_of(&self.cx.lambdas[l.0 as usize].body.expr));
         }
         for x in children(shape) {
             self.shape_cost(x, cost);
@@ -3694,6 +3701,26 @@ impl Simp<'_> {
         let record = self.cx.open_copies.get(&(g.0 as usize))?.clone();
         let kept = record.kept as usize;
         if !args[kept..].iter().any(fixed_value) {
+            return None;
+        }
+        // An argument left out because the copy doesn't read it
+        // ([`Simp::without_unread`]) is lost to the original, which may.
+        let left_out = |j: usize| {
+            matches!(args[j], Expr::Erased)
+                && self.cx.unread[g.0 as usize]
+                    .get(j)
+                    .copied()
+                    .unwrap_or(false)
+        };
+        let of_reads = |p: usize| {
+            let unread = self.cx.unread[record.of.0 as usize].get(p);
+            !unread.copied().unwrap_or(false)
+        };
+        let kept_params =
+            (0..record.params as usize).filter(|p| !record.known.iter().any(|(k, _)| k == p));
+        if (kept..args.len()).any(left_out)
+            || (kept_params.enumerate()).any(|(j, p)| left_out(j) && of_reads(p))
+        {
             return None;
         }
         let mut kept_args = args[..kept].iter();
