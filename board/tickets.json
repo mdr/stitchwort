@@ -71733,14 +71733,14 @@
     {
       "id": 7627,
       "title": "A named condition with 8 or more ∨ parts runs 2.5 times slower since SW-7547: andThen and orElse stop being inlined about seven deep, leaving a closure per evaluation",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.",
+      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.\n\nBuilt: a function that applies a lambda written at the call once is inlined with no fuel or depth (opt.rs, used_up), and an if on a comparison under lets makes no Bool (code.rs, jump_unless). No join point needed. Every row of the review's table is at or below its base except the pair row (still +21%, explained in the performance log). It also stops IR growing exponentially: 24 (a and b) parts joined by or were 96,331 lines, now 233. Tests: lower::a_named_condition_of_many_parts_makes_no_closure, code::tests::a_test_under_a_let_makes_no_bool.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
