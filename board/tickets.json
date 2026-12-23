@@ -69796,14 +69796,14 @@
     {
       "id": 7508,
       "title": "[Opus] Reuse copies only where every path fills the token or passes it on, and a copy jumps to itself with an empty token",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.",
+      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.\n\nBuilt on lane/SW-7508 (Opus, 23 Dec 2026): a cell is kept for a later call that can fill it, as for a later constructor, and a function gets a reuse copy only if more than half of its exits use the cell. Option 3 as written failed the count (rbmap loses all its copies); option 1 had nothing left to mend; tokens.rs unchanged. Core ten -3.3% cycles, rbmap -4.6%, scan-mechanical -2.8%, const-fold -1.4%, 2025 day 9 +0.6%. Compiling the formatter +4.8% instructions. Awaiting an Opus review.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
