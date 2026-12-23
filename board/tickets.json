@@ -1,5 +1,5 @@
 {
-  "next": 7661,
+  "next": 7664,
   "tickets": [
     {
       "id": 47,
@@ -71076,7 +71076,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\n23 Dec 17:50: built, Fable, 70 min (est. 60): 194 instructions a step (16,232 before, 184 predicted); a catch each step 523 (29,783). 200 random programs agree on four routes; the 34 bench/compare programs' code is unchanged, interp included (a catch with no state handler isn't covered). Larger than the design said: a handler around partial code has a different form. Depth: a recursion that isn't a tail call holds real frames, so the machine stops past 2 million deep where it would have taken hours; accepted by the orchestrator as the same trade as D4112. Opus review started.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\n23 Dec 17:50: built, Fable, 70 min (est. 60): 194 instructions a step (16,232 before, 184 predicted); a catch each step 523 (29,783). 200 random programs agree on four routes; the 34 bench/compare programs' code is unchanged, interp included (a catch with no state handler isn't covered). Larger than the design said: a handler around partial code has a different form. Depth: a recursion that isn't a tail call holds real frames, so the machine stops past 2 million deep where it would have taken hours; accepted by the orchestrator as the same trade as D4112. Opus review started.\n\n23 Dec 18:26: Opus review: merge. 213 random programs and 43 by hand agree; the step limit stops the same call on 13 programs; nothing that finished now stops. Five ordinary ways of writing the loop still miss the pass (log and tickets). Merged, verifier running.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72231,6 +72231,51 @@
         "kind:improvement"
       ],
       "body": "Found by SW-7652.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7661,
+      "title": "A forEach or map callback that uses a variable of the loop keeps a State loop with Partial on the runner: 38,615 instructions a step against 392",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Finding 1 of docs/reviews/SW-7582-review.md: forEach (j => State.modify (a => a + j * k)). The most ordinary of the shapes missed. Not started: the round ends with SW-7582 (D4164); decide after the measurement.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7662,
+      "title": "A State loop whose result is dropped for a constant stays on the runner: 16,738 instructions a step against 151",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Finding 2 of docs/reviews/SW-7582-review.md: State.exec 0 (() => (let _ := spin 0 n; ())). Looks small: T::bind doesn't look inside a constant that holds a function. After the measurement.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7663,
+      "title": "Handler removal at Partial misses a program's own wrapper around State.run and a clause that resumes with a computed answer, and STITCHWORT_DIRECT_RESIDUALS doesn't say so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Findings 3 to 8 of docs/reviews/SW-7582-review.md, with one computation given to two sites, the REQUEST name shared by nested groups (safe today; drop rules whose to is REQUEST), a case of request nothing reaches, and declined sites keyed by their code alone.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
