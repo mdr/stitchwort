@@ -1,0 +1,21 @@
+-- Appended to quotes-today.sw, these check with tonight's compiler, except
+-- `mainPartial`, which is refused with E-PARTIAL (first-service.md, section 5.1).
+ability Clock where
+  now: () → {Clock} Nat
+
+def Clock.fixed (at: Nat) (prog: () → {Clock | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | Clock.now _, resume => resume at
+
+def stamped (request: Request): {Throw ApiError, Fail, Clock} Response := { status = 200, body = "${Clock.now ()}" }
+
+def mainOutside(): {IO, Partial} () := Clock.fixed 7 (() => Http.serve stamped)
+
+def mainInside(): {IO, Partial} () := Http.serve (request => Clock.fixed 7 (() => stamped request))
+
+def spin (n: Nat): {Partial} Nat := spin (n + 1)
+
+def looping (request: Request): {Throw ApiError, Fail, Partial} Response := { status = spin 0, body = "" }
+
+def mainPartial(): {IO, Partial} () := Http.serve looping
