@@ -179,6 +179,54 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 23 Dec 2026
+
+### SW-7485: `Graph.distances` keeps one array of plain numbers, and searches by number; dijkstra 11.9% fewer instructions, 16% fewer cycles, 101 MB to 74 MB (23 Dec 2026)
+
+- **Why.** The search kept two arrays of `Option Nat`, one for settled
+  vertices ([natural-code-fast.md](../proposals/natural-code-fast.md), stage
+  C). A hand edit of the benchmark (`dij-m4.sw` to `dij-m5.sw`) had made it
+  11% cheaper.
+- **What.** Two steps, with the public functions and theorems' statements
+  unchanged. (1) One table, of the least costs found so far. A popped pair is
+  stale when its cost isn't the table's. A cell holds 0 for no cost and the
+  cost plus one otherwise, so no largest cost is assumed. (2) When every
+  listed vertex and every source has a number, the queue holds (cost, number)
+  pairs and the costs are one `Array Nat` with no map beside it. It is proved
+  equal, step for step, to the generic search on the graph renumbered. Any
+  other graph goes through the generic search.
+- **Measured** (Speedwell, `task build:base` at 3c98ca5a1d with each std,
+  ordinary build, output compared; instructions least of 2 or more, cycles
+  least of 10 for dijkstra and its plain twin and of 6 for the others, old
+  and new alternated, load 2).
+
+  | | instructions, G | change | cycles, G | change |
+  |---|---:|---:|---:|---:|
+  | dijkstra (2021 day 15) | 8.909 / 7.851 | -11.9% | 1.671 / 1.404 | -16.0% |
+  | small graph, numbered | 3.053 / 2.448 | -19.8% | 0.543 / 0.429 | -21.0% |
+  | small graph, no numbering | 1.433 / 1.113 | -22.3% | 0.247 / 0.188 | -23.6% |
+  | large graph, no numbering | 3.319 / 2.265 | -31.7% | 0.552 / 0.381 | -30.9% |
+  | small graph, some vertices numbered | 2.791 / 2.686 | -3.8% | 0.492 / 0.472 | -4.0% |
+  | large graph, some vertices numbered | 3.709 / 3.670 | -1.1% | 0.633 / 0.598 | -5.5% |
+
+  The plain twin, which has its own search, is at 4.213 G instructions,
+  0.735 G cycles and 11 MB. The queue does the same work before and after
+  (2,546,495 inserts on dijkstra); array copies went from 4 to none, and the
+  machine's calls, summed over the profile, from 29.7 M to 23.5 M.
+  Checking `Graph/Search.sw` without the cache costs 56.6 G to 59.7 G
+  instructions (+5.5%), 6.1 s to 6.4 s.
+- **Unboxing alone gave no instructions.** In the hand-edited program, cells
+  as numbers in two tables cost 5.343 G against 5.307 G, and only memory fell;
+  one table as well, 5.211 G. The rest of the 11% was the table record, its
+  map and the repeated numbering, which that edit dropped too. Step 1 by
+  itself gave dijkstra 2.3%, under the lane's 8% line; step 2 gave the rest.
+- **Left on the table: 0.48 G.** Reading the relaxed pair with `.fst` and
+  `.snd` costs 7.373 G instructions and 1.338 G cycles, against 7.851 G and
+  1.404 G for taking it apart with `match`. The `match` becomes a function of
+  its own (`%match1`), which calls the search back through a closure. The
+  faster form copies no array (counted by the rt test) but gives a false
+  W-ARRAY-COPY, and std allows no warnings.
+
 ## 22 Dec 2026
 
 ### SW-7490: a two-way match is two compares, and a known reuse token isn't tested again; core ten 2.2% fewer instructions, rbmap 7.7% (22 Dec 2026)
