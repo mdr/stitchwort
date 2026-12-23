@@ -69310,14 +69310,14 @@
     {
       "id": 7478,
       "title": "[Opus] Native: cheaper Nat number tests, both operands at once; probe on memory-game-plain first, stop under 8% (leaner-native-code.md, stage 3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:19: started on Opus, expected 60 min, the first 20 a trial (stop under 8% on memory-game-plain).",
+      "body": "23 Dec 01:19: started on Opus, expected 60 min, the first 20 a trial (stop under 8% on memory-game-plain).\n\nStopped at the trial, 23 Dec 2026: the brief's edit saves 1.4% of memory-game-plain's instructions. With two more (a NatCase's test reused by the NatPred after it; array and index tested at once) it is 14.0% of instructions but 4.4% of cycles; the core ten 2.2% and 1.5%, const-fold 1.6% worse in cycles. Under the bar (2% of cycles on the core ten, or 5% on both memory-game programs, nothing over 1% worse). Table and reasons: docs/proposals/leaner-native-code.md, stage 3. The code is on lane/SW-7478-trial, not for merging; lane/SW-7478 has the document and two tests of arithmetic at the edges of a word (native, and through clang).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
