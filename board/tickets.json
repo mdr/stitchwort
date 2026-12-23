@@ -70439,7 +70439,7 @@
     {
       "id": 7545,
       "title": "Design note: State beside Fail compiled to a loop: Fail.stop can never be resumed, so it can leave as an early return (docs/reviews/SW-7542-slow-state-loops.md, fix 3)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
