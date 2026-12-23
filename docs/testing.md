@@ -488,6 +488,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_TEST_PANIC_IN` | Makes checking the namespace with this name panic, for the crash-handling test. Needs `stitchwort-driver/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | name | tests | |
 | `STITCHWORT_TEST_PANIC_IN_DECL` | Makes elaborating the declaration with this name panic, for the same test. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | name | tests | |
 | `STITCHWORT_TEST_RUN` | Which runner the CLI run tests use: `native` or `machine`; anything else fails. | name | tests | [Which runner](#which-runner-the-cli-suites-use) |
+| `STITCHWORT_TEST_TAG_OF_NO_CONSTRUCTOR` | Set by `cell_cache`'s `a_tag_of_no_constructor_stops_the_process` for the process of its own in which it expects the crash. | the tag | tests | |
 | `STITCHWORT_TEST_THREADS` | Worker threads for the tests' per-file loops (default the machine's, capped at 8). | count | tests | [Running tests in a lane](#running-tests-in-a-lane) |
 | `STITCHWORT_TEST_TRIAL_WORK` | Step budget of a lint's trial, in a test build. Needs `stitchwort-elab/test-bypass`: every test build has it, and `task build` with `--features stitchwort-cli/dev`. | count | tests | |
 | `STITCHWORT_THEME` | The terminal colour theme: `dark` or `light`, unless a flag says. | name | CLI output | |

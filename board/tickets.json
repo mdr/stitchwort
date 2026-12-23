@@ -1,5 +1,5 @@
 {
-  "next": 7649,
+  "next": 7652,
   "tickets": [
     {
       "id": 47,
@@ -71069,14 +71069,14 @@
     {
       "id": 7582,
       "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\n23 Dec 17:50: built, Fable, 70 min (est. 60): 194 instructions a step (16,232 before, 184 predicted); a catch each step 523 (29,783). 200 random programs agree on four routes; the 34 bench/compare programs' code is unchanged, interp included (a catch with no state handler isn't covered). Larger than the design said: a handler around partial code has a different form. Depth: a recursion that isn't a tail call holds real frames, so the machine stops past 2 million deep where it would have taken hours; accepted by the orchestrator as the same trade as D4112. Opus review started.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72056,6 +72056,50 @@
         "kind:cleanup"
       ],
       "body": "From SW-7616's lane, by reading; no program runs away through them yet, and probes of arithmetic, match, a Vec index and a direct hypothesis stayed at 133 MB. check/transport.rs 51, 83, 96, 123; matching.rs 1774, 1792, 1826, 3292, 3390, 3416, 3581, 4326; matching/as_written.rs 260, 313, 783; matching/untouched.rs 64; cases.rs 660, 4484, 5302; abstract_types.rs 731; unify/calls.rs 673, solve.rs 197, rules.rs 584, mod.rs 425, zonk.rs 424; check/compare.rs 1267; omega/quote.rs 689, 721; rewrite/as_written.rs (hidden_copy_in's capped reads); rewrite/under.rs 341; rewrite/repeatedly.rs 1893, 1911.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7649,
+      "title": "A recursive call inside a catch at {State, Partial} keeps the slow path",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7582 (its test's within): the request isn't seen through that catch's map; probably how the catch's signature map composes with the request rule.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7650,
+      "title": "Ticking twins skip the optimiser: 194 instructions against 184 by hand, 523 against about 460 with a catch each step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7582: needs an optimiser mode that never drops or moves a let of a tick or a call; drop_unread and T::applied stand in for it now. Stages 4 and 5 of docs/proposals/open-row-handlers.md were estimated without reading how Delay is lowered: read that first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7651,
+      "title": "rewrite repeatedly runs out of memory on a goal stating a huge computation",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
