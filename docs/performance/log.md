@@ -181,7 +181,7 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
-### SW-7518: a caller that keeps a value lends it, whatever the other callers do; a loop of lookups beside one owner 13% fewer cycles, const-fold 2% (23 Dec 2026)
+### SW-7518: a caller that keeps a value lends it, whatever the other callers do; a loop of lookups beside one owner 14% fewer cycles, const-fold 2% (23 Dec 2026)
 
 - **Why.** Whether a parameter is borrowed was one decision for all callers, and one that hands over its own
   reference made it owned. SW-7508's review: tree lookups in a loop beside one cold owner, +58% instructions.
@@ -190,16 +190,18 @@ in [../proposals/README.md](../proposals/README.md).
 - **Changed.** Such a function gets a second body, `f[lend]`, that borrows what `f` takes apart
   (`crates/rt/src/lend.rs`); each call names it unless it hands over a value there. Nothing is dropped later
   than before, and no tail call ends. Design, and why each value has one owner: borrow-inference.md §13.
-- **Measured** in a quiet window, ordinary build, least of 5, against `ba10bf0d02`: the review's loop **-13.4%**
-  cycles (-37.4% instructions); const-fold -2.0%, expressions -1.5%, bridge -1.1%, scan -0.8%, scan-mechanical -0.6%; core ten
-  -0.26% (-0.33% instructions), which is about what a rebuild moves (a copy of the baseline +0.17%); 2025 day 9, 2021 day 15, rbmap
-  and binary-trees 0.0 to +0.1%; the worst, memory-game, +0.6% (the copy +1.1%).
+- **Measured** in a quiet window, ordinary build, least of 5, against `ba10bf0d02`: the review's loop **-14.2%**
+  cycles (-37.4% instructions); const-fold -1.8%, expressions -1.3%, scan -1.2%, bridge -1.1%, scan-mechanical -0.6%; core ten
+  -0.11% (-0.33% instructions), no more than a copy of the baseline moves (-0.10%); 2025 day 9, 2021 day 15, rbmap
+  and binary-trees within 0.3%; memory-game +3.1% at the same instructions, +0.7% when timed again, least of 10.
 - **Tried first, dropped:** a copy that borrows all it can: the loop's key, a number just made, counted as handed
   over, so no call could lend. And lending a value that had a second holder when it was read: that holder may be gone, and an
-  array changed in place was then copied at every step (the review: 0.011 to 29 G cycles). And one cap shared with the reuse
+  array changed in place was then copied at every step (the review: 0.011 to 29 G cycles). And flags inferred afresh with
+  the copies in place: sorting the calls sorted their marks, and one body borrowed what it owns on `main`, with the same
+  cost; the inference now starts from the flags found without copies. And one cap shared with the reuse
   copies: 2020 day 21 kept 2 of 13.
 - **2025 day 9** has nothing left to gain here: SW-7508 kept the reuse copy that separates its owner.
-- **Compile cost,** everything cached: the self-hosted formatter +3.8% instructions (57.2 to 59.4 G), 2020 day 21 +1.1%.
+- **Compile cost,** everything cached: the self-hosted formatter +3.1% instructions (57.4 to 59.1 G), 2020 day 21 +0.3%.
   Executables +2.3% and +1.0%.
 
 ### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.0% fewer cycles, rbmap 4.2%, 2024 day 6 10% (23 Dec 2026)

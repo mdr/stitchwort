@@ -821,9 +821,14 @@ doesn't show it now, because SW-7508 left its lookup the reuse copy that keeps t
    this operand or at another of the same call (`f x x`). Whether the value had a second holder when it was read
    (`Shared`) doesn't count. It did at first, and the [review](../reviews/SW-7518-review.md) broke it: a state is read
    out of a pack, the pack is freed, and the state, now held once, was lent; so the array in it, changed in place on
-   `main`, was copied at every step. At every parameter the copy isn't there to borrow it owns what the original owns
-   (`Params::follow`): the same fault was open there. So what a copy borrows beyond the original, its caller goes
-   on holding; no tail call ends, and nothing is held longer that would have been freed or changed in place.
+   `main`, was copied at every step.
+   And **no function, original or copy, borrows a parameter that is owned when the inference runs without copies, except
+   a copy at the parameters it was made to lend.** That holds by construction: `borrow::infer_lending` starts from the flags
+   found without copies, and flags only move to owned. The first two versions started with everything borrowed, and sorting
+   the calls between two bodies then sorted their marks too: a call that made its array marked one body, and the other, given
+   an array marked `Shared` whose other holder was gone, borrowed it and copied it at every step. That was open first for the copy,
+   then for the original (the review's second look). So what the lending copies add is borrowed only from a caller that
+   goes on holding it; no tail call ends, and nothing is held longer that would have been freed or changed in place.
 5. **Cells reused.** A parameter whose cell the function reuses is owned in the copy too (O5), and a copy that takes a token has
    no lending copy.
 6. **Handlers that resume twice.** A resumption holds values; a lent register in a captured frame is
@@ -840,34 +845,36 @@ window; `same` is a copy of the baseline's executable. Every output was right.
 
 | | cycles | instructions | `same`, cycles |
 |---|---:|---:|---:|
-| the review's loop (`p5b`) | **-13.4%** | -37.4% | +0.4% |
-| the same, owner inlined | **-14.2%** | -37.4% | -0.2% |
-| **core ten** | **-0.26%** | -0.33% | +0.17% |
-| const-fold | -2.0% | -2.3% | 0.0% |
-| expressions | -1.5% | -0.6% | +0.2% |
-| bridge | -1.1% | -1.7% | +0.1% |
-| scan | -0.8% | -0.6% | -0.2% |
-| scan-mechanical | -0.6% | -0.7% | -0.1% |
-| matcher | -0.5% | -0.4% | 0.0% |
-| rbmap, binary-trees, 2025 day 9, 2021 day 15 | 0.0 to +0.1% | -0.2 to 0.0% | -0.2 to +0.2% |
-| disk | +0.4% | -0.1% | -0.1% |
-| memory-game | +0.6% | 0.0% | +1.1% |
-| second review: a list converted | +0.4% | +0.1% | -0.6% |
-| second review: an array changed in a loop | +0.3% | -0.1% | +0.4% |
-| second review: a list of arrays converted | +0.5% | 0.0% | +0.9% |
+| the review's loop (`p5b`) | **-14.2%** | -37.4% | -0.1% |
+| the same, owner inlined | **-13.7%** | -37.4% | +1.1% |
+| **core ten** | **-0.11%** | -0.33% | -0.10% |
+| const-fold | -1.8% | -2.3% | +0.1% |
+| expressions | -1.3% | -0.6% | +0.2% |
+| scan | -1.2% | -0.6% | +0.1% |
+| bridge | -1.1% | -1.6% | -0.1% |
+| scan-mechanical | -0.6% | -0.7% | +0.1% |
+| matcher, dijkstra | -0.4% | -0.4%, 0.0% | 0.0%, -0.1% |
+| rbmap, binary-trees, pidigits, octopus | -0.1 to 0.0% | 0.0% | -0.1 to +0.1% |
+| 2025 day 9 | +0.2% | -0.2% | +0.6% |
+| 2021 day 15 | -0.3% | 0.0% | -0.3% |
+| disk | +0.3% | -0.1% | -0.1% |
+| memory-game | +3.1%; least of 10 in a second window, +0.7% | 0.0% | -1.1%; 0.0% |
+| second review: a list converted | -0.5% | 0.0% | -0.2% |
+| second review: an array changed in a loop | -0.4% | -0.1% | +1.1% |
+| second review: a list of arrays converted | +0.3% | 0.0% | +0.1% |
 
-**What the gain is.** A loop that walks a structure beside an owner, by a lot, and const-fold and bridge by 1 to 2%. On the core ten as a whole it
-is about the size of what a rebuild moves: the review's build read -0.01%. Nothing measured is more than 0.6% slower.
-The second review's three programs, which the first version made up to 2,600 times slower, are back at `main`'s level, in
-memory too. Peak memory moves with `main`'s own noise (pidigits +2.7%, its copy +2.3%), and by at most 0.7% elsewhere.
+**What the gain is.** A loop that walks a structure beside an owner, by a lot, and const-fold, expressions, scan and bridge by 1 to 2%. The
+core ten as a whole move by no more than the copy of the baseline does. Peak memory is at most 1.4% higher (octopus).
 
 A sharper rule, lending a value whose other holder is still live at the call, isn't needed: refusing
-them all kept every gain above.
+them all kept the gains above.
 
-**Compile cost**, in instructions with everything cached: the self-hosted formatter +3.8% (57.2 to 59.4 G), 2020 day 21 +1.1%;
-from nothing, +1.9% and +0.1%. The program is compiled to bytecode twice, once to plan. Before the inference stopped scanning
-bodies again when nothing they read had changed, the formatter took 14.8% more. Executables are 2.3% and 1.0% larger.
+**Compile cost**, in instructions with everything cached: the self-hosted formatter +3.1% (57.4 to 59.1 G; +3.7% before the inference started from
+the flags without copies), 2020 day 21 +0.3%. The program is compiled to bytecode twice, once to plan. Before the inference
+stopped scanning bodies again when nothing they read had changed, the formatter took 14.8% more. Executables are 2.3% and 1.0% larger.
 
-**Random programs.** 420 with the mend (90 of them read states with arrays out of packs, the shape of the review's fault: with the fault put back, 6 of 10 fail), 180 of them on the final code, each with a lending copy: the same output, least step limit and least frame
+**Random programs.** 240 on the final code, 226 of them with a lending copy; 60 read states with arrays out of packs (the shape of the first
+review's fault) and 60 are the mirror image, a caller that makes its array beside one whose array's other holder is gone (the code before the last mend fails
+5 of the first 20). All gave the same output, least step limit and least frame
 limit with the copies and with them taken out, and never more array copies; at about 16 step and 16 frame limits
 each, native code stops where the machine does and frees every cell; the allocation traces agree.
