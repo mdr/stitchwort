@@ -145,7 +145,7 @@ test "each way of going wrong has its status" :=
 test "a bad body says where" :=
   (Http.answer routes.respond
     (Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}")).body.toText
-    == Some "{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\",\"details\":{}}"
+    == Some "{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\"}"
 
 test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat}"]
 

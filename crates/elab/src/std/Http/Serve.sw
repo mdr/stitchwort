@@ -108,7 +108,7 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
     (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (deadline: Nat) (reader: Http.Reader):
     {Net, Partial | r} () :=
   let late: () → {Net, Partial | r} () := () =>
-    if reader.buffer.isEmpty then ()
+    if reader.isIdle then ()
     else
       Http.Serve.write host settings socket Http.Method.Get
         (Http.Wire.no 408 "the request didn't arrive in time").toResponse
