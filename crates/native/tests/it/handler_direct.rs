@@ -1370,7 +1370,7 @@ def main(): {IO} () :=
                 assert_eq!(machine(&program, limits), expected, "machine, {what}");
                 assert_eq!(native(&program, limits), expected, "native, {what}");
                 if handlers {
-                    let text = format!("{}", program.display_named("*"));
+                    let text = program.display_named("*").to_string();
                     calls.push(text.matches("Std.List.lengthOnto(chars").count());
                 }
             }
