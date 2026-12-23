@@ -202,6 +202,37 @@ differ from the total case:
   if pure; every tick bound by a `let`).
 - The step limit must be reached at the same call as today (§3).
 
+**Built (SW-7582), and larger than this section supposed.** A handler
+around partial code isn't the fold the total stages read: it is a `Delay`
+the runner steps, `bindD(foldD(ret, dispatch, c), λgo. go s0)`, with no
+fused form, and `State.run` meets it only in its generic code, its row a
+run-time value. So the pass reads the call with the row's constants taken,
+recognises that shape, and writes the two clauses in the form a convention
+is read from; after that stages 1 and 2's rules apply, with the `Delay`
+forms beside the `Comp` ones (`crates/rt/src/direct/handlers/partial.rs`,
+and "Around code that may not finish" in `handlers.rs`). A recursion
+request is `%tick()` and a call of the group body's twin, the site's code
+goes in a function the runner steps (so it runs when the site's value did),
+and the twins are kept from the optimiser as SW-7245's are.
+
+It is *all or nothing*: nothing can run a partial computation to its end
+from inside a twin, so there is no residual fold, and a handle site is
+rewritten only when every operation under it is answered in place or
+caught and every function applied under it is known. Left to the runner as
+before, and worth a stage of their own:
+
+- a failure that leaves the handler (`Fail.toResult` *outside* a `State`
+  at `{Fail, Partial}`), and any other ability's operation under it;
+- a recursive call *inside* a catch (the catch is a level of the
+  recursion); a catch each step with the recursion outside it is built;
+- a function value applied under the handler that isn't known where it is
+  applied (total code has direct entries for this; they fall back to a
+  fold);
+- a clause that does more than resume last or never.
+
+Measured: `State` with `Partial` 16,233 to 188 instructions a step against
+184 by hand; the figures are in the performance log.
+
 ### 2.4 Any other operation: pause into today's runtime (stage 4)
 
 For an outer operation that may be resumed (`IO.print`, a state whose
@@ -371,7 +402,7 @@ the code: stage 1's brief starts with one.
 |---|---|---|---|---|---|
 | 1. Failure rows | `State` (any state handler) with `Fail` beside it, `State` inside | `state-fail` 20,722 to 218; union-find 105.7 G to 2.7 G **[hand]** | 90 min, Opus | medium: the failure-row mark is what makes it sound | `state-fail` above 2,000, or union-find above 3 times its plain twin: stop and report |
 | 2. Catches | `Fail.toResult` inside a twin; `toResult` alone as a convention | one catch 15,663 to 213; a catch a step 19,073 to 392 **[hand]** | 60 min, Opus | low: the rule exists for `Parse` | a catch a step above 2,000 |
-| 3. `Partial` | a qualifying handler at a row with `Partial` | 16,274 to 184 **[hand]** | 90 min, Opus | medium: ticks and the moment a twin runs are observable | the step limit stops a different call than today's in any test: stop, don't adjust the test |
+| 3. `Partial` (built, SW-7582: §2.3) | a qualifying handler at a row with `Partial` | 16,274 to 184 **[hand]** | 90 min, Opus | medium: ticks and the moment a twin runs are observable | the step limit stops a different call than today's in any test: stop, don't adjust the test |
 | 4. Pause | `State` with `IO`, or with an ability handled out of sight | 10,717 to 185 when nothing is printed **[hand]**; a loop that performs an outer operation every step: about today's cost **[estimated]** | 2 to 3 h, Opus, with a Fable review of the rule | high: new result case, continuations lifted, code size | any measured probe slower than today by 5%; twins' code more than 1.5 times stage 3's on expressions and scan |
 | 5. Several handlers | two states; a state handler inside another's twin | 20,273 to 294 **[hand]** | 2 h, Opus | medium: code size | the allowance exhausted on a program in `bench/compare` |
 

@@ -3180,6 +3180,19 @@ fn loops_that_may_not_finish_under_a_state_agree() {
         &["spin", "viaGet", "down", "ping", "each", "counted"],
         &[],
     );
+    // No optimiser runs over these twins, and each level of `down` holds a
+    // frame: its slots are shared by scope, not one for each name inlined.
+    with_stack(STACK, move || {
+        use stitchwort_rt::ir::GlobalKind;
+        let (program, _) = lowered(&mut session(&source), true, true);
+        let down = (program.globals.iter())
+            .find(|g| g.name.contains(".down.") && stitchwort_rt::direct::is_twin(&g.name))
+            .expect("down's twin");
+        let GlobalKind::Function { body, .. } = &down.kind else {
+            panic!("not a function");
+        };
+        assert!(body.frame <= 16, "{} slots", body.frame);
+    });
 }
 
 const PARTIAL_CATCHES: &str = r#"

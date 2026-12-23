@@ -374,15 +374,11 @@ pub(super) fn site(program: &Program, e: &Expr) -> Option<Site> {
         return None;
     };
     // The site starts at the fold: only closures are bound after it.
-    match outer.split_first() {
-        None => {}
-        Some(((x, _), rest)) => {
-            if !matches!(first, Expr::Local(y) if y == x)
-                || rest.iter().any(|(_, v)| !matches!(v, Expr::Closure(..)))
-            {
-                return None;
-            }
-        }
+    if let Some(((x, _), rest)) = outer.split_first()
+        && (!matches!(first, Expr::Local(y) if y == x)
+            || rest.iter().any(|(_, v)| !matches!(v, Expr::Closure(..))))
+    {
+        return None;
     }
     let fold = resolve(first, &outer);
     let Expr::Closure(go, caps) = resolve(next, &outer) else {
@@ -661,7 +657,7 @@ pub(super) fn fuse(
     };
     // The dispatch: the operation and `k` stay in slots 0 and 1; `jump` and
     // the state take 2 and 3.
-    debug_assert!(OP == 0 && K == 1 && JUMP == 2 && STATE == 3);
+    const { assert!(OP == 0 && K == 1 && JUMP == 2 && STATE == 3) };
     let mut next = d.body.frame.max(2) + 2;
     let mut body = rename(
         &d.body.expr,

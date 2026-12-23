@@ -30,18 +30,27 @@ const LARGE: u32 = 100;
 pub fn apply(program: &mut Program) {
     for global in &mut program.globals {
         match &mut global.kind {
-            GlobalKind::Function { params, body } => compact(body, *params),
-            GlobalKind::Constant { body } => compact(body, 0),
+            // The twins of a handler around partial code have had no
+            // optimiser to drop the names inlining gave them
+            // ([`crate::direct::handlers`]), and each level of a recursion
+            // that isn't a tail call holds a frame of them.
+            GlobalKind::Function { params, body } => {
+                let ticking = crate::direct::is_twin(&global.name)
+                    && global.name.contains(crate::direct::handlers::MARK);
+                compact(body, *params, if ticking { 0 } else { LARGE })
+            }
+            GlobalKind::Constant { body } => compact(body, 0, LARGE),
             GlobalKind::Native(_) => {}
         }
     }
     for lambda in &mut program.lambdas {
-        compact(&mut lambda.body, lambda.params);
+        compact(&mut lambda.body, lambda.params, LARGE);
     }
 }
 
-fn compact(body: &mut Body, params: u32) {
-    if body.frame <= LARGE {
+/// Renumbers `body`'s slots if its frame has more than `over`.
+fn compact(body: &mut Body, params: u32, over: u32) {
+    if body.frame <= over {
         return;
     }
     let mut cx = Compact {
@@ -160,7 +169,7 @@ mod tests {
             );
         }
         let mut body = Body { frame: 301, expr };
-        compact(&mut body, 1);
+        compact(&mut body, 1, LARGE);
         assert_eq!(body.frame, 3);
         let mut rest = &body.expr;
         let mut branches = 0;
@@ -178,7 +187,7 @@ mod tests {
     fn a_small_body_is_left_alone() {
         let expr = Expr::Let(7, Box::new(Expr::Erased), Box::new(Expr::Local(7)));
         let mut body = Body { frame: 8, expr };
-        compact(&mut body, 1);
+        compact(&mut body, 1, LARGE);
         assert_eq!(body.frame, 8);
         assert!(matches!(body.expr, Expr::Let(7, _, _)));
     }

@@ -680,6 +680,12 @@ here" fallback (its `%runPure`, this note's residual fold).
   tick bound by a `let`). It is this note's stage 4.
 - Neither parser benchmark uses `Partial`, so stages 1 to 3 here don't
   meet it.
+- Built (SW-7582), as stage 3 of
+  [open-row-handlers.md](open-row-handlers.md) §2.3, which says what it
+  covers. The convention isn't "as at the closed row": a handler around
+  partial code is a `Delay` with its own shape, read by
+  `direct/handlers/partial.rs`, and it has no residual fold, so a site is
+  rewritten only when all the code under it is direct.
 
 **Compiled handler dispatch and fusion** stay, and are the pass's input:
 the dispatch closure is where the clauses are read from, and fusion's

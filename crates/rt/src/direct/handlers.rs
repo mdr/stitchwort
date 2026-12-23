@@ -48,6 +48,35 @@
 //! named as its own row has it. A residual fold under catches uses a
 //! dispatch that raises their operations ([`caught_dispatch`]).
 //!
+//! **Around code that may not finish** (SW-7582;
+//! docs/proposals/open-row-handlers.md §2.3). A handler whose row has
+//! `Partial` is a `Delay` the runner steps, not a fold, and [`partial`]
+//! reads a convention from it. Its code is translated by the same rules,
+//! with the `Delay` forms beside the `Comp` ones, and three differences:
+//!
+//! - *Ticks.* The body of a recursive group is entered by `pfix`, and a
+//!   call into the group is a request to the runner, which counts a step
+//!   and runs the body again. In a twin the request is `%tick()` and then a
+//!   call of the body's twin ([`T::request`], [`View::tie`]), so the step
+//!   limit stops the same call. Such a twin isn't total: it is named as
+//!   SW-7245's twins are ([`super::is_twin`]), the later passes leave it
+//!   alone, the optimiser doesn't run over it, and the tick and the call
+//!   are each a `let`'s value or in tail position. What the optimiser
+//!   would have done that matters is done here: an operation's function is
+//!   applied in its clause, and values nothing reads are dropped
+//!   ([`drop_unread`]).
+//! - *When it runs.* The handle site's value was a `Delay`, which runs
+//!   when the runner steps it. It still is: the site becomes `bindD(now(_),
+//!   f)` with `f` a function holding all of the site's code
+//!   ([`T::partial_site`]), so nothing runs earlier or twice.
+//! - *All or nothing.* There is no residual fold: a partial computation
+//!   can't be run to its end from inside a twin. So a site is rewritten
+//!   only if no code reached from it needs one ([`Twins::declined`]):
+//!   every operation is answered in place or caught, and every function
+//!   applied is known. Otherwise the site is left to the runner as it was.
+//!   This is also why the row need not be known to be closed: an operation
+//!   of another ability is code that isn't direct.
+//!
 //! **The result of direct code.** `T(c, s)` computes `Direct_C(c, s)`: run
 //! `c` under the handler from state `s`, giving `Done(v, s′)` (it returned
 //! `v`) or `Raised(o, s′)` (it performed `o`, whose clause never resumes;
