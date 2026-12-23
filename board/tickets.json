@@ -71179,14 +71179,14 @@
     {
       "id": 7591,
       "title": "Build a closure or constructor in the branch that reads it, not before the test: 747 to about 185 instructions a step",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.",
+      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.\n\nBuilt (crates/rt/src/sink.rs, a pass after direct and share_closed_data). tail-never 707 to 180 instructions a step, two-notes 1,232 to 189, pure-pair 426 to 190, a State loop 370 to 120. No real program in bench/compare gains; octopus loses 0.33%. Details in docs/performance/log.md.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
