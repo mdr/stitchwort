@@ -358,3 +358,12 @@ set = "general"
 style = "L/L"
 args = ["50000000"]
 stitchwort = "bench/compare/stream-take/main.sw"
+
+# 400000! by a product tree and the sum of its digits: large multiplications
+# and big-number printing. Lean's program splits the number by powers of ten
+# instead of printing it, its `toString` being quadratic there.
+[bigfact]
+set = "general"
+style = "P/P"
+args = ["400000"]
+stitchwort = "bench/compare/bigfact/main.sw"
