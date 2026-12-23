@@ -1368,8 +1368,30 @@ struct Taking {
     failed: Vec<(crate::reading::Pending, String)>,
 }
 
+/// The sides of `ty`, if it is `¬(p ∨ q)`.
+fn refuted_disjunction(cx: &Ctx, ty: &Value) -> Result<Option<[Value; 2]>> {
+    let g = cx.g();
+    let Value::Pi(_, Icit::Explicit, dom, cod, _) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let Value::Data(d, args) = force(&g, (*dom).clone())? else {
+        return Ok(None);
+    };
+    if !g.env.registry().is_data(Builtin::Or, d) || args.len() != 2 {
+        return Ok(None);
+    }
+    let void = builtin_data(cx, Builtin::Void)?;
+    let result = force(&g, cod.apply(&g, cx.fresh_var(&dom))?)?;
+    Ok(match result {
+        Value::Data(d, _) if d == void => Some([args[0].clone(), args[1].clone()]),
+        _ => None,
+    })
+}
+
 /// Adds to `taking.parts` those of `proof: ty`: if `ty` is a conjunction
-/// `p ∧ q`, `And.left proof: p` and `And.right proof: q`; if it is a record
+/// `p ∧ q`, `And.left proof: p` and `And.right proof: q`; if it is `¬(p ∨
+/// q)`, `¬p` and `¬q` (`held => proof (Inl held)`, and `Inr`), so that the
+/// `else` branch of `if p || q` knows each; if it is a record
 /// of proofs, its fields ([`crate::facts::record_field_proofs`]); if it is a test
 /// fact with a reading, `proof` read as it; each followed by its own.
 /// `read` says whether a reading was used on the way to `proof`.
@@ -1388,7 +1410,11 @@ fn take_apart(
         }
         _ => None,
     };
-    let fields = if conjunction.is_none() {
+    let neither = match conjunction {
+        None => refuted_disjunction(cx, ty)?,
+        Some(_) => None,
+    };
+    let fields = if conjunction.is_none() && neither.is_none() {
         crate::facts::record_field_proofs(cx, &proof, ty)?
     } else {
         None
@@ -1396,6 +1422,7 @@ fn take_apart(
     if depth > MAX_PART_DEPTH {
         // Only a part with something left to take apart is a cut.
         taking.cut = conjunction.is_some()
+            || neither.is_some()
             || fields.as_ref().is_some_and(|f| !f.is_empty())
             || crate::reading::test_fact(cx, ty)?.is_some();
         return Ok(());
@@ -1422,6 +1449,28 @@ fn take_apart(
             let part = Term::app(head, proof.clone());
             taking.parts.push((part.clone(), part_ty.clone(), read));
             take_apart(cx, part, part_ty, depth + 1, read, taking)?;
+        }
+        return Ok(());
+    }
+    if let Some(sides) = neither {
+        let or = builtin_data(cx, Builtin::Or)?;
+        let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
+        for (c, side) in sides.into_iter().enumerate() {
+            // `x => proof (Inl x)`; a `proof` made here, a lambda, takes
+            // its argument by substitution, so that no redex is left for
+            // the kernel to type.
+            let held = Term::Ctor(or, c, vec![Rc::new(Term::Var(0))]);
+            let body = match proof.strip_loc() {
+                Term::Lam(_, Icit::Explicit, body, _) => {
+                    body.shift(&g, 1, 1)?.instantiate(&g, &held)?
+                }
+                _ => Term::app(proof.shift(&g, 1, 0)?, held),
+            };
+            let unknown = stitchwort_core::ProofMark::Unknown;
+            let part = Term::Lam("held".into(), Icit::Explicit, Rc::new(body), unknown);
+            let part_ty = stitchwort_core::value::apply(&g, not.clone(), side)?;
+            taking.parts.push((part.clone(), part_ty.clone(), read));
+            take_apart(cx, part, &part_ty, depth + 1, read, taking)?;
         }
         return Ok(());
     }

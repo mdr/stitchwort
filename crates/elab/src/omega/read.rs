@@ -433,6 +433,33 @@ impl Reader<'_> {
                             _ => {}
                         }
                     }
+                    // `Not (p ∨ q)`, as the `else` branch of `if h: p || q`
+                    // holds it: `Not p` and `Not q`, each `held => h (Inl
+                    // held)`.
+                    Value::Data(d, sides) if *d == lib.or && sides.len() == 2 => {
+                        let g = cx.g();
+                        let not = cx.eval(&Term::Def(lib.not))?;
+                        for (c, side) in sides.iter().enumerate() {
+                            let held = Term::ctor(lib.or, c, vec![Term::Var(0)]);
+                            // A `proof` made here, a lambda, takes its
+                            // argument by substitution: the kernel can't
+                            // type a redex of one.
+                            let body = match proof.strip_loc() {
+                                Term::Lam(_, Icit::Explicit, body, _) => {
+                                    body.shift(&g, 1, 1)?.instantiate(&g, &held)?
+                                }
+                                _ => Term::app(proof.shift(&g, 1, 0)?, held),
+                            };
+                            let part = Term::Lam(
+                                "held".into(),
+                                Icit::Explicit,
+                                Rc::new(body),
+                                ProofMark::Unknown,
+                            );
+                            let ty = stitchwort_core::value::apply(&g, not.clone(), side.clone())?;
+                            self.read(cx, part, &ty, origin, depth + 1)?;
+                        }
+                    }
                     Value::Eq(ty, a, b) if is_data(cx, ty, lib.nat)? => {
                         self.facts.push(fact(Kind::Ne, false, a, b));
                     }
