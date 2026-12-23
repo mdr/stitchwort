@@ -4,8 +4,8 @@
 
 use stitchwort_core::{DataId, DefId};
 use stitchwort_rt::ir::{
-    Arm, Body, CtorInfo, Expr, FileShapes, Global, GlobalId, GlobalKind, MainRow, MatchKind,
-    Program, Reuse, Shapes, TypeId, TypeInfo,
+    Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, MainRow, MatchKind, Program, Reuse,
+    Shapes, TypeId, TypeInfo,
 };
 use stitchwort_rt::loop_records::{HELPER_DEPTH, MAX_COPIES, MIN_GROWTH, apply};
 
@@ -127,9 +127,10 @@ fn program(globals: Vec<Global>) -> Program {
             wire_number: zero,
             wire_words: zero,
             wire_items: zero,
+            wire_bytes: zero,
+            bytes_buffered: zero,
             console_record: zero,
             stop: zero,
-            files: FileShapes::NONE,
         },
     }
 }

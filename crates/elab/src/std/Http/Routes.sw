@@ -46,9 +46,23 @@ type Http.Hole (a: Type) = {
   show: a → Text
 }
 
---| A hole that takes any text: `Hole.text "name"`.
-def Http.Hole.text (name: Text): Http.Hole Text :=
-  { name, kind = "Text", anyText = True, read = text => Some text, show = text => text }
+--| Whether a text can be a segment of an address: any but the empty
+--| text, `.` and `..`. A reader refuses a path with one of those in it
+--| ([`Http.Target.read`]), or takes the empty one for the slash at a
+--| path's end, so no escape writes them.
+def Http.Link.isSegment (text: Text): Bool := text != "" ∧ text != "." ∧ text != ".."
+
+--| A hole that takes any text that can be a segment
+--| ([`Http.Link.isSegment`]): `Hole.text "name"`. So `/users/` isn't
+--| `/users/{name}` with an empty name: it is its own address, and 404
+--| unless a route is given it.
+def Http.Hole.text (name: Text): Http.Hole Text := {
+  name,
+  kind = "Text",
+  anyText = True,
+  read = text => if Http.Link.isSegment text then Some text else None,
+  show = text => text
+}
 
 --| A hole that takes a number written in digits: `Hole.nat "id"`.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
@@ -327,16 +341,30 @@ def Http.Path.request (path: Http.Path a): Http.Path (a, Http.Request) :=
 
 --| The address the path stands for, given what its holes hold:
 --| `Paths.event.link (ParcelId 7, 2)` is `/parcels/7/events/2`. Each piece
---| is percent-encoded ([`Http.Link.encode`]).
+--| is percent-encoded ([`Http.Link.encode`]). A text hole that holds the
+--| empty text, `.` or `..` has no address, and the link written for it is
+--| one a server refuses or takes for another address; where the text
+--| comes from outside, ask [`Http.Path.address`].
 def Http.Path.link (path: Http.Path a) (holes: a): Text :=
   Http.Link.text (path.print holes { segments = [], query = [] })
 
---| What the path reads from this address, if the address is its own: for a
---| test that a link reads back.
+--| [`Http.Path.link`], or `None` when what the holes hold has no address:
+--| a segment would be the empty text, `.` or `..`
+--| ([`Http.Link.isSegment`]).
+def Http.Path.address (path: Http.Path a) (holes: a): Option Text :=
+  let link := path.print holes { segments = [], query = [] }
+  if link.segments.all Http.Link.isSegment then Some (Http.Link.text link) else None
+
+--| What the path reads from this address, if the address is its own and
+--| one a server reads ([`Http.Target.read`]): for a test that a link reads
+--| back.
 def Http.Path.parse (path: Http.Path a) (target: Text): Option a :=
-  match path.read (Http.Test.request Get target Bytes.empty) (Http.Test.target target).fst with
-    | Fits (value, []) => Some value
-    | _ => None
+  match Throw.toOption (() => Http.Target.read target.utf8) with
+    | Some (segments, query) =>
+      path.read { method = Get, path = segments, query, headers = Http.Headers.empty, body = Bytes.empty } segments
+        |> match some
+          | Fits (value, []) => value
+    | None => None
 
 --| One route: a method, an address, and the handler for a request that
 --| fits. A handler may refuse (`Throw Http.ApiError`) and fail (`Fail`);
@@ -491,6 +519,15 @@ def Http.Routes.respond (routes: Http.Routes e)
     {Throw Http.ApiError, Fail | e} Http.Response :=
   Http.Routes.respondUnchecked routes request
 
+--| One request to its answer by these routes, as a server answers
+--| it: [`Http.answer`] of [`Http.Routes.respond`], with the same check
+--| when compiled that every route can answer. What a test of a service
+--| calls: `routes.answer (Http.Test.get "/zones/2")`.
+def Http.Routes.answer (routes: Http.Routes e)
+    [auto reachable: Http.Routes.hidden routes = []] (request: Http.Request):
+    {e} Http.Response :=
+  Http.answer (Http.Routes.respondUnchecked routes) request
+
 --| [`Http.Routes.respond`] without the check that every route can answer.
 def Http.Routes.respondUnchecked (routes: Http.Routes e) (request: Http.Request):
     {Throw Http.ApiError, Fail | e} Http.Response :=
@@ -505,10 +542,12 @@ theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
     (Http.Hole.nat name).read ((Http.Hole.nat name).show n) = Some n :=
   Text.toNatToText n
 
---| A text hole reads back what it shows.
-theorem Http.Hole.textReadShow ∀ (name text: Text):
+--| A text hole reads back what it shows, when that can be a segment: the
+--| empty text, `.` and `..` have no address to be read back from.
+theorem Http.Hole.textReadShow ∀ (name text: Text)
+    (segment: Http.Link.isSegment text = True):
     (Http.Hole.text name).read ((Http.Hole.text name).show text) = Some text :=
-  byComputing
+  Eq.cong (fine => if fine then Some text else None) segment
 
 --| A wrapped hole reads back what it shows, when the hole under it does
 --| and `unwrap` undoes `wrap`.
@@ -584,7 +623,7 @@ def Http.Tests.told (request: Http.Request): (Nat, Text) :=
   let response := Http.answer Http.Tests.parcelRoutes.respond request
   (response.status.code, Http.Tests.bodyText response)
 
-def Http.Tests.refusal (code message: Text): Text := "{\"code\":\"${code}\",\"message\":\"${message}\",\"details\":{}}"
+def Http.Tests.refusal (code message: Text): Text := "{\"code\":\"${code}\",\"message\":\"${message}\"}"
 
 test "Routes: the routes, listed" :=
   Http.Tests.parcelRoutes.describe
@@ -643,6 +682,35 @@ test "Routes: a link reads back through its own path" :=
     ∧ Http.Tests.Paths.search.parse (Http.Tests.Paths.search.link (Some Http.Tests.Stage.Delivered))
       == Some (Some Http.Tests.Stage.Delivered)
     ∧ Http.Tests.Paths.event.parse "/parcels/7/events" == None
+    ∧ Http.Tests.Paths.parcelsOf.parse (Http.Tests.Paths.parcelsOf.link "ada lovelace/é&co") == Some "ada lovelace/é&co"
+test "Routes: an address has one spelling, so a slash at the end is another address" :=
+  [Http.Test.get "/parcels/new", Http.Test.get "/parcels/new/", Http.Test.get "/parcels", Http.Test.get "/parcels/"].map
+    (request => (Http.answer Http.Tests.parcelRoutes.respond request).status.code)
+    == [200, 404, 200, 404]
+    ∧ [Http.Test.get "/users/ada", Http.Test.get "/users/"].map (request =>
+      (Http.answer Http.Tests.hiding.respondUnchecked request).status.code)
+      == [200, 404]
+    ∧ ["/parcels//new", "//parcels", "/parcels/./new", "/parcels/../parcels", "/p%61rcels", "/parcels/7%2E5"].map
+      (target => (Http.Target.served target, Http.Tests.Paths.blank.path.parse target))
+      == List.replicate 6 (False, None)
+test "Routes: a text hole holding nothing, . or .. has no address" :=
+  ["", ".", "..", "...", "a.b"].map (user =>
+    (Http.Tests.Paths.parcelsOf.link user, Http.Tests.Paths.parcelsOf.address user))
+    == [
+      ("/users//parcels", None),
+      ("/users/./parcels", None),
+      ("/users/../parcels", None),
+      ("/users/.../parcels", Some "/users/.../parcels"),
+      ("/users/a.b/parcels", Some "/users/a.b/parcels")
+    ]
+    ∧ ["", ".", ".."].map (user => Http.Tests.Paths.parcelsOf.parse (Http.Tests.Paths.parcelsOf.link user))
+      == [None, None, None]
+test "Routes: routes.answer is one request to its answer, refusals and all" :=
+  [Http.Test.get "/parcels/7", Http.Test.get "/nowhere", Http.Test.postText "/quotes" "{"].map (request =>
+    (Http.Tests.parcelRoutes.answer request).status.code)
+    == [200, 404, 400]
+    ∧ (Http.Tests.parcelRoutes.answer (Http.Test.get "/nowhere")).body.toText
+      == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\"}"
 test "Routes: a hidden route is found" :=
   Http.Tests.hiding.hidden == [{ route = "GET /users/me", hiddenBy = "GET /users/{user: Text}" }]
 test "Routes: the parcel routes hide nothing, though /parcels/new follows a hole" :=

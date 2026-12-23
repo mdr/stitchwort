@@ -536,11 +536,33 @@ pub(crate) fn short_circuit(
                 *slot = part;
             }
             crate::probe::record_truth(cx, lhs, &a);
+            let before = cx.e.attempt.obligations.borrow().len();
             let mark = cx.mark();
             cx.bind("_", unit.clone());
             let b = rhs(cx);
             cx.reset(mark);
-            (ite, a, b?)
+            let b = b?;
+            // A negated test is a `Bool`, which tells `b` nothing: if what
+            // `b` asks `auto` for fails, the message says so where the
+            // test's outcome would have settled it (SW-7691).
+            if matches!(classify(cx, lhs), Some(Logic::Not(..))) && needs_proofs(cx, before)? {
+                let (d, c) = builtin_ctor(cx, if and { Builtin::True } else { Builtin::False })?;
+                let outcome = Term::Eq(
+                    Some(Rc::new(Term::Data(d, Vec::new()))),
+                    Rc::new(a.clone()),
+                    Rc::new(Term::Ctor(d, c, Vec::new())),
+                );
+                let beside = Rc::new(crate::auto::Beside {
+                    left: cx.eval(&a)?,
+                    and,
+                    named: false,
+                    negated: Some(cx.eval(&outcome)?),
+                });
+                for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
+                    ob.beside.get_or_insert_with(|| Rc::clone(&beside));
+                }
+            }
+            (ite, a, b)
         }
         condition @ (Condition::Decided { .. } | Condition::Waiting { .. }) => {
             // A decision that waits is made here, as a term, only if `b`
@@ -704,7 +726,22 @@ pub(crate) fn as_prop(cx: &mut Ctx, logic: Logic) -> Result<Term> {
         }
         Logic::And(a, b) | Logic::Or(a, b) => {
             let a = operand(cx, a)?;
+            let before = cx.e.attempt.obligations.borrow().len();
             let b = operand(cx, b)?;
+            // Each side is a proposition on its own: what the right side
+            // asks `auto` for is proved without the left, and the message,
+            // if that fails, says so where the left would have settled it.
+            if needs_proofs(cx, before)? {
+                let beside = Rc::new(crate::auto::Beside {
+                    left: cx.eval(&a)?,
+                    and: matches!(logic, Logic::And(..)),
+                    named: false,
+                    negated: None,
+                });
+                for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
+                    ob.beside.get_or_insert_with(|| Rc::clone(&beside));
+                }
+            }
             let d = builtin_data(
                 cx,
                 match logic {

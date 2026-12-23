@@ -1,8 +1,9 @@
 //! The host side of `Files` (std/Files/Files.sw): its four operations on the
 //! real disk, over `std::fs`, with the host's errors mapped onto
-//! `FileError`'s kinds. Shared by every runner that performs `Files`, as
-//! [`crate::host`] is for `IO`, so they reply alike: the runners only turn
-//! these answers into values (docs/proposals/file-io-and-text.md §2.3).
+//! `FileError`'s kinds. They are the host operations `file.read`,
+//! `file.write`, `file.list` and `file.info` ([`crate::host::table`]), which
+//! `Files.onDisk` calls and whose answers it takes apart
+//! (docs/proposals/file-io-and-text.md §2.3, host-abilities.md §5.3).
 //!
 //! The answers are those of `Files.simulate`'s disk wherever the host can
 //! agree with it: a folder's size is 0, a listing is sorted by name in
@@ -13,6 +14,8 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::host::table::Wire;
 
 /// What a path is: `FileKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,6 +207,90 @@ pub fn info(path: &Path) -> Result<(Kind, u64), Failure> {
     Ok((kind, size))
 }
 
+/// An answer as `Files.onDisk` reads it: `Items [Number 0, …payload]` for
+/// success, `Items [Number kind]` for a `FileError` that carries only the
+/// path (1 `NotFound`, 2 `NotPermitted`, 3 `NotAFile`, 4 `NotAFolder`,
+/// 5 `NotText`), and `Items [Number 6, Words message]` for `OtherError`. The
+/// wrapper puts the operation's own path back.
+fn answer(result: Result<Vec<Wire>, Failure>) -> Wire {
+    let number = |n: u8| Wire::Number(n.into());
+    Wire::Items(match result {
+        Ok(payload) => std::iter::once(number(0)).chain(payload).collect(),
+        Err(Failure::NotFound) => vec![number(1)],
+        Err(Failure::NotPermitted) => vec![number(2)],
+        Err(Failure::NotAFile) => vec![number(3)],
+        Err(Failure::NotAFolder) => vec![number(4)],
+        Err(Failure::NotText) => vec![number(5)],
+        Err(Failure::Other(message)) => vec![number(6), Wire::Words(message)],
+    })
+}
+
+/// `FileKind` as a number: 0 `File`, 1 `Folder`, 2 `Other`.
+fn kind_number(kind: Kind) -> Wire {
+    Wire::Number(
+        match kind {
+            Kind::File => 0u8,
+            Kind::Folder => 1,
+            Kind::Other => 2,
+        }
+        .into(),
+    )
+}
+
+/// The path a `Words` names, read as [`host_path`] reads one part.
+fn place(wire: &Wire) -> Option<PathBuf> {
+    match wire {
+        Wire::Words(text) => Some(host_path(std::slice::from_ref(text), text.starts_with('/'))),
+        _ => None,
+    }
+}
+
+/// The host operation `file.read`, of a path: the file's text. An argument
+/// of another shape gets `Absent`, as for each of these.
+pub fn read_operation(argument: Wire) -> Wire {
+    let Some(path) = place(&argument) else {
+        return Wire::Absent;
+    };
+    answer(read(&path).map(|text| vec![Wire::Words(text)]))
+}
+
+/// The host operation `file.write`, of `Items [path, Words text]`.
+pub fn write_operation(argument: Wire) -> Wire {
+    let Wire::Items(parts) = argument else {
+        return Wire::Absent;
+    };
+    let [path, Wire::Words(text)] = parts.as_slice() else {
+        return Wire::Absent;
+    };
+    let Some(path) = place(path) else {
+        return Wire::Absent;
+    };
+    answer(write(&path, text).map(|()| Vec::new()))
+}
+
+/// The host operation `file.list`, of a path: `Items` of an
+/// `Items [Words name, Number kind]` for each entry.
+pub fn list_operation(argument: Wire) -> Wire {
+    let Some(path) = place(&argument) else {
+        return Wire::Absent;
+    };
+    answer(list(&path).map(|entries| {
+        let entries = entries
+            .into_iter()
+            .map(|(name, kind)| Wire::Items(vec![Wire::Words(name), kind_number(kind)]))
+            .collect();
+        vec![Wire::Items(entries)]
+    }))
+}
+
+/// The host operation `file.info`, of a path: its kind and its size.
+pub fn info_operation(argument: Wire) -> Wire {
+    let Some(path) = place(&argument) else {
+        return Wire::Absent;
+    };
+    answer(info(&path).map(|(kind, size)| vec![kind_number(kind), Wire::Number(size.into())]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -383,5 +470,81 @@ mod tests {
         assert!(write(&file, "new").is_err());
         assert_eq!(read(&file).as_deref(), Ok("old"));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The host operations answer in the shapes `Files.onDisk` reads, and
+    /// an argument of another shape gets `Absent` and touches nothing.
+    #[test]
+    fn host_operations_answer_in_wires_and_refuse_other_shapes() {
+        let dir = scratch("wires");
+        let at = |name: &str| Wire::Words(dir.join(name).to_str().unwrap().to_string());
+        let number = |n: u8| Wire::Number(n.into());
+        let words = |text: &str| Wire::Words(text.to_string());
+
+        let written = write_operation(Wire::Items(vec![at("a.txt"), words("héllo")]));
+        assert_eq!(written, Wire::Items(vec![number(0)]));
+        assert_eq!(
+            read_operation(at("a.txt")),
+            Wire::Items(vec![number(0), words("héllo")])
+        );
+        assert_eq!(read_operation(at("none")), Wire::Items(vec![number(1)]));
+        assert_eq!(read_operation(at("")), Wire::Items(vec![number(3)]));
+        assert_eq!(list_operation(at("a.txt")), Wire::Items(vec![number(4)]));
+        fs::write(dir.join("bytes"), [0x66, 0xff]).unwrap();
+        assert_eq!(read_operation(at("bytes")), Wire::Items(vec![number(5)]));
+        let Wire::Items(nul) = read_operation(at("a\0b")) else {
+            panic!("not an answer")
+        };
+        assert!(matches!(&nul[..], [n, Wire::Words(_)] if *n == number(6)));
+        assert_eq!(
+            list_operation(at("")),
+            Wire::Items(vec![
+                number(0),
+                Wire::Items(vec![
+                    Wire::Items(vec![words("a.txt"), number(0)]),
+                    Wire::Items(vec![words("bytes"), number(0)]),
+                ])
+            ])
+        );
+        assert_eq!(
+            info_operation(at("a.txt")),
+            Wire::Items(vec![number(0), number(0), number(6)])
+        );
+        assert_eq!(
+            info_operation(at("")),
+            Wire::Items(vec![number(0), number(1), number(0)])
+        );
+
+        for wrong in [
+            Wire::Absent,
+            number(1),
+            Wire::Bytes(b"b.txt".to_vec()),
+            Wire::Items(vec![]),
+            Wire::Items(vec![at("b.txt")]),
+            Wire::Items(vec![at("b.txt"), number(1)]),
+            Wire::Items(vec![number(1), words("x")]),
+            Wire::Items(vec![at("b.txt"), words("x"), words("y")]),
+        ] {
+            assert_eq!(write_operation(wrong.clone()), Wire::Absent, "{wrong:?}");
+            if !matches!(wrong, Wire::Words(_)) {
+                assert_eq!(read_operation(wrong.clone()), Wire::Absent);
+                assert_eq!(list_operation(wrong.clone()), Wire::Absent);
+                assert_eq!(info_operation(wrong), Wire::Absent);
+            }
+        }
+        assert!(!dir.join("b.txt").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A path arrives as one text, read as `host_path` reads a path's parts.
+    #[test]
+    fn a_path_in_a_wire_is_read_as_its_parts_are() {
+        let place = |text: &str| place(&Wire::Words(text.to_string())).unwrap();
+        assert_eq!(place("."), PathBuf::from("."));
+        assert_eq!(place(""), PathBuf::from("."));
+        assert_eq!(place("/"), PathBuf::from("/"));
+        assert_eq!(place("a/b"), PathBuf::from("a/b"));
+        assert_eq!(place("/a//./b/"), PathBuf::from("/a/b"));
+        assert_eq!(place("../a"), PathBuf::from("../a"));
     }
 }

@@ -31,7 +31,7 @@ test "each ending has its status" :=
     == [200, 422, 404, 400, 500]
 test "a refusal's body" :=
   (Http.answer routes (Http.Test.get "/nowhere")).body.toText
-    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\",\"details\":{}}"
+    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\"}"
 test "a failure's reason is beside the answer, not in it" :=
   let outcome := Http.outcome routes (Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat))
   (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)

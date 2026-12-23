@@ -106,7 +106,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::ArrayPush,
     Builtin::ArrayPop,
     Builtin::ArrayReplicate,
-    Builtin::Bytes,
     Builtin::BytesLength,
     Builtin::BytesGet,
     Builtin::BytesTake,
@@ -117,7 +116,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::BytesConcat,
     Builtin::BytesStartsWith,
     Builtin::BytesFind,
-    Builtin::BytesDecEq,
     Builtin::TextUtf8,
     Builtin::BytesToText,
     Builtin::SafeNat,
@@ -168,25 +166,6 @@ const LIBRARY: &[Builtin] = &[
     Builtin::FinToNat,
     Builtin::Fail,
     Builtin::FailStop,
-    Builtin::Files,
-    Builtin::FilesRead,
-    Builtin::FilesWrite,
-    Builtin::FilesList,
-    Builtin::FilesInfo,
-    Builtin::FilePath,
-    Builtin::FileKind,
-    Builtin::FileKindFile,
-    Builtin::FileKindFolder,
-    Builtin::FileKindOther,
-    Builtin::FileEntry,
-    Builtin::FileInfo,
-    Builtin::FileError,
-    Builtin::FileNotFound,
-    Builtin::FileNotPermitted,
-    Builtin::FileNotAFile,
-    Builtin::FileNotAFolder,
-    Builtin::FileNotText,
-    Builtin::FileOtherError,
     Builtin::NonEmptyList,
     Builtin::NonEmptyListPrependList,
     Builtin::NonEmptyListAppendList,
@@ -479,7 +458,7 @@ builtins! {
     Option = "Option": Data,
     None = "None": Ctor(Builtin::Option),
     Some = "Some": Ctor(Builtin::Option),
-    // `Files`' replies (std/core/Result.sw)
+    // std/core/Result.sw
     ResultData = "Result": Data,
     ResultOk = "Ok": Ctor(Builtin::ResultData),
     ResultErr = "Err": Ctor(Builtin::ResultData),
@@ -551,7 +530,8 @@ builtins! {
     ArrayReplicate = "Array.replicate": Def,
     // `Bytes` (std/Bytes/Bytes.sw): a piece of a shared buffer at run time,
     // its operations natives bound by content hash
-    // (crates/rt/src/natives.rs)
+    // (crates/rt/src/natives.rs). The type and its equality are in the
+    // core (core/Bytes.sw, core/BytesInstances.sw), the rest in the library
     Bytes = "Bytes": Data,
     BytesLength = "Bytes.length": Def,
     BytesGet = "Bytes.get": Def,
@@ -659,34 +639,16 @@ builtins! {
     WireNumber = "Number": Ctor(Builtin::Wire),
     WireWords = "Words": Ctor(Builtin::Wire),
     WireItems = "Items": Ctor(Builtin::Wire),
+    WireBytes = "Bytes": Ctor(Builtin::Wire),
+    // What a `Bytes` is a list of (core/Bytes.sw): the reference runner
+    // builds and reads one to carry a `Host.Wire`'s `Bytes`
+    Byte = "Byte": Data,
     Simulate = "IO.simulate": Def => "[e] [%div.e] [a] input prog",
     // `Fail` (std/Fail/Fail.sw): a `main` may leave it unhandled, and the
     // runners perform `stop` themselves, as they perform `print`
     // (docs/proposals/partial-stage-2.md)
     Fail = "Fail": Data,
     FailStop = "%stop": Ctor(Builtin::Fail),
-    // `Files` (std/Files/Files.sw): a `main` may leave it unhandled, and the
-    // runners perform its operations on the real disk, building the replies
-    // from these (docs/proposals/file-io-and-text.md §2)
-    Files = "Files": Data,
-    FilesRead = "%read": Ctor(Builtin::Files),
-    FilesWrite = "%write": Ctor(Builtin::Files),
-    FilesList = "%list": Ctor(Builtin::Files),
-    FilesInfo = "%info": Ctor(Builtin::Files),
-    FilePath = "Path": Data,
-    FileKind = "FileKind": Data,
-    FileKindFile = "File": Ctor(Builtin::FileKind),
-    FileKindFolder = "Folder": Ctor(Builtin::FileKind),
-    FileKindOther = "Other": Ctor(Builtin::FileKind),
-    FileEntry = "Entry": Data,
-    FileInfo = "FileInfo": Data,
-    FileError = "FileError": Data,
-    FileNotFound = "NotFound": Ctor(Builtin::FileError),
-    FileNotPermitted = "NotPermitted": Ctor(Builtin::FileError),
-    FileNotAFile = "NotAFile": Ctor(Builtin::FileError),
-    FileNotAFolder = "NotAFolder": Ctor(Builtin::FileError),
-    FileNotText = "NotText": Ctor(Builtin::FileError),
-    FileOtherError = "OtherError": Ctor(Builtin::FileError),
 }
 
 /// The definitions the runtimes replace with natives of their own (bound by

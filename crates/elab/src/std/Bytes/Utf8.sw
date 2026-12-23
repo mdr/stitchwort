@@ -10,11 +10,14 @@ theorem Bytes.decodedToNat ∀ (char: Char) (chars: List Char):
 
 -- What the decoder does with a well-formed character of each length
 
+--| Decoding steps over an ASCII byte.
 theorem Bytes.decodeUtf8One ∀ (lead: Nat) (rest: List Nat)
     (ascii: lead < 128):
     Bytes.decodeUtf8 [lead, ..rest] = Bytes.decoded lead (Bytes.decodeUtf8 rest) :=
   rewrite ascii
 
+--| Decoding steps over a two-byte character: a lead of 194 to 223 and a
+--| continuation byte.
 theorem Bytes.decodeUtf8Two ∀ (lead second: Nat) (rest: List Nat)
     (notOne: Nat.leq (Succ lead) 128 = False)
     (secondFrom: 128 ≤ second)
@@ -25,6 +28,8 @@ theorem Bytes.decodeUtf8Two ∀ (lead second: Nat) (rest: List Nat)
       = Bytes.decoded ((lead - 192) * 64 + (second - 128)) (Bytes.decodeUtf8 rest) :=
   rewrite notOne, secondFrom, secondTo, from, to
 
+--| Decoding steps over a three-byte character: a lead of 224 to 239 and
+--| two continuation bytes, in the shortest form (a code of 2,048 or more).
 theorem Bytes.decodeUtf8Three ∀ (lead second third: Nat) (rest: List Nat)
     (notOne: Nat.leq (Succ lead) 128 = False)
     (secondFrom: 128 ≤ second)
@@ -40,6 +45,9 @@ theorem Bytes.decodeUtf8Three ∀ (lead second third: Nat) (rest: List Nat)
   let twoFrom: 194 ≤ lead := arithmetic
   rewrite notOne, secondFrom, secondTo, twoFrom, notTwo, thirdFrom, thirdTo, from, to, shortest
 
+--| Decoding steps over a four-byte character: a lead of 240 to 244 and
+--| three continuation bytes, in the shortest form (a code of 65,536 or
+--| more).
 theorem Bytes.decodeUtf8Four ∀ (lead second third fourth: Nat) (rest: List Nat)
     (notOne: Nat.leq (Succ lead) 128 = False)
     (secondFrom: 128 ≤ second)
@@ -170,15 +178,20 @@ theorem Bytes.decodeUtf8Char ∀ (char: Char) (rest: List Nat):
 
 -- The bytes of a character's UTF-8 are its numbers
 
+--| Wrapping a number under 256 and reading the byte's value gives it back,
+--| for a list of one; [`Byte.valuesTwo`] to [`Byte.valuesFour`] are the
+--| same for the other lengths of a character's UTF-8.
 theorem Byte.valuesOne ∀ (a: Nat) (small: a < 256): List.map (List.map [a] Byte.wrap) (.value) = [a] :=
   rewrite Nat.modSmall a 256 small
 
+--| [`Byte.valuesOne`] for a list of two.
 theorem Byte.valuesTwo ∀ (a b: Nat)
     (smallA: a < 256)
     (smallB: b < 256):
     List.map (List.map [a, b] Byte.wrap) (.value) = [a, b] :=
   rewrite Nat.modSmall a 256 smallA, Nat.modSmall b 256 smallB
 
+--| [`Byte.valuesOne`] for a list of three.
 theorem Byte.valuesThree ∀ (a b c: Nat)
     (smallA: a < 256)
     (smallB: b < 256)
@@ -186,6 +199,7 @@ theorem Byte.valuesThree ∀ (a b c: Nat)
     List.map (List.map [a, b, c] Byte.wrap) (.value) = [a, b, c] :=
   rewrite Nat.modSmall a 256 smallA, Nat.modSmall b 256 smallB, Nat.modSmall c 256 smallC
 
+--| [`Byte.valuesOne`] for a list of four.
 theorem Byte.valuesFour ∀ (a b c d: Nat)
     (smallA: a < 256)
     (smallB: b < 256)

@@ -2659,6 +2659,34 @@ fn bind_usual(
                 true => None,
                 false => with_proofs_taken(cx, exprs, today, base, span)?,
             };
+            // Last, so that nothing another way checks changes: the `if`'s
+            // proposition kept, for a branch that uses its proof at a type
+            // only computation gives.
+            let found = match found {
+                Some(found) => Some(found),
+                None => {
+                    let kept = crate::undo::Snapshot::take(cx);
+                    crate::trace::match_pass("cases split, proposition kept");
+                    match usual(cx, exprs, Some(Transport::keeping_proposition(cx)?)) {
+                        Ok(found)
+                            if motive_checks_now(
+                                cx,
+                                base,
+                                &found.0.extra,
+                                &found.0.motive,
+                                span,
+                            )? =>
+                        {
+                            return Ok(found);
+                        }
+                        Err(e) if crate::undo::fatal(&e) => return Err(e),
+                        _ => {
+                            kept.restore(cx);
+                            None
+                        }
+                    }
+                }
+            };
             match found {
                 Some(found) => Ok((found, false)),
                 None if carried => {
@@ -4182,6 +4210,7 @@ fn bind_generalised_with(
                     copies: &copies,
                     transport: None,
                     proofs: &proofs,
+                    inside_if: false,
                 };
                 let ty = taken[j].expected(&g, &generalise)?;
                 if tracing {
@@ -4211,6 +4240,7 @@ fn bind_generalised_with(
                 copies: &copies,
                 transport: transport.as_ref(),
                 proofs: &proofs,
+                inside_if: false,
             }
             .apply(&g, &today.type_terms[l])?,
         };
@@ -4234,6 +4264,7 @@ fn bind_generalised_with(
             copies: &copies,
             transport: transport.as_ref(),
             proofs: &proofs,
+            inside_if: false,
         }
         .apply(&g, today.goal_term)?,
     };
@@ -5927,6 +5958,9 @@ struct Generalise<'a> {
     /// The proofs taken out so far ([`proofs_to_take`]), each with the level
     /// of the variable standing for it.
     proofs: &'a [(&'a Taken, usize)],
+    /// Inside an `if` generalised by [`Generalise::kept_if`], where a
+    /// scrutinee is replaced only in a decision's test.
+    inside_if: bool,
 }
 
 /// A `Bool` scrutinee that is a decision's whole test, generalised with the
@@ -5939,6 +5973,9 @@ pub(crate) struct Transport {
     elim_helper: Option<stitchwort_core::DefId>,
     /// Each scrutinee's equation's level, if it is carried along.
     equations: Vec<Option<usize>>,
+    /// Whether an `if`'s proposition stays as it is where the test in it
+    /// would be generalised ([`Generalise::kept_if`]).
+    keeps_proposition: bool,
 }
 
 impl Transport {
@@ -5947,6 +5984,19 @@ impl Transport {
             carry: crate::carry::Carry::new(cx)?,
             elim_helper: crate::carry::elim_helper(&cx.g()),
             equations: Vec::new(),
+            keeps_proposition: false,
+        })
+    }
+
+    /// [`Transport::new`], for an `if h: s = True` whose branch uses `h` at
+    /// a type that computes to `s = True` without being written so (a field
+    /// `fits: value ≤ 10` given `h: n ≤ 10`): the `if`'s proposition is
+    /// left as it is ([`Generalise::kept_if`]), so `h` keeps its type, and
+    /// the decision's carried proofs are the ones that fit it.
+    fn keeping_proposition(cx: &Ctx) -> Result<Transport> {
+        Ok(Transport {
+            keeps_proposition: true,
+            ..Transport::new(cx)?
         })
     }
 
@@ -5968,6 +6018,12 @@ impl Generalise<'_> {
     fn apply_under(&self, g: &Ev, term: &Term, under: usize) -> Result<Term> {
         let fatal = std::cell::RefCell::new(None);
         let hook = |t: &Term, under: usize| {
+            if let Some(found) = self.kept_if(g, t, under) {
+                return found.ok();
+            }
+            if self.inside_if {
+                return self.kept_decision(g, t, under).and_then(Result::ok);
+            }
             // Outermost first: a proof taken out takes what it holds with it.
             for (p, l) in self.proofs {
                 if p.by_place.is_some() {
@@ -6109,6 +6165,79 @@ impl Generalise<'_> {
         })())
     }
 
+    /// This generaliser inside an `if` ([`Generalise::kept_if`]), or outside.
+    fn inside(&self, inside_if: bool) -> Generalise<'_> {
+        Generalise {
+            base: self.base,
+            depth: self.depth,
+            exprs: self.exprs,
+            copies: self.copies,
+            transport: self.transport,
+            proofs: self.proofs,
+            inside_if,
+        }
+    }
+
+    /// An `if` computed to `elim.%match1 p a d y n t e` (as in
+    /// [`Generalise::decided_if`]), under [`Transport::keeping_proposition`]:
+    /// a scrutinee is replaced in `t`, and in `d` only where it is tested
+    /// ([`Generalise::kept_decision`]); `p`, the branches and everything else
+    /// keep it. With `p` the test's own equation `s = True`, or a
+    /// conjunction with it, the usual generalisation makes it `X = True`,
+    /// and a branch that uses its proof where `s = True` is wanted (a field
+    /// whose type only computes to it) is then ill-typed. Kept, the
+    /// decision's carried proofs (`sound: X = True → s = True`) are the ones
+    /// `p` asks for.
+    fn kept_if(&self, g: &Ev, t: &Term, under: usize) -> Option<Result<Term>> {
+        let tr = self.transport.filter(|tr| tr.keeps_proposition)?;
+        let helper = tr.elim_helper?;
+        let (head, args) = t.spine_icit();
+        if !matches!(head.strip_loc(), Term::Def(id) if *id == helper) || args.len() != 7 {
+            return None;
+        }
+        Some((|| {
+            let mut out = head.clone();
+            for (k, (a, icit)) in args.iter().enumerate() {
+                let a = self.inside(k != 5).apply_under(g, a, under)?;
+                out = Term::App(Rc::new(out), Rc::new(a), *icit);
+            }
+            Ok(out)
+        })())
+    }
+
+    /// A decision's record inside an `if` generalised by
+    /// [`Generalise::kept_if`]: with its proofs, as they are, carried where
+    /// its test is a scrutinee; otherwise its test generalised as usual, and its proofs
+    /// as the rest of the `if` is, so that the proposition a lemma in them
+    /// is about (`Decidable.andThenSound [p] [q] d e`) stays the `if`'s.
+    fn kept_decision(&self, g: &Ev, t: &Term, under: usize) -> Option<Result<Term>> {
+        let tr = self.transport?;
+        let Term::Ctor(d, 0, fields) = t.strip_loc() else {
+            return None;
+        };
+        if *d != tr.carry.decidable || fields.len() != 3 {
+            return None;
+        }
+        // Carried, the proofs are about the test as it was: nothing in them
+        // is generalised.
+        let as_they_are = Generalise {
+            exprs: &[],
+            transport: None,
+            proofs: &[],
+            ..self.inside(false)
+        };
+        if let Some(found) = self.transported_with(g, t, under, &as_they_are) {
+            return Some(found);
+        }
+        Some((|| {
+            let holds = self.inside(false).apply_under(g, &fields[0], under)?;
+            let sound = self.apply_under(g, &fields[1], under)?;
+            let complete = self.apply_under(g, &fields[2], under)?;
+            let fields = vec![Rc::new(holds), Rc::new(sound), Rc::new(complete)];
+            Ok(Term::Ctor(*d, 0, fields))
+        })())
+    }
+
     /// A record whose test mentions a scrutinee, a decision's test, without
     /// being it (`Decidable.not d`'s, `Bool.not d.holds`, split on
     /// `d.holds`):
@@ -6164,6 +6293,18 @@ impl Generalise<'_> {
     /// `t` with a decision's proofs carried along, if it is one of the
     /// forms that need it and its test is a scrutinee carried along.
     fn transported(&self, g: &Ev, t: &Term, under: usize) -> Option<Result<Term>> {
+        self.transported_with(g, t, under, self)
+    }
+
+    /// [`Generalise::transported`], with `parts` generalising what the
+    /// decision's proofs hold.
+    fn transported_with(
+        &self,
+        g: &Ev,
+        t: &Term,
+        under: usize,
+        parts: &Generalise,
+    ) -> Option<Result<Term>> {
         let tr = self.transport?;
         let (met, holds) = tr.carry.met(t)?;
         if let Some(found) = self.transported_inside(g, tr, &met, &holds, under) {
@@ -6181,7 +6322,7 @@ impl Generalise<'_> {
             let c = Term::Var(self.depth + under - 1 - level);
             let x = Term::Var(self.depth + under - 1 - (self.base + i));
             tr.carry
-                .carried(g, met, &s, &c, x, &|part| self.apply_under(g, part, under))
+                .carried(g, met, &s, &c, x, &|part| parts.apply_under(g, part, under))
         })())
     }
 }

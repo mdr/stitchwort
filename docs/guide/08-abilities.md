@@ -496,7 +496,7 @@ def routes (request: Request): {Throw ApiError, Fail} Response := match (request
   | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
 ```
 
-`Http.answer routes request` runs one request to its answer, and is what a test calls: it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and `details`, the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
+`Http.answer routes request` runs one request to its answer, and is what a test calls (`Http.Test.get` reads its address as a server would, and one a server refuses, such as `/greetings//ada`, doesn't compile): it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and, when the refusal has any, `details`: the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
 
 <!-- snippet: service.sw#service-tests -->
 ```stitchwort
@@ -514,7 +514,7 @@ test "each ending has its status" :=
     == [200, 422, 404, 400, 500]
 test "a refusal's body" :=
   (Http.answer routes (Http.Test.get "/nowhere")).body.toText
-    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\",\"details\":{}}"
+    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\"}"
 test "a failure's reason is beside the answer, not in it" :=
   let outcome := Http.outcome routes (Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat))
   (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)
@@ -522,7 +522,7 @@ test "a failure's reason is beside the answer, not in it" :=
 
 A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it.
 
-HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`; however the bytes were cut up on the way makes no difference to it (`Http.Reader.feedFeed`).
+HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. An address has one spelling: `/shelves//3`, a `.` or `..` segment, and an escape of a character that needs none (`%61` for `a`) are refused with 400, and `/shelves/` is another address than `/shelves`, so a rule about an address can't be passed by writing it another way. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`. It gives the requests `Http.read` would, and keeps its place, so a client that sends a byte at a time costs a byte's work each time. However the bytes were cut up on the way makes no difference to it (`Http.Reader.feedFeedAlike`, `Http.Reader.nextAlike`). Once it has refused a request, or read one that asks for the connection to close, it reads nothing more (`reader.isClosed`).
 
 `response.toBytes (method := request.method) (close := close)` writes a response; both arguments must be given. The length it writes is counted from the body, a response to `HEAD` gets the length without the body, and a 204 gets neither. `Http.Test.overBytes respond bytes` does all three steps for every request in `bytes`, as a server would on one connection:
 
@@ -568,7 +568,7 @@ def routes: Http.Routes e := [
 ]
 ```
 
-`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route:
+`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take, and `routes.answer request` is short for `Http.answer routes.respond request`. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route. (A text hole can't hold the empty text, `.` or `..`, which have no address; `path.address` is `path.link` as an `Option`, `None` for those.)
 
 <!-- snippet: routes.sw#routes-tests -->
 ```stitchwort
@@ -610,7 +610,7 @@ theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComp
 def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 ```
 
-It listens, then takes one connection at a time: reads one request (within 30 seconds for the whole request), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end. It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it aren't in the library yet: until they are, `main` stops at once and says so.
+It listens, then takes one connection at a time: reads one request (within 30 seconds for the whole request), answers it as `Http.answer` does, and closes the connection, in stages so that the answer isn't lost: it stops sending, drops what the client still sends for up to a second, then closes. It asks for the same proof as `routes.respond`, that no route is hidden. Nothing a client does stops it: a request that isn't read gets its refusal, a client that goes quiet part-way a 408, and one that hangs up is closed. It prints `listening on 127.0.0.1:8080` when it starts and one line for each 500, with the failure's reason, which the client is never sent (the path in it is percent-encoded). `Fail` is in `main`'s row because a port that can't be listened on is a failure at the start; `Partial` because the loop has no end of its own. It stops when the program is told to: on SIGTERM (what `docker stop` and `kill` send) or Ctrl-C it takes no more connections, finishes the request it has, and `Http.serve` returns, so `main` ends with status 0 and everything it printed written out. It has 8 seconds for that (`settings.stopTime`); after them, or on a second signal, the program is ended at once, as any other program is by the first (status 143 for SIGTERM). It listens on this machine only; `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` listens on every address, which a container needs. The sockets under it are `Net`'s ([the network](#the-network)), so it serves under `stitchwort run`, `--native` and in a built executable, on Linux and macOS, and not under `--js` or in the playground.
 
 ## `IO` and `main`
 
@@ -668,9 +668,67 @@ def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ()))
 
 In the playground there is no environment, so every variable reads as not set.
 
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits. Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+
+### The network
+
+`Net` is the ability for listening on a port and talking to whoever calls. `Net.listen (interface, port)` starts listening (`Net.Interface.Loopback` for this machine only, `Everywhere` for every address; port 0 lets the system choose, and the answer says which), `Net.accept listener` waits for the next caller and gives a `Socket`, `Net.receive (socket, limit)` gives the bytes that have arrived, `Net.send (socket, pieces, limit)` sends a list of `Bytes`, and `Net.close` and `Net.stopListening` give things back. Each of the first four answers a `Result` whose error is a `Net.Error`.
+
+A `receive` answers `Arrived bytes` with whatever has come so far, at most 64 KiB, and never waits for a whole message; `Closed` when the caller has hung up; and `TimedOut` when nothing came within the limit. Both `receive` and `send` take a `Duration` (`Duration.ofSeconds 5`, `ofMillis`, `ofMicros`), so one caller who goes quiet can't hold up a server. A program may have 1,024 listeners and sockets open at once, and any it leaves open are closed when it ends. A socket that has been closed is `Stale` in every operation.
+
+`Net.close` hangs up at once. If the caller has sent bytes the program hasn't received, that can cost the caller the answer just sent, so a server that answers and hangs up calls `Net.finishSending socket` first: it says no more will be sent, the caller sees the end of the answer, and the program goes on receiving until `Closed` (or a time limit), then closes.
+
+`main` puts the real network on with `Net.real`; a test uses `Net.scripted`, which takes what each caller says, in order, and gives back what each one heard, so the loop is tested with no socket and no waiting. A scripted caller with nothing left to say is silent, and when no caller is left `accept` answers `Stopping`, which ends the loop:
+
+<!-- snippet: net.sw -->
+```stitchwort
+-- Chapter 8: an echo server, on the real network in `main` and against scripted callers in a test.
+import Std (Bytes, Duration, IO, Listener, Net, Socket)
+import Std.Net.Received (Arrived)
+import Std.Net.Step (HangsUp, Says)
+
+-- Sends back what arrives, for at most `turns` pieces, then hangs up.
+def echo (socket: Socket): (turns: Nat) → {Net} ()
+  | 0 => Net.close socket
+  | Succ turns =>
+    match Net.receive (socket, Duration.ofSeconds 5) with
+      | Ok (Arrived bytes) =>
+        match Net.send (socket, [bytes], Duration.ofSeconds 5) with
+          | Ok _ => echo socket turns
+          | Err _ => Net.close socket
+      | _ => Net.close socket
+
+-- One caller at a time, for `callers` of them, or until `accept` fails.
+def serve (listener: Listener): (callers: Nat) → {Net} ()
+  | 0 => Net.stopListening listener
+  | Succ callers =>
+    match Net.accept listener with
+      | Ok socket =>
+        echo socket 100
+        serve listener callers
+      | Err _ => Net.stopListening listener
+
+test "each caller hears what it said, and is hung up on" :=
+  let callers :=
+    (Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "quiet after this".utf8]] (() =>
+      serve (Listener.fromNumber 0) 5)).snd
+  callers.map (.heard) == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
+
+def main(): {IO} () := Net.real (() =>
+  match Net.listen (Net.Interface.Loopback, 0) with
+    | Ok listening =>
+      IO.print "listening on ${listening.port}"
+      serve listening.listener 3
+    | Err _ => IO.print "can't listen")
+```
+
+`Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller.
+
+A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. `Http.serve` does this itself. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`". The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
+
 ## Files
 
-`Files` is the ability for the disk, separate from `IO`: a function whose row says `{IO}` can't touch a file, and one that says `{Files}` can't print. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
+`Files` is the ability for the disk, separate from `IO`: a function whose row says only `{Files}` can read and write files and nothing else (it can't print), and its handler decides which files: a pretend disk in a test, the real one in `main`. `{IO}` promises nothing of the kind: it means everything outside the program, the disk included. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
 
 - `Files.read path` gives the file's text (`NotText` if its bytes aren't UTF-8);
 - `Files.write (path, text)` replaces the file whole, or creates it, but never creates a folder. The text goes to a temporary file that is then renamed over the old one, so a program stopped halfway never leaves a half-written file;
@@ -679,16 +737,17 @@ In the playground there is no environment, so every variable reads as not set.
 
 A `Path` is a small record of its parts, not a bare `Text`: `"notes/today.txt".toPath` (or `Path.parse`) makes one, `folder.child "today.txt"` puts a name inside a folder (and `folder.childPath other` a relative path), and `path.name`, `path.parent`, `path.extension` and `path.show` take it apart. `/` separates parts on every system, and a path that doesn't start with `/` is relative to the folder the program was started in. A failure is a `FileError`: `NotFound`, `NotPermitted`, `NotAFile` (a folder where a file was wanted), `NotAFolder` (a file where a folder was wanted), `NotText`, or `OtherError` with the system's own message. Each holds its path, and `${error}` says what went wrong for people.
 
-`main` may have `Files` in its row beside `IO` (and `Fail` and `Partial`), and then `stitchwort run` and a built executable perform it on the real disk, with your permissions, as a program in any other language would. Under `--js` it isn't supported yet. This one counts the lines of the files it's given:
+`main` can't leave `Files` in its row: it wraps its body in `Files.onDisk`, the handler that performs the operations on the real disk, with your permissions, as a program in any other language would. What is left is `IO`, so the body may print too. Under `--js` it isn't supported yet. This one counts the lines of the files it's given:
 
 <!-- snippet: files.sw#count -->
 ```stitchwort
 def lineCount (path: Path): {Files} Result Nat FileError := Files.read path |> .map (text => text.lines.length)
 
-def main(): {Files, IO} () := IO.args().forEach (name =>
-  match lineCount name.toPath with
-    | Ok count => IO.print "${name}: ${count} lines"
-    | Err error => IO.printError "${error}")
+def main(): {IO} () := Files.onDisk (() =>
+  IO.args().forEach (name =>
+    match lineCount name.toPath with
+      | Ok count => IO.print "${name}: ${count} lines"
+      | Err error => IO.printError "${error}"))
 ```
 
 <!-- output: run files.sw -- hello.input missing.txt -->

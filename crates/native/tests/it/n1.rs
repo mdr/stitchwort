@@ -816,7 +816,8 @@ fn bodies_count_their_entries_when_asked() {
 /// native code's to keep: pieces cut in a loop outlive the buffer they were
 /// cut from (its last use is the call that cuts them), pieces of a joined
 /// copy are dropped while others are kept, and at the end every buffer has
-/// been freed. The output is the machine's.
+/// been freed. The output is the machine's. The count is the process's
+/// (`live_buffers`), so this needs nextest's process for each test.
 #[test]
 fn bytes_pieces_outlive_their_buffer_and_every_buffer_is_freed() {
     let source = r#"import Std (Bytes, IO, List, Nat, Option, Text)

@@ -25,12 +25,16 @@ ability Net where
   accept: Listener → {Net} Result Socket Net.Error                       -- waits for a caller
   receive: (Socket, Duration) → {Net} Result Net.Received Net.Error      -- waits, at most that long
   send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error       -- all the pieces, or an error
+  finishSending: Socket → {Net} ()                                       -- we send no more; the caller can still be received from
   close: Socket → {Net} ()
   stopListening: Listener → {Net} ()
 
-def Net.real (prog: () → {Net | e} a): {IO | e} a
+def Net.real (prog: () → {Net, IO | e} a): {IO | e} a
 def Net.scripted (callers: List (List Net.Step)) (prog: () → {Net | e} a): {e} (a, List Net.Caller)
 ```
+
+(As built, §9: `finishSending` was added, and `Net.real` takes a program that
+also performs `IO`.)
 
 - **`receive` gives what has arrived**, at most 64 KiB, and never waits for
   a whole message (http.md §10). `Closed` (the caller hung up in order)
@@ -69,6 +73,7 @@ nothing else, so a serve loop over it is `{Net, Partial | e}`.
 | `net.accept` | `Number handle` | `Number handle` |
 | `net.receive` | `Items [Number handle, Number millis]` | `Bytes`, or `Number 0` closed, `Number 1` timed out |
 | `net.send` | `Items [Number handle, Items [Bytes…], Number millis]` | `Absent` |
+| `net.finish` | `Number handle` | `Absent` |
 | `net.close` | `Number handle` (either kind) | `Absent` |
 
 A failure is `Items [Words code, Words why]`. The wrapper's `match` maps
@@ -193,6 +198,40 @@ does (host-abilities.md §4.4). `Operation` gains one field, `waits: bool`:
 | 4 | The loopback and hostile tests on each runner; fake against real | §5 passing | 1 to 1.5 | 3 |
 
 4.5 to 7 hours **[guess]**; first-service.md's 3 to 5 left out step 1 and §5.
+
+## 9. As built (SW-7709, 23 December 2026)
+
+Where the code differs from the sections above:
+
+- **`Net.real (prog: () → {Net, IO | e} a): {IO | e} a`**, the shape
+  `Clock.real` has. With §1's type a program that also performs `IO` (a
+  serving loop that prints) can't be run: `e` would hold `IO`, and the
+  result row would have it twice.
+- **`Net.finishSending`**, host row `net.finish`: shuts the sending half, so the
+  caller sees the end of the answer while its bytes can still be received.
+  Closing with a caller's bytes unread resets the connection, and the
+  caller can lose the answer just written (RFC 9112 §9.6); the serving loop
+  finishes, reads to the end or a time limit, then closes. A stale handle,
+  a caller already gone and a second finish are nothing; a `send`
+  afterwards is `PeerGone`. In the fake the caller stays open with its
+  steps readable, and its record says `finishedSending`.
+- **A handle's number** has a third part above the slot and the count: a
+  64-bit key the table draws at random. Without it the first listener is
+  always 1024, and a number made up, or from another table, could be a
+  live handle.
+- **`Socket` and `Listener` are `abstract type`s in their own namespaces**
+  (a home seals every function in it, so `Net` can't be their home). The
+  handlers, which are in `Net`, go through `Socket.fromNumber` and
+  `toNumber` (and `Listener`'s), public for handler writers, with the law
+  that the number comes back. The key is the guard against a made-up one.
+- **`Byte` and `Bytes` in the core** took their six instances with them
+  (an instance sits beside its type or its interface): `core/Bytes.sw` and
+  `core/BytesInstances.sw`.
+- **The stop pipe** is made by the first `net.listen`, not with every
+  program's state. `clock.pause` waits on it too.
+- **`Net.scriptedWith faults`** makes `listen`, `accept` and `send` fail.
+- **`Clock.elapsed` and `Clock.pause`** (host rows `clock.elapsed`,
+  `clock.pause`), for the serving loop's deadlines and retries.
 
 ## 8. What I couldn't verify
 
