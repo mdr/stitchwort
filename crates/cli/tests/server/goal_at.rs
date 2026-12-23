@@ -106,6 +106,43 @@ fn goal_at() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A goal in a match arm whose call is too costly to compute for printing
+/// is printed as written, not as `…` (SW-7489).
+#[test]
+fn goal_at_prints_a_costly_call_as_written() {
+    let dir = folder("costly");
+    let file = "\
+import Std (Nat)
+
+def sumTo: Nat -> Nat
+  | 0 => 0
+  | Succ n => Succ n + sumTo n
+
+type Big: Nat -> Type =
+  | Mk (n: Nat): Big n
+
+def use2 (b: Bool): Big (sumTo 120000 % 10) := match b with
+  | True => ?
+  | False => Mk 0
+";
+    std::fs::write(dir.join("b.sw"), file).unwrap();
+    let (code, out, err) = goal(&dir, &["--at", "b.sw:11:13"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(
+        out.ends_with("  expected Big (sumTo 120000 % 10)\n"),
+        "{out}"
+    );
+    // The open goal that `check` reports says the same.
+    let check = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["check", "--no-cache", "b.sw"])
+        .current_dir(&dir)
+        .output()
+        .expect("run stitchwort");
+    let report = String::from_utf8_lossy(&check.stderr);
+    assert!(report.contains("⊢ Big (sumTo 120000 % 10)"), "{report}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A goal is printed as written, and under it what it computes to when that
 /// prints differently (D3522), in the text and as `targetComputed`.
 #[test]
