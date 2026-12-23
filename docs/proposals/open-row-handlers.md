@@ -102,7 +102,7 @@ two values. So:
 One more figure belongs here. Code at `{IO}` with no handler in sight, the
 state passed by hand, costs 746 a step, not 183
 (`open-row-handlers/io-plain.sw`) **[measured]**: every step builds a
-`bind`. That is finding 1, and the reason the table's `IO` row ends below
+closure before testing whether it's needed (SW-7583). That is finding 1, and the reason the table's `IO` row ends below
 its "plain twin".
 
 ## 2. The design
@@ -487,7 +487,7 @@ effect fuzzer should also learn to put `Fail` beside its state handlers.
 1. Code at `{IO}` with no handler in view costs 746 instructions a step
    where the same loop without `IO` in its row costs 183
    (`open-row-handlers/io-plain.sw`). Every program's top level is such
-   code. A diagnosis like SW-7542's would say whether it is one missed
+   code. Answered by SW-7583 (docs/reviews/SW-7583-io-code.md): it is one missed
    pattern.
 2. `STITCHWORT_DIRECT_RESIDUALS` still gives one line for three reasons
    ("it has no state, or its row isn't known to be closed"): review

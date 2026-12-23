@@ -71125,7 +71125,7 @@
     {
       "id": 7588,
       "title": "Nat.log2 takes a step per bit, each dividing the whole number: unusable on big numbers (400,000! hadn't finished after a minute)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -71139,7 +71139,7 @@
     {
       "id": 7589,
       "title": "Dividing very large numbers is slow: bigfact (splitting 400,000! at powers of ten) takes 6.3 times Lean's cycles",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
