@@ -312,3 +312,12 @@ set = "general"
 style = "L/L"
 args = ["1000000"]
 stitchwort = "bench/compare/k-nucleotide/main.sw"
+
+# A generated log of 300,000 lines split, totalled per key and level, and
+# printed as a 2,000-line report with its 64-bit FNV-1a hash (on `Nat` both
+# sides): std's `Map` against `Std.TreeMap`.
+[logsum]
+set = "general"
+style = "L/L"
+args = ["300000"]
+stitchwort = "bench/compare/logsum/main.sw"

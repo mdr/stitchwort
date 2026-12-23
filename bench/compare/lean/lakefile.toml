@@ -100,3 +100,7 @@ root = "Compare.KNucleotide"
 [[lean_exe]]
 name = "k_nucleotide_hash"
 root = "Compare.KNucleotideHash"
+
+[[lean_exe]]
+name = "logsum"
+root = "Compare.Logsum"
