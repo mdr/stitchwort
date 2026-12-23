@@ -391,6 +391,53 @@ propose one. What is general in C: `List.toMap` on 250,000 pairs already in
 order takes 1,800 instructions a pair [measured, `tomap.sw`], and 14 places
 in the three trees' program code build a map from a list.
 
+### Stage A's count (SW-7484, 22 December 2026)
+
+**It passes its stop line, narrowly, and the gain outside two benchmarks looks
+small.** The line was: found in under one AoC day in six, and under 5% in every
+benchmark but memory-game. Found in 15 of 89 days (one in six is 14.8), and disk
+is at 5.2%.
+
+Counted on the optimised code of every day's `main`, `games/rogue` and
+`tools/fmt`, by a throwaway pass (commit marked WIP on `lane/SW-7484`). A loop
+counts if it takes a parameter of a one-constructor type apart and gets a freshly
+built one in a call to itself or round its group. Handlers' and `Partial` loops
+that recur through function values aren't seen.
+
+| Day | Loop | Value | Built each turn | Also used whole | Share of the run |
+|---|---|---|---|---|---|
+| 2020-15 | `Nat.iterate` | `Game`, 3 fields | always | helper `nextAfter` | 36% [measured by hand] |
+| 2024-09 | `List.foldLeft` | pair | always | | 5.2% [measured by hand] |
+| 2021-17 | `hitsWithin` | `Probe` of two `Coords` | always | helper `past` | 7 to 21% [estimated] |
+| 2020-14, twice | `List.foldLeft` | `Computer` | on some branches | passed to a function value | under 26% |
+| 2018-06 | `List.foldLeft` | pair | only when a nearer one is found | | under 7% |
+| 2025-06, twice | `List.foldLeft` | pair | always | | under 5% |
+| 2026-09, twice | `List.foldLeft` | pair, `Agenda` | on some branches | | under 2% |
+| 2026-07, twice | `List.foldLeft` | pair, `Agenda` | on some branches | | under 1% |
+| 2020-12 | `Nat.iterate` | `Coords` | always | | under 1% |
+| 2021-06, 2026-06, 2026-10 | | `Counts` (9 fields), `Coords`, `NonEmptyList` | always | | about 0 |
+| 2020-11, 2021-11 | `settle`, `cascade` | `Grid` | by a helper | stored, passed on | about 0 |
+| 2024-15, twice | `foldLeft`, `firstFree` | `Warehouse`, `Offset` | some, or by a helper | captured, stored | not run: no input here |
+
+"Under" is an upper bound: every call of that std function in the run [measured,
+the machine's profile] times memory-game's 132 instructions a turn, over the
+native run's instructions [measured]. 2021-17's range is one to three cells a turn.
+
+- **In every path, or only some:** "always" and "on some branches" above. All but
+  2021-17 may also return the value whole when the loop ends.
+- **Two more days** (2020-08, 2024-06) only hand the record to a helper that takes
+  it apart; both are under 1%.
+- **Benchmarks, all fifteen:** memory-game and disk as above; octopus and pidigits
+  have such loops at under 0.1% [estimated from turns]; the other eleven have none.
+- **games/rogue:** one (`actAll`), which stores the record. **tools/fmt:** 47
+  parameters, 35 of them `Fmt.Around` (5 fields), nearly all handed on whole
+  round a group of 83 functions. How hot they are wasn't measured.
+- **Lists, options and trees** taken apart and rebuilt (`List.last`,
+  `List.append`, a fold into a map) are in every day and are not this pass's: a
+  value with several constructors has no one set of fields to carry.
+
+The design is [loop-records.md](loop-records.md).
+
 **Who gains among ordinary programs** (a search of program files, proofs and
 tests left out; `count.sh`; rough, and `tools/fmt` mixes code and proofs):
 
