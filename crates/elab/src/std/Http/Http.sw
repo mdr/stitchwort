@@ -295,7 +295,8 @@ def Http.Response.json (response: Http.Response) (a: Type) [auto codec: Json.Cod
 --| A refusal, as every client sees one: its status, and a JSON body
 --| `{"code": …, "message": …, "details": …}`. `code` is for programs and
 --| doesn't change; `message` is for people; `details` is whatever helps,
---| `{}` when nothing does.
+--| and is left out of the body when nothing does (when it is `{}` or
+--| `null`).
 type Http.ApiError = {
   status: Http.Status,
   code: Text,
@@ -307,9 +308,10 @@ type Http.ApiError = {
 
 --| The refusal as a response.
 def Http.ApiError.toResponse (error: Http.ApiError): Http.Response :=
+  let details := if error.details == JObject [] ∨ error.details == Json.JNull then [] else [("details", error.details)]
   let response :=
     Http.Response.ofJson error.status
-      (JObject [("code", JText error.code), ("message", JText error.message), ("details", error.details)])
+      (JObject [("code", JText error.code), ("message", JText error.message), ..details])
   { response | headers = { entries = response.headers.entries ++ error.headers } }
 
 --| Ends the request with a refusal:
@@ -618,17 +620,13 @@ test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
     Http.Test.request Post "/quotes" (Bytes.fromNats [255, 254])
   ].map
     (request => Http.Tests.bodyText (Http.answer Http.Tests.routes request))
-    == ["{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\",\"details\":{}}",
-      "{\"code\":\"bad_body\",\"message\":\"line 1, column 13: expected a value, found the end\",\"details\":{}}",
-      "{\"code\":\"bad_body\",\"message\":\"the body isn't UTF-8\",\"details\":{}}"]
+    == ["{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\"}",
+      "{\"code\":\"bad_body\",\"message\":\"line 1, column 13: expected a value, found the end\"}",
+      "{\"code\":\"bad_body\",\"message\":\"the body isn't UTF-8\"}"]
 test "Http: a failure is a 500 that doesn't say why, and the reason is beside it" :=
   let outcome := Http.outcome Http.Tests.routes (Http.Test.get "/broken")
   (outcome.response.status.code, Http.Tests.bodyText outcome.response, outcome.failure)
-    == (
-      500,
-      "{\"code\":\"internal\",\"message\":\"something went wrong\",\"details\":{}}",
-      Some "the rate table is empty"
-    )
+    == (500, "{\"code\":\"internal\",\"message\":\"something went wrong\"}", Some "the rate table is empty")
 test "Http: statuses of the other routes" :=
   [Http.Test.get "/nowhere", Http.Test.request Http.Method.Delete "/quotes/7" Bytes.empty, Http.Test.get "/quotes"].map
     (request => (Http.answer Http.Tests.routes request).status.code)

@@ -172,9 +172,9 @@ tests pass, and **[run]**:
 $ stitchwort run quotes-today.sw < requests.txt
 200 {"pence":320}
 200 {"name":"Highlands","pencePer100g":7}
-422 {"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg","details":{}}
-404 {"code":"no_such_route","message":"nothing here","details":{}}
-400 {"code":"bad_body","message":"line 1, column 13: expected a value, found the end","details":{}}
+422 {"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg"}
+404 {"code":"no_such_route","message":"nothing here"}
+400 {"code":"bad_body","message":"line 1, column 13: expected a value, found the end"}
 400 {"code":"bad_request"}
 ```
 
@@ -424,7 +424,7 @@ Not gaps, though they look like it: the playground can't listen
 **1. Does the framework have one error body, used for its own answers
 too?** [rec: yes, `{"code": …, "message": …, "details": …}`]. Example: a
 request for `/nowhere` gets `404 {"code":"no_such_route","message":"nothing
-here","details":{}}`, the same shape as the service's own `422
+here"}`, the same shape as the service's own `422
 {"code":"weight_refused",…}`. The other way is that the framework's own
 answers are bare statuses or plain text and each service wraps them if it
 cares. If yes, step 2 builds `ApiError` and steps 3, 4 and 6 throw it; if

@@ -463,6 +463,26 @@ def Http.Response.toBytes (response: Http.Response) (method: Http.Method) (close
     Text.concat ["HTTP/1.1 ${response.status.code} ${response.status.reason}\r\n", ..own, ..length, ..closing, "\r\n"]
   if bodiless ∨ reset ∨ method == Http.Method.Head then head.utf8 else Bytes.concat [head.utf8, response.body]
 
+--| A request as the bytes a client would send, for a test of a service
+--| through its bytes: the request line with the address percent-encoded
+--| ([`Http.Link.text`]), `host: test` unless the request names a host, the
+--| request's own headers, the body's length if there is a body, a blank
+--| line and the body. A header of the request's own that says where a
+--| message ends ([`Http.Header.framing`]) is left out, as a response's is.
+--| [`Http.read`] reads the bytes back as the same method, path, query and
+--| body, when the path is one a server reads ([`Http.Target.read`]) and
+--| the method is a token:
+--| `Http.Test.overBytes routes.answer (Http.Test.get "/zones/2").toBytes`.
+def Http.Request.toBytes (request: Http.Request): Bytes :=
+  let target := Http.Link.text { segments = request.path, query = request.query }
+  let host := if (request.headers.get "host").isSome then [] else ["host: test\r\n"]
+  let own :=
+    request.headers.entries.filter (header => ¬Http.Header.framing header.name)
+      |> .map (header => "${header.name}: ${header.value}\r\n")
+  let length := if request.body.isEmpty then [] else ["content-length: ${request.body.length}\r\n"]
+  let head := Text.concat ["${request.method.name} ${target} HTTP/1.1\r\n", ..host, ..own, ..length, "\r\n"]
+  Bytes.concat [head.utf8, request.body]
+
 --| The answers to the requests in `bytes`, as a server would write them
 --| on one connection: each request read ([`Http.read`]), answered by
 --| `respond` and written ([`Http.Response.toBytes`]), until the bytes run
@@ -712,6 +732,26 @@ test "Http.Response.toBytes: the length written is the body's, whatever the resp
       { status = Http.Status.ok, headers = { entries = lying }, body = (Text.repeat "é" count).utf8 }
     Http.Tests.written (response.toBytes (method := Http.Method.Get) (close := False))
       == (Some (2 * count), 2 * count, 2))
+test "Http.Request.toBytes: the bytes of a request, and the reader reads them back" :=
+  let ask := (Http.Test.postText "/caf%C3%A9/a%2Fb/?q=a%20b&flag&x=1=2" "{\"grams\":40}").withHeader "x-user" "ada"
+  let plain := Http.Test.get "/"
+  let readBack := (request: Http.Request) =>
+    match Http.read request.toBytes with
+      | (Complete read close, rest) =>
+        read.method == request.method
+          ∧ read.path == request.path
+          ∧ read.query == request.query
+          ∧ read.body == request.body
+          ∧ read.headers.get "x-user" == request.headers.get "x-user"
+          ∧ ¬close
+          ∧ rest.isEmpty
+      | _ => False
+  ask.toBytes.toText
+    == Some
+        "POST /caf%C3%A9/a%2Fb/?q=a%20b&flag=&x=1%3D2 HTTP/1.1\r\nhost: test\r\nx-user: ada\r\ncontent-length: 12\r\n\r\n{\"grams\":40}"
+    ∧ plain.toBytes.toText == Some "GET / HTTP/1.1\r\nhost: test\r\n\r\n"
+    ∧ ((plain.withHeader "host" "zones.example").toBytes.toText) == Some "GET / HTTP/1.1\r\nhost: zones.example\r\n\r\n"
+    ∧ [ask, plain, Http.Test.get "/zones/2", Http.Test.request Http.Method.Delete "/zones/2/" Bytes.empty].all readBack
 test "Http.Test.overBytes: requests in, answers out, and a refusal is the last" :=
   let respond := (request: Http.Request) =>
     Http.Response.ofJson Http.Status.ok (Json.JText "${request.method.name} [${request.path.joinWith ", "}]")
@@ -720,7 +760,7 @@ test "Http.Test.overBytes: requests in, answers out, and a refusal is the last" 
     == Some
       ("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\n\r\n\"GET [a]\""
         ++ "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"
-        ++ "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 80\r\nconnection: close\r\n\r\n{\"code\":\"unreadable_request\",\"message\":\"exactly one Host header\",\"details\":null}")
+        ++ "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 65\r\nconnection: close\r\n\r\n{\"code\":\"unreadable_request\",\"message\":\"exactly one Host header\"}")
 
 --| The status a GET of `/` with these header lines after `Host: a` is
 --| refused with, or 0.

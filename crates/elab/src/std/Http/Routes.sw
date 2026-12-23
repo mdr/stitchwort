@@ -519,6 +519,15 @@ def Http.Routes.respond (routes: Http.Routes e)
     {Throw Http.ApiError, Fail | e} Http.Response :=
   Http.Routes.respondUnchecked routes request
 
+--| One request to its answer by these routes, as a server answers
+--| it: [`Http.answer`] of [`Http.Routes.respond`], with the same check
+--| when compiled that every route can answer. What a test of a service
+--| calls: `routes.answer (Http.Test.get "/zones/2")`.
+def Http.Routes.answer (routes: Http.Routes e)
+    [auto reachable: Http.Routes.hidden routes = []] (request: Http.Request):
+    {e} Http.Response :=
+  Http.answer (Http.Routes.respondUnchecked routes) request
+
 --| [`Http.Routes.respond`] without the check that every route can answer.
 def Http.Routes.respondUnchecked (routes: Http.Routes e) (request: Http.Request):
     {Throw Http.ApiError, Fail | e} Http.Response :=
@@ -614,7 +623,7 @@ def Http.Tests.told (request: Http.Request): (Nat, Text) :=
   let response := Http.answer Http.Tests.parcelRoutes.respond request
   (response.status.code, Http.Tests.bodyText response)
 
-def Http.Tests.refusal (code message: Text): Text := "{\"code\":\"${code}\",\"message\":\"${message}\",\"details\":{}}"
+def Http.Tests.refusal (code message: Text): Text := "{\"code\":\"${code}\",\"message\":\"${message}\"}"
 
 test "Routes: the routes, listed" :=
   Http.Tests.parcelRoutes.describe
@@ -696,6 +705,12 @@ test "Routes: a text hole holding nothing, . or .. has no address" :=
     ]
     ∧ ["", ".", ".."].map (user => Http.Tests.Paths.parcelsOf.parse (Http.Tests.Paths.parcelsOf.link user))
       == [None, None, None]
+test "Routes: routes.answer is one request to its answer, refusals and all" :=
+  [Http.Test.get "/parcels/7", Http.Test.get "/nowhere", Http.Test.postText "/quotes" "{"].map (request =>
+    (Http.Tests.parcelRoutes.answer request).status.code)
+    == [200, 404, 400]
+    ∧ (Http.Tests.parcelRoutes.answer (Http.Test.get "/nowhere")).body.toText
+      == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\"}"
 test "Routes: a hidden route is found" :=
   Http.Tests.hiding.hidden == [{ route = "GET /users/me", hiddenBy = "GET /users/{user: Text}" }]
 test "Routes: the parcel routes hide nothing, though /parcels/new follows a hole" :=

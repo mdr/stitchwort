@@ -496,7 +496,7 @@ def routes (request: Request): {Throw ApiError, Fail} Response := match (request
   | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
 ```
 
-`Http.answer routes request` runs one request to its answer, and is what a test calls (`Http.Test.get` reads its address as a server would, and one a server refuses, such as `/greetings//ada`, doesn't compile): it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and `details`, the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
+`Http.answer routes request` runs one request to its answer, and is what a test calls (`Http.Test.get` reads its address as a server would, and one a server refuses, such as `/greetings//ada`, doesn't compile): it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and, when the refusal has any, `details`: the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
 
 <!-- snippet: service.sw#service-tests -->
 ```stitchwort
@@ -514,7 +514,7 @@ test "each ending has its status" :=
     == [200, 422, 404, 400, 500]
 test "a refusal's body" :=
   (Http.answer routes (Http.Test.get "/nowhere")).body.toText
-    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\",\"details\":{}}"
+    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\"}"
 test "a failure's reason is beside the answer, not in it" :=
   let outcome := Http.outcome routes (Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat))
   (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)
@@ -568,7 +568,7 @@ def routes: Http.Routes e := [
 ]
 ```
 
-`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route. (A text hole can't hold the empty text, `.` or `..`, which have no address; `path.address` is `path.link` as an `Option`, `None` for those.)
+`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take, and `routes.answer request` is short for `Http.answer routes.respond request`. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route. (A text hole can't hold the empty text, `.` or `..`, which have no address; `path.address` is `path.link` as an `Option`, `None` for those.)
 
 <!-- snippet: routes.sw#routes-tests -->
 ```stitchwort
