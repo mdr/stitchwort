@@ -1,5 +1,5 @@
 {
-  "next": 7540,
+  "next": 7542,
   "tickets": [
     {
       "id": 47,
@@ -40419,7 +40419,7 @@
     {
       "id": 5756,
       "title": "A piped clause lambda in a proof (b |> match | True => … | False => …) fails with a message naming the other arm's type; say a piped match doesn't refine the goal",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -40427,7 +40427,9 @@
       "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.\n\n23 Dec 09:24: Sonnet lane with SW-5973 and SW-7504, expected 35 min.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "3238e49f37"
+      ]
     },
     {
       "id": 5757,
@@ -43463,7 +43465,7 @@
     {
       "id": 5973,
       "title": "Cost.ofLe with a two-parameter function takes the arguments as a tuple (args => … args.fst args.snd); writing weight xs => … gives a type mismatch with no hint at the tuple",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
@@ -43471,7 +43473,9 @@
       "body": "From SW-5956 (Opus). Sonnet, 20 min.",
       "created": "2026-12-04",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "f25041a092"
+      ]
     },
     {
       "id": 5974,
@@ -69780,7 +69784,7 @@
     {
       "id": 7504,
       "title": "[Sonnet] Lint: List.concat (xs.map f) should be xs.flatMap f",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -69790,7 +69794,9 @@
       "body": "From SW-7491: 2021 day 12 -4.3%. Look first at whether an existing hint can take the rule.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1d77d907cf"
+      ]
     },
     {
       "id": 7505,
@@ -70343,6 +70349,34 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-5160's review (docs/reviews/SW-5160-deciding-on-deep-values.md); cause inferred from timings, not traced.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7540,
+      "title": "A failing piped match can underline the whole theorem body instead of the arm that is wrong",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-5756: the `wrong` case of examples/reject/piped-match-no-refine.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7541,
+      "title": "The note '`True = True` as written' on a mismatch such as n ≤ n doesn't help: drop it when it only repeats a computed trivial proposition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-5756's lane.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
