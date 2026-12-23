@@ -181,6 +181,35 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### 23 Dec 2026: the core ten against Lean, before and after one night (SW-7482)
+
+A measurement. Speedwell, one quiet window (06:58 to 07:03), ordinary builds and
+`--optimize`: `before` is `main` at c07c307a7c (22 Dec, 22:40), `after` at
+f551edd9c7 (23 Dec, 06:10). Median cycles of five alternating runs, start-up taken
+off, and times Lean's (`docs/reviews/SW-7460-probes/gap.py`). Runs of one
+program were within 3% of each other, memory-game's within 10%.
+
+| Program | Lean | before | before, `--optimize` | after | after, `--optimize` |
+|---|---:|---:|---:|---:|---:|
+| pidigits | 3.157 G | 3.479 G (1.10x) | 3.473 G (1.10x) | 3.475 G (1.10x) | 3.472 G (1.10x) |
+| binary-trees | 1.737 G | 2.871 G (1.65x) | 2.054 G (1.18x) | 2.739 G (1.58x) | 2.065 G (1.19x) |
+| memory-game | 1.987 G | 4.281 G (2.15x) | 4.028 G (2.03x) | 3.565 G (1.79x) | 3.171 G (1.60x) |
+| dijkstra | 0.317 G | 1.922 G (6.07x) | 1.526 G (4.82x) | 1.184 G (3.74x) | 0.886 G (2.80x) |
+| octopus | 0.424 G | 1.362 G (3.22x) | 0.970 G (2.29x) | 1.164 G (2.75x) | 0.781 G (1.84x) |
+| disk | 1.386 G | 6.643 G (4.79x) | 5.614 G (4.05x) | 5.625 G (4.06x) | 4.754 G (3.43x) |
+| expressions | 1.393 G | 6.971 G (5.00x) | 5.969 G (4.29x) | 6.047 G (4.34x) | 5.336 G (3.83x) |
+| scan | 1.132 G | 3.016 G (2.66x) | 2.486 G (2.20x) | 2.590 G (2.29x) | 2.276 G (2.01x) |
+| matcher | 1.520 G | 3.679 G (2.42x) | 2.515 G (1.65x) | 2.990 G (1.97x) | 1.996 G (1.31x) |
+| bridge | 1.736 G | 4.353 G (2.51x) | 3.612 G (2.08x) | 3.489 G (2.01x) | 2.873 G (1.65x) |
+| spectral-norm | 6.888 G | 6.586 G (0.96x) | 5.752 G (0.83x) | 6.502 G (0.94x) | 5.729 G (0.83x) |
+| const-fold | 1.748 G | 3.360 G (1.92x) | 2.832 G (1.62x) | 2.813 G (1.61x) | 2.219 G (1.27x) |
+| rbmap | 1.936 G | 4.106 G (2.12x) | 2.874 G (1.48x) | 3.622 G (1.87x) | 2.765 G (1.43x) |
+| **core ten**, geometric mean | | **2.80x** | **2.28x** | **2.35x** | **1.90x** |
+
+The last three programs aren't in the core ten. The commits between: SW-7476
+(freeing), SW-7479 and SW-7486 (library), SW-7484 (records in loops), SW-7485
+(graph search), SW-7490 (branches), SW-7500 (`decreasing` calls), SW-7508 (reuse).
+
 ### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.0% fewer cycles, rbmap 4.2%, 2024 day 6 10% (23 Dec 2026)
 
 - **Why.** SW-7501: the reuse copies (SW-2391) cost the core ten 3.0% of cycles, but rbmap,

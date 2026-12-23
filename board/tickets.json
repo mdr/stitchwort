@@ -1,5 +1,5 @@
 {
-  "next": 7528,
+  "next": 7529,
   "tickets": [
     {
       "id": 47,
@@ -69666,7 +69666,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70108,6 +70108,21 @@
       ],
       "epic": "performance",
       "body": "From SW-7513's review: main already drops a bare constant and any unread let. Decide the rule (constants are computed when first read) and test it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7528,
+      "title": "[Sonnet] Make the cycles comparison with Lean a task (docs/reviews/SW-7460-probes/gap.py): several compilers side by side in one quiet window",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "performance",
+      "body": "Used on 23 Dec 2026 for the figure 2.35x / 1.90x. It has this machine's paths in it; bench/compare/compare.py times with hyperfine and has no --optimize column.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

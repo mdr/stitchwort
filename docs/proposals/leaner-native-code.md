@@ -358,6 +358,9 @@ plan said 2.25 and 1.85. Without stage 3 that is 2.33 and 1.90, and those need
 the known kinds, which won't be built either
 ([known-kinds.md](known-kinds.md)).
 
+**Measured since, Lean run beside it (23 Dec 2026):** 2.35 and 1.90, with the
+night's library and optimiser work as well (performance log, that date).
+
 **Not in the plan**
 - The limit checks. With everything else done, removing them saves 1 to 11%
   of instructions, and 0 to 3% of cycles except on const-fold (8%). That buys nothing worth the guarantee.
