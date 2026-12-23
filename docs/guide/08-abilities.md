@@ -522,6 +522,69 @@ test "a failure's reason is beside the answer, not in it" :=
 
 A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it. Reading requests from a network and writing responses to it are not in the library yet.
 
+## Routes
+
+A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. Shorten the names with `import Std.Http (Hole, Path, Route)`.
+
+A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"`, `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
+
+<!-- snippet: routes.sw#routes -->
+```stitchwort
+type Shelf = new Nat
+
+def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf (.value)
+
+def Paths.book: Path (Shelf, Nat) := Path.from "shelves" |> .hole Shelf.hole |> .at "books" |> .hole (Hole.nat "place")
+
+def Paths.search: Path (Option Text) := Path.from "books" |> .query (Hole.text "title")
+
+def book (shelf: Shelf) (place: Nat): {Throw ApiError} Text :=
+  if place > 40 then Http.refuse Status.notFound "no_such_book" "a shelf holds 40 books"
+  "book ${place} on shelf ${shelf.value}"
+
+def routes: Http.Routes e := [
+  Route.on Get Paths.book ((shelf, place) => Http.ok (book shelf place)),
+  Route.on Get Paths.search (title => Http.ok "looking for ${title.getOrElse "anything"}"),
+  Route.on Post (Path.from "totals" |> .body (List SafeNat)) (numbers => Http.ok "${numbers.length} numbers"),
+  Route.fixed Get (Path.from "shelves" |> .at "count") (() => Http.ok "12 shelves")
+]
+```
+
+`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route:
+
+<!-- snippet: routes.sw#routes-tests -->
+```stitchwort
+test "a book" := Http.answer routes.respond (Http.Test.get "/shelves/3/books/7") == Http.ok "book 7 on shelf 3"
+test "each ending has its status" :=
+  [
+    Http.Test.get "/books?title=emma",
+    Http.Test.get "/shelves/3/books/70",
+    Http.Test.get "/shelves/three/books/7",
+    Http.Test.get "/totals",
+    Http.Test.postText "/totals" "[1, 2,"
+  ].map
+    (request => (Http.answer routes.respond request).status.code)
+    == [200, 404, 404, 405, 400]
+test "a 405 says what the address takes" :=
+  (Http.answer routes.respond (Http.Test.get "/totals")).headers.get "allow" == Some "POST"
+test "the listing" :=
+  routes.describe
+    == ["GET /shelves/{shelf: Shelf}/books/{place: Nat}", "GET /books ?title: Text", "POST /totals body: JSON",
+      "GET /shelves/count"]
+test "links come from the same paths" :=
+  [Paths.book.link (Shelf 3, 7), Paths.search.link (Some "war & peace")]
+    == ["/shelves/3/books/7", "/books?title=war%20%26%20peace"]
+```
+
+`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says only that the proof can't exist. Stating it as a theorem gives a message that names the hidden route and the one hiding it:
+
+<!-- snippet: routes.sw#routes-hidden -->
+```stitchwort
+theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComputing
+```
+
+`routes.under "admin"` puts a list's routes under a first segment, and `[..publicRoutes, ..adminRoutes.under "admin"]` joins lists.
+
 ## `IO` and `main`
 
 `IO`'s main operations are `IO.print` (writes a line), `IO.readLine()` (the next line, or `None` at the end of the input) and `IO.readAll()` (the rest of the input). `IO.readAllLines()` is the input as a list of lines. `IO.args()` gives the program's arguments (those after `--` in `stitchwort run Main.main -- a b`), `IO.randomSeed()` a fresh number each run, `IO.printError` writes a line on standard error (for a warning that shouldn't mix with the output; `IO.simulate` drops it), and a few lower-level operations (`write`, `console`, `keysMode`, `readBytes`) are for programs that drive a terminal ([syntax.md, IO](../syntax.md#io)).

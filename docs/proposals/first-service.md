@@ -35,6 +35,15 @@ standard library (samples in [first-service/](first-service/)); **[read]**
 from a paper or this repository, with the place; **[guess]** an estimate or
 a design claim with nothing run behind it. Sizes are agent hours.
 
+Step 3, the routes, is in std (SW-7707, `Http.Routes`), and
+quotes-today.sw's route list is the library's: 405 and the listing work,
+and the only stand-ins left are the loop over standard input and the
+codecs. Against the first page's file: a route reads `Route.on Post
+(Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask))`, with no
+`Path.root |>` and no `_` for the request; the list's type is `Http.Routes
+e`, not `Http.Routes {Throw ApiError}`, which doesn't parse; and a test
+calls `Http.answer routes.respond request`.
+
 ## 0. The page that stands alone
 
 **The answer.** The papers agree about the service and disagree about the
