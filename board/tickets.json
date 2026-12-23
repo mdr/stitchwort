@@ -1,5 +1,5 @@
 {
-  "next": 7539,
+  "next": 7540,
   "tickets": [
     {
       "id": 47,
@@ -29926,7 +29926,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.",
       "created": "2026-11-29",
       "updated": "2026-12-23",
       "commits": []
@@ -70328,6 +70328,21 @@
       ],
       "epic": "performance",
       "body": "Matt, 23 Dec 2026: come up with a new set of additional benchmarks to compare Lean and Stitchwort, our --optimize native build with theirs; decide what to compare, whether comparing effects vs non-effects is fair etc. Fable paper lane.\n\n23 Dec 09:38: Fable paper lane started, expected 40 min; decisions come back as D questions from D4157.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7539,
+      "title": "byDecision (and auto) on membership in a long literal list: 999 ∈ [0, …, 999] fails with 'a value was too large to write out', 0.4 s at 400 elements; SW-6572's membership shortcut seems missed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-5160's review (docs/reviews/SW-5160-deciding-on-deep-values.md); cause inferred from timings, not traced.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
