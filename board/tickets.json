@@ -71128,13 +71128,13 @@
     {
       "id": 7588,
       "title": "Nat.log2 takes a step per bit, each dividing the whole number: unusable on big numbers (400,000! hadn't finished after a minute)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From the SW-7557 review. A native that reads the bit length would make it one step; the definition stays for proofs. Check Nat.size, isPowerOfTwo and other std functions defined through repeated halving.\n\n23 Dec 12:42: brief in docs/reviews/SW-7589-big-numbers.md: split bitLength at 2^64, 2^128 and so on in plain Stitchwort, statements unchanged, no native; also Nat.and's low bit. Kernel untouched. Orchestrator's call: do it.",
+      "body": "From the SW-7557 review. A native that reads the bit length would make it one step; the definition stays for proofs. Check Nat.size, isPowerOfTwo and other std functions defined through repeated halving.\n\n23 Dec 12:42: brief in docs/reviews/SW-7589-big-numbers.md: split bitLength at 2^64, 2^128 and so on in plain Stitchwort, statements unchanged, no native; also Nat.and's low bit. Kernel untouched. Orchestrator's call: do it.\n\n23 Dec 13:11: done on lane/SW-7588. bitLength halves up to 64 bits and splits above (Nat/BitLength.sw, shared with Float.Model); log2 of 10^5 bits 1,630M instructions/755MB to 3.5M/2.3MB; Nat.and's low bit fixed. Theorem statements kept (Float.Theory's now name Nat.bitLengthBy/Fuel); the generated Nat.bitLength.unfold is gone. Model result: Sonnet, worked, 29 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
