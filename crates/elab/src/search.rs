@@ -50,6 +50,14 @@ pub(crate) const ATTEMPT: Limits = Limits {
     native_frames: 10_000,
 };
 
+/// The most words of big-number work ([`stitchwort_core::native::number_words`])
+/// one match attempt may do: more is out of budget, as past [`ATTEMPT`]. Its
+/// steps don't bound that, a multiplication being one step however large its
+/// numbers: a candidate stating `Nat.bitLengthSquaring 64 n 1 2 []` heads for
+/// 2^(2^64) well within them (SW-7631). Room for a few solutions that each
+/// give up at [`crate::unify::CHEAP_WORDS`] and are written another way.
+const ATTEMPT_WORDS: u64 = 4 * crate::unify::CHEAP_WORDS;
+
 /// What a pattern's outermost layer is: the calls inside a candidate that
 /// are tried as `subterm` targets have the same.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -2807,8 +2815,7 @@ impl Elaborator {
         };
         let span = candidate.item.span(g);
         let mode = opts.mode;
-        let found = (|| -> Res<Option<Hit>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let match_targets = || -> Res<Option<Hit>> {
             // Read before unifying, while the pattern's holes are open.
             let arrows = if pure {
                 if pattern.written_arrows.get().is_none() {
@@ -3147,7 +3154,13 @@ impl Elaborator {
                 }
             }
             Ok(best)
-        })();
+        };
+        let found = {
+            let budget = &g.machine.budget;
+            let _op = budget.attempt(ATTEMPT);
+            (budget.limited_words(ATTEMPT_WORDS, match_targets))
+                .and_then(|hit| hit.ok_or(stitchwort_core::ResourceError::Work))
+        };
         match found {
             Ok(hit) => hit,
             Err(why) => {

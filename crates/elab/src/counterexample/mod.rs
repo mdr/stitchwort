@@ -124,11 +124,17 @@ pub const STATEMENT_STEPS: u64 = 5_000_000;
 
 /// The normal form of `value`, a part of the statement, or why the search
 /// won't run on it: past [`STATEMENT_NODES`], reading it back would build a
-/// huge term only to give up at the budget's size limit.
+/// huge term only to give up at the budget's size limit, and past
+/// `READ_WORDS` words of big-number work, a number of any size
+/// ([`stitchwort_core::budget::READ_WORDS`]).
 fn statement_part(cx: &Ctx, value: &Value) -> Result<Term, String> {
-    match quote_at_most(&cx.g(), cx.level(), value, STATEMENT_NODES) {
-        Ok(Some(term)) => Ok(term),
-        Ok(None) => Err(format!(
+    let g = &cx.g();
+    let read = || quote_at_most(g, cx.level(), value, STATEMENT_NODES);
+    let words = stitchwort_core::budget::read_words();
+    match g.machine.budget.limited_words(words, read) {
+        Ok(Some(Some(term))) => Ok(term),
+        Ok(None) => Err("reading the statement computes numbers that are too large".to_string()),
+        Ok(Some(None)) => Err(format!(
             "the statement's normal form has more than {STATEMENT_NODES} nodes"
         )),
         Err(e) => Err(stitchwort_syntax::Diagnostic::from(e).into_data().message),
@@ -1197,5 +1203,37 @@ mod untimed_tests {
     #[test]
     fn tests_run_with_untimed_searches() {
         assert!(crate::Elaborator::new().options.untimed_counterexamples);
+    }
+}
+
+#[cfg(test)]
+mod statement_tests {
+    use crate::check::Ctx;
+    use crate::unify::tests::{HUGE_CALL_WORDS, with_a_huge_call};
+    use stitchwort_core::value::Value;
+    use stitchwort_syntax::Span;
+
+    /// A failed theorem that states a call computing a huge number gets no
+    /// counterexample: reading the statement for the search stops, where it
+    /// took all of the machine's memory (SW-7631).
+    #[test]
+    fn a_statement_is_not_computed_to_a_huge_number() {
+        with_a_huge_call(|e, _, call| {
+            let nat = e.ev().env.builtins().nat.expect("Nat");
+            let nat = Value::Data(nat, Vec::new().into());
+            let cx = Ctx::from_parts(
+                e,
+                vec![Value::var(0)],
+                vec![nat],
+                vec!["e".into()],
+                Span::NOWHERE,
+            );
+            let budget = &e.kernel.machine.budget;
+            let read = budget.limited_words(HUGE_CALL_WORDS, || {
+                Ok::<_, ()>(super::statement_part(&cx, &call))
+            });
+            let why = read.unwrap().expect("it computed the number").unwrap_err();
+            assert!(why.contains("numbers that are too large"), "{why}");
+        });
     }
 }

@@ -332,7 +332,7 @@ pub(crate) fn cheaply<T>(g: &Ev, f: impl FnOnce() -> Result<T>) -> Option<T> {
 /// steps take, by the ratio of `READ_WORDS` to `READ_STEPS`. A constant,
 /// not `STITCHWORT_READ_WORDS`'s count, since whether a value folds shows
 /// in the elaborated term.
-pub(super) const CHEAP_WORDS: u64 = 128_000_000;
+pub(crate) const CHEAP_WORDS: u64 = 128_000_000;
 
 /// [`cheaply`]'s limits: the same in every build, `stack` included (SW-962).
 pub(super) fn cheap_limits() -> stitchwort_core::Limits {
