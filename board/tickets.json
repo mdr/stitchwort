@@ -70806,14 +70806,14 @@
     {
       "id": 7569,
       "title": "Array.swap builds two Options and Array.copy a list: compile both directly; fannkuch down about 68% (measured with the source changed)",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 2 in docs/reviews/SW-7559-floats-and-arrays.md §6. After SW-7568: both touch the native templates. Covers SW-5951.",
+      "body": "Brief 2 in docs/reviews/SW-7559-floats-and-arrays.md §6. After SW-7568: both touch the native templates. Covers SW-5951.\n\n23 Dec 13:03, Opus: done, for review. fannkuch 11.90 to 3.69 G cycles (-69%, predicted -68%), 72.11 to 22.92 G instructions, peak 78 to 3 MB; a turn with `Array.swap` 835 to 136 instructions. The pass is `crates/rt/src/array_matches.rs`. To look at: expressions +2.4% cycles with the same IR (the runtime library differs). Left: a search whose matcher passes its next `get` to itself (unionfind-plain's `find`) keeps its `Option`. Compilers: scratchpad lane-7568/base-9a46043638 and lane-7569/base-f9fd6305a8 (same compiler sources as the branch).\n",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
