@@ -1,6 +1,7 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded)
 import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+import Described.Step (InField, AtItem)
 
 --| `Described`: a description of a type, for libraries that read and write
 --| values by walking their constructors and fields: a JSON codec, a settings
@@ -75,17 +76,58 @@ type Described.Field = {
 }
 
 --| A type's description: what its data looks like, the way there, and the
---| way back. `fromData` gives the reason when it refuses: data of another
---| shape, or a value that fails a check the type carries (a `SafeNat` over
---| its bound, a proof field that doesn't hold).
+--| way back. `fromData` gives the reason when it refuses, and where: data
+--| of another shape, or a value that fails a check the type carries (a
+--| `SafeNat` over its bound, a proof field that doesn't hold).
 type Described (a: Type) = {
   shape: Described.Shape,
   toData: a → Described.Data,
-  fromData: Described.Data → Result a Text
+  fromData: Described.Data → Result a Described.Refusal
 }
 
 --| The refusal of data that isn't laid out as a `what`.
-def Described.notA (what: Text): Result a Text := Err "not the data of ${what}"
+def Described.notA (what: Text): Result a Described.Refusal := Described.refuse "not the data of ${what}"
+
+--| One step into data: a field of a record or constructor, by the name it
+--| is written under, or an item of a list, by its place.
+type Described.Step = | InField (name: Text) | AtItem (index: Nat)
+
+--| Why a description's `fromData` refuses some data, and where: the steps
+--| from the data it was given to the part refused, outermost first. What a
+--| mark such as `@[json]` generates gives its reasons through
+--| [`Described.refuse`], [`Described.inField`] and [`Described.consItem`].
+type Described.Refusal = { path: List Described.Step, problem: Text }
+
+--| The refusal of the data given itself, for the reason `problem`.
+def Described.Refusal.of (problem: Text): Described.Refusal := { path = [], problem }
+
+--| The refusal, as seen from one step further out.
+def Described.Refusal.under (refusal: Described.Refusal) (step: Described.Step): Described.Refusal :=
+  { refusal | path = [step, ..refusal.path] }
+
+--| A refusal for the reason `problem`.
+def Described.refuse (problem: Text): Result a Described.Refusal := Err (Described.Refusal.of problem)
+
+--| What reading the field `name` of a record or constructor gave: a
+--| refusal inside it is under that field.
+@[noReceiver]
+def Described.inField (name: Text) (read: Result a Described.Refusal): Result a Described.Refusal :=
+  read.mapError (.under (InField name))
+
+--| The item at place `index` of a list's data, as read, before the items
+--| after it: all of them, or the first refusal, under its place.
+@[noReceiver]
+def Described.consItem (index: Nat) (item: Result a Described.Refusal) (rest: Result (List a) Described.Refusal):
+    Result (List a) Described.Refusal :=
+  (item.mapError (.under (AtItem index))).flatMap (first => rest.map (others => [first, ..others]))
+
+--| A list's items read from their data by `read`, the first at place
+--| `index`: all of them, or the first refusal, under its place.
+@[noReceiver]
+def Described.readItems (read: Described.Data → Result a Described.Refusal):
+    (index: Nat) → (items: List Described.Data) → Result (List a) Described.Refusal
+  | _, [] => Ok []
+  | index, [item, ..rest] => Described.consItem index (read item) (Described.readItems read (index + 1) rest)
 
 --| The named records and unions a shape is inside, innermost first: what an
 --| `SRef` may name.
@@ -148,7 +190,7 @@ def Described.safeNat: Described SafeNat := {
   shape = SNat Bounded,
   toData = number => DNat number.value,
   fromData = match
-    | DNat number => (SafeNat.ofNat number).toResult "${number} is over 9007199254740991"
+    | DNat number => (SafeNat.ofNat number).toResult (Described.Refusal.of "${number} is over 9007199254740991")
     | _ => Described.notA "SafeNat"
 }
 
@@ -157,7 +199,7 @@ def Described.safeInt: Described SafeInt := {
   shape = SInt Bounded,
   toData = number => DInt number.value,
   fromData = match
-    | DInt number => (SafeInt.ofInt number).toResult "${number} is outside ±9007199254740991"
+    | DInt number => (SafeInt.ofInt number).toResult (Described.Refusal.of "${number} is outside ±9007199254740991")
     | _ => Described.notA "SafeInt"
 }
 
@@ -166,7 +208,7 @@ def Described.list (item: Described a): Described (List a) := {
   shape = SList item.shape,
   toData = items => DList (items.map item.toData),
   fromData = match
-    | DList items => Result.traverse items item.fromData
+    | DList items => Described.readItems item.fromData 0 items
     | _ => Described.notA "List"
 }
 
@@ -183,8 +225,9 @@ def Described.option (item: Described a): Described (Option a) := {
 }
 
 --| One entry of a map's data.
-def Described.entry (item: Described a) (keyOf: Text → Result k Text): Described.Data → Result (k, a) Text
-  | DCase 0 [DText text, data] => (keyOf text).flatMap (key => (item.fromData data).map (value => (key, value)))
+def Described.entry (item: Described a) (keyOf: Text → Result k Text): Described.Data → Result (k, a) Described.Refusal
+  | DCase 0 [DText text, data] => ((keyOf text).mapError Described.Refusal.of).flatMap (key =>
+    (Described.inField text (item.fromData data)).map (value => (key, value)))
   | _ => Described.notA "a Map's entry"
 
 --| A map of described items whose keys are written as text (`keyText`) and

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Parcel` is marked `@[json]`, and its field `depot` holds a `Depot`, which has no `Json.Codec`
+   ╭─[ reject/json-mark-field-no-codec.sw:9:40 ]
+   │
+ 9 │ type Parcel = { postcode: Text, depot: Depot }
+   │                                        ──┬──  
+   │                                          ╰──── `Depot` doesn't convert
+   │ 
+   │ Note: only marked types convert: mark `Depot` with `@[json]` where it is declared, or give it an instance of `Json.Codec` by hand. If `Depot` is marked, it and `Parcel` hold each other, which a mark can't follow yet: give one of them its instance by hand
+───╯
