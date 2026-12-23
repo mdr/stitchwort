@@ -36,7 +36,9 @@ type Host.Wire =
 --| `print`, `readLine` and `readAll` leave keys mode first, if it's on.
 --| `host` is how the library reaches the rest of the outside world (the
 --| clock, the environment): [`Clock.real`] and [`Env.real`] are built on it,
---| and programs use those.
+--| and programs use those. Nothing stops a program calling `host` itself:
+--| it reaches only the operations the runner has, and their names and
+--| answers may change, so call the library's wrappers instead.
 -- (docs/proposals/terminal-io.md §4, docs/proposals/host-abilities.md §4)
 ability IO where
   print: Text → {IO} () -- writes the text, then a line ending

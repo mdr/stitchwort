@@ -69,8 +69,9 @@ pub const TABLE: &[Operation] = &[
             "(name) => (typeof name === \"string\" && typeof process.env[name] === \"string\" ? process.env[name] : null)",
         ),
     },
-    // For the runners' tests: the argument as it arrived, so that each
-    // runner's reading and building of a `Host.Wire` can be compared.
+    // For tests only: the argument as it arrived, so that each runner's
+    // reading and building of a `Host.Wire` can be compared. It must do
+    // nothing but return its argument.
     Operation {
         name: "wire.echo",
         never_waits: true,
