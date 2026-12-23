@@ -1,10 +1,47 @@
 # 12. Write a service
 
-This chapter builds a small HTTP service from start to finish: it takes JSON, applies some rules, and answers JSON. It uses what chapters 3 to 10 taught and adds nothing new to the language. The whole program is [examples/quotes.sw](examples/quotes.sw), about 80 lines without its tests; every piece below is quoted from it.
+A service here is a list of routes and one line of `main`. This chapter starts with the shortest one that runs, then builds a real one from start to finish: it takes JSON, applies some rules, answers JSON, and is tested without a network. It uses what chapters 3 to 10 taught and adds nothing new to the language.
 
-The service prices parcels. `POST /quotes` takes a postcode and a weight and answers a price; `GET /zones/2` answers a delivery zone's rate.
+## The shortest service
 
-## The types that cross the wire
+<!-- snippet: hello-service.sw#whole -->
+```stitchwort
+import Std (Fail, Http, IO)
+import Std.Http (Hole, Path, Route)
+import Std.Http.Method (Get)
+
+def routes: Http.Routes e :=
+  [Route.on Get (Path.from "hello" |> .hole (Hole.text "name")) (name => Http.ok "hello, ${name}")]
+
+def main(): {IO, Fail, Partial} () := Http.serve routes
+
+test "a greeting" := routes.answer (Http.Test.get "/hello/ada") == Http.ok "hello, ada"
+```
+
+That is the whole file, [examples/hello-service.sw](examples/hello-service.sw). One route: a `GET` of `/hello/` and a name answers a greeting. `main` serves the routes, and the test asks the routes the same question without a server.
+
+```sh
+$ stitchwort test hello-service.sw
+  ✓ a greeting  ran
+1 test(s): 1 passed, 0 failed
+$ stitchwort run hello-service.sw
+listening on 127.0.0.1:8080
+```
+
+and from another terminal:
+
+```sh
+$ curl localhost:8080/hello/ada
+"hello, ada"
+```
+
+The answer is JSON, so the text arrives in quotes. The rest of the chapter is a service with more to it, and what each of these parts does.
+
+## A service that prices parcels
+
+`POST /quotes` takes a postcode and a weight and answers a price; `GET /zones/2` answers a delivery zone's rate. The whole program is [examples/quotes.sw](examples/quotes.sw), about 80 lines without its tests; every piece below is quoted from it.
+
+### The types that cross the wire
 
 <!-- snippet: quotes.sw#types -->
 ```stitchwort
@@ -22,7 +59,7 @@ type ZoneRate = { name: Text, @[json.digits] pencePer100g: Nat }
 
 Numbers need one decision each. A JSON number read by JavaScript is a float, exact only up to 2^53, so a plain `Nat` field doesn't compile until you say what you mean. `SafeNat` is a number that fits (what a client should send you); `@[json.digits]` writes a `Nat` of any size with all its digits (fine for what you send, when you know it is small).
 
-## The rules
+### The rules
 
 The rules are ordinary functions and types, with no HTTP in them.
 
@@ -63,7 +100,7 @@ def Tariff.pence (zone: Zone) (weight: Weight): Nat := 250 + zone.rate * (weight
 
 A `Weight` carries the proof that it is in range (chapter 10, "Dependent types"), and `Weight.parse` is where a number becomes one. So `Tariff.pence` can't be handed a weight nobody checked: there is no such value.
 
-## Refusing
+### Refusing
 
 <!-- snippet: quotes.sw#handlers -->
 ```stitchwort
@@ -80,9 +117,9 @@ def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
 
 A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some weight := … else …` takes the value when there is one and otherwise runs the `else`, which must leave.
 
-Every refusal, yours or the library's, reaches the client in one shape: the status, and a body of `code`, `message` and `details`. Clients can rely on `code`; `message` is for a person.
+Every refusal, yours or the library's, reaches the client in one shape: the status, and a body of `code` and `message` (and `details`, when the refusal has any). Clients can rely on `code`; `message` is for a person.
 
-## The routes
+### The routes
 
 <!-- snippet: quotes.sw#routes -->
 ```stitchwort
@@ -100,16 +137,16 @@ The library answers what no route does: 404 for an address no route has, 405 (wi
 
 The `e` in `Http.Routes e` stands for whatever else your handlers perform; these perform nothing else, so it is left open.
 
-## Tests, with no network
+### Tests, with no network
 
 <!-- snippet: quotes.sw#tests -->
 ```stitchwort
 test "a quote" :=
-  Http.answer routes.respond (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
+  routes.answer (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
     == Http.ok ({ pence = 320 }: Quote)
 
 test "a zone by its number" :=
-  Http.answer routes.respond (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
+  routes.answer (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
 
 test "each way of going wrong has its status" :=
   [
@@ -122,7 +159,7 @@ test "each way of going wrong has its status" :=
     Http.Test.get "/nowhere",
     Http.Test.get "/quotes"
   ].map
-    (request => (Http.answer routes.respond request).status.code)
+    (request => (routes.answer request).status.code)
     == [422, 422, 400, 400, 404, 404, 404, 405]
 
 test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat}"]
@@ -130,23 +167,21 @@ test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET 
 test "a link to a zone" := Paths.zone.link 2 == "/zones/2"
 ```
 
-`Http.answer routes.respond request` runs one request through the routes, in memory. It always gives a response: a refusal becomes its status and body, and a handler that fails (`Fail`) becomes a 500 that doesn't say why. Run them with `stitchwort test quotes.sw`; nothing listens and nothing is mocked.
+`routes.answer request` runs one request through the routes, in memory. It always gives a response: a refusal becomes its status and body, and a handler that fails (`Fail`) becomes a 500 that doesn't say why. Run them with `stitchwort test quotes.sw`; nothing listens and nothing is mocked.
 
-## `main`
+## Running it
 
 <!-- snippet: quotes.sw#main -->
 ```stitchwort
 def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 ```
 
-That is the server. `Http.serve` listens, then reads one request at a time, answers it as `Http.answer` does, and closes the connection. It won't compile if a route can never answer because an earlier one takes all its addresses. `Fail` is in the row because the port may be taken; `Partial` because the loop doesn't end.
+That is the server. `Http.serve` listens, then takes one connection at a time: it reads a request, answers it as `routes.answer` does, and closes the connection. It won't compile if a route can never answer because an earlier one takes all its addresses. `Fail` is in the row because the port may be taken; `Partial` because the loop runs until it is told to stop.
 
 ```sh
 $ stitchwort run quotes.sw
 listening on 127.0.0.1:8080
 ```
-
-*Until the socket operations land (SW-7709), `main` stops at once with `error: can't listen on port 8080: this build has no sockets yet (SW-7709)`. The tests and everything else in this chapter work today.*
 
 It listens on this machine only. In a container, where the caller is another machine, write `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` (and `import Std (Net)`).
 
@@ -169,21 +204,21 @@ connection: close
 
 {"pence":320}
 
-$ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":5000000}'
+$ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":0}'
 HTTP/1.1 422 Unprocessable Content
 content-type: application/json
-content-length: 88
+content-length: 75
 connection: close
 
-{"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg","details":{}}
+{"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg"}
 
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA"}'
 HTTP/1.1 400 Bad Request
 content-type: application/json
-content-length: 68
+content-length: 55
 connection: close
 
-{"code":"bad_body","message":"missing field \"grams\"","details":{}}
+{"code":"bad_body","message":"missing field \"grams\""}
 
 $ curl -i -X DELETE localhost:8080/quotes
 HTTP/1.1 405 Method Not Allowed
@@ -195,12 +230,28 @@ connection: close
 {"code":"method_not_allowed","message":"this address takes POST","details":{"allow":["POST"]}}
 ```
 
-Those answers are held by tests too. `Http.Test.overBytes` takes the bytes of a request and gives the bytes of the answer, through the same reader and writer the server uses. Here is the first; the example file has one for each answer above:
+To ship it, build an executable (chapter 11): one file, with nothing to install beside it.
+
+```sh
+$ stitchwort build quotes.sw
+$ ./quotes &
+[1] 4711
+listening on 127.0.0.1:8080
+$ curl localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":1000}'
+{"pence":320}
+$ kill 4711
+$ wait 4711; echo $?
+0
+```
+
+`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. On the first of either the server takes no more connections, finishes the request in hand and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
+
+The answers `curl` showed are held by tests too. `Http.Test.overBytes` takes the bytes of a request and gives the bytes of the answer, through the same reader and writer the server uses. Here is the first; the example file has one for each answer above:
 
 <!-- snippet: quotes.sw#bytes -->
 ```stitchwort
 --| What the server writes back for these bytes of a request.
-def answered (request: Text): Option Text := (Http.Test.overBytes (Http.answer routes.respond) request.utf8).toText
+def answered (request: Text): Option Text := (Http.Test.overBytes routes.answer request.utf8).toText
 
 --| The request `curl` sends for a POST of `body` to `/quotes`.
 def posted (body: Text): Text :=
@@ -215,6 +266,43 @@ test "a zone, as bytes" :=
 The reader is strict. A request whose end two programs could read differently (two lengths, a length beside `Transfer-Encoding`, a line that ends without a carriage return) is refused with a 400, so the service can sit behind a proxy without the two disagreeing about where a request stops.
 
 The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second.
+
+## Handlers that do more
+
+A handler may perform any ability, and the service's type says which. Here the handlers write a log, through an ability of the program's own (chapter 8):
+
+<!-- snippet: logging-service.sw#log -->
+```stitchwort
+ability Log where
+  log: Text → {Log} ()
+
+--| The lines a computation logs, beside its result.
+def Log.toList (prog: () → {Log | e} r): {e} (List Text, r) :=
+  handle prog() with
+    | return x => ([], x)
+    | Log.log line, k =>
+      let (lines, result) := k ()
+      ([line, ..lines], result)
+```
+
+<!-- snippet: logging-service.sw#respond -->
+```stitchwort
+def Paths.zone: Path Nat := Path.from "zones" |> .hole (Hole.nat "id")
+
+def respond (request: Http.Request): {Throw ApiError, Fail, Log} Response :=
+  Http.Routes.respond
+    [
+      Route.on Get Paths.zone (id =>
+        Log.log "asked for zone ${id}"
+        Http.ok "zone ${id}")
+    ]
+    request
+
+test "what a request logs" :=
+  Log.toList (() => Http.answer respond (Http.Test.get "/zones/2")) == (["asked for zone 2"], Http.ok "zone 2")
+```
+
+The routes are written inside a function from a request to a response, and `Log` goes on that function's arrow beside the two abilities every service has: `Throw ApiError` for refusals and `Fail`. `Http.Routes.respond routes request` finds the route and runs its handler. A test handles `Log` round `Http.answer`, here by collecting the lines, so it can check what a request logged as well as what it was answered. A `main` does the same round `Http.serve`, with a handler that prints. The example is [examples/logging-service.sw](examples/logging-service.sw).
 
 ## One thing proved
 
@@ -254,5 +342,5 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
 - No database and no HTTP client: a handler can compute, and that is all.
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
-- No sign-in and no logging built in. The two printed lines above are all the server says.
+- No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
 - No TLS: put it behind a proxy that has it.

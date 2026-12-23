@@ -76,11 +76,11 @@ def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
 
 -- begin tests
 test "a quote" :=
-  Http.answer routes.respond (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
+  routes.answer (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
     == Http.ok ({ pence = 320 }: Quote)
 
 test "a zone by its number" :=
-  Http.answer routes.respond (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
+  routes.answer (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
 
 test "each way of going wrong has its status" :=
   [
@@ -93,7 +93,7 @@ test "each way of going wrong has its status" :=
     Http.Test.get "/nowhere",
     Http.Test.get "/quotes"
   ].map
-    (request => (Http.answer routes.respond request).status.code)
+    (request => (routes.answer request).status.code)
     == [422, 422, 400, 400, 404, 404, 404, 405]
 
 test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat}"]
@@ -103,7 +103,7 @@ test "a link to a zone" := Paths.zone.link 2 == "/zones/2"
 
 -- begin bytes
 --| What the server writes back for these bytes of a request.
-def answered (request: Text): Option Text := (Http.Test.overBytes (Http.answer routes.respond) request.utf8).toText
+def answered (request: Text): Option Text := (Http.Test.overBytes routes.answer request.utf8).toText
 
 --| The request `curl` sends for a POST of `body` to `/quotes`.
 def posted (body: Text): Text :=
@@ -121,14 +121,14 @@ test "a quote, as bytes" :=
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\nconnection: close\r\n\r\n{\"pence\":320}"
 
 test "a refusal, as bytes" :=
-  answered (posted "{\"postcode\":\"IV27 4AA\",\"grams\":5000000}")
+  answered (posted "{\"postcode\":\"IV27 4AA\",\"grams\":0}")
     == Some
-        "HTTP/1.1 422 Unprocessable Content\r\ncontent-type: application/json\r\ncontent-length: 88\r\nconnection: close\r\n\r\n{\"code\":\"weight_refused\",\"message\":\"a parcel weighs between 1 g and 30 kg\",\"details\":{}}"
+        "HTTP/1.1 422 Unprocessable Content\r\ncontent-type: application/json\r\ncontent-length: 75\r\nconnection: close\r\n\r\n{\"code\":\"weight_refused\",\"message\":\"a parcel weighs between 1 g and 30 kg\"}"
 
 test "a body that isn't an Ask, as bytes" :=
   answered (posted "{\"postcode\":\"IV27 4AA\"}")
     == Some
-        "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 68\r\nconnection: close\r\n\r\n{\"code\":\"bad_body\",\"message\":\"missing field \\\"grams\\\"\",\"details\":{}}"
+        "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 55\r\nconnection: close\r\n\r\n{\"code\":\"bad_body\",\"message\":\"missing field \\\"grams\\\"\"}"
 
 test "the wrong method, as bytes" :=
   answered "DELETE /quotes HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
