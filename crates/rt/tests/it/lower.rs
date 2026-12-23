@@ -1103,13 +1103,14 @@ fn a_built_order_a_step_does_not_read_is_not_built() {
     assert_direct(&ir, &["Std.List.foldLeft", "Main.step", "Main.run"]);
 }
 
-/// A copy that a copy of it replaces at the only call of it doesn't count
-/// against its function's limit: 40 folds ordered by a pair, each copied for
-/// its function and then for the order, leave `List.foldLeft` a copy for a
-/// loop after them (SW-7513).
+/// 70 folds ordered by a pair, each copied for its function and then for the
+/// order, leave `List.foldLeft` a copy for a loop after them, though a
+/// function may have 64: the first copy of each, replaced by the second,
+/// doesn't count, and those for an order built there are counted apart
+/// (SW-7513).
 #[test]
 fn a_copy_replaced_by_a_copy_of_it_leaves_its_place() {
-    let folds: String = (0..40)
+    let folds: String = (0..70)
         .map(|i| {
             format!(
                 "def once{i} (k: Nat) (xs: List Nat): Nat := (xs.foldLeft (0, (k, k)) (step (p => (p * k % {}, p)))).fst\n",
@@ -1117,7 +1118,7 @@ fn a_copy_replaced_by_a_copy_of_it_leaves_its_place() {
             )
         })
         .collect();
-    let calls: Vec<String> = (0..40).map(|i| format!("once{i} k xs")).collect();
+    let calls: Vec<String> = (0..70).map(|i| format!("once{i} k xs")).collect();
     let ir = ir_pruned(&with_k(
         &format!(
             "def step [auto bOrd: Ord b] (f: a → b) (best: (a, b)) (x: a): (a, b) :=\n\

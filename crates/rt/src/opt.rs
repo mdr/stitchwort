@@ -502,9 +502,12 @@ struct Cx {
     budget: usize,
     /// How many copies each function has, by the function copied first
     /// ([`Cx::origin`]).
-    copies_of: HashMap<usize, u32>,
-    /// The size each copy took from `budget`.
-    sizes: HashMap<usize, usize>,
+    /// Those for a record bound first ([`Simp::records_out`], `true`) are
+    /// counted apart, up to as many again: a loop with no such record then
+    /// keeps the copy it would have if those had not been tried.
+    copies_of: HashMap<(usize, bool), u32>,
+    /// The size each copy took from `budget`, and which count it is in.
+    sizes: HashMap<usize, (usize, bool)>,
     /// Copies nothing calls, since copies of them took their place, which
     /// `copies_of` and `budget` don't count ([`Cx::give_back`]).
     given_back: HashSet<usize>,
@@ -851,8 +854,8 @@ impl Cx {
     /// function's copies or against the budget. Each is followed by a copy
     /// that does count, so there are at most twice as many in all.
     fn give_back(&mut self, h: usize) {
-        if let (Some(size), Some(origin)) = (self.sizes.get(&h), self.origin.get(&h))
-            && let Some(made) = self.copies_of.get_mut(origin)
+        if let (Some((size, bound)), Some(origin)) = (self.sizes.get(&h), self.origin.get(&h))
+            && let Some(made) = self.copies_of.get_mut(&(*origin, *bound))
             && self.given_back.insert(h)
         {
             *made -= 1;
@@ -863,8 +866,9 @@ impl Cx {
     /// Copy `h` is called after all, and counts again.
     fn take_again(&mut self, h: usize) {
         if self.given_back.remove(&h) {
-            *self.copies_of.entry(self.origin[&h]).or_insert(0) += 1;
-            self.budget = self.budget.saturating_sub(self.sizes[&h]);
+            let (size, bound) = self.sizes[&h];
+            *self.copies_of.entry((self.origin[&h], bound)).or_insert(0) += 1;
+            self.budget = self.budget.saturating_sub(size);
         }
     }
 
@@ -1011,6 +1015,7 @@ impl Cx {
             depth: 0,
             global,
             spine_end: Vec::new(),
+            records: HashSet::default(),
         };
         let expr = s.simp(expr);
         let expr = s.take_apart(expr);
@@ -1667,6 +1672,9 @@ struct Simp<'a> {
     /// takes as a chain: in a call an unrolled copy makes of what it was
     /// copied from, the types of the chains it was copied for.
     spine_end: Vec<TypeId>,
+    /// The variables bound to records built inside a function value
+    /// ([`Simp::records_out`]).
+    records: HashSet<Slot>,
 }
 
 impl Simp<'_> {
@@ -2670,6 +2678,7 @@ impl Simp<'_> {
                         return x;
                     }
                     let n = s.fresh();
+                    s.records.insert(n);
                     lets.push((n, x));
                     Expr::Local(n)
                 })
@@ -3406,7 +3415,14 @@ impl Simp<'_> {
                 }
                 let own_before = own.builds(&self.cx.lambdas, &body.expr);
                 let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
-                let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
+                let count = |s: &Self, bound: bool| {
+                    s.cx.copies_of.get(&(origin, bound)).copied().unwrap_or(0)
+                };
+                let bound = known.iter().any(|(k, _, open)| {
+                    (open.iter().chain([&args[*k]]))
+                        .any(|x| matches!(x, Expr::Local(s) if self.records.contains(s)))
+                }) && count(self, true) < COPIES_PER_FUNCTION;
+                let made = count(self, bound);
                 let cost = size(&body.expr);
                 if made >= COPIES_PER_FUNCTION || cost > self.cx.budget {
                     return None;
@@ -3519,8 +3535,8 @@ impl Simp<'_> {
                     self.cx.open_copies.insert(id.0 as usize, Rc::new(record));
                 }
                 self.cx.budget -= cost;
-                self.cx.copies_of.insert(origin, made + 1);
-                self.cx.sizes.insert(id.0 as usize, cost);
+                self.cx.copies_of.insert((origin, bound), made + 1);
+                self.cx.sizes.insert(id.0 as usize, (cost, bound));
                 self.cx.origin.insert(id.0 as usize, origin);
                 // Simplified now, so that a call of it made before the
                 // drain reaches it sees its simplified body: a copy of it
