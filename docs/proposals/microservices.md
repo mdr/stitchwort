@@ -209,6 +209,19 @@ candidates):
 | Codecs | `Parcel.toJson` and the field-by-field decode are by hand | deriving (SW-3382) |
 | JSON text | no escaping, numbers are `Nat`, no parser: the sample's `Request` holds a `Json`, not text | the library |
 
+### 1.3 In two layers (Matt, 23 Dec 2026)
+
+Matt builds services as a controller (routes, status codes, JSON) over a
+service that knows nothing of HTTP, with structured error bodies, and likes
+code being able to end a request by throwing an error that the framework maps
+to a status. [microservices/layered.sw](microservices/layered.sw) is the
+sample in that shape; it checks and runs today. `Throw e` is a declared
+ability (12 lines a library would own); the service throws `ParcelError`, the
+controller turns each into an API error with a status, code, message and
+details, and one handler at the top writes the response. Two things a JVM
+exception doesn't give: a service's type says it may throw, and what; and an
+error added without a mapping is a compile error (`E-NONEXHAUSTIVE`).
+
 ## 2. What's special here
 
 | Offer | Verdict | Why |
