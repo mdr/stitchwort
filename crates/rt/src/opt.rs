@@ -2685,8 +2685,9 @@ impl Simp<'_> {
     /// Case of case may copy the result, by its size with the closure's body
     /// in it.)
     ///
-    /// It ends without them: the call and its closure are gone, and nothing
-    /// is added that could be another such call, since a body that makes a
+    /// It ends without them: each step removes a closure written in the
+    /// program and copies none. The closure's own body may hold more such
+    /// calls, but only those written there, and a function whose body makes a
     /// function itself is left to the ordinary rule.
     fn used_up(&self, body: &Expr, args: &[Expr]) -> Vec<usize> {
         if builds_function(body) {

@@ -239,6 +239,13 @@ in [../proposals/README.md](../proposals/README.md).
 - **Left: big conditions in native code.** 24 `(a ∧ b)` parts take 1.59 G and 48
   take 23.2 G (4.2 and 38.5 G before SW-7547): the profile shows the frame's
   registers allocated and freed on each turn.
+  Nests of a program's own helpers reach it too, and now sooner, since no call
+  is left over to split the loop: 48 `unless (a || b) (u => ...)` take 0.353 G
+  where they took 0.148 G, and 20 steps of an `Option` chain 0.244 G where they
+  took 0.092 G. Below about 16 to 20 they are as fast or faster.
+- **Left: very deep nests build slowly.** 1,600 helpers applied inside each
+  other build in 22 s and 726 MB, where they took 4 s and 221 MB; at 800 it is
+  4 s against 2 s.
 - **Left: about 200 parts.** The pushes of the condition use up the fuel, so
   `Decidable.elim` itself stays a call with two closures a turn, whatever the
   number of parts. At 150 there is none.
