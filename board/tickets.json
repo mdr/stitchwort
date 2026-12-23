@@ -69223,14 +69223,14 @@
     {
       "id": 7473,
       "title": "Generating the equations of a many-armed match computes a huge number in its hypotheses, also with 4 arms, over 14 s on main (SW-7450; may belong to kernel-kept-calls stages 2 and 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 00:28: started on Opus, expected 45 min.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69382,17 +69382,19 @@
     {
       "id": 7483,
       "title": "[Sonnet] Tie the constructor cells the runtime builds (IO and Files replies, effect nodes) to their types' field counts with a test: Field and Peek read them with no size check (SW-7476)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 00:28: merged and verified (137, 78, wasm check). No mismatch today. A size compare in Field and Peek isn't worth its cost now. Model result: Sonnet, worked, 11 min (est. 40).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "4ebdcfd618"
+      ]
     },
     {
       "id": 7484,
