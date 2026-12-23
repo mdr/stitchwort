@@ -20,7 +20,7 @@ To learn proving about programs hands-on in VS Code first, open the tutorial [tu
 5. [Interfaces](05-interfaces.md): interfaces and instances, `auto`, and the equality, order and text every type gets.
 6. [Namespaces, projects and the library](06-namespaces-and-library.md): imports, multi-file projects, abstract types, and a tour of `List`, `Option`, `Result`, `Either`, `Text`, `Map`, `Set`, `NonEmptyList` and `Vec`.
 7. [Recursion and termination](07-recursion.md): structural recursion, `decreasing`, mutual recursion, recursion through containers, `Partial`.
-8. [Abilities](08-abilities.md): declaring and handling effects, effect polymorphism, `Fail`, `Abort`, `Throw`, `Each`, a service without a network, and `IO`.
+8. [Abilities](08-abilities.md): declaring and handling effects, effect polymorphism, `Fail`, `Abort`, `Throw`, `Each`, a service without a network, routes, and `IO`.
 9. [Testing](09-testing.md): tests, what a failing test tells you, testing effectful code.
 10. [Proofs](10-proofs.md): `theorem`, `byComputing`, induction, `rewrite`, `calc`, `arithmetic`, goals, induction that follows a function, cases with conditions, tests and the statements they stand for (`.read`, patterns on a test fact), `opaque`, dependent types, proofs about effectful code, `audit`, and a worked example.
 11. [Running and shipping](11-running-and-shipping.md): the runtimes, standalone executables, a command line (`Args`), exporting to JavaScript and TypeScript, performance.

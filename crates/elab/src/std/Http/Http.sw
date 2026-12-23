@@ -26,8 +26,8 @@ import Http.Method (Get, Head, Post, Put, Patch, Options)
 --| brings the methods for a `match`.
 --|
 --| What isn't here: reading a request from bytes or writing a response to
---| them, sockets, and a route table. A route table of any kind is a
---| function of the type above.
+--| them, and sockets. A route table of any kind is a function of the type
+--| above; [`Http.Routes`] is the library's, a list of routes.
 -- (docs/proposals/http.md §4, docs/proposals/first-service.md)
 
 --| A request's method. `Other` holds a method this type doesn't name, as it
@@ -283,13 +283,17 @@ type Http.ApiError = {
   status: Http.Status,
   code: Text,
   message: Text,
-  details: Json
+  details: Json,
+  -- Headers the refusal's response carries besides its content type: a 405's `allow`.
+  headers: List Http.Header := []
 }
 
 --| The refusal as a response.
 def Http.ApiError.toResponse (error: Http.ApiError): Http.Response :=
-  Http.Response.ofJson error.status
-    (JObject [("code", JText error.code), ("message", JText error.message), ("details", error.details)])
+  let response :=
+    Http.Response.ofJson error.status
+      (JObject [("code", JText error.code), ("message", JText error.message), ("details", error.details)])
+  { response | headers = { entries = response.headers.entries ++ error.headers } }
 
 --| Ends the request with a refusal:
 --| `Http.refuse Http.Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"`.

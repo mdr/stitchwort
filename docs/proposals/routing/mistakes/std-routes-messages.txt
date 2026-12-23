@@ -1,0 +1,49 @@
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ mistakes.sw:20:60 ]
+    │
+ 20 │ def wrongType: Http.Routes e := [Route.on Get Paths.parcel showByText]
+    │                                                            ─────┬────  
+    │                                                                 ╰────── expected `ParcelId → {Fail, Throw Http.ApiError | _e} Response`, but this has type `Text → Response`
+    │ 
+    │ Note: `_e` is `Http.Route.on`'s implicit `e`, not worked out
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ mistakes.sw:23:56 ]
+    │
+ 23 │ def tooFew: Http.Routes e := [Route.on Get Paths.event show]
+    │                                                        ──┬─  
+    │                                                          ╰─── expected `(ParcelId, Nat) → {Fail, Throw Http.ApiError | _e} Response`, but this has type `ParcelId → Response`
+    │ 
+    │ Note: `_e` is `Http.Route.on`'s implicit `e`, not worked out
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ mistakes.sw:26:59 ]
+    │
+ 26 │ def unasked: Http.Routes e := [Route.on Get Paths.parcel ((id, request) => Http.ok "parcel ${id.value}")]
+    │                                                           ──────┬──────  
+    │                                                                 ╰──────── expected `ParcelId`, but this has type `(_, _)`
+    │ 
+    │ Note: a tuple pattern opens a pair, a proof of `∧` or a proof of `∃`; `ParcelId` is a record: write `{ value }`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ mistakes.sw:29:42 ]
+    │
+ 29 │ def shortLink: Text := Paths.event.link (ParcelId 7)
+    │                                          ─────┬────  
+    │                                               ╰────── expected `(ParcelId, Nat)`, but this has type `ParcelId`
+────╯
+[E-AUTO-FALSE] Error: `Http.Routes.hidden hiding = []` is false, so `Http.Routes.respond` can't be called
+    ╭─[ mistakes.sw:37:56 ]
+    │
+ 37 │ def served (request: Request): Response := Http.answer hiding.respond request
+    │                                                        ───────┬──────  
+    │                                                               ╰──────── this needs a proof that can't exist
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ mistakes.sw:40:46 ]
+    │
+ 40 │ def fixedOn: Http.Routes e := [Route.on Get (Path.from "health") (() => Http.ok "up")]
+    │                                              ─────────┬────────  
+    │                                                       ╰────────── expected `Path _`, but this has type `Http.FixedPath`
+────╯
+6 errors: in `wrongType`, `tooFew`, `unasked` and 3 more
