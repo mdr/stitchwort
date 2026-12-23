@@ -196,8 +196,6 @@ does (host-abilities.md §4.4). `Operation` gains one field, `waits: bool`:
 
 ## 8. What I couldn't verify
 
-- Rust's listener defaults (address reuse, the queue of waiting callers).
-- How each runner's dispatch reaches `HostState`: I read only the table.
-- `abstract type` is under repair (SW-7679); until then `Socket` is a
-  record whose field std's docs say not to touch. In net.sw, a loose file,
-  constructors needed full names (`Net.Step.Says`) **[run]**.
+Rust's listener defaults (address reuse, its queue); how each runner's
+dispatch reaches `HostState` (I read only the table); `abstract type`, under
+repair (SW-7679): until then `Socket` is a record std's docs say not to open.
