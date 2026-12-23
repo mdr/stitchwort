@@ -393,6 +393,61 @@ in [../proposals/README.md](../proposals/README.md).
 - **Left:** the `Show` derived for a type held in lists of itself
   (`T.%m1%items`, `derive_show.rs`) still appends texts, so is quadratic:
   4.5 s for 20,000 elements, 17 s for 40,000.
+### SW-7580: a loop under `State` beside `Fail` runs as a plain loop; union-find 38 times fewer instructions (23 Dec 2026)
+
+- **Why.** SW-7542 made a loop under `State` alone plain. One `Fail` beside
+  it put the loop back on the runtime's tree of computations: 20,594
+  instructions a step, and `bench/compare/unionfind` 105 G where its plain
+  twin takes 3.3 G ([open-row-handlers.md](../proposals/open-row-handlers.md)
+  §8).
+- **What.** An operation whose answer type has no values never resumes, so at
+  a row of only such operations a computation is its result or its first
+  operation. A state handler there is lowered to the form of a handler at the
+  empty row whose answer is a computation, and handler removal does the rest
+  ([handler-removal.md](../proposals/handler-removal.md) §3.1). It goes by the
+  operations' types and the handler's shape: nothing names `State` or `Fail`.
+- **Less than the design had.** §8 asked for operations to be marked, with a
+  primitive of their own for the fold's result. The type is at hand when the
+  program is lowered, and the empty row's form with a computation for its
+  answer is that primitive, so the runtime and std core are unchanged.
+- **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
+  compilers built the same way):
+
+  | Probe | Before | After | Predicted |
+  |---|---:|---:|---:|
+  | `state-fail` | 20,594 | 252 | 218 |
+  | `foreach-state-fail`: the same through `List.forEach` | 11,838 | 568 | |
+  | `user-both`: a state-like and a failing ability of the program's own | 12,843 | 214 | |
+  | `user-state`: its own state, std's `Fail` | 20,995 | 263 | |
+  | `user-fail`: std's `State`, its own failure | 12,848 | 215 | |
+  | `bench/compare/unionfind`, 200,000 nodes, whole run | 105.0 G | 2.78 G | 2.7 G |
+  | the same, 100,000 nodes | 48.5 G | 1.32 G | |
+
+  With std's `Fail` a step costs 40 to 50 more than with the program's own
+  `quit`, which the probe raises from an `if`, not through a function; why
+  wasn't looked into.
+- **Cycles** weren't measured: the one booking of a quiet window tried didn't
+  open in two minutes.
+- **Unchanged.** The optimised code of every other `bench/compare` program
+  (33), of expressions, scan, dijkstra, bridge and buyers, and of every other
+  probe is the same, line for line. Even so `foreach` and `list` measure 3 to
+  4% more (425 to 441, 426 to 440, three runs each, all alike): the same
+  optimised code in another build of the compiler and its runtime library.
+  Which part of that build it comes from wasn't found.
+- **Memory and size.** Union-find's peak went from 29 MB to 103 MB at 200,000
+  nodes (its plain twin: 74 MB): its finds recurse, and pending calls are now
+  native frames in place of heap cells. Its executable is 4% smaller; building
+  it takes 6% fewer instructions, other programs' builds are within 1%.
+- **The depth limit reaches these programs now**, as it did `State` alone: a
+  recursion under the handler that isn't a tail call has the ordinary limit,
+  16 million calls natively and 2 million on the machine, where its pending
+  calls used to sit on the heap. 17 million deep (3 million on the machine)
+  finished before and now stops with E-RESOURCE naming the function; a
+  million deep takes 419 MB where it took 67 MB.
+- **Left**: a catch inside the state's computation (stage 2); a clause that
+  fails on some paths and resumes on others; a handler that captures; a state
+  that might itself stop the run.
+
 ### SW-7542: a loop under std's `State` runs as a plain loop; 9 to 38 times fewer instructions (23 Dec 2026)
 
 - **Why.** One `State.modify` in a loop cost 3,500 instructions

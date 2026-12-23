@@ -31,6 +31,7 @@ pub mod dispatch;
 pub mod effect;
 pub mod erasure;
 pub mod files;
+pub mod final_rows;
 pub mod fusion;
 pub mod hoist;
 pub mod host;

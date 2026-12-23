@@ -1862,7 +1862,7 @@ def main(): {IO, Fail} () :=
                 "a clause doesn't resume last on every path, or never",
                 "a clause uses a variable from outside the handler",
                 "it has no state",
-                "its row may hold other abilities",
+                "its row may hold an operation that can be resumed",
                 "no clause of it resumes last",
             ]
         );
@@ -1980,4 +1980,566 @@ def main(): {IO} () :=
             [false, false, true]
         );
     });
+}
+
+// ------------------------------------------ beside operations that never
+// resume (SW-7580, docs/proposals/open-row-handlers.md §8)
+
+/// A state-like and a failing ability of the program's own, with handlers
+/// written for any row.
+const OWN: &str = r#"
+import Std (Array, Bool, Empty, Fail, IO, List, Nat, Option, Pair, Result, State, Text)
+
+ability Counter where
+  look: () → {Counter} Nat
+  bump: Nat → {Counter} Nat
+
+ability Quit where
+  quit: Nat → {Quit} Empty
+
+def Counter.over (init: Nat) (prog: () → {Counter | e} a): {e} Pair Nat a :=
+  let go: Nat → {e} Pair Nat a :=
+    handle prog() with
+      | return x => total => (total, x)
+      | Counter.look _, k => total => k total total
+      | Counter.bump n, k => total => k total (total + n)
+  go init
+
+def Quit.caught (prog: () → {Quit | e} a): {e} Result a Nat :=
+  handle prog() with
+    | return x => Ok x
+    | Quit.quit n, k => Err n
+
+def said (r: Result Nat Text): Text := match r with
+  | Ok n => "ok ${n}"
+  | Err e => "err ${e}"
+"#;
+
+/// Whether function `name`, or a `match` lifted out of it, has a twin.
+fn has_twin(program: &Program, name: &str) -> bool {
+    use stitchwort_rt::direct::handlers::MARK;
+    let name = format!(".{name}");
+    (program.globals.iter()).any(|g| g.name.contains(&name) && g.name.ends_with(MARK))
+}
+
+/// Std's `State` with `Fail`, the program's own abilities, and one of each:
+/// loops that finish and loops that fail, both ways round. Caught outside
+/// the state, the failure is all that is left; caught inside, the state is
+/// as it was when it failed.
+#[test]
+fn state_beside_failures_agrees() {
+    let loops = [
+        (
+            "stdStd",
+            "State Nat, Fail",
+            "State.get ()",
+            "State.put (n + m)",
+            "Fail.ensure (n < 20) \"${n}\"",
+        ),
+        (
+            "ownStd",
+            "Counter, Fail",
+            "Counter.look ()",
+            "let _ := Counter.bump m",
+            "Fail.ensure (n < 20) \"${n}\"",
+        ),
+        (
+            "stdOwn",
+            "State Nat, Quit",
+            "State.get ()",
+            "State.put (n + m)",
+            "if n < 20 then () else Empty.absurd (Quit.quit n)",
+        ),
+        (
+            "ownOwn",
+            "Counter, Quit",
+            "Counter.look ()",
+            "let _ := Counter.bump m",
+            "if n < 20 then () else Empty.absurd (Quit.quit n)",
+        ),
+    ];
+    for (name, row, look, bump, check) in loops {
+        let (run, done) = if row.starts_with("State") {
+            ("State.run", "State.get ()")
+        } else {
+            ("Counter.over", "Counter.look ()")
+        };
+        let catch = if row.ends_with("Fail") {
+            "Fail.toResult"
+        } else {
+            "ownCaught"
+        };
+        let source = format!(
+            r#"{OWN}
+def ownCaught (prog: () → {{Quit | e}} Nat): {{e}} Result Nat Text :=
+  match Quit.caught prog with
+    | Ok n => Ok n
+    | Err n => Err "${{n}}"
+
+def {name}: Nat → {{{row}}} Nat
+  | Zero => {done}
+  | Succ m =>
+    let n := {look}
+    {check}
+    {bump}
+    {name} m
+
+def outside (n: Nat): Text :=
+  said ({catch} (() =>
+    let (total, last) := {run} 1 (() => {name} n)
+    total * 100 + last))
+
+def inside (n: Nat): Text :=
+  let (total, last) := {run} 1 (() => {catch} (() => {name} n))
+  "${{total}} ${{said last}}"
+
+def main(): {{IO}} () :=
+  IO.print "${{outside 5}}, ${{outside 9}}"
+  IO.print "${{inside 5}}, ${{inside 9}}"
+"#
+        );
+        // 0+1+2+3+4 from 1; and 1+8+7 = 16, then 22 fails.
+        agrees(&source, "ok 1111, err 22\n11 ok 11, 22 err 22\n", true);
+        with_stack(STACK, move || {
+            let (program, _) = lowered(&mut session(&source), true, true);
+            assert!(has_twin(&program, name), "{name} has no twin");
+        });
+    }
+}
+
+/// A failure caught inside another state's computation: what that state's
+/// handler was told before stays, and what the failing one held is gone.
+#[test]
+fn a_failure_leaves_the_state_outside_as_it_was() {
+    let source = format!(
+        r#"{OWN}
+def pour: Nat → {{State Nat, Fail}} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n * 2)
+    Fail.ensure (State.get () < 30) "over at ${{m}}"
+    pour m
+
+def tries: List Nat → {{State (List Nat)}} ()
+  | [] => ()
+  | [x, ..rest] =>
+    State.modify (seen => [x, ..seen])
+    match Fail.toResult (() => State.run x (() => pour 3)) with
+      | Ok (a, b) => State.modify (seen => [a + b, ..seen])
+      | Err e => State.modify (seen => [e.length, ..seen])
+    tries rest
+
+def main(): {{IO}} () := IO.print "${{State.exec [] (() => tries [1, 4, 2, 9])}}"
+"#
+    );
+    agrees(&source, "[9, 9, 32, 2, 9, 4, 16, 1]\n", true);
+}
+
+/// Nothing after a failure runs, in the function that fails or in those
+/// waiting for it, at the bottom of a recursion that isn't a tail call
+/// too; and the first failure in order is the one reported, also inside an
+/// operation's argument.
+#[test]
+fn the_first_failure_is_the_last_thing_done() {
+    let source = format!(
+        r#"{OWN}
+def down: Nat → {{State Nat, Fail}} Nat
+  | Zero => Fail.fail "bottom"
+  | Succ m =>
+    State.modify (n => n + 1)
+    let below := down m
+    State.modify (n => n + 1000)
+    below + 1
+
+def down2 (stop: Nat): Nat → {{State Nat, Fail}} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n + 1)
+    let below := down2 stop m
+    State.modify (n => n + 1000)
+    Fail.ensure (m != stop) "at ${{State.get ()}}"
+    below + 1
+
+def needs (a b c: Option Nat): {{State Nat, Fail}} Nat :=
+  State.put (Fail.need a "first")
+  State.put (Fail.need b "second" + Fail.need c "third")
+  State.get ()
+
+def shown (prog: () → {{State Nat, Fail}} Nat): Text :=
+  let (left, r) := State.run 0 (() => Fail.toResult prog)
+  "${{left}} ${{said r}}, ${{said (Fail.toResult (() => State.eval 0 prog))}}"
+
+def main(): {{IO}} () :=
+  IO.print (shown (() => down 4))
+  IO.print (shown (() => down2 2 5))
+  IO.print (shown (() => down2 7 3))
+  IO.print (shown (() => needs None None None))
+  IO.print (shown (() => needs (Some 1) None None))
+  IO.print (shown (() => needs (Some 1) (Some 2) None))
+  IO.print (shown (() => needs (Some 1) (Some 2) (Some 3)))
+"#
+    );
+    agrees(
+        &source,
+        "4 err bottom, err bottom\n\
+         3005 err at 3005, err at 3005\n\
+         3003 ok 6, ok 6\n\
+         0 err first, err first\n\
+         1 err second, err second\n\
+         1 err third, err third\n\
+         5 ok 5, ok 5\n",
+        None,
+    );
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        for name in ["down", "down2"] {
+            assert!(has_twin(&program, name), "{name} has no twin");
+        }
+    });
+}
+
+/// What catches the failure acts on it once, and performs operations of its
+/// own when it does.
+#[test]
+fn what_catches_a_failure_acts_once() {
+    let source = format!(
+        r#"{OWN}
+def loud (prog: () → {{Quit}} Nat): {{IO}} Nat :=
+  handle prog() with
+    | return x =>
+      IO.print "returned ${{x}}"
+      x
+    | Quit.quit n, k =>
+      IO.print "quit ${{n}}"
+      n + 1
+
+def climb: Nat → {{Counter, Quit}} Nat
+  | Zero => Counter.look ()
+  | Succ m =>
+    if Counter.bump m > 6 then Empty.absurd (Quit.quit (Counter.bump 1)) else climb m
+
+def main(): {{IO}} () :=
+  let a := loud (() => (Counter.over 0 (() => climb 3)).snd)
+  let b := loud (() => (Counter.over 3 (() => climb 4)).snd)
+  IO.print "${{a}} ${{b}}"
+"#
+    );
+    // From 3: 3, 6, 8 > 6, so `bump 1` answers 9 (3+3+2+1).
+    agrees(&source, "returned 3\nquit 9\n3 10\n", true);
+}
+
+/// Failing functions held in a list and a record, called there by direct
+/// entry or, with those off, by a residual fold: its `Raised` is passed on.
+#[test]
+fn stored_functions_that_fail_agree() {
+    let source = format!(
+        r#"{OWN}
+type Step = {{ name: Text, act: Nat → {{State Nat, Fail}} Nat }}
+
+def add (x: Nat): {{State Nat, Fail}} Nat :=
+  State.modify (n => n + x)
+  x
+
+def limit (x: Nat): {{State Nat, Fail}} Nat :=
+  Fail.ensure (State.get () < x) "past ${{x}}"
+  State.update (n => (n, n + 1))
+
+def steps: List Step → Nat → {{State Nat, Fail}} Nat
+  | [], x => x
+  | [step, ..rest], x =>
+    let y := step.act x
+    State.modify (n => n * 2)
+    steps rest (x + y) + 1
+
+def each: List (Nat → {{State Nat, Fail}} Nat) → {{State Nat, Fail}} Nat
+  | [] => State.get ()
+  | [f, ..rest] =>
+    let a := f 5
+    let b := each rest
+    a * b
+
+def shown (prog: () → {{State Nat, Fail}} Nat): Text :=
+  let (left, r) := State.run 0 (() => Fail.toResult prog)
+  "${{left}} ${{said r}}, ${{said (Fail.toResult (() => State.eval 0 prog))}}"
+
+def main(): {{IO}} () :=
+  let adds: Step := {{ name = "add", act = add }}
+  let limits: Step := {{ name = "limit", act = limit }}
+  IO.print (shown (() => steps [adds, limits, adds] 3))
+  IO.print (shown (() => steps [adds, adds, limits, adds] 3))
+  IO.print (shown (() => each [add, limit]))
+  IO.print (shown (() => each [limit, add, limit, add]))
+"#
+    );
+    // steps: 3 → 6 (x 6); `limit 6` fails at 6.
+    agrees(
+        &source,
+        "6 err past 6, err past 6\n24 err past 12, err past 12\n5 err past 5, err past 5\n6 err past 5, err past 5\n",
+        None,
+    );
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        assert!(twins(&program) > 0);
+    });
+}
+
+/// Beside an ability whose operations are resumed, std's or the program's
+/// own, whichever way round: the runtime's folds, as before.
+#[test]
+fn state_beside_operations_that_resume_keeps_todays_path() {
+    let source = format!(
+        r#"{OWN}
+ability Flip where
+  flip: () → {{Flip}} Nat
+
+def bothWays (prog: () → {{Flip | e}} List Nat): {{e}} List Nat :=
+  handle prog() with
+    | return xs => xs
+    | Flip.flip _, k => k 1 ++ k 2
+
+def coins: Nat → {{State Nat, Flip}} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    let side := Flip.flip ()
+    State.modify (n => n * 10 + side)
+    coins m
+
+def main(): {{IO}} () :=
+  IO.print "${{bothWays (() => [State.eval 0 (() => coins 2)])}}"
+"#
+    );
+    agrees(&source, "[11, 12, 21, 22]\n", false);
+}
+
+/// Union-find's loop: the array in the state is only ever held once, so no
+/// run of it copies one, though a failure may leave with it at any step.
+#[test]
+fn an_array_in_a_state_beside_failures_is_not_copied() {
+    let source = format!(
+        r#"{OWN}
+def root: Nat → Nat → {{State (Array Nat), Fail}} Nat
+  | Zero, _ => Fail.fail "out of fuel"
+  | Succ fuel, n =>
+    let up := Fail.need ((State.get ()).get n) "no ${{n}}"
+    if up == n then n
+    else
+      let top := root fuel up
+      State.modify (a => a.set n top)
+      top
+
+def link: Nat → {{State (Array Nat), Fail}} ()
+  | Zero => ()
+  | Succ m =>
+    let a := root 99 m
+    let b := root 99 (m / 2)
+    State.modify (up => up.set a b)
+    link m
+
+def tops: Nat → Nat → {{State (Array Nat), Fail}} Nat
+  | Zero, sum => sum
+  | Succ m, sum => tops m (sum + root 99 m + 1)
+
+def linked (n: Nat): Text :=
+  said (Fail.toResult (() =>
+    State.eval (Array.replicate 40 0) (() =>
+      link n
+      tops n 0)))
+
+def main(): {{IO}} () := IO.print "${{linked 40}}, ${{linked 41}}"
+"#
+    );
+    agrees(&source, "ok 40, err no 40\n", true);
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(&mut session(&source), true, true);
+        machine(&program, limits);
+        assert_eq!(stitchwort_rt::array_copies().count, 0);
+    });
+}
+
+/// Handlers beside failures in shapes the pass leaves alone, or only partly
+/// reads: a value from outside, a clause that fails on some paths, one that
+/// resumes twice, a state that may itself fail, and a failure between the
+/// fold and its state, which comes after one inside the fold.
+#[test]
+fn other_handlers_beside_failures_agree() {
+    let source = format!(
+        r#"{OWN}
+def by (step init: Nat) (prog: () → {{Counter, Fail}} Nat): {{Fail}} Nat :=
+  let go: Nat → {{Fail}} Nat :=
+    handle prog() with
+      | return x => total => x * 100 + total
+      | Counter.look _, k => total => k total (total + step)
+      | Counter.bump n, k => total => k total (total + n)
+  go init
+
+def capped (init: Nat) (prog: () → {{Counter, Fail}} Nat): {{Fail}} Nat :=
+  let go: Nat → {{Fail}} Nat :=
+    handle prog() with
+      | return x => total => if total == 13 then Fail.fail "unlucky" else x * 100 + total
+      | Counter.look _, k => total => k total total
+      | Counter.bump n, k => total =>
+        if total > 20 then Fail.fail "capped at ${{total}}" else k total (total + n)
+  go init
+
+def twice (init: Nat) (prog: () → {{Counter, Fail}} Nat): {{Fail}} Nat :=
+  let go: Nat → {{Fail}} Nat :=
+    handle prog() with
+      | return x => total => x * 100 + total
+      | Counter.look _, k => total => k total total + k 1 total
+      | Counter.bump n, k => total => k total (total + n)
+  go init
+
+def late (why: Bool) (prog: () → {{Counter, Fail}} Nat): {{Fail}} Nat :=
+  let go: Nat → {{Fail}} Nat :=
+    handle prog() with
+      | return x => total => x * 100 + total
+      | Counter.look _, k => total => k total total
+      | Counter.bump n, k => total => k total (total + n)
+  Fail.ensure why "late"
+  go 1
+
+def needy (init: Option Nat) (prog: () → {{Counter, Fail}} Nat): {{Fail}} Nat :=
+  (Counter.over (Fail.need init "no state") prog).snd
+
+def loop: Nat → {{Counter, Fail}} Nat
+  | Zero => Counter.look ()
+  | Succ m =>
+    let n := Counter.bump m
+    Fail.ensure (n < 30) "past ${{n}}"
+    loop m
+
+def stops (): {{Counter, Fail}} Nat := Fail.fail "at once"
+
+def main(): {{IO}} () :=
+  let tell := (r: () → {{Fail}} Nat) => IO.print (said (Fail.toResult r))
+  tell (() => by 2 1 (() => loop 5))
+  tell (() => by 2 1 (() => loop 12))
+  tell (() => capped 1 (() => loop 5))
+  tell (() => capped 3 (() => loop 5))
+  tell (() => capped 1 (() => loop 9))
+  tell (() => twice 1 (() => loop 5))
+  tell (() => late True (() => loop 5))
+  tell (() => late False (() => loop 5))
+  tell (() => late False stops)
+  tell (() => needy None stops)
+  tell (() => needy (Some 4) (() => loop 3))
+"#
+    );
+    let expected = [
+        "ok 1113",
+        "err past 31",
+        "ok 1111",
+        "err unlucky",
+        "err capped at 22",
+        "ok 1222",
+        "ok 1111",
+        "err late",
+        "err at once",
+        "err no state",
+        "ok 7\n",
+    ];
+    agrees(&source, &expected.join("\n"), None);
+}
+
+/// Two handlers in one program, each running a list of functions: a table
+/// of entries asks for a twin of every lambda of its arity, so for one that
+/// performs the other handler's operation, whose answer has another type.
+/// The optimiser panicked taking the answer apart (SW-7580), though such a
+/// twin never runs: no table lists one.
+#[test]
+fn functions_of_another_handlers_row_have_no_entry() {
+    use stitchwort_rt::ir::{Expr, GlobalKind};
+    let source = r#"
+import Std (IO, List, Nat, Pair, Text)
+
+ability Log where
+  say: Nat → {Log} ()
+
+ability Screen where
+  size: () → {Screen} Pair Nat Nat
+
+def logged (prog: () → {Log} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Log.say n, k => st => k () st
+  go 0
+
+def shown (prog: () → {Screen} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Screen.size _, k => st => k (st, 7) (st + 1)
+  go 3
+
+def logs: List (Nat → {Log} Nat) → Nat → {Log} Nat
+  | [], x => x
+  | [f, ..rest], x => logs rest (f x)
+
+def shows: List (Nat → {Screen} Nat) → Nat → {Screen} Nat
+  | [], x => x
+  | [f, ..rest], x => shows rest (f x)
+
+def main(): {IO} () :=
+  let n := IO.args().length + 2
+  let a := logged (() => logs [x => (Log.say x; x + 1), x => (Log.say (x * n); x + n)] n)
+  let b := shown (() => shows [x => (let (w, h) := Screen.size (); w * h + x), x => (let (w, h) := Screen.size (); w + h * x)] n)
+  IO.print "${a} ${b}"
+"#;
+    agrees(source, "500 16505\n", None);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(source), true, true);
+        let tables: Vec<usize> = (program.globals.iter())
+            .filter(|g| g.name.contains(".%directEntries"))
+            .map(|g| match &g.kind {
+                GlobalKind::Constant { body } => match &body.expr {
+                    Expr::Ctor(_, _, entries) => entries.len(),
+                    _ => panic!("{} isn't a table", g.name),
+                },
+                _ => panic!("{} isn't a constant", g.name),
+            })
+            .collect();
+        assert_eq!(tables, [2, 2], "each its own two functions");
+    });
+}
+
+/// The same with one ability at two types: the operation is the same, and
+/// only its answer tells the rows apart.
+#[test]
+fn functions_of_one_ability_at_two_types_agree() {
+    let source = r#"
+import Std (IO, List, Nat, Option, Pair, Text)
+
+ability Cell (s: Type) where
+  look: () → {Cell s} s
+
+def never (prog: () → {Cell (Option Nat)} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Cell.look _, k => st => k None st
+  go 3
+
+def pairs (prog: () → {Cell (Pair Nat Nat)} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Cell.look _, k => st => k (st, 7) (st + 1)
+  go 3
+
+def eachO: List (Nat → {Cell (Option Nat)} Nat) → Nat → {Cell (Option Nat)} Nat
+  | [], x => x
+  | [f, ..rest], x => eachO rest (f x)
+
+def eachP: List (Nat → {Cell (Pair Nat Nat)} Nat) → Nat → {Cell (Pair Nat Nat)} Nat
+  | [], x => x
+  | [f, ..rest], x => eachP rest (f x)
+
+def main(): {IO} () :=
+  let n := IO.args().length + 2
+  let a := never (() => eachO [x => (match Cell.look () with | None => x + 1 | Some y => x + y), x => (match Cell.look () with | None => x * n | Some y => y)] n)
+  let b := pairs (() => eachP [x => (let (w, h) := Cell.look (); w * h + x), x => (let (w, h) := Cell.look (); w + h * x)] n)
+  IO.print "${a} ${b}"
+"#;
+    agrees(source, "603 16505\n", None);
 }
