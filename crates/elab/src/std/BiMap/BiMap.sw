@@ -221,11 +221,9 @@ def BiMap.isEmpty (m: BiMap k v [ordKey := ok] [ordValue := ov]): Bool := m.forw
 --| The pairs, in key order ([`BiMap.memToList`]). O(n).
 def BiMap.toList (m: BiMap k v [ordKey := ok] [ordValue := ov]): List (k, v) := m.forward.toList
 --| Whether some pair `(key, value)` satisfies `p key value`, in key order ([`BiMap.anyReads`]). O(n).
-def BiMap.any (m: BiMap k v [ordKey := ok] [ordValue := ov]) (p: k → v → Bool): Bool :=
-  m.toList.any (e => p e.fst e.snd)
+def BiMap.any (m: BiMap k v [ordKey := ok] [ordValue := ov]) (p: k → v → Bool): Bool := m.forward.any p
 --| Whether every pair `(key, value)` satisfies `p key value`, in key order ([`BiMap.allReads`]). O(n).
-def BiMap.all (m: BiMap k v [ordKey := ok] [ordValue := ov]) (p: k → v → Bool): Bool :=
-  m.toList.all (e => p e.fst e.snd)
+def BiMap.all (m: BiMap k v [ordKey := ok] [ordValue := ov]) (p: k → v → Bool): Bool := m.forward.all p
 --| The forward map, key to value ([`BiMap.getToMap`]). O(1); `m.inverse.toMap` is the backward one.
 def BiMap.toMap (m: BiMap k v [ordKey := ok] [ordValue := ov]): Map k v [ord := ok] := m.forward
 
@@ -389,13 +387,20 @@ theorem BiMap.allReads ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap
     m.all p = True ↔ ∀ (key: k) (value: v) => m.get key = Some value → p key value = True :=
   {
     forward = h key value found =>
-      List.allMember (e => p e.fst e.snd) m.toList h (key, value) ((BiMap.memToList m key value).backward found),
-    backward = h =>
-      List.allOfAll
+      List.allMember
         (e => p e.fst e.snd)
         m.toList
-        (List.allOfMem (e => p e.fst e.snd = True) m.toList (e mem =>
-          h e.fst e.snd ((BiMap.memToList m e.fst e.snd).forward mem)))
+        (Eq.trans (Map.allToList m.forward p).flipped h)
+        (key, value)
+        ((BiMap.memToList m key value).backward found),
+    backward = h =>
+      Eq.trans
+        (Map.allToList m.forward p)
+        (List.allOfAll
+          (e => p e.fst e.snd)
+          m.toList
+          (List.allOfMem (e => p e.fst e.snd = True) m.toList (e mem =>
+            h e.fst e.snd ((BiMap.memToList m e.fst e.snd).forward mem))))
   }
 
 --| `any` holds exactly when `p` holds of some key with the value `get` finds for it.
@@ -406,11 +411,13 @@ theorem BiMap.anyReads ∀ [auto ordKey: Ord k] [auto ordValue: Ord v] (m: BiMap
       List.anyTrueElim m.toList
         (e => p e.fst e.snd)
         (∃ (key: k) (value: v) => m.get key = Some value ∧ p key value = True)
-        h
+        (Eq.trans (Map.anyToList m.forward p).flipped h)
         (e mem hit => (e.fst, e.snd, Both ((BiMap.memToList m e.fst e.snd).forward mem) hit)),
     backward = match
       | (key, value, Both got hit) =>
-        List.anyOfMem m.toList (e => p e.fst e.snd) (key, value) hit ((BiMap.memToList m key value).backward got)
+        Eq.trans
+          (Map.anyToList m.forward p)
+          (List.anyOfMem m.toList (e => p e.fst e.snd) (key, value) hit ((BiMap.memToList m key value).backward got))
   }
 
 --| `size` is the length of `toList`.
@@ -950,6 +957,11 @@ test "bimap: contains, containsValue" :=
     && !BiMap.example.contains 7
     && BiMap.example.containsValue "a"
     && !BiMap.example.containsValue "q"
+test "bimap: any, all" :=
+  BiMap.example.any (key value => value == "b")
+    ∧ ¬(BiMap.example.all (key value => key < 3))
+    ∧ ¬((BiMap.empty: BiMap Nat Text).any (key value => True))
+    ∧ (BiMap.empty: BiMap Nat Text).all (key value => False)
 test "bimap: size, isEmpty" :=
   BiMap.example.size == 3 && !BiMap.example.isEmpty && (BiMap.empty: BiMap Nat Text).isEmpty
 test "bimap: toList, toMap" :=

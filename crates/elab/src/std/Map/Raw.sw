@@ -215,6 +215,32 @@ def Map.Tree.all (p: k → v → Bool): (tree: Map.Tree k v) → Bool
   | Tip => True
   | Bin _ l kk vv r => if Map.Tree.all p l then if p kk vv then Map.Tree.all p r else False else False
 
+--| The first entry in key order for which `p` holds, looking no further
+--| ([`Map.Tree.findOnto`]).
+@[noReceiver]
+def Map.Tree.find (p: k → v → Bool): (tree: Map.Tree k v) → Option (k, v)
+  | Tip => None
+  | Bin _ l kk vv r =>
+    let inLeft := Map.Tree.find p l
+    match inLeft with
+      | Some _ => inLeft
+      | None => if p kk vv then Some (kk, vv) else Map.Tree.find p r
+
+--| The first `Some` that `f` gives over the entries in key order, looking no
+--| further ([`Map.Tree.findMapOnto`]).
+@[noReceiver]
+def Map.Tree.findMap (f: k → v → Option b): (tree: Map.Tree k v) → Option b
+  | Tip => None
+  | Bin _ l kk vv r =>
+    let inLeft := Map.Tree.findMap f l
+    match inLeft with
+      | Some _ => inLeft
+      | None =>
+        let here := f kk vv
+        match here with
+          | Some _ => here
+          | None => Map.Tree.findMap f r
+
 --| Every value of the tree changed by `f`, in the same shape.
 @[noReceiver]
 def Map.Tree.map (f: v → w): (tree: Map.Tree k v) → Map.Tree k w
@@ -1574,6 +1600,14 @@ def Map.Raw.any (p: k → v → Bool) (m: Map.Raw k v [ord := o]): Bool := Map.T
 --| Whether every entry satisfies `p`, stopping at the first that doesn't ([`Map.Raw.allToList`]).
 @[noReceiver]
 def Map.Raw.all (p: k → v → Bool) (m: Map.Raw k v [ord := o]): Bool := Map.Tree.all p m.tree
+
+--| The first entry for which `p` holds ([`Map.Raw.findToList`]).
+@[noReceiver]
+def Map.Raw.find (p: k → v → Bool) (m: Map.Raw k v [ord := o]): Option (k, v) := Map.Tree.find p m.tree
+
+--| The first `Some` that `f` gives over the entries ([`Map.Raw.findMapToList`]).
+@[noReceiver]
+def Map.Raw.findMap (f: k → v → Option b) (m: Map.Raw k v [ord := o]): Option b := Map.Tree.findMap f m.tree
 
 --| Every value changed by `f`; the keys stay.
 @[noReceiver]

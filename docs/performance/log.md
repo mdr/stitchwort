@@ -197,6 +197,40 @@ in [../proposals/README.md](../proposals/README.md).
 - **Nothing changed yet.** Options in
   [leaner-native-code.md](../proposals/leaner-native-code.md) §7;
   [probes](../reviews/SW-7501-probes/README.md).
+### SW-7503: map searches walk the tree; find with an early match costs nothing, minBy -37% instructions (23 Dec 2026)
+
+- **Why.** `Map.find`, `findMap`, `minBy` and `maxBy` built the map's list
+  first, so a search matching the first entry still cost the whole map.
+- **What.** `find` and `findMap` are tree walks that stop at the first match
+  (`find` with an effectful callback stays over the list); `minBy` and `maxBy`
+  fold the tree from the smallest key's entry; `Set.find`, `Set.findMap`,
+  `BiMap.any` and `BiMap.all` use them or `Map`'s. Public statements are
+  unchanged.
+- **Measured** (Speedwell, native, 100,000 entries, the same compiler with the
+  old and new std, least of 3 interleaved, load 5 to 14, so cycles are rough;
+  output the same). 300 to 2,000 searches a run.
+
+  | | instructions, old / new G | cycles, old / new G |
+  |---|---:|---:|
+  | find, early match | 49.10 / 0.25 | 86.9 / 0.06 |
+  | find, late match | 20.98 / 10.60 | 5.30 / 1.75 |
+  | find, no match | 18.08 / 7.30 | 5.30 / 1.35 |
+  | findMap, early match | 49.12 / 0.25 | 78.9 / 0.06 |
+  | findMap, late match | 17.08 / 11.00 | 4.78 / 1.85 |
+  | minBy | 16.72 / 10.54 | 3.92 / 1.67 |
+  | maxBy | 16.62 / 11.16 | 3.67 / 1.79 |
+  | Set.find, late match | 23.63 / 11.28 | 46.8 / 1.83 |
+  | Set.findMap, late match | 23.61 / 11.78 | 41.3 / 1.92 |
+  | BiMap.any, late match | 19.77 / 13.44 | 11.17 / 5.15 |
+  | BiMap.all, all pass | 17.62 / 10.79 | 11.28 / 5.12 |
+
+- **Dropped.** `minBy` as a fold with an `Option` accumulator: +43%
+  instructions (23.9 against 16.7 G), since every entry kept rebuilt the
+  `Some`. An accumulator holding the best key's value, to call `f` once: 37.9 G,
+  since the step's `match` became a function of its own and the `Ord` stayed a
+  record.
+- **Not changed.** disk's search is a `minBy` over a `filterMap` of the map's
+  list, which none of these replaces as it is.
 
 ### SW-7485: `Graph.distances` keeps one array of plain numbers, and searches by number; dijkstra 11.9% fewer instructions, 16% fewer cycles, 101 MB to 74 MB (23 Dec 2026)
 
