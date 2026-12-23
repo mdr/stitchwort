@@ -1,5 +1,5 @@
 {
-  "next": 7704,
+  "next": 7712,
   "tickets": [
     {
       "id": 47,
@@ -72391,14 +72391,14 @@
     {
       "id": 7670,
       "title": "IO.host: one door to the host, with Clock and Env in std (real, fake, laws)",
-      "status": "review",
+      "status": "doing",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.\n\n23 Dec 19:58: built and tested on every runner (machine, reference, Node, built, native, --optimize); a fresh Fable review is running. Then merge.",
+      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.\n\n23 Dec 19:58: built and tested on every runner (machine, reference, Node, built, native, --optimize); a fresh Fable review is running. Then merge.\n\n23 Dec 20:04: Fable review (review-7670): nothing unsound; two fixes before merging (a variable that isn't Unicode on Node; an example in Env's doc) and a depth limit on nested values, sent back to the lane. The orchestrator's call: bad bytes read as U+FFFD on every runner.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72810,8 +72810,8 @@
     {
       "id": 7697,
       "title": "auto doesn't compute a sealed function on a closed value outside its home, though byComputing does; and E-AUTO-FALSE hides what was computed",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -72839,17 +72839,19 @@
     {
       "id": 7699,
       "title": "Paper: the first service end to end: do tonight's papers fit together, and what is the least to build",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Reads all the microservice papers and what has been built; finds contradictions, gaps and what can be cut.",
+      "body": "Reads all the microservice papers and what has been built; finds contradictions, gaps and what can be cut.\n\n23 Dec 20:09: samples rerun by the orchestrator (4 tests pass). 17 places where the papers disagree, each with which gives way; six steps to a service that answers curl, 10 to 16 lane-hours (a guess). The orchestrator takes the table and, for the first version only, one shape for errors, a line printed when listening and one for the reason of a 500, and an open handler row, so that the framework doesn't choose logging or sign-in (D4181 stays open). Model result: Fable, worked, 12 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "acac9a1f6a"
+      ]
     },
     {
       "id": 7700,
@@ -72882,13 +72884,13 @@
     {
       "id": 7702,
       "title": "Two proofs of the same proposition are refused as different: q l against q (s byComputing), and h.left against a match arm's r",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "docs/core.md rule I says proofs are never compared, so probably the elaborator's gap. Reproducers docs/proposals/named-conditions/and-then-decision.sw and match-goal.sw.",
+      "body": "docs/core.md rule I says proofs are never compared, so probably the elaborator's gap. Reproducers docs/proposals/named-conditions/and-then-decision.sw and match-goal.sw.\n\n23 Dec 20:05: given to the same lane as SW-7697, after it, as its own commit.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72904,6 +72906,125 @@
       ],
       "epic": "microservice",
       "body": "",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7704,
+      "title": "Examples in std's doc comments aren't checked: Env's had one that didn't compile",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7670's review.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7705,
+      "title": "Throw e in std: a typed failure, throw, and handlers to Result and Fail",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 1. Several papers assume it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7706,
+      "title": "HTTP values: Request, Response, Status, Headers, ApiError, Http.answer, and requests for tests",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 2; after Throw and Bytes (SW-7669). http.md for the types, with first-service.md's table where they differ.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7707,
+      "title": "HTTP routes, as D4183 is answered",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7708,
+      "title": "The HTTP reader and printer: bytes to a Request, a Response to bytes, strict",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 4; http.md, the reader experiment. D4179. After the HTTP values.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7709,
+      "title": "Listening sockets: listen, accept, receive with a time limit, send, close, as host operations, with a scripted Net",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7710,
+      "title": "Http.serve: listen, read, answer, write, again",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 6; one connection at a time at first. With a soak of a few million requests.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7711,
+      "title": "Edit the microservice papers so that they agree",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md section 8 lists the edits.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
