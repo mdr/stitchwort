@@ -704,8 +704,8 @@ such a field gets the second message's first line and the library's docs.
   instance later breaks nothing, and removing one would.
 - *Big `Nat` and `Int`.* Our numbers have no largest value; many readers
   of JSON keep numbers as 64-bit floats and silently lose digits above
-  2^53 (§4.4). This is a choice about the JSON, not about safety, and it
-  is question 2 in §6.
+  2^53 (§4.4). It is question 2 in §6, worked through in
+  [json-numbers.md](json-numbers.md).
 - *A type whose fields are meant to be private.* I found no private
   fields in docs/syntax.md, so today this is by convention. A mark is
   written by the type's author, in its file, so nobody else can open a
@@ -992,15 +992,15 @@ format (his leaning, 23 Dec 2026).
    here can be any size. JSON allows any number of digits, but JavaScript
    and many other readers keep numbers as 64-bit floats and silently
    round above 2^53 (about 9 × 10^15), so an id of 9007199254740993
-   arrives as …992. *Recommend: always write the digits as a JSON number,
-   and read them back exactly; a field that other systems must read
-   safely says so with `@[json.text]`, which writes `"9007199254740993"`
-   in quotes.* That keeps ordinary numbers ordinary and loses nothing
-   between two Stitchwort services. The alternatives: quote every number
-   above 2^53 automatically (then a field is sometimes a number and
-   sometimes text, which is hard on callers), or refuse to encode them
-   (then `Json.encode` can fail for every type). This decides `Std.Json`'s
-   number handling in stage 1.
+   arrives as …992. This question has its own paper,
+   [json-numbers.md](json-numbers.md) (SW-7636), with a survey of what
+   other languages do, and it replaces the draft answer that stood here
+   ("always write the digits; `@[json.text]` on a field to quote it"),
+   whose weakness was that nothing told the author which fields needed
+   it. *Its recommendation: the type decides.* A bare `Nat` or `Int` in
+   a marked type is refused; the field is a `SafeNat` (at most 2^53 − 1,
+   always a JSON number), or says `@[json.text]` or `@[json.digits]`.
+   This decides `Std.Json`'s number handling in stage 1.
 
 ## 7. Gaps worth tickets whatever is decided
 
