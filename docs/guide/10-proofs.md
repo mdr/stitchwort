@@ -47,7 +47,7 @@ theorem doubleFour: double 4 = 9 := byComputing
 1 error: in `doubleFour`
 ```
 
-The last note comes from a **counterexample search**: when a proof fails, the checker also tries the statement itself on inputs, small ones first, then random ones. Here there are no inputs to try, and the statement computes to false, so no proof could work. A search that finds nothing says nothing.
+The last note comes from a **counterexample search**: when a proof fails, the checker also tries the statement itself on inputs, small ones first, then random ones. Here there are no inputs to try, and the statement computes to false, so no proof could work. A search that finds nothing says nothing. The random inputs include the numbers your program compares against, and one either side of each, so a price band that ends at 20,000 is tried at 19,999, 20,000 and 20,001. And a hypothesis that says what a call gave, `(shown: shownTo world user id = Ok parcel)`, is met by running the call and taking `parcel` from its answer, so a statement about what a service answers under its handlers is tried on what it did answer.
 
 A value of a type with one constructor **is its fields**, even when it's unknown: a record, a pair, or any type written with one `|` constructor, as long as it isn't recursive and has a field that isn't a proof. So a function that takes such a value apart computes on an unknown one, and a value equals the one built from its own fields, both by computing:
 

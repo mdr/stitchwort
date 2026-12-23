@@ -140,7 +140,10 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "clock.elapsed",
         native: |state, _| Wire::Number(state.elapsed.micros().into()),
-        js: Some("() => process.hrtime.bigint() / 1000n"),
+        // The first reading is kept, so that this one counts from it too.
+        js: Some(
+            "(() => { let start; return () => { const now = process.hrtime.bigint(); start ??= now; return (now - start) / 1000n; }; })()",
+        ),
         waits: false,
     },
     // Not in the playground, which can't wait: there the name is no
@@ -250,6 +253,29 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "net.close",
         native: |state, argument| state.net.close(argument),
+        js: None,
+        waits: false,
+    },
+    #[cfg(unix)]
+    Operation {
+        name: "net.stopListening",
+        native: |state, argument| state.net.stop_listening(argument),
+        js: None,
+        waits: false,
+    },
+    // A clean stop: the first signal asks the program to stop, and ends it
+    // only after this long (docs/proposals/running-a-service.md §3.2).
+    #[cfg(unix)]
+    Operation {
+        name: "stop.heed",
+        native: |state, argument| state.net.heed(argument),
+        js: None,
+        waits: false,
+    },
+    #[cfg(unix)]
+    Operation {
+        name: "stop.asked",
+        native: |state, argument| state.net.asked(argument),
         js: None,
         waits: false,
     },
@@ -438,7 +464,7 @@ mod tests {
         let pieces = Wire::Items(vec![Wire::Bytes(b"pong".to_vec())]);
         assert_eq!(
             call("net.send", Wire::Items(vec![socket, pieces, limit()])),
-            Some(Wire::Absent)
+            Some(Wire::Number(0.into()))
         );
         drop(state);
         let mut rest = String::new();

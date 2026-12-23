@@ -8,11 +8,28 @@ D4171, D4173 to D4176, D4178 and D4179. How a route is written is with Matt
 as D4183; this paper writes routes the way routing.md recommends (pipes) and
 nothing else below depends on that.
 
+**The chapter is written** (SW-7745, 23 Dec 2026): the guide's chapter 12,
+"Write a service", and quotes-today.sw is now its program,
+[guide/examples/quotes.sw](../guide/examples/quotes.sw), with `@[json]` types and
+no hand-written codecs: §0's file, in 76 lines without its tests.
+
+**Step 6 is built** (SW-7710, 23 Dec 2026), against step 5's design
+(net.md) and a stand-in for it (`Net/Net.sw`, deleted when SW-7709 lands):
+`Http.serve (port := 8080) routes` in `Http/Serve.sw`, its loop tested
+against scripted callers, and [guide/examples/quotes.sw](../guide/examples/quotes.sw)
+is §0's program but for the hand-written codecs. Until the sockets land its
+`main` stops at once, saying it can't listen. The loop needed two things
+net.md didn't have, a pause and a time that never goes back, both asked of
+`Clock` (`Clock.pause`, `Clock.elapsed`), and `Net.real` with `IO` inside
+its row.
+
 **Step 4 is built** (SW-7708, 23 Dec 2026): `Http.read`, `Http.Reader`,
 `Http.Limits`, `Response.toBytes` and `Http.Test.overBytes` are in std
 (`Http/Wire.sw`). Beyond §3's row it reads chunked bodies (without
 extensions or trailers), since http.md §2.3's chunk rows needed it;
-`Expect` is refused with 417.
+`Expect` is refused with 417. The reader keeps its place (SW-7735):
+the head is read once, a body by length is counted, chunks are read once
+each, and a refused or closed reader reads nothing more.
 
 **Since** (23 Dec 2026): the build order of §3 is tickets SW-7705 to
 SW-7710, and `Throw` (step 1) is in std. For the first version the
@@ -25,7 +42,7 @@ holds `Throw` at one error type only, so a layer with its own error type
 converts the layer under it at the call, with `Throw.mapError`.
 
 Step 2, the HTTP values, is in std too (SW-7706, `Std.Http`), and
-[first-service/quotes-today.sw](first-service/quotes-today.sw) is rewritten
+[guide/examples/quotes.sw](../guide/examples/quotes.sw) is rewritten
 over it: 173 lines where it was 220, with 28 lines of stand-in left for the
 library (the loop over standard input and a path segment read as a number)
 where there were 73, and the 47 of hand-written codecs that the mark
@@ -161,7 +178,7 @@ test "each way of going wrong has its status" :=
 ```
 
 **It runs today, with stand-ins.**
-[first-service/quotes-today.sw](first-service/quotes-today.sw) is the same
+[guide/examples/quotes.sw](../guide/examples/quotes.sw) is the same
 service: 220 lines, of which 73 stand in for `Std.Http`, 47 for the three
 `@[json]` marks (codecs by hand over the real `Std.Json`), and 89 are the
 service and its tests, the same as above except that the routes are a
@@ -172,9 +189,9 @@ tests pass, and **[run]**:
 $ stitchwort run quotes-today.sw < requests.txt
 200 {"pence":320}
 200 {"name":"Highlands","pencePer100g":7}
-422 {"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg","details":{}}
-404 {"code":"no_such_route","message":"nothing here","details":{}}
-400 {"code":"bad_body","message":"line 1, column 13: expected a value, found the end","details":{}}
+422 {"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg"}
+404 {"code":"no_such_route","message":"nothing here"}
+400 {"code":"bad_body","message":"line 1, column 13: expected a value, found the end"}
 400 {"code":"bad_request"}
 ```
 
@@ -424,7 +441,7 @@ Not gaps, though they look like it: the playground can't listen
 **1. Does the framework have one error body, used for its own answers
 too?** [rec: yes, `{"code": …, "message": …, "details": …}`]. Example: a
 request for `/nowhere` gets `404 {"code":"no_such_route","message":"nothing
-here","details":{}}`, the same shape as the service's own `422
+here"}`, the same shape as the service's own `422
 {"code":"weight_refused",…}`. The other way is that the framework's own
 answers are bare statuses or plain text and each service wraps them if it
 cares. If yes, step 2 builds `ApiError` and steps 3, 4 and 6 throw it; if

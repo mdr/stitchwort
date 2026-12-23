@@ -78,7 +78,8 @@ ability Clock where
 --| millisecond); that clock can be set, so a later reading may be earlier.
 --| `elapsed` counts from the program's first reading of it, on a clock that
 --| is never set. `pause` really waits, and returns early once the program
---| has been asked to stop; in the playground, which can't wait, it stops
+--| has been asked to stop (which nothing can do yet); under `--js` it waits
+--| whole milliseconds, a part of one counting as one; in the playground, which can't wait, it stops
 --| the run with "this runner can't perform `clock.pause`". Under
 --| [`IO.simulate`] every reading is the start of 1970, nothing has elapsed
 --| and a pause takes no time.

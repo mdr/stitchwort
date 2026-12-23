@@ -16,8 +16,15 @@
 --| **Waiting.** `accept` waits for a caller for as long as it takes.
 --| `receive` and `send` each take a time limit, at most a day, so one caller
 --| who goes quiet, or stops reading, can't hold a server that serves one at
---| a time. `receive` answers with what has arrived, at most 64 KiB, and
---| never waits for a whole message: a reader puts the pieces together.
+--| a time. A limit of zero doesn't wait: it is not "no limit". `receive`
+--| answers with what has arrived, at most 64 KiB, and never waits for a
+--| whole message: a reader puts the pieces together. The limits are each
+--| call's own; a limit on a whole request is the difference of two
+--| `Clock.elapsed` readings, and [`Net.scriptedTimed`] tests a loop that
+--| keeps one.
+--|
+--| **Addresses.** IPv4 only: `Loopback` is 127.0.0.1 and `Everywhere` is
+--| 0.0.0.0, so a caller who uses an IPv6 address (`::1`) isn't heard.
 --|
 --| **Handles.** A [`Listener`] and a [`Socket`] are made only by `listen`
 --| and `accept`. One that is closed, or was never open, is `Stale` in every
@@ -87,7 +94,7 @@ type Net.Received =
 
 --| Why an operation of `Net` failed.
 type Net.Error =
-  | PortInUse -- `listen`: another program has the port
+  | PortInUse -- `listen`: the port is taken; on macOS a listener on `Loopback` and another on `Everywhere` can share a port, and the one on `Loopback` gets this machine's callers
   | NotAllowed -- `listen`: the port needs a right the program lacks (under 1024, usually)
   | Stopping -- `accept`: the program has been asked to stop; under `Net.scripted`, no caller is left
   | PeerGone -- `receive`, `send`: the connection was reset, or written to after the caller left
@@ -100,10 +107,11 @@ type Net.Error =
 ability Net where
   listen: (Net.Interface, Nat) → {Net} Result Net.Listening Net.Error -- starts listening on a port; port 0 lets the system pick, and the answer says which
   accept: Listener → {Net} Result Socket Net.Error -- waits for the next caller
-  receive: (Socket, Duration) → {Net} Result Net.Received Net.Error -- what has arrived, waiting at most that long for the first of it
+  receive: (Socket, Duration) → {Net} Result Net.Received Net.Error -- what has arrived, waiting at most that long for the first of it, and not at all for a limit of zero; after an error the socket is only good for `close`
   send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error -- sends every piece, in order, within that long; after an error the socket is only good for `close`
-  finish: Socket → {Net} () -- says we will send no more, so the caller sees the end of the answer, while it can still be received from; a `send` afterwards is `PeerGone`; on a stale socket, or a second time, nothing
+  finishSending: Socket → {Net} () -- says we will send no more, so the caller sees the end of the answer, while it can still be received from; a `send` afterwards is `PeerGone`; on a stale socket, or a second time, nothing
   close: Socket → {Net} () -- hangs up, at once; on a socket already closed, nothing
+  askedToStop: () → {Net} Bool -- whether the program has been asked to stop ([`Net.stopCleanly`]): what `accept` says with `Stopping`, for a program in the middle of a conversation; it doesn't wait
   stopListening: Listener → {Net} () -- gives the port back; on a listener already stopped, nothing
 
 -- The real network
@@ -151,16 +159,18 @@ def Net.received: (answer: Host.Wire) → Result Net.Received Net.Error
     else Err (Net.Error.Other "the host gave an answer `Net` doesn't know")
   | answer => Err (Net.errorOf answer)
 
---| `net.send`'s answer, `Absent`.
+--| `net.send`'s answer, `Number 0`: not `Absent`, which a host that does
+--| nothing answers ([`IO.simulate`]), and that is no send.
 def Net.sent: (answer: Host.Wire) → Result () Net.Error
-  | Host.Wire.Absent => Ok ()
+  | Host.Wire.Number (OfNat which) =>
+    if which == 0 then Ok () else Err (Net.Error.Other "the host gave an answer `Net` doesn't know")
   | answer => Err (Net.errorOf answer)
 
 --| Runs `prog` on the machine's network. Every listener and socket it
 --| leaves open is closed when the program ends, however it ends. Where
 --| there is no network (under `--js`, in the playground) the first
---| operation stops the run; under [`IO.simulate`] `listen` answers
---| `Err (Other …)`, so nothing is ever open.
+--| operation stops the run; under [`IO.simulate`] `listen`, `accept`,
+--| `receive` and `send` answer `Err (Other …)`, so nothing is ever open.
 def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
   handle prog() with
     | return result => result
@@ -179,33 +189,111 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
       let argument :=
         Host.Wire.Items [Net.number socket.toNumber, Host.Wire.Items (pieces.map Host.Wire.Bytes), Net.limit limit]
       resume (Net.sent (IO.host ("net.send", argument)))
-    | Net.finish socket, resume =>
+    | Net.askedToStop _, resume =>
+      resume
+        (match IO.host ("stop.asked", Host.Wire.Absent) with
+          | Host.Wire.Number (OfNat which) => which == 1
+          | _ => False)
+    | Net.finishSending socket, resume =>
       let _ := IO.host ("net.finish", Net.number socket.toNumber)
       resume ()
     | Net.close socket, resume =>
       let _ := IO.host ("net.close", Net.number socket.toNumber)
       resume ()
     | Net.stopListening listener, resume =>
-      let _ := IO.host ("net.close", Net.number listener.toNumber)
+      let _ := IO.host ("net.stopListening", Net.number listener.toNumber)
       resume ()
+
+--| Asks for a clean stop. As it is, a signal that ends a program (SIGTERM,
+--| which `docker stop` and `kill` send, or SIGINT, Ctrl-C) ends it at
+--| once, whatever it was doing. After this the first one asks instead:
+--| every `accept` from then on answers `Err Stopping`, at once if it was
+--| waiting, and a `Clock.pause` ends early. A serving loop that leaves on
+--| `Stopping` so finishes the caller it has, takes no other, and returns;
+--| `main` returns, what was printed is written out, and the program's
+--| status is its own (0). `receive` and `send` aren't interrupted: their
+--| time limits are theirs. A loop that would wait long in one asks
+--| [`Net.askedToStop`] between shorter waits.
+--|
+--| The program has `within` to do that, at most a day. If it is still
+--| running then, or a second signal comes, it is ended as a signal always
+--| ended it (a shell sees 143 for SIGTERM). "Still running" is the whole
+--| program: one that goes on to other work after its serving loop returns
+--| is ended at the limit too. And once asked, no `Clock.pause` waits, so
+--| a loop of the program's own that pauses and tries again, without an
+--| `accept` to tell it to stop, runs hot until the limit.
+--|
+--| [`Http.serve`] calls this. Under [`IO.simulate`] it does nothing; where
+--| there are no sockets (`--js`, the playground) it stops the run with
+--| "this runner can't perform `stop.heed`".
+def Net.stopCleanly (within: Duration): {IO} () :=
+  let _ := IO.host ("stop.heed", Net.limit within)
+  ()
 
 -- Scripted callers
 
---| What a scripted caller does next, each time the program receives from
---| it. A caller with no step left says nothing: the receive times out.
+--| What a scripted caller does next, as the program receives from it. A
+--| caller with no step left says nothing: the receive times out.
 type Net.Step =
-  | Says (bytes: Bytes) -- these bytes arrive
+  | Says (bytes: Bytes) -- these bytes arrive, at most 64 KiB of them at a receive, as on a real network; with no bytes, nothing
+  | Waits (length: Duration) -- the caller does nothing for this long: a receive with a shorter limit times out, and what is left of the wait is for the next
   | HangsUp -- the caller has hung up: `Closed`, from now on
-  | Resets -- the connection is reset: `PeerGone`, from now on
+  | Resets -- the connection is reset: `PeerGone`, from now on, for a `receive` and for a `send`
+
+--| `bytes` as a caller's steps, arriving `size` at a time (the last piece
+--| may be shorter): a real network cuts what a caller says anywhere, so a
+--| reader is tested with pieces of one byte as well as the whole. A `size`
+--| of 0 is 1.
+def Net.Step.inPieces (size: Nat) (bytes: Bytes): List Net.Step :=
+  Net.Step.cut (if size == 0 then 1 else size) bytes bytes.length
+
+--| [`Net.Step.inPieces`], for at most `fuel` pieces of at least a byte.
+def Net.Step.cut (size: Nat) (bytes: Bytes): (fuel: Nat) → List Net.Step
+  | 0 => []
+  | Succ fuel =>
+    if bytes.length == 0 then [] else [Net.Step.Says (bytes.take size), ..Net.Step.cut size (bytes.drop size) fuel]
+
+--| What a receive that waits at most `limit` microseconds finds of a
+--| caller with the steps `left`: the answer, the steps left after it, and
+--| how long it waited, in microseconds.
+def Net.Step.receive (limit: Nat): (left: List Net.Step) → (Result Net.Received Net.Error, List Net.Step, Nat)
+  | [] => (Ok Net.Received.TimedOut, [], limit)
+  | [Net.Step.Says bytes, ..rest] =>
+    if bytes.length == 0 then Net.Step.receive limit rest
+    else if bytes.length > 65536 then
+      (Ok (Net.Received.Arrived (bytes.take 65536)), [Net.Step.Says (bytes.drop 65536), ..rest], 0)
+    else (Ok (Net.Received.Arrived bytes), rest, 0)
+  | [Net.Step.Waits length, ..rest] =>
+    if length.toMicros <= limit then
+      let (answer, after, waited) := Net.Step.receive (limit - length.toMicros) rest
+      (answer, after, length.toMicros + waited)
+    else (Ok Net.Received.TimedOut, [Net.Step.Waits (Duration.ofMicros (length.toMicros - limit)), ..rest], limit)
+  | [Net.Step.HangsUp, ..rest] => (Ok Net.Received.Closed, [Net.Step.HangsUp, ..rest], 0)
+  | [Net.Step.Resets, ..rest] => (Err Net.Error.PeerGone, [Net.Step.Resets, ..rest], 0)
+
+--| Whether a caller with the steps `left` has said bytes that haven't
+--| been received: those before its next `Waits`, which have arrived.
+def Net.Step.unsaid: (left: List Net.Step) → Bool
+  | [] => False
+  | [Net.Step.Says bytes, ..rest] => bytes.length > 0 || Net.Step.unsaid rest
+  | [Net.Step.Waits _, .._] => False
+  | [Net.Step.HangsUp, .._] => False
+  | [Net.Step.Resets, .._] => False
 
 --| A scripted caller as the test finds it afterwards: the steps it never
 --| got to, what the program sent it, whether the program said it had
---| finished sending ([`Net.finish`]), and whether it left the caller open.
+--| finished sending ([`Net.finishSending`]), whether it left the caller open, and
+--| whether it closed the caller with bytes that had arrived (those before
+--| the caller's next `Waits`) not received. On a real network that close
+--| is a reset, and the caller can lose the answer it was just sent: a
+--| server reads to the caller's end before closing, and a test holds it to
+--| that with `reset`.
 type Net.Caller = {
   left: List Net.Step,
   got: List Bytes,
-  finished: Bool,
-  open: Bool
+  finishedSending: Bool,
+  open: Bool,
+  reset: Bool
 }
 
 --| Failures for [`Net.scriptedWith`] to answer with, where
@@ -213,56 +301,101 @@ type Net.Caller = {
 type Net.Faults = {
   listen: Option Net.Error, -- every `listen` answers this error
   accept: List Net.Error, -- the first `accept`s answer these, one each, before any caller connects
-  send: Option Net.Error -- every `send` answers this error, and the caller gets nothing
+  send: Option Net.Error, -- every `send` answers this error, and the caller gets nothing
+  stopAfter: Option Nat := None -- the program is asked to stop as this caller connects (counting from 1): `askedToStop` is `True` from then on, later callers never connect, and the next `accept` answers `Stopping`
 }
 
 --| No failures: what [`Net.scripted`] runs with.
 def Net.Faults.none: Net.Faults := { listen = None, accept = [], send = None }
 
---| Where [`Net.scripted`] is in its script: the failures `accept` has yet
---| to answer, the callers yet to connect, and those who have, in order, a
---| socket's number being its caller's place.
+--| The callers who connect before the program is asked to stop.
+def Net.Faults.intime (faults: Net.Faults) (callers: List (List Net.Step)): List (List Net.Step) :=
+  match faults.stopAfter with
+    | Some count => callers.take count
+    | None => callers
+
+--| Whether the program has been asked to stop, when `connected` callers
+--| have connected: from the moment caller `stopAfter` does.
+def Net.Faults.asked (faults: Net.Faults) (connected: Nat): Bool := match faults.stopAfter with
+  | Some count => count ≤ connected
+  | None => False
+
+--| Where [`Net.scripted`] is in its script: the port of each listener, in
+--| order, a listener's number being its place (`None` once it has
+--| stopped); the failures `accept` has yet to answer; the callers yet to
+--| connect; and those who have, in order, a socket's number being its
+--| caller's place.
 type Net.World = {
+  ports: List (Option Nat),
   refusals: List Net.Error,
   toCome: List (List Net.Step),
   callers: List Net.Caller
 }
 
+--| Whether `listener` is one this world made and has since stopped. One
+--| it never made is not: a test may accept from `Listener.fromNumber 0`
+--| without listening.
+def Net.World.stopped (world: Net.World) (listener: Listener): Bool := match List.get world.ports listener.toNumber with
+  | Some None => True
+  | _ => False
+
 --| The world with `socket`'s caller changed by `to`.
-def Net.World.change (world: Net.World) (socket: Socket) (to: Net.Caller → Net.Caller): Net.World := {
-  refusals = world.refusals,
-  toCome = world.toCome,
+def Net.World.change (world: Net.World) (socket: Socket) (to: Net.Caller → Net.Caller): Net.World := { world |
   callers = world.callers.withIndex.map (pair => if pair.fst == socket.toNumber then to pair.snd else pair.snd)
 }
 
---| What a `receive` from `socket` answers, and the world after it.
-def Net.World.receive (world: Net.World) (socket: Socket): (Result Net.Received Net.Error, Net.World) :=
+--| The first port from `candidate` up that no listener of `ports` has,
+--| looking at most `fuel` ports on: one more than there are listeners
+--| always finds one.
+def Net.World.freePort (ports: List (Option Nat)) (candidate: Nat): (fuel: Nat) → Nat
+  | 0 => candidate
+  | Succ fuel =>
+    if ports.any (held => held == Some candidate) then Net.World.freePort ports (candidate + 1) fuel else candidate
+
+--| What a `listen` on the port `asked` for answers, and the world after
+--| it: a free port from 49152 up when asked for 0, `PortInUse` for a port
+--| that a listener of this world has, and `Other` for one over 65535.
+def Net.World.listen (world: Net.World) (asked: Nat): (Result Net.Listening Net.Error, Net.World) :=
+  let port := if asked == 0 then Net.World.freePort world.ports 49152 (world.ports.length + 1) else asked
+  if port > 65535 then (Err (Net.Error.Other "${port} is not a port: the largest is 65535"), world)
+  else if world.ports.any (held => held == Some port) then (Err Net.Error.PortInUse, world)
+  else
+    (
+      Ok { listener = Listener.fromNumber world.ports.length, port = port },
+      { world | ports = world.ports ++ [Some port] }
+    )
+
+--| What a `receive` from `socket` that waits at most `limit` answers, the
+--| world after it, and how long it waited, in microseconds.
+def Net.World.receive (world: Net.World) (socket: Socket) (limit: Duration):
+    (Result Net.Received Net.Error, Net.World, Nat) :=
   match List.get world.callers socket.toNumber with
-    | None => (Err Net.Error.Stale, world)
+    | None => (Err Net.Error.Stale, world, 0)
     | Some caller =>
       if caller.open then
-        match caller.left with
-          | [] => (Ok Net.Received.TimedOut, world)
-          | [Net.Step.Says bytes, ..rest] =>
-            (Ok (Net.Received.Arrived bytes), world.change socket (c => { c | left = rest }))
-          | [Net.Step.HangsUp, .._] => (Ok Net.Received.Closed, world)
-          | [Net.Step.Resets, .._] => (Err Net.Error.PeerGone, world)
-      else (Err Net.Error.Stale, world)
+        let (answer, left, waited) := Net.Step.receive limit.toMicros caller.left
+        (answer, world.change socket (c => { c | left = left }), waited)
+      else (Err Net.Error.Stale, world, 0)
 
 --| What a `send` of `pieces` to `socket` answers, and the world after it:
---| `PeerGone` once the program has finished sending.
+--| `PeerGone` once the program has finished sending, or when the caller's
+--| next step is to reset.
 def Net.World.send (world: Net.World) (socket: Socket) (pieces: List Bytes): (Result () Net.Error, Net.World) :=
   match List.get world.callers socket.toNumber with
     | None => (Err Net.Error.Stale, world)
     | Some caller =>
       if !caller.open then (Err Net.Error.Stale, world)
-      else if caller.finished then (Err Net.Error.PeerGone, world)
-      else (Ok (), world.change socket (c => { c | got = c.got ++ pieces }))
+      else if caller.finishedSending then (Err Net.Error.PeerGone, world)
+      else
+        match caller.left with
+          | [Net.Step.Resets, .._] => (Err Net.Error.PeerGone, world)
+          | _ => (Ok (), world.change socket (c => { c | got = c.got ++ pieces }))
 
---| [`Net.scripted`] with failures: `listen` and `send` answer the error
---| `faults` gives each, if it gives one, and the first `accept`s answer the
---| errors of `faults.accept`, one each, before the callers start to connect.
-def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net | e} a):
+--| [`Net.scriptedWith`], with what a wait does: `pause` is performed with
+--| the time each `receive` waited. [`Net.scriptedWith`] passes one that
+--| does nothing, and [`Net.scriptedTimed`] the clock's.
+def Net.scriptedOn (pause: Duration → {e} ()) (faults: Net.Faults)
+    (callers: List (List Net.Step)) (prog: () → {Net | e} a):
     {e} (a, List Net.Caller) :=
   let run: Net.World → {e} (a, List Net.Caller) :=
     handle prog() with
@@ -270,20 +403,22 @@ def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog:
       | Net.listen ask, resume => world =>
         match faults.listen with
           | Some error => resume (Err error) world
-          | None => resume (Ok { listener = Listener.fromNumber 0, port = ask.snd }) world
-      | Net.accept _, resume => world =>
+          | None =>
+            let answer := world.listen ask.snd
+            resume answer.fst answer.snd
+      | Net.accept listener, resume => world =>
         match world.refusals, world.toCome with
-          | [error, ..later], _ =>
-            resume (Err error) { refusals = later, toCome = world.toCome, callers = world.callers }
+          | [error, ..later], _ => resume (Err error) { world | refusals = later }
+          | [], _ if world.stopped listener => resume (Err Net.Error.Stale) world
           | [], [] => resume (Err Net.Error.Stopping) world
-          | [], [steps, ..rest] => resume (Ok (Socket.fromNumber world.callers.length)) {
-            refusals = [],
+          | [], [steps, ..rest] => resume (Ok (Socket.fromNumber world.callers.length)) { world |
             toCome = rest,
-            callers = world.callers ++ [{ left = steps, got = [], finished = False, open = True }]
+            callers = world.callers ++ [{ left = steps, got = [], finishedSending = False, open = True, reset = False }]
           }
       | Net.receive ask, resume => world =>
-        let answer := world.receive ask.fst
-        resume answer.fst answer.snd
+        let (answer, after, waited) := world.receive ask.fst ask.snd
+        pause (Duration.ofMicros waited)
+        resume answer after
       | Net.send ask, resume => world =>
         let (socket, pieces, _) := ask
         match faults.send with
@@ -291,22 +426,53 @@ def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog:
           | None =>
             let answer := world.send socket pieces
             resume answer.fst answer.snd
-      | Net.finish socket, resume => world =>
-        resume () (world.change socket (c => if c.open then { c | finished = True } else c))
-      | Net.close socket, resume => world => resume () (world.change socket (c => { c | open = False }))
-      | Net.stopListening _, resume => world => resume () world
-  run { refusals = faults.accept, toCome = callers, callers = [] }
+      | Net.askedToStop _, resume => world => resume (faults.asked world.callers.length) world
+      | Net.finishSending socket, resume => world =>
+        resume () (world.change socket (c => if c.open then { c | finishedSending = True } else c))
+      | Net.close socket, resume => world =>
+        resume ()
+          (world.change socket (c => { c | open = False, reset = c.reset || (c.open && Net.Step.unsaid c.left) }))
+      | Net.stopListening listener, resume => world =>
+        resume () { world |
+          ports = world.ports.withIndex.map (pair => if pair.fst == listener.toNumber then None else pair.snd)
+        }
+  run { ports = [], refusals = faults.accept, toCome = faults.intime callers, callers = [] }
+
+--| [`Net.scripted`] with failures: `listen` and `send` answer the error
+--| `faults` gives each, if it gives one, and the first `accept`s answer the
+--| errors of `faults.accept`, one each, before the callers start to connect.
+--| With `faults.stopAfter` the program is asked to stop while it serves
+--| that caller: as on the real network, it finds out at its next `accept`,
+--| which answers `Stopping`, and the callers after never connect.
+def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net | e} a):
+    {e} (a, List Net.Caller) :=
+  Net.scriptedOn (_ => ()) faults callers prog
+
+--| [`Net.scriptedWith`] on the program's clock, for a loop that keeps a
+--| limit on a whole request by reading `Clock.elapsed`: each `receive`
+--| pauses the clock ([`Clock.pause`]) for as long as it waited, which is
+--| its whole limit when it times out and a caller's `Waits` steps
+--| otherwise. Under [`Clock.fixed`] or [`Clock.ticking`] no real time
+--| passes, `elapsed` moves on, and so a caller who is silent, or who says a
+--| little every so often, runs the loop to its limit.
+def Net.scriptedTimed (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net, Clock | e} a):
+    {Clock | e} (a, List Net.Caller) :=
+  Net.scriptedOn (length => Clock.pause length) faults callers prog
 
 --| Runs `prog` against scripted callers, and gives back with its result
 --| what became of each caller who connected. The callers connect in order,
---| one at each `accept`; when none is left `accept` answers `Err Stopping`,
---| as it does when a service is asked to stop, so a serving loop ends. No
---| time passes: a time limit is met only by a caller with nothing left to
---| say. `listen` always succeeds, on the port asked for, `send` never
---| fails on an open socket ([`Net.scriptedWith`] makes them fail), and a
---| socket that has been closed is `Stale`. After `finish` the caller is
---| still open and its remaining steps can still be received; a `send` to
---| it is `PeerGone`.
+--| one at each `accept`, whichever listener it names, but for one that has
+--| been stopped, which is `Stale`; when none is left
+--| `accept` answers `Err Stopping`, as it does when a service is asked to
+--| stop, so a serving loop ends. No time passes: a time limit is met only
+--| by a caller with nothing left to say, or one whose `Waits` is longer,
+--| and it is met at every `receive`, so a loop that tries again after
+--| `TimedOut` needs a bound of its own, or [`Net.scriptedTimed`]. `listen`
+--| succeeds on a port no listener of the script has, `send` fails only
+--| after `finishSending` or to a caller about to reset
+--| ([`Net.scriptedWith`] makes them fail), and a socket that has been
+--| closed is `Stale`. After `finishSending` the caller is still open and
+--| its remaining steps can still be received.
 def Net.scripted (callers: List (List Net.Step)) (prog: () → {Net | e} a): {e} (a, List Net.Caller) :=
   Net.scriptedWith Net.Faults.none callers prog
 
@@ -367,7 +533,7 @@ test "Net.scripted: two callers, one after the other; the second is reset mid-wa
         [Net.Step.Says "b".utf8, Net.Step.Resets, Net.Step.Says "never".utf8]
       ]
       (Net.echoService 8080)).snd
-  callers.map (.heard) == ["a", "b"] ∧ callers.map (.left.length) == [1, 2]
+  callers.map (.heard) == ["a", ""] ∧ callers.map (.left.length) == [1, 2]
 
 test "Net.scripted: a socket used after it is closed is stale" :=
   (Net.scripted [[Net.Step.Says "x".utf8]] (() =>
@@ -396,6 +562,12 @@ test "Net.errorOf: a code it knows, the system's words for the rest, and never a
 
 test "Net.real under IO.simulate can't listen" := !(IO.simulate [] (() => Net.real (() => (Net.echoService 0) ()))).snd
 
+test "Net.real under IO.simulate can't send, even to a socket it made up" :=
+  match (IO.simulate [] (() =>
+    Net.real (() => Net.send (Socket.fromNumber 7, ["x".utf8], Duration.ofSeconds 1)))).snd with
+    | Err (Net.Error.Other _) => True
+    | _ => False
+
 test "Net.scriptedWith: listen can fail" :=
   !(Net.scriptedWith { listen = Some Net.Error.PortInUse, accept = [], send = None } [] (Net.echoService 8080)).fst
 
@@ -417,7 +589,7 @@ test "Net.scriptedWith: a send that fails gives the caller nothing, and the echo
       (Net.echoService 8080)).snd
   callers.map (.heard) == [""] ∧ callers.map (.open) == [False]
 
-test "Net.scripted: after finish the caller is open and can be read to its end, but not sent to" :=
+test "Net.scripted: after finishSending the caller is open and can be read to its end, but not sent to" :=
   let (answers, callers) :=
     Net.scripted [[Net.Step.Says "request".utf8, Net.Step.Says " and more".utf8, Net.Step.HangsUp]] (() =>
       match Net.accept (Listener.fromNumber 0) with
@@ -426,8 +598,8 @@ test "Net.scripted: after finish the caller is open and can be read to its end, 
           let limit := Duration.ofSeconds 1
           let first := Net.receive (socket, limit)
           let sent := Net.send (socket, ["answer".utf8], limit)
-          Net.finish socket
-          Net.finish socket
+          Net.finishSending socket
+          Net.finishSending socket
           let late := Net.send (socket, ["too late".utf8], limit)
           let rest := [Net.receive (socket, limit), Net.receive (socket, limit)]
           [
@@ -438,5 +610,161 @@ test "Net.scripted: after finish the caller is open and can be read to its end, 
           ])
   answers == [True, True, True, True]
     ∧ callers.map (.heard) == ["answer"]
-    ∧ callers.map (.finished) == [True]
+    ∧ callers.map (.finishedSending) == [True]
     ∧ callers.map (.open) == [True]
+
+test "Net.Step.inPieces: a caller who says it two bytes at a time is heard whole" :=
+  let steps := Net.Step.inPieces 2 "hello".utf8
+  let callers := (Net.scripted [steps ++ [Net.Step.HangsUp]] (Net.echoService 8080)).snd
+  steps.length == 3
+    ∧ (Net.Step.inPieces 0 "abc".utf8).length == 3
+    ∧ (Net.Step.inPieces 5 Bytes.empty).length == 0
+    ∧ callers.map (.heard) == ["hello"]
+    ∧ callers.map (.got.length) == [3]
+
+--| How many bytes each of two receives from the first caller gave.
+def Net.twoReceives (): {Net} List Nat := match Net.accept (Listener.fromNumber 0) with
+  | Err _ => []
+  | Ok socket =>
+    let size := (answer: Result Net.Received Net.Error) =>
+      match answer with
+        | Ok (Net.Received.Arrived bytes) => bytes.length
+        | _ => 0
+    [size (Net.receive (socket, Duration.ofSeconds 1)), size (Net.receive (socket, Duration.ofSeconds 1))]
+
+test "Net.scripted: one receive gives at most 64 KiB, and the rest comes at the next" :=
+  let big := Bytes.fromNats (List.replicate 70000 7)
+  (Net.scripted [[Net.Step.Says big]] Net.twoReceives).fst == [65536, 4464]
+
+test "Net.scripted: a caller who says no bytes has said nothing" :=
+  (Net.scripted [[Net.Step.Says Bytes.empty, Net.Step.Says "x".utf8, Net.Step.Says Bytes.empty]] Net.twoReceives).fst
+    == [1, 0]
+
+--| Receives once from the next caller and closes it.
+def Net.receiveAndClose (): {Net} () := match Net.accept (Listener.fromNumber 0) with
+  | Err _ => ()
+  | Ok socket =>
+    let _ := Net.receive (socket, Duration.ofSeconds 1)
+    Net.close socket
+
+test "Net.scripted: closing a caller who has more to say is a reset; one who has said it all, or hung up, isn't" :=
+  let callers :=
+    (Net.scripted
+      [
+        [Net.Step.Says "request".utf8, Net.Step.Says " and more".utf8],
+        [Net.Step.Says "request".utf8, Net.Step.HangsUp],
+        [Net.Step.Says "request".utf8],
+        [Net.Step.Says "request".utf8, Net.Step.Waits (Duration.ofSeconds 3600), Net.Step.Says "the next".utf8]
+      ]
+      (() =>
+        Net.receiveAndClose ()
+        Net.receiveAndClose ()
+        Net.receiveAndClose ()
+        Net.receiveAndClose ())).snd
+  callers.map (.reset) == [True, False, False, False]
+
+test "Net.scripted: a send to a caller who has reset is PeerGone, and to one who has hung up is sent" :=
+  (Net.scripted [[Net.Step.Resets], [Net.Step.HangsUp]] (() =>
+    match (Net.accept (Listener.fromNumber 0), Net.accept (Listener.fromNumber 0)) with
+      | (Ok gone, Ok quiet) =>
+        (Net.send (gone, ["x".utf8], Duration.ofSeconds 1), Net.send (quiet, ["x".utf8], Duration.ofSeconds 1))
+          == (Err Net.Error.PeerGone, Ok ())
+      | _ => False)).fst
+
+test "Net.scripted: port 0 gets a port, a port twice is PortInUse, and stopping gives it back" :=
+  (Net.scripted [] (() =>
+    let port := (answer: Result Net.Listening Net.Error) =>
+      match answer with
+        | Ok listening => listening.port
+        | Err Net.Error.PortInUse => 1
+        | Err _ => 2
+    let first := Net.listen (Net.Interface.Loopback, 0)
+    let second := Net.listen (Net.Interface.Loopback, 8080)
+    let third := Net.listen (Net.Interface.Everywhere, 8080)
+    match second with
+      | Err _ => []
+      | Ok listening =>
+        Net.stopListening listening.listener
+        [
+          port first,
+          port second,
+          port third,
+          port (Net.listen (Net.Interface.Loopback, 8080)),
+          port (Net.listen (Net.Interface.Loopback, 49153)),
+          port (Net.listen (Net.Interface.Loopback, 0)),
+          port (Net.listen (Net.Interface.Loopback, 65536))
+        ])).fst
+    == [49152, 8080, 1, 8080, 49153, 49154, 2]
+
+--| Counts the bytes `socket`'s caller says before `deadline` on the
+--| elapsed clock, trying again after each receive, for at most `turns`
+--| receives: the loop a server keeps a limit on a whole request with.
+def Net.hearUntil (socket: Socket) (deadline: Duration) (heard: Nat): (turns: Nat) → {Net, Clock} Nat
+  | 0 => heard
+  | Succ turns =>
+    let now := (Clock.elapsed ()).toMicros
+    if now >= deadline.toMicros then heard
+    else
+      match Net.receive (socket, Duration.ofMicros (deadline.toMicros - now)) with
+        | Ok (Net.Received.Arrived bytes) => Net.hearUntil socket deadline (heard + bytes.length) turns
+        | Ok Net.Received.TimedOut => Net.hearUntil socket deadline heard turns
+        | _ => heard
+
+--| What [`Net.hearUntil`] heard of the first caller in three seconds, and
+--| what the clock read afterwards.
+def Net.threeSeconds (): {Net, Clock} (Nat, Duration) := match Net.accept (Listener.fromNumber 0) with
+  | Err _ => (0, Clock.elapsed ())
+  | Ok socket =>
+    let heard := Net.hearUntil socket (Duration.ofSeconds 3) (heard := 0) (turns := 100)
+    (heard, Clock.elapsed ())
+
+test "Net.scriptedTimed: a caller who says a byte every two seconds is cut off at the three-second limit" :=
+  let drip := [
+    Net.Step.Says "a".utf8,
+    Net.Step.Waits (Duration.ofSeconds 2),
+    Net.Step.Says "b".utf8,
+    Net.Step.Waits (Duration.ofSeconds 2),
+    Net.Step.Says "c".utf8
+  ]
+  (Clock.fixed (Instant.ofSeconds 0) (() => Net.scriptedTimed Net.Faults.none [drip] Net.threeSeconds)).fst
+    == (2, Duration.ofSeconds 3)
+
+test "Net.scriptedTimed: a silent caller costs the limit and no more" :=
+  (Clock.fixed (Instant.ofSeconds 0) (() => Net.scriptedTimed Net.Faults.none [[]] Net.threeSeconds)).fst
+    == (0, Duration.ofSeconds 3)
+
+test "Net.scripted: with no clock a wait longer than the limit times out, and a shorter one is waited out" :=
+  (Net.scripted [[Net.Step.Waits (Duration.ofMillis 1500), Net.Step.Says "late".utf8]] Net.twoReceives).fst == [0, 4]
+
+test "Net.scriptedWith: asked to stop while serving the second caller, the third never connects" :=
+  let (served, callers) :=
+    Net.scriptedWith
+      { listen = None, accept = [], send = None, stopAfter = Some 2 }
+      [[Net.Step.Says "a".utf8, Net.Step.HangsUp], [Net.Step.Says "b".utf8, Net.Step.HangsUp], [Net.Step.Says "c".utf8]]
+      (Net.echoService 8080)
+  served ∧ callers.map (.heard) == ["a", "b"] ∧ callers.map (.open) == [False, False]
+
+test "Net.scripted: accept on a listener that has been stopped is Stale, though a caller waits" :=
+  (Net.scripted [[Net.Step.Says "x".utf8]] (() =>
+    match Net.listen (Net.Interface.Loopback, 8080) with
+      | Err _ => False
+      | Ok listening =>
+        Net.stopListening listening.listener
+        match Net.accept listening.listener with
+          | Err Net.Error.Stale => True
+          | _ => False)).fst
+
+test "Net.askedToStop: false until the caller of stopAfter connects, and under IO.simulate" :=
+  let asked :=
+    (Net.scriptedWith
+      { listen = None, accept = [], send = None, stopAfter = Some 2 }
+      [[Net.Step.HangsUp], [Net.Step.HangsUp], [Net.Step.HangsUp]]
+      (() =>
+        let before := Net.askedToStop ()
+        let _ := Net.accept (Listener.fromNumber 0)
+        let during := Net.askedToStop ()
+        let _ := Net.accept (Listener.fromNumber 0)
+        [before, during, Net.askedToStop ()])).fst
+  asked == [False, False, True]
+    ∧ (Net.scripted [[]] (() => Net.askedToStop ())).fst == False
+    ∧ (IO.simulate [] (() => Net.real (() => Net.askedToStop ()))).snd == False

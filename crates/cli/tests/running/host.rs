@@ -148,9 +148,10 @@ def main(): {IO} () := Clock.real (() =>
   let after := Clock.elapsed ()
   let took := between.toMicros - before.toMicros
   IO.print (if took >= 60000 && took < 60000000 then "a pause of 60 ms took that, and under a minute" else "a pause of 60 ms took ${took} µs")
-  IO.print (if before.toMicros <= between.toMicros && between.toMicros <= after.toMicros then "never back" else "the clock went back"))
+  IO.print (if before.toMicros <= between.toMicros && between.toMicros <= after.toMicros then "never back" else "the clock went back")
+  IO.print (if before.toMicros < 1000000 then "the first reading is where it counts from" else "the first reading was ${before.toMicros} µs"))
 "#;
-const PAUSE_SAYS: &str = "a pause of 60 ms took that, and under a minute\nnever back\n";
+const PAUSE_SAYS: &str = "a pause of 60 ms took that, and under a minute\nnever back\nthe first reading is where it counts from\n";
 
 /// Sets the variables [`CLOCK_AND_ENV`] reads: one with text, and one whose
 /// value isn't Unicode (a lone 0xFF between letters).

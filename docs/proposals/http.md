@@ -13,8 +13,10 @@ the unread bytes and reads them again from the front when more arrive,
 instead of keeping its place; chunk extensions and trailers are refused, not
 skipped; `Expect` is a 417; a header value that isn't UTF-8 is a 400. Where
 §4.4 says nothing about the path, the reader refuses a bad escape and a
-decoded control byte (NUL too) with 400, drops empty segments, and leaves
-`+` in a query as it is.
+decoded control byte (NUL too) with 400, and leaves `+` in a query as it
+is. A path has one spelling (D4185, SW-7746): an empty segment, a `.` or
+`..` segment and an escape of an unreserved character are 400, and a slash
+at the end is kept, so `/admin/` is not `/admin`.
 
 **Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
 which set the service papers side by side. Where they differed, the first
@@ -171,7 +173,7 @@ def Bytes.span (bytes: Bytes) (passes: Byte → Bool): (Bytes, Bytes)
 def Bytes.concat (pieces: List Bytes): Bytes                   -- one buffer of the total length, one copy
 def Text.utf8 (text: Text): Bytes                              -- always works
 def Bytes.toText (bytes: Bytes): Option Text                   -- None unless valid UTF-8
-def Bytes.toTextLossy (bytes: Bytes): Text                     -- U+FFFD for each bad sequence; for logs
+def Bytes.toTextLossy (bytes: Bytes): Text                     -- one U+FFFD for each maximal bad part; for logs
 ```
 
 - **To a programmer** it is opaque in practice: built from text, from the
