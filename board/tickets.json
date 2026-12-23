@@ -70538,14 +70538,14 @@
     {
       "id": 7552,
       "title": "Lean benchmarks 2: countdown, collatz, fannkuch and n-body in both languages",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.",
+      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.\n\nDone 23 Dec (lane/SW-7552): countdown (+ plain twin, style P/E so it stays out of the means), collatz, fannkuch (n = 10), n-body (2,000,000 steps). Both sides print the same bytes; answers checked against Python (collatz) and the Game's figures (fannkuch 7, n-body 1,000). First look, cycles native/Lean: countdown 1.6 (on SW-7542's build; today's main about 220, extrapolated from 2M steps), twin 1.6, collatz 4.0, fannkuch 8, n-body 15. Findings to file: State with Partial gets nothing from SW-7542; Float operations go through runtime primitive dispatch in native code; (2 ..< n).foldLeft builds the list; false W-ARRAY-COPY in fannkuch and n-body. Model result: claude-sonnet-5-6, worked, 20 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
