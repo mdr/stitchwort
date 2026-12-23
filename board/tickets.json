@@ -1,5 +1,5 @@
 {
-  "next": 7644,
+  "next": 7646,
   "tickets": [
     {
       "id": 47,
@@ -71740,7 +71740,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.\n\n23 Dec 16:20: built, Opus, 36 min (est. 30): no closures left at any number of parts; every row of the review's table below its base but the pair (21% over, explained). Worse than filed: on main 24 (a ∧ b) parts joined by ∨ make 96,331 lines of IR and 48 parts don't build in 30 s; now 233 and 449 lines. Fable review started.",
+      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.\n\n23 Dec 16:20: built, Opus, 36 min (est. 30): no closures left at any number of parts; every row of the review's table below its base but the pair (21% over, explained). Worse than filed: on main 24 (a ∧ b) parts joined by ∨ make 96,331 lines of IR and 48 parts don't build in 30 s; now 233 and 449 lines. Fable review started.\n\n23 Dec 16:37: Fable review: merge. 200 random programs agree on five routes, no code growth against main. Two medium follow-ups filed; comment and log corrected by the orchestrator. Merges after SW-7581's checks.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71970,6 +71970,35 @@
         "kind:bug"
       ],
       "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7644,
+      "title": "Nests of 20 or more small helpers run up to 2.7x slower since SW-7627 (Option chain of 20: 0.244 G against 0.092 G; 48 unless calls: 0.353 against 0.148)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7645,
+      "title": "1,600 helpers nested inside each other build in 22 s and 726 MB since SW-7627, against 4 s and 221 MB",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "F1 of docs/reviews/SW-7627-review.md; docs/reviews/SW-7627-probes/deep.py writes the program. The time is in the optimiser or the bytecode compiler, not profiled. Nothing under a few hundred deep is affected. A cap on how deep the free rule nests would bound it. Run under a memory cap.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
