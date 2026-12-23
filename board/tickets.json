@@ -1,5 +1,5 @@
 {
-  "next": 7529,
+  "next": 7531,
   "tickets": [
     {
       "id": 47,
@@ -69968,14 +69968,14 @@
     {
       "id": 7518,
       "title": "[Opus] Borrowing: one caller that hands its own reference stops every caller from lending theirs (2025 day 9: 15%)",
-      "status": "review",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).\n\n23 Dec 06:41: built as lending copies: callers that lend call f[lend], owners keep the code they had. The review's lookup loop -14.2% cycles (back to its level before SW-7508), const-fold -2.1%, core ten -0.3%, 2021 day 15 +1.1% at the same instructions, formatter's cached build +4.7% instructions. Opus review started, to report by 07:40. Model result: Opus, worked (review pending), 53 min (est. 60).",
+      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).\n\n23 Dec 06:41: built as lending copies: callers that lend call f[lend], owners keep the code they had. The review's lookup loop -14.2% cycles (back to its level before SW-7508), const-fold -2.1%, core ten -0.3%, 2021 day 15 +1.1% at the same instructions, formatter's cached build +4.7% instructions. Opus review started, to report by 07:40. Model result: Opus, worked (review pending), 53 min (est. 60).\n\n23 Dec 07:33: review says not yet (docs/reviews/SW-7518-review.md on lane/SW-7518): memory-safe and right everywhere, but a value marked Shared may be the last holder and is lent anyway, so an array changed in place on main is copied every step (20,000 steps over 100,000 entries: 0.011 to about 29 G cycles). Fix the reviewer tried: owned(st) in hands_over; the lookup loop keeps -37% instructions; core ten not measured with it. Core ten without it: -0.01% cycles. So the gain is the lookup loop (-14.5%) and const-fold (-2.0%). Next: the fix, the ignored test turned on, f[lend] and [reuse] out of messages, core ten again, second look.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70123,6 +70123,35 @@
       ],
       "epic": "performance",
       "body": "Used on 23 Dec 2026 for the figure 2.35x / 1.90x. It has this machine's paths in it; bench/compare/compare.py times with hyperfine and has no --optimize column.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7529,
+      "title": "Names of compiled copies reach the user: 'copied in Main.step[reuse]' in the array-copy note and --profile",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "On main today for [reuse]; SW-7518 would add [lend]. shared::source_name could drop both. From SW-7518's review. Goes with SW-7507.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7530,
+      "title": "An array inside a record that is freed early is copied on every step when its function borrows (main, without a cold caller)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "SW-7518's review, finding 1: main is as slow on the first two programs once the cold caller is removed. Same cause: Shared means another reference existed when the register was filled, not now.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
