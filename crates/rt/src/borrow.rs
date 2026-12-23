@@ -275,25 +275,6 @@ impl Params {
         self.reason[t][p] = Some(why);
         Some(t)
     }
-
-    /// Makes the lending copy of `t` own what `t` owns, but for what the copy
-    /// is there to borrow; the copy, if that changed it.
-    fn follow(&mut self, t: usize, copies: &HashMap<u32, Lender>) -> Option<usize> {
-        let to = copies.get(&(t as u32))?;
-        let copy = to.copy as usize;
-        let mut changed = false;
-        for p in 0..self.borrowed[t].len() {
-            if self.borrowed[copy][p]
-                && !self.borrowed[t][p]
-                && to.lends.binary_search(&(p as u32)).is_err()
-            {
-                self.borrowed[copy][p] = false;
-                self.reason[copy][p] = self.reason[t][p];
-                changed = true;
-            }
-        }
-        changed.then_some(copy)
-    }
 }
 
 fn has_holes(code: &Code) -> bool {
@@ -804,16 +785,40 @@ pub fn taken_apart(funcs: &[Option<Func>]) -> Vec<Vec<bool>> {
 /// Infers which parameters of `funcs` (by global index) are borrowed.
 /// `others` are the bodies that call them but take no part (lambdas,
 /// constants, the entry): only their tail calls matter (O8).
+pub fn infer(funcs: &[Option<Func>], others: &[&Code], plain: &[bool]) -> Inference {
+    solve(funcs, others, plain, &HashMap::default(), None)
+}
+
+/// [`infer`] for functions some of which have a lending copy: `copies` gives
+/// it, by the function's global index: another of `funcs`, with the same
+/// code. A call of the function calls the copy instead, unless it hands over a
+/// value at a parameter the copy is there to borrow ([`hands_over`]).
 ///
-/// `copies` gives a function's lending copy, by global index: another of
-/// `funcs`, with the same code. A call of the function calls the copy
-/// instead, unless it hands over a value at a parameter the copy is there to
-/// borrow; at any other the copy owns what the function owns.
-pub fn infer(
+/// `alone` is what [`infer`] finds with no copies, and this starts from it, a
+/// copy with its original's flags but for its `lends`. Flags only move towards
+/// owned, so: **no function, original or copy, borrows a parameter that is
+/// owned in `alone`, except a copy at the parameters it was made to lend, and
+/// those only from callers that keep the value.** Starting with everything
+/// borrowed would not do: a call sorted to one body would leave the other
+/// without the mark it gives both in `alone`, and a value marked
+/// [`St::Shared`], which marks nothing, may be the last reference by the time
+/// the other body borrows it and copies the array in it.
+pub fn infer_lending(
     funcs: &[Option<Func>],
     others: &[&Code],
     plain: &[bool],
     copies: &HashMap<u32, Lender>,
+    alone: &Inference,
+) -> Inference {
+    solve(funcs, others, plain, copies, Some(alone))
+}
+
+fn solve(
+    funcs: &[Option<Func>],
+    others: &[&Code],
+    plain: &[bool],
+    copies: &HashMap<u32, Lender>,
+    alone: Option<&Inference>,
 ) -> Inference {
     let n = funcs.len();
     let mut refused: HashSet<Site> = HashSet::default();
@@ -852,6 +857,19 @@ pub fn infer(
             }
         }
     }
+    if let Some(alone) = alone {
+        for (g, why) in alone.reason.iter().enumerate() {
+            let to = copies.get(&(g as u32));
+            for (p, why) in why.iter().enumerate().filter(|(_, why)| why.is_some()) {
+                at.borrowed[g][p] = false;
+                at.reason[g][p] = *why;
+                if let Some(to) = to.filter(|to| !to.lends.contains(&(p as u32))) {
+                    at.borrowed[to.copy as usize][p] = false;
+                    at.reason[to.copy as usize][p] = *why;
+                }
+            }
+        }
+    }
     let group = strong_groups(&edges, &live);
     let mut order: Vec<usize> = (0..n).filter(|g| live[*g]).collect();
     order.sort_by_key(|g| group[*g]);
@@ -873,9 +891,6 @@ pub fn infer(
                 }
             }
         }
-    }
-    for t in copies.keys() {
-        at.follow(*t as usize, copies);
     }
     let mut stale = vec![true; n + others.len()];
     let flipped = |stale: &mut Vec<bool>, t: usize| {
@@ -942,10 +957,6 @@ pub fn infer(
                             }
                         } else if let Some(t) = at.mark(g, m) {
                             flipped(&mut stale, t);
-                            if let Some(copy) = at.follow(t, copies) {
-                                flipped(&mut stale, copy);
-                                outer = true;
-                            }
                             changed = true;
                             if t != g && group[t] != group[g] {
                                 outer = true;
@@ -1001,9 +1012,6 @@ pub fn infer(
                     && let Some(t) = at.mark(usize::MAX, m)
                 {
                     flipped(&mut stale, t);
-                    if let Some(copy) = at.follow(t, copies) {
-                        flipped(&mut stale, copy);
-                    }
                     outer = true;
                 }
             }
@@ -1136,9 +1144,19 @@ pub fn apply(program: &Program, image: &mut Image) {
         .collect();
     let plain: Vec<bool> = image.pool.iter().map(|v| !v.owns()).collect();
     let (inference, other_codes) = {
-        let (funcs, others) = bodies(program, image, &plain);
+        let (mut funcs, others) = bodies(program, image, &plain);
         let codes: Vec<&Code> = others.iter().map(|c| &image.codes[*c as usize]).collect();
-        (infer(&funcs, &codes, &plain, &copies), others)
+        let found = if copies.is_empty() {
+            infer(&funcs, &codes, &plain)
+        } else {
+            let all = funcs.clone();
+            for to in copies.values() {
+                funcs[to.copy as usize] = None;
+            }
+            let alone = infer(&funcs, &codes, &plain);
+            infer_lending(&all, &codes, &plain, &copies, &alone)
+        };
+        (found, others)
     };
     if !copies.is_empty() {
         let sites = (image.global_code.iter().enumerate())

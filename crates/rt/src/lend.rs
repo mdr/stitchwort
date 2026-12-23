@@ -12,7 +12,7 @@
 //! This pass gives such a function a second body, `f[lend]`, that borrows
 //! what `f` owns. The callers are then sorted one by one: a call that hands
 //! over nothing the copy borrows calls the copy, any other calls `f`, which
-//! is compiled as if there were no copy.
+//! owns what it would if there were no copy.
 //!
 //! - **Which parameters.** Those that are owned only because of callers (not
 //!   because `f` reuses the cell, say: [`by_callers`]), and that `f` takes
@@ -47,11 +47,14 @@
 //!    every call seen under its final choice.
 //! 3. A call that is the last use of an owned value never lends that value to
 //!    the copy, even if the value had another holder when it was read: that
-//!    one may be gone. And at every other parameter the copy owns what `f`
-//!    owns. So the copy only borrows, beyond what `f` does, what its caller
-//!    goes on holding: no tail call is lost, no value that `f` would have freed
-//!    as it went, or changed in place, is held until `f` returns, and peak
-//!    memory doesn't rise.
+//!    one may be gone.
+//! 4. The flags start from those found with no copies
+//!    ([`borrow::infer_lending`]), so no function, `f` or copy, borrows a
+//!    parameter it would own if there were no copies, except the copy at the
+//!    parameters it is there to lend. With 3, what the copies borrow and `f`
+//!    alone would not is only what a caller goes on holding: no tail call is
+//!    lost, no value that `f` would have freed as it went, or changed in place,
+//!    is held until `f` returns, and peak memory doesn't rise.
 
 use stitchwort_core::collections::{HashMap, HashSet};
 
@@ -109,7 +112,7 @@ fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
     let (funcs, others) = borrow::bodies(program, &image, &plain);
     let others: Vec<&Code> = others.iter().map(|c| &image.codes[*c as usize]).collect();
     let n = funcs.len();
-    let alone = borrow::infer(&funcs, &others, &plain, &HashMap::default());
+    let alone = borrow::infer(&funcs, &others, &plain);
     let apart = borrow::taken_apart(&funcs);
     let mut chosen: Vec<(u32, Vec<u32>)> = (0..n)
         .filter(|g| matches!(program.globals[*g].reuse, Reuse::None | Reuse::Copies(_)))
@@ -138,7 +141,7 @@ fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
                 ..*f
             })
         }));
-        let found = borrow::infer(&all, &others, &plain, &copies);
+        let found = borrow::infer_lending(&all, &others, &plain, &copies, &alone);
         let called = called(&all, &others, n, &copies, &found);
         chosen.retain(|(g, lends)| {
             let c = copies[g].copy;

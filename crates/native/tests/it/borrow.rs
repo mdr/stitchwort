@@ -425,15 +425,195 @@ def main(): {IO} () :=
   let t := build 4
   IO.print \"${loop 50 t (MkPack (Array.replicate 100 1) 0)} ${cold 12} ${loop 1 t (MkPack (Array.replicate 100 1) 0)}\"
 ";
+    changes_in_place(source, "put");
+}
+
+/// `name` has a lending copy, `source` copies no array on its way, and no body,
+/// original or copy, borrows a parameter that is owned when there are no
+/// lending copies, but for a copy at the parameters it was made to lend.
+fn changes_in_place(source: &str, name: &str) {
+    use stitchwort_rt::ir::Reuse;
+    let (source, copy) = (source.to_string(), format!(".{name}[lend]"));
     with_stack(STACK, move || {
-        let (program, limits) = lowered(source);
+        let (program, limits) = lowered(&source);
         assert!(
-            (program.globals.iter()).any(|g| g.name.ends_with("put[lend]")),
-            "`put` has no lending copy"
+            (program.globals.iter()).any(|g| g.name.ends_with(&copy)),
+            "there is no {copy}"
         );
-        stitchwort_rt::reset_array_copies();
-        let (_, ran) = on_machine(&program, limits);
-        assert!(ran.is_ok(), "{ran:?}");
-        assert_eq!(stitchwort_rt::array_copies().count, 0);
+        let (mut alone, _) = lowered(&source);
+        (alone.globals).retain(|g| !matches!(g.reuse, Reuse::Lends { .. }));
+        let image = stitchwort_rt::code::compile(&program);
+        let image_alone = stitchwort_rt::code::compile(&alone);
+        let borrows = |image: &stitchwort_rt::code::Image, g: usize, p: usize| {
+            image.global_code[g]
+                .is_some_and(|c| image.codes[c as usize].borrowed.get(p) == Some(&true))
+        };
+        for (g, global) in program.globals.iter().enumerate() {
+            let Some(code) = image.global_code[g] else {
+                continue;
+            };
+            let (of, lends) = match &global.reuse {
+                Reuse::Lends { of, params } => (of.0 as usize, &params[..]),
+                _ => (g, &[][..]),
+            };
+            for p in 0..image.codes[code as usize].params as usize {
+                assert!(
+                    !borrows(&image, g, p)
+                        || borrows(&image_alone, of, p)
+                        || lends.contains(&(p as u32)),
+                    "{} borrows parameter {p}, owned without the copies",
+                    global.name
+                );
+            }
+        }
+        for program in [&program, &alone] {
+            stitchwort_rt::reset_array_copies();
+            let (_, ran) = on_machine(program, limits);
+            assert!(ran.is_ok(), "{ran:?}");
+            assert_eq!(stitchwort_rt::array_copies().count, 0);
+        }
     });
+}
+
+/// Types and functions the next four tests share. In each, `many` keeps its
+/// tree and makes its array, so its call goes to a lending copy, and `loop`
+/// hands its tree over beside an array whose other holder is gone by the call.
+/// The original must own its array though only `many`'s call says so.
+const PACKS: &str = "import Std (IO, List, Nat, Array)
+
+type Tree =
+  | Leaf
+  | Node (left: Tree) (key: Nat) (right: Tree)
+
+type Pack =
+  | MkPack (cells: Array Nat) (size: Nat)
+
+def build: Nat → Tree
+  | Zero => Leaf
+  | Succ d => Node (build d) d (build d)
+
+def sizeOf: Pack → Nat → Nat
+  | MkPack cells size, Zero => size
+  | MkPack cells size, Succ n => sizeOf (MkPack cells (size + 1)) n
+
+";
+
+#[test]
+fn an_original_owns_what_its_lenders_hand_over() {
+    let source = "def put (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) n
+  | Node l k r, cells => if n % 2 == 0 then put n l cells else put (n + k) r cells
+
+def loop: Nat → Pack → Nat
+  | Zero, p => sizeOf p 0
+  | Succ n, p =>
+    let cells := p.cells
+    let s := sizeOf p (n % 3)
+    let next := put n (build (n % 2)) cells
+    loop n (MkPack next (s % 1000))
+
+def many: Nat → Nat → Tree → Nat
+  | Zero, acc, t => acc
+  | Succ n, acc, t => many n (acc + (put n t (Array.replicate 100 n)).getOr 2 0) t
+
+def main(): {IO} () :=
+  let t := build 3
+  IO.print \"${loop 50 (MkPack (Array.replicate 100 1) 0)} ${many 3 0 t} ${many 2 1 t}\"
+";
+    changes_in_place(&format!("{PACKS}{source}"), "put");
+}
+
+/// The same through a second function that tail-calls the first.
+#[test]
+fn an_original_owns_it_through_a_tail_call() {
+    let source = "def put (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) n
+  | Node l k r, cells => if n % 2 == 0 then put n l cells else put (n + k) r cells
+
+def via (n: Nat) (t: Tree) (cells: Array Nat): Array Nat :=
+  match t with
+    | Leaf => put n t cells
+    | Node l k r => if n % 3 == 0 then via (n / 3) l cells else put n r cells
+
+def loop: Nat → Pack → Nat
+  | Zero, p => sizeOf p 0
+  | Succ n, p =>
+    let cells := p.cells
+    let s := sizeOf p (n % 3)
+    let next := via n (build (n % 3)) cells
+    loop n (MkPack next (s % 1000))
+
+def many: Nat → Nat → Tree → Nat
+  | Zero, acc, t => acc
+  | Succ n, acc, t => many n (acc + (via n t (Array.replicate 100 n)).getOr 2 0) t
+
+def main(): {IO} () :=
+  let t := build 3
+  IO.print \"${loop 50 (MkPack (Array.replicate 100 1) 0)} ${many 3 0 t} ${many 2 1 t}\"
+";
+    changes_in_place(&format!("{PACKS}{source}"), "via");
+}
+
+/// The same for two functions that call each other.
+#[test]
+fn an_original_owns_it_in_a_group() {
+    let source = "def even (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) n
+  | Node l k r, cells => if n % 3 == 0 then odd n l cells else even (n + k) r cells
+
+def odd (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) (n + 1)
+  | Node l k r, cells => if n % 2 == 0 then even n l cells else even (n + 1) r cells
+
+def loop: Nat → Pack → Nat
+  | Zero, p => sizeOf p 0
+  | Succ n, p =>
+    let cells := p.cells
+    let s := sizeOf p (n % 3)
+    let next := odd n (build (n % 3)) cells
+    loop n (MkPack next (s % 1000))
+
+def many: Nat → Nat → Tree → Nat
+  | Zero, acc, t => acc
+  | Succ n, acc, t => many n (acc + (even n t (Array.replicate 100 n)).getOr 2 0) t
+
+def main(): {IO} () :=
+  let t := build 3
+  IO.print \"${loop 50 (MkPack (Array.replicate 100 1) 0)} ${many 3 0 t} ${many 2 1 t}\"
+";
+    changes_in_place(&format!("{PACKS}{source}"), "even");
+}
+
+/// The same with the array's other holder a closure.
+#[test]
+fn an_original_owns_what_a_closure_held() {
+    let source = "def put (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) n
+  | Node l k r, cells => if n % 2 == 0 then put n l cells else put (n + k) r cells
+
+type Run =
+  | MkRun (run: Nat → Nat)
+
+def go: List Run → Nat → Nat
+  | [], x => x
+  | [MkRun f, ..rest], x => go rest (f x)
+
+def loop: Nat → Pack → Nat
+  | Zero, p => sizeOf p 0
+  | Succ n, p =>
+    let cells := p.cells
+    let s := sizeOf p (n % 3)
+    let g := go [MkRun (x => x + cells.getOr (x % 5) 0), MkRun (x => x + 1)] s
+    let next := put n (build (n % 2)) cells
+    loop n (MkPack next (g % 1000))
+
+def many: Nat → Nat → Tree → Nat
+  | Zero, acc, t => acc
+  | Succ n, acc, t => many n (acc + (put n t (Array.replicate 100 n)).getOr 2 0) t
+
+def main(): {IO} () :=
+  let t := build 3
+  IO.print \"${loop 50 (MkPack (Array.replicate 100 1) 0)} ${many 3 0 t} ${many 2 1 t}\"
+";
+    changes_in_place(&format!("{PACKS}{source}"), "put");
 }

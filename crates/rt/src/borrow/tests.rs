@@ -75,7 +75,12 @@ fn with_copies(codes: &[Code], used: &[bool], copies: &HashMap<u32, Lender>) -> 
             })
         })
         .collect();
-    infer(&funcs, &[], &[true], copies)
+    let mut originals = funcs.clone();
+    for to in copies.values() {
+        originals[to.copy as usize] = None;
+    }
+    let alone = infer(&originals, &[], &[true]);
+    infer_lending(&funcs, &[], &[true], copies, &alone)
 }
 
 fn one(code: Code) -> Inference {
