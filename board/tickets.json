@@ -70523,14 +70523,14 @@
     {
       "id": 7551,
       "title": "Lean benchmarks 1: harness: style and lean keys, an average per style, the core ten's three mixed pairs labelled with a corrected average beside, gap.py as task bench:cycles; the note brought in line with Matt's answers",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.",
+      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.\n\nLane (Sonnet): harness built. programs.toml: set general, style ours/theirs, lean key. Present styles: expressions and scan E/P, dijkstra L/P, and bridge E/P too (its Std.Parse reader is about 60% of its cycles); mapops L/L; the rest P/P. New twins dijkstra-plain and bridge-plain give the like-for-like core mean 10 rows. gap.py is bench/compare/cycles.py, task bench:cycles. Note's sealed-set and outside-reader parts rewritten. No full benchmark run. Findings: W-ARRAY-COPY fires on dijkstra-plain though the run makes no copies.\nModel result: Sonnet, worked, 25 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
