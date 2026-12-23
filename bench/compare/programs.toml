@@ -321,3 +321,11 @@ set = "general"
 style = "L/L"
 args = ["300000"]
 stitchwort = "bench/compare/logsum/main.sw"
+
+# `map`, `filter`, `zip`, a fold, a sort with a comparator and 50 composed
+# closures over 2,000,000 numbers, each library's own functions.
+[pipeline]
+set = "general"
+style = "L/L"
+args = ["2000000"]
+stitchwort = "bench/compare/pipeline/main.sw"

@@ -104,3 +104,7 @@ root = "Compare.KNucleotideHash"
 [[lean_exe]]
 name = "logsum"
 root = "Compare.Logsum"
+
+[[lean_exe]]
+name = "pipeline"
+root = "Compare.Pipeline"
