@@ -129,7 +129,16 @@ tasks:
 
   # ------------------------------------------------------------- building
 
+  # A dependency of the heavy tasks lanes run: waits, saying so, while a lane
+  # has a quiet window for timing (dev/quiet; QUIET_WINDOW=1 skips it).
+  quiet:gate:
+    internal: true
+    silent: true
+    cmds:
+      - '{{.ROOT_DIR}}/dev/quiet gate'
+
   build:
+    deps: [quiet:gate]
     desc: Build the release CLI with native code, and its runtime library, in target/release
     summary: |
       Builds `stitchwort` (with `--features stitchwort-cli/dev`, so
@@ -141,6 +150,7 @@ tasks:
       - cargo build --release -p stitchwort-cli -p stitchwort-standalone {{.DEV_FEATURES}}
 
   build:base:
+    deps: [quiet:gate]
     desc: "Build a baseline release binary from a commit into a scratch folder, compiled locally (task build:base -- [--dev] [--out DIR] [COMMIT])"
     summary: |
       Checks COMMIT out (default: the merge base with main) as a detached
@@ -166,6 +176,7 @@ tasks:
   # ---------------------------------------------------------------- tests
 
   test:lane:
+    deps: [quiet:gate]
     desc: 'Lane tier, under 10 s: a handful of fast tests for one AREA (task test:lane AREA=syntax)'
     summary: |
       The lane tier: what a subagent runs while working, under 10 s.
@@ -188,6 +199,7 @@ tasks:
       - '{{.GUARD}} --cap-gb {{.MEM_CAP_LANE}} -- cargo nextest run --release $({{.SCOPE}} --profile lane-{{.AREA}} -- {{.CLI_ARGS}}) --profile lane-{{.AREA}} {{.CLI_ARGS}}'
 
   test:one:
+    deps: [quiet:gate]
     desc: "Tests matching a filter that names a package, at the broad sample (task test:one -- -E 'package(stitchwort-core) & test(name)')"
     summary: |
       Runs the tests matching the nextest arguments after `--`, a filterset
@@ -246,6 +258,7 @@ tasks:
         {{.GUARD}} --cap-gb {{.MEM_CAP_BROAD}} -- cargo nextest run --release $scope "$@"
 
   test:guards:
+    deps: [quiet:gate]
     desc: 'The cheap guard tests the verifier runs after every code merge (SW-6490)'
     summary: |
       Tests that pin incidental detail of the code and drifted unseen
@@ -263,6 +276,7 @@ tasks:
         STITCHWORT_TEST_THREADS=2 NEXTEST_TEST_THREADS=2 nice -n 19 {{.GUARD}} --cap-gb {{.MEM_CAP_SELECTED}} -- cargo nextest run --release $scope "$@"
 
   test:example:
+    deps: [quiet:gate]
     desc: 'Check one example''s snapshots: NAME is part of a file or project folder name, or a comma-separated list (task test:example NAME=test-hole); UPDATE=1 records changed message snapshots'
     summary: |
       Runs only the CLI's example and project tests, filtered by NAME: the
@@ -328,6 +342,7 @@ tasks:
       - '{{.ROOT_DIR}}/dev/test-count -- {{.CLI_ARGS}}'
 
   test:affected:
+    deps: [quiet:gate]
     desc: "Run the tests a diff can affect (task test:affected; -- --dry-run prints only, --explain says why)"
     summary: |
       Picks the nextest filter for a diff from the files it touches
@@ -834,6 +849,7 @@ tasks:
       - cargo run --release -q -p stitchwort-driver --example pins
 
   snap:hashes:
+    deps: [quiet:gate]
     desc: 'Update the hash-stability snapshots (NAME=part of an example file name, e.g. NAME=ranges-omega, or a comma-separated list; it takes example file names, e.g. float-times, not snapshot names, e.g. extract-float-times; PRELUDE=1 for the prelude snapshot alone; without either, all of hash_stability:: for std changes), then list them'
     summary: |
       Records the new hashes into the `.snap` files and lists what changed.
@@ -870,6 +886,7 @@ tasks:
         fi
 
   test:hashes:
+    deps: [quiet:gate]
     desc: 'Check the hash snapshots of some examples without updating them (NAME=part of an example file name, or a comma-separated list; ALL=1 for every hash)'
     summary: |
       The read-only counterpart of `snap:hashes`: runs `hash_stability`'s
