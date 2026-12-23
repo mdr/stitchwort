@@ -1,5 +1,5 @@
 {
-  "next": 7507,
+  "next": 7508,
   "tickets": [
     {
       "id": 47,
@@ -69407,19 +69407,26 @@
     {
       "id": 7484,
       "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.\n\n23 Dec 01:30: built in 42 min (est. 75). Least of 5: memory-game -39.4% instructions, -13.7% cycles; disk -5.0%, -2.6%; the rest unchanged. Opus review started, expected 40 min.",
+      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.\n\n23 Dec 01:30: built in 42 min (est. 75). Least of 5: memory-game -39.4% instructions, -13.7% cycles; disk -5.0%, -2.6%; the rest unchanged. Opus review started, expected 40 min.\n\n23 Dec 02:51: reviewed (merge after fixes: a program with two computed helper arguments didn't compile), fixed, merged and verified (120, 278 with clang, 119 random programs, four AoC days on and off, wasm check). memory-game -39.4% instructions, -13.7% cycles (-15.8% with clang); disk -5.0%, -2.6%. No bound on parameters needed (9 to 16 measured). Model result: Opus, needed fixes (one high, from review), about 60 min of work (est. 75).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": [
         "1ad988669b",
-        "420607f22a"
+        "420607f22a",
+        "bf2b210edd",
+        "4deacf1e0f",
+        "335490bc5b",
+        "e95111cbd9",
+        "36ef7e786a",
+        "d3efe9e34d",
+        "d34faaee34"
       ]
     },
     {
@@ -69711,15 +69718,15 @@
     },
     {
       "id": 7503,
-      "title": "[Sonnet] Std: a map search (first or least entry matching) that doesn't build the map's list",
-      "status": "backlog",
+      "title": "[Sonnet] Std: Map.find, findMap, findKey, findValue and minBy walk the tree instead of building the map's list (Set's too)",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.",
+      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69765,6 +69772,20 @@
       ],
       "epic": "performance",
       "body": "From SW-7485, not profiled.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7507,
+      "title": "The depth message still shows the optimiser's marks [sum] and [cells] in a function's name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7484's review; older than that pass. source_name in crates/rt/src/shared.rs.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
