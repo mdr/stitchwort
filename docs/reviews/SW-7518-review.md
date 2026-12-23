@@ -216,3 +216,40 @@ weren't compared, since the sweep stops at the array copies. An array put in a r
 
 Not run: the suggested mend; cycles; `--optimize`; the lane's 420 programs; a fault part-way other than
 step and frame limits; the caps, which I only read.
+
+## Last look (23 Dec 2026, at 12d534ab66)
+
+**Verdict: merge.** Finding 5 is mended, and the invariant in `infer_lending`'s doc comment holds by construction.
+
+**The invariant, by reading.** `solve` sets every parameter that `alone` owns to owned before its first scan, in
+the original, and in the copy unless it is one of the copy's `lends`. The only write to a flag after that is
+`Params::mark`, which makes it owned. So no call can lose a mark it gives without copies.
+
+- *A copy of a copy*: none is made. `plan` takes only functions that are not a copy of either kind, and
+  the pass runs once.
+- *A function that exists only because of a copy*: none. A copy's body calls what its original's does, and
+  the only new callees are other copies.
+- *Changes after `plan`*: `apply` doesn't use `plan`'s flags. It infers `alone` again on the program it is
+  given, with the copies' bodies left out, so all it takes from `plan` is `lends`. A parameter
+  there that its body must own (reused, or meeting an owned value) is made owned by the copy's own scan.
+- *The freedom left*: a copy borrows at its `lends` only if the call doesn't move the register, at that operand or
+  another, and isn't a tail call holding an owned value. Then the caller's register holds the value until after the call, on
+  `main` too, so the callee was never its last holder. `Shared` no longer matters: moved, it refuses like any owned value. A
+  value itself lent to the caller has its holder further up.
+
+**Programs**, the lane's builds of `main` and of 12d534ab66, at 2,000 turns over arrays of 100,000 (60 in the fourth new one, and
+6 turns over 9 in the fifth). r1, r2, r3 and c1 are at `main`'s cost with no array copies. Six new shapes go through the freedom
+that is left; each prints the same, copies as many arrays as `main` (in brackets), and is within 1.4% of its instructions:
+a value kept on one branch only (1,500); one read from a pack that lives on, and one from a pack that is gone (0); two
+lent parameters, one kept and one held last, in turn (1,168); closures that hold and lend (3,000); handlers resuming never,
+once and twice over a lent state (0); a copy that passes its loan to another copy and to an owner (2,333).
+All ten at a smaller size, with two older ones, go through the lane's sweep: least step and frame limits and array copies are the same with
+and without the copies, native code stops where the machine does at each limit tried, and nothing leaks. In two of the six
+no lending copy is made (the second and the fourth), so four of them test it.
+
+**The new tests catch the fault.** With the starting flags dropped (`solve` given `None`), all four
+`an_original_owns_…` tests fail, and so do `a_copy_owns_what_its_original_owns_elsewhere` and
+`a_value_handed_over_at_another_operand_isnt_lent`. They name the parameter ("Main.put borrows parameter 2, owned
+without the copies").
+
+Not checked: cycles, compile cost, `--optimize`, the lane's 240 programs, and larger projects.
