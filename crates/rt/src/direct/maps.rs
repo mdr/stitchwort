@@ -130,6 +130,21 @@ pub(super) fn compose(first: &[Rule], second: &[Rule]) -> Vec<Rule> {
     merged(out)
 }
 
+/// `rules`, for a row with one more ability put before it on both sides:
+/// that ability's operations (`L`) keep their name, and the others (`R`)
+/// are renamed inside the `R` as `rules` say.
+pub(super) fn under_catch(rules: &[Rule], left: u32, right: u32) -> Vec<Rule> {
+    let mut out = vec![Rule {
+        from: vec![left],
+        to: vec![left],
+    }];
+    out.extend(rules.iter().map(|r| Rule {
+        from: [&[right][..], &r.from[..]].concat(),
+        to: [&[right][..], &r.to[..]].concat(),
+    }));
+    merged(out)
+}
+
 /// The renaming that changes nothing.
 pub(super) fn identity() -> Vec<Rule> {
     vec![Rule {

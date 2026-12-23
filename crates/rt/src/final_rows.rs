@@ -135,6 +135,14 @@ impl FinalRows {
     /// Whether every operation of type `op` has, by `res`, an answer type
     /// without values. Both are terms in any scope: a variable of it stands
     /// for itself, so what depends on one isn't known to be empty.
+    ///
+    /// "Without values" is read as "a fully declared data type with no
+    /// constructors" (`Empty`, `Void`, `NoOp`). That holds while every
+    /// type the runtime gives values of its own (`Array`, `Float`) is
+    /// declared with a constructor. A type declared with none whose values
+    /// were made natively would be taken as empty here, and an operation
+    /// answering it would have its continuation dropped without a word: so
+    /// such a type must not be added without a test for it here.
     fn all_final(&self, g: &Ev, op: &Term, res: &Term) -> Result<bool> {
         let scope = free(op).max(free(res));
         let env: Vec<Value> = (0..scope).map(Value::var).collect();

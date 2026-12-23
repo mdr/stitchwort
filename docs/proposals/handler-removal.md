@@ -231,6 +231,7 @@ of `c`; `env` is passed along unchanged and left out below.
 | `apply g(as…)`, `g` unknown | `%applyDirect[C](g, as…, env, s)` (§2.6) |
 | a row-polymorphic library function called at this row (`List.find` with an effectful test) | its twin, in which `bindIn row`, `doneIn row` and the other row eliminators are read as at any non-empty row: `%EffectBind`, `Done` (§2.7) |
 | a handler inside, transparent for `C` | a `match` on the result (§2.8) |
+| a handler inside of another ability, which only catches (built, SW-7581: below §2.8) | a `match` on the result, in the view under the catch |
 | a handler inside, anything else | residual fold of the inner fold's result (stage 3 widens this) |
 | anything else (a variable, a field, a native's result) | residual fold |
 
@@ -418,6 +419,41 @@ own). Stage 1 leaves them as residual folds. Stage 3 handles them as
 that handler's environment and state as well. Layers are capped (two)
 so a recursive parser that labels itself can't make conventions without
 end; past the cap, the residual fold.
+
+**Built (SW-7581): a catch of another ability.** `Fail.toResult` inside
+`State` code is not transparent in the sense above (its ability isn't the
+convention's), but the same reasoning holds one level up. Its clauses
+never resume, and it passes every other operation on, so the code under
+it meets `C`'s handler exactly as code around it does, and an operation
+of the catch's own ends that code there. The code under it is direct code
+whose `Raised` may also carry one of the catch's operations, and the
+handle site is the `match` above, with `catch(o)` the inner clause when
+`o` is the catch's and the same `Raised` passed outwards otherwise. The
+state in the `Raised` is the state at the failure, and the clause goes on
+from it: the state's handler is outside the catch.
+
+What is new beside §2.8's rule:
+
+- *The code under a catch is of a larger row* (the catch's ability before
+  the handler's), so it has a view of its own, like code under a row
+  mapping: an operation there is `L` of the catch's or `R` of one of the
+  row around, and a `Raised` names it so. Each catch takes its `L`s and
+  takes the `R` off the rest, so catches nest (three deep; past that, the
+  residual fold) and what reaches `C`'s handle site is named as `C`'s row
+  has it. Twins are per function and view, as before.
+- *Never resuming is read from the clause*, not the operation's type: no
+  clause of the catch mentions its continuation. A handler that resumes
+  an operation, once or more, is left to the runtime.
+- *Passing the others on* is recognised as the forward the elaborator
+  generates (`bind(Call(o, done-k), k)`), or, for a handler written for
+  one row, read from the fold's table of skipped clauses, which already
+  records how that forward renames operations for the row around.
+- *The residual fold under catches* runs `C`'s handler with one more
+  rule: an operation of a catch's is `Raised`. Its dispatch is made per
+  view.
+
+So a loop that catches on every step is one twin with a `match` a step,
+where before it started a fold a step and was left to the runtime whole.
 
 ### 2.9 State threading and early return
 

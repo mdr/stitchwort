@@ -1937,19 +1937,29 @@ def main(): {IO} () := IO.print "${go 2 3}"
 /// A loop that would start a runtime fold on each round, answering nothing
 /// itself, isn't translated, nor is the loop around it; one that answers as
 /// many operations as it starts folds is.
+/// The handler inside resumes, so it is such a fold (one that only catches
+/// is read in place: SW-7581).
 #[test]
 fn a_loop_of_residual_folds_is_left_to_one_fold() {
     let source = r#"
-import Std (Fail, IO, Nat, State)
+import Std (IO, Nat, State)
 
-def one (i: Nat): {State Nat, Fail} () :=
-  Fail.ensure (i > 0) "zero"
-  State.modify (n => (n * 3 + i) % 1009)
+ability Ask where
+  ask: () → {Ask} Nat
+
+def answered (prog: () → {Ask | e} a): {e} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask _, k => k 0
+
+def one (i: Nat): {State Nat, Ask} () :=
+  let a := Ask.ask ()
+  if i > 0 then State.modify (n => (n * 3 + i + a) % 1009) else ()
 
 def caught: Nat → {State Nat} ()
   | Zero => ()
   | Succ rest =>
-    let result := Fail.toResult (() => one rest)
+    let result := answered (() => one rest)
     caught rest
 
 def around: Nat → {State Nat} ()
@@ -1962,7 +1972,7 @@ def mixed: Nat → {State Nat} ()
   | Zero => ()
   | Succ rest =>
     State.modify (n => n + rest)
-    let result := Fail.toResult (() => one rest)
+    let result := answered (() => one rest)
     mixed rest
 
 def main(): {IO} () :=
@@ -2542,4 +2552,517 @@ def main(): {IO} () :=
   IO.print "${a} ${b}"
 "#;
     agrees(source, "603 16505\n", None);
+}
+
+/// `source`'s program with the whole pass on: what handler removal left to
+/// residual folds, and whether each of `names` has a twin.
+fn caught_in_place(source: &str, names: &[&str]) {
+    let (source, names) = (
+        source.to_string(),
+        names.iter().map(|n| n.to_string()).collect::<Vec<_>>(),
+    );
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        for name in names {
+            assert!(has_twin(&program, &name), "{name} has no twin");
+        }
+    });
+}
+
+/// A catch inside a state's computation (std's `Fail.toResult`, written for
+/// any row) is a match on the direct code's result (SW-7581): the state is
+/// as it was at the failure, where a catch outside the state loses it. Both
+/// inside a second state of the program's own, changed before the failure
+/// and read after. Nothing after a failure runs, at the bottom of a
+/// recursion that isn't a tail call too, and the first failure in order is
+/// the one caught, also in an operation's argument. `down` runs only under
+/// a catch, so its twin shows the catch was read.
+#[test]
+fn a_catch_inside_a_state_keeps_the_state_at_the_failure() {
+    let source = format!(
+        r#"{OWN}
+-- 1. Kept and lost, inside an outer state changed before and read after.
+def kept (u: Nat): {{Counter}} Text :=
+  let _ := Counter.bump u
+  let (s, r) := State.run 0 (() => Fail.toResult (() =>
+    State.put 1
+    let _ := Counter.bump 100
+    Fail.ensure (u > 5) "x${{u}}"
+    State.put 2
+    7))
+  "${{s}} ${{said r}} ${{Counter.look ()}}"
+
+def lost (u: Nat): {{Counter}} Text :=
+  let _ := Counter.bump u
+  let r := Fail.toResult (() =>
+    let (s, v) := State.run 0 (() =>
+      State.put 1
+      let _ := Counter.bump 100
+      Fail.ensure (u > 5) "x${{u}}"
+      State.put 2
+      7)
+    s * 10 + v)
+  "${{said r}} ${{Counter.look ()}}"
+
+-- 2. Nothing after the failure runs; a recursion that isn't a tail call.
+def down: Nat → {{State Nat, Fail}} Nat
+  | Zero => Fail.fail "bottom ${{State.get ()}}"
+  | Succ m =>
+    State.modify (n => n + 1)
+    let below := down m
+    State.modify (n => n + 1000)
+    below + 1
+
+def deep (n: Nat): Text :=
+  let (s, r) := State.run 0 (() => Fail.toResult (() => down n))
+  "${{s}} ${{said r}}"
+
+-- 3. Which failure: one in an operation's argument.
+def which (a b: Option Nat): {{State Nat, Fail}} Nat :=
+  State.put (Fail.need a "first" + Fail.need b "second")
+  State.get ()
+
+def whichOf (a b: Option Nat): Text :=
+  let (s, r) := State.run 9 (() => Fail.toResult (() => which a b))
+  "${{s}} ${{said r}}"
+
+
+def main(): {{IO}} () :=
+  let (seen, a) := Counter.over 0 (() => [kept 3, kept 8, lost 3, lost 8])
+  IO.print "${{a}} ${{seen}}"
+  IO.print "${{deep 3}}; ${{deep 0}}"
+  IO.print "${{whichOf (Some 1) (Some 2)}}; ${{whichOf None None}}; ${{whichOf (Some 1) None}}; ${{whichOf None (Some 1)}}"
+"#
+    );
+    agrees(
+        &source,
+        "[\"1 err x3 103\", \"2 ok 7 211\", \"err x3 314\", \"ok 27 422\"] 422\n\
+         3 err bottom 3; 0 err bottom 0\n\
+         3 ok 3; 9 err first; 9 err second; 9 err first\n",
+        true,
+    );
+    caught_in_place(&source, &["down"]);
+}
+
+/// A loop that catches on every step and goes on, with std's abilities and
+/// with the program's own: the state counts every step, and the results
+/// have the failures in place. Before SW-7581 such a loop started a
+/// residual fold a step, so it had no twin.
+#[test]
+fn a_loop_that_catches_each_step_agrees() {
+    let source = format!(
+        r#"{OWN}
+def saidN (r: Result Nat Nat): Text := match r with
+  | Ok n => "ok ${{n}}"
+  | Err e => "quit ${{e}}"
+-- 6. A catch each step, failing on some.
+def one (i: Nat): {{State Nat, Fail}} Nat :=
+  State.modify (n => n + 1)
+  Fail.ensure (i % 3 ≠ 0) "no ${{i}}"
+  State.modify (n => n + 10)
+  i * 2
+
+def steps: Nat → {{State Nat}} (List (Result Nat Text))
+  | Zero => []
+  | Succ m =>
+    let r := Fail.toResult (() => one m)
+    [r, ..steps m]
+
+def stepped (n: Nat): Text :=
+  let (s, rs) := State.run 0 (() => steps n)
+  "${{s}} ${{rs.map said}}"
+
+-- The program's own abilities, the same shapes.
+def ownOne (i: Nat): {{Counter, Quit}} Nat :=
+  let _ := Counter.bump 1
+  if i % 3 = 0 then Empty.absurd (Quit.quit i) else ()
+  let _ := Counter.bump 10
+  i * 2
+
+def ownSteps: Nat → {{Counter}} (List (Result Nat Nat))
+  | Zero => []
+  | Succ m =>
+    let r := Quit.caught (() => ownOne m)
+    [r, ..ownSteps m]
+
+def ownStepped (n: Nat): Text :=
+  let (s, rs) := Counter.over 0 (() => ownSteps n)
+  "${{s}} ${{rs.map saidN}}"
+
+
+def main(): {{IO}} () :=
+  IO.print (stepped 7)
+  IO.print (ownStepped 7)
+"#
+    );
+    agrees(
+        &source,
+        "47 [\"err no 6\", \"ok 10\", \"ok 8\", \"err no 3\", \"ok 4\", \"ok 2\", \"err no 0\"]\n\
+         47 [\"quit 6\", \"ok 10\", \"ok 8\", \"quit 3\", \"ok 4\", \"ok 2\", \"quit 0\"]\n",
+        true,
+    );
+    caught_in_place(&source, &["steps", "ownSteps"]);
+}
+
+/// Two catches, one inside the other, under one state: each takes its own
+/// failure, and one meant for the outer catch passes the inner one.
+#[test]
+fn nested_catches_each_take_their_own() {
+    let source = format!(
+        r#"{OWN}
+def saidN (r: Result Nat Nat): Text := match r with
+  | Ok n => "ok ${{n}}"
+  | Err e => "quit ${{e}}"
+-- Nested catches under one state: each catches its own.
+def nested (i: Nat): {{State Nat}} Text :=
+  let outer := Fail.toResult (() =>
+    State.modify (n => n + 1)
+    let inner := Quit.caught (() =>
+      State.modify (n => n + 10)
+      if i = 1 then Empty.absurd (Quit.quit 5) else ()
+      Fail.ensure (i ≠ 2) "outer from inside"
+      State.modify (n => n + 100)
+      i)
+    Fail.ensure (i ≠ 3) "after ${{saidN inner}}"
+    State.modify (n => n + 1000)
+    saidN inner)
+  match outer with
+    | Ok t => "ok(${{t}}) ${{State.get ()}}"
+    | Err t => "err(${{t}}) ${{State.get ()}}"
+
+def nestedAll: Nat → {{State Nat}} (List Text)
+  | Zero => []
+  | Succ m => [nested m, ..nestedAll m]
+
+
+def main(): {{IO}} () := IO.print "${{State.run 0 (() => nestedAll 5)}}"
+"#
+    );
+    agrees(
+        &source,
+        "(3355, [\"ok(ok 4) 1111\", \"err(after ok 3) 1222\", \"err(outer from inside) 1233\", \
+         \"ok(quit 5) 2244\", \"ok(ok 0) 3355\"])\n",
+        true,
+    );
+    caught_in_place(&source, &["nestedAll"]);
+    // Neither catch is left as a fold in the direct code.
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        let twins = program.display_named("*nested*[handled]*");
+        assert!(
+            !twins.is_empty() && !twins.contains("%EffectFoldIn("),
+            "{twins}"
+        );
+    });
+}
+
+/// A catching handler of the program's own, written for one row, whose
+/// clauses act on the state outside it: the clause for the failure and the
+/// return clause each run once, from the state at that point. `climb` runs
+/// only under it.
+#[test]
+fn a_catch_whose_clauses_use_the_state_acts_once() {
+    let source = format!(
+        r#"{OWN}
+-- 4. A catching handler of the program's own that acts in its clauses on
+-- the state outside it, and in its return clause.
+def tallied (prog: () → {{Quit, Counter}} Nat): {{Counter}} Nat :=
+  handle prog() with
+    | return x =>
+      let _ := Counter.bump 1000
+      x
+    | Quit.quit n, k =>
+      let seen := Counter.bump (n * 100)
+      seen + 1
+
+def climb: Nat → {{Quit, Counter}} Nat
+  | Zero => Counter.look ()
+  | Succ m =>
+    if Counter.bump m > 6 then Empty.absurd (Quit.quit (Counter.bump 1)) else climb m
+
+def acts (n: Nat): Text :=
+  let (s, r) := Counter.over 0 (() => (tallied (() => climb n), tallied (() => climb (n + 1))))
+  "${{s}} ${{r}}"
+
+
+def main(): {{IO}} () := IO.print "${{acts 2}}; ${{acts 4}}"
+"#
+    );
+    agrees(&source, "101304 (1, 1005); 102011 (6, 1012)\n", true);
+    caught_in_place(&source, &["climb"]);
+}
+
+/// Failing functions held in a list and a record, called under a catch
+/// inside a state: by direct entry, or with entries off by a residual fold
+/// under the catch, whose `Raised` names the failure for the catch.
+#[test]
+fn stored_functions_that_fail_under_a_catch_agree() {
+    let source = format!(
+        r#"{OWN}
+type Step = {{ name: Text, run: Nat → {{State Nat, Fail}} Nat }}
+
+def halve (n: Nat): {{State Nat, Fail}} Nat :=
+  Fail.ensure (n % 2 = 0) "odd ${{n}}"
+  State.modify (s => s + n)
+  n / 2
+
+def lower (n: Nat): {{State Nat, Fail}} Nat :=
+  State.modify (s => s + 1)
+  Fail.ensure (n > 0) "zero after ${{State.get ()}}"
+  n - 1
+
+def through (fs: List (Nat → {{State Nat, Fail}} Nat)) (n: Nat): {{State Nat, Fail}} Nat := match fs with
+  | [] => n
+  | [f, ..rest] => through rest (f n)
+
+def stored (n: Nat): Text :=
+  let step: Step := {{ name = "halve", run = halve }}
+  let (s, r) := State.run 0 (() =>
+    let a := Fail.toResult (() => through [halve, lower, halve, lower] n)
+    let b := Fail.toResult (() => step.run (State.get () + n))
+    [a, b])
+  "${{s}} ${{r.map said}}"
+
+
+def main(): {{IO}} () := IO.print "${{stored 8}}; ${{stored 6}}; ${{stored 3}}"
+"#
+    );
+    agrees(
+        &source,
+        "9 [\"err odd 3\", \"err odd 17\"]; 26 [\"ok 0\", \"ok 8\"]; 0 [\"err odd 3\", \"err odd 3\"]\n",
+        // With entries off the loop starts a fold a step, and has no twin.
+        None,
+    );
+    caught_in_place(&source, &["through"]);
+}
+
+/// What must be left alone, or read with care. An ability with an operation
+/// that never resumes and one that does: a handler that resumes the second
+/// (once, or twice) isn't a catch; one that answers neither is. An answer
+/// type that is a parameter, at a type with values (resumed twice) and at
+/// `Empty`. And a state given late that would itself fail, against a
+/// program that fails first: the tree performs whichever comes first.
+#[test]
+fn handlers_that_resume_inside_a_state_keep_todays_path() {
+    let source = format!(
+        r#"{OWN}
+ability Mixed where
+  halt: Nat → {{Mixed}} Empty
+  ask: () → {{Mixed}} Nat
+
+ability Ask (a: Type) where
+  ask: () → {{Ask a}} a
+
+def saidN (r: Result Nat Nat): Text := match r with
+  | Ok n => "ok ${{n}}"
+  | Err e => "quit ${{e}}"
+-- An ability with an operation that never resumes and one that does: a
+-- handler that resumes `ask`, and one that answers neither.
+def mixed (i: Nat): {{State Nat, Mixed}} Nat :=
+  State.modify (s => s + 1)
+  let a := Mixed.ask ()
+  State.modify (s => s + a)
+  if i = 0 then Empty.absurd (Mixed.halt 7) else ()
+  State.modify (s => s + 100)
+  a + i
+
+def resumed (prog: () → {{Mixed | e}} Nat): {{e}} Result Nat Nat :=
+  handle prog() with
+    | return x => Ok x
+    | Mixed.halt n, k => Err n
+    | Mixed.ask _, k => k 5
+
+def refused (prog: () → {{Mixed | e}} Nat): {{e}} Result Nat Nat :=
+  handle prog() with
+    | return x => Ok x
+    | Mixed.halt n, k => Err n
+    | Mixed.ask _, k => Err 99
+
+def twice (prog: () → {{Mixed | e}} Nat): {{e}} Result Nat Nat :=
+  handle prog() with
+    | return x => Ok x
+    | Mixed.halt n, k => Err n
+    | Mixed.ask _, k => match k 1 with
+      | Ok a => match k 2 with
+        | Ok b => Ok (a * 10 + b)
+        | Err e => Err e
+      | Err e => Err e
+
+def mixedAll (i: Nat): Text :=
+  let (s, r) := State.run 0 (() => [resumed (() => mixed i), refused (() => mixed i), twice (() => mixed i)])
+  "${{s}} ${{r.map saidN}}"
+
+-- An answer type that is a parameter, at Empty and at Nat.
+def asks (i: Nat): {{State Nat, Ask Nat}} Nat :=
+  State.modify (s => s + 1)
+  let a: Nat := Ask.ask ()
+  State.modify (s => s + a)
+  a + i
+
+def never (i: Nat): {{State Nat, Ask Empty}} Nat :=
+  State.modify (s => s + 1)
+  if i = 0 then Empty.absurd (Ask.ask ()) else ()
+  State.modify (s => s + 10)
+  i
+
+def answered (prog: () → {{Ask Nat | e}} Nat): {{e}} Nat :=
+  handle prog() with
+    | return x => x
+    | Ask.ask _, k => k 3 + k 4
+
+def unanswered (prog: () → {{Ask Empty | e}} Nat): {{e}} Nat :=
+  handle prog() with
+    | return x => x
+    | Ask.ask _, k => 77
+
+def parametric (i: Nat): Text :=
+  let (s, r) := State.run 0 (() => [answered (() => asks i), unanswered (() => never i)])
+  "${{s}} ${{r}}"
+
+-- A state given late that would itself fail, against a program that fails first.
+def late (first: Bool) (start: Option Nat): Text :=
+  said (Fail.toResult (() =>
+    let (s, v) := State.run (Fail.need start "no state") (() =>
+      if first then Fail.fail "program" else ()
+      State.modify (s => s + 1)
+      State.get ())
+    s + v))
+
+
+def main(): {{IO}} () :=
+  IO.print "${{mixedAll 0}}; ${{mixedAll 2}}"
+  IO.print "${{parametric 0}}; ${{parametric 2}}"
+  IO.print "${{late True None}}; ${{late False None}}; ${{late True (Some 1)}}; ${{late False (Some 1)}}"
+"#
+    );
+    agrees(
+        &source,
+        "9 [\"quit 7\", \"quit 99\", \"quit 7\"]; 311 [\"ok 7\", \"quit 99\", \"ok 34\"]\n\
+         9 [7, 77]; 19 [11, 2]\n\
+         err no state; err no state; err program; ok 4\n",
+        None,
+    );
+    // The handlers that resume are still folds in the site's code: three
+    // (`resumed`, `twice`, `answered`), where the two that never resume
+    // (`refused`, `unanswered`) are gone.
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        for (name, folds) in [("mixedAll", 2), ("parametric", 1)] {
+            let body = program.display_named(name);
+            assert!(!body.is_empty(), "{name} isn't printed");
+            assert_eq!(
+                body.matches("%EffectFoldIn(").count(),
+                folds,
+                "{name}:\n{body}"
+            );
+        }
+    });
+}
+
+/// A recursion that isn't a tail call, under a catch inside a state, deeper
+/// than the limit: direct code stops with the depth error on the machine
+/// and natively, as the same recursion without effects does.
+#[test]
+fn a_deep_recursion_under_a_catch_stops_at_the_depth_limit() {
+    let source = format!(
+        r#"{OWN}
+def climb: Nat → {{State Nat, Fail}} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n + 1)
+    Fail.ensure (m ≠ 7) "seven"
+    1 + climb m
+
+def main(): {{IO}} () :=
+  let n := IO.args().length + 100000
+  let (s, r) := State.run 0 (() => Fail.toResult (() => climb n))
+  IO.print "${{s}} ${{said r}}"
+"#
+    );
+    with_stack(STACK, move || {
+        let mut session = session(&source);
+        let (program, mut limits) = lowered(&mut session, true, true);
+        assert!(has_twin(&program, "climb"));
+        limits.frames = 10_000;
+        limits.native_frames = 10_000;
+        let policy = Policy { max_ticks: None };
+        let mut output = Vec::new();
+        let on_machine = run_main_with(&program, limits, &policy, &mut "".as_bytes(), &mut output);
+        let image = stitchwort_rt::code::compile(&program);
+        let islands = compile(&program, image, Options::default()).expect("compiles");
+        let stack = stack_for(limits.frames as u64, islands.max_frame, &islands.widest)
+            .expect("fits the cap");
+        let natively = run_main_native_with(
+            Box::new(islands),
+            limits,
+            stack.min(STACK),
+            &policy,
+            &mut "".as_bytes(),
+            &mut output,
+        );
+        for (route, result) in [("machine", on_machine), ("native", natively)] {
+            let said = format!("{result:?}");
+            assert!(
+                result.is_err() && (said.contains("Depth") || said.contains("Deep")),
+                "{route}: {said}"
+            );
+        }
+        assert!(output.is_empty());
+    });
+}
+
+/// A function that catches around a call of itself asks for a view per
+/// level: past the cap the catch is a residual fold under the catches
+/// before it, whose dispatch raises their failures. And functions of a row
+/// in another order than the catch's, held in a list, run under a catch by
+/// direct entry or by that fold.
+#[test]
+fn a_catch_around_its_own_recursion_agrees() {
+    let source = format!(
+        r#"{OWN}
+-- A catch around a call of itself: deeper than the views go.
+def retry: Nat → {{State Nat}} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n + 1)
+    match Fail.toResult (() => (Fail.ensure (m % 2 = 0) "odd ${{m}}"; State.modify (n => n + 10); retry m)) with
+      | Ok v => v + 1
+      | Err e => retry m + e.length * 1000
+
+-- Functions of a row in another order, held in a list, under a catch.
+def bumpy (n: Nat): {{Quit, Counter}} Nat :=
+  let seen := Counter.bump n
+  if seen > 20 then Empty.absurd (Quit.quit seen) else seen + 1
+
+def looky (n: Nat): {{Quit, Counter}} Nat :=
+  if n % 5 = 0 then Empty.absurd (Quit.quit (Counter.look () + 500)) else n + Counter.look ()
+
+def through (fs: List (Nat → {{Quit, Counter}} Nat)) (n: Nat): {{Quit, Counter}} Nat := match fs with
+  | [] => n
+  | [f, ..rest] => through rest (f n)
+
+def listed (n: Nat): {{Counter}} Text :=
+  match Quit.caught (() => through [bumpy, looky, bumpy] n) with
+    | Ok v => "ok ${{v}} at ${{Counter.look ()}}"
+    | Err e => "quit ${{e}} at ${{Counter.look ()}}"
+
+
+def main(): {{IO}} () :=
+  IO.print "${{State.run 0 (() => retry 9)}}"
+  IO.print "${{Counter.over 0 (() => [listed 1, listed 2, listed 4, listed 9])}}"
+"#
+    );
+    agrees(
+        &source,
+        "(59, 20064)\n\
+         (73, [\"ok 2 at 3\", \"ok 6 at 14\", \"quit 518 at 18\", \"quit 27 at 73\"])\n",
+        true,
+    );
+    caught_in_place(&source, &["retry", "through"]);
+    // The catch past the cap is a fold in the deepest twin, and only there.
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        let folds = |text: String| text.matches("%EffectFoldIn(").count();
+        assert_eq!(folds(program.display_named("*retry*[handled]*")), 1);
+    });
 }
