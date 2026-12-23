@@ -611,3 +611,114 @@ def main(): {IO} () :=
     assert_eq!((fresh, reused), (2, 100));
     same_trace(source);
 }
+
+/// A loop that builds in the cells its own turns take apart, and only passes
+/// on the one it is given, gets no copy, however many ways it has into the
+/// next turn (SW-7508's review).
+#[test]
+fn a_loop_that_only_passes_a_cell_round_gets_no_copy() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Pair =
+  | MkPair (a: Nat) (b: Nat)
+
+def sift: List Nat → List Nat → List Nat
+  | [], done => done
+  | [x, ..rest], done =>
+    if x % 3 == 0 then sift rest [x + 1, ..done]
+    else if x % 3 == 1 then sift rest [x + 2, ..done]
+    else sift rest [x, ..done]
+
+def turn: Nat → Pair → List Nat → Nat
+  | Zero, MkPair a b, xs => a + b + List.sum xs
+  | Succ n, MkPair a b, xs => turn n (MkPair b (a + 1)) (sift xs [])
+
+def last: Nat → Pair → List Nat → List Nat
+  | Zero, MkPair _ _, xs => sift xs []
+  | Succ n, p, xs => last n p xs
+
+def main(): {IO} () :=
+  let n := IO.args().length
+  IO.print "${turn 9 (MkPair n 2) [1, 2, 3]} ${last 2 (MkPair n 5) [4, 5, 6]}"
+"#;
+    cells_and_copies(source, 2, &[("Main.sift", false)]);
+    same_trace(source);
+}
+
+/// Of two cells held at an `if`, one is kept for its branches, which need one
+/// between them, and the other goes to the call in its condition (SW-7508's
+/// review).
+#[test]
+fn a_condition_may_use_a_cell_its_branches_dont_need() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Pair =
+  | MkPair (a: Nat) (b: Nat) (extra: Nat)
+
+def slide: Nat → Nat → Nat → Pair
+  | Zero, a, b => MkPair b (a + 1) 0
+  | Succ n, a, b => slide n a b
+
+def total: Pair → Nat
+  | MkPair a b x => a + b
+
+def once: Nat → Pair → Pair → Pair
+  | Zero, MkPair a b x, MkPair c d y =>
+    if total (slide (a % 2) b c) % 2 == 0 then slide (b % 2) a d else slide (c % 2) d b
+  | Succ n, p, q => once n p q
+
+def main(): {IO} () :=
+  let n := IO.args().length
+  IO.print "${total (once 2 (MkPair n 2 0) (MkPair n 4 0))}"
+"#;
+    let (_, fresh, reused) = cells_and_copies(source, 3, &[("Main.slide", true)]);
+    // The two that `main` makes.
+    assert_eq!((fresh, reused), (2, 2));
+    same_trace(source);
+}
+
+/// Two cells held, with two calls to come that fill one each, aren't given
+/// to a call before them, which here would leave its cell unused (SW-7508's
+/// review).
+#[test]
+fn each_later_call_has_a_cell_kept_for_it() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Pair =
+  | MkPair (a: Nat) (b: Nat) (extra: Nat)
+
+type Four =
+  | MkFour (p: Pair) (q: Pair) (r: Pair) (n: Nat)
+
+def slide: Nat → Nat → Nat → Pair
+  | Zero, a, b => MkPair b (a + 1) 0
+  | Succ n, a, b => slide n a b
+
+def often: Nat → Nat → Pair → Pair
+  | Zero, x, other => MkPair x x 1
+  | Succ Zero, x, other => MkPair 1 x 2
+  | Succ (Succ Zero), x, other => other
+  | Succ n, x, other => often n (x + 1) other
+
+def spare: Pair := MkPair 5 6 7
+
+def total: Pair → Nat
+  | MkPair a b x => a + b
+
+def once: Nat → Pair → Pair → Four
+  | Zero, MkPair a b x, MkPair c d y =>
+    MkFour (often (x + 2) a spare) (slide (b % 2) a c) (slide (d % 2) b d) 1
+  | Succ n, p, q => once n p q
+
+def main(): {IO} () :=
+  let n := IO.args().length
+  match once 2 (MkPair n 2 0) (MkPair n 4 0) with
+    | MkFour p q r n => IO.print "${total p} ${total q} ${total r}"
+"#;
+    // `often` is worth a copy, but no call has a cell to spare for it.
+    let copies = [("Main.slide", true), ("Main.often", false)];
+    let (_, fresh, reused) = cells_and_copies(source, 3, &copies);
+    // The two that `main` makes, and the constant.
+    assert_eq!((fresh, reused), (3, 2));
+    same_trace(source);
+}
