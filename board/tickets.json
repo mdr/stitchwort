@@ -1,5 +1,5 @@
 {
-  "next": 7547,
+  "next": 7549,
   "tickets": [
     {
       "id": 47,
@@ -29918,7 +29918,7 @@
     {
       "id": 5160,
       "title": "if h: on zeros 50000 = [] stops with E-RESOURCE 'recursed more deeply than allowed' from a guarded walk before deciding; a 50,000-element list should be decidable; find the walk (SW-5127 probe)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -29926,7 +29926,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.\n\n23 Dec 10:28: built by Opus (46 min, est. 35). Looking inside ∧ alone would have made JavaScript run a right side it skips, so skippable operands are put in place or bound as () => operand. Opus review started.",
       "created": "2026-11-29",
       "updated": "2026-12-23",
       "commits": []
@@ -70346,7 +70346,7 @@
     {
       "id": 7539,
       "title": "byDecision (and auto) on membership in a long literal list: 999 ∈ [0, …, 999] fails with 'a value was too large to write out', 0.4 s at 400 elements; SW-6572's membership shortcut seems missed",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -70456,6 +70456,34 @@
       ],
       "epic": "performance",
       "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7547,
+      "title": "Native and the machine run both sides of a named condition: if h: a ∧ b computes b even when a is false (JavaScript, and if a ∧ b without the name, skip it), so adding h: can make a program slow or never finish",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7548,
+      "title": "STITCHWORT_TRACE_UNIFY prints a solution unfolded even when it is stored as the call",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7539's lane; misled it for a few minutes.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
