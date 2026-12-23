@@ -1018,6 +1018,7 @@ impl Cx {
             global,
             spine_end: Vec::new(),
             records: HashSet::default(),
+            once: HashSet::default(),
         };
         let expr = s.simp(expr);
         let expr = s.take_apart(expr);
@@ -1410,6 +1411,17 @@ fn branching(e: &Expr) -> bool {
     }
 }
 
+/// Whether `e` makes a function: a closure or a partial application.
+fn builds_function(e: &Expr) -> bool {
+    matches!(e, Expr::Closure(..) | Expr::PartialApp(..)) || children(e).any(builds_function)
+}
+
+/// Whether `e` applies variable `s` to exactly `n` arguments.
+fn applies(e: &Expr, s: Slot, n: usize) -> bool {
+    matches!(e, Expr::Apply(f, args) if args.len() == n && matches!(**f, Expr::Local(t) if t == s))
+        || children(e).any(|x| applies(x, s, n))
+}
+
 /// Whether `f` holds of one of `e`'s leaves.
 fn some_leaf(e: &Expr, f: &mut dyn FnMut(&Expr) -> bool) -> bool {
     match e {
@@ -1689,6 +1701,9 @@ struct Simp<'a> {
     /// The variables bound to records built inside a function value
     /// ([`Simp::records_out`]).
     records: HashSet<Slot>,
+    /// The variables bound to a closure whose only use is the one
+    /// application of it ([`Simp::used_up`]).
+    once: HashSet<Slot>,
 }
 
 impl Simp<'_> {
@@ -2564,6 +2579,17 @@ impl Simp<'_> {
     fn call(&mut self, g: GlobalId, args: Vec<Expr>) -> Expr {
         let i = g.0 as usize;
         if Some(i) != self.global
+            && let Some(inline) = self.cx.inline[i].clone()
+            && args.iter().any(|a| matches!(a, Expr::Closure(..)))
+        {
+            let (params, body) = &*inline;
+            debug_assert_eq!(*params as usize, args.len());
+            let used_up = self.used_up(body, &args);
+            if !used_up.is_empty() {
+                return self.instantiate_with(body, args, &[], &used_up, 0);
+            }
+        }
+        if Some(i) != self.global
             && self.fuel > 0
             && self.depth < DEPTH
             && let Some(inline) = self.cx.inline[i].clone()
@@ -2646,6 +2672,37 @@ impl Simp<'_> {
                 Expr::Call(g, args)
             }
         }
+    }
+
+    /// The parameters of a function of body `body` that it applies in one
+    /// place and doesn't otherwise read, where the argument is a closure
+    /// made for the call (`Decidable.andThen p (_ => q)`): putting the
+    /// function's body and the closure's in place of the call copies
+    /// nothing and leaves no closure. So it costs no fuel or depth, however
+    /// many such calls nest, as the parts of a long `∧` or `∨` do. (A
+    /// function whose test has several ways to the application holds one for
+    /// each, as its body is simplified already, so it isn't one of these.
+    /// Case of case may copy the result, by its size with the closure's body
+    /// in it.)
+    ///
+    /// It ends without them: the call and its closure are gone, and nothing
+    /// is added that could be another such call, since a body that makes a
+    /// function itself is left to the ordinary rule.
+    fn used_up(&self, body: &Expr, args: &[Expr]) -> Vec<usize> {
+        if builds_function(body) {
+            return Vec::new();
+        }
+        (args.iter().enumerate())
+            .filter(|(p, a)| match a {
+                Expr::Closure(l, caps) => {
+                    let p = u32::try_from(*p).expect("params fit");
+                    let n = self.cx.lambdas[l.0 as usize].params as usize;
+                    caps.iter().all(trivial) && reads(body, p) == 1 && applies(body, p, n)
+                }
+                _ => false,
+            })
+            .map(|(p, _)| p)
+            .collect()
     }
 
     /// Whether `e` is a variable bound to a record of functions, such as a
@@ -3921,6 +3978,19 @@ impl Simp<'_> {
         _lambda: Option<LambdaId>,
         captures: &[Expr],
     ) -> Expr {
+        self.instantiate_with(body, args, captures, &[], 1)
+    }
+
+    /// [`Simp::instantiate`], `deeper` levels down ([`DEPTH`]), where the
+    /// arguments at `used_up` are closures applied once.
+    fn instantiate_with(
+        &mut self,
+        body: &Expr,
+        args: Vec<Expr>,
+        captures: &[Expr],
+        used_up: &[usize],
+        deeper: u32,
+    ) -> Expr {
         let mut lets = Vec::new();
         let mut map = HashMap::default();
         for (p, a) in args.into_iter().enumerate() {
@@ -3929,6 +3999,9 @@ impl Simp<'_> {
                 map.insert(p, a);
             } else {
                 let n = self.fresh();
+                if used_up.contains(&(p as usize)) {
+                    self.once.insert(n);
+                }
                 map.insert(p, Expr::Local(n));
                 lets.push((n, a));
             }
@@ -3945,20 +4018,20 @@ impl Simp<'_> {
         }
         let body = self.copy(body, map, (!captures.is_empty()).then_some(&caps[..]));
         lets.reverse();
-        self.bind_lets(lets, body)
+        self.bind_lets(lets, body, deeper)
     }
 
     /// `lets` (the first last) around `body`, each as [`Simp::let_with`]
     /// does it, so that case of case can take the bound values apart.
-    fn bind_lets(&mut self, mut lets: Vec<(Slot, Expr)>, body: Expr) -> Expr {
+    fn bind_lets(&mut self, mut lets: Vec<(Slot, Expr)>, body: Expr, deeper: u32) -> Expr {
         match lets.pop() {
             None => {
-                self.depth += 1;
+                self.depth += deeper;
                 let out = self.simp(body);
-                self.depth -= 1;
+                self.depth -= deeper;
                 out
             }
-            Some((n, v)) => self.let_with(n, v, move |s| s.bind_lets(lets, body)),
+            Some((n, v)) => self.let_with(n, v, move |s| s.bind_lets(lets, body, deeper)),
         }
     }
 
@@ -4013,6 +4086,11 @@ impl Simp<'_> {
                 }
             }
             Expr::Local(s) => match self.env.get(&s) {
+                Some(Known::Fun(Expr::Closure(l, caps))) if self.once.contains(&s) => {
+                    let (l, caps) = (*l, caps.clone());
+                    let body = self.cx.lambdas[l.0 as usize].body.expr.clone();
+                    self.instantiate_with(&body, args, &caps, &[], 0)
+                }
                 Some(Known::Fun(f)) => {
                     let f = f.clone();
                     self.apply(f, args)

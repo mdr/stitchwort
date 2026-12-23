@@ -2105,3 +2105,54 @@ fn ir_of(source: &str) -> String {
         program.to_string()
     })
 }
+
+/// The code of a loop on `if h: cond`, with `j` the turn and `n` unknown.
+fn loop_on(cond: &str) -> String {
+    let defs = format!(
+        r#"
+def loop (i n acc: Nat): Nat := match i with
+  | 0 => acc
+  | Succ j => loop j n (if h: {cond} then acc + 1 else acc)
+"#
+    );
+    let ir = format!("\n{}", ir_pruned(&with_k(&defs, "loop 1000 k 0")));
+    let code = function(&ir, "Main.loop");
+    code.split("\nentry").next().expect("a part").to_string()
+}
+
+/// The right side of `∨` and `∧` in a named condition is a lambda that
+/// `Decidable.orElse` and `andThen` apply once. However many parts there
+/// are, no closure is made for one and no call of the two is left: each
+/// used up some of the depth inlining may go to, which ran out at the
+/// eighth (SW-7627).
+#[test]
+fn a_named_condition_of_many_parts_makes_no_closure() {
+    let parts = |n: usize, sep: &str, part: &dyn Fn(usize) -> String| {
+        (0..n).map(part).collect::<Vec<_>>().join(sep)
+    };
+    let or = |n| parts(n, " ∨ ", &|i| format!("j = {} + n", 7 * i));
+    let ands = |n| {
+        parts(n, " ∨ ", &|i| {
+            format!("(j % 5 = {} ∧ n = {} ∧ j ≠ {})", i % 5, i % 3, 7 * i + 3)
+        })
+    };
+    let pairs = |n| parts(n, " ∨ ", &|i| format!("(j = {} ∧ n = {})", 7 * i, i % 3));
+    let ors = |n| {
+        parts(n, " ∧ ", &|i| {
+            format!("(j ≠ {} ∨ n = {})", 7 * i + 3, i + 1)
+        })
+    };
+    for cond in [or(8), or(40), ands(12), pairs(24), ors(10)] {
+        let code = loop_on(&cond);
+        assert!(!code.contains('λ'), "a closure is left:\n{code}");
+        assert!(!code.contains("Std.Decidable."), "a call is left:\n{code}");
+    }
+    // The part after an `∧` that fails is there once, not once for each way
+    // the `∧` can fail.
+    let lines = |n| loop_on(&ands(n)).lines().count();
+    let (twelve, sixteen) = (lines(12), lines(16));
+    assert!(
+        sixteen * 12 <= twelve * 17,
+        "{twelve} lines, then {sixteen}"
+    );
+}
