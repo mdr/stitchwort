@@ -72685,17 +72685,19 @@
     {
       "id": 7689,
       "title": "std: closing, a scope that runs its closing step when the body returns or fails",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/scopes.md, option A; the sample is scopes/closing.sw. Its doc must say what it can't see: a handler for another ability that drops the body.",
+      "body": "docs/proposals/scopes.md, option A; the sample is scopes/closing.sw. Its doc must say what it can't see: a handler for another ability that drops the body.\n\n23 Dec 19:54: merged as Fail.closing; 10 tests pass (run by the orchestrator), three laws proved, for code with no other ability. When body and close both fail the message has both. Hash snapshot checked with the batch. Model result: Fable, worked, 5 min (est. 20).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "95306eec07"
+      ]
     },
     {
       "id": 7690,
