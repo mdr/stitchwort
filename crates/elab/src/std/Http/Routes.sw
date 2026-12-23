@@ -519,7 +519,7 @@ def Http.Routes.respond (routes: Http.Routes e)
     {Throw Http.ApiError, Fail | e} Http.Response :=
   Http.Routes.respondUnchecked routes request
 
---| One request to its answer by these routes, as a server answers
+--| One request to its answer by these routes, as [`Http.serve`] answers
 --| it: [`Http.answer`] of [`Http.Routes.respond`], with the same check
 --| when compiled that every route can answer. What a test of a service
 --| calls: `routes.answer (Http.Test.get "/zones/2")`.
