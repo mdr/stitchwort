@@ -181,6 +181,53 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7513, SW-7512: more ways to write a fold step are copied for its function and order; 27% to 76% fewer cycles on those (23 Dec 2026)
+
+- **Why.** SW-7503's searches of a map were dear when the step was written the
+  natural way: a `let` before the `match`, the key's value kept beside the
+  entry, or an `Option` of the best so far. The loop stayed general: `f`
+  was applied as a closure and `compare` read from the `Ord` record for every
+  entry.
+- **Causes**, in the optimised code of small programs. A copy of the loop for
+  `f` and the order was not tried, or was made and refused, because:
+  - it was refused for its applies: SW-7500 mends that, and with it the plain
+    `let` before a `match` (this ticket's first shape);
+  - a `match` lifted to its own function is given every variable in scope, so
+    the copy built `f` each round for a `match` that never reads it (an
+    accumulator of three);
+  - the order of pairs is a record built where the loop is called, inside the
+    step's partial application, and so wasn't known;
+  - the step applies `f` itself and wasn't copied along with its loop.
+- **What** (`crates/rt/src/opt.rs`): the last three are seen through. The rule
+  that refuses a copy is SW-7500's, unchanged. An argument that the function
+  called never reads is left out, but only where making it does no more than
+  read and build.
+- **SW-7512's cause was another.** Its ticket blames the `Some entry` built
+  again for each element kept. That cell is the one just emptied, filled again
+  in place. A pass that returned the matched value instead ran more
+  instructions on all five `Option` probes (+0.5% to +13%): the fields are then
+  counted up and down, where before they were moved. It was not kept. What
+  the probes paid for was the step applying `f` as a closure, the last cause
+  above. (The ticket's 43%, at 100,000 entries, was not measured again.)
+- **Measured** in a quiet window, three runs each, 20,000 folds over a map of
+  1,000 (Gc: billions of cycles, median):
+
+  | step | main | SW-7500 | with this | against SW-7500 |
+  |---|---|---|---|---|
+  | `let`, `match` on the accumulator | 4.153 | 0.839 | 0.839 | 0% |
+  | the same, keys in pairs | 7.470 | 1.691 | 1.692 | 0% |
+  | accumulator of three | 1.685 | 1.693 | 1.231 | -27% |
+  | the same, keys in pairs | 5.660 | 5.584 | 2.134 | -62% |
+  | `Option` of the best so far | 2.252 | 2.252 | 1.329 | -41% |
+  | the same, keys in pairs | 6.220 | 6.219 | 2.487 | -60% |
+  | step partly applied to a built order | 7.331 | 7.360 | 1.733 | -76% |
+
+  Steps on the machine never higher, against main and against SW-7500, on 68
+  programs (the comparison set, its twins and small folds) and 100 random ones.
+  `const-fold`, `rbmap` and the core programs are no more than 1% slower
+  (`expressions-specialised` and `scan-specialised` were not timed). `spectral-norm` reads +1.9% (as it did in an earlier window) on the same
+  instructions and the same optimised code.
+
 ### SW-7500: a copy isn't refused for the functions it applies; dijkstra 7.3% fewer instructions, 8.6% fewer cycles (23 Dec 2026)
 
 - **Why.** `Graph.searchCells`, a `decreasing` definition, runs its step with
