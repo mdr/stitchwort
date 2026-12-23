@@ -2681,6 +2681,19 @@ impl T<'_, '_> {
             }
             e = &arm.body;
         }
+        // An operation of an ability this handler doesn't have: the code
+        // around it is of another row. A table asks for a twin of every
+        // lambda of its arity ([`T::table`]), whatever its row, since the
+        // IR has no rows; one of another row is never applied under this
+        // handler, so its twin would never run. But the clause's answer is
+        // not of the type that follows it, and nothing downstream should
+        // read such code. A residual fold keeps it out of the table.
+        if let Expr::Match(x, MatchKind::Data(_), _) = e
+            && let Expr::Local(v) = **x
+            && matches!(known.get(&v), Some(Expr::Ctor(..)))
+        {
+            return None;
+        }
         match classify(e)? {
             Kind::Abort => Some(Expr::Ctor(
                 self.cx.step,

@@ -2440,3 +2440,106 @@ def main(): {{IO}} () :=
     ];
     agrees(&source, &expected.join("\n"), None);
 }
+
+/// Two handlers in one program, each running a list of functions: a table
+/// of entries asks for a twin of every lambda of its arity, so for one that
+/// performs the other handler's operation, whose answer has another type.
+/// The optimiser panicked taking the answer apart (SW-7580), though such a
+/// twin never runs: no table lists one.
+#[test]
+fn functions_of_another_handlers_row_have_no_entry() {
+    use stitchwort_rt::ir::{Expr, GlobalKind};
+    let source = r#"
+import Std (IO, List, Nat, Pair, Text)
+
+ability Log where
+  say: Nat → {Log} ()
+
+ability Screen where
+  size: () → {Screen} Pair Nat Nat
+
+def logged (prog: () → {Log} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Log.say n, k => st => k () st
+  go 0
+
+def shown (prog: () → {Screen} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Screen.size _, k => st => k (st, 7) (st + 1)
+  go 3
+
+def logs: List (Nat → {Log} Nat) → Nat → {Log} Nat
+  | [], x => x
+  | [f, ..rest], x => logs rest (f x)
+
+def shows: List (Nat → {Screen} Nat) → Nat → {Screen} Nat
+  | [], x => x
+  | [f, ..rest], x => shows rest (f x)
+
+def main(): {IO} () :=
+  let n := IO.args().length + 2
+  let a := logged (() => logs [x => (Log.say x; x + 1), x => (Log.say (x * n); x + n)] n)
+  let b := shown (() => shows [x => (let (w, h) := Screen.size (); w * h + x), x => (let (w, h) := Screen.size (); w + h * x)] n)
+  IO.print "${a} ${b}"
+"#;
+    agrees(source, "500 16505\n", None);
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(source), true, true);
+        let tables: Vec<usize> = (program.globals.iter())
+            .filter(|g| g.name.contains(".%directEntries"))
+            .map(|g| match &g.kind {
+                GlobalKind::Constant { body } => match &body.expr {
+                    Expr::Ctor(_, _, entries) => entries.len(),
+                    _ => panic!("{} isn't a table", g.name),
+                },
+                _ => panic!("{} isn't a constant", g.name),
+            })
+            .collect();
+        assert_eq!(tables, [2, 2], "each its own two functions");
+    });
+}
+
+/// The same with one ability at two types: the operation is the same, and
+/// only its answer tells the rows apart.
+#[test]
+fn functions_of_one_ability_at_two_types_agree() {
+    let source = r#"
+import Std (IO, List, Nat, Option, Pair, Text)
+
+ability Cell (s: Type) where
+  look: () → {Cell s} s
+
+def never (prog: () → {Cell (Option Nat)} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Cell.look _, k => st => k None st
+  go 3
+
+def pairs (prog: () → {Cell (Pair Nat Nat)} Nat): Nat :=
+  let go: Nat → Nat :=
+    handle prog() with
+      | return x => st => x * 100 + st
+      | Cell.look _, k => st => k (st, 7) (st + 1)
+  go 3
+
+def eachO: List (Nat → {Cell (Option Nat)} Nat) → Nat → {Cell (Option Nat)} Nat
+  | [], x => x
+  | [f, ..rest], x => eachO rest (f x)
+
+def eachP: List (Nat → {Cell (Pair Nat Nat)} Nat) → Nat → {Cell (Pair Nat Nat)} Nat
+  | [], x => x
+  | [f, ..rest], x => eachP rest (f x)
+
+def main(): {IO} () :=
+  let n := IO.args().length + 2
+  let a := never (() => eachO [x => (match Cell.look () with | None => x + 1 | Some y => x + y), x => (match Cell.look () with | None => x * n | Some y => y)] n)
+  let b := pairs (() => eachP [x => (let (w, h) := Cell.look (); w * h + x), x => (let (w, h) := Cell.look (); w + h * x)] n)
+  IO.print "${a} ${b}"
+"#;
+    agrees(source, "603 16505\n", None);
+}
