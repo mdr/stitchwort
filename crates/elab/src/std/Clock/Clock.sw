@@ -36,6 +36,31 @@ def Instant.toMillis (instant: Instant): Nat := instant.sinceEpoch / 1000
 --| Whole seconds since the start of 1970, rounded down.
 def Instant.toSeconds (instant: Instant): Nat := instant.sinceEpoch / 1000000
 
+--| A length of time: a time limit, or how long something took. Make one
+--| with [`Duration.ofSeconds`], [`Duration.ofMillis`] or
+--| [`Duration.ofMicros`], and read it with `toSeconds`, `toMillis` or
+--| `toMicros`.
+-- Held in microseconds, as an `Instant` is.
+type Duration = { micros: Nat }
+
+--| `micros` microseconds.
+def Duration.ofMicros (micros: Nat): Duration := { micros = micros }
+
+--| `millis` milliseconds.
+def Duration.ofMillis (millis: Nat): Duration := { micros = millis * 1000 }
+
+--| `seconds` seconds.
+def Duration.ofSeconds (seconds: Nat): Duration := { micros = seconds * 1000000 }
+
+--| The length in microseconds.
+def Duration.toMicros (duration: Duration): Nat := duration.micros
+
+--| The length in whole milliseconds, rounded down.
+def Duration.toMillis (duration: Duration): Nat := duration.micros / 1000
+
+--| The length in whole seconds, rounded down.
+def Duration.toSeconds (duration: Duration): Nat := duration.micros / 1000000
+
 --| Reading the time.
 ability Clock where
   now: () → {Clock} Instant -- the time now
@@ -83,6 +108,11 @@ test "Instant: the same moment in three units" :=
 test "Instant: coarser readings round down" :=
   ((Instant.ofMicros 1999999).toSeconds, (Instant.ofMicros 1999999).toMillis, (Instant.ofMicros 1999999).toMicros)
     == (1, 1999, 1999999)
+
+test "Duration: the same length in three units, and coarser readings round down" :=
+  Duration.ofSeconds 2 == Duration.ofMillis 2000
+    && Duration.ofMillis 2000 == Duration.ofMicros 2000000
+    && ((Duration.ofMicros 1999999).toSeconds, (Duration.ofMicros 1999999).toMillis) == (1, 1999)
 
 test "Clock.fixed: every reading is the same" :=
   Clock.fixed (Instant.ofMillis 7) Clock.twice == (Instant.ofMillis 7, Instant.ofMillis 7)
