@@ -190,47 +190,63 @@ in [../proposals/README.md](../proposals/README.md).
   split a loop, 18 steps of an `Option` chain or 40 `(a ∧ b)` parts reach it.
   Every jump in the table is where the loop crossed a limit
   (`STITCHWORT_NATIVE_SIZES`).
-- **What.** (`n1.rs`, `registers_kept`, `runs_once`) A large body that nothing
+- **What.** (`n1.rs`, `registers_kept`, `runs_once`) A large loop that nothing
   it calls leads back to, and that applies no function, keeps its registers in
-  variables. Its frame is wide (15 to 20 KB at 80 to 100 helpers), but at most
-  one is pending, so it takes its room from the helpers' 8 MiB and doesn't
-  count towards the widest frame: no program's recursion gets shallower. In
-  such a body an operation on numbers has no error exit, as only a run that
-  counts numbers' words can stop there, and only tests run native code so
-  (`Options::number_words`; other code refuses such a run).
+  variables if a budget on compiling allows. Its frame is wide (6 KB for 48
+  `unless`), but at most one is pending, so it isn't counted in the widest
+  frame, by Cranelift's figures or clang's, and recursion gets no shallower.
+  All such frames share 256 KiB (`ONCE_ROOM`), taken from the 8 MiB kept for
+  the host by putting the stack check's floor that much lower; one that
+  doesn't fit is counted. In such a loop an operation on numbers has no error
+  exit, as only a run that counts numbers' words can stop there, and only
+  tests run native code so (`Options::number_words`; other code refuses such a
+  run).
+- **The budget.** Compiling costs memory by the registers held, summed over
+  instructions (an operation compiles to several blocks, and each register is
+  carried through them), and by those written out at error exits. `LoopBudget`
+  bounds the first plus three times the second, for a loop and for a program;
+  for clang it is a fifth of that, with a limit on instructions. A first
+  version counted only the exits and took any body, not just loops: a list
+  literal of 700 sums took over 2.5 GB to build.
 - **Measured** (G instructions, whole program; the same answers on all three):
 
   | Program | Before SW-7627 | After it | Now |
   |---|---:|---:|---:|
   | `Option` chain, 16 steps | 0.081 | 0.084 | 0.084 |
   | 20 steps | 0.092 | 0.244 | 0.098 |
-  | 24 steps | 0.240 | 0.278 | 0.112 |
-  | 80 steps | 0.763 | 1.228 | 0.600 |
+  | 24 steps | 0.240 | 0.278 | 0.113 |
+  | 40 steps | 0.412 | 0.457 | 0.179 |
+  | 80 steps (over the budget) | 0.763 | 1.228 | 1.229 |
   | 48 `unless (a \|\| b) (u => ...)` | 0.148 | 0.352 | 0.090 |
-  | 100 | 0.356 | 0.905 | 0.350 |
-  | 400 | 1.542 | 4.283 | 4.283 |
-  | 24 `when2` | 0.097 | 0.143 | 0.040 |
-  | 80 `step (pick c x)` | 0.747 | 0.985 | 0.496 |
-  | 100 `app (x => ...) n` | 0.457 | 0.560 | 0.197 |
+  | 100 (over) | 0.356 | 0.905 | 0.905 |
+  | 24 `when2` | 0.097 | 0.143 | 0.041 |
+  | 40 (over) | 0.098 | 0.203 | 0.204 |
+  | 40 `step (pick c x)` | 0.371 | 0.399 | 0.165 |
+  | 80 (over) | 0.747 | 0.985 | 0.986 |
+  | 100 `app (x => ...) n` (over) | 0.457 | 0.560 | 0.560 |
   | 24 `(a ∧ b)` parts | 14.570 | 1.604 | 1.604 |
   | 48 | 41.884 | 19.989 | 2.900 |
-  | 96 | 66.524 | 40.008 | 5.504 |
+  | 96 | 66.524 | 40.008 | 5.505 |
 
-  SW-7627's own rows are unchanged, and so are the programs of `bench/compare`
-  (all within 0.5%, even on average).
-- **Cost: compiling.** Each call's exits write out the registers live there. 100
-  `unless` take 1.15 s and 567 MB to build where they took 0.09 s and 284 MB,
-  80 steps of the chain 0.82 s; 24 steps and 96 parts take no longer than
-  before. A budget on registers times exits (`LOOP_UNWOUND`) stops there.
+  The rows of SW-7627 sampled again are unchanged. The programs of
+  `bench/compare` were all within 0.5% before the budget was tightened, which
+  only gives loops back their register file.
+- **With `--optimize`** (after SW-7627, now): `Option` chain of 20 steps 0.189
+  and 0.065 G, 48 `(a ∧ b)` parts 18.72 and 2.14 G. 24 steps, 96 parts, 20
+  `when2` and 48 `unless` are over clang's budget and unchanged; in variables
+  they ran 3 to 8 times faster but took clang 0.7 to 1.7 s longer.
+- **Cost: compiling.** One loop takes at most 0.08 s more and 1.2 times the
+  memory; eight of 60 `let`s each, three of them in variables, 1.3 times the
+  memory. With `--optimize`, up to about 0.5 s.
 - **Not done: no exits for numbers in any body.** Smaller code, and 24 of 31
   programs ran fewer instructions (memory-game 3.1%), but countdown-plain ran
   5.1% more and SW-7627's `∨` rows 7% more, by register allocation alone.
 - **Not done: one shared exit a call.** The built programs were 6 to 10%
   smaller, but took 1.1 to 1.7 times as long to compile.
-- **Left.** A nest past the budget (400 `unless`, 400 `app`), and a large body
-  that applies a function or can be reached from what it calls, still have a
-  register file. Those need a file that isn't allocated on every turn, or exits
-  that don't write out every register.
+- **Left.** A loop over the budget, or that applies a function, or that can be
+  reached from what it calls, still allocates a register file on every turn.
+  Those need a file kept from turn to turn, or a cheaper way to compile many
+  registers in variables.
 
 ### SW-7627: a named condition of many parts makes no closure, and a test under a `let` makes no `Bool` (23 Dec 2026)
 

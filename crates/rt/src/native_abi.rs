@@ -945,17 +945,21 @@ pub fn thread_stack_low() -> Option<u64> {
 }
 
 /// What the host (the driver, the runner, the CLI) may have used above
-/// the crossing into native code.
+/// the crossing into native code, and [`ONCE_ROOM`]: so the host itself may
+/// use that much less.
 pub const HOST_ROOM: usize = 8 * 1024 * 1024;
 /// What a runtime helper may use at the bottom of the stack (freeing a
-/// value, a big number's arithmetic, a native operation), and
-/// [`ONCE_ROOM`].
+/// value, a big number's arithmetic, a native operation). It has that much
+/// below the stack-pointer check's floor when the frame counter stops a run,
+/// and [`ONCE_ROOM`] less when the check does.
 pub const HELPER_ROOM: usize = 8 * 1024 * 1024;
 
-/// The part of [`HELPER_ROOM`] for the frames of large bodies that are
-/// pending once at most (`n1`'s `runs_once`), all told: they aren't counted
-/// in the widest frame.
-pub const ONCE_ROOM: usize = 1024 * 1024;
+/// What the frames of large loops may use that are pending once at most, all
+/// told, as they aren't counted in the widest frame (`n1`'s `runs_once`).
+/// It isn't added to the stack, so that no program gets fewer frames under
+/// [`STACK_CAP`]: the floor is that much lower ([`floor_depth`]), which takes
+/// it from [`HOST_ROOM`].
+pub const ONCE_ROOM: usize = 256 * 1024;
 
 /// The most stack a native run may reserve (D1299 of
 /// docs/proposals/native-only.md): `build --native` and `run --native` fail
@@ -999,9 +1003,11 @@ pub fn native_frame_limit(ceiling: usize, max_frame: usize) -> usize {
 /// How far below the crossing the stack-pointer check puts its floor, for
 /// a stack of `stack_size` bytes and bodies of at most `max_frame`: the
 /// whole stack less the host's and helpers' room and one more frame (the
-/// check runs before a call pushes its frame), but [`ONCE_ROOM`] lower, as
-/// that much may be used by frames no bound counts. `None` if the stack is
-/// too small for that.
+/// check runs before a call pushes its frame), but [`ONCE_ROOM`] deeper, as
+/// that much may be used by frames no bound counts. The run still asks for
+/// all of [`HELPER_ROOM`] below the floor (`NativeRun::stack_floor`), so a
+/// host that has used more than the rest of its room is refused there.
+/// `None` if the stack is too small for that.
 pub fn floor_depth(stack_size: usize, max_frame: usize) -> Option<usize> {
     Some(stack_size.checked_sub(HOST_ROOM + HELPER_ROOM + max_frame)? + ONCE_ROOM)
 }
