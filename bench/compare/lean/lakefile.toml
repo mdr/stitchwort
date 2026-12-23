@@ -80,3 +80,23 @@ root = "Compare.Fannkuch"
 [[lean_exe]]
 name = "n_body"
 root = "Compare.NBody"
+
+[[lean_exe]]
+name = "deriv"
+root = "Compare.Deriv"
+
+[[lean_exe]]
+name = "unionfind"
+root = "Compare.Unionfind"
+
+[[lean_exe]]
+name = "nqueens"
+root = "Compare.Nqueens"
+
+[[lean_exe]]
+name = "k_nucleotide"
+root = "Compare.KNucleotide"
+
+[[lean_exe]]
+name = "k_nucleotide_hash"
+root = "Compare.KNucleotideHash"

@@ -263,3 +263,53 @@ set = "general"
 style = "P/P"
 args = ["2000000"]
 stitchwort = "bench/compare/n-body/main.sw"
+
+# Lean's deriv (compile_bench): the derivative of x^x, ten times over.
+[deriv]
+set = "general"
+style = "P/P"
+args = ["10"]
+stitchwort = "bench/compare/deriv/main.sw"
+
+# Lean's unionfind (compile_bench), 400,000 nodes: an array inside a state and
+# failure monad. Lean's own size is 3,000,000, too slow for ours today.
+[unionfind]
+set = "general"
+style = "E/E"
+args = ["400000"]
+stitchwort = "bench/compare/unionfind/main.sw"
+
+# unionfind without the abilities, against unionfind's Lean program, so a mixed
+# pair: what `State` and `Fail` cost.
+[unionfind-plain]
+set = "general"
+style = "P/E"
+lean = "Compare.Unionfind"
+args = ["400000"]
+stitchwort = "bench/compare/unionfind-plain/main.sw"
+
+# All solutions to 12 queens. A mixed pair: Lean has no handler that resumes
+# several times, so its program backtracks over lists with `flatMap`.
+[nqueens]
+set = "general"
+style = "E/P"
+args = ["12"]
+stitchwort = "bench/compare/nqueens/main.sw"
+
+# Benchmarks Game k-nucleotide over 1,000,000 generated bases: std's `Map`
+# against `Std.TreeMap`, both balanced trees.
+[k-nucleotide]
+set = "general"
+style = "L/L"
+args = ["1000000"]
+stitchwort = "bench/compare/k-nucleotide/main.sw"
+
+# The same program of ours against a Lean one on `Std.HashMap`, what a Lean
+# programmer would likely count with. The structures differ in kind, so this is
+# a second row, to be left out of the means (the harness has no key for that
+# yet).
+[k-nucleotide-hash]
+set = "general"
+style = "L/L"
+args = ["1000000"]
+stitchwort = "bench/compare/k-nucleotide/main.sw"
