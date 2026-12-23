@@ -1,0 +1,42 @@
+--- a/aoc/src/Aoc/Year2020/Day17/Day17.sw
++++ b/aoc/src/Aoc/Year2020/Day17/Day17.sw
+@@ -52,9 +52,12 @@
+ --| The cubes within 1 of this one in every coordinate, other than itself:
+ --| 26 in three dimensions, 80 in four.
+ def Cube.neighbours (cube: Cube): List Cube :=
+-  within1 cube.coordinates
+-    |> .filter (coordinates => coordinates != cube.coordinates)
+-    |> .map (coordinates => { coordinates })
++  othersAsCubes cube.coordinates (within1 cube.coordinates)
++
++def othersAsCubes (own: List Int): List (List Int) → List Cube
++  | [] => []
++  | [coordinates, ..rest] =>
++    if coordinates != own then [{ coordinates }, ..othersAsCubes own rest] else othersAsCubes own rest
+ 
+ --| The cube at a position of the slice, in `dimensions` dimensions: the
+ --| column is `x`, the row `y`, and every further coordinate 0.
+--- a/aoc/src/Aoc/Year2021/Day12/Day12.sw
++++ b/aoc/src/Aoc/Year2021/Day12/Day12.sw
+@@ -130,14 +130,13 @@
+     (steps: Nat) → List (List Cave)
+   | Zero => []
+   | Succ more =>
+-    List.concat
+-      (next cave
+-        |> .map (other =>
+-          routesVia other
+-            (match step unvisited spare cave other with
+-              | Finish => [[]]
+-              | Blocked => []
+-              | Continue left stillSpare => routesFrom next left stillSpare other more)))
++    next cave
++      |> .flatMap (other =>
++        routesVia other
++          (match step unvisited spare cave other with
++            | Finish => [[]]
++            | Blocked => []
++            | Continue left stillSpare => routesFrom next left stillSpare other more))
+ 
+ --| The routes on from `other`, with `other` in front.
+ def routesVia (other: Cave) (after: List (List Cave)): List (List Cave) := after.map (Cons other)

@@ -352,6 +352,17 @@ a consumer that needs the whole list (28), a list used twice (13), effects
 the `toList` case) and perhaps 4% more in part 1; dijkstra 9%. These are the
 same figures stage B claimed; only the route differs.
 
+**Run again on 23 December (SW-7491), in cycles: still don't build it.** The test
+below was met on disk (its search without lists: 9.6% fewer cycles, 13.4% fewer
+instructions), and a list costs 21.8 cycles and 138 instructions an element (an entry
+of a map's `toList` 60 and 291). But the pass can't have disk's gain: a walker copied
+for a map's `toList` keeps a stack that costs as much as the list (+2.4%). dijkstra's
+lists removed alone give +0.2 to +4.6%, not -9%: that figure came with its four
+directions written out. A copy pays only where the producer's function doesn't return
+a cell from a call, which leaves at most 29% of the loop sites, under the third asked
+for here. Figures, the bound and what would pay instead:
+[walker-copies.md](walker-copies.md).
+
 **Recommendation: don't build it now.**
 
 - The cost of a cell is mostly compiled-code cost, which the stages of
