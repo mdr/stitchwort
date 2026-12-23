@@ -3,6 +3,7 @@ import Std (
   Array,
   Bag,
   BiMap,
+  Bytes,
   Each,
   Either,
   Float,
@@ -252,6 +253,23 @@ def withMove (board: Array Nat) (i: Nat): (Array Nat, Array Nat) := (board, boar
 
 test "a copy leaves the original as it was" := withMove [0, 0].toArray 1 == ([0, 0].toArray, [0, 1].toArray)
 -- end array-copy
+
+-- begin bytes
+--| The line up to its line end, and what follows it.
+def firstLine (input: Bytes): Option (Bytes, Bytes) := match input.find 0 "\r\n".utf8 with
+  | Some at => Some (input.take at, input.drop (at + 2))
+  | None => None
+
+def request: Bytes := "GET /parcels HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8
+
+test "a piece of the bytes, as text" :=
+  Option.map (firstLine request) (found => found.fst.toText) == Some (Some "GET /parcels HTTP/1.1")
+test "span cuts where a test stops passing" := (request.span (byte => byte.value != 32)).fst == "GET".utf8
+test "text to bytes and back" := "né".utf8.toNats == [110, 195, 169] ∧ "né".utf8.toText == Some "né"
+test "half a character is not text" := ("né".utf8.take 2).toText == None
+test "concat joins the pieces once" :=
+  Bytes.concat ["HTTP/1.1 ".utf8, "200".utf8, " OK\r\n".utf8] == "HTTP/1.1 200 OK\r\n".utf8
+-- end bytes
 
 -- begin graphs
 -- Values a calculator shows after button presses, from 0: unbounded, so no vertex list.
