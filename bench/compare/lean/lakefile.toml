@@ -108,3 +108,7 @@ root = "Compare.Logsum"
 [[lean_exe]]
 name = "pipeline"
 root = "Compare.Pipeline"
+
+[[lean_exe]]
+name = "validate"
+root = "Compare.Validate"

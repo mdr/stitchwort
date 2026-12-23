@@ -329,3 +329,20 @@ set = "general"
 style = "L/L"
 args = ["2000000"]
 stitchwort = "bench/compare/pipeline/main.sw"
+
+# 20,000,000 records, one in ten invalid, each checked by code that fails three
+# calls down, caught per record: `Fail` against `Except`.
+[validate]
+set = "general"
+style = "E/E"
+args = ["20000000"]
+stitchwort = "bench/compare/validate/main.sw"
+
+# validate with `Result` passed up by hand, against validate's Lean program, so a
+# mixed pair: what `Fail` costs.
+[validate-plain]
+set = "general"
+style = "P/E"
+lean = "Compare.Validate"
+args = ["20000000"]
+stitchwort = "bench/compare/validate-plain/main.sw"
