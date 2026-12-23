@@ -31,26 +31,11 @@ def Float.Model.pow2When: (small: Bool) → (k: Nat) → Nat
   | True, k => Float.Model.pow2From 16 k
   | False, k => Nat.pow 2 k
 
---| The number of binary digits of `n` (0 for 0), one halving at a time.
-def Float.Model.bitLengthSlow: (fuel: Nat) → (n: Nat) → Nat
-  | Zero, _ => 0
-  | Succ fuel, n => if Nat.equal n 0 then 0 else Succ (Float.Model.bitLengthSlow fuel (Nat.divFuel n n 2))
-
 --| `p`, `p^2`, `p^4`, … (`k` of them), last first, onto `acc`.
 @[tailrec]
 def Float.Model.squaresFrom: (count: Nat) → (base: Nat) → (acc: List Nat) → List Nat
   | Zero, _, acc => acc
   | Succ k, p, acc => Float.Model.squaresFrom k (p * p) [p, ..acc]
-
---| The number of binary digits of `n`, given `powers`, which are 2^width,
---| 2^(width / 2), …, 2^1: at each, the top part of `n` is split off if it
---| has one. For `n < 2^(2 × width)`, one step per power.
-def Float.Model.bitLengthBy: (powers: List Nat) → (width: Nat) → (n: Nat) → Nat
-  | [], _, n => Float.Model.bitLengthSlow n n
-  | [p, ..rest], width, n =>
-    let high: Nat := Nat.divFuel n n p
-    if Nat.equal high 0 then Float.Model.bitLengthBy rest (Nat.divFuel width width 2) n
-    else width + Float.Model.bitLengthBy rest (Nat.divFuel width width 2) high
 
 --| The number of binary digits of `n`: by halving below 2^16, otherwise one
 --| step per power of `n`'s size below 2^8192 (and correct beyond it too).
@@ -59,8 +44,8 @@ def Float.Model.bitLength (n: Nat): Nat := Float.Model.bitLengthWhen (Nat.leq n 
 
 --| The number of binary digits of `n`, given whether `n` is at most 65535.
 def Float.Model.bitLengthWhen: (small: Bool) → (n: Nat) → Nat
-  | True, n => Float.Model.bitLengthSlow 16 n
-  | False, n => Float.Model.bitLengthBy (Float.Model.squaresFrom (count := 13) (base := 2) []) 4096 n
+  | True, n => Nat.bitLengthFuel 16 n
+  | False, n => Nat.bitLengthBy (Float.Model.squaresFrom (count := 13) (base := 2) []) 4096 n
 
 --| The sign bit is set: `signBit` of `-0.0` is `True`.
 def Float.Model.signBit (bits: Nat): Bool := Nat.leq 9223372036854775808 bits

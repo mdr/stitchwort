@@ -181,6 +181,125 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7569: a `match` on `Array.get` makes no `Option`, `Array.copy` no list; fannkuch 3.2 times faster (23 Dec 2026)
+
+- **Why.** `Array.swap` built two `Some`s inside the runtime and took them
+  apart, 54% of fannkuch's gap to Lean, and `Array.copy` made a list and an
+  array of it, 25% ([SW-7559](../reviews/SW-7559-floats-and-arrays.md), fix 2;
+  covers SW-5951).
+- **What** (`crates/rt/src/array_matches.rs`, after the optimiser and the
+  direct pass): a variable bound to `%ArrayGet(xs, i)` and only matched
+  becomes a test, `%ArrayInside(xs, i)`, and a read, `%ArrayGetLt(xs, i)`,
+  where the `get` was. Both run in line, and clang joins their checks. A small
+  function that only matches the `get` it is passed (the elaborator makes one
+  of a `match` inside an expression) is inlined there. `%ArrayInside` is an
+  operation of its own because a comparison charges steps for a big number,
+  under `number_words`, and `get` doesn't. `%ArrayFromList(%ArrayToList(xs))`
+  is `%ArrayCopy(xs)`, one clone of the buffer (`prim` in `opt.rs`).
+- **Measured** (`cycles.py`, `--optimize`, two compilers, startup off;
+  a quiet window, least of 5):
+
+  | | G instructions | | G cycles | | |
+  |---|---:|---:|---:|---:|---:|
+  | fannkuch | 72.11 | 22.92 | 11.90 | 3.69 | -69% (7.7 to 2.4 times Lean) |
+
+  Its peak memory went from 78 to 3 MB (the free list no longer fills).
+  Predicted: -68% of cycles. A turn of a loop, less an empty loop's:
+  `array.swap (i % 7) 9` 835 to 136 instructions, a `match` on
+  `array.get (i % 7)` that sets an element 486 to 81, `array.copy.set 3 i` on
+  10 elements 4,105 to 1,135.
+- **The core ten's code doesn't change:** none of them calls `Array.get`, and
+  their IR is the same text. Instructions are within 0.2% but for expressions,
+  +0.4%, whose cycles are +2.4% in the same window (5.40 to 5.53 G): only the
+  runtime library it links differs, and why that costs it wasn't found. In the
+  general set, the code of fannkuch, unionfind (-0.6% of instructions) and
+  n-body (one lookup, before its loop) changes.
+- **Steps.** The same, but for one fewer, and a frame, where a matcher is
+  inlined.
+- **Tried and wrong at first:** inlining matchers that are part of a loop. One
+  that calls itself with its next `get` was unfolded 50 times (unionfind-plain
+  took 6.4 times the instructions), and functions that call each other became
+  trees of copies (twelve of them: 1.13 to 3.37 G instructions, an executable of 1.8
+  MB to 4.2; found in [review](../reviews/SW-7569-review.md)). A function that
+  can come back to itself by any calls is now left alone.
+- **Left:** those loops keep their `Option`s. That includes a `Partial` loop whose
+  body is one match on a `get`: the loop and its matcher call each other. While
+  such a matcher was inlined, one that follows and sets 3 million elements
+  took 0.064 G cycles and 3 MB, where it takes 0.271 and 80, as before this
+  change (shared machine).
+
+### SW-7588: `Nat.bitLength` splits long numbers (23 Dec 2026)
+
+- **Why.** It halved `n` once per bit and kept every half alive; `log2`,
+  `ceilLog2` and `nextPowerOfTwo` rest on it.
+- **What.** Above 64 bits it splits `n` at 2^64, 2^128, ... (the loop
+  `Float.Model.bitLength` had, now in Nat/BitLength.sw). `Nat.and` takes its
+  low bit from `m % 2 * (n % 2)`, not `m * n % 2`. Theorem statements are kept.
+- **Measured** (native, Speedwell, instructions less the same run without the
+  call): `log2 (2^100000)` 1,630 M and 755 MB peak to 3.5 M and 2.3 MB;
+  10^6 bits 6 M and 4 MB (before: not run). `Nat.and n n` at 20,000 bits:
+  705 M and 192 MB to 631 M and 107 MB (totals, still a halving a bit).
+  Machine steps for `log2` of 1, 7, 255, 10^6 and 2^63: unchanged.
+
+### SW-7567: the derived `Show` of a type held in lists of itself is linear in a list's length (23 Dec 2026)
+
+- **Why.** `T.%m1%items` (`derive_show.rs`), left over from SW-7523, appended
+  each element's text to the text of the elements after it.
+- **What.** As `Show.itemsAfter`: it answers characters, ending in `]`, and
+  `T.%m1%show` makes one text of them. The text printed is the same.
+- **Measured** (Speedwell, `run`, warm cache, wall seconds, load not
+  controlled), one node with many children:
+
+| children | before | after |
+|---|---|---|
+| 5,000 | 0.32 | 0.09 |
+| 10,000 | 1.02 | 0.10 |
+| 20,000 | 3.83 | 0.11 |
+| 40,000 | 15.03 | 0.14 |
+
+- **Cost.** A deep chain of one-child lists (`Node [Node [..]]`) takes about
+  twice as long as before: 0.34 to 0.67 s at 2,000 deep, 1.14 to 2.48 s at
+  4,000. Each level now turns its child's text into a list of characters
+  rather than copying the text whole.
+- **Left:** depth is quadratic, before and after: each level copies its
+  child's text.
+### SW-7568: Float and small Int arithmetic, `Array.size` and a missed `Array.getOr` in line; n-body 4.3 times faster, spectral-norm 4.1 (23 Dec 2026)
+
+- **Why.** Each was a call into the runtime, 25 to 40 cycles where the
+  processor needs one to four: 70% of n-body's gap to Lean
+  ([SW-7559](../reviews/SW-7559-floats-and-arrays.md), fix 1).
+- **What** (`arithmetic` and `comparison` in `crates/native/src/n1.rs`):
+  `Float` `+ - * /`, `sqrt`, `neg`, `abs`, `ofNat` of a small `Nat`,
+  `ieeeLt`, `ieeeLe`, `ieeeEq`, `less` and `leq`; `Int` `+ - *`, `neg` and a
+  `Nat` made an `Int`, while the result fits; `Array.size`; the default of
+  `Array.getOr`. The rest still calls. After a call that only another kind of
+  operand could reach, which panics, the code traps rather than join the fast
+  path, so clang knows a `Float` result is one.
+- **To the bit.** A NaN result is made the one NaN, by a branch, so that the
+  next operation needn't wait for the test. clang is given
+  `-ffp-contract=off`, and `-fno-math-errno`, so that a square root is an
+  instruction where the C library's sets `errno` (Linux; not tried there).
+- **Measured** (`cycles.py`, `--optimize`, two `dev/build-base` compilers,
+  startup off; the first four in a quiet window, least of 5):
+
+  | | G instructions | | G cycles | | |
+  |---|---:|---:|---:|---:|---:|
+  | n-body | 130.39 | 28.12 | 21.69 | 5.08 | -77% (15.1 to 3.5 times Lean) |
+  | spectral-norm | 36.41 | 10.87 | 5.73 | 1.40 | -76% (level with Lean, 1.02 times in a rough run, since SW-7557 made its program convert Nat to Float the fast way) |
+  | fannkuch | 73.68 | 72.11 | 12.17 | 11.91 | -2% |
+  | octopus | 5.41 | 5.24 | 0.781 | 0.759 | -3% |
+
+  The prototype gave -65% and -71%. It changed only the C, and only the Float
+  operations. The other nine of the core ten: instructions within 0.1%.
+  By Cranelift alone, instructions: n-body 141.03 to 37.21 G, spectral-norm
+  43.51 to 17.60.
+- **Cost.** 384 bytes more code in octopus and 320 in dijkstra, 16 KB less in
+  n-body's executable; build times the same to within noise.
+- **On arm64 the NaN test changes nothing** in the edge tests: its instructions
+  already make the one NaN from operands that hold no other, so leaving the
+  test out passes there. It stays: x86-64's make one with the sign set (not
+  run here), and clang may rewrite an operation into one that flips a sign.
+
 ### SW-7523: showing a list takes time linear in its text, not quadratic (23 Dec 2026)
 
 - **Why.** Two generated programs stopped at the depth limit on the machine

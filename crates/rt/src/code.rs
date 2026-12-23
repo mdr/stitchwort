@@ -631,7 +631,7 @@ fn exits(code: &Code, reg: Reg) -> Exits {
 
 /// A native that makes a `Bool`, which [`Instr::Test`] tests directly.
 pub fn is_test(op: PrimOp) -> bool {
-    use crate::natives::{IntNative, TextNative};
+    use crate::natives::{ArrayNative, IntNative, TextNative};
     use stitchwort_core::native::Native;
     matches!(
         op,
@@ -640,6 +640,7 @@ pub fn is_test(op: PrimOp) -> bool {
             | PrimOp::TextEqual
             | PrimOp::Int(IntNative::IntLeq | IntNative::IntLess)
             | PrimOp::Text(TextNative::TextIsEmpty)
+            | PrimOp::Array(ArrayNative::Inside)
     )
 }
 

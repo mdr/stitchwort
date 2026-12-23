@@ -863,10 +863,16 @@ pub enum ArrayNative {
     Push,
     Pop,
     Replicate,
+    /// `%ArrayInside(array, i)`: whether `i` is an index of `array`, as a
+    /// `Bool`. No definition is bound to it: `crate::array_matches` makes it.
+    Inside,
+    /// `%ArrayCopy(array)`: a new buffer with the same elements, for
+    /// `FromList` of `ToList` (`crate::opt`).
+    Copy,
 }
 
 impl ArrayNative {
-    pub const ALL: [ArrayNative; 10] = [
+    pub const ALL: [ArrayNative; 12] = [
         ArrayNative::FromList,
         ArrayNative::ToList,
         ArrayNative::Size,
@@ -877,13 +883,23 @@ impl ArrayNative {
         ArrayNative::Push,
         ArrayNative::Pop,
         ArrayNative::Replicate,
+        ArrayNative::Inside,
+        ArrayNative::Copy,
     ];
 
     /// How many runtime arguments it takes (`getLt`'s proof is erased).
     pub fn arity(self) -> u32 {
         match self {
-            ArrayNative::FromList | ArrayNative::ToList | ArrayNative::Size | ArrayNative::Pop => 1,
-            ArrayNative::Get | ArrayNative::GetLt | ArrayNative::Push | ArrayNative::Replicate => 2,
+            ArrayNative::FromList
+            | ArrayNative::ToList
+            | ArrayNative::Size
+            | ArrayNative::Pop
+            | ArrayNative::Copy => 1,
+            ArrayNative::Get
+            | ArrayNative::GetLt
+            | ArrayNative::Push
+            | ArrayNative::Replicate
+            | ArrayNative::Inside => 2,
             ArrayNative::GetOr | ArrayNative::Set => 3,
         }
     }

@@ -144,7 +144,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Instant;
 
-use cranelift_codegen::ir::condcodes::IntCC;
+use cranelift_codegen::ir::condcodes::{FloatCC, IntCC};
 use cranelift_codegen::ir::{
     self, AbiParam, Block, FuncRef, InstBuilder, MemFlagsData, SigRef, StackSlot, StackSlotData,
     StackSlotKind, TrapCode, Value as IrValue, types,
@@ -154,6 +154,7 @@ use cranelift_codegen::settings::{self, Configurable};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext, Switch, Variable};
 use cranelift_jit::{JITBuilder, JITModule};
 use cranelift_module::{FuncId, Linkage, Module, default_libcall_names};
+use stitchwort_core::float;
 use stitchwort_core::native::Native;
 use stitchwort_rt::cell_cache::{self, CellCache};
 use stitchwort_rt::census::{island, n1_blocker};
@@ -167,7 +168,7 @@ use stitchwort_rt::native_abi::{
     OUT_OF_STEPS, OWNING_TAGS, RC_VALUE_AT, STRONG_AT, TAG_ARRAY, TAG_DATA, TAG_FLOAT, TAG_FUN,
     TAG_INT, TAG_NAT, TAG_NONE, TAG_TAG, Tables, UNREACHABLE, VALUE_SIZE, WEAK_AT,
 };
-use stitchwort_rt::natives::{ArrayNative, IntNative, TextNative};
+use stitchwort_rt::natives::{ArrayNative, FloatPrim, IntNative, TextNative};
 use stitchwort_rt::shared::Ticks;
 use stitchwort_rt::value::Value;
 
@@ -3064,17 +3065,67 @@ pub(crate) fn successors(code: &Code, pc: usize) -> Vec<usize> {
     }
 }
 
-/// How a comparison of two numbers that fit a word is made inline: the
-/// condition and the tag its operands must have, or `None` for any other
-/// operation.
-fn comparison(op: PrimOp) -> Option<(IntCC, u8)> {
+/// How two operands of one kind are compared inline.
+#[derive(Clone, Copy)]
+enum Compare {
+    /// Numbers that fit a word, by their words.
+    Words(IntCC),
+    /// `Float`s, by IEEE 754's `<`, `<=` and `==`: false for a NaN, the
+    /// zeros equal.
+    Ieee(FloatCC),
+    /// `Float`s, by the total order (`stitchwort_core::float::total_order`):
+    /// `-0.0` below `0.0`, the NaN greatest.
+    TotalOrder(IntCC),
+}
+
+/// How a comparison is made inline: the condition and the tag its operands
+/// must have, or `None` for any other operation.
+fn comparison(op: PrimOp) -> Option<(Compare, u8)> {
+    use Compare::{Ieee, TotalOrder, Words};
+    Some(match op {
+        PrimOp::Nat(Native::Leq) => (Words(IntCC::UnsignedLessThanOrEqual), TAG_NAT),
+        PrimOp::Nat(Native::EqNat) => (Words(IntCC::Equal), TAG_NAT),
+        PrimOp::IntEqual => (Words(IntCC::Equal), TAG_INT),
+        PrimOp::Int(IntNative::IntLess) => (Words(IntCC::SignedLessThan), TAG_INT),
+        PrimOp::Int(IntNative::IntLeq) => (Words(IntCC::SignedLessThanOrEqual), TAG_INT),
+        PrimOp::Float(FloatPrim::IeeeLt) => (Ieee(FloatCC::LessThan), TAG_FLOAT),
+        PrimOp::Float(FloatPrim::IeeeLe) => (Ieee(FloatCC::LessThanOrEqual), TAG_FLOAT),
+        PrimOp::Float(FloatPrim::IeeeEq) => (Ieee(FloatCC::Equal), TAG_FLOAT),
+        PrimOp::Float(FloatPrim::Less) => (TotalOrder(IntCC::SignedLessThan), TAG_FLOAT),
+        PrimOp::Float(FloatPrim::Leq) => (TotalOrder(IntCC::SignedLessThanOrEqual), TAG_FLOAT),
+        _ => return None,
+    })
+}
+
+/// The arithmetic done inline on operands that fit a word, and the tags they
+/// must have; `None` for any other operation.
+fn arithmetic(op: PrimOp) -> Option<&'static [u8]> {
+    use FloatPrim as F;
+    use IntNative as I;
+    Some(match op {
+        PrimOp::Nat(Native::Add | Native::Sub | Native::Mul) => &[TAG_NAT; 2],
+        PrimOp::Nat(Native::DivFuel) => &[TAG_NAT; 3],
+        PrimOp::Int(I::IntAdd | I::IntSub | I::IntMul) => &[TAG_INT; 2],
+        PrimOp::Int(I::IntNeg) => &[TAG_INT],
+        PrimOp::Int(I::NatToInt) | PrimOp::Float(F::OfNat) => &[TAG_NAT],
+        PrimOp::Float(F::Add | F::Sub | F::Mul | F::Div) => &[TAG_FLOAT; 2],
+        PrimOp::Float(F::Sqrt | F::Neg | F::Abs) => &[TAG_FLOAT],
+        PrimOp::Array(ArrayNative::Size) => &[TAG_ARRAY],
+        _ => return None,
+    })
+}
+
+/// Whether an inline operation covers every operand a checked program can
+/// give it, so that its call is only the runtime's panic on another kind and
+/// never comes back. The code then traps after the call rather than join the
+/// inline path, where the result would no longer be known to be a `Float`
+/// (or whatever the operation makes).
+fn call_only_panics(op: PrimOp) -> bool {
     match op {
-        PrimOp::Nat(Native::Leq) => Some((IntCC::UnsignedLessThanOrEqual, TAG_NAT)),
-        PrimOp::Nat(Native::EqNat) => Some((IntCC::Equal, TAG_NAT)),
-        PrimOp::IntEqual => Some((IntCC::Equal, TAG_INT)),
-        PrimOp::Int(IntNative::IntLess) => Some((IntCC::SignedLessThan, TAG_INT)),
-        PrimOp::Int(IntNative::IntLeq) => Some((IntCC::SignedLessThanOrEqual, TAG_INT)),
-        _ => None,
+        // A big `Nat` takes the call.
+        PrimOp::Float(FloatPrim::OfNat) => false,
+        PrimOp::Float(_) | PrimOp::Array(ArrayNative::Size | ArrayNative::GetLt) => true,
+        _ => false,
     }
 }
 
@@ -3543,9 +3594,14 @@ impl Gen<'_, '_> {
     }
 
     fn nat(&mut self, n: IrValue) -> Val {
-        let w0 = self.iconst(u64::from(TAG_NAT));
+        self.word(TAG_NAT, n)
+    }
+
+    /// A value that is one word beside its tag.
+    fn word(&mut self, tag: u8, word: IrValue) -> Val {
+        let w0 = self.iconst(u64::from(tag));
         let w2 = self.iconst(0);
-        Val([w0, n, w2])
+        Val([w0, word, w2])
     }
 
     /// Runs `then` in a new block if `cond` (otherwise skips it), then
@@ -5230,9 +5286,6 @@ impl Gen<'_, '_> {
     fn prim(&mut self, pc: usize, dst: Reg, op: PrimOp, args: Ops) {
         let prim_op = op;
         let o = ops(self.code, args).to_vec();
-        let division = matches!(op, PrimOp::Nat(Native::DivFuel)) && o.len() == 3;
-        let fast = division
-            || matches!(op, PrimOp::Nat(Native::Add | Native::Sub | Native::Mul)) && o.len() == 2;
         if op == PrimOp::Hole(HoleOp::New) && o.is_empty() {
             // The head of a chain: a one-field cell holding a hole.
             let hole = self.small(0, 0, 0);
@@ -5242,71 +5295,46 @@ impl Gen<'_, '_> {
         }
         let slow = self.b.create_block();
         let after = self.b.create_block();
+        // Whether the call can come back to `after`.
+        let mut returns = true;
         if let (PrimOp::Hole(h @ HoleOp::Take), 1) | (PrimOp::Hole(h @ HoleOp::Fill), 3) =
             (op, o.len())
         {
             self.hole(pc, dst, h, &o, slow, after);
-        } else if let (Some((cc, tag)), 2) = (comparison(op), o.len()) {
-            self.compare(pc, dst, cc, tag, &o, slow);
+        } else if let (Some((how, tag)), 2) = (comparison(op), o.len()) {
+            self.compare(pc, dst, how, tag, &o, slow);
             self.b.ins().jump(after, &[]);
             self.b.set_cold_block(slow);
+            returns = !call_only_panics(op);
         } else if let (PrimOp::Array(ArrayNative::GetOr), 3) = (op, o.len()) {
-            self.array_get_or(pc, dst, &o, slow);
+            self.array_get_or(pc, dst, &o, slow, after);
+            self.b.ins().jump(after, &[]);
+            self.b.set_cold_block(slow);
+        } else if let (PrimOp::Array(ArrayNative::GetLt), 2) = (op, o.len()) {
+            let array = self.load(Loc::Reg(o[0]));
+            let index = self.load(Loc::Reg(o[1]));
+            let slot = self.array_slot(array, index, slow, slow);
+            let v = self.clone_from(Loc::Mem(slot, 0));
+            self.assign(pc, dst, v);
+            self.b.ins().jump(after, &[]);
+            self.b.set_cold_block(slow);
+            returns = !call_only_panics(op);
+        } else if let (PrimOp::Array(ArrayNative::Inside), 2) = (op, o.len()) {
+            let holds = self.array_inside(&o, slow);
+            let v = self.boolean(holds);
+            self.assign(pc, dst, v);
             self.b.ins().jump(after, &[]);
             self.b.set_cold_block(slow);
         } else if op == PrimOp::Tick && o.is_empty() {
             self.tick(pc, dst, slow);
             self.b.ins().jump(after, &[]);
             self.b.set_cold_block(slow);
-        } else if fast {
-            let loaded: Vec<Val> = o.iter().map(|r| self.load(Loc::Reg(*r))).collect();
-            let mut both = self.is_tag(loaded[0], TAG_NAT);
-            for v in &loaded[1..] {
-                let n = self.is_tag(*v, TAG_NAT);
-                both = self.b.ins().band(both, n);
-            }
-            let small = self.b.create_block();
-            self.b.ins().brif(both, small, &[], slow, &[]);
-            self.b.switch_to_block(small);
-            let z = if division {
-                // `divFuel fuel n d`, as `prims::div_fuel` computes it on
-                // words: 0 if `d` is 0, else the smaller of `fuel` and
-                // `n / d`. (The unused division by 0 would trap, so the
-                // divisor is made 1 then.)
-                let (fuel, n, d) = (loaded[0].0[1], loaded[1].0[1], loaded[2].0[1]);
-                let zero = self.b.ins().icmp_imm_u(IntCC::Equal, d, 0);
-                let one = self.iconst(1);
-                let safe = self.b.ins().select(zero, one, d);
-                let quotient = self.b.ins().udiv(n, safe);
-                let least = self.b.ins().umin(fuel, quotient);
-                let none = self.iconst(0);
-                self.b.ins().select(zero, none, least)
-            } else {
-                let (x, y) = (loaded[0].0[1], loaded[1].0[1]);
-                match op {
-                    PrimOp::Nat(Native::Sub) => {
-                        let diff = self.b.ins().isub(x, y);
-                        let under = self.b.ins().icmp(IntCC::UnsignedLessThan, x, y);
-                        let zero = self.iconst(0);
-                        self.b.ins().select(under, zero, diff)
-                    }
-                    _ => {
-                        let (z, over) = if op == PrimOp::Nat(Native::Add) {
-                            self.b.ins().uadd_overflow(x, y)
-                        } else {
-                            self.b.ins().umul_overflow(x, y)
-                        };
-                        let fits = self.b.create_block();
-                        self.b.ins().brif(over, slow, &[], fits, &[]);
-                        self.b.switch_to_block(fits);
-                        z
-                    }
-                }
-            };
-            let v = self.nat(z);
+        } else if let Some(tags) = arithmetic(op).filter(|tags| tags.len() == o.len()) {
+            let v = self.arithmetic(op, tags, &o, slow);
             self.assign(pc, dst, v);
             self.b.ins().jump(after, &[]);
             self.b.set_cold_block(slow);
+            returns = !call_only_panics(op);
         } else {
             self.b.ins().jump(slow, &[]);
         }
@@ -5328,10 +5356,169 @@ impl Gen<'_, '_> {
         } else {
             self.call_helper(self.helpers.prim, &[self.ctx, op, array, n, out]);
         }
-        let v = self.load(Loc::Mem(out, 0));
-        self.assign(pc, dst, v);
-        self.b.ins().jump(after, &[]);
+        if returns {
+            let v = self.load(Loc::Mem(out, 0));
+            self.assign(pc, dst, v);
+            self.b.ins().jump(after, &[]);
+        } else {
+            self.b.ins().trap(TrapCode::unwrap_user(4));
+        }
         self.b.switch_to_block(after);
+    }
+
+    /// `op` ([`arithmetic`]) on operands with these `tags`, as
+    /// `prims::eval` does it, in the block this leaves the generator in. An
+    /// operand of another kind, or a result that doesn't fit a word, goes to
+    /// `slow`, the generic call.
+    fn arithmetic(&mut self, op: PrimOp, tags: &[u8], o: &[Reg], slow: Block) -> Val {
+        let loaded: Vec<Val> = o.iter().map(|r| self.load(Loc::Reg(*r))).collect();
+        let mut all = self.is_tag(loaded[0], tags[0]);
+        for (v, tag) in loaded.iter().zip(tags).skip(1) {
+            let is = self.is_tag(*v, *tag);
+            all = self.b.ins().band(all, is);
+        }
+        let small = self.b.create_block();
+        self.b.ins().brif(all, small, &[], slow, &[]);
+        self.b.switch_to_block(small);
+        let words: Vec<IrValue> = loaded.iter().map(|v| v.0[1]).collect();
+        match op {
+            PrimOp::Nat(native) => {
+                let z = self.nat_arithmetic(native, &words, slow);
+                self.nat(z)
+            }
+            PrimOp::Int(native) => {
+                let z = self.int_arithmetic(native, &words, slow);
+                self.word(TAG_INT, z)
+            }
+            PrimOp::Float(prim) => {
+                let bits = self.float_arithmetic(prim, &words);
+                self.word(TAG_FLOAT, bits)
+            }
+            PrimOp::Array(ArrayNative::Size) => {
+                let len = (self.b.ins()).load(types::I64, flags(), words[0], ARRAY_LEN_AT);
+                self.nat(len)
+            }
+            other => unreachable!("{other:?} is not arithmetic"),
+        }
+    }
+
+    fn nat_arithmetic(&mut self, op: Native, words: &[IrValue], slow: Block) -> IrValue {
+        if op == Native::DivFuel {
+            // `divFuel fuel n d`, as `prims::div_fuel` computes it on
+            // words: 0 if `d` is 0, else the smaller of `fuel` and
+            // `n / d`. (The unused division by 0 would trap, so the
+            // divisor is made 1 then.)
+            let (fuel, n, d) = (words[0], words[1], words[2]);
+            let zero = self.b.ins().icmp_imm_u(IntCC::Equal, d, 0);
+            let one = self.iconst(1);
+            let safe = self.b.ins().select(zero, one, d);
+            let quotient = self.b.ins().udiv(n, safe);
+            let least = self.b.ins().umin(fuel, quotient);
+            let none = self.iconst(0);
+            return self.b.ins().select(zero, none, least);
+        }
+        let (x, y) = (words[0], words[1]);
+        if op == Native::Sub {
+            let diff = self.b.ins().isub(x, y);
+            let under = self.b.ins().icmp(IntCC::UnsignedLessThan, x, y);
+            let zero = self.iconst(0);
+            return self.b.ins().select(under, zero, diff);
+        }
+        let (z, over) = if op == Native::Add {
+            self.b.ins().uadd_overflow(x, y)
+        } else {
+            self.b.ins().umul_overflow(x, y)
+        };
+        self.unless(over, slow);
+        z
+    }
+
+    /// A result past 64 bits goes to `slow`, which makes the big number. An
+    /// `Int` operation is charged steps only for the words of big operands
+    /// (`prims::number_cost`), so none is due here.
+    fn int_arithmetic(&mut self, op: IntNative, words: &[IrValue], slow: Block) -> IrValue {
+        let x = words[0];
+        let (z, over) = match op {
+            // A `Nat` of 64 bits is a big `Int`.
+            IntNative::NatToInt => {
+                let over = self.b.ins().icmp_imm_s(IntCC::SignedLessThan, x, 0);
+                (x, over)
+            }
+            // Only the least `Int`'s negation is over.
+            IntNative::IntNeg => {
+                let zero = self.iconst(0);
+                self.b.ins().ssub_overflow(zero, x)
+            }
+            IntNative::IntAdd => self.b.ins().sadd_overflow(x, words[1]),
+            IntNative::IntSub => self.b.ins().ssub_overflow(x, words[1]),
+            IntNative::IntMul => self.b.ins().smul_overflow(x, words[1]),
+            other => unreachable!("{other:?} is not arithmetic"),
+        };
+        self.unless(over, slow);
+        z
+    }
+
+    /// Goes to `slow` if `over`, and on otherwise.
+    fn unless(&mut self, over: IrValue, slow: Block) {
+        let fits = self.b.create_block();
+        self.b.ins().brif(over, slow, &[], fits, &[]);
+        self.b.switch_to_block(fits);
+    }
+
+    /// The bits of the result, a NaN's being the one NaN (`Value::float`).
+    fn float_arithmetic(&mut self, op: FloatPrim, words: &[IrValue]) -> IrValue {
+        // The sign's bit alone, of a value whose NaN is the one NaN already:
+        // `abs` leaves that as it is, and `neg` must.
+        if op == FloatPrim::Abs {
+            return self.b.ins().band_imm_u(words[0], i64::MAX);
+        }
+        if op == FloatPrim::Neg {
+            let flipped = self.b.ins().bxor_imm_s(words[0], i64::MIN);
+            let nan = self.iconst(float::NAN);
+            let is_nan = self.b.ins().icmp(IntCC::Equal, words[0], nan);
+            return self.b.ins().select(is_nan, nan, flipped);
+        }
+        let z = if op == FloatPrim::OfNat {
+            // To the nearest, ties to even, as `float::nat_to_f64`.
+            self.b.ins().fcvt_from_uint(types::F64, words[0])
+        } else {
+            let x = self.double(words[0]);
+            match op {
+                FloatPrim::Sqrt => self.b.ins().sqrt(x),
+                _ => {
+                    let y = self.double(words[1]);
+                    match op {
+                        FloatPrim::Add => self.b.ins().fadd(x, y),
+                        FloatPrim::Sub => self.b.ins().fsub(x, y),
+                        FloatPrim::Mul => self.b.ins().fmul(x, y),
+                        FloatPrim::Div => self.b.ins().fdiv(x, y),
+                        other => unreachable!("{other:?} is not arithmetic"),
+                    }
+                }
+            }
+        };
+        let bits = (self.b.ins()).bitcast(types::I64, MemFlagsData::new(), z);
+        if op == FloatPrim::OfNat {
+            return bits;
+        }
+        // A branch, not a `select`, so that the next operation needn't wait
+        // for the test.
+        let is_nan = self.b.ins().fcmp(FloatCC::Unordered, z, z);
+        let no_number = self.b.create_block();
+        let done = self.b.create_block();
+        self.b.append_block_param(done, types::I64);
+        (self.b.ins()).brif(is_nan, no_number, &[], done, &[bits.into()]);
+        self.b.set_cold_block(no_number);
+        self.b.switch_to_block(no_number);
+        let nan = self.iconst(float::NAN);
+        self.b.ins().jump(done, &[nan.into()]);
+        self.b.switch_to_block(done);
+        self.b.block_params(done)[0]
+    }
+
+    /// The `Float` with these bits.
+    fn double(&mut self, bits: IrValue) -> IrValue {
+        (self.b.ins()).bitcast(types::F64, MemFlagsData::new(), bits)
     }
 
     /// `%tick()` that the limit allows, as `Ticks::take` and `sw_prim` take
@@ -5408,10 +5595,12 @@ impl Gen<'_, '_> {
         let slow = self.b.create_block();
         let after = self.b.create_block();
         self.b.append_block_param(after, types::I8);
-        // Numbers that fit a word are compared inline, as the machine's
-        // `Test` compares them.
-        let cc = comparison(op);
-        if let (Some((cc, tag)), [a, b]) = (cc, o) {
+        // Numbers that fit a word, and `Float`s, are compared inline, as the
+        // machine's `Test` compares them.
+        let inline = comparison(op).filter(|_| o.len() == 2);
+        let returns = inline.is_none() || !call_only_panics(op);
+        let is_inside = op == PrimOp::Array(ArrayNative::Inside) && o.len() == 2;
+        if let (Some((how, tag)), [a, b]) = (inline, o) {
             let a = self.load(Loc::Reg(*a));
             let b = self.load(Loc::Reg(*b));
             let na = self.is_tag(a, tag);
@@ -5420,7 +5609,11 @@ impl Gen<'_, '_> {
             let small = self.b.create_block();
             self.b.ins().brif(both, small, &[], slow, &[]);
             self.b.switch_to_block(small);
-            let holds = self.b.ins().icmp(cc, a.0[1], b.0[1]);
+            let holds = self.holds(how, a.0[1], b.0[1]);
+            self.b.ins().jump(after, &[holds.into()]);
+            self.b.set_cold_block(slow);
+        } else if is_inside {
+            let holds = self.array_inside(o, slow);
             self.b.ins().jump(after, &[holds.into()]);
             self.b.set_cold_block(slow);
         } else {
@@ -5431,17 +5624,51 @@ impl Gen<'_, '_> {
         let array = self.pointer_array(o);
         let n = self.iconst(o.len() as u64);
         let r = self.call_helper(self.helpers.test, &[self.ctx, op, array, n])[0];
-        let holds = self.b.ins().icmp_imm_u(IntCC::NotEqual, r, 0);
-        self.b.ins().jump(after, &[holds.into()]);
+        if is_inside {
+            // An index this big is past the end of any array. Said here, and
+            // not read from the call, so that clang knows a branch taken has
+            // an array and a small index, and the read there needs no check.
+            let no = self.b.ins().iconst(types::I8, 0);
+            self.b.ins().jump(after, &[no.into()]);
+        } else if returns {
+            let holds = self.b.ins().icmp_imm_u(IntCC::NotEqual, r, 0);
+            self.b.ins().jump(after, &[holds.into()]);
+        } else {
+            self.b.ins().trap(TrapCode::unwrap_user(4));
+        }
         self.b.switch_to_block(after);
         self.b.block_params(after)[0]
     }
 
+    /// 1 if the words of two operands of `how`'s kind compare so.
+    fn holds(&mut self, how: Compare, a: IrValue, b: IrValue) -> IrValue {
+        match how {
+            Compare::Words(cc) => self.b.ins().icmp(cc, a, b),
+            Compare::Ieee(cc) => {
+                let (a, b) = (self.double(a), self.double(b));
+                self.b.ins().fcmp(cc, a, b)
+            }
+            Compare::TotalOrder(cc) => {
+                let (a, b) = (self.order_key(a), self.order_key(b));
+                self.b.ins().icmp(cc, a, b)
+            }
+        }
+    }
+
+    /// What a `Float`'s place in the total order is as a signed word: its
+    /// bits, all but the sign's turned over if that is set, so that a
+    /// negative number is lower the larger its magnitude.
+    fn order_key(&mut self, bits: IrValue) -> IrValue {
+        let sign = self.b.ins().sshr_imm_u(bits, 63);
+        let rest = self.b.ins().ushr_imm_u(sign, 1);
+        self.b.ins().bxor(bits, rest)
+    }
+
     /// Where the element `index` of `array` (an `Array`) is, if `array` and
     /// `index` are an array and a small number and the index is inside it:
-    /// the address, in the block this leaves the generator in. Otherwise
-    /// the code goes to `slow`.
-    fn array_slot(&mut self, array: Val, index: Val, slow: Block) -> IrValue {
+    /// the address, in the block this leaves the generator in. A small
+    /// index past the end goes to `past`, anything else to `slow`.
+    fn array_slot(&mut self, array: Val, index: Val, past: Block, slow: Block) -> IrValue {
         let is_array = self.is_tag(array, TAG_ARRAY);
         let is_nat = self.is_tag(index, TAG_NAT);
         let both = self.b.ins().band(is_array, is_nat);
@@ -5455,7 +5682,7 @@ impl Gen<'_, '_> {
             .load(types::I64, flags(), array.0[1], ARRAY_LEN_AT);
         let inside = self.b.ins().icmp(IntCC::UnsignedLessThan, index.0[1], len);
         let checked = self.b.create_block();
-        self.b.ins().brif(inside, checked, &[], slow, &[]);
+        self.b.ins().brif(inside, checked, &[], past, &[]);
         self.b.switch_to_block(checked);
         let items = self
             .b
@@ -5465,15 +5692,36 @@ impl Gen<'_, '_> {
         self.b.ins().iadd(items, stride)
     }
 
-    /// `Array.getOr array index default` (all borrowed) with a small
-    /// `index` inside the array: a load of the element and a new count on
-    /// it. The default is touched only by the generic call (`slow`), which
-    /// the machine's `prims::array` makes too, past the end.
-    fn array_get_or(&mut self, pc: usize, dst: Reg, o: &[Reg], slow: Block) {
+    /// Whether `o[1]`, a small number, is an index of the array `o[0]`, in
+    /// the block this leaves the generator in; any other index goes to
+    /// `slow`.
+    fn array_inside(&mut self, o: &[Reg], slow: Block) -> IrValue {
         let array = self.load(Loc::Reg(o[0]));
         let index = self.load(Loc::Reg(o[1]));
-        let slot = self.array_slot(array, index, slow);
+        let is_array = self.is_tag(array, TAG_ARRAY);
+        let is_nat = self.is_tag(index, TAG_NAT);
+        let both = self.b.ins().band(is_array, is_nat);
+        let tagged = self.b.create_block();
+        self.b.ins().brif(both, tagged, &[], slow, &[]);
+        self.b.switch_to_block(tagged);
+        let len = (self.b.ins()).load(types::I64, flags(), array.0[1], ARRAY_LEN_AT);
+        (self.b.ins()).icmp(IntCC::UnsignedLessThan, index.0[1], len)
+    }
+
+    /// `Array.getOr array index default` (all borrowed) with a small
+    /// `index`: a load of the element, or past the end the default, and a new
+    /// count on it. A big index goes to the generic call (`slow`).
+    fn array_get_or(&mut self, pc: usize, dst: Reg, o: &[Reg], slow: Block, after: Block) {
+        let array = self.load(Loc::Reg(o[0]));
+        let index = self.load(Loc::Reg(o[1]));
+        let past = self.b.create_block();
+        let slot = self.array_slot(array, index, past, slow);
         let v = self.clone_from(Loc::Mem(slot, 0));
+        self.assign(pc, dst, v);
+        self.b.ins().jump(after, &[]);
+        self.b.set_cold_block(past);
+        self.b.switch_to_block(past);
+        let v = self.clone_from(Loc::Reg(o[2]));
         self.assign(pc, dst, v);
     }
 
@@ -5488,7 +5736,7 @@ impl Gen<'_, '_> {
     /// isn't a small number, goes to `slow`, the generic call that copies or
     /// panics as the machine does.
     fn array_set(&mut self, pc: usize, dst: Reg, values: &[Val], slow: Block) {
-        let slot = self.array_slot(values[0], values[1], slow);
+        let slot = self.array_slot(values[0], values[1], slow, slow);
         let unique = self.unique(values[0].0[1]);
         let mine = self.b.create_block();
         self.b.ins().brif(unique, mine, &[], slow, &[]);
@@ -5499,12 +5747,12 @@ impl Gen<'_, '_> {
         self.assign(pc, dst, values[0]);
     }
 
-    /// A comparison of two numbers that fit a word, made where its `Bool`
+    /// A comparison ([`comparison`]), made where its `Bool`
     /// is wanted as a value (`dst`) rather than branched on: compared inline
     /// and built from the program's `True` and `False`, with the generic
     /// call (`slow`) for any other operand. Neither operand owns anything on
     /// the inline path, so there is nothing to drop.
-    fn compare(&mut self, pc: usize, dst: Reg, cc: IntCC, tag: u8, o: &[Reg], slow: Block) {
+    fn compare(&mut self, pc: usize, dst: Reg, how: Compare, tag: u8, o: &[Reg], slow: Block) {
         let a = self.load(Loc::Reg(o[0]));
         let b = self.load(Loc::Reg(o[1]));
         let na = self.is_tag(a, tag);
@@ -5513,7 +5761,13 @@ impl Gen<'_, '_> {
         let small = self.b.create_block();
         self.b.ins().brif(both, small, &[], slow, &[]);
         self.b.switch_to_block(small);
-        let holds = self.b.ins().icmp(cc, a.0[1], b.0[1]);
+        let holds = self.holds(how, a.0[1], b.0[1]);
+        let v = self.boolean(holds);
+        self.assign(pc, dst, v);
+    }
+
+    /// The program's `True` or `False`.
+    fn boolean(&mut self, holds: IrValue) -> Val {
         let shapes = self.program.shapes;
         let yes = self.iconst(u64::from(shapes.true_));
         let no = self.iconst(u64::from(shapes.false_));
@@ -5521,7 +5775,7 @@ impl Gen<'_, '_> {
         let high = self.b.ins().ishl_imm_u(ctor, 32);
         let w0 = self.b.ins().bor_imm_u(high, i64::from(TAG_TAG));
         let zero = self.iconst(0);
-        self.assign(pc, dst, Val([w0, zero, zero]));
+        Val([w0, zero, zero])
     }
 
     /// Whether the cell whose address is `cell` is unique.

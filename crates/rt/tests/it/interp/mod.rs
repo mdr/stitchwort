@@ -948,6 +948,8 @@ fn array(op: PrimOp, a: ArrayNative, args: &[V]) -> R<V> {
             }
             V::Array(Rc::new(vec![args[1].clone(); count]))
         }
+        ArrayNative::Inside => boolean(index(&args[1])? < items(&args[0])?.len()),
+        ArrayNative::Copy => V::Array(Rc::new((*items(&args[0])?).clone())),
         ArrayNative::Set => {
             let mut out = (*items(&args[0])?).clone();
             if let Some(slot) = out.get_mut(index(&args[1])?) {

@@ -266,6 +266,7 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         optimize: Some(types),
     };
     crate::direct::apply(&mut program, &facts);
+    crate::array_matches::apply(&mut program);
     crate::opt::share_closed_data(&mut program);
     if crate::prune::enabled() {
         crate::prune::apply(&mut program, &root_defs);

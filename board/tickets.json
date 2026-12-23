@@ -1,5 +1,5 @@
 {
-  "next": 7591,
+  "next": 7624,
   "tickets": [
     {
       "id": 47,
@@ -16082,9 +16082,9 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "Paper lane 15 Nov, combined with SW-3365 (recursion on a Text prefix rest). Expected: 1.5 h (Opus).\n\nFable soundness review docs/reviews/SW-3359-recursion-through-map-soundness.md: no proof of False found; D3612 safe with pinned wording; D3611 back for draft 2 (F1 accessors not Proj, F2 recursion with no case loops readback, F3 partial occurrences, lifted matches as cross-calls; end-state choice checker vs evaluator side). Filed SW-3373.\n\nDraft 2 (15 Nov, uncommitted): answers F1-F3, R1-R7. Rule 1 is accessor recognition from checked bodies; G1 guard (root case on a non-eta type) plus a second stated invariant; unsupplied indices unknown; signatures only for definitions alone in their group with kernel-run bodies (std list checked: map, filter, foldLeft, any, all, find, filterMap, concatMap, forEach, sumBy, count); rule 3 per R7. Stage 6 gains P1/P2 and rule 1/3 referees; stage 2 the review's must-rejects; Fable review before merge. Re-estimated ~22-24 Opus h. New D3613 (G1 vs G2) [rec G1].\n\n\nD3613 (Matt, 15 Nov 2026): \"happy to go with your suggestion [G1: recursion relying on another function must start with a match]. It feels like we're maybe treading uncharted territory a little bit here, so I think it would be good to be carefully reviewing these changes.\" So every kernel stage of recursion-through-map gets a Fable soundness review before merge, plus the oracle/P1/P2 tests before stage 2 merges.\n\nSW-3387: Rocq #17986 was later partly reverted and #21686 proposes a reimplementation; read both before rule 2 (callback signatures) is built. Lean's derive handler is a cross-check for derived-equality §5.6.\n\nD3611 deferred (Matt, 15 Nov 2026): \"So we could just put the spec on the backlog for a while.\" Rules 1-2 parked; tree code keeps hand-written helpers. Before resuming: read Rocq #17986's partial revert and #21686 (SW-3387).\n\nTriage (D3799, 2026-11-29): Rules 1 and 2 remain Size L. Evidence: termination.rs rules 1 and 2 parked, D3611 deferred (recursion-through-map.md); rule 3 built SW-3376",
+      "body": "Paper lane 15 Nov, combined with SW-3365 (recursion on a Text prefix rest). Expected: 1.5 h (Opus).\n\nFable soundness review docs/reviews/SW-3359-recursion-through-map-soundness.md: no proof of False found; D3612 safe with pinned wording; D3611 back for draft 2 (F1 accessors not Proj, F2 recursion with no case loops readback, F3 partial occurrences, lifted matches as cross-calls; end-state choice checker vs evaluator side). Filed SW-3373.\n\nDraft 2 (15 Nov, uncommitted): answers F1-F3, R1-R7. Rule 1 is accessor recognition from checked bodies; G1 guard (root case on a non-eta type) plus a second stated invariant; unsupplied indices unknown; signatures only for definitions alone in their group with kernel-run bodies (std list checked: map, filter, foldLeft, any, all, find, filterMap, concatMap, forEach, sumBy, count); rule 3 per R7. Stage 6 gains P1/P2 and rule 1/3 referees; stage 2 the review's must-rejects; Fable review before merge. Re-estimated ~22-24 Opus h. New D3613 (G1 vs G2) [rec G1].\n\n\nD3613 (Matt, 15 Nov 2026): \"happy to go with your suggestion [G1: recursion relying on another function must start with a match]. It feels like we're maybe treading uncharted territory a little bit here, so I think it would be good to be carefully reviewing these changes.\" So every kernel stage of recursion-through-map gets a Fable soundness review before merge, plus the oracle/P1/P2 tests before stage 2 merges.\n\nSW-3387: Rocq #17986 was later partly reverted and #21686 proposes a reimplementation; read both before rule 2 (callback signatures) is built. Lean's derive handler is a cross-check for derived-equality §5.6.\n\nD3611 deferred (Matt, 15 Nov 2026): \"So we could just put the spec on the backlog for a while.\" Rules 1-2 parked; tree code keeps hand-written helpers. Before resuming: read Rocq #17986's partial revert and #21686 (SW-3387).\n\nTriage (D3799, 2026-11-29): Rules 1 and 2 remain Size L. Evidence: termination.rs rules 1 and 2 parked, D3611 deferred (recursion-through-map.md); rule 3 built SW-3376\n\nAlso met in SW-7600's sample service: every function over a nested Json type needs list helpers by hand.",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -16265,7 +16265,7 @@
     {
       "id": 3382,
       "title": "[Opus paper] A general way for libraries to derive code from a type's shape (macros? a derived description of a record's fields?), so things like Args' record form, JSON encoders or config readers are ordinary library code, not compiler special cases. Backlog per D3614",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -16273,10 +16273,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).",
       "created": "2026-11-15",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "b9be606086"
+      ]
     },
     {
       "id": 3384,
@@ -69409,7 +69411,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "23 Dec 12:08: also run SW-7568's inline_numbers tests on x86-64: a missing canonical NaN can only show there.",
+      "body": "23 Dec 12:08: also run SW-7568's inline_numbers tests on x86-64: a missing canonical NaN can only show there.\n\n23 Dec 12:31: for SW-7568 on x86-64: read the result of s6::inline_numbers_agree_to_the_bit in the quick tier, and run optimize::optimized_inline_numbers_agree_to_the_bit once by name (the quick tier has no optimize:: tests).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
@@ -70400,14 +70402,14 @@
     {
       "id": 7542,
       "title": "A State operation in a tight loop costs about 3,550 instructions with --optimize (41 times Lean's StateM), and 20,670 a step with Fail beside it (265 times): find out why handler removal misses it",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.\n\n23 Dec 11:26: Opus review (31 min, est. 35), docs/reviews/SW-7542-review.md on the lane: merge after fixes. No wrong answers in 212 random programs; some ordinary programs stop compiling (a let that binds its slot again), a handler inside State.exec no longer removed; a rule avoids most of the slower shapes. Back with the builder at 11:26, est. 35 min.\n\n23 Dec 12:15: review fixes in, merged, verifier running. Three rare shapes slower: SW-7590.",
+      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.\n\n23 Dec 11:26: Opus review (31 min, est. 35), docs/reviews/SW-7542-review.md on the lane: merge after fixes. No wrong answers in 212 random programs; some ordinary programs stop compiling (a let that binds its slot again), a handler inside State.exec no longer removed; a rule avoids most of the slower shapes. Back with the builder at 11:26, est. 35 min.\n\n23 Dec 12:15: review fixes in, merged, verifier running. Three rare shapes slower: SW-7590.\n\n23 Dec 12:21: verifier passed: 64 native and 116 rt tests, wasm check. Model result: Opus, needed fixes (two faults found in review), 48 min on the fixes (est. 35).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -70434,14 +70436,14 @@
     {
       "id": 7544,
       "title": "Handler removal: handlers whose clauses capture a variable (Emit.fold, a user's handler using a parameter): build the convention's environment (docs/reviews/SW-7542-slow-state-loops.md, fix 2)",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Emit.fold 3,172 instructions a step (measured) to about 200-300 (estimated). Medium risk: an environment passed wrongly gives a wrong answer. After SW-7542. Opus, with review.",
+      "body": "Emit.fold 3,172 instructions a step (measured) to about 200-300 (estimated). Medium risk: an environment passed wrongly gives a wrong answer. After SW-7542. Opus, with review.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70466,14 +70468,14 @@
     {
       "id": 7546,
       "title": "State with Partial in the row costs 16,437 instructions a step, with IO 10,645, two states 20,180: no plan covers these open rows (SW-7542's table)",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.\n\n23 Dec 11:12: SW-7552 measured State with Partial at about 27,000 instructions a step, also with SW-7542: any open-ended loop with state pays it. Worth more than its place in the backlog; include it in SW-7545's design note.\n\n23 Dec 11:56: Partial is SW-7582; IO and two states are stages 4 and 5 of docs/proposals/open-row-handlers.md, to be measured first.",
+      "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.\n\n23 Dec 11:12: SW-7552 measured State with Partial at about 27,000 instructions a step, also with SW-7542: any open-ended loop with state pays it. Worth more than its place in the backlog; include it in SW-7545's design note.\n\n23 Dec 11:56: Partial is SW-7582; IO and two states are stages 4 and 5 of docs/proposals/open-row-handlers.md, to be measured first.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70481,13 +70483,13 @@
     {
       "id": 7547,
       "title": "Native and the machine run both sides of a named condition: if h: a ∧ b computes b even when a is false (JavaScript, and if a ∧ b without the name, skip it), so adding h: can make a program slow or never finish",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.",
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70659,7 +70661,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.\n\n23 Dec 11:33: say in the notes that spectral-norm mostly measures Lean's Float.ofNat, which goes through a big-number text parser (SW-7559).\n\n23 Dec 11:47: for the reviewer. (1) bigfact isn't like with like: ours prints the number and adds its digits, Lean splits by powers of ten because its toString divides once per digit; make both split, or label it mixed. (2) stream-take's L/L label. (3) The 10% rule was not tried on generic, buyers and pipeline (an all-array version). (4) k-nucleotide found getD+insert faster than alter, logsum the reverse: check both. (5) dbgTraceIfShared and the generated C weren't looked at for logsum, pipeline, validate, stream-take, bigfact, generic, buyers.\n\n23 Dec 12:13: review done (15 min, est. 30) and merged; spectral-norm's Lean conversion fixed too (4.4 G to 0.85 G instructions at N = 300). The five changed rows run through the harness, outputs equal: spectral-norm 1.02x with SW-7568, bigfact 6.3x now both sides split, nqueens 36x, pipeline 1.02x and 1.68x against Lean arrays. Left: the full measurement in quiet windows, after SW-7542, SW-7568 and SW-7569 land. Model result: Opus, worked.",
+      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.\n\n23 Dec 11:33: say in the notes that spectral-norm mostly measures Lean's Float.ofNat, which goes through a big-number text parser (SW-7559).\n\n23 Dec 11:47: for the reviewer. (1) bigfact isn't like with like: ours prints the number and adds its digits, Lean splits by powers of ten because its toString divides once per digit; make both split, or label it mixed. (2) stream-take's L/L label. (3) The 10% rule was not tried on generic, buyers and pipeline (an all-array version). (4) k-nucleotide found getD+insert faster than alter, logsum the reverse: check both. (5) dbgTraceIfShared and the generated C weren't looked at for logsum, pipeline, validate, stream-take, bigfact, generic, buyers.\n\n23 Dec 12:13: review done (15 min, est. 30) and merged; spectral-norm's Lean conversion fixed too (4.4 G to 0.85 G instructions at N = 300). The five changed rows run through the harness, outputs equal: spectral-norm 1.02x with SW-7568, bigfact 6.3x now both sides split, nqueens 36x, pipeline 1.02x and 1.68x against Lean arrays. Left: the full measurement in quiet windows, after SW-7542, SW-7568 and SW-7569 land. Model result: Opus, worked.\n\n23 Dec 13:11: D4164, Matt: yes. This measurement closes the perf round: all sets, both compilers, quiet windows, once SW-7569, SW-7591 and SW-7580 to SW-7582 are in (or as far as they got, if a stage misses its target).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -70704,14 +70706,14 @@
     {
       "id": 7560,
       "title": "A fold over a range builds the whole list first: (2 ..< 3000000).foldLeft with a Partial callback holds 196 MB and costs a third of collatz's time",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7552: written as plain recursion, collatz takes 9.05 G cycles, not 13.7 G. Lean's for over a range allocates nothing. See what SW-7513 (folds written naturally) covers and why not this one.",
+      "body": "From SW-7552: written as plain recursion, collatz takes 9.05 G cycles, not 13.7 G. Lean's for over a range allocates nothing. See what SW-7513 (folds written naturally) covers and why not this one.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70748,14 +70750,14 @@
     {
       "id": 7563,
       "title": "deriv takes 11 times Lean's cycles: symbolic differentiation, plain recursion over a small tree type with overlapping patterns",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7553 (bench/compare/deriv), one run: 76.1 G instructions against 8.1 G. The design expected 1.5 to 2.5, near const-fold's 1.27. To find out: what Partial costs here (the same program with fuel), Int literal patterns, how the overlapping patterns compile (Lean's file is the same shape), Int arithmetic. Diagnose after SW-7559.",
+      "body": "From SW-7553 (bench/compare/deriv), one run: 76.1 G instructions against 8.1 G. The design expected 1.5 to 2.5, near const-fold's 1.27. To find out: what Partial costs here (the same program with fuel), Int literal patterns, how the overlapping patterns compile (Lean's file is the same shape), Int arithmetic. Diagnose after SW-7559.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70763,14 +70765,14 @@
     {
       "id": 7564,
       "title": "Each (trying every choice) costs about 29 times a hand-written backtracking search: nqueens",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7553 (bench/compare/nqueens, a mixed pair), one run: 110 G instructions against 3.1 G. Each.collect resumes once per column, which handler removal doesn't cover. First step: a plain twin of ours to split the handler's cost from the rest, then whether Each at a closed row can become a flatMap.",
+      "body": "From SW-7553 (bench/compare/nqueens, a mixed pair), one run: 110 G instructions against 3.1 G. Each.collect resumes once per column, which handler removal doesn't cover. First step: a plain twin of ours to split the handler's cost from the rest, then whether Each at a closed row can become a flatMap.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70793,14 +70795,14 @@
     {
       "id": 7566,
       "title": "Handler removal: a partly applied function passed or stored (forEach over partial applications, a record holding add k) gets slower with SW-7542: 9,430 to 13,095 and 3,741 to 6,440 instructions a step",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From the SW-7542 review, finding 3. Direct entries for partial applications, est. 30 lines, not tried. An entry must check how many arguments are held, or it could call a twin with one argument too many.",
+      "body": "From the SW-7542 review, finding 3. Direct entries for partial applications, est. 30 lines, not tried. An entry must check how many arguments are held, or it could call a twin with one argument too many.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70808,63 +70810,74 @@
     {
       "id": 7567,
       "title": "Printing a value whose type is held in lists of itself (a tree with a list of children) is quadratic: 20,000 elements take 4.5 s, 40,000 take 17 s",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "Left over from SW-7523, which fixed Show.list. The derived Show's own items function (T.%m1%items, crates/elab/src/derive_show.rs) still appends texts. The same fix should do: build characters, make one text at the end. Test by steps on the machine, as a_long_list_shows_in_linear_steps does.",
+      "body": "Left over from SW-7523, which fixed Show.list. The derived Show's own items function (T.%m1%items, crates/elab/src/derive_show.rs) still appends texts. The same fix should do: build characters, make one text at the end. Test by steps on the machine, as a_long_list_shows_in_linear_steps does.\n\n23 Dec 12:28: merged, verifier running. Deep chains stay quadratic, one-child lists nested 4,000 deep 1.14 to 2.48 s.\n\n23 Dec 12:37: verifier passed: 139 + 4 tests, tools/fmt check of 150 namespaces, wasm. Model result: Sonnet, worked, 24 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "224b422ebe"
+      ]
     },
     {
       "id": 7568,
       "title": "Floating-point arithmetic, Int arithmetic and Array.size compiled in line, not as runtime calls: n-body down about 65%, spectral-norm 71% (prototype)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).\n\n23 Dec 12:13: against a fair Lean program spectral-norm is level (1.02x), not 0.20x: Lean's old one converted Nat to Float through big-number code (SW-7557). The performance log's 'Times Lean' cell needs a line.",
+      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).\n\n23 Dec 12:13: against a fair Lean program spectral-norm is level (1.02x), not 0.20x: Lean's old one converted Nat to Float through big-number code (SW-7557). The performance log's 'Times Lean' cell needs a line.\n\n23 Dec 12:31: Opus review: merge, no faults; 200 random programs agree on the machine and both native builds; x86-64 checked by reading and by C under Rosetta only.\n\n23 Dec 12:40: verifier passed: 95 native and 12 clang tests, wasm. Pushed. Model result: Opus, worked, 34 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
         "9a46043638",
         "bbc48bfcaa",
-        "77190bbe47"
+        "77190bbe47",
+        "f6a02e03c4"
       ]
     },
     {
       "id": 7569,
       "title": "Array.swap builds two Options and Array.copy a list: compile both directly; fannkuch down about 68% (measured with the source changed)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 2 in docs/reviews/SW-7559-floats-and-arrays.md §6. After SW-7568: both touch the native templates. Covers SW-5951.",
+      "body": "Brief 2 in docs/reviews/SW-7559-floats-and-arrays.md §6. After SW-7568: both touch the native templates. Covers SW-5951.\n\n23 Dec 13:03: built in 55 min (est. 35): fannkuch -69% cycles (7.7 to 2.4 times Lean), 78 to 3 MB. Opus review started. Open: expressions +2.4% cycles with identical IR.\n\n23 Dec 13:20: Opus review: merge after one fix. Mutually recursive functions that match on a lookup are unfolded into each other, 1.6 to 3.6 times slower; no wrong answers in 248 random programs. expressions' +2.4% is the runtime library's layout. The builder has the fix.\n\n23 Dec 13:40: the review's fix made (a function that can come back to itself isn't inlined), merged, verifier running.\n\n23 Dec 13:45: verifier passed: 98 native, 135 rt, 13 clang tests, wasm. Model result: Opus, needed fixes (mutually recursive lookups unfolded), fix round 20 min (est. 20).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "53cd37c2a9",
+        "f26b1f3f17",
+        "8c07273446",
+        "2619b36a83",
+        "5b1b0780a1",
+        "c4468efb0f",
+        "bdd87a3d8f"
+      ]
     },
     {
       "id": 7570,
       "title": "A std fold or map with a Partial step takes 7,800 to 9,900 instructions an element, against 151 in a written-out loop",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 4 in docs/reviews/SW-7559-floats-and-arrays.md §5: half of collatz's gap. The fold's copy still takes the effect row and divergence as arguments. See also SW-7560 (range lists) and SW-7546 (State with Partial).\n\n23 Dec 11:57: the interpreter benchmark's eval maps a Partial function over each call's arguments, so this is probably much of its 24 times: profile interp after SW-7580 to SW-7582, or do this first.",
+      "body": "Fix 4 in docs/reviews/SW-7559-floats-and-arrays.md §5: half of collatz's gap. The fold's copy still takes the effect row and divergence as arguments. See also SW-7560 (range lists) and SW-7546 (State with Partial).\n\n23 Dec 11:57: the interpreter benchmark's eval maps a Partial function over each call's arguments, so this is probably much of its 24 times: profile interp after SW-7580 to SW-7582, or do this first.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70872,14 +70885,14 @@
     {
       "id": 7571,
       "title": "Array.map, foldLeft and tabulate go through a list in compiled code: 7% of n-body, 20% once floats are in line",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 3 in docs/reviews/SW-7559-floats-and-arrays.md §5.",
+      "body": "Fix 3 in docs/reviews/SW-7559-floats-and-arrays.md §5.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70887,14 +70900,14 @@
     {
       "id": 7572,
       "title": "decreasing loops compile to functions that call each other: 10 cycles a turn against 4 for plain recursion",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Fix 5 in docs/reviews/SW-7559-floats-and-arrays.md §5: up to 43% of what is left of n-body after fixes 1 and 3. Fits SW-7509.",
+      "body": "Fix 5 in docs/reviews/SW-7559-floats-and-arrays.md §5: up to 43% of what is left of n-body after fixes 1 and 3. Fits SW-7509.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70947,14 +70960,14 @@
     {
       "id": 7576,
       "title": "Going through a text's lines holds them all: the log benchmark peaks at 1.2 GB against Lean's 62 MB; std has no line or split that gives one piece at a time",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "performance",
-      "body": "From SW-7554 (bench/compare/logsum, 300,000 lines). Find first what holds the memory: the list of lines, the lines' own characters, or the generated text. A new std function would be a design question; a fold that fuses with lines might need none.",
+      "body": "From SW-7554 (bench/compare/logsum, 300,000 lines). Find first what holds the memory: the list of lines, the lines' own characters, or the generated text. A new std function would be a design question; a fold that fuses with lines might need none.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70962,14 +70975,14 @@
     {
       "id": 7577,
       "title": "Stream.map and fold take about 1,400 instructions a value, 16 times Lean's iterators",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7554 (bench/compare/stream-take). A cell and closure per value.",
+      "body": "From SW-7554 (bench/compare/stream-take). A cell and closure per value.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71013,10 +71026,17 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.\n\nBuilt (23 Dec), for review: state-fail 20,594 to 252 instructions a step (predicted 218), union-find at 200,000 nodes 105.0 G to 2.78 G (predicted 2.7 G). With the program's own state-like and failing abilities: 214 to 263 a step. Rules go by answer type and handler shape; no change to std core or the runtime. A recursion under such a handler now has the ordinary depth limit, as the design says. Cycles not measured (no quiet window). Two stale tests on main, from SW-7542: state_match resuming_inside_a_match_runs_as_a_loop and effect_runtime the_work_per_element_is_constant. Details: docs/performance/log.md.",
+      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.\n\n23 Dec 13:50: built by Opus, 95 min (est. 60, incl. a stall). state-fail 20,594 to 252 instructions a step; union-find (200,000 nodes) 105.0 G to 2.78 G, peak memory 29 to 103 MB (plain twin 74). Over the 2% line: foreach and list +3 to 4% with identical IR, cause unknown. Depth: a non-tail recursion under such a handler now has the ordinary limit (17 million deep used to finish natively, now E-RESOURCE), as the design says. Needs an independent review, wasm check, JS output, AoC 2024 day 17. Compilers: scratchpad/lane-7580/build/base-d967471901 (before), base-3cdb2d566b (after).\n\n23 Dec 14:01: with a Fable reviewer, est. 30 min.\n\n23 Dec 14:17: Fable review: merge (docs/reviews/SW-7580-review.md). No wrong result on nine routes; foreach and list's +3 to 4% is the runtime library's layout, the program's own code is identical; union-find's extra memory doesn't grow with the array. Merged, verifier running.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "404304c5a9",
+        "3cdb2d566b",
+        "bbc5e9b2d5",
+        "dcd3d5711a",
+        "4c330bd9e9",
+        "bf6f976a44"
+      ]
     },
     {
       "id": 7581,
@@ -71028,7 +71048,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71043,7 +71063,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71051,17 +71071,20 @@
     {
       "id": 7583,
       "title": "Code with IO in its row costs 746 instructions a step against 183 for the same loop without it, with no handler in sight: diagnose",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Finding 1 of docs/proposals/open-row-handlers.md (open-row-handlers/io-plain.sw). Every program's top level is such code; every step builds a bind. A diagnosis like SW-7542's: perhaps one missed pattern.",
+      "body": "Finding 1 of docs/proposals/open-row-handlers.md (open-row-handlers/io-plain.sw). Every program's top level is such code; every step builds a bind. A diagnosis like SW-7542's: perhaps one missed pattern.\n\n23 Dec 12:22: done and merged. Not about IO: a closure is built before the test that decides whether it's needed, in pure code too. Real programs hardly pay (under 0.1% in the benchmarks and AoC days counted, 3 to 6% of a roguelike key, partly estimated). Model result: Opus, worked, 8 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "a3b40d3b3b",
+        "fa4e8b886b"
+      ]
     },
     {
       "id": 7584,
@@ -71122,43 +71145,530 @@
     {
       "id": 7588,
       "title": "Nat.log2 takes a step per bit, each dividing the whole number: unusable on big numbers (400,000! hadn't finished after a minute)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From the SW-7557 review. A native that reads the bit length would make it one step; the definition stays for proofs. Check Nat.size, isPowerOfTwo and other std functions defined through repeated halving.\n\n23 Dec 12:42: brief in docs/reviews/SW-7589-big-numbers.md: split bitLength at 2^64, 2^128 and so on in plain Stitchwort, statements unchanged, no native; also Nat.and's low bit. Kernel untouched. Orchestrator's call: do it.\n\n23 Dec 13:12: merged, verifier running. log2 at 10^6 bits: about 6 M instructions above the baseline, 4 MB. Accepted: checking Float/Model.sw alone costs 1 s more when std itself is checked.\n\n23 Dec 13:14: verifier passed: 34 + 4 tests, std's Nat.Bits and Float.Model tests, Float/Theory and Nat/BitLength check, tools/fmt, wasm. Model result: Sonnet, worked, 28 min (est. 30).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "d72839a8b8",
+        "ab99bad807",
+        "bb2dfbf7bc",
+        "5f85486836"
+      ]
+    },
+    {
+      "id": 7589,
+      "title": "Dividing very large numbers is slow: bigfact (splitting 400,000! at powers of ten) takes 6.3 times Lean's cycles",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "After SW-7557 made both sides split the number; printing instead, ours took 2.0 times the old Lean program. Lean uses GMP. Split the cost first: multiplication, division, remainder at which sizes, and n / p with n % p computed separately. Which algorithm does our big-number library use for division, and does it have a better one (Burnikel-Ziegler, Newton)?\n\n23 Dec 12:42: diagnosed (docs/reviews/SW-7589-big-numbers.md, merged): num-bigint's multiplication stops at Toom-3, and its division rests on it. A prototype (number-theoretic transforms, Newton division; rt only, above 64,000 bits) takes bigfact from 28.4 to 12.0 G instructions (modelled), 7.8 G with one division for n / d and n % d (estimated); Lean 5.1 G. Waits for D4162. Model result: Opus, worked, 19 min (est. 30).\n\n23 Dec 12:49: D4162 answered by Matt: \"Let's keep huge numbers on the backlog.\" The prototype and briefs stay in docs/reviews/SW-7589-big-numbers.md. GMP compared for him: fastest, and over 3 times faster at 100,000 bits already, but its LGPL terms would reach every program built with Stitchwort, and the browser would need a second library.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "d72839a8b8"
+      ]
+    },
+    {
+      "id": 7590,
+      "title": "Three State loop shapes run 38 to 71% more instructions a step since State.run handler removal: function values with no direct entry",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7542, measured: partly-applied 9,485 to 13,124 (also SW-7566), foreach-two 8,802 to 13,248, stored-record 3,795 to 6,484. The losing-loop rule misses them. Probes in docs/reviews/SW-7542-probes and the lane's report. A fix may come with SW-7580's general rules: check then.\n\n23 Dec 13:11: to the backlog: the perf round ends after SW-7580 to SW-7582 and one full measurement (D4164, Matt). Pick up when a real program needs it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7591,
+      "title": "Build a closure or constructor in the branch that reads it, not before the test: 747 to about 185 instructions a step",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Fix 1 of docs/reviews/SW-7583-io-code.md; the brief is its section 6 (Sonnet or Opus, 40 min). Helps pure code as well as code with an ability in its row.\n\n23 Dec 13:38: built by Opus, 34 min (est. 30). A loop with a print that never happens: 707 to 180 instructions a step; no real program gains, octopus +0.33% slower. With a Fable reviewer.\n\n23 Dec 13:51: Fable review (docs/reviews/SW-7591-review.md on the branch): merge; no wrong result. Orchestrator's call, before merging: (1) lowering time is cubic on long let chains (720 lets: 9 to 358 ms): scan the body only when the value reads x; (2) try the reuse rule (don't move a constructor that would take over a cell its Match arm just freed; 0.5 to 0.9% slower otherwise, octopus's case), keep it only if it measures; (3) unit tests for Match arms and PartialApp; module doc: a constant's first read can move.\n\n23 Dec 14:01: three fixes from the review, Opus, est. 25 min.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7592,
+      "title": "Std's folds test the row at every element: foldLeft and forEach with an IO step cost 1,859 against 441 instructions an element",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Fix 2 of docs/reviews/SW-7583-io-code.md: Simp::shape ignores constructors with no fields, so a fold isn't copied for its row. About 1 h. After SW-7580, which marks rows.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7593,
+      "title": "IO code run at the program's root compiled directly: a loop that prints every step 7,583 to about 300-600 instructions (estimated)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Fixes 3 and 4 of docs/reviews/SW-7583-io-code.md: a direct copy entered only when no handler is pending, {IO, Partial} first (2 to 3 h), then total {IO}. Needs a short design. Wait for a program that needs it, such as a line filter. Also there: calling a loop at {IO} from a main at {IO, Fail} adds 3,333 instructions to every operation.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7594,
+      "title": "Printing a deeply nested value takes quadratic time in its depth: 4,000 levels take 1 to 2.5 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "From SW-7567, measured: Link (Link ..) 1.14 s and Node [Node [..]] 2.48 s at 4,000 deep, about four times less at 2,000. Each level copies its child's text. A Show that adds characters onto the front of a rest (as Haskell's showsPrec) would be linear in depth and width, but changes how Show is defined: a design for Matt, not a quick fix.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7595,
+      "title": "check hangs on a power by squaring with a literal amount of fuel: fastPow 40 3 e",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Reproducer docs/reviews/SW-7589-probes/hang.sw: check hadn't finished after 25 s, build after two minutes, with the time multiplying big numbers under the elaborator. It looks as if the literal 40 is unfolded with the base squared each time, towards 3^(2^40). fastPow e 3 e builds at once. Should be bounded: leave the call as written, or stop with the usual limit message.\n\n23 Dec 13:38: started on Fable, est. 30 min.\n\n23 Dec 13:53: built by Fable, 15 min (est. 30): d4718854ac on lane/SW-7595. hang.sw checks in 2.3 s, builds in 2.6 s; no kernel change. To do: orchestrator's diff review, merge, verifier (hash_stability, dead_branch_big_number::, unify::tests::, scan_tests::, undo::tests::, tools/fmt check, wasm). The lane didn't run its test without the fix, only the same source on the old compiler (killed at 30 s).\n\n23 Dec 14:01: merged, verifier passed (87 + 4 tests, hashes unchanged, tools/fmt check, wasm, hang.sw checks). Model result: Fable, worked, 15 min (est. 30).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "d4718854ac",
+        "3c0e288710"
+      ]
+    },
+    {
+      "id": 7596,
+      "title": "One division for n / d and n % d on the same numbers: bigfact about a third fewer instructions (estimated)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/reviews/SW-7589-big-numbers.md, stage 2 brief. After SW-7589's stage 1; stop if small numbers get slower.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7597,
+      "title": "Nat.pow does one multiplication per unit of the exponent: a runtime native that squares",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/reviews/SW-7589-big-numbers.md, brief 'a runtime native for Nat.pow'. Huge powers must still be refused, not attempted. After SW-7589 stage 1.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7598,
+      "title": "Nat.sqrt doesn't finish on a 100,000-bit number in 25 s: start its search from bitLength",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "From docs/reviews/SW-7589-big-numbers.md. After SW-7588.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7599,
+      "title": "Reading a big number from text takes quadratic time: 1,121 M instructions at a million bits, GMP 69 M",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "From docs/reviews/SW-7589-big-numbers.md. Divide and conquer over SW-7589's multiplication; printing likewise.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7600,
+      "title": "Stitchwort for a microservice: what we'd have to build, where to start, which frameworks to learn from (paper)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "Matt, 23 Dec 2026: \"Let's discuss a new direction after we finish our current round of perf work - I'd like to see how Stitchwort might be used to write a microservice. So accepting HTTP/JSON REST requests, doing some processing, maybe making a DB call or HTTP client call, and returning a response, logging, auth etc. We might need to do a fair amount of foundational work to support a microservice framework. Have a Fable paper lane ponder this at a high-level - what might we have to build, where might we start, what are some good strict typed FP frameworks we might imitate etc\". Goes to docs/proposals/microservices.md. Nothing is built before he has discussed it.\n\n23 Dec 13:02: paper and a running sample merged (docs/proposals/microservices.md). Waits for the discussion with Matt after the perf round: five questions in its section 7. The sizes are guesses and probably high (our estimates ran about 3 times over). Model result: Fable, worked, 10 min (est. 40).\n\n23 Dec 13:08: Matt's usual shape is a controller (routes, verbs, status codes, JSON) over a service that knows nothing of HTTP, structured error bodies, and throwing an error that the framework maps to a status. Built as docs/proposals/microservices/layered.sw: checks and runs today with a user-declared Throw e.\n\n23 Dec 13:09: D4163 (error type per service or one for the app) parked by Matt: \"I think there's a lot of foundational work to do, but I think it's useful to have our 'straw man' target architecture to refer back to\". layered.sw is that target.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "13aee88256"
+      ]
+    },
+    {
+      "id": 7601,
+      "title": "Handling several abilities at once takes one nested handler each: no flat way to stack them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From the sample service (docs/proposals/microservices/parcels.sw, SW-7600): a fake world for three abilities is three handlers, each naming State World. A language or library design, Matt's.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7602,
+      "title": "A handler clause's argument can't be a pattern: | Courier.quote (postcode, weight), resume is refused (E-HANDLER)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-7600's sample service: an operation takes one argument, so a tuple is taken apart on the next line in every clause. Other clauses take patterns. Syntax, so Matt sees it before it's built; see SW-5918 for repeated names there.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7603,
+      "title": "No typed failure in std: Fail carries only Text, so a typed error needs a hand-written ability, wrapper and handler (about ten lines)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-7600's sample service: a Throw e with toResult would replace its Stop ability. Std design, Matt's. The open-row work (SW-7580) treats such an ability like Fail, so it would be fast.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7604,
+      "title": "A recursive search that passes its next array.get to itself still makes an Option each turn (unionfind-plain's find)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7569: the Option is a loop parameter; needs a copy of the loop that takes the array and the index, without holding the array twice. Also there: Map.get and List.get would need one lookup that gives the value or jumps.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7605,
+      "title": "A general way for a library to declare an ability the host performs (clock, network, database, environment): the design (paper)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.\n\n23 Dec 14:11: Matt, tentatively: \"Possibly Files is a mistake to be supported in main\". The revision weighs it and words the question.\n\n23 Dec 14:13: D4168, Matt: no user native integrations for now; an FFI is on the backlog. The revision covers only what comes with Stitchwort.\n\n23 Dec 14:14: Matt: fine that main's type doesn't show a database is needed; the playground can't do arbitrary network connections anyway; not an important detail. He expects databases mostly over network connections.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "b7d8354932",
+        "416000c17d"
+      ]
+    },
+    {
+      "id": 7606,
+      "title": "audit lists neither natives nor host operations, though the design plans it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7605 (DESIGN.md:967 plans the listing). Belongs with docs/proposals/host-abilities.md stage 2 if that is built.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7607,
+      "title": "The playground refuses file operations only when they run, not before the program starts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7608,
+      "title": "List.lookup has no lemmas in std (found here, skipped past a prefix, absent)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Proved by hand in deriving-from-shape/codes.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7609,
+      "title": "let Ok x := e else ... can't name the other case",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Wanted form: let Ok x := e else why => ... Syntax is Matt's to decide.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7610,
+      "title": "A theorem's implicit type variable becomes E-UNKNOWN-NAME once it's also written in an explicit [a := a]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7611,
+      "title": "Empty.absurd in a proof gives E-UNIVERSE; the message could point to .impossible",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). ",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7612,
+      "title": "The optimiser doesn't specialise a recursive function for a constant data argument",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Costs a generic codec 6 to 10 times hand-written speed; also parsers over grammars and Args. Not part of the current perf round (D4164).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7613,
+      "title": "Partial loops whose matcher calls back into the loop keep the Option of an array lookup",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7569: a loop that is one match on a.get and its lifted matcher call each other, so the matcher isn't inlined. Probe ch.sw: 0.27 G cycles and 80 MB against 0.064 G and 3 MB if inlined once into its only caller. Not part of the current round (D4164).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7614,
+      "title": "Two stitchwort-rt tests fail on main since SW-7542: resuming_inside_a_match_runs_as_a_loop, the_work_per_element_is_constant",
       "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From the SW-7557 review. A native that reads the bit length would make it one step; the definition stays for proofs. Check Nat.size, isPowerOfTwo and other std functions defined through repeated halving.",
+      "body": "Found by SW-7580's lane, same lines on the base compiler. They count jumps in a runtime loop SW-7542 compiles away: check that this is why, then point them at code that still takes that path.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
     },
     {
-      "id": 7589,
-      "title": "Dividing very large numbers is slow: bigfact (splitting 400,000! at powers of ten) takes 6.3 times Lean's cycles",
-      "status": "next",
+      "id": 7615,
+      "title": "union-find under State and Fail peaks at 103 MB against 74 MB for the plain version",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "After SW-7557 made both sides split the number; printing instead, ours took 2.0 times the old Lean program. Lean uses GMP. Split the cost first: multiplication, division, remainder at which sizes, and n / p with n % p computed separately. Which algorithm does our big-number library use for division, and does it have a better one (Burnikel-Ziegler, Newton)?",
+      "body": "From SW-7580; it was 29 MB before that change, and far slower.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
     },
     {
-      "id": 7590,
-      "title": "Three State loop shapes run 38 to 71% more instructions a step since State.run handler removal: function values with no direct entry",
-      "status": "next",
+      "id": 7616,
+      "title": "Unfolding in zonk_in and the proof-search attempts bound steps but not big-number work, so other programs could still hang check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7617,
+      "title": "How a service handles many requests at once: concurrency, cancelling and time limits (paper)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.\n\n23 Dec 14:17: paper done, 11 sample tests pass. Parking a request: about 1,500 instructions and 1 KB; 100,000 waiting fit in 100 MB; an operation costs about 7,000 instructions per handler it passes. Its three questions are kept for when a build is considered (defaults: a branch of Task.both gets a copy of the handlers around it; cancelled work is dropped; parking before workers, which is sequencing and the orchestrator's). Model result: Fable, worked, 13 min (est. 25).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7618,
+      "title": "Users' own native code: some kind of FFI (a project binding its own native library)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "D4168, Matt, 23 Dec 2026: \"not yet, some kind of FFI might be something we add to the backlog, but for now we'll not support user native integrations.\" The first design, with providers named in stitchwort.yaml, is in docs/proposals/host-abilities.md at commit b7d8354932.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7619,
+      "title": "E-POSITIVITY refuses a type's own name in the result of an effectful function field: rest: Nat → {e} Parked e a",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 1.1, 8). A scheduler over requests with open rows needs it. May touch the kernel's positivity check: a design question first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7620,
+      "title": "Storing resume as a function needs answer => resume answer, and the error shows internal names (Comp Std.Effect.NoOp ...)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7621,
+      "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7622,
+      "title": "An operation costs about 7,000 instructions for each handler it passes on its way out",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7542, measured: partly-applied 9,485 to 13,124 (also SW-7566), foreach-two 8,802 to 13,248, stored-record 3,795 to 6,484. The losing-loop rule misses them. Probes in docs/reviews/SW-7542-probes and the lane's report. A fix may come with SW-7580's general rules: check then.",
+      "body": "From SW-7617: benchmark docs/proposals/concurrency/cost.sw. layered.sw's courier call passes three to five handlers. Not part of the current round (D4164); see handler removal.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7623,
+      "title": "Build blows up on many failing abilities: 8 abilities and 120 functions (1,364 lines) take over 100 s and 6 GB",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7580's review, the same before and after that change: python3 grow.py 8 120 4 (in docs/reviews/SW-7580-review.md or scratchpad/review-7580). Phase not found.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

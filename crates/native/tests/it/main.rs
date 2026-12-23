@@ -1,5 +1,6 @@
 //! The crate's integration tests in one binary (docs/proposals/fewer-test-binaries.md).
 
+mod array_matches;
 mod arrays;
 mod backend;
 mod borrow;
@@ -11,6 +12,7 @@ mod differential;
 mod determined_fields;
 mod frames;
 mod handler_direct;
+mod inline_numbers;
 mod large;
 mod loop_records;
 mod machine_native;

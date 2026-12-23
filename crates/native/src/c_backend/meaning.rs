@@ -4,7 +4,7 @@
 //! traps that fire, which are read in the C.
 
 use super::*;
-use cranelift_codegen::ir::types::{I8, I16, I32, I64};
+use cranelift_codegen::ir::types::{F64, I8, I16, I32, I64};
 use cranelift_codegen::ir::{
     AbiParam, FuncRef, GlobalValue, InstBuilder, MemFlagsData, SigRef, Signature, StackSlotData,
     StackSlotKind, TrapCode,
@@ -186,6 +186,32 @@ fn slot(b: &mut FunctionBuilder, bytes: u32, at: i32) -> Value {
     b.ins().stack_addr(I64, slot, at)
 }
 
+/// The conditions the emitter compares floats by.
+const FLOAT_CONDITIONS: [FloatCC; 4] = [
+    FloatCC::Equal,
+    FloatCC::LessThan,
+    FloatCC::LessThanOrEqual,
+    FloatCC::Unordered,
+];
+
+fn double(b: &mut FunctionBuilder, bits: Value) -> Value {
+    b.ins().bitcast(F64, MEMORY, bits)
+}
+
+/// A float's bits, or 0 for a NaN: which NaN an operation gives isn't said.
+/// The jump carries a float, as a block's parameter.
+fn number_bits(b: &mut FunctionBuilder, v: Value) -> Value {
+    let end = b.create_block();
+    b.append_block_param(end, F64);
+    let nan = b.ins().fcmp(FloatCC::Unordered, v, v);
+    let zero = b.ins().iconst(I64, 0);
+    let zero = double(b, zero);
+    b.ins().brif(nan, end, &[zero.into()], end, &[v.into()]);
+    b.switch_to_block(end);
+    let v = b.block_params(end)[0];
+    b.ins().bitcast(I64, MEMORY, v)
+}
+
 /// Three words as one, each by its place.
 fn mix(b: &mut FunctionBuilder, words: &[Value]) -> Value {
     let mut mixed = words[0];
@@ -234,6 +260,7 @@ fn cases() -> Vec<(String, Make)> {
             )*};
         }
         overflowing!(uadd_overflow, usub_overflow, umul_overflow);
+        overflowing!(sadd_overflow, ssub_overflow, smul_overflow);
         for cc in IntCC::all() {
             add(
                 format!("icmp {cc} {ty}"),
@@ -319,6 +346,47 @@ fn cases() -> Vec<(String, Make)> {
             mix(b, &words)
         }),
     );
+    macro_rules! floats {
+        ($($op:ident),*) => {$(
+            add(stringify!($op).into(), Box::new(|c, x, y| {
+                let (x, y) = (double(c.b, x), double(c.b, y));
+                let r = c.b.ins().$op(x, y);
+                number_bits(c.b, r)
+            }));
+        )*};
+    }
+    floats!(fadd, fsub, fmul, fdiv);
+    // clang must not make one instruction of the two, which rounds once.
+    add(
+        "fmul, fadd, fsub".into(),
+        Box::new(|c, x, y| {
+            let (x, y) = (double(c.b, x), double(c.b, y));
+            let product = c.b.ins().fmul(x, x);
+            let (sum, difference) = (c.b.ins().fadd(product, y), c.b.ins().fsub(y, product));
+            let words = [number_bits(c.b, sum), number_bits(c.b, difference)];
+            mix(c.b, &words)
+        }),
+    );
+    add(
+        "sqrt, fcvt_from_uint".into(),
+        Box::new(|c, x, y| {
+            let root = double(c.b, x);
+            let root = c.b.ins().sqrt(root);
+            let whole = c.b.ins().fcvt_from_uint(F64, y);
+            let words = [number_bits(c.b, root), number_bits(c.b, whole)];
+            mix(c.b, &words)
+        }),
+    );
+    for cc in FLOAT_CONDITIONS {
+        add(
+            format!("fcmp {cc}"),
+            Box::new(move |c, x, y| {
+                let (x, y) = (double(c.b, x), double(c.b, y));
+                let r = c.b.ins().fcmp(cc, x, y);
+                grow(c.b, r)
+            }),
+        );
+    }
     // A jump that swaps block parameters, in a loop, then a jump table.
     add(
         "swap, loop, br_table".into(),
@@ -499,6 +567,22 @@ fn words() -> Vec<u64> {
     words.extend([128, 255, 256, 0x7fff, 0x8000, 0xffff, 0x7fff_ffff]);
     words.extend([0x8000_0000, 0xffff_ffff, 1 << 32, i64::MAX as u64]);
     words.extend([1 << 63, u64::MAX, u64::MAX - 1, 0x1234_5678_9abc_def0]);
+    // As floats: whole numbers and others, the largest, the infinities, NaNs,
+    // and `1 + 2^-27` and `-(1 + 2^-26)`, whose square and sum round twice.
+    words.extend(
+        [
+            1.0f64,
+            -1.5,
+            0.1,
+            3e8,
+            f64::MAX,
+            f64::INFINITY,
+            -f64::INFINITY,
+        ]
+        .map(f64::to_bits),
+    );
+    words.extend([0x7ff8 << 48, 0xfff8 << 48, (0x7ff0 << 48) + 1]);
+    words.extend([0x3ff0000002000000, 0xbff0000004000000]);
     let mut next = 88_172_645_463_325_252u64;
     for _ in 0..30 {
         next ^= next << 13;

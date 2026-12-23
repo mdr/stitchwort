@@ -5,6 +5,8 @@
 #![allow(clippy::disallowed_methods)]
 
 mod alloc_trace;
+#[path = "../../../native/tests/it/array_matches.rs"]
+mod array_matches;
 mod arrays;
 mod backend;
 mod cells;

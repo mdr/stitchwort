@@ -10,7 +10,9 @@
 //! x` with `x` compute `x` (SW-7448). Where not computing a call would write
 //! out an argument the call drops, too large as a term, it is computed after
 //! all (SW-7455). Nor do the arms of a plain match each
-//! compute a call in the goal again (SW-7451).
+//! compute a call in the goal again (SW-7451). Nor does folding a `let`'s
+//! value back to its variable compute it past a bound on big-number work
+//! (SW-7595).
 
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -617,6 +619,33 @@ type Big (j: Nat) (k: Nat) = | MkBig (n: Nat)
         let (status, stderr) = run_with(&source, name, &vars);
         assert!(status.success(), "{name}: check failed: {status}: {stderr}");
     }
+}
+
+/// A power by squaring whose fuel is a literal, its exponent unknown until
+/// the program runs. Unfolded with `e` stuck, each of the 40 levels squares
+/// the base in its recursive call: 3^(2^40) in about 40 steps.
+const SQUARING: &str = "namespace Probe
+
+def fastPow: (fuel: Nat) → (b: Nat) → (e: Nat) → Nat
+  | Zero, _, _ => 1
+  | Succ fuel, b, e =>
+    if e == 0 then 1
+    else
+      let half := fastPow fuel (b * b) (e / 2)
+      if e % 2 == 1 then half * b else half
+
+def scaled (bits: Nat): Nat :=
+  let n := fastPow 40 3 (bits * 100 / 158)
+  n + n
+";
+
+/// Looking for a `let`'s value in the terms after it, to fold it back to
+/// the variable, read the value back computed as well as written. That
+/// read is limited in steps, which the squarings hardly use, so `check`
+/// multiplied on for minutes (SW-7595).
+#[test]
+fn a_let_of_a_power_by_squaring_is_not_computed_to_fold_it_back() {
+    checks_within_30_s(SQUARING, "squaring-let");
 }
 
 fn checks_within_30_s(source: &str, name: &str) {
