@@ -779,6 +779,30 @@
         "board/README.md",
         "D3799"
       ]
+    },
+    {
+      "id": "microservice",
+      "title": "Microservice",
+      "goal": "A Stitchwort program that answers JSON over HTTP: a request in, a computation, a response out, reached with curl. The database and the HTTP client come after it and are designed for now.",
+      "status": "active",
+      "done": [
+        "Papers: what a service needs, host abilities, deriving from a type's shape, numbers in JSON, concurrency, HTTP, what wraps every request (SW-7600, SW-7605, SW-3382, SW-7636, SW-7617, SW-7652, SW-7653)"
+      ],
+      "now": [
+        "The foundations: JSON over descriptions of types, a bytes type, IO.host with a clock and the environment"
+      ],
+      "next": [
+        "@[json] and libraries' own marks (deriving-from-shape.md stage 2)",
+        "HTTP in memory (http.md stage 2)",
+        "Sockets and serving one connection (host-abilities.md stage 3, http.md stage 3)"
+      ],
+      "links": [
+        "docs/proposals/microservices.md",
+        "docs/proposals/http.md",
+        "docs/proposals/host-abilities.md",
+        "docs/proposals/deriving-from-shape.md",
+        "docs/proposals/request-pipeline.md"
+      ]
     }
   ]
 }
