@@ -69420,14 +69420,14 @@
     {
       "id": 7485,
       "title": "[Opus] Graph.distances: one array of numbers instead of two of Option Nat, 11% of dijkstra (natural-code-fast.md stage C)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:31: started on Opus, expected 60 min.",
+      "body": "23 Dec 01:31: started on Opus, expected 60 min.\n\n23 Dec 02:15: done, for review. Graph.distances keeps one table of least costs, cells as numbers (0 for no cost, else cost + 1); with every vertex and source numbered it searches by number over one Array Nat, proved equal to the generic search. Public statements unchanged. dijkstra -11.9% instructions, -16.0% cycles (1.671 to 1.404 G), 101 MB to 74 MB; small and part-numbered graphs all faster. The queue's keys changed too, beyond the title: one array alone gave 2.3%. See docs/performance/log.md, 23 Dec.",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
