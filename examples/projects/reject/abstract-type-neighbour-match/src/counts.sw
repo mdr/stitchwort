@@ -1,7 +1,7 @@
 -- A home with ordinary types beside its abstract ones: the other file reaches
 -- through them for the abstract types' insides.
 namespace Counts
-import Std (Nat, DecEq, Decidable, Eq)
+import Std (Nat, DecEq)
 
 --| Votes for and against: made with `Tally.empty` and `vote`, read with `yeses`.
 abstract type Tally = { yes: Nat, no: Nat }
@@ -18,10 +18,7 @@ def Tally.yeses (tally: Tally): Nat := tally.yes
 
 def Voter.numbered (n: Nat): Voter := Voter n
 
-instance Voter.instDecEq: DecEq Voter := {
-  decide = a b =>
-    if h: a.value = b.value then Decidable.yes (Voter.ext a b h) else Decidable.no (e => h (Eq.cong (.value) e))
-}
+instance Voter.instDecEq: DecEq Voter := DecEq.byKey (.value) Voter.ext
 
 --| A count in progress: an ordinary record holding the abstract types.
 type Count = { tally: Tally, opened: Voter }
