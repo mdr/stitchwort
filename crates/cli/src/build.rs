@@ -654,7 +654,14 @@ fn link(objects: &[Vec<u8>], out: &Path) -> Result<(), String> {
         .arg(DEAD_STRIP)
         .arg("-o")
         .arg(out);
-    let output = match command.output() {
+    // Held until the linker's end is dealt with.
+    #[cfg(unix)]
+    let _writing = stitchwort_host::interrupt::writing(out);
+    #[cfg(unix)]
+    let ran = stitchwort_host::interrupt::output(&mut command);
+    #[cfg(not(unix))]
+    let ran = command.output();
+    let output = match ran {
         Ok(output) => output,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let install = if cfg!(target_os = "macos") {
@@ -839,6 +846,9 @@ fn stale_message(found: &[PathBuf]) -> String {
 /// A fresh temporary directory, removed when dropped.
 pub struct TempDir {
     pub path: PathBuf,
+    /// Has a signal remove it too.
+    #[cfg(unix)]
+    _guard: stitchwort_host::interrupt::Guard,
 }
 
 impl TempDir {
@@ -848,9 +858,16 @@ impl TempDir {
             .map_or(0, |d| d.subsec_nanos());
         let path =
             std::env::temp_dir().join(format!("stitchwort-build-{}-{nanos}", std::process::id()));
-        std::fs::create_dir_all(&path)
-            .map_err(|e| format!("error: can't make {}: {e}\n", path.display()))?;
-        Ok(TempDir { path })
+        let failed = |e| format!("error: can't make {}: {e}\n", path.display());
+        #[cfg(unix)]
+        let _guard = stitchwort_host::interrupt::create_folder(&path).map_err(failed)?;
+        #[cfg(not(unix))]
+        std::fs::create_dir_all(&path).map_err(failed)?;
+        Ok(TempDir {
+            path,
+            #[cfg(unix)]
+            _guard,
+        })
     }
 }
 

@@ -1015,6 +1015,49 @@ fn a_signal_keeps_the_output_so_far(flags: &[&str], signal: nix::sys::signal::Si
     assert_eq!(ended, Some(128 + signal as i32), "{flags:?}, {signal}");
 }
 
+/// A run started ignoring `SIGHUP`, as under `nohup`, carries on after one.
+#[cfg(unix)]
+#[test]
+fn a_run_ignoring_a_signal_carries_on() {
+    use nix::sys::signal::Signal;
+    use std::io::Write;
+    let path = source_file(
+        "ignoring.sw",
+        "import Std (IO, Text)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.printError \"started\"\n  \
+           match IO.readLine() with\n    \
+             | Some l => IO.print \"got ${l}\"\n    \
+             | None => IO.print \"nothing\"\n",
+    );
+    let mut command = common::cli_with("run", &["--machine"]);
+    command
+        .args(["--cache-dir", CACHE])
+        .arg(&path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    crate::build::ignoring(&mut command, Some(Signal::SIGHUP));
+    let mut child = spawn(&mut command);
+    let mut errors = BufReader::new(child.stderr.take().unwrap());
+    let mut line = String::new();
+    while !line.contains("started") {
+        line.clear();
+        assert_ne!(
+            errors.read_line(&mut line).unwrap(),
+            0,
+            "the run ended early"
+        );
+    }
+    let pid = nix::unistd::Pid::from_raw(child.id().try_into().unwrap());
+    nix::sys::signal::kill(pid, Signal::SIGHUP).expect("signal the run");
+    // A run that this ends may be gone before the line is written.
+    let _ = child.stdin.take().unwrap().write_all(b"a line\n");
+    let output = child.wait_with_output().expect("run stitchwort");
+    assert_eq!(stdout(&output), "got a line\n", "{}", output.status);
+    assert!(output.status.success(), "{}", output.status);
+}
+
 #[cfg(unix)]
 #[test]
 fn sigterm_keeps_the_output_so_far_native() {

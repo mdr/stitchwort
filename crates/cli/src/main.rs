@@ -1866,6 +1866,12 @@ fn start(json_asked: bool) -> ExitCode {
     if matches!(cli.command, Command::Run { js: false, .. }) {
         stitchwort_host::terminal::catch_signals();
     }
+    // A build ends its compilers and removes its temporary folders before a
+    // signal ends it.
+    #[cfg(unix)]
+    if matches!(cli.command, Command::Build { .. }) {
+        stitchwort_host::interrupt::catch();
+    }
     // Under Node the terminal is Node's to put back: wait for it.
     #[cfg(unix)]
     if matches!(cli.command, Command::Run { js: true, .. }) {

@@ -1402,6 +1402,7 @@ dependencies = [
  "stitchwort-dev-features",
  "stitchwort-driver",
  "stitchwort-elab",
+ "stitchwort-host",
  "stitchwort-rt",
  "stitchwort-syntax",
  "stitchwort-test-alloc",

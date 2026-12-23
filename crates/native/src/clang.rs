@@ -112,10 +112,11 @@ impl Clang {
         let dir = Scratch::new().map_err(|e| vec![e])?;
         std::fs::write(dir.0.join("probe.c"), PROBE).map_err(|e| vec![dir.failed(&e)])?;
         let probe = |flags: &[&str]| {
-            let output = command(&path, flags, &dir.0)
+            let mut clang = command(&path, flags, &dir.0);
+            clang
                 .args(["-Werror=ignored-attributes", "-v"])
-                .args(["-S", "probe.c", "-o", "probe.s"])
-                .output()
+                .args(["-S", "probe.c", "-o", "probe.s"]);
+            let output = stitchwort_host::interrupt::output(&mut clang)
                 .map_err(|e| vec![format!("can't run `{}`: {e}", path.display())])?;
             let assembly = std::fs::read_to_string(dir.0.join("probe.s"));
             Ok::<_, Vec<String>>((output, assembly.unwrap_or_default()))
@@ -319,7 +320,10 @@ fn since_1970(time: std::io::Result<SystemTime>) -> u128 {
 }
 
 /// A temporary folder, removed when dropped.
-struct Scratch(PathBuf);
+struct Scratch(
+    PathBuf,
+    #[allow(dead_code)] stitchwort_host::interrupt::Guard,
+);
 
 impl Scratch {
     fn new() -> Result<Scratch, String> {
@@ -330,8 +334,9 @@ impl Scratch {
             NEXT.fetch_add(1, Ordering::Relaxed),
             since_1970(Ok(SystemTime::now()))
         ));
-        std::fs::create_dir_all(&dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
-        Ok(Scratch(dir))
+        let guard = stitchwort_host::interrupt::create_folder(&dir)
+            .map_err(|e| format!("can't make {}: {e}", dir.display()))?;
+        Ok(Scratch(dir, guard))
     }
 
     fn failed(&self, e: &std::io::Error) -> String {
@@ -440,9 +445,9 @@ impl Build {
         let [source, object, usage] = ["c", "o", "su"].map(|end| format!("code{i}.{end}"));
         let failed = |e: std::io::Error| dir.failed(&e);
         std::fs::write(dir.0.join(&source), &part.text).map_err(failed)?;
-        let output = command(&self.clang.program, &self.clang.flags, &dir.0)
-            .args(["-w", "-c", &source, "-o", &object])
-            .output()
+        let mut clang = command(&self.clang.program, &self.clang.flags, &dir.0);
+        clang.args(["-w", "-c", &source, "-o", &object]);
+        let output = stitchwort_host::interrupt::output(&mut clang)
             .map_err(|e| format!("can't run `{}`: {e}", self.clang.program.display()))?;
         if !output.status.success() {
             let said = String::from_utf8_lossy(&output.stderr);
