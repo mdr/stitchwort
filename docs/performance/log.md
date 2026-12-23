@@ -194,37 +194,57 @@ in [../proposals/README.md](../proposals/README.md).
   Unlike the brief's rule it also follows the variable into another `let`'s
   value, where a `State` loop's twin has its branches: without that
   `state-pair` stayed at 370.
+- **A constructor that fills an emptied cell stays.** The first version moved
+  a pair in octopus's hot loop, built straight after a pair was taken apart,
+  into the branch that reads it, and cost 0.33%: filling the cell at once is
+  nearly free, and carrying it to a branch isn't. So a constructor of as many
+  fields as its `match` arm took apart isn't moved, unless a branch stands
+  between. With SW-7569 merged, in G instructions (the probe is the
+  [review](../reviews/SW-7591-review.md)'s, finding 1):
+
+  | | Without the pass | Without this rule | With it |
+  |---|---:|---:|---:|
+  | octopus | 5.2563 | 5.2727 (+0.31%) | 5.2557 (-0.01%) |
+  | pair always read | 9.1050 | 9.1852 (+0.88%) | 9.1048 |
+  | read half the time | 8.5648 | 8.6249 (+0.70%) | 8.5648 |
+  | never read | 8.0251 | 8.0647 (+0.49%) | 8.0252 |
+
+- **Compile time.** The first version was cubic in a chain of `let`s. Lowering
+  one function of 360, 720 and 480 (nothing moves in the last): 3.8, 9.3 and
+  7.3 ms without the pass; 52, 386 and 189 ms at first; 6.1, 18.1 and 10.1 ms
+  now, which is quadratic at worst.
 - **Measured**, instructions a step (`measure.sh`, native `--optimize`, both
-  compilers built by `dev/build-base`; of the 43 probes none rises by more
-  than 0.2%):
+  compilers built by `dev/build-base`, with SW-7569 in both; none of the 43
+  probes is dearer beyond the noise):
 
   | Probe | Before | After |
   |---|---:|---:|
-  | `tail-never` | 707 | 180 |
-  | `tail-thousand` | 783 | 253 |
-  | `two-notes` | 1,232 | 189 |
-  | `helper-io`, `own-row`, `own-to-io` | 708 | 190 |
-  | `pure-pair` | 426 | 190 |
-  | `pure-record` | 268 | 105 |
-  | `state-pair` (new) | 370 | 120 |
-  | `rec-never` | 1,389 | 1,004 |
-  | `fold-never` | 1,796 | 1,421 |
-  | `map-never` | 3,437 | 3,090 |
+  | `tail-never` | 751 | 179 |
+  | `tail-thousand` | 821 | 253 |
+  | `two-notes` | 1,303 | 190 |
+  | `helper-io`, `own-row`, `own-to-io` | 748 | 190 |
+  | `pure-pair` | 432 | 178 |
+  | `pure-record` | 271 | 106 |
+  | `state-pair` (new) | 369 | 124 |
+  | `rec-never` | 1,399 | 1,015 |
+  | `fold-never` | 1,851 | 1,473 |
+  | `map-never` | 3,526 | 3,180 |
 
-- **No real program gains.** Of the core ten and the rest of `bench/compare`,
-  33 of 43 IR dumps are the same text (pidigits, binary-trees, unionfind,
-  countdown and n-body among them). The ten that change move by at most 0.13%
-  (`cycles.py`, least of 3; memory-game's -0.37% there was noise, 0.0% in four
-  more runs), but for octopus, +0.33% in each of four more: its hot loop now makes a pair in the branch that needs it, and
-  so carries the emptied cell it reuses through a test **(cause read from the
-  IR, not profiled)**. Most of the changes are in parsers' twins.
-  These runs and the builds below used the compiler before the step into
-  `let` values, which gives the same IR for all 43.
-- **Cost.** Building matcher takes 0.3% more instructions and gives a 0.7%
-  larger executable; octopus the same and 0.1% smaller.
+- **No real program gains clearly.** Of the core ten and the rest of
+  `bench/compare`, 33 of 43 IR dumps are the same text (pidigits,
+  binary-trees, unionfind, countdown and n-body among them). The ten that
+  change, mostly in parsers' twins, run from 0.48% fewer instructions
+  (expressions-plain, one constructor moved) to 0.08% more (memory-game)
+  (`cycles.py`, least of 3), which is no more than two such runs of one
+  program have differed by.
+- **Cost.** Building matcher takes 0.2% more instructions and gives a 0.8%
+  larger executable.
 - **Left.** If every arm of the first branch reads the variable, it stays,
-  even where an arm goes on to a branch that doesn't: `foreach-never` (1,311)
-  has this shape. Computations aren't moved (`pure-eager`, 669).
+  even where an arm goes on to a branch that doesn't: `foreach-never` (1,364)
+  has this shape. A value isn't followed
+  through a `match` with one arm (a field read). Computations aren't moved
+  (`pure-eager`, 669).
+
 ### SW-7569: a `match` on `Array.get` makes no `Option`, `Array.copy` no list; fannkuch 3.2 times faster (23 Dec 2026)
 
 - **Why.** `Array.swap` built two `Some`s inside the runtime and took them
