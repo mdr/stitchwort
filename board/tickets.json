@@ -70988,14 +70988,14 @@
     {
       "id": 7580,
       "title": "State with Fail compiled to plain code (open-row handlers, stage 1): union-find 105.7 G instructions to about 2.7 G",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.",
+      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.\n\n23 Dec 11:57: D4161 answered by Matt: \"sounds good, but is this all special casing or can we build it in a relatively general way?\" So: build, and generality is a requirement. Every rule goes by an operation's type and a handler's shape, never by the name State or Fail. Add to the tests and measurements a state-like ability and a failing ability written by a user, with their own handlers: twins made, and within 20% of State with Fail. Report anything that only works for std's own handlers. Starts when SW-7542 lands.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71003,14 +71003,14 @@
     {
       "id": 7581,
       "title": "Fail.toResult inside State code compiled to a match (open-row handlers, stage 2)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71018,14 +71018,14 @@
     {
       "id": 7582,
       "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
