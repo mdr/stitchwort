@@ -145,6 +145,8 @@ theorem Emit.foldItems ∀ (t: () → {Emit a} ()) (init: s) (step: s → a → 
 
 test "toList" := Emit.toList (() => (Emit.emit 1; Emit.emit 2; 7)) == ([1, 2], 7)
 test "items" := Emit.items (() => (Emit.emit "a"; Emit.emit "b")) == ["a", "b"]
+test "Option.forEach performs for the value, if there is one" :=
+  Emit.items (() => (Some 3).forEach Emit.emit) == [3] ∧ Emit.items (() => (None: Option Nat).forEach Emit.emit) == []
 test "items of a pure computation" := (Emit.items (() => 3): List Nat) == []
 test "items of a recursive producer" :=
   Emit.items (() => List.range 0 9 |>.forEach (n => if n % 2 == 0 then Emit.emit n else ())) == [0, 2, 4, 6, 8]
