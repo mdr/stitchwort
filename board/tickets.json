@@ -71579,13 +71579,13 @@
     {
       "id": 7616,
       "title": "Unfolding in zonk_in and the proof-search attempts bound steps but not big-number work, so other programs could still hang check",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.",
+      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71790,16 +71790,18 @@
     {
       "id": 7631,
       "title": "Searching the library for x = x uses all of the computer's memory: search_bench::every_conclusion_finds_its_theorem took the Mac down (3.5 GB in 2 s, still growing)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.\n\n23 Dec 15:26: started on Opus, expected 30 min, stop at 45.\n\n23 Dec 16:08: fixed for searching, Opus, 42 min (est. 30). Cause: Std.Nat.bitLengthWhen.eq2 (SW-7588) states a call that squares a number at each of 64 levels; an attempt was limited in steps and nodes, not in the size of its numbers. Diff read by the orchestrator, merged, verifier running. check still runs away through rewrite (SW-7616), and search --at while printing the goal.",
+      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.\n\n23 Dec 15:26: started on Opus, expected 30 min, stop at 45.\n\n23 Dec 16:08: fixed for searching, Opus, 42 min (est. 30). Cause: Std.Nat.bitLengthWhen.eq2 (SW-7588) states a call that squares a number at each of 64 levels; an attempt was limited in steps and nodes, not in the size of its numbers. Diff read by the orchestrator, merged, verifier running. check still runs away through rewrite (SW-7616), and search --at while printing the goal.\n\n23 Dec 16:19: verifier passed (44 search, 128 named tests, all hash snapshots unchanged, tools/fmt, wasm). Model result: Opus, worked, 42 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "4e2c9d279d"
+      ]
     },
     {
       "id": 7632,
@@ -71903,7 +71905,7 @@
     {
       "id": 7639,
       "title": "search --at runs out of memory while printing a goal that states a huge computation (closing::show_with_vars, pretty::value_for_goal)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
