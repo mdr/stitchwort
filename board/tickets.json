@@ -1,5 +1,5 @@
 {
-  "next": 7511,
+  "next": 7514,
   "tickets": [
     {
       "id": 47,
@@ -69722,17 +69722,23 @@
     {
       "id": 7503,
       "title": "[Sonnet] Std: Map.find, findMap, findKey, findValue and minBy walk the tree instead of building the map's list (Set's too)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.",
+      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.\n\n23 Dec 03:31: merged and verified (58, tools/fmt 150 namespaces uncached, wasm check); 731 theorems compared, none changed. On 100,000 entries an early match: 49 to 0.25 G instructions. Model result: Sonnet, worked (one example's hash snapshot missed), about 20 min of work (est. 50).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "d9db45894d",
+        "a7d893329a",
+        "067de1fcec",
+        "e7c319067a",
+        "15047a58fb"
+      ]
     },
     {
       "id": 7504,
@@ -69834,6 +69840,50 @@
       ],
       "epic": "performance",
       "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7511,
+      "title": "[DeepSeek] A flag file for quiet timing windows: dev/quiet on|off|check, which lanes check before a build, test or timing run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "On 23 Dec 2026 messages to lanes arrived after a build had started, and a window was called over while its timing still ran. The file holds the lane and the timing process's PID; check exits non-zero while that PID lives; briefs say to run it first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7512,
+      "title": "[Opus] A fold step that matches Some entry and returns best rebuilds the Some for every element it keeps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7513,
+      "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
