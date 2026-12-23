@@ -115,8 +115,9 @@ row.
 **buyers** (L/L). Doubt (c). Adding up with `getD` and `insert` instead of `mergeWith` takes 18%
 fewer instructions but only 6 to 9% fewer cycles, and it writes out by hand what the library has a
 function for, on a row that compares libraries. I left it. Walking an array of prices instead of a
-list made no difference. The libraries' merges differ: Lean's inserts the smaller map's entries one
-by one, ours merges whole maps.
+list made no difference. The libraries' merges are alike where it matters: Lean's inserts the
+second map's entries one by one, and so does ours when one map is much smaller than the other
+(`Map.Raw.unionWith`), as here for all but the first few buyers.
 
 **interp** (E/E). Doubts (c) and (f). Parsing is under 1% of the instructions (the same programs
 parsed but not evaluated), so the choice of `Std.Internal.Parsec` cannot matter to the figure; it is
