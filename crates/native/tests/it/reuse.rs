@@ -75,7 +75,6 @@ fn map_paths_reuse_their_nodes() {
     with_stack(STACK, || {
         let (program, limits) = lowered(MAP_PATHS);
         for name in [
-            "Std.Map.Tree.minView[reuse]",
             "Std.Map.Tree.balance[reuse]",
             "Std.Map.Tree.singleL[reuse]",
             "Std.Map.Tree.doubleL[reuse]",
@@ -84,6 +83,8 @@ fn map_paths_reuse_their_nodes() {
         ] {
             assert!(copy_named(&program, name), "no {name}");
         }
+        // `balance` rebuilds each node the walk to the least key takes apart.
+        assert!(!copy_named(&program, "Std.Map.Tree.minView[reuse]"));
         let (out, fresh, reused) = cells(&program, limits, 5);
         let expected = "44850 44850 151509\n";
         assert_eq!(out, expected);
@@ -267,6 +268,36 @@ def main(): {{IO}} () :=
     }
 }
 
+/// Runs `program`, which prints `printed`, under every step limit and every
+/// frame limit it runs out of: native code stops where the machine does and
+/// frees every cell. The steps and frames it needs.
+fn stopped_everywhere(program: &Program, limits: Limits, printed: &str) -> (u64, u64) {
+    let sweep = |limits_at: &dyn Fn(u64) -> Limits| {
+        let mut k = 0;
+        loop {
+            let limits = limits_at(k);
+            let expected = on_machine(program, limits);
+            alloc_trace::start();
+            let (ran, notes) = native(program, limits, false);
+            let trace = alloc_trace::finish();
+            assert!(ran_natively(&notes), "{notes:#?}");
+            assert_eq!(ran, expected, "at limit {k}");
+            assert_eq!(trace.leaks(), Vec::<u32>::new(), "leaked at limit {k}");
+            if expected.1.is_ok() {
+                assert_eq!(expected.0, printed);
+                return k;
+            }
+            k += 1;
+        }
+    };
+    let steps = sweep(&|n| Limits { steps: n, ..limits });
+    let frames = sweep(&|n| Limits {
+        frames: n as usize,
+        ..limits
+    });
+    (steps, frames)
+}
+
 /// A run stopped by the step or frame limit at every point of a chain of
 /// copies passing tokens frees every cell, natively, and stops where the
 /// machine does.
@@ -288,29 +319,7 @@ def main(): {IO} () :=
 "#;
     with_stack(STACK, move || {
         let (program, limits) = lowered(source);
-        let sweep = |limits_at: &dyn Fn(u64) -> Limits| {
-            let mut k = 0;
-            loop {
-                let limits = limits_at(k);
-                let expected = on_machine(&program, limits);
-                alloc_trace::start();
-                let (ran, notes) = native(&program, limits, false);
-                let trace = alloc_trace::finish();
-                assert!(ran_natively(&notes), "{notes:#?}");
-                assert_eq!(ran, expected, "at limit {k}");
-                assert_eq!(trace.leaks(), Vec::<u32>::new(), "leaked at limit {k}");
-                if expected.1.is_ok() {
-                    assert_eq!(expected.0, "66\n");
-                    return k;
-                }
-                k += 1;
-            }
-        };
-        let steps = sweep(&|n| Limits { steps: n, ..limits });
-        let frames = sweep(&|n| Limits {
-            frames: n as usize,
-            ..limits
-        });
+        let (steps, frames) = stopped_everywhere(&program, limits, "66\n");
         assert!(steps > 100, "{steps}");
         assert!(frames > 5, "{frames}");
     });
@@ -326,23 +335,21 @@ fn the_depth_note_counts_copies_as_their_original() {
 type Box =
   | MkBox (a: Nat) (b: Nat)
 
-def deep: Nat → Box
-  | Zero => MkBox 0 0
-  | Succ n => match deep n with
+def deep: Nat → Nat → Box
+  | Zero, x => MkBox x x
+  | Succ n, x => match deep n x with
     | MkBox a b => MkBox (a + 1) b
 
-def start (b: Box): Box :=
-  match b with
-    | MkBox x y => deep (x + y + 100000)
+def start: Nat → Box → Box
+  | Zero, MkBox x y => deep (x + y + 100000) y
+  | Succ n, b => start n b
 
 def main(): {IO} () :=
-  match start (MkBox 1 2) with
+  match start 1 (MkBox 1 2) with
     | MkBox a b => IO.print "${a}"
 "#;
     with_stack(STACK, move || {
-        // The copy is called by nothing: `main` inlines `start`, which
-        // calls `deep`'s original.
-        let (program, limits) = stitchwort_rt::prune::with_switch(false, || lowered(source));
+        let (program, limits) = lowered(source);
         assert!(copy_named(&program, "Main.deep[reuse]"));
         let limits = Limits {
             frames: 5_000,
@@ -371,4 +378,168 @@ fn loops_get_no_copies() {
             }
         }
     });
+}
+
+/// What `source` prints, and the cells of `size` fields it makes new and fills
+/// again. The functions named in `copies` have a copy (`true`) or none.
+fn cells_and_copies(source: &str, size: usize, copies: &[(&str, bool)]) -> (String, usize, usize) {
+    with_stack(STACK, || {
+        let (program, limits) = lowered(source);
+        for (name, made) in copies {
+            let copied = (program.globals.iter())
+                .any(|g| g.name.starts_with(name) && matches!(g.reuse, Reuse::Copy { .. }));
+            assert_eq!(copied, *made, "{name}");
+        }
+        cells(&program, limits, size)
+    })
+}
+
+/// A cell is kept for the call that is given the results of others, not
+/// handed to the first of them: `rebuild` fills the cell that `grow` takes
+/// apart, so every node but the new leaf is rebuilt in place, and `grow`
+/// needs no copy (SW-7508).
+#[test]
+fn a_cell_is_kept_for_the_call_that_rebuilds_it() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Tree =
+  | Leaf
+  | Node (size: Nat) (left: Tree) (key: Nat) (right: Tree)
+
+def size: Tree → Nat
+  | Leaf => 0
+  | Node s _ _ _ => s
+
+def rebuild: Nat → Tree → Nat → Tree → Tree
+  | Zero, l, k, r => Node (size l + size r + 1) l k r
+  | Succ n, l, k, r => rebuild n l k r
+
+def grow (key: Nat): Tree → Tree
+  | Leaf => Node 1 Leaf key Leaf
+  | Node s l k r => if key < k then rebuild 1 (grow key l) k r else rebuild 1 l k (grow key r)
+
+def main(): {IO} () :=
+  let keys := (List.range 0 100).map (i => (i * 37) % 101)
+  IO.print "${size (List.foldLeft keys Leaf (t k => grow k t))}"
+"#;
+    let copies = [("Main.rebuild", true), ("Main.grow", false)];
+    let (out, fresh, reused) = cells_and_copies(source, 4, &copies);
+    assert_eq!(out, "100\n");
+    // A leaf for each key.
+    assert_eq!(fresh, 100, "{reused} reused");
+    same_trace(source);
+}
+
+/// No copy is made of a function that seldom uses the cell, or of a loop
+/// that only passes it round: the cell is freed where it is taken apart
+/// (SW-7508).
+#[test]
+fn a_function_that_seldom_uses_a_cell_gets_no_copy() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Pair =
+  | MkPair (a: Nat) (b: Nat)
+
+def seldom: Nat → Nat → Pair → Pair
+  | Zero, x, other => MkPair x x
+  | Succ Zero, x, other => other
+  | Succ (Succ Zero), x, MkPair a b => MkPair a b
+  | Succ n, x, other => seldom n (x + 1) other
+
+def often: Nat → Nat → Pair → Pair
+  | Zero, x, other => MkPair x x
+  | Succ Zero, x, other => MkPair 1 x
+  | Succ (Succ Zero), x, other => other
+  | Succ n, x, other => often n (x + 1) other
+
+def flip: List Nat → List Nat → List Nat
+  | [], done => done
+  | [x, ..rest], done => flip rest [x, ..done]
+
+def spare: Pair := MkPair 5 6
+
+def first: List Nat → Nat
+  | [] => 0
+  | [x, ..rest] => x
+
+def turn: Nat → Pair → List Nat → Nat
+  | Zero, MkPair a b, xs => a + b + first xs
+  | Succ n, MkPair a b, xs =>
+    match seldom (n % 5) (a + b) spare with
+      | MkPair c d =>
+        let ys := flip xs []
+        turn n (often (n % 5) (c + d + first ys) spare) ys
+
+def main(): {IO} () :=
+  IO.print "${turn 30 (MkPair 1 2) [1, 2, 3]}"
+"#;
+    let copies = [
+        ("Main.often", true),
+        ("Main.seldom", false),
+        ("Main.flip", false),
+    ];
+    cells_and_copies(source, 2, &copies);
+    same_trace(source);
+}
+
+/// Copies given no cell and cells they must leave alone: a shared one (the
+/// constant, on the first turn, and `kept`), one of another size, and those
+/// held where a handler resumes twice.
+#[test]
+fn copies_given_no_cell_build_a_new_one() {
+    let source = r#"import Std (Bool, IO, List, Nat)
+
+ability Choice where
+  fork: () → {Choice} Bool
+
+type Shape =
+  | Two (a: Nat) (b: Nat)
+  | Three (a: Nat) (b: Nat) (c: Nat)
+
+def shape: Nat → Nat → Shape
+  | Zero, x => Two x (x + 1)
+  | Succ Zero, x => Three x (x + 1) (x + 2)
+  | Succ (Succ n), x => shape n (x + 1)
+
+def total: Shape → Nat
+  | Two a b => a + b
+  | Three a b c => a + b + c
+
+def step (n: Nat): Shape → Shape
+  | Two a b => shape (n % 5) (a + b)
+  | Three a b c => shape (n % 3) (a + c)
+
+def turn: Nat → Shape → Nat → Nat
+  | Zero, s, acc => acc + total s
+  | Succ n, s, acc =>
+    let next := step n s
+    if n % 4 == 0 then turn n next (acc + total s) else turn n next acc
+
+def twice (n: Nat) (s: Shape): {Choice} Nat :=
+  let first := step n s
+  let left := fork ()
+  total (step (if left then n else n + 1) first)
+
+def collect (prog: () → {Choice} Nat): List Nat :=
+  handle prog() with
+    | return x => [x]
+    | fork (), k => List.append (k True) (k False)
+
+def main(): {IO} () :=
+  let kept := step 4 (Two 3 4)
+  let both := collect (() => twice 3 kept)
+  IO.print "${turn 6 (Two 1 2) 0} ${List.sum both} ${total kept}"
+"#;
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        for size in [2, 3] {
+            let name = format!("Main.shape[reuse{size}]");
+            assert!(copy_named(&program, &name), "no {name}");
+        }
+        let printed = on_machine(&program, limits).0;
+        let (steps, frames) = stopped_everywhere(&program, limits, &printed);
+        assert!(steps > 20, "{steps}");
+        assert!(frames > 2, "{frames}");
+    });
+    same_trace(source);
 }

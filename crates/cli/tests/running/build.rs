@@ -1186,7 +1186,7 @@ def main(): {IO} () :=
         .collect();
     for copy in [
         "Std.Map.Tree.balance[reuse]#",
-        "Std.Map.Tree.minView[reuse]#",
+        "Std.Map.Tree.singleL[reuse]#",
     ] {
         assert!(
             copies.iter().any(|c| c.contains(copy)),
