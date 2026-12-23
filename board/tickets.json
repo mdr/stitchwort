@@ -1,5 +1,5 @@
 {
-  "next": 7658,
+  "next": 7659,
   "tickets": [
     {
       "id": 47,
@@ -70732,7 +70732,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.\n\n23 Dec 18:03: a second case for handlers over operations that resume: docs/proposals/request-pipeline/cost.sw, five nested handlers, 43,000 instructions a request against 155 for the bare function.",
+      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.\n",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72186,6 +72186,21 @@
         "kind:feature"
       ],
       "body": "Found by SW-7653. Check first what private fields and namespaces offer today.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7658,
+      "title": "Handlers nested over operations that resume (IO, logging, two states) compiled to plain code: open-row handlers, stages 4 and 5",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/open-row-handlers.md §2.4 and §2.5. Not part of the round that ends with SW-7582: decide after the measurement, on whether something needs it. Test case: docs/proposals/request-pipeline/cost.sw, a request's wrapping: five nested handlers cost 43,000 instructions against 155 for the bare function. SW-7642 (State.run straight inside IO.print) is the same shape. Read how Delay is lowered before estimating (SW-7650).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
