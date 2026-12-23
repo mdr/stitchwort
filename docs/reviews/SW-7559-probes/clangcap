@@ -1,0 +1,13 @@
+#!/bin/zsh
+# For STITCHWORT_CLANG: keeps every C file clang is given in $CAPDIR, first
+# changed by the script $EDIT if one is named.
+for a in "$@"; do
+  if [[ "$a" == code*.c && -f "$a" ]]; then
+    [[ -n "$EDIT" ]] && { python3 -I "$EDIT" "$a" || exit 1 }
+    cp "$a" $CAPDIR/${a:t}
+  fi
+done
+${REALCLANG:-clang} "$@" || exit 1
+# the counters' own functions are not the program's
+for a in "$@"; do [[ "$a" == code*.c && -f "${a:r}.su" ]] && sed -i '/:swdump/d;/:swcount/d;/__GLOBAL_/d' "${a:r}.su"; done
+exit 0
