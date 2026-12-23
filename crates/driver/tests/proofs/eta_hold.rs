@@ -129,6 +129,7 @@ fn the_library_types_with_eta_by_shape() {
             [
                 "Pair",
                 "Char",
+                "Clock",
                 "Text",
                 "Effect.SigMap",
                 "Effect.Rec",
@@ -140,6 +141,7 @@ fn the_library_types_with_eta_by_shape() {
                 "Fail",
                 "Ring.REnv",
                 "Emit",
+                "Env",
                 "Throw",
                 "Recall"
             ]
