@@ -1,5 +1,5 @@
 {
-  "next": 7590,
+  "next": 7591,
   "tickets": [
     {
       "id": 47,
@@ -70407,10 +70407,15 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.\n\n23 Dec 11:26: Opus review (31 min, est. 35), docs/reviews/SW-7542-review.md on the lane: merge after fixes. No wrong answers in 212 random programs; some ordinary programs stop compiling (a let that binds its slot again), a handler inside State.exec no longer removed; a rule avoids most of the slower shapes. Back with the builder at 11:26, est. 35 min.",
+      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.\n\n23 Dec 11:26: Opus review (31 min, est. 35), docs/reviews/SW-7542-review.md on the lane: merge after fixes. No wrong answers in 212 random programs; some ordinary programs stop compiling (a let that binds its slot again), a handler inside State.exec no longer removed; a rule avoids most of the slower shapes. Back with the builder at 11:26, est. 35 min.\n\n23 Dec 12:15: review fixes in, merged, verifier running. Three rare shapes slower: SW-7590.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "186069376a",
+        "a514dd80cf",
+        "e4b5863fdd",
+        "0232731fce"
+      ]
     },
     {
       "id": 7543,
@@ -71001,7 +71006,7 @@
     {
       "id": 7580,
       "title": "State with Fail compiled to plain code (open-row handlers, stage 1): union-find 105.7 G instructions to about 2.7 G",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -71139,6 +71144,21 @@
       ],
       "epic": "performance",
       "body": "After SW-7557 made both sides split the number; printing instead, ours took 2.0 times the old Lean program. Lean uses GMP. Split the cost first: multiplication, division, remainder at which sizes, and n / p with n % p computed separately. Which algorithm does our big-number library use for division, and does it have a better one (Burnikel-Ziegler, Newton)?",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7590,
+      "title": "Three State loop shapes run 38 to 71% more instructions a step since State.run handler removal: function values with no direct entry",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7542, measured: partly-applied 9,485 to 13,124 (also SW-7566), foreach-two 8,802 to 13,248, stored-record 3,795 to 6,484. The losing-loop rule misses them. Probes in docs/reviews/SW-7542-probes and the lane's report. A fix may come with SW-7580's general rules: check then.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
