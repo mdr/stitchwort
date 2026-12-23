@@ -6,9 +6,10 @@ December 2026). It answers question 2 of
 compiler or std changed. The samples are in
 [json-numbers/](json-numbers/) and check with today's compiler.
 
-Labels: **[ran]** I ran it today; **[src]** a helper agent read the
-library's source or official docs, through a page summariser, and I did
-not re-read the quotes; **[memory]** not confirmed from a source.
+Labels: **[ran]** I ran it today; **[read]** I read the raw source or
+spec text myself; **[src]** a helper agent read the library's source or
+official docs, through a page summariser, and I did not re-read the
+quotes; **[memory]** not confirmed from a source.
 
 ## 0. The half page
 
@@ -30,7 +31,7 @@ serialisable to JSON are safe to do so". By that rule a plain `Nat` is
 not safe: the type says "any size" and the format's readers don't.
 
 **What others do.** Libraries for languages with big numbers (aeson,
-Lean's `Nat`, Erlang, Clojure, circe) write all the digits and leave
+Lean's `Nat`, Unison, Erlang, Clojure, circe) write all the digits and leave
 the reader to cope. Systems built to be read by browsers write 64-bit
 numbers as text: protobuf's JSON form, Google's APIs, Twitter's
 `id_str`, Lean's own `UInt64`, Thoth.Json. Two libraries (upickle,
@@ -70,14 +71,14 @@ choice between a number and text is made.
 
 | Library | A big whole number is written as | Reading into a whole-number type | Who chooses |
 |---|---|---|---|
-| Haskell aeson [src](https://github.com/haskell/aeson/blob/master/src/Data/Aeson/Types/FromJSON.hs) | digits, always (`Integer`, `Int64`, `Natural`) | `1.0` and `1e3` accepted, `1.5` refused; `Int` out of range refused, not wrapped; `Integer` refuses an exponent above 1024 ("to prevent maliciously large inputs to fill up the memory") | the type's instance |
+| Haskell aeson [read](https://github.com/haskell/aeson/blob/master/src/Data/Aeson/Types/FromJSON.hs) (the exponent limit; the rest [src]) | digits, always (`Integer`, `Int64`, `Natural`) | `1.0` and `1e3` accepted, `1.5` refused; `Int` out of range refused, not wrapped; `Integer` refuses an exponent above 1024 ("to prevent maliciously large inputs to fill up the memory") | the type's instance |
 | Haskell autodocodec [src](https://github.com/NorfairKing/autodocodec/blob/master/autodocodec/src/Autodocodec/Codec.hs) | digits, always | `Integer` limited to ±10^1024 unless `unsafeUnboundedIntegerCodec`; bounded types carry their bounds into the schema | the codec, so per field |
 | Lean 4 `Lean.Json` [ran, 4.35.0] | `Nat` 2^70: digits. `UInt64`, `USize`: always text, even `"5"` ("because JavaScript cannot represent 64-bit numbers" [src](https://github.com/leanprover/lean4/blob/master/src/Lean/Data/Json/FromToJson/Basic.lean)) | `Nat`: `1e3` accepted, `1.0` and `1.5` refused, `-0` is 0, a string refused; `1e3000000` is expanded to a three-million-digit number (no guard). `UInt64`: only a string | the type's instance |
 | OCaml Yojson [src](https://github.com/ocaml-community/yojson/blob/master/lib/read.mll) | `` `Intlit`` keeps the digits | too big for `int`: `` `Intlit`` or "Int overflow", by module | the module |
 | ppx_deriving_yojson [src](https://github.com/ocaml-ppx/ppx_deriving_yojson/blob/master/README.md) | `int64`: digits; text with ``[@encoding `string]`` | `int64` from digits; with the attribute, only a string | an attribute on the field's type |
-| OCaml jsont [src](https://erratique.ch/software/jsont/doc/Jsont/index.html) | `int64`: a number within ±(2^53 − 1), text outside | a number or a string | the codec (`int64`, `int64_as_string`) |
-| Scala circe [src](https://github.com/circe/circe/blob/series/0.14.x/modules/core/shared/src/main/scala/io/circe/Decoder.scala) | digits (`Long`, `BigInt`) | `10.0` accepted, `10.01` refused; a quoted number accepted; over 2^18 digits refused, counting the exponent without expanding it | the type's instance |
-| Scala upickle [src](https://github.com/com-lihaoyi/upickle/blob/main/ujson/src/ujson/JsVisitor.scala) | `Long`: a number up to 2^53, text above; `BigInt`: always text | both forms; a fraction is cut off | the type; a global bundle can change it |
+| OCaml jsont [read](https://github.com/dbuenzli/jsont/blob/main/src/jsont.mli) | `int64`: a number within ±(2^53 − 1), text outside (before 0.2.0 the range included ±2^53, which its docs call wrong) | a number or a string; the string may be hex, octal or binary | the codec (`int64`, `int64_as_string`) |
+| Scala circe [src](https://github.com/circe/circe/blob/series/0.14.x/modules/core/shared/src/main/scala/io/circe/Decoder.scala); the digit limit [read](https://github.com/circe/circe/blob/series/0.14.x/modules/numbers/shared/src/main/scala/io/circe/numbers/BiggerDecimal.scala) | digits (`Long`, `BigInt`) | `10.0` accepted, `10.01` refused; a quoted number accepted; over 2^18 digits refused, counting the exponent without expanding it | the type's instance |
+| Scala upickle [read](https://github.com/com-lihaoyi/upickle/blob/main/ujson/src/ujson/JsVisitor.scala) (writing; reading [src]) | `Long`: a number up to and including 2^53, text above; `BigInt`: always text | both forms; a fraction is cut off | the type; a global bundle can change it |
 | F# Thoth.Json [src](https://github.com/thoth-org/Thoth.Json/blob/main/packages/Thoth.Json.Core/Encode.fs) | `int64`, `uint64`, `bigint`, `decimal`: always text | a number or a string | the encoder called |
 | .NET System.Text.Json [src](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.serialization.jsonnumberhandling) | a number; `WriteAsString` quotes | strict by default; `AllowReadingFromString` | global, or an attribute on a type or property |
 | Elm [src](https://github.com/elm/json/blob/master/src/Elm/Kernel/Json.js) | the float's digits | any finite whole float: a big number arrives already rounded, no error | nobody |
@@ -87,19 +88,19 @@ choice between a number and text is made.
 | Erlang `json` [src](https://github.com/erlang/otp/blob/master/lib/stdlib/src/json.erl) | digits | any length; `1e3` is a float | per call |
 | Clojure cheshire, data.json [src](https://github.com/clojure/data.json/blob/master/src/main/clojure/clojure/data/json.clj) | digits | promoted to a big integer | per call |
 | Roc roc-json [src](https://github.com/lukewilliamboswell/roc-json/blob/main/package/Json.roc) | digits, `U128` included | a number token is at most 21 bytes | the type |
+| Unison `@unison/json` 1.4.2 [read](https://share.unison-lang.org/@unison/json), through Share's API | a JSON number is kept as its text (`Number Text`); `Nat` and `Int` (64-bit there) are written as digits, `Number (Nat.toText n)` | `Decoder.nat` is `Text.toNat` on the text as written, so 9007199254740993 is exact. `1.0`, `1e3` and a number past 64 bits depend on `Text.toNat`, which I did not run; I expect "expected: Nat" for each | the decoder called |
+| Idris 2 `Language.JSON` [read](https://github.com/idris-lang/Idris2/blob/main/libs/contrib/Language/JSON/Data.idr) | `JNumber Double`: every number is a float, written with `show` | through a float, so rounded above 2^53 | nobody |
 | Rocq coq-json [src](https://github.com/liyishuai/coq-json/blob/master/theories/JSON.v) | a JSON number is a `Z` | not checked | |
 
-Not verified: Unison's JSON library (its Share page didn't load),
-Idris 2's `idris2-json` (exists; number type not read), Agda (nothing
-found).
+Not read: Agda (nothing found), and the separate `idris2-json` package.
 
 ### For reference
 
 | | What it does |
 |---|---|
 | RFC 8259 §6 [src](https://www.rfc-editor.org/rfc/rfc8259.txt) | any digits are valid; whole numbers within ±(2^53 − 1) "are interoperable in the sense that implementations will agree exactly on their numeric values" |
-| I-JSON, RFC 7493 §2.2 [src](https://www.rfc-editor.org/rfc/rfc7493.txt) | "cannot expect a receiver to treat an integer whose absolute value is greater than 9007199254740991 ... as an exact value"; for exact larger numbers "it is RECOMMENDED to encode them in JSON string values" |
-| protobuf's JSON form [src](https://protobuf.dev/programming-guides/json/) | 64-bit: "a decimal string. Either numbers or strings are accepted"; 32-bit: a number; `1.0` and `1e2` accepted for whole-number fields, `1.5` not |
+| I-JSON, RFC 7493 §2.2 [read](https://www.rfc-editor.org/rfc/rfc7493.txt) | "cannot expect a receiver to treat an integer whose absolute value is greater than 9007199254740991 ... as an exact value"; for exact larger numbers "it is RECOMMENDED to encode them in JSON string values" |
+| protobuf's JSON form [read](https://protobuf.dev/programming-guides/json/) | 64-bit: "a decimal string. Either numbers or strings are accepted"; 32-bit: a number; `1.0` and `1e2` accepted for whole-number fields, `1.5` not |
 | Google APIs [src](https://developers.google.com/discovery/v1/type-format) | "a 64-bit integer must be represented as a string" |
 | Twitter/X [src](https://docs.x.com/fundamentals/x-ids) | v1.1 sent `id` and `id_str`, "always use `id_str`"; v2 ids are strings |
 | Stripe [src](https://docs.stripe.com/api/charges/object) | money is a whole number of the smallest unit, at most 12 digits; ids are text |
@@ -148,6 +149,7 @@ one honestly huge number, `atoms` (2^70, 1180591620717411303424).
 | (e) the type decides | `SafeNat` a number; `Nat` needs `text` or `digits` | **yes** |
 | (f) (a) with a lint | as (a), plus a hint on unbounded fields | second choice: the same information as (e), but a hint can be left on, and the theorem in §4 needs "no warnings" as a condition |
 | (g) a field passes if its record proves a bound | `Weight`'s `grams ≤ 30000` is enough | later, on top of (e): see §5 |
+| (h) a limit at the edge: `@[json.max 30000] grams: Nat` | a number; refused on reading above the limit; an error on writing above it | the fallback if (e) costs too much: see "The day-one cost" below |
 
 (a) and (e) on the sample, both checked:
 [parcel-plain.sw](json-numbers/parcel-plain.sw) and
@@ -174,6 +176,68 @@ type Parcel = {
 
 writes `{"id":41,"grams":1200,"pence":1250,"trackingCode":"9007199254740993","atoms":1180591620717411303424}`,
 and an id of 9007199254740993 cannot be built at all.
+
+### The day-one cost, side by side
+
+A service function that adds up the grams of some parcels and answers
+with the total. With `Nat`, as under (a), (f) or (h)
+([total-nat.sw](json-numbers/total-nat.sw) [ran]):
+
+```
+type Parcel = { id: Nat, grams: Nat }
+type Total = { parcels: Nat, grams: Nat }
+
+def total (parcels: List Parcel): Total := { parcels = parcels.length, grams = parcels.sumBy .grams }
+```
+
+With `SafeNat`, as (e) asks
+([total-safe.sw](json-numbers/total-safe.sw) [ran]):
+
+```
+type Parcel = { id: SafeNat, grams: SafeNat }
+type Total = { parcels: SafeNat, grams: SafeNat }
+
+def sendable (what: Text) (n: Nat): {Fail} SafeNat := (SafeNat.ofNat n).orFail "${what} is too large to send"
+
+def total (parcels: List Parcel): {Fail} Total := {
+  parcels = sendable "the number of parcels" parcels.length,
+  grams = sendable "the total weight" (parcels.sumBy .grams.value)
+}
+```
+
+That is the whole cost: `.value` where a number is used, a test where a
+computed number goes out, and `{Fail}` on the function, which the
+controller turns into an error response like any other failure. The
+`Option` from `SafeNat.ofNat` is dealt with once, in a four-word helper
+the author writes (or std gives). No bound on a list's total can be
+proved, so here the test is honest: a total past 2^53 − 1 is refused,
+not sent rounded (tested). It is still three more things to learn than
+the `Nat` version, on the first day.
+
+**Could the program keep `Nat` and state the bound only at the edge?**
+That is option (h): `@[json.max 30000] grams: Nat`. Reading refuses a
+larger number; the program computes on a plain `Nat`; writing checks
+the limit. `total` stays exactly the `Nat` version. What it costs:
+
+- On writing there is no proof, so a value over the limit is an error
+  at run time, inside `Json.encode`, away from the line that computed
+  it. That is option (d) again, but only for types whose author chose
+  it, and with the limit visible in the type. `Json.encode` for those
+  types can fail, so either every encode can fail, or there are two
+  kinds of conversion (ones that can't fail and ones that can).
+- After reading, the program holds a `Nat` and has forgotten the bound
+  the decoder just checked. A proof field keeps it:
+  `{ grams: Nat, ok: grams ≤ 30000 }` is already "a `Nat` with a limit
+  at the edge", checked on reading, in today's language, and `SafeNat`
+  is that record with the limit at 2^53 − 1.
+- Law 1 gets a condition ("where encoding succeeds"); law 3 still
+  holds, since nothing over the limit is ever written.
+
+Verdict: not in the first version, because it makes encoding fallible
+and says less than a proof field does. But it is better than (f): the
+author is still made to choose, and an unsafe number is never sent. If
+the side-by-side above looks too heavy, (h) as a fourth fix in the
+error message is what I would add, before falling back to a hint.
 
 ### How (e) feels, honestly
 
@@ -379,8 +443,10 @@ type by value, which is option (b)'s fault.
    `@[json.text]` or `@[json.digits]`. It is the only option where the
    mark checks what it promises, and it gives the theorem in §4. The
    cost is that `grams: Nat` no longer just works and computed numbers
-   need a conversion on the way out. The alternative is (f): accept it,
-   write the digits, and show a hint.
+   need a conversion on the way out (§2, "The day-one cost"). The
+   alternatives: also offer (h), a limit at the edge with a run-time
+   error on writing, which keeps `Nat` in the program; or (f), accept
+   the field, write the digits, and show a hint.
 2. **Should finite floats be in the first version?** *Recommend: no,
    second.* Coordinates and ratings are common in real services, so
    this will be felt. But it needs a new std type and a proof about
@@ -390,9 +456,14 @@ type by value, which is option (b)'s fault.
 ## 7. Not verified, and findings
 
 - Every [src] row was read by a helper agent through a page
-  summariser. The quotes are short, but I did not re-read them. Marked
-  [memory]: Jason writing big numbers as digits.
-- Unison, Idris 2 and Agda were not read. Yojson's split between its
+  summariser. The quotes are short, but I did not re-read them. The
+  six claims the recommendation leans on are now [read] from the raw
+  files, and none was wrong: aeson's 1024 exponent limit on `Integer`,
+  jsont's range, circe's 2^18 digits, upickle's `Long`, RFC 7493's
+  sentence and protobuf's 64-bit strings. Marked [memory]: Jason
+  writing big numbers as digits.
+- Unison's `Text.toNat` on `1.0`, `1e3` and a number past 64 bits was
+  not run. Agda was not read. Yojson's split between its
   `Safe` and `Basic` modules, circe's printer, System.Text.Json's
   reading of `1.0`, and Erlang's error for `1e400` were not confirmed.
 - Lean's `1e1000000000` and aeson's exponent limit were not run (the
