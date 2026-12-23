@@ -1633,3 +1633,37 @@ fn a_cost_after_a_bounds_where_is_printed_as_written() {
         "theorem distinctBoundWithALongName ∀ (c: Nat):\n    distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compare costs ≤ c, f costs ≤ 2 * c :=\n  p\n",
     );
 }
+
+/// A unary minus before a numeral applied to a keyword argument keeps its
+/// space: `- 1 algebra` is `Neg (App 1 algebra)`, where `-1 algebra` would
+/// apply the negative numeral to `algebra` (SW-5209).
+#[test]
+fn a_minus_before_a_numeral_applied_to_a_keyword_keeps_its_space() {
+    for body in [
+        "g (- 1 algebra)",
+        "g (- 1 arithmetic)",
+        "- 1 algebra",
+        "- 1 arithmetic",
+        "- 1 y",
+        "- 1 2",
+        "- 1 (y)",
+        "- 1 [y]",
+        "- 1 _",
+        "- 1 ?",
+        "-1 algebra",
+        "- x algebra",
+    ] {
+        let source = format!("def f: Int := {body}\n");
+        let gate = gate(&source).expect("it parses");
+        assert_eq!(gate.check, Ok(()), "{source}=> {}", gate.text);
+        assert!(gate.idempotent, "not idempotent:\n{}", gate.text);
+    }
+    check(
+        "def f: Int := g (- 1 algebra)\n",
+        "def f: Int := g (- 1 algebra)\n",
+    );
+    check(
+        "def f: Int := g (- 1 arithmetic)\n",
+        "def f: Int := g (- 1 arithmetic)\n",
+    );
+}

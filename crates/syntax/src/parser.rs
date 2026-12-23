@@ -456,9 +456,7 @@ pub fn record_braces(tokens: &[Token], open: usize) -> bool {
     if matches!(first, Some(Tok::Upper(_))) {
         return false;
     }
-    tokens
-        .get(close + 1)
-        .is_some_and(|t| !(opens_atom(&t.tok) || matches!(t.tok, Tok::TypeU | Tok::Prop)))
+    tokens.get(close + 1).is_some_and(|t| !opens_atom(&t.tok))
 }
 
 /// For each opening bracket in `tokens`, the index of its closing partner.

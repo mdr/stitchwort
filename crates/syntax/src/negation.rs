@@ -31,7 +31,9 @@ pub fn closes_operand(tok: &Tok) -> bool {
     )
 }
 
-/// Whether a token starts an atom, so a `-` right before it may negate it.
+/// Whether a token starts an atom (without its method section): the list
+/// `starts_atom` in the parser uses too, so the parser and formatter agree on
+/// what can be an argument.
 pub fn opens_atom(tok: &Tok) -> bool {
     use Tok::*;
     matches!(
@@ -48,6 +50,11 @@ pub fn opens_atom(tok: &Tok) -> bool {
             | LBrace
             | Underscore
             | Question
+            | KwInclude
+            | KwArithmetic
+            | KwAlgebra
+            | TypeU
+            | Prop
     )
 }
 
