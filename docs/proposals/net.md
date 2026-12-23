@@ -25,7 +25,7 @@ ability Net where
   accept: Listener → {Net} Result Socket Net.Error                       -- waits for a caller
   receive: (Socket, Duration) → {Net} Result Net.Received Net.Error      -- waits, at most that long
   send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error       -- all the pieces, or an error
-  finish: Socket → {Net} ()                                              -- we send no more; the caller can still be received from
+  finishSending: Socket → {Net} ()                                       -- we send no more; the caller can still be received from
   close: Socket → {Net} ()
   stopListening: Listener → {Net} ()
 
@@ -33,7 +33,7 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a
 def Net.scripted (callers: List (List Net.Step)) (prog: () → {Net | e} a): {e} (a, List Net.Caller)
 ```
 
-(As built, §9: `finish` was added, and `Net.real` takes a program that
+(As built, §9: `finishSending` was added, and `Net.real` takes a program that
 also performs `IO`.)
 
 - **`receive` gives what has arrived**, at most 64 KiB, and never waits for
@@ -207,14 +207,14 @@ Where the code differs from the sections above:
   `Clock.real` has. With §1's type a program that also performs `IO` (a
   serving loop that prints) can't be run: `e` would hold `IO`, and the
   result row would have it twice.
-- **`Net.finish`**, host row `net.finish`: shuts the sending half, so the
+- **`Net.finishSending`**, host row `net.finish`: shuts the sending half, so the
   caller sees the end of the answer while its bytes can still be received.
   Closing with a caller's bytes unread resets the connection, and the
   caller can lose the answer just written (RFC 9112 §9.6); the serving loop
   finishes, reads to the end or a time limit, then closes. A stale handle,
   a caller already gone and a second finish are nothing; a `send`
   afterwards is `PeerGone`. In the fake the caller stays open with its
-  steps readable, and its record says `finished`.
+  steps readable, and its record says `finishedSending`.
 - **A handle's number** has a third part above the slot and the count: a
   64-bit key the table draws at random. Without it the first listener is
   always 1024, and a number made up, or from another table, could be a

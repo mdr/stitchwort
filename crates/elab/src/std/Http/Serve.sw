@@ -79,7 +79,7 @@ def Http.Serve.drain (host: Http.Serve.Host r) (socket: Socket) (deadline left: 
 
 --| Writes a response that says the connection closes, then ends the
 --| conversation in stages (RFC 9112 §9.6): no more will be sent
---| (`Net.finish`), and what the caller still sends is dropped
+--| (`Net.finishSending`), and what the caller still sends is dropped
 --| ([`Http.Serve.drain`]) within `settings.drainTime` and
 --| `settings.drainBytes`. A caller who has gone, or won't take the bytes,
 --| is nothing to act on: the connection is closed next either way.
@@ -87,7 +87,7 @@ def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (
     (method: Http.Method) (response: Http.Response):
     {Net, Partial | r} () :=
   let _ := Net.send (socket, [response.toBytes (method := method) (close := True)], settings.sendTime)
-  Net.finish socket
+  Net.finishSending socket
   Http.Serve.drain host socket ((host.elapsed ()).toMicros + settings.drainTime.toMicros) settings.drainBytes
 
 --| One request read from `socket` and answered, or given up on. `reader`
