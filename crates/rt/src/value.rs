@@ -132,8 +132,11 @@ pub enum Fun {
 // docs/proposals/effect-runtime-allocation.md): a bigger `Fun` makes every
 // closure and pap bigger too.
 const _: () = assert!(std::mem::size_of::<Fun>() <= 64);
+// In the browser addresses are 4 bytes, so these two are smaller there.
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<Captures>() == 56);
 // A pap's head beside its arguments fills the same 56 bytes.
+#[cfg(target_pointer_width = "64")]
 const _: () = assert!(std::mem::size_of::<PapArgs>() == 32);
 
 /// How many captured values a closure holds in its own allocation; one with
