@@ -69310,7 +69310,7 @@
     {
       "id": 7478,
       "title": "[Opus] Native: cheaper Nat number tests, both operands at once; probe on memory-game-plain first, stop under 8% (leaner-native-code.md, stage 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69319,7 +69319,7 @@
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69533,17 +69533,19 @@
     {
       "id": 7492,
       "title": "[Opus] Native: measure 'local kinds' (only what one body's own instructions establish: after a switch arm, a constructor, a literal, a number primitive), with no parameter, result or field kinds (docs/reviews/SW-7477-design-review.md)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:04: started on Opus after SW-7490, a measurement first, expected 40 min; line 2% on the core ten or 5% on rbmap.",
+      "body": "23 Dec 01:04: started on Opus after SW-7490, a measurement first, expected 40 min; line 2% on the core ten or 5% on rbmap.\n\n23 Dec 01:18: measured, not built (orchestrator's call). Only the version that trusts a switch reaches the line (core ten 1.9%, rbmap 5.2%), and a switch on a value that isn't a cell takes an arbitrary arm today, whose field reads would then be unsafe. The two versions without that trust give 1.3%/0.1% and 0.9%/3.2%. Section 9 of docs/proposals/known-kinds.md; probe on lane/SW-7492-probe. Model result: Opus, worked, 15 min (est. 40).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1423449f2b"
+      ]
     },
     {
       "id": 7493,
