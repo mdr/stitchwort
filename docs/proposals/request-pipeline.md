@@ -132,7 +132,8 @@ to the log only **[run]**.
 library code once the HTTP types and `IO.host` exist. At run time five nested
 handlers cost about 43,000 instructions, 3 microseconds, a request today
 **[run]**, against 155 for the bare function: handler removal doesn't reach
-user-declared abilities yet. That is a ceiling of some 300,000 requests a
+handlers nested over operations that resume (logging, say) yet: stages 4 and
+5 of open-row-handlers.md. That is a ceiling of some 300,000 requests a
 second a core from the wrapping alone, far above what a service that waits
 on a database will reach **[guess]**.
 
@@ -540,20 +541,12 @@ stage depends on it.
 
 ## 10. Findings worth tickets
 
-1. **Handler removal doesn't reach user-declared abilities.** cost.sw,
-   `build --native --optimize`, a million requests, startup (23.1 M) taken
-   off **[run, once, a busy machine; instruction counts are the figures to
-   trust]**:
-
-   | Around the service function | Instructions a request | Time a request |
-   |---|---|---|
-   | nothing (a plain function) | 155 | too small to time |
-   | 3 handlers (`Caller`, `Throw`, a log that drops), 2 operations | 20,866 | 1.4 µs |
-   | 5 handlers (those, `withFields`, `Fail.recover`), 2 operations, one of them re-performed | 42,863 | 2.9 µs |
-
-   Per request that is nothing beside a database round trip. It is the whole
-   cost of a computing service's wrapping, though, and it grows with every
-   log line: each line crosses every handler between it and the sink.
+1. **Nested handlers over operations that resume run on the runtime.** cost.sw,
+   above: `STITCHWORT_DIRECT_RESIDUALS` says of nearly every handler there
+   "its row may hold an operation that can be resumed" **[run]**. It isn't
+   that a program declares the ability: a user's own state and failure are
+   compiled away (SW-7580). Stages 4 and 5 of open-row-handlers.md are for
+   this, and a request's wrapping is a good test case for them.
 2. **`arithmetic` doesn't use a record's proof field** until it is named:
    `Tariff.neverOver` needed `let ok := weight.ok` before the `match`.
    Without it the error shows a model with `weight.grams = 112600`, which a
