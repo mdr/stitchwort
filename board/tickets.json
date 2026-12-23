@@ -1,5 +1,5 @@
 {
-  "next": 7675,
+  "next": 7679,
   "tickets": [
     {
       "id": 47,
@@ -72417,17 +72417,19 @@
     {
       "id": 7672,
       "title": "Experiment: many requests in one program by parking a handler's continuation (microservices.md 6.3)",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Evidence for the concurrency choice, which is not made.",
+      "body": "Evidence for the concurrency choice, which is not made.\n\n23 Dec 19:38: merged; 20 sample tests pass and the two refusals are as intended (run by the orchestrator). No model is chosen. Model result: Fable, worked, 11 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "927742d1dc"
+      ]
     },
     {
       "id": 7673,
@@ -72455,6 +72457,66 @@
       ],
       "epic": "microservice",
       "body": "Matt, 23 Dec 2026, on D4178: routes are a list of values; 'the exact details of the DSL, have we done some comparisons with other HTTP routing libraries, particularly in the functional programming space, Unison, etc.?' http.md section 5 ran three styles and read about seven libraries; Unison's routing isn't there.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7675,
+      "title": "Paper: tidying up whatever happens: a scope that closes when its code returns, fails, is dropped or is resumed twice",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/parking-experiment.md: a before/body/after scope is skipped by a handled Throw today, and by a dropped request; a request resumed twice commits twice. Evidence in parking/scopes.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7676,
+      "title": "A request that might not finish can't be kept for later: E-POSITIVITY through Effect.Delay for a recursive type under {Partial}",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7672 (parking/refused/partial-rest.sw, partial-request.sw); a sibling of concurrency.md section 8, gap 1. Whether the refusal is essential is a kernel question.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7677,
+      "title": "A test helper that runs a few tasks in every order and names the first order that fails",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7672 (parking/race.sw, ten lines). Three tasks have 1,680 orders, four 369,600: needs pruning of steps that commute.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7678,
+      "title": "stitchwort run FILE 3 3 gives a bare usage error: say that the program's arguments go after --",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7672.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
