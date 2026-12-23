@@ -299,6 +299,32 @@ def halfOf (n: Nat): {Abort} Nat :=
 test "abort" := Abort.toOption (() => halfOf 6) == Some 3 ∧ Abort.toOption (() => halfOf 7) == None
 ```
 
+`Throw` is `Fail` with an error of your own type in place of the message, for a refusal the caller is meant to tell apart: the row says which errors, `{Throw OrderError}`, and a `match` on the error must cover every one. It isn't a default name, so a file that uses it has `import Std (Throw)`. `Throw.throw`, `Throw.ensure` and `orThrow` stop; `Throw.toResult` and `Throw.recover` handle; `Throw.mapError` changes the error's type where one layer calls another, since a row holds `Throw` at one type only; and `Throw.orFail` turns an error nobody will answer into a `Fail`:
+
+<!-- snippet: abilities.sw#throw -->
+```stitchwort
+type OrderError = | OutOfStock (item: Text) | TooMany (asked: Nat)
+
+def reserve (stock: Map Text Nat) (item: Text) (asked: Nat): {Throw OrderError} Nat :=
+  Throw.ensure (asked ≤ 10) (TooMany asked)
+  let onHand := (stock.get item).orThrow (OutOfStock item)
+  if onHand < asked then Throw.throw (OutOfStock item)
+  onHand - asked
+
+def OrderError.status: OrderError → Nat
+  | OutOfStock _ => 409
+  | TooMany _ => 422
+
+def tea: Map Text Nat := Map.fromList [("tea", 3)]
+
+test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
+test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
+test "each refusal has its status" :=
+  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+test "as a failure, with a message" :=
+  toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
+```
+
 A block of `let x <- e` steps ([chapter 4](04-functions.md#steps-that-may-find-nothing-let-x---e)) may perform abilities too, in a function whose type allows them. Here a missing value is still `None`, but a tie is a failure:
 
 <!-- snippet: abilities.sw#let-arrow-fail -->
