@@ -40,10 +40,10 @@ fn sources(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// A fresh folder holding the first service (docs/proposals/first-service)
+/// A fresh folder holding the guide's service (docs/guide/examples/quotes.sw)
 /// as the program, on a port the system picks: `Http.serve` says which.
 fn service_sources(name: &str) -> std::path::PathBuf {
-    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let anywhere = quotes.replace("Http.serve (port := 8080)", "Http.serve (port := 0)");
     assert_ne!(quotes, anywhere, "the service's `main` has changed");
     let dir = work_dir(name);
@@ -489,9 +489,9 @@ fn the_first_service_answers_in_native_code() {
 /// How long the service of [`stopping_sources`] has to stop cleanly.
 const STOP_TIME: Duration = Duration::from_secs(3);
 
-/// The first service again, with [`STOP_TIME`] in place of 8 seconds.
+/// The guide's service again, with [`STOP_TIME`] in place of 8 seconds.
 fn stopping_sources(name: &str) -> std::path::PathBuf {
-    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let quick = quotes.replace(
         "Http.serve (port := 8080) routes",
         "Http.serve (port := 0) routes (settings := { stopTime = Std.Duration.ofSeconds 3 })",
@@ -579,11 +579,14 @@ fn stopping(how: &str, start: Start) {
     talker.join().expect("the caller's chatter");
 
     // A caller who trickles a request that never ends can't hold the stop
-    // past the limit: then the program is ended as a signal always ended
-    // it.
+    // past the limit: once asked to stop, the request has a quarter of
+    // the limit more to arrive, then it is answered 408 and the program
+    // ends well. The answer is read as it comes, as above.
     let server = begin();
     let mut caller = server.call();
     caller.write_all(b"GET /zo").expect("write");
+    let mut reader = caller.try_clone().expect("a second handle");
+    let answer = std::thread::spawn(move || to_the_end(&mut reader));
     let trickle = std::thread::spawn(move || {
         while caller.write_all(b"n").is_ok() {
             std::thread::sleep(Duration::from_millis(100));
@@ -592,12 +595,18 @@ fn stopping(how: &str, start: Start) {
     std::thread::sleep(Duration::from_millis(200));
     let since = std::time::Instant::now();
     server.ask_to_stop();
-    let took = server.ended_by_the_signal(how, since);
+    server.ended(how);
     assert!(
-        took >= STOP_TIME - Duration::from_millis(100) && took < STOP_TIME + Duration::from_secs(3),
-        "{how}: trickling, {took:?}"
+        since.elapsed() < STOP_TIME,
+        "{how}: trickling, {:?}",
+        since.elapsed()
     );
-    trickle.join().expect("the caller");
+    let answer = String::from_utf8_lossy(&answer.join().expect("the caller")).into_owned();
+    assert!(
+        answer.starts_with("HTTP/1.1 408 Request Timeout\r\n"),
+        "{how}: {answer}"
+    );
+    trickle.join().expect("the caller's trickle");
 
     // Asked twice: the second ends it at once, request in hand or not.
     let server = begin();

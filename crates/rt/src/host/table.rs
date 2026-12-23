@@ -272,6 +272,13 @@ pub const TABLE: &[Operation] = &[
         js: None,
         waits: false,
     },
+    #[cfg(unix)]
+    Operation {
+        name: "stop.asked",
+        native: |state, argument| state.net.asked(argument),
+        js: None,
+        waits: false,
+    },
 ];
 
 /// The operation called `name`, if this runner has it.
