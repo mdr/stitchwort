@@ -16273,7 +16273,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).\n\n23 Dec 14:23: D4169 accepted with the page's button; to be confirmed by Matt in chat before building.\n\n23 Dec 15:20: D4170 (Matt, in chat), against the recommendation: only types marked for it. \"there's lots of types that don't have a sensible JSON serialisation, e.g. a record with function valued fields. My feeling is that this should be marked explicitly, and it serves as documentation for the type, and helps people realise this must be kept serialisable. Stitchwort should enforce that types marked as serialisable to JSON are safe to do so.\" The paper's §5 and §6 need revising: the mark, and an error at the marked type naming the field that can't be converted. Revise once D4169 and D4171 are answered too.\n\n23 Dec 15:21: D4169 confirmed by Matt in chat: libraries work from a description of each type, no macros for now.\n\n23 Dec 15:23: D4171 (Matt, in chat): yes, a field's JSON name is an annotation on the field when it differs from its own; \"Maybe it should be @[json.name] idk\", so the spelling is open. Revision of the paper started on Fable: D4169, D4170, D4171.",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).\n\n23 Dec 14:23: D4169 accepted with the page's button; to be confirmed by Matt in chat before building.\n\n23 Dec 15:20: D4170 (Matt, in chat), against the recommendation: only types marked for it. \"there's lots of types that don't have a sensible JSON serialisation, e.g. a record with function valued fields. My feeling is that this should be marked explicitly, and it serves as documentation for the type, and helps people realise this must be kept serialisable. Stitchwort should enforce that types marked as serialisable to JSON are safe to do so.\" The paper's §5 and §6 need revising: the mark, and an error at the marked type naming the field that can't be converted. Revise once D4169 and D4171 are answered too.\n\n23 Dec 15:21: D4169 confirmed by Matt in chat: libraries work from a description of each type, no macros for now.\n\n23 Dec 15:23: D4171 (Matt, in chat): yes, a field's JSON name is an annotation on the field when it differs from its own; \"Maybe it should be @[json.name] idk\", so the spelling is open. Revision of the paper started on Fable: D4169, D4170, D4171.\n\n23 Dec 15:24: Matt leans to a separate mark for each format: \"I think separate marks might make sense, it could be completely different convention on wire to DB (if the same record is reused for both purposes, which might be an antipattern - but perhaps we shouldn't close the door on that use)\". Passed to the paper.",
       "created": "2026-11-15",
       "updated": "2026-12-23",
       "commits": [
@@ -71095,16 +71095,18 @@
     {
       "id": 7584,
       "title": "A type that holds a Map of itself (an interpreter's closure with its environment) is refused, and the error never mentions Map.Tree, which works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-7556. Map and Map.Raw give E-POSITIVITY, whose help suggests an id table or paired types. Say Map.Tree in the error's help and in the guide, with an example; Map.Tree lacks insert and empty (the benchmark used insertWith and Tip): add them with their lemmas if std has none. Repro: type Value = | Closure (env: Map Text Value).\n\n23 Dec 15:14: built, Sonnet, 35 min (est. 25, the machine was overloaded): the error names Map.Tree and shows the field; Map.Tree.empty and insert with their lemmas; guide. Diff read by the orchestrator: what is accepted is unchanged. Waits to merge behind SW-7547's memory question.",
+      "body": "From SW-7556. Map and Map.Raw give E-POSITIVITY, whose help suggests an id table or paired types. Say Map.Tree in the error's help and in the guide, with an example; Map.Tree lacks insert and empty (the benchmark used insertWith and Tip): add them with their lemmas if std has none. Repro: type Value = | Closure (env: Map Text Value).\n\n23 Dec 15:14: built, Sonnet, 35 min (est. 25, the machine was overloaded): the error names Map.Tree and shows the field; Map.Tree.empty and insert with their lemmas; guide. Diff read by the orchestrator: what is accepted is unchanged. Waits to merge behind SW-7547's memory question.\n\n23 Dec 15:26: merged and checked (101 named tests, examples, wasm); two hash snapshots re-recorded after the merge with SW-7547. Model result: Sonnet, worked, 35 min (est. 25, machine overloaded).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b9ba5cdf5b"
+      ]
     },
     {
       "id": 7585,
@@ -71788,13 +71790,13 @@
     {
       "id": 7631,
       "title": "Searching the library for x = x uses all of the computer's memory: search_bench::every_conclusion_finds_its_theorem took the Mac down (3.5 GB in 2 s, still growing)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.",
+      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.\n\n23 Dec 15:26: started on Opus, expected 30 min, stop at 45.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
