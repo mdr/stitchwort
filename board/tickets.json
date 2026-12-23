@@ -70603,22 +70603,26 @@
     {
       "id": 7555,
       "title": "Lean benchmarks 5: bigfact, generic and AoC 2024 day 22 in both languages",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 items 13, 14, 16.",
+      "body": "§4 items 13, 14, 16.\n\n23 Dec 11:47: reviewed, merged. First look, one run, cycles against Lean: bigfact 2.0x, generic 2.2x, buyers 5.5x. Model result: Sonnet, worked, 8 min (est. 15).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "079e121d4a",
+        "ef9630d108",
+        "d636c983ca"
+      ]
     },
     {
       "id": 7556,
       "title": "Lean benchmarks 6: a small interpreter in both languages, about 350 lines a side",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70640,7 +70644,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.\n\n23 Dec 11:33: say in the notes that spectral-norm mostly measures Lean's Float.ofNat, which goes through a big-number text parser (SW-7559).",
+      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.\n\n23 Dec 11:33: say in the notes that spectral-norm mostly measures Lean's Float.ofNat, which goes through a big-number text parser (SW-7559).\n\n23 Dec 11:47: for the reviewer. (1) bigfact isn't like with like: ours prints the number and adds its digits, Lean splits by powers of ten because its toString divides once per digit; make both split, or label it mixed. (2) stream-take's L/L label. (3) The 10% rule was not tried on generic, buyers and pipeline (an all-array version). (4) k-nucleotide found getD+insert faster than alter, logsum the reverse: check both. (5) dbgTraceIfShared and the generated C weren't looked at for logsum, pipeline, validate, stream-take, bigfact, generic, buyers.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
