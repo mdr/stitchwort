@@ -71069,14 +71069,14 @@
     {
       "id": 7582,
       "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\nBuilt on lane/SW-7582 (Fable, 23 Dec): a state handler around partial code is read from its Delay form (crates/rt/src/direct/handlers/partial.rs), its twins tick before each recursive call, and a site is rewritten only when all the code under it is direct. state-partial 16,232 to 194 instructions a step (predicted 184); get/put 33,155 to 180; a catch each step 29,783 to 523; the program's own abilities 28,745 to 783; forEach 36,389 to 548. bench/compare's optimised code unchanged (34). 200 random programs agree on five routes. Not covered, left on the runner: a failure or other operation leaving the handler, a recursive call inside a catch, unknown function values under the handler. Behaviour to decide: a recursion under the handler that isn't a tail call now has the ordinary depth limit on the machine (2 million frames), as SW-7245 and SW-7581. Model result: Fable, worked, about 75 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
