@@ -330,6 +330,16 @@ style = "L/L"
 args = ["2000000"]
 stitchwort = "bench/compare/pipeline/main.sw"
 
+# The same program of ours against a Lean one on arrays throughout, what a Lean
+# programmer would likely write for this many numbers. Lists against arrays
+# differ in kind, so this is a second row, which its `-array` name keeps out of
+# the means.
+[pipeline-array]
+set = "general"
+style = "L/L"
+args = ["2000000"]
+stitchwort = "bench/compare/pipeline/main.sw"
+
 # 20,000,000 records, one in ten invalid, each checked by code that fails three
 # calls down, caught per record: `Fail` against `Except`.
 [validate]
@@ -359,9 +369,9 @@ style = "L/L"
 args = ["50000000"]
 stitchwort = "bench/compare/stream-take/main.sw"
 
-# 400000! by a product tree and the sum of its digits: large multiplications
-# and big-number printing. Lean's program splits the number by powers of ten
-# instead of printing it, its `toString` being quadratic there.
+# 400000! by a product tree and the sum of its digits: large multiplications,
+# divisions and remainders. Both sides split the number at powers of ten and
+# print only the small parts, since Lean's `toString` is quadratic there.
 [bigfact]
 set = "general"
 style = "P/P"

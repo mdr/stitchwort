@@ -1,13 +1,14 @@
 -- N! (default 400000) by a product tree, so that the large multiplications are
--- between numbers of like size, then the sum of its decimal digits. The
--- argument is N.
+-- between numbers of like size, then the sum of its decimal digits, taken by
+-- splitting the number at powers of ten until the parts are small enough to
+-- print. The argument is N.
 --
--- Idioms: structural splitting with `termination_by`
+-- Idioms: structural splitting with `termination_by`, recursion by pattern
 -- (lean-lang.org/doc/reference/latest/, "Recursive Definitions"), `Nat` as the
 -- arbitrary-precision number ("Natural Numbers"), and `partial def` ("Partial
--- and Unsafe Definitions"). `toString n` on a large `Nat` divides by ten once
--- per digit (`Nat.toDigits` in `Init/Data/Repr.lean`), so the digits are taken
--- by splitting instead, which is over 50 times faster at the default size.
+-- and Unsafe Definitions"). `toString n` on a `Nat` over 64 bits divides by ten
+-- once per digit (`Nat.toDigits` in `Init/Data/Repr.lean`), so the number is
+-- split first, on both sides, and only the small parts are printed.
 
 /-- The product of the `count` numbers from `low`. -/
 def product (low count : Nat) : Nat :=
@@ -18,16 +19,20 @@ def product (low count : Nat) : Nat :=
     product low half * product (low + half) (count - half)
 termination_by count
 
-/-- The sum of `n`'s decimal digits, splitting it by a power of ten about half
-its length until single digits are left. -/
-partial def digitSum (n : Nat) : Nat :=
-  if n < 10 then n
-  else
-    let place := 10 ^ (Nat.log2 n / 7 + 1)
-    digitSum (n / place) + digitSum (n % place)
+/-- `place` and its repeated squares up to `n`, largest first, put in front of
+`found`. -/
+partial def splitPoints (n place : Nat) (found : List Nat) : List Nat :=
+  if n < place then found else splitPoints n (place * place) (place :: found)
+
+/-- The sum of the decimal digits of `n`, which is below the square of the first
+split point, or has at most 18 digits when there are none left. -/
+def digitSum : List Nat → Nat → Nat
+  | [], n => (toString n).foldl (fun sum digit => sum + (digit.toNat - '0'.toNat)) 0
+  | place :: smaller, n => digitSum smaller (n / place) + digitSum smaller (n % place)
 
 def main (args : List String) : IO Unit := do
   let n := match args with
     | [text] => text.toNat!
     | _ => 400000
-  IO.println s!"{digitSum (product 1 n)}"
+  let factorial := product 1 n
+  IO.println s!"{digitSum (splitPoints factorial 1000000000000000000 []) factorial}"
