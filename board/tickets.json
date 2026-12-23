@@ -1,5 +1,5 @@
 {
-  "next": 7634,
+  "next": 7636,
   "tickets": [
     {
       "id": 47,
@@ -71047,14 +71047,14 @@
     {
       "id": 7581,
       "title": "Fail.toResult inside State code compiled to a match (open-row handlers, stage 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.\n\n23 Dec 15:43: built, Fable, 58 min (est. 45): one catch around the loop 15,658 to 253 instructions a step, a catch each step 16,226 to 453; 300 random programs agree; bench/compare code unchanged. Fail.toResult on its own isn't built (needs a convention without a state). A recursion millions deep under a catch now meets the ordinary depth limit, as the design's §3 says. Opus review started, expected 30 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71685,7 +71685,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7580's review, the same before and after that change: python3 grow.py 8 120 4 (in docs/reviews/SW-7580-review.md or scratchpad/review-7580). Phase not found.",
+      "body": "Found by SW-7580's review, the same before and after that change: python3 grow.py 8 120 4 (in docs/reviews/SW-7580-review.md or scratchpad/review-7580). Phase not found.\n\n23 Dec 15:43: SW-7581 adds to this: eleven handlers go from 88 to 155 twins, 66 to 460 empty stubs, build 1.40 to 2.05 s. Dropping empty stubs in empty_unused_twins would help.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71825,6 +71825,35 @@
         "kind:improvement"
       ],
       "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7634,
+      "title": "STITCHWORT_DIRECT_RESIDUALS says a handler is left in for a catch that compiled code reads directly",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Finding of SW-7581's lane: the original function still holds the handler, so the line is misleading. Also asked for: a switch to dump the IR as the direct pass sees it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7635,
+      "title": "Fail.toResult on its own compiles to plain code (a convention without a state)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Left out of SW-7581: docs/proposals/open-row-handlers.md 2.2 says what it needs.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
