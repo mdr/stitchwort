@@ -22,11 +22,14 @@
 
 use std::io::{self, BufRead, Write};
 
+use num_bigint::BigInt;
+
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::step::{Machine, Obs};
 use stitchwort_core::value::{eval, expand_step, force};
 use stitchwort_core::{DataId, ResourceError, Term, Value, native};
 use stitchwort_rt::MainRow;
+use stitchwort_rt::host::table::{self, HostState, Wire};
 pub use stitchwort_rt::host::{ConsoleInfo, NoTerminal, Terminal};
 use stitchwort_rt::host::{
     args, print_error, random_seed, read_all, read_bytes, read_line, write_text,
@@ -79,6 +82,9 @@ pub enum Event {
     Args(Vec<String>),
     /// `printError` of this payload.
     PrintError(String),
+    /// `host` of the operation with this name. Its answer isn't kept: it
+    /// may be an environment variable's value.
+    Host(String),
     /// A `Files` operation on this path.
     File(std::path::PathBuf),
     /// A tick: one recursive call.
@@ -710,6 +716,7 @@ impl Session {
         // Proofs and types aren't computed (`erase.rs`).
         let _erasing = g.machine.erasure.running();
         let mut lines = 0;
+        let mut host = HostState::default();
         let mut ticks = 0;
         let mut machine = {
             let _op = g.machine.budget.operation(self.elab.options.limits);
@@ -738,7 +745,9 @@ impl Session {
                     Obs::Call(o, pending) => {
                         let reply = {
                             let _op = g.machine.budget.operation(self.elab.options.limits);
-                            self.perform(&s, o, input, output, terminal, &mut lines, trace)?
+                            self.perform(
+                                &s, o, input, output, terminal, &mut lines, &mut host, trace,
+                            )?
                         };
                         let _op = g.machine.budget.operation(self.elab.options.limits);
                         obs = pending.reply(g, reply)?;
@@ -760,6 +769,7 @@ impl Session {
         output: &mut impl Write,
         terminal: &mut dyn Terminal,
         lines: &mut usize,
+        host: &mut HostState,
         trace: &mut dyn FnMut(Event),
     ) -> Result<Value, RunError> {
         let g = &self.elab.ev();
@@ -880,7 +890,54 @@ impl Session {
                 }
                 list
             }
+            Value::Ctor(d, c, payload) if d == s.io && c == s.host => {
+                // The argument is a pair of the name and the wire.
+                let Value::Ctor(_, 0, call) = force(g, payload[0].clone())? else {
+                    unreachable!("`host` of a pair")
+                };
+                let name = s.text_to_string(self, &call[0])?;
+                let argument = self.wire_of(s, &call[1])?;
+                trace(Event::Host(name.clone()));
+                match table::perform(host, &name, argument) {
+                    Some(answer) => s.wire_value(answer),
+                    None => return Err(RunError::NoHostOperation { name }),
+                }
+            }
             _ => unreachable!("an `IO`, `Fail` or `Files` operation"),
+        })
+    }
+
+    /// A `Host.Wire` value as plain data. A checked program's is always one
+    /// of the four constructors.
+    fn wire_of(&self, s: &Shapes, value: &Value) -> Result<Wire, ResourceError> {
+        let g = &self.elab.ev();
+        let Value::Ctor(d, c, fields) = force(g, value.clone())? else {
+            return Ok(Wire::Absent);
+        };
+        Ok(if d != s.wire {
+            Wire::Absent
+        } else if c == s.wire_number {
+            // `OfNat n` is `n`, and `NegSucc n` is `-n - 1`.
+            let Value::Ctor(_, sign, n) = force(g, fields[0].clone())? else {
+                return Ok(Wire::Absent);
+            };
+            match native::as_nat(g, &n[0])? {
+                Some(n) if sign == s.neg_succ => Wire::Number(-BigInt::from(n) - 1),
+                Some(n) => Wire::Number(n.into()),
+                None => Wire::Absent,
+            }
+        } else if c == s.wire_words {
+            Wire::Words(s.text_to_string(self, &fields[0])?)
+        } else if c == s.wire_items {
+            let mut items = Vec::new();
+            let mut list = expand_step(g, force(g, fields[0].clone())?);
+            while let Value::Ctor(_, 1, cell) = list {
+                items.push(self.wire_of(s, &cell[0])?);
+                list = expand_step(g, force(g, cell[1].clone())?);
+            }
+            Wire::Items(items)
+        } else {
+            Wire::Absent
         })
     }
 
@@ -996,6 +1053,17 @@ struct Shapes {
     random_seed: usize,
     args: usize,
     print_error: usize,
+    host: usize,
+    /// `Host.Wire`, `IO.host`'s argument and answer, and its constructors;
+    /// `Int`, and `NegSucc`'s index.
+    wire: DataId,
+    wire_absent: usize,
+    wire_number: usize,
+    wire_words: usize,
+    wire_items: usize,
+    int: DataId,
+    of_nat: usize,
+    neg_succ: usize,
     /// `Fail`, once its library file has loaded: a `main` that may fail
     /// loads it.
     fail: Option<DataId>,
@@ -1057,6 +1125,15 @@ impl Shapes {
             random_seed: ctor(Builtin::RandomSeed),
             args: ctor(Builtin::Args),
             print_error: ctor(Builtin::PrintError),
+            host: ctor(Builtin::IoHost),
+            wire: data(Builtin::Wire),
+            wire_absent: ctor(Builtin::WireAbsent),
+            wire_number: ctor(Builtin::WireNumber),
+            wire_words: ctor(Builtin::WireWords),
+            wire_items: ctor(Builtin::WireItems),
+            int: data(Builtin::Int),
+            of_nat: ctor(Builtin::OfNat),
+            neg_succ: ctor(Builtin::NegSucc),
             fail: r.loaded_data(Builtin::Fail),
             files: r.loaded_data(Builtin::Files).map(|ops| FileShapes {
                 ops,
@@ -1106,6 +1183,30 @@ impl Shapes {
 
     fn just(&self, value: Value) -> Value {
         Value::Ctor(self.maybe, 1, [value].into())
+    }
+
+    /// Plain data as a `Host.Wire` value.
+    fn wire_value(&self, wire: Wire) -> Value {
+        let (c, field) = match wire {
+            Wire::Absent => return Value::Ctor(self.wire, self.wire_absent, Vec::new().into()),
+            Wire::Number(n) => {
+                let (sign, n) = match n.to_biguint() {
+                    Some(n) => (self.of_nat, n),
+                    None => (self.neg_succ, (-n - 1u32).to_biguint().unwrap_or_default()),
+                };
+                let int = Value::Ctor(self.int, sign, [native::nat_value(n)].into());
+                (self.wire_number, int)
+            }
+            Wire::Words(text) => (self.wire_words, self.text(&text)),
+            Wire::Items(items) => {
+                let mut list = Value::Ctor(self.list, 0, Vec::new().into());
+                for item in items.into_iter().rev() {
+                    list = Value::Ctor(self.list, 1, [self.wire_value(item), list].into());
+                }
+                (self.wire_items, list)
+            }
+        };
+        Value::Ctor(self.wire, c, [field].into())
     }
 
     /// `MkText` of the line's characters, each `MkChar code byComputing`.

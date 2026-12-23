@@ -681,10 +681,22 @@ extern "C" {
     fn get_random_values(buffer: &mut [u8]);
 }
 
-/// `IO.randomSeed` takes its 64 bits from `crypto.getRandomValues`: the
-/// standard library has no entropy source on this target.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+extern "C" {
+    /// `Date.now`: milliseconds since the start of 1970.
+    #[wasm_bindgen(js_namespace = Date, js_name = now)]
+    fn date_now() -> f64;
+}
+
+/// `IO.randomSeed` takes its 64 bits from `crypto.getRandomValues`, and
+/// the host operation `clock.now` the time from `Date.now`: the standard
+/// library has no entropy source and no clock on this target.
 #[cfg(target_arch = "wasm32")]
 fn use_browser_entropy() {
+    // A whole number of milliseconds, far below 2^53; the source is in
+    // microseconds.
+    stitchwort_rt::host::table::set_clock_source(|| (date_now() as u64).saturating_mul(1000));
     stitchwort_rt::host::set_random_source(|| {
         let mut bytes = [0u8; 8];
         get_random_values(&mut bytes);
@@ -1354,6 +1366,24 @@ mod tests {
         let out = run(program, "", 1000);
         assert!(out.starts_with(r#"{"ok":true,"output":""#), "{out}");
         assert_ne!(out, run(program, "", 1000));
+    }
+
+    /// `IO.host` in the playground's runner: the clock reads (here the
+    /// native one; in the browser it is `Date.now`), and a name the runner
+    /// doesn't have stops the run saying so, after what was printed.
+    #[test]
+    fn runs_main_with_host_operations() {
+        let clock = "import Std (Clock, IO)\ndef main(): {IO} () := Clock.real (() => IO.print (if (Clock.now ()).toSeconds > 1600000000 then \"after 2020\" else \"before\"))\n";
+        assert_eq!(
+            run(clock, "", 100_000),
+            r#"{"ok":true,"output":"after 2020\n"}"#
+        );
+        let unknown = "import Std (Host, IO)\ndef main(): {IO} () :=\n  IO.print \"before\"\n  IO.print \"${(IO.host (\"net.connect\", Host.Wire.Absent)).asNat}\"\n";
+        let out = run(unknown, "", 100_000);
+        assert!(
+            out.contains("before") && out.contains("this runner can't perform `net.connect`"),
+            "{out}"
+        );
     }
 
     #[test]

@@ -9,6 +9,8 @@ use std::io::{self, BufRead, Read, Write};
 use stitchwort_core::ResourceError;
 use stitchwort_syntax::{Diagnostic, Span};
 
+pub mod table;
+
 /// Why a run stopped early.
 #[derive(Debug)]
 pub enum RunError {
@@ -50,6 +52,9 @@ pub enum RunError {
     /// (docs/proposals/exit-status.md). Not a fault: the runner exits with
     /// the code and says nothing. A status of 0 is `Ok(())`.
     Exit(u8),
+    /// The program asked for the host operation `name` (`IO.host`), which
+    /// this runner doesn't have.
+    NoHostOperation { name: String },
 }
 
 impl fmt::Display for RunError {
@@ -69,6 +74,7 @@ impl fmt::Display for RunError {
             }
             RunError::Failed(msg) => write!(f, "{msg}"),
             RunError::Exit(code) => write!(f, "exit status {code}"),
+            RunError::NoHostOperation { name } => write!(f, "this runner can't perform `{name}`"),
             RunError::Unreachable { at } => match at.as_deref().and_then(goal_of) {
                 Some(_) if let Some(message) = at.as_deref().and_then(|a| split_goal_name(a).1) => {
                     write!(f, "{message}")

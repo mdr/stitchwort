@@ -358,6 +358,11 @@ fn shapes(g: &Ev) -> Result<Shapes> {
         random_seed: ctor(Builtin::RandomSeed, 1)?,
         args: ctor(Builtin::Args, 1)?,
         print_error: ctor(Builtin::PrintError, 1)?,
+        host: ctor(Builtin::IoHost, 1)?,
+        wire_absent: ctor(Builtin::WireAbsent, cells::WIRE_ABSENT.fields)?,
+        wire_number: ctor(Builtin::WireNumber, cells::WIRE_NUMBER.fields)?,
+        wire_words: ctor(Builtin::WireWords, cells::WIRE_WORDS.fields)?,
+        wire_items: ctor(Builtin::WireItems, cells::WIRE_ITEMS.fields)?,
         stop: match g.env.registry().loaded_data(Builtin::Fail) {
             Some(d) => shape(g, d, 0, 1)?,
             None => u32::MAX,

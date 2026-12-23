@@ -44,6 +44,7 @@ use stitchwort_core::ResourceError;
 
 use crate::effect::EffectCounts;
 use crate::files;
+use crate::host::table::{HostState, Wire};
 use crate::host::{NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, write_text};
 use crate::ir::{Ability, MainRow, Program, Shapes};
 use crate::machine::Machine;
@@ -658,6 +659,8 @@ struct Runner<'t, E> {
     marks: Vec<usize>,
     limits: Limits,
     lines: usize,
+    /// What `IO.host`'s operations keep between calls.
+    host: HostState,
     counts: RouteCounts,
     /// What `IO.console` and `IO.keysMode` do.
     terminal: Box<dyn Terminal + 't>,
@@ -700,6 +703,7 @@ impl<'t, E: Executor> Runner<'t, E> {
             marks: Vec::new(),
             limits,
             lines: 0,
+            host: HostState::default(),
             counts: RouteCounts::default(),
             terminal,
             waiting: None,
@@ -1263,9 +1267,58 @@ impl<'t, E: Executor> Runner<'t, E> {
             self.terminal.keys_mode(false, output)?;
             crate::host::print_error(output, &crate::prims::text_of(&field()).to_str())?;
             Value::Tag(s.unit)
+        } else if tag == s.host {
+            // The argument is a pair of the name and the wire.
+            let Value::Data(_, call) = field() else {
+                panic!("internal error: `host` of {io:?}")
+            };
+            let name = crate::prims::text_of(&call[0]).to_str();
+            let argument = wire_of(&s, &call[1]);
+            match crate::host::table::perform(&mut self.host, &name, argument) {
+                Some(answer) => wire_value(&s, answer),
+                None => {
+                    return Err(RunError::NoHostOperation {
+                        name: name.into_owned(),
+                    });
+                }
+            }
         } else {
             panic!("internal error: an unknown `IO` operation {io:?}")
         })
+    }
+}
+
+/// A `Host.Wire` value as plain data. A checked program's is always one of
+/// the four constructors.
+fn wire_of(s: &Shapes, value: &Value) -> Wire {
+    match value {
+        Value::Data(tag, fields) if *tag == s.wire_number => match &fields[0] {
+            Value::Int(n) => Wire::Number((*n).into()),
+            Value::BigInt(n) => Wire::Number((**n).clone()),
+            _ => Wire::Absent,
+        },
+        Value::Data(tag, fields) if *tag == s.wire_words => {
+            Wire::Words(crate::prims::text_of(&fields[0]).to_string())
+        }
+        Value::Data(tag, fields) if *tag == s.wire_items => Wire::Items(
+            crate::prims::items(s, &fields[0])
+                .map(|item| wire_of(s, item))
+                .collect(),
+        ),
+        _ => Wire::Absent,
+    }
+}
+
+/// Plain data as a `Host.Wire` value.
+fn wire_value(s: &Shapes, wire: Wire) -> Value {
+    match wire {
+        Wire::Absent => Value::Tag(s.wire_absent),
+        Wire::Number(n) => cells::wire_number(s, Value::int(n)),
+        Wire::Words(text) => cells::wire_words(s, Value::text(Text::from(text))),
+        Wire::Items(items) => {
+            let items = items.into_iter().map(|item| wire_value(s, item)).collect();
+            cells::wire_items(s, crate::prims::list(s, items))
+        }
     }
 }
 

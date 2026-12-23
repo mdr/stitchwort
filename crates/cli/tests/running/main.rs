@@ -14,6 +14,7 @@ mod facts_expand;
 mod files;
 mod float;
 mod float_paths;
+mod host;
 #[cfg(unix)]
 mod keys_mode;
 #[cfg(feature = "native")]
