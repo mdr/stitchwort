@@ -1370,7 +1370,8 @@ fn state_modify_keeps_the_state_in_place_under_fail() {
     );
     let out = profile_copies("modify-in-place.sw", &source);
     assert!(out.contains("size Ok 3001"), "{out}");
-    assert!(out.ends_with("array copies: none\n"), "{out}");
+    // Lines about handler removal follow it.
+    assert!(out.contains("\narray copies: none\n"), "{out}");
 }
 
 /// SW-7314: at `main`'s `{IO}` row the runner moves the continuation out
