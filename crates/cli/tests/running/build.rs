@@ -253,10 +253,10 @@ def say (result: Result Text FileError): {IO} () := match result with
   | Ok text => IO.print text
   | Err error => IO.printError "${error}"
 
-def main(): {Files, IO} () :=
+def main(): {IO} () := Files.onDisk (() =>
   Files.write ("out.txt".toPath, "written é")
   say (Files.read "out.txt".toPath)
-  say (Files.read "missing.txt".toPath)
+  say (Files.read "missing.txt".toPath))
 "#;
     let (_, first) = same_as_run(&dir, "files.sw", source, &[b""]);
     assert_eq!(text(&first.stdout), "written é\n");
@@ -300,7 +300,7 @@ fn a_main_returning_an_exit_status_exits_with_it_in_native_code() {
     assert_eq!(built.status.code(), Some(3));
 }
 
-/// `IO`, `Fail`, `Files` and `Partial` together, in a built executable as
+/// `IO`, `Fail`, `Files` (through `Files.onDisk`) and `Partial` together, in a built executable as
 /// under `run`.
 #[test]
 fn a_main_with_every_ability_runs_as_it_does_under_run() {

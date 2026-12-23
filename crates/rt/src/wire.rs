@@ -13,7 +13,7 @@ use stitchwort_core::native::Native;
 use stitchwort_core::partial::Primitive;
 
 use crate::effect::EffectOp;
-use crate::ir::{FileShapes, HoleOp, PrimOp, Shapes};
+use crate::ir::{HoleOp, PrimOp, Shapes};
 use crate::natives::{ArrayNative, BytesNative, FloatPrim, IntNative, TextNative};
 
 /// A hash of this crate's sources (`build.rs`): bytes are read only by a
@@ -276,18 +276,15 @@ tags!(
     ]
 );
 
-/// The shapes' fields, in the order they are written: [`Shapes`]' own,
-/// then [`FileShapes`]'.
+/// The shapes' fields, in the order they are written.
 macro_rules! shapes {
-    ($($field:ident),* $(,)?; $($file:ident),* $(,)?) => {
+    ($($field:ident),* $(,)?) => {
         pub(crate) fn write_shapes(w: &mut Writer, s: &Shapes) {
             $(w.uint(u64::from(s.$field));)*
-            $(w.uint(u64::from(s.files.$file));)*
         }
         pub(crate) fn read_shapes(r: &mut Reader) -> Read<Shapes> {
             $(let $field = r.u32()?;)*
-            let files = FileShapes { $($file: r.u32()?),* };
-            Ok(Shapes { $($field,)* files })
+            Ok(Shapes { $($field,)* })
         }
     };
 }
@@ -328,24 +325,7 @@ shapes!(
     wire_words,
     wire_items,
     wire_bytes,
-    bytes_buffered;
-    read,
-    write,
-    list,
-    info,
-    ok,
-    err,
-    file,
-    folder,
-    other,
-    entry,
-    info_record,
-    not_found,
-    not_permitted,
-    not_a_file,
-    not_a_folder,
-    not_text,
-    other_error,
+    bytes_buffered,
 );
 
 // ------------------------------------------------------------------ writing

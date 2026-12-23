@@ -6026,7 +6026,7 @@ impl Gen<'_, '_> {
     /// The constructor `v`, its cell known to have `named` fields.
     ///
     /// The validator ties the cells a program builds to their constructors,
-    /// but nothing ties those the runtime builds (`IO`'s and `Files`'
+    /// but nothing ties those the runtime builds (`IO`'s
     /// replies, the effect runtime's nodes). One of another size would be
     /// read past its end, or go on the free list for the wrong size and be
     /// written past its end later. So the size is compared before anything

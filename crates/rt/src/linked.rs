@@ -44,7 +44,7 @@ use crate::wire::{BUILD_HASH, CodecError, Read, Reader, Writer, bad, read_shapes
 const MAGIC: &[u8; 4] = b"SWTB";
 
 /// Bumped when the layout changes.
-pub const FORMAT_VERSION: u8 = 3;
+pub const FORMAT_VERSION: u8 = 5;
 
 /// What the runtime around native code needs to know about a program: its
 /// shapes and `main`'s row (for the runner), each global's kind and each

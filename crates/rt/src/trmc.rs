@@ -903,7 +903,7 @@ pub(crate) fn uses(program: &Program, root: &Expr) -> Vec<GlobalId> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{FileShapes, MainRow, Shapes, TypeId};
+    use crate::ir::{MainRow, Shapes, TypeId};
 
     fn function(name: &str, expr: Expr) -> Global {
         Global {
@@ -980,7 +980,6 @@ mod tests {
                 bytes_buffered: 0,
                 console_record: 0,
                 stop: 0,
-                files: FileShapes::NONE,
             },
         };
         GROUP_ATTEMPTS.with(|attempts| attempts.borrow_mut().clear());

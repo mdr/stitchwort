@@ -29,8 +29,8 @@ use crate::erasure::{
 use crate::fusion::{Fused, StateFusion};
 use crate::hoist::SigMaps;
 use crate::ir::{
-    Arm, Body, CtorInfo, Expr, FileShapes, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit,
-    MainRow, MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
+    Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, Lambda, LambdaId, Lit, MainRow,
+    MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
 };
 use crate::natives::{
     ArrayNative, BytesNative, FinNative, FloatPrim, IntNative, Representation, TextNative,
@@ -48,7 +48,7 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 }
 
 /// Lowers the program that runs `main`: the closed term of type
-/// `{IO, Partial} ()`, with `Fail` and `Files` in the row as `row` says
+/// `{IO, Partial} ()`, with `Fail` in the row as `row` says
 /// ([`MainRow`]), that `stitchwort run` runs (`Main`'s term and row in the
 /// driver), with every definition it uses. Uses at most
 /// `limits.stack` bytes of stack: a definition nested too deeply for that
@@ -59,11 +59,6 @@ fn internal(message: impl Into<String>) -> Diagnostic {
 pub fn lower_main(g: &Ev, limits: Limits, main: &Term, row: MainRow) -> Result<Program> {
     if row.fail && g.env.registry().loaded_data(Builtin::Fail).is_none() {
         return Err(internal("a `main` that may fail, with `Fail` not loaded"));
-    }
-    if row.files && g.env.registry().loaded_data(Builtin::Files).is_none() {
-        return Err(internal(
-            "a `main` that uses files, with `Files` not loaded",
-        ));
     }
     let mut program = lower_program(g, limits, main)?;
     program.main_row = row;
@@ -369,42 +364,6 @@ fn shapes(g: &Ev) -> Result<Shapes> {
             Some(d) => shape(g, d, 0, 1)?,
             None => u32::MAX,
         },
-        files: match g.env.registry().loaded_data(Builtin::Files) {
-            Some(_) => file_shapes(g)?,
-            None => FileShapes::NONE,
-        },
-    })
-}
-
-/// [`FileShapes`], once `Files`' library file has loaded.
-fn file_shapes(g: &Ev) -> Result<FileShapes> {
-    let missing = |b: Builtin| internal(format!("the library doesn't declare `{}`", b.name()));
-    let ctor = |b: Builtin, fields: usize| -> Result<u32> {
-        let (d, c) = g.env.registry().ctor(b).ok_or_else(|| missing(b))?;
-        shape(g, d, c, fields)
-    };
-    let record = |b: Builtin, fields: usize| -> Result<u32> {
-        let d = g.env.registry().data(b).ok_or_else(|| missing(b))?;
-        shape(g, d, 0, fields)
-    };
-    Ok(FileShapes {
-        read: ctor(Builtin::FilesRead, 1)?,
-        write: ctor(Builtin::FilesWrite, 1)?,
-        list: ctor(Builtin::FilesList, 1)?,
-        info: ctor(Builtin::FilesInfo, 1)?,
-        ok: ctor(Builtin::ResultOk, cells::OK.fields)?,
-        err: ctor(Builtin::ResultErr, cells::ERR.fields)?,
-        file: ctor(Builtin::FileKindFile, cells::FILE.fields)?,
-        folder: ctor(Builtin::FileKindFolder, cells::FOLDER.fields)?,
-        other: ctor(Builtin::FileKindOther, cells::OTHER_KIND.fields)?,
-        entry: record(Builtin::FileEntry, cells::ENTRY.fields)?,
-        info_record: record(Builtin::FileInfo, cells::INFO.fields)?,
-        not_found: ctor(Builtin::FileNotFound, cells::NOT_FOUND.fields)?,
-        not_permitted: ctor(Builtin::FileNotPermitted, cells::NOT_PERMITTED.fields)?,
-        not_a_file: ctor(Builtin::FileNotAFile, cells::NOT_A_FILE.fields)?,
-        not_a_folder: ctor(Builtin::FileNotAFolder, cells::NOT_A_FOLDER.fields)?,
-        not_text: ctor(Builtin::FileNotText, cells::NOT_TEXT.fields)?,
-        other_error: ctor(Builtin::FileOtherError, cells::OTHER_ERROR.fields)?,
     })
 }
 

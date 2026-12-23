@@ -1044,16 +1044,26 @@ fn not_allowed(cx: &Ctx, label: &Label) -> Diagnostic {
         return escape(cx);
     }
     let name = ability_name(cx, label);
-    cx.error(
-        "E-ABILITY",
-        format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
-        format!("`{name}` isn't in the abilities of the enclosing function or handler"),
-    )
-    .with_kind(Kind::Ability)
-    .with_note(format!(
-        "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
-        label_written(cx, label)
-    ))
+    let error = cx
+        .error(
+            "E-ABILITY",
+            format!("{}{name}{}", NOT_ALLOWED.0, NOT_ALLOWED.1),
+            format!("`{name}` isn't in the abilities of the enclosing function or handler"),
+        )
+        .with_kind(Kind::Ability)
+        .with_note(format!(
+            "add `{name}` to the function's type (`-> {{{}}} …`), or handle it",
+            label_written(cx, label)
+        ));
+    // The library's `Files`: `main` can't have it in its row, so the likely
+    // fix there is the handler for the real disk.
+    if cx.e.tables.abilities[label.ability].order == (false, "Std.Files".to_string()) {
+        error.with_note(
+            "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
+        )
+    } else {
+        error
+    }
 }
 
 /// A label as a row writes it, with the arguments it is known to have:

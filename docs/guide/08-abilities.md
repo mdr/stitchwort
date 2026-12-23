@@ -717,7 +717,7 @@ def main(): {IO} () := Net.real (() =>
 
 ## Files
 
-`Files` is the ability for the disk, separate from `IO`: a function whose row says `{IO}` can't touch a file, and one that says `{Files}` can't print. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
+`Files` is the ability for the disk, separate from `IO`: a function whose row says only `{Files}` can read and write files and nothing else (it can't print), and its handler decides which files: a pretend disk in a test, the real one in `main`. `{IO}` promises nothing of the kind: it means everything outside the program, the disk included. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
 
 - `Files.read path` gives the file's text (`NotText` if its bytes aren't UTF-8);
 - `Files.write (path, text)` replaces the file whole, or creates it, but never creates a folder. The text goes to a temporary file that is then renamed over the old one, so a program stopped halfway never leaves a half-written file;
@@ -726,16 +726,17 @@ def main(): {IO} () := Net.real (() =>
 
 A `Path` is a small record of its parts, not a bare `Text`: `"notes/today.txt".toPath` (or `Path.parse`) makes one, `folder.child "today.txt"` puts a name inside a folder (and `folder.childPath other` a relative path), and `path.name`, `path.parent`, `path.extension` and `path.show` take it apart. `/` separates parts on every system, and a path that doesn't start with `/` is relative to the folder the program was started in. A failure is a `FileError`: `NotFound`, `NotPermitted`, `NotAFile` (a folder where a file was wanted), `NotAFolder` (a file where a folder was wanted), `NotText`, or `OtherError` with the system's own message. Each holds its path, and `${error}` says what went wrong for people.
 
-`main` may have `Files` in its row beside `IO` (and `Fail` and `Partial`), and then `stitchwort run` and a built executable perform it on the real disk, with your permissions, as a program in any other language would. Under `--js` it isn't supported yet. This one counts the lines of the files it's given:
+`main` can't leave `Files` in its row: it wraps its body in `Files.onDisk`, the handler that performs the operations on the real disk, with your permissions, as a program in any other language would. What is left is `IO`, so the body may print too. Under `--js` it isn't supported yet. This one counts the lines of the files it's given:
 
 <!-- snippet: files.sw#count -->
 ```stitchwort
 def lineCount (path: Path): {Files} Result Nat FileError := Files.read path |> .map (text => text.lines.length)
 
-def main(): {Files, IO} () := IO.args().forEach (name =>
-  match lineCount name.toPath with
-    | Ok count => IO.print "${name}: ${count} lines"
-    | Err error => IO.printError "${error}")
+def main(): {IO} () := Files.onDisk (() =>
+  IO.args().forEach (name =>
+    match lineCount name.toPath with
+      | Ok count => IO.print "${name}: ${count} lines"
+      | Err error => IO.printError "${error}"))
 ```
 
 <!-- output: run files.sw -- hello.input missing.txt -->

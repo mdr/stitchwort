@@ -31,7 +31,7 @@ use crate::wire::{BUILD_HASH, Read, Reader, Writer, bad, read_shapes, write_shap
 const MAGIC: &[u8; 4] = b"SWRT";
 
 /// Bumped when the layout changes.
-pub const FORMAT_VERSION: u8 = 5;
+pub const FORMAT_VERSION: u8 = 7;
 
 /// How deeply an expression may nest when read, so that a corrupt program
 /// can't overflow the stack. Lowered code nests far less (`Rogue.main`'s
