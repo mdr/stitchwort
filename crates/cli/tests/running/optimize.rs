@@ -14,6 +14,9 @@ use super::build::{
 #[path = "../../../native/tests/it/tail_shapes.rs"]
 mod tail_shapes;
 
+#[path = "../../../native/tests/it/small_numbers.rs"]
+mod small_numbers;
+
 /// Whether there's a clang to test with; if not, says the test is skipped.
 fn have_clang() -> bool {
     let found = Command::new("clang")
@@ -140,6 +143,17 @@ fn optimized_tail_calls_of_every_shape_take_no_stack() {
         let ran = same_as_cranelift(&dir, &format!("shape{i}"), &source, &low);
         assert_eq!(ran.0, Some(0), "{shape}: {ran:?}");
     }
+}
+
+/// Numbers at the edges of a word, each operation on every pair.
+#[test]
+fn optimized_arithmetic_agrees_at_the_edges_of_a_word() {
+    if !have_clang() {
+        return;
+    }
+    let (source, expected) = small_numbers::small_numbers();
+    let ran = same_as_cranelift(&work_dir("optimize-edges"), "edges", &source, &[]);
+    assert_eq!((ran.0, ran.1.trim_end()), (Some(0), expected.trim_end()));
 }
 
 /// Large bodies are divided into parts that tail-call each other: here every
