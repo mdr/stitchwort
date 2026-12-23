@@ -939,7 +939,7 @@ const BIG: &str = "def big (h: Nat → Nat) (x: Nat): Nat :=
   let a := h x
   let b := h (x + 1)
   let c := h (x + 2)
-  if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + h (a * 11) + h (b * 13) + h (c * 17) + h (a + 19) + h (b + 23) + h (c + 29) + h (a * b + 31) + h (b * c + 37) + h (c * a + 41) + h (a * b * c + 43) + h (a + b + c + 47) + a * b * c * 11 + 1";
+  if a < 10 then a * b + c * 3 - 1 else if b < 20 then b * c + a else if c < 30 then c * 7 + a * b - 2 else if a + b < 50 then (a + b) * (b + c) * (c + a) else if a * b > 1000 then a * b * c + h (a + b + c) else h (a * 3) + h (b * 5) + h (c * 7) + h (a * 11) + h (b * 13) + h (c * 17) + h (a + 19) + h (b + 23) + h (c + 29) + h (a * b + 31) + h (b * c + 37) + h (c * a + 41) + h (a * b * c + 43) + h (a + b + c + 47) + h (a * 53 + b) + h (a * 59 + b) + h (a * 61 + b) + h (a * 67 + b) + h (a * 71 + b) + h (a * 73 + b) + h (a * 79 + b) + h (a * 83 + b) + h (a * 89 + b) + h (a * 97 + b) + h (b * 101 + c) + h (b * 103 + c) + h (b * 105 + c) + h (b * 107 + c) + h (b * 109 + c) + h (b * 111 + c) + h (b * 113 + c) + h (b * 115 + c) + h (b * 117 + c) + h (b * 119 + c) + h (b * 121 + c) + h (b * 123 + c) + h (b * 125 + c) + h (b * 127 + c) + h (b * 129 + c) + h (b * 131 + c) + h (b * 133 + c) + h (b * 135 + c) + h (b * 137 + c) + h (b * 139 + c) + a * b * c * 11 + 1";
 
 /// [`BIG`] as it was before SW-6662: small enough to copy. Its `a * b >
 /// 1000` branch passes two closures capturing `h` to `Decidable.elim`;
