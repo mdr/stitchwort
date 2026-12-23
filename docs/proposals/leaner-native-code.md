@@ -416,7 +416,8 @@ cycles against 120, and 129 with `CONTEXT_SIZE` raised from 80 to 140. SW-7491's
 parameters stays two functions where the narrower one became one; raising that limit didn't
 change it, so it is probably the other limit, `INLINE_SIZE` (read from the code, not tested).
 
-**The reuse copies no longer pay on the core ten.** They were built (SW-2391) when a new
+**The reuse copies no longer paid on the core ten** (mended since: "What was built"
+below). They were built (SW-2391) when a new
 cell was dear; since SW-7476 it isn't. Change in cycles:
 
 | | no copies | copies only of functions that build the cell themselves |
@@ -446,25 +447,52 @@ passed fits most rows, though not const-fold's [counted]:
 | const-fold | 5.2 M | 0 | 0 | 5.2 M | 0 |
 | bridge | 1.3 M | 0.8 M | 0.3 M | 0.3 M | 50.5 M |
 
-**Options, cheapest first.** Only the first and last are measured.
+**What was built (SW-7508, 23 December 2026).** The options listed here were: the copy jumps
+to itself (1), free an unused token in line (2), copy a function only if every path uses the
+token (3), no copy where a loop carries many values (4), no copies (5). Built instead is a
+softer 3, and a mend for a cause none of them named.
 
-1. *The copy jumps to itself*, with an empty token when the turn has none. About ten lines.
-   Keeps all of rbmap's and scan-mechanical's gain. It mends the loops above, but no core
-   ten or wide program moves (0.0% of instructions). Keeping the token in a local across the turn is the same code.
-2. *Free an unused token in line*, not through the runtime. Keeps every gain. Aimed at
-   dijkstra and const-fold; does nothing for bridge, whose tokens are mostly empty.
-3. *Copy a function only if every path through it fills the token or passes it on.* Should
-   keep rbmap's gain, where none is wasted, and most of what the first column wins.
-   scan-mechanical and 2025 day 9 waste some, so may lose theirs. A count of
-   which copies pass the rule is the cheapest disproof.
-4. *No copy where a loop carries more than N values:* no. The loop that carries nothing
-   loses too.
-5. *No copies.* The first column: it gives up rbmap's 3%, scan-mechanical's 3% and 2025
-   day 9's 15%.
+- *Option 3 as written fails* [counted]: rbmap keeps none of its 3 copies, and 2025 day 9
+  not the one that matters. scan-mechanical keeps 2 of 13, with 1.9 of its 7.8 M cells.
+- *A cause:* cells went to the wrong call. In
+  `balance (insert x left) key right` the emptied node was kept for a later constructor, but
+  not for a later call, so it went to `insert`, which runs first, and `balance` built a new
+  node. With this mended, dijkstra makes 25% fewer new cells.
+- *Rule 1:* **a cell is kept for whatever later can fill it, a call as well as a constructor,
+  as long as that can still reach it** (a cell taken apart inside a branch is gone after it).
+  A later `if` or `match` counts as its arm that can use fewest cells: counted by the
+  hungriest, a call made once in 1,024 turns kept the cell from the one made every turn, and
+  two loops of the [review](../reviews/SW-7508-review.md) ran 26% slower. Now they run as before.
+- *Rule 2:* **a function gets a copy only if more than half of its exits use the cell.** An
+  exit fills the cell, passes it on, or leaves with it unused. Passing it to a function with no copy is no use, nor is
+  passing it round a loop that never fills it.
+- *Options 1 and 2 have nothing left to do:* in the eleven programs counted, on the
+  build before last, no loop's turn crossed between a function and its copy. The table's loops now cost 42 cycles a turn with nothing carried
+  and 53 with 6 values, as when the call returns a number.
 
-I recommend trying 3, with 1 beside it, on `main` as it is now. Loop records already stops
-such a loop passing on the cells its turns take apart, but only for loops it made itself.
-That may change memory-game and disk; neither gained much here (+1.2% and -1.9%).
+| cycles, against `main` at `77cf2ce39d` | change | | change |
+|---|---:|---|---:|
+| **core ten** | **-3.0%** | rbmap | -4.2% |
+| bridge | -8.6% | const-fold | -1.5% |
+| dijkstra | -5.3% | scan-mechanical | -2.6% |
+| octopus | -5.2% | 2025 day 9 | +0.5% |
+| matcher | -4.6% | expressions-plain | -12.4% |
+| expressions | -2.3% | 2024 day 6 | -9.8% |
+| scan | -1.9% | the review's two loops | +0.1%, 0.0% |
+
+Before the later `if` was counted by its fewest, bridge gained 10.0% and scan-specialised 3.0% (now
+5.8%).
+
+New cells, counted before that change, rise where a copy went: scan-mechanical +9.1%, scan +6.8%, 2020 day 21 +5.1%,
+expressions +1.4%, disk +0.4%. Peak memory rises only in scan, from 284 to 286 MB. The other three
+programs whose cells moved make fewer: 2024 day 8 -20%, expressions-plain -1.7%, 2024 day 6 -0.3%.
+
+2025 day 9's 15% never came from the cells: the copy took the one caller that hands
+`Map`'s lookup its own reference, so the other callers could go on lending theirs. The rule
+keeps that copy, but the lending is decided by one caller for all. **Fewer copies make that
+matter more:** a function that loses its copy can lose its borrowed parameter too, for every
+caller. The review's program for this runs 16% slower than before SW-7508 (58% more
+instructions). The mend belongs in `borrow.rs` (SW-7518).
 
 ## 8. What I couldn't explain
 

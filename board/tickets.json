@@ -1,5 +1,5 @@
 {
-  "next": 7517,
+  "next": 7524,
   "tickets": [
     {
       "id": 47,
@@ -69666,7 +69666,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69674,17 +69674,28 @@
     {
       "id": 7500,
       "title": "[Opus] A match before a decreasing recursive call becomes a separate function called back through a closure; inline it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\nReworked after the review (docs/reviews/SW-7500-review.md), on lane/SW-7500: a copy is refused only for the functions it builds, not for those it applies, and no original is simplified early. The review's loop takes 106 steps (117 on main, 179 before); steps rose in none of 918 programs and fell in 471; dijkstra -8.6% cycles, -7.3% instructions. Holds with SW-7513's change to shape_cost as well.",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\n23 Dec 04:28: review: not yet; a decreasing loop with two matches before its call and a known function argument takes 53% more steps, 20% more cycles. Back to the lane, on its own branch lane/SW-7500, to mend the comparison in copy_for.\n\n23 Dec 05:24: reworked: a copy is refused only for the functions it builds, applies no longer count. The review's loop 117 to 106 steps, no rise in 918 programs, dijkstra -8.6% cycles (quiet window), core ten otherwise within 0.2%. Second look started by the first reviewer, expected 20 min: growth and build time weren't measured.\n\n23 Dec 05:56: second look says merge: 560 fresh programs, no rise in steps or frames. One cost: copies use up the copy budget sooner, so in a very large program a later loop can lose its copy (a program built for it, +19% cycles; no real program seen). 2026 day 9 builds with 7% more instructions, fmt and the roguelike the same.\n\n23 Dec 06:10: merged and verified: 95 native and 96 other tests (one snapshot re-recorded, cb509c28ae: the end of an unrolled map is now a constant), four AoC days (2021 d15, 2026 d9, 2020 d15, 2018 d6) same answers at the same speed, wasm. Model result: Opus, needed fixes (its first rule made some loops 20% slower, found in review), 95 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "ae9f44922a",
+        "9657a8c53a",
+        "e74af678ce",
+        "262f18892b",
+        "eedac336b5",
+        "20c0615140",
+        "420e4d5846",
+        "669bcb4fbc",
+        "cddfe54519",
+        "cb509c28ae"
+      ]
     },
     {
       "id": 7501,
@@ -69802,17 +69813,23 @@
     {
       "id": 7508,
       "title": "[Opus] Reuse copies only where every path fills the token or passes it on, and a copy jumps to itself with an empty token",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.",
+      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.\n\n23 Dec 04:28: built with another rule than briefed (the count showed option 3 loses the gains): a cell is kept for whatever can still fill it, a call too, and a function gets a copy only if more than half its exits use the cell. Cycles: core ten -3.3%, rbmap -4.6%, scan-mechanical -2.8%, const-fold -1.4%, 2025 day 9 +0.6%. Opus review started, expected 45 min.\n\n23 Dec 05:22: review: safe to merge (220 random programs, eight faults, five new tests). Two natural loops slower: a cell kept for a call that seldom runs, +26%; lookups with one cold owner, +16% (SW-7518). The lane tries the reviewer's mend for the first before the merge.\n\n23 Dec 05:58: merged and verified: 60 native and 128 other tests, 258 of the review's 260 random programs agree on native code and the machine (2 run away with the old compiler too), wasm. Final figures: core ten -3.0% cycles, rbmap -4.2%, bridge -8.6%, 2025 day 9 +0.5%. Model result: Opus, needed fixes (a loop with a rare call was 26% slower, found in review), 96 min (est. 70).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b6932f1010",
+        "0be89ab4b5",
+        "e4cf382a25",
+        "ef795ac509",
+        "0748afa175"
+      ]
     },
     {
       "id": 7509,
@@ -69839,7 +69856,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.",
+      "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.\n\n23 Dec 04:28: came back under a rule SW-7508 rejected (+58% cycles, +0.6% instructions), so it can be reproduced from that lane's log.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69878,14 +69895,14 @@
     {
       "id": 7513,
       "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\nResult (23 Dec 2026, on lane/SW-7500): SW-7500 alone mends this ticket's first shape, a let before the match (4.15 to 0.84 G cycles). This lane mends what it leaves: an accumulator of three (-27%, pair keys -62%), and a step partly applied to an order built there (-76%). Causes: a lifted match was given the function and order it never reads, so the copy built them each round; an order built from others inside the step's partial application wasn't known; a step applying the function itself wasn't copied with its loop. No program takes more steps than on main or SW-7500 (68 programs, 100 random ones). Rare in existing code: over 24 days of 2024, 9 of 2025, the roguelike and tools/fmt, function values built fell 0.2% (measured on an earlier version of the change).",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69930,6 +69947,108 @@
       ],
       "epic": "performance",
       "body": "From SW-7500.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7517,
+      "title": "[Sonnet] dev: compare steps, frames, cells and results of two compiler builds over generated programs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Every optimiser review writes one by hand (SW-7484, SW-7490, SW-7500). Build on dev/fuzz-loop-records.py; the generator of SW-7500's review made 280 programs. Also give dev/quiet ask a queue.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7518,
+      "title": "[Opus] Borrowing: one caller that hands its own reference stops every caller from lending theirs (2025 day 9: 15%)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7519,
+      "title": "Reuse planning: skip functions never called directly (most of a 4.8% rise in the formatter's build instructions)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7508.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7520,
+      "title": "[Sonnet] run --machine: print cells made new and cells reused",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7508: counting them took two patched builds.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7521,
+      "title": "[Opus] Copy budget: keep a share for copies with known functions, so early definitions can't use it all",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "SW-7500's second look, finding A (docs/reviews/SW-7500-review.md): the budget goes out in declaration order; with 70 to 110 loops of three matches before it, a plain loop with a known function loses its copy (+19% cycles). Main has the same limit from 120.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7522,
+      "title": "Specialiser: is the limit on closures built needed? A program it protects as a test, or drop it; correct specialise's comment",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "performance",
+      "body": "SW-7500's second look, findings B and C: with the limit ignored every named test passes, and in 320 programs steps rise in none and fall in 6. The comment still says no call costs more steps, which nothing checks.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7523,
+      "title": "A program that recurses without end stops at the depth limit on the machine, but runs on natively for over 100 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found verifying SW-7508; the same before it. Programs: generated by keep-7517/gen.py, seeds r01118 and r01254 (r01118 is copied to docs/reviews if wanted). run --machine: E-RESOURCE, recursed more deeply than allowed, in about 2 s; run --native: no end within 100 s. Find out whether the native frame limit is just much larger or isn't reached.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

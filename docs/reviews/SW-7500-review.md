@@ -205,3 +205,135 @@ Nested `let`s and pairs 24 deep, and 1,000 `let`s in an arm, were no slower.
 - Whether other files in std, AoC or the roguelike gain or lose warnings, apart
   from 2026 day 9 and 2021 day 15 (none before or after).
 - Speed on x86, and the rest of the wide benchmark set.
+
+# Second look: the reworked rule (SW-7500)
+
+23 Dec 2026, Opus. Branch `lane/SW-7500` at 9657a8c53a (code in 262f18892b)
+against main at 2ffb5673a0. The new rule refuses a copy only for the closures
+it builds (`builds`), or for rebuilding a function or record it was given
+(`Own`); applies aren't counted, and `ends_chain` inlines the last copy of a
+loop unrolled over a written-out list.
+
+## Verdict
+
+**Merge.** Finding 1 of the first review is fixed, and no program tried takes
+more steps or frames than on main. One cost to know about: copies now
+use up the copy budget sooner, so in a large program a later loop can lose a
+copy it has on main (finding A).
+
+## Findings
+
+### A. Medium: the copy budget runs out sooner, and a later loop can lose its copy
+
+Copies that main refuses are now kept, and their own calls are copied in turn.
+The test program has N definitions of the shape "a loop with three matches,
+each calling its own two-function `relax`", then a plain loop `late f n x`
+called with a known `f`. Whether `late` gets its copy:
+
+| N | 50 | 60 | 70 to 110 | 120 and more |
+|---|---|---|---|---|
+| main | yes | yes | yes | no |
+| branch | yes | yes | **no** | no |
+
+At N = 100, with `late` run for 50 million rounds: 12.2 to 17.3 G instructions,
+2.22 to 2.64 G cycles (+19%). With `late` run 100 rounds, the whole program
+takes fewer steps (4,658 to 4,409), because the other loops gained.
+
+The program is built to do this. None of the four real programs below shows
+it, though they were compared by size and build cost, not loop by loop. It is
+a limit of handing out the budget in declaration order, which main has too, so
+it needn't hold up this change; a follow-up could keep part of the budget for
+copies with known functions only.
+
+### B. Low: nothing shows that the limit on closures built is needed
+
+With that limit ignored, every named test run passes, and in 320 decreasing and
+mutual programs steps rise in none and fall in 6, and cells fall in 5. In the
+hand-made `p3staged` steps fall too. A likely reason, not traced: `builds` counts closures
+where they're written, so a match pushed into two arms counts one closure
+twice though a round builds it once. The other half of the rule, `Own`, is
+needed and is tested. Either find a program the limit protects and make it a
+test, or drop the limit in a follow-up.
+
+### C. Low: a comment claims more than is checked
+
+`specialise`'s comment still says "so no call costs more steps than it did".
+Nothing checks that now: applies aren't counted. It should say what is refused.
+
+## 1. Applies uncounted
+
+Seven hand-made programs, steps on main / branch: a literal list of pairs of
+functions with two calls on the rest, ending in a pair (216 / 187) or a number
+(216 / 187); a costly known function applied in both arms and under a lambda
+(542 / 531); a function that works before giving a function (409 / 409); a
+record whose functions apply others, replaced on the way (183 / 174); three
+mutually recursive functions swapping and wrapping two functions (110 / 110);
+nested literal lists of functions (325 / 297). Frames are equal and cells never
+up. Natively the first and the nested lists took 4% fewer cycles, the costly
+function 1% (three runs each, machine in use).
+
+I found no accepted copy that applies more in a round, or repeats work.
+
+## 2. Growth
+
+Main / branch:
+
+| Program | listing bytes | functions | build instructions |
+|---|---:|---:|---:|
+| tools/fmt `Fmt.Twin.main` | 88,976,880 / 88,976,307 | 3129 / 3124 | 443.8 / 443.9 G |
+| `Rogue.main` | 189,098 / 188,908 | 141 / 139 | 8.45 / 8.44 G |
+| 2026 day 9 | 433,954 / 484,555 (+11.7%) | 482 / 505 | 18.48 / 19.82 G (+7.3%) |
+| 2021 day 15 | 221,742 / 226,912 | 155 / 153 | 11.23 / 11.38 G |
+| 1,000 definitions | 903,794 / 924,773 | | 13.95 / 12.51 s user |
+
+2026 day 9's executable grows from 4,631,616 to 4,915,520 bytes. The 1,000
+definitions are a rebuilt version of the first review's program, so compare
+them only with each other; lines with an apply fall from 3,002 to 801, and the
+budget does run out part way, but main copied none of those loops.
+
+The largest growth in a small program is `p1pair`, 3,443 to 10,915 bytes.
+
+## 3. `ends_chain`
+
+Sound by reading. The inline goes through `instantiate`, as the one for
+character lists does: an argument that isn't trivial is bound by a `let`, in
+order, so it runs once however often it is used. It needs a body already
+simplified and small enough to inline, spends one fuel, stops at `DEPTH`, and
+refuses the current function and any that reaches itself. A copy not simplified
+early has no inline body and stays a call.
+
+A loop whose end uses each parameter three times, with a costly argument, fell
+from 306 to 277 steps. Two programs printing from the arguments gave the same
+output in the same order, but their loops didn't unroll, so an argument with an
+effect is covered by reading only.
+
+## 4. Fresh generated programs
+
+| Programs | steps up / down | frames up / down | cells up / down |
+|---|---|---|---|
+| 200 decreasing, 120 mutual (seeds from 20000) | 0 / 140 | 0 / 37 | 1 / 56 |
+| 240 loops over written-out lists of functions | 0 / 10 | 0 / 0 | 0 / 0 |
+
+Results are equal in all 560, and array copies never up. Native equalled the
+machine in each, whole and at five step and frame limits, with no leak. The one
+rise in cells is 31 to 32 (mutual seed 20026, steps 106 to 102); I didn't trace
+it. A first set of 200 list programs is left out: their loops never unrolled,
+so they compiled the same.
+
+## 5. Planted faults
+
+Run against 13 named `lower` tests and the 12 `specialised` ones, which all
+pass without a fault.
+
+| Fault | Caught by |
+|---|---|
+| `ends_chain` always true | `lower::a_records_text_in_an_unrolled_chain_is_known`, `specialised::two_matches_before_a_decreasing_call_are_one_loop`; also slower in 2 of 240 list programs (29 to 62 steps) |
+| the closures limit ignored | nothing (finding B) |
+| `Own` ignored | `lower::a_record_passed_on_is_not_rebuilt_in_a_loop`, `lower::a_refused_closure_copy_keeps_the_copy_for_a_known_function`, `lower::a_literal_and_its_comparison_are_known` |
+
+## Not checked
+
+- The benchmark set's cycles: the author's figures (dijkstra -8.6%) weren't
+  repeated.
+- Whether a loop in 2026 day 9 or another real program loses a copy.
+- An argument with an effect in a loop that unrolls.

@@ -228,6 +228,40 @@ in [../proposals/README.md](../proposals/README.md).
   (`expressions-specialised` and `scan-specialised` were not timed). `spectral-norm` reads +1.9% (as it did in an earlier window) on the same
   instructions and the same optimised code.
 
+### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.0% fewer cycles, rbmap 4.2%, 2024 day 6 10% (23 Dec 2026)
+
+- **Why.** SW-7501: the reuse copies (SW-2391) cost the core ten 3.0% of cycles, but rbmap,
+  scan-mechanical and 2025 day 9 gained from them.
+- **Tried first, dropped:** a copy only where *every* path uses the token. By a count on the
+  machine, rbmap would lose all three of its copies.
+- **Changed.** (1) A cell is kept for a later call that can fill it, as it was for a later
+  constructor, and only for what can still reach it: before, `balance (insert x l) k r` gave
+  the node's cell to `insert`. (2) A function gets a copy only if more than half of its exits
+  use the token (`crates/rt/src/reuse.rs`, `code.rs` `spare`).
+- **Measured** in quiet windows, ordinary build, least of 2 or 3, against `77cf2ce39d`: core ten
+  **-3.3%** cycles (-2.7% instructions): bridge -10.0%, octopus -7.6%, dijkstra -6.0%,
+  matcher -5.1%, expressions -2.3%, scan -1.4%, the other four within 0.3%. rbmap -4.6%, scan-mechanical
+  -2.8%, const-fold -1.4%, rbmap-ck -1.2%, 2025 day 9 +0.6%; from the build before the last
+  refinement (same instructions on 14 programs), expressions-plain -12.1%, 2024 day 6 -10.1%, six more days and
+  five more wide programs between -3.1% and +0.9%. mapops moved by +0.5%, a copy of the baseline by +1.1%.
+- **New cells** [counted on the machine, steps the same in all 20 programs]: dijkstra -25%, 2024 day 8
+  -20%; up where a copy went: scan-mechanical +9.1%, scan +6.8%, 2020 day 21 +5.1%, expressions
+  +1.4%, disk +0.4%. Peak memory is up only in scan (284 to 286 MB); const-fold's falls from 503 to 487.
+- **After the review:** a later `if` or `match` is now counted by its arm that can use fewest
+  cells, not most. Its two loops with a call that seldom runs were 26.7% and 25.6% slower than `main`, and
+  are now +0.1% and 0.0%. Timed again, least of 3: core ten **-3.0%** cycles (-2.7% instructions), bridge -8.6%
+  (was -10.0%), rbmap -4.2%, scan-mechanical -2.6%, const-fold -1.5%, 2025 day 9 +0.5%, 2024 day 6
+  -9.8%, scan-specialised -5.8% (was -3.0%). mapops and the review's `expire` first read +7.0% and
+  +4.2% at unchanged instructions; over 12 rounds beside a copy of the baseline, the
+  medians were +0.3% and -0.5%. The new cells above were counted before this.
+- **Known loss, left for SW-7518:** a function that loses its copy can lose its borrowed
+  parameter for every caller; the review's program for it is 16% slower.
+- **Rejected on the way:** at least a third of the exits (scan-mechanical and disk +3%); any use
+  at all with rule 1 (const-fold +58%, again at the same instructions: SW-7510); a loop's own next
+  turn never given a cell it took apart (disk +5.6%). A copy that jumps to itself with an empty token (-0.0%) had nothing left to
+  mend.
+- **Compile cost:** the whole self-hosted formatter, everything else cached, 55.3 to 58.0 G
+  instructions (+4.8%); 2021 day 15 slightly less than before.
 ### SW-7500: a copy isn't refused for the functions it applies; dijkstra 7.3% fewer instructions, 8.6% fewer cycles (23 Dec 2026)
 
 - **Why.** `Graph.searchCells`, a `decreasing` definition, runs its step with

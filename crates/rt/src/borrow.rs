@@ -268,7 +268,7 @@ fn ops(code: &Code, o: Ops) -> &[Reg] {
 
 /// The jump targets of an instruction, and whether control also falls
 /// through to the next one.
-fn successors(code: &Code, instr: &Instr, out: &mut Vec<u32>) -> bool {
+pub(crate) fn successors(code: &Code, instr: &Instr, out: &mut Vec<u32>) -> bool {
     match instr {
         Instr::Return { .. }
         | Instr::TailCall { .. }

@@ -15,9 +15,17 @@
 //! - **Which functions.** A function *wants* tokens of `n` fields if it
 //!   builds a constructor of `n` fields, or calls a function that wants
 //!   them, at most [`DEPTH`] calls down (lambdas apart: only direct calls).
-//! - **Which copies.** Only those some call would be given a token for: the
-//!   compiler itself is run over every body in a planning mode, which says
-//!   at which calls it would pass a token to a function that wants one
+//! - **Which are worth a copy.** Only a function that uses the token at more
+//!   than half of its exits: the places where a path through it fills the
+//!   token, passes it on, or leaves with it unused ([`crate::code::Exits`]).
+//!   Passing it to a function not worth a copy is no use, and nor is passing
+//!   it round a loop that never fills it. A cell given to a function that
+//!   seldom uses it is carried there only to be freed, and a loop some of
+//!   whose turns pass one on becomes two functions that tail-call each other
+//!   (SW-7508).
+//! - **Which copies.** Of those, the ones some call would be given a token
+//!   for: the compiler itself is run over every body in a planning mode, which
+//!   says at which calls it would pass a token to a function worth a copy
 //!   ([`crate::code::plan`]); each such function and size gets a copy, whose
 //!   body is planned in turn, until no new one comes up. At most one copy is
 //!   made per function and size, so a copy that calls itself calls the copy.
@@ -57,6 +65,7 @@
 
 use stitchwort_core::collections::HashMap;
 
+use crate::code::Exits;
 use crate::ir::{Body, Expr, Global, GlobalId, GlobalKind, PrimOp, Program, Reuse};
 use crate::opt::{MAX_NESTING, nesting, size};
 use crate::trmc::{each, shift};
@@ -94,6 +103,12 @@ pub fn apply(program: &mut Program) -> Stats {
         let g = g.0 as usize;
         g < count && eligible[g] && wants[g].binary_search(&n).is_ok()
     };
+    let own = |g: usize| {
+        crate::loop_records::is_copy(&program.globals[g].name)
+            .then(|| GlobalId(u32::try_from(g).expect("globals fit")))
+    };
+    let uses = uses(program, &wants, &own, &wanted);
+    let wanted = |g: GlobalId, n: usize| uses.contains_key(&(g, n));
     let nodes = program_size(program);
     let budget = (nodes * MAX_GROWTH / 100).max(MIN_GROWTH);
     let mut stats = Stats {
@@ -110,27 +125,24 @@ pub fn apply(program: &mut Program) -> Stats {
             }
         }
     };
-    let own = |g: usize| {
-        crate::loop_records::is_copy(&program.globals[g].name)
-            .then(|| GlobalId(u32::try_from(g).expect("globals fit")))
-    };
     for (g, global) in program.globals.iter().enumerate() {
         let planned = match &global.kind {
             GlobalKind::Function { params, body } => {
-                crate::code::plan(program, *params, body, None, own(g), &wanted)
+                crate::code::plan(program, *params, body, None, own(g), &wanted).given
             }
             GlobalKind::Constant { body } => {
-                crate::code::plan(program, 0, body, None, None, &wanted)
+                crate::code::plan(program, 0, body, None, None, &wanted).given
             }
             GlobalKind::Native(_) => continue,
         };
         push(&mut queue, planned);
     }
     for lambda in &program.lambdas {
-        let planned = crate::code::plan(program, lambda.params, &lambda.body, None, None, &wanted);
+        let planned =
+            crate::code::plan(program, lambda.params, &lambda.body, None, None, &wanted).given;
         push(&mut queue, planned);
     }
-    let planned = crate::code::plan(program, 0, &program.entry, None, None, &wanted);
+    let planned = crate::code::plan(program, 0, &program.entry, None, None, &wanted).given;
     push(&mut queue, planned);
 
     // Breadth first, so that a cap leaves out the copies furthest from
@@ -151,7 +163,7 @@ pub fn apply(program: &mut Program) -> Stats {
         stats.added += nodes;
         made.push((g, n));
         let planned =
-            crate::code::plan(program, *params, body, Some(n), own(g.0 as usize), &wanted);
+            crate::code::plan(program, *params, body, Some(n), own(g.0 as usize), &wanted).given;
         push(&mut queue, planned);
     }
     stats.copies = made.len();
@@ -257,6 +269,67 @@ fn wants(program: &Program, eligible: &[bool]) -> Vec<Vec<usize>> {
         }
     }
     wants
+}
+
+/// Functions, each with a size of token.
+type Pairs = HashMap<(GlobalId, usize), ()>;
+
+/// Which of the functions and sizes `wanted` are worth a copy: those that use
+/// the token at more than half of their exits. A token is kept for a later
+/// call of a function that has a copy, so the functions that can't bring one
+/// to a constructor at all are left out before the exits are counted.
+fn uses(
+    program: &Program,
+    wants: &[Vec<usize>],
+    own: &dyn Fn(usize) -> Option<GlobalId>,
+    wanted: &dyn Fn(GlobalId, usize) -> bool,
+) -> Pairs {
+    let exits = |wanted: &dyn Fn(GlobalId, usize) -> bool| {
+        let mut exits = Vec::new();
+        for (g, sizes) in wants.iter().enumerate() {
+            let id = GlobalId(u32::try_from(g).expect("globals fit"));
+            let GlobalKind::Function { params, body } = &program.globals[g].kind else {
+                continue;
+            };
+            for &n in sizes.iter().filter(|n| wanted(id, **n)) {
+                let plan = crate::code::plan(program, *params, body, Some(n), own(g), wanted);
+                exits.push(((id, n), plan.exits));
+            }
+        }
+        exits
+    };
+    let filling = settle(exits(wanted), &|_, _| true);
+    let wanted = |g: GlobalId, n: usize| filling.contains_key(&(g, n));
+    settle(exits(&wanted), &|used, all| 2 * used > all)
+}
+
+/// The functions of `left` that use their token at some exit, and at `enough`
+/// of them, given how many do and how many there are. Which they are depends
+/// on which their callees are, so this starts from none and adds until
+/// nothing changes: a loop that only passes the token round is never added.
+fn settle(
+    mut left: Vec<((GlobalId, usize), Exits)>,
+    enough: &dyn Fn(usize, usize) -> bool,
+) -> Pairs {
+    let mut found = Pairs::default();
+    loop {
+        let before = left.len();
+        left.retain(|((g, n), exits)| {
+            let on = |h: &&GlobalId| found.contains_key(&(**h, *n));
+            let used = exits.fills + exits.passes.iter().filter(on).count();
+            // Its own next turn uses the token as often as this one does.
+            let again = exits.passes.iter().filter(|h| *h == g).count();
+            let all = exits.fills + exits.passes.len() + exits.unused;
+            let keep = used > 0 && enough(used + again, all);
+            if keep {
+                found.insert((*g, *n), ());
+            }
+            !keep
+        });
+        if left.len() == before {
+            return found;
+        }
+    }
 }
 
 /// The program's IR nodes: its globals', lambdas' and entry's.
