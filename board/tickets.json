@@ -1,5 +1,5 @@
 {
-  "next": 7690,
+  "next": 7692,
   "tickets": [
     {
       "id": 47,
@@ -71769,16 +71769,18 @@
     {
       "id": 7628,
       "title": "xs.length <= i || xs.getLt i == x is a type mismatch, though docs/syntax.md says the i >= xs.length form works",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-7628",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7547's review, the same before that change. def useLeftOr (xs: List Nat) (i x: Nat): Nat := if xs.length <= i || xs.getLt i == x then 1 else 0 gives E-TYPE-MISMATCH: expected ¬(xs.length ≤ i), but this has type Unit.",
+      "body": "Found by SW-7547's review, the same before that change. def useLeftOr (xs: List Nat) (i x: Nat): Nat := if xs.length <= i || xs.getLt i == x then 1 else 0 gives E-TYPE-MISMATCH: expected ¬(xs.length ≤ i), but this has type Unit.\n\n23 Dec 19:49: merged: a right side of && or || that needs arithmetic from the left now checks, in a Bool, an if and a match guard; docs/syntax.md's own i >= xs.length form had failed too. Seven new cases fail before and pass after; hashes unchanged. Model result: Fable, worked, 25 min of work (est. 25), after 20 min waiting for the timing run.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b442006895"
+      ]
     },
     {
       "id": 7629,
@@ -72689,6 +72691,34 @@
       ],
       "epic": "microservice",
       "body": "docs/proposals/scopes.md, option A; the sample is scopes/closing.sw. Its doc must say what it can't see: a handler for another ability that drops the body.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7690,
+      "title": "if h: i < xs.length && xs.getLt i == x (and ||) is refused, though the unnamed if works: each side is checked on its own",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "Found by SW-7628. Needs a conjunction whose right side may use the left's proof, or reading a named && as the nested if: what users write, so a design question.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7691,
+      "title": "Hint: !(i < xs.length) || ... tells the right side nothing; suggest i >= xs.length",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7628.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
