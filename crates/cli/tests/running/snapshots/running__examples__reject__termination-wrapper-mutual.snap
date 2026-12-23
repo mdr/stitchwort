@@ -10,8 +10,8 @@ expression: output
     │                         ╰───── this call to `unwrap` might not terminate: `unwrap`'s 1st argument is smaller than `wrapped`'s 1st argument
     │ 
  12 │   | r => wrapped (MkW [0, 0, ..r])
-    │          ────────────┬───────────  
-    │                      ╰───────────── then this call to `wrapped`: `wrapped`'s 1st argument, `MkW [0, 0, ..r]`, isn't seen as smaller than any of `unwrap`'s arguments
+    │          ────────────┬────────────  
+    │                      ╰────────────── then this call to `wrapped`: `wrapped`'s 1st argument, `MkW [0, 0, ..r]`, isn't seen as smaller than any of `unwrap`'s arguments
     │ 
     │ Note 1: going round `wrapped` → `unwrap` → `wrapped`, over and over, no argument is known to get smaller
     │ 

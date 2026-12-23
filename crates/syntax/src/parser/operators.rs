@@ -149,6 +149,16 @@ impl<'t> Parser<'t> {
         if matches!(self.peek(), Some(Tok::KwIn | Tok::NotIn)) {
             return self.membership(lhs_start);
         }
+        // `!a` is a `Bool` or a proposition, never a collection; a pipeline
+        // after it could be one.
+        if matches!(self.peek(), Some(Tok::Subset | Tok::Superset))
+            && self.tokens[lhs_start].tok == Tok::Bang
+            && self.tokens[lhs_start..self.pos]
+                .iter()
+                .all(|t| t.tok != Tok::PipeGt)
+        {
+            return Err(self.negated_subset_error(lhs_start));
+        }
         let descending = match self.peek() {
             Some(Tok::Equals | Tok::NotEq | Tok::EqEq | Tok::Lt | Tok::Le) => false,
             Some(Tok::Subset | Tok::Superset) => false,
@@ -379,6 +389,7 @@ impl<'t> Parser<'t> {
     /// at the level of `=`, not associative (D1201). `x !in c` is `!(x in c)`.
     #[inline(never)]
     pub(super) fn membership(&mut self, lhs_start: usize) -> Result<()> {
+        let op_token = self.mark();
         let op = self.bump().span;
         // `!x in xs` is `(!x) in xs`, since `!` binds tighter: almost
         // certainly not what was meant.
@@ -404,8 +415,68 @@ impl<'t> Parser<'t> {
         if self.at_pipe() {
             self.pipe_chain(right)?;
         }
+        // `=` is left out: after a type it is more often a mistaken `:=`.
+        match self.peek() {
+            Some(Tok::Subset | Tok::Superset) => {
+                return Err(self.subset_chain_error(op_token));
+            }
+            Some(
+                Tok::NotEq
+                | Tok::EqEq
+                | Tok::Lt
+                | Tok::Le
+                | Tok::Gt
+                | Tok::Ge
+                | Tok::KwIn
+                | Tok::NotIn,
+            ) => return Err(self.membership_chain_error(op_token)),
+            _ => {}
+        }
         self.node(lhs_start as u32, NodeKind::Membership);
         Ok(())
+    }
+
+    /// The error for a comparison after `x in c`, whose operator is token
+    /// `first_op`; the next token is the second one.
+    #[cold]
+    #[inline(never)]
+    fn membership_chain_error(&self, first_op: u32) -> Box<Diagnostic> {
+        chain_error(
+            (self.tokens[first_op as usize].span, "this membership test"),
+            (self.here(), "can't be followed by this one"),
+            "`in` can't be part of a chain of comparisons".into(),
+            "write the membership test and the comparison separately, joined with `∧`: \
+             `x ∈ xs ∧ x < n`",
+        )
+    }
+
+    /// `E-PARSE` for `!xs ⊆ ys`, whose `!` (or `¬`) is token `lhs_start`: it
+    /// applies to the left side alone, which is then no collection.
+    #[cold]
+    #[inline(never)]
+    fn negated_subset_error(&self, lhs_start: usize) -> Box<Diagnostic> {
+        let bang = &self.tokens[lhs_start];
+        let not = self.spelled(bang);
+        let not = not.trim_matches('`');
+        let symbol = self
+            .tokens
+            .get(self.pos)
+            .map_or_else(String::new, |t| self.spelled(t));
+        let symbol = symbol.trim_matches('`');
+        Box::new(
+            Diagnostic::error(
+                "E-PARSE",
+                format!("`{not}` here applies to the left side, not to the `{symbol}` test"),
+            )
+            .with_label(
+                bang.span,
+                format!("this `{not}` binds tighter than `{symbol}`"),
+            )
+            .with_label(self.here(), "so this compares the negated left side")
+            .with_note(format!(
+                "to negate the whole test, bracket it: `{not}(a {symbol} b)`"
+            )),
+        )
     }
 
     /// `a ..< b`, `a ..= b`: a range, not associative, binding more loosely

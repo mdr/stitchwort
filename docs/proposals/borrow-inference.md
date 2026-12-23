@@ -712,7 +712,8 @@ its module docs are the reference. What differs from §4-§6:
 - **Retired:** the B0 shadow counter (`borrow-counts` feature, `crates/rt/src/borrow/shadow.rs`,
   `dev/borrow-counts`, `dev/borrow-counts-report`). Its question is answered, and keeping it
   would have meant a second implementation of the rules. Recoverable from d87bf7c93.
-- **Not done:** B2 (owned copies; O7 and O8 still force owned), B3 (lent reads of owned
+- **Not done then:** B2 (owned copies; O7 and O8 still force owned; since built the other way
+  round, §13), B3 (lent reads of owned
   values), the JavaScript backend (unchanged: it doesn't read the flags), and the docs in
   `fast-runtime.md` and `native-compilation.md` named in §6.
 
@@ -755,3 +756,125 @@ dijkstra 304.5 / 304.5, memory-game 723.7 / 723.7, disk 1223.8 / 1223.8, binary-
 
 **Static** (mapops, 91 functions): 158 of 316 parameters borrowed; owned by O5 47, O8 26,
 merge 20, O7 16, O3 13, fixed 12, O1 10, O4 6, fed 4, fresh 3, O2 1.
+
+## 13. Lending copies: the caller decides (SW-7518, 23 Dec 2026)
+
+**The problem.** Fed, fresh, O4, O7 and O8 are about callers, but one flag served them all. One caller
+that handed over its own reference, however seldom it ran, made the parameter owned, and a loop
+that kept the value then counted a reference for every field of every cell the function took apart.
+SW-7508's review measured it: 3 million tree lookups beside one cold owner, 58% more
+instructions and 16% more cycles than before. It had been hidden there because the owner called a reuse copy.
+
+**What is built** is B2 the other way round (`crates/rt/src/lend.rs`, whose docs are the
+reference). §4.3 had the plain function borrow and gave the owners a copy; here the plain
+function is what it was, and the lenders get the copy, `f[lend]`. So function values, reuse
+copies and every caller that hands over keep the code they had, and only calls that gain are
+changed. A call names the copy unless it hands over a value at a parameter the copy borrows.
+The copy borrows the parameters that are owned only because of callers and that the function takes
+apart, itself or in what it passes them to. Lending copies have a cap of their own, as large as the reuse copies' (§9) and counted after them: a
+program that reaches both grows by 56% at most. One shared cap was tried: 2020 day 21 kept 2 of its 13 copies.
+
+### 13.1 The count
+
+Over 27 programs: the core ten, the eleven of the wide set, and AoC 2020 day 21, 2021 day 15, 2024 days 6
+and 8, 2025 days 8 and 9. Static figures are for a program with its library functions; calls are
+entries of native bodies, counted.
+
+- A typical AoC program has 90 to 170 functions and 250 to 550 parameters, four in five of them owned. In
+  16 to 46 functions a parameter that is taken apart is owned only because of callers; in most of
+  those every caller hands over. In 1 to 13 (typically 7 to 10) some call lends: these get a copy.
+- Calls that went to a function owning its parameter for another caller's sake: bridge 32%,
+  the three scans that use the library 10 to 12%, the three such expressions 8 to 10%, const-fold 10%, matcher 6%,
+  2025 day 9, 2024 day 8, 2020 day 21, scan-plain and disk 0.8 to 1.5%, the rest 0.5% or less.
+- What their counting cost, in instructions: const-fold 2.3%, bridge 1.7%, scan-specialised 0.9%,
+  scan-mechanical 0.7%, scan and expressions 0.6%, matcher 0.3%, the rest 0.2% or less. In the review's
+  loop, 37%.
+
+So it is common but mostly cheap: usually `List.length` called once on a list that is kept and
+once on one that isn't. It is dear when a hot loop walks a structure beside an owner. 2025 day 9
+doesn't show it now, because SW-7508 left its lookup the reuse copy that keeps the owner apart.
+
+### 13.2 What else was weighed
+
+- **The cold caller lends, and drops the value itself.** It ends that caller's tail call, which
+  D3443 forbids (O4, O8), and the review's owner is a tail call. For the others it frees the value whole after
+  the call, which is the 83% on binary-trees.
+- **Decide by which callers are in loops.** One of the two still pays, and a function can't see how
+  often its callers run.
+- **A copy that borrows every parameter it can** was tried first. The lookup's key is a number the loop has
+  just made, so every call "handed over" and none could lend. Hence only parameters taken apart.
+
+### 13.3 Why every value has exactly one owner (for the reviewer)
+
+1. **The copy is a function like any other.** It is a clone of the IR body, compiled, inferred,
+   rewritten and checked (`borrow::check`) on its own. Nothing downstream knows it borrows for a special
+   reason, so failures, limits, `Forget`, the machine's clones and native code's error exits are
+   those of §12.
+2. **A caller follows the flags of the body it calls.** `borrow::apply` changes the callee named by
+   the instruction, before the flags are stored and before any body is rewritten. The rewrite, the check,
+   the machine and native code each read the callee from that instruction.
+3. **The inference ends, with each call judged under its final choice.** A call only moves from copy to original
+   (`Inference::refused`), a flag only from borrowed to owned. Either change scans the body again.
+   A body with a backward jump refuses every copy.
+4. **Nobody drops late.** A call that is an owned value's last use is refused the copy if the copy would borrow
+   the value (`hands_over`): in a tail call that is every owned value; otherwise one moved at
+   this operand or at another of the same call (`f x x`). Whether the value had a second holder when it was read
+   (`Shared`) doesn't count. It did at first, and the [review](../reviews/SW-7518-review.md) broke it: a state is read
+   out of a pack, the pack is freed, and the state, now held once, was lent; so the array in it, changed in place on
+   `main`, was copied at every step.
+   And **no function, original or copy, borrows a parameter that is owned when the inference runs without copies, except
+   a copy at the parameters it was made to lend.** That holds by construction: `borrow::infer_lending` starts from the flags
+   found without copies, and flags only move to owned. The first two versions started with everything borrowed, and sorting
+   the calls between two bodies then sorted their marks too: a call that made its array marked one body, and the other, given
+   an array marked `Shared` whose other holder was gone, borrowed it and copied it at every step. That was open first for the copy,
+   then for the original (the review's second look). So what the lending copies add is borrowed only from a caller that
+   goes on holding it; no tail call ends, and nothing is held longer that would have been freed or changed in place.
+5. **Cells reused.** A parameter whose cell the function reuses is owned in the copy too (O5), and a copy that takes a token has
+   no lending copy.
+6. **Handlers that resume twice.** A resumption holds values; a lent register in a captured frame is
+   covered by the machine's clone and by O7 for whatever is called as a value, as before. The random programs below resume
+   twice over trees that are lent.
+
+If the choice of calls were wrong, the result would be a panic from the check (a tail call lending an owned register), or a
+value dropped after the call and not during it: slower, not unsafe.
+
+### 13.4 Results
+
+Cycles of the final code against `main` at ba10bf0d02, both built fresh with `task build:base`, least of 5 in one quiet
+window; `same` is a copy of the baseline's executable. Every output was right.
+
+| | cycles | instructions | `same`, cycles |
+|---|---:|---:|---:|
+| the review's loop (`p5b`) | **-14.2%** | -37.4% | -0.1% |
+| the same, owner inlined | **-13.7%** | -37.4% | +1.1% |
+| **core ten** | **-0.11%** | -0.33% | -0.10% |
+| const-fold | -1.8% | -2.3% | +0.1% |
+| expressions | -1.3% | -0.6% | +0.2% |
+| scan | -1.2% | -0.6% | +0.1% |
+| bridge | -1.1% | -1.6% | -0.1% |
+| scan-mechanical | -0.6% | -0.7% | +0.1% |
+| matcher, dijkstra | -0.4% | -0.4%, 0.0% | 0.0%, -0.1% |
+| rbmap, binary-trees, pidigits, octopus | -0.1 to 0.0% | 0.0% | -0.1 to +0.1% |
+| 2025 day 9 | +0.2% | -0.2% | +0.6% |
+| 2021 day 15 | -0.3% | 0.0% | -0.3% |
+| disk | +0.3% | -0.1% | -0.1% |
+| memory-game | +3.1%; least of 10 in a second window, +0.7% | 0.0% | -1.1%; 0.0% |
+| second review: a list converted | -0.5% | 0.0% | -0.2% |
+| second review: an array changed in a loop | -0.4% | -0.1% | +1.1% |
+| second review: a list of arrays converted | +0.3% | 0.0% | +0.1% |
+
+**What the gain is.** A loop that walks a structure beside an owner, by a lot, and const-fold, expressions, scan and bridge by 1 to 2%. The
+core ten as a whole move by no more than the copy of the baseline does. Peak memory is at most 1.4% higher (octopus).
+
+A sharper rule, lending a value whose other holder is still live at the call, isn't needed: refusing
+them all kept the gains above.
+
+**Compile cost**, in instructions with everything cached: the self-hosted formatter +3.1% (57.4 to 59.1 G; +3.7% before the inference started from
+the flags without copies), 2020 day 21 +0.3%. The program is compiled to bytecode twice, once to plan. Before the inference
+stopped scanning bodies again when nothing they read had changed, the formatter took 14.8% more. Executables are 2.3% and 1.0% larger.
+
+**Random programs.** 240 on the final code, 226 of them with a lending copy; 60 read states with arrays out of packs (the shape of the first
+review's fault) and 60 are the mirror image, a caller that makes its array beside one whose array's other holder is gone (the code before the last mend fails
+5 of the first 20). All gave the same output, least step limit and least frame
+limit with the copies and with them taken out, and never more array copies; at about 16 step and 16 frame limits
+each, native code stops where the machine does and frees every cell; the allocation traces agree.

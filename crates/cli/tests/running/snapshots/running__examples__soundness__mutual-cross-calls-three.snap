@@ -10,12 +10,12 @@ expression: output
     │              ╰──── this call to `g` might not terminate: `g`'s 1st argument is `f`'s 1st argument
     │ 
   9 │ def g (xs: List Nat): Void := h (Cons 0 xs)
-    │                               ──────┬─────  
-    │                                     ╰─────── then this call to `h`: no argument is known to be smaller
+    │                               ──────┬──────  
+    │                                     ╰──────── then this call to `h`: no argument is known to be smaller
     │ 
  11 │ def h (xs: List Nat): Void := f (Cons 1 xs)
-    │                               ──────┬─────  
-    │                                     ╰─────── then this call to `f`: `f`'s 1st argument, `[1, ..xs]`, isn't seen as smaller than any of `h`'s arguments
+    │                               ──────┬──────  
+    │                                     ╰──────── then this call to `f`: `f`'s 1st argument, `[1, ..xs]`, isn't seen as smaller than any of `h`'s arguments
     │ 
     │ Note 1: going round `f` → `g` → `h` → `f`, over and over, no argument is known to get smaller
     │ 

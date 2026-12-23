@@ -6,8 +6,8 @@ expression: output
     ╭─[ reject/termination-wrapper-chain-breaks.sw:15:21 ]
     │
  15 │       | [_, ..r] => shadowed (MkW r)
-    │                     ───────┬───────  
-    │                            ╰───────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
+    │                     ────────┬───────  
+    │                             ╰───────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 
@@ -17,8 +17,8 @@ expression: output
     ╭─[ reject/termination-wrapper-chain-breaks.sw:23:21 ]
     │
  23 │       | [_, ..r] => throughResult (MkW r)
-    │                     ──────────┬─────────  
-    │                               ╰─────────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
+    │                     ──────────┬──────────  
+    │                               ╰──────────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
     │ 
     │ Note 1: `match grow v with` matches a computed value, so what its patterns bind isn't seen as a part of `v`: if the recursion is on a part of `v`, match `v` itself (`match v with`), or give a measure with `decreasing`
     │ 
@@ -30,8 +30,8 @@ expression: output
     ╭─[ reject/termination-wrapper-chain-breaks.sw:30:21 ]
     │
  30 │       | [_, ..r] => throughLet (MkW r)
-    │                     ────────┬────────  
-    │                             ╰────────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
+    │                     ─────────┬────────  
+    │                              ╰────────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
@@ -41,8 +41,8 @@ expression: output
     ╭─[ reject/termination-wrapper-chain-breaks.sw:36:21 ]
     │
  36 │       | [_, ..r] => throughList (MkW r)
-    │                     ─────────┬────────  
-    │                              ╰────────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
+    │                     ─────────┬─────────  
+    │                              ╰─────────── this recursive call might not terminate: the 1st argument, `MkW r`, isn't seen as smaller
     │ 
     │ Note 1: `match [0, 0, ..v] with` matches a computed value, so what its patterns bind isn't seen as a part of `v`: if the recursion is on a part of `v`, match `v` itself (`match v with`), or give a measure with `decreasing`
     │ 

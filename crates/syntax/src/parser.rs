@@ -407,6 +407,16 @@ struct Parser<'t> {
 
 const NO_PARTNER: u32 = u32::MAX;
 
+/// The message for a computation type written where an expression is read,
+/// `a => {Partial} a`, so that its braces are a record.
+pub const ROW_AS_RECORD: &str =
+    "a computation type can't stand on its own here: these braces are read as a record";
+
+/// How to write what [`ROW_AS_RECORD`] was about.
+pub const ROW_AS_RECORD_NOTE: &str = "an ability row is written only on a result type, after `→` or \
+     a definition's `:`; for a type of computations, take `()`: `() → {Partial} Nat`, with your \
+     abilities and result type";
+
 /// Whether the `{` at `tokens[open]`, where a result type starts (after a
 /// declaration's `:` or an arrow), is a record literal or update rather
 /// than an ability row (SW-1015): a theorem's statement may start with one,

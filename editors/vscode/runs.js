@@ -77,16 +77,29 @@ function register(context, cliPath, serverTests) {
     }
   }
 
-  async function runMain(uriText) {
+  // The "Run" lenses: `main` in a terminal, so that a program reading standard
+  // input can be typed to, or given the file picked.
+  async function runMain(uriText, withInput) {
     const uri = fileOf(uriText);
     await save(uri);
+    const project = run.projectOf(uri.fsPath, path.parse(uri.fsPath).root, fs.existsSync);
+    let input;
+    if (withInput) {
+      const picked = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        defaultUri: vscode.Uri.file(project || path.dirname(uri.fsPath)),
+        openLabel: 'Run with this input',
+      });
+      if (!picked || !picked.length) return;
+      input = picked[0].fsPath;
+    }
+    const how = run.mainTerminal(cliPath(), uri.fsPath, project, fs.readFileSync(uri.fsPath, 'utf8'), input);
+    if (how.error) {
+      vscode.window.showErrorMessage(`Stitchwort: ${how.error}`);
+      return;
+    }
     if (runTerminal) runTerminal.dispose();
-    runTerminal = vscode.window.createTerminal({
-      name: `Stitchwort: ${path.basename(uri.fsPath)}`,
-      cwd: path.dirname(uri.fsPath),
-      shellPath: cliPath(),
-      shellArgs: ['run', path.basename(uri.fsPath)],
-    });
+    runTerminal = vscode.window.createTerminal({ name: `Stitchwort: ${path.basename(uri.fsPath)}`, ...how });
     runTerminal.show(true);
   }
 
@@ -105,6 +118,7 @@ function register(context, cliPath, serverTests) {
     vscode.commands.registerCommand(run.RUN_PROJECT_TESTS, () => panel.runActiveProject()),
     vscode.commands.registerCommand(run.TOGGLE_RUN_ON_SAVE, () => panel.toggleContinuous()),
     vscode.commands.registerCommand(run.RUN_MAIN, (uri) => runMain(uri)),
+    vscode.commands.registerCommand(run.RUN_MAIN_WITH_INPUT, (uri) => runMain(uri, true)),
     vscode.workspace.onDidChangeTextDocument((e) => failures.delete(e.document.uri)),
   );
 }

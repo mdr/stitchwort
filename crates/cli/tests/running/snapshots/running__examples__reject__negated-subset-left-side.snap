@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: `¬` here applies to the left side, not to the `⊆` test
+   ╭─[ reject/negated-subset-left-side.sw:5:42 ]
+   │
+ 5 │ theorem not_inside (xs ys: List Nat) (h: ¬ xs ⊆ ys): True := Trivial
+   │                                          ┬    ┬  
+   │                                          ╰─────── this `¬` binds tighter than `⊆`
+   │                                               │  
+   │                                               ╰── so this compares the negated left side
+   │ 
+   │ Note: to negate the whole test, bracket it: `¬(a ⊆ b)`
+───╯

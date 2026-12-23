@@ -99,9 +99,12 @@ pub fn with_switch<R>(on: bool, f: impl FnOnce() -> R) -> R {
 const MARK: &str = "[fields";
 
 /// Whether `name` is that of a copy this pass made, or of a copy of one that
-/// takes a reuse token. No name a program can write has a bracket.
+/// takes a reuse token or lends. No name a program can write has a bracket.
 pub(crate) fn is_copy(name: &str) -> bool {
-    let name = match name.rfind("[reuse") {
+    let name = match name
+        .rfind("[reuse")
+        .or_else(|| name.rfind(crate::lend::MARK))
+    {
         Some(at) => &name[..at],
         None => name,
     };

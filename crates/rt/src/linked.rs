@@ -116,7 +116,7 @@ impl Outline {
                         GlobalKind::Native(op) => Kind::Native(*op),
                     },
                     copy_of: match global.reuse {
-                        Reuse::Copy { of, .. } => Some(of.0),
+                        Reuse::Copy { of, .. } | Reuse::Lends { of, .. } => Some(of.0),
                         _ => None,
                     },
                 })
@@ -311,7 +311,7 @@ pub fn encode(program: &Program, image: &Image, limits: &Limits) -> Vec<u8> {
             None => w.uint(0),
         }
         match global.reuse {
-            Reuse::Copy { of, .. } => w.uint(u64::from(of.0) + 1),
+            Reuse::Copy { of, .. } | Reuse::Lends { of, .. } => w.uint(u64::from(of.0) + 1),
             _ => w.uint(0),
         }
     }

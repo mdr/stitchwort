@@ -357,7 +357,9 @@ mod enabled {
         // place of its original, so it is reached, and passed to, as that is.
         let mut copy_of: HashMap<u32, u32> = HashMap::default();
         for (c, global) in program.globals.iter().enumerate() {
-            if let crate::ir::Reuse::Copy { of, .. } = global.reuse {
+            if let crate::ir::Reuse::Copy { of, .. } | crate::ir::Reuse::Lends { of, .. } =
+                global.reuse
+            {
                 copy_of.insert(c as u32, of.0);
                 next.entry(BodyRef::Global(of.0))
                     .or_default()
@@ -696,6 +698,11 @@ mod enabled {
     pub fn finish_code() {
         let applies = CURRENT.with(|c| std::mem::take(&mut *c.borrow_mut()));
         PER_CODE.with(|c| c.borrow_mut().push(applies));
+    }
+
+    /// The bodies compiled so far were only for a pass to look at.
+    pub fn forget_codes() {
+        PER_CODE.with(|c| c.borrow_mut().clear());
     }
 
     /// Per instruction of the image (code's first index plus pc): its site.

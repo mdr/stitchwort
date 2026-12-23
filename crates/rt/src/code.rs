@@ -326,8 +326,8 @@ pub struct Image {
     pub entry_code: u32,
     /// The constant pool: literals, and values like `y => Done y`.
     pub pool: Vec<Value>,
-    /// The code of each copy taking a reuse token ([`crate::reuse`]), to
-    /// its original's: the depth note counts their frames together.
+    /// The code of each copy taking a reuse token ([`crate::reuse`]) or
+    /// lending ([`crate::lend`]), to its original's: the depth note counts their frames together.
     pub folds: HashMap<u32, u32>,
     /// Which globals are constants of closed data ([`data_constants`]):
     /// their first use by the program (a constant the host evaluates as the
@@ -350,6 +350,21 @@ pub const DONE_K: u32 = 1;
 /// most [`crate::codec`]'s depth limit. `Program::validate` is lighter still
 /// (a 400,000-deep body fits a 256 MiB stack).
 pub fn compile(program: &Program) -> Image {
+    let mut image = compile_owning(program);
+    crate::borrow::apply(program, &mut image);
+    // What borrowing added to a body ([`Compiler::compile`]).
+    for code in &mut image.codes {
+        code.instrs.shrink_to_fit();
+        code.ops.shrink_to_fit();
+    }
+    image.pool.shrink_to_fit();
+    #[cfg(feature = "apply-sites")]
+    record_apply_sites(&image);
+    image
+}
+
+/// [`compile`] before borrowing: every parameter is owned.
+pub(crate) fn compile_owning(program: &Program) -> Image {
     #[cfg(feature = "apply-sites")]
     crate::apply_sites::CLASSES.with(|c| *c.borrow_mut() = crate::apply_sites::classify(program));
     let mut pool = Pool {
@@ -366,7 +381,7 @@ pub fn compile(program: &Program) -> Image {
     for (g, global) in program.globals.iter().enumerate() {
         use crate::ir::GlobalKind;
         let own = match global.reuse {
-            Reuse::Copy { of, .. } => of,
+            Reuse::Copy { of, .. } | Reuse::Lends { of, .. } => of,
             _ => GlobalId(u32::try_from(g).expect("globals fit")),
         };
         let own = crate::loop_records::is_copy(&global.name).then_some(own);
@@ -420,13 +435,14 @@ pub fn compile(program: &Program) -> Image {
     let entry_code = u32::try_from(codes.len() - 1).expect("codes fit");
     let mut folds = HashMap::default();
     for (global, code) in program.globals.iter().zip(&global_code) {
-        if let (Reuse::Copy { of, .. }, Some(code)) = (&global.reuse, code)
+        if let (Reuse::Copy { of, .. } | Reuse::Lends { of, .. }, Some(code)) =
+            (&global.reuse, code)
             && let Some(original) = global_code[of.0 as usize]
         {
             folds.insert(*code, original);
         }
     }
-    let mut image = Image {
+    Image {
         codes,
         global_code,
         lambda_code,
@@ -434,17 +450,7 @@ pub fn compile(program: &Program) -> Image {
         pool: pool.values,
         folds,
         data: data_constants(program),
-    };
-    crate::borrow::apply(program, &mut image);
-    // What borrowing added to a body ([`Compiler::compile`]).
-    for code in &mut image.codes {
-        code.instrs.shrink_to_fit();
-        code.ops.shrink_to_fit();
     }
-    image.pool.shrink_to_fit();
-    #[cfg(feature = "apply-sites")]
-    record_apply_sites(&image);
-    image
 }
 
 /// The longest chain of data constants, each built from the one before,

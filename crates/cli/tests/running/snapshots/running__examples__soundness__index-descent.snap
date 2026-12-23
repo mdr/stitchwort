@@ -6,8 +6,8 @@ expression: output
     ╭─[ soundness/index-descent.sw:17:29 ]
     │
  17 │   | VCons [n := m] _ _   => down [n := m] (replicate m 0)
-    │                             ──────────────┬─────────────  
-    │                                           ╰─────────────── this recursive call might not terminate: the implicit argument `n` is smaller than the 1st argument was
+    │                             ──────────────┬──────────────  
+    │                                           ╰──────────────── this recursive call might not terminate: the implicit argument `n` is smaller than the 1st argument was
     │ 
     │ Note 1: making this call twice in a row, over and over, no argument is known to get smaller
     │ 

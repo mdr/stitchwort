@@ -432,14 +432,12 @@ fn run_on_then<E: Executor>(
 fn array_copy_summary(executor: &impl Executor) -> crate::profile::CopySummary {
     crate::profile::CopySummary {
         copies: crate::prims::array_copies(),
-        sites: (crate::prims::array_copy_sites().into_iter())
-            .map(|(code, (count, elements))| {
-                let name = executor
-                    .code_name(code)
-                    .unwrap_or_else(|| "somewhere that isn't tracked".to_string());
-                (name, count, elements)
-            })
-            .collect(),
+        sites: crate::prims::copies_by_name(&crate::prims::array_copy_sites(), |code| {
+            executor.code_name(code)
+        })
+        .into_iter()
+        .map(|(name, (count, elements))| (name, count, elements))
+        .collect(),
     }
 }
 

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-RECORD] Error: a computation type can't stand on its own here: these braces are read as a record
+   ╭─[ reject/computation-type-as-record.sw:6:38 ]
+   │
+ 6 │ def Computation: Type → Type := a => {e} a
+   │                                      ─┬─  
+   │                                       ╰─── read as a record, which can't be applied
+   │ 
+   │ Note: an ability row is written only on a result type, after `→` or a definition's `:`; for a type of computations, take `()`: `() → {Partial} Nat`, with your abilities and result type
+───╯

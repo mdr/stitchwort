@@ -824,37 +824,17 @@ fn rows(program: &Program, image: &Image) -> (Vec<Box<str>>, Vec<u32>) {
     (names, row_of)
 }
 
-/// A global's name as its source has it: without the optimiser's suffix
-/// for a copy (`Std.Map.insertWith[2]`, `go[cells]`), and with a `match`
-/// the elaborator made a function of (`Std.Map.Tree.get.%match1`) charged
-/// to the definition it's in. Also names native code's rows for `run
+/// What a profile calls a global: its [`crate::shared::user_name`], so that
+/// copies of a function share a row. A handler twin, or a copy of one
+/// (`Std.Parse.many[handled][3]`), keeps that one mark, so its rows are
+/// apart from the original's. Also names native code's rows for `run
 /// --profile`.
-pub fn source_name(name: &str) -> std::borrow::Cow<'_, str> {
-    use std::borrow::Cow;
-    // A handler twin, or a copy of one (`Std.Parse.many[handled][3]`), keeps
-    // its mark, so its rows are apart from the original's
-    // (`Std.Parse.many[handled]`); the name before the mark is stripped as
-    // any other's.
+pub fn source_name(name: &str) -> String {
+    let user = crate::shared::user_name(name);
     let mark = crate::direct::handlers::MARK;
-    if let Some(at) = name.find(mark)
-        && at > 0
-    {
-        return Cow::Owned(format!("{}{mark}", source_name(&name[..at])));
-    }
-    let name = match name.find('[') {
-        Some(at) if at > 0 => &name[..at],
-        _ => name,
-    };
-    match name.rfind(".%match") {
-        Some(at)
-            if at > 0
-                && name[at + ".%match".len()..]
-                    .chars()
-                    .all(|c| c.is_ascii_digit()) =>
-        {
-            source_name(&name[..at])
-        }
-        _ => Cow::Borrowed(name),
+    match name.find(mark) {
+        Some(at) if at > 0 => format!("{user}{mark}"),
+        _ => user,
     }
 }
 

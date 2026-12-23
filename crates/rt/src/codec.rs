@@ -249,6 +249,14 @@ pub fn encode(program: &Program, limits: &Limits) -> Vec<u8> {
                 w.uint(u64::from(of.0));
                 w.uint(u64::from(*size));
             }
+            Reuse::Lends { of, params } => {
+                w.u8(3);
+                w.uint(u64::from(of.0));
+                w.usize(params.len());
+                for p in params {
+                    w.uint(u64::from(*p));
+                }
+            }
         }
     }
     w.usize(program.lambdas.len());
@@ -523,6 +531,15 @@ pub fn decode(bytes: &[u8]) -> Result<(Program, Limits), CodecError> {
                 of: GlobalId(r.u32()?),
                 size: r.u32()?,
             },
+            3 => {
+                let of = GlobalId(r.u32()?);
+                let n = r.count()?;
+                let mut params = Vec::with_capacity(n);
+                for _ in 0..n {
+                    params.push(r.u32()?);
+                }
+                Reuse::Lends { of, params }
+            }
             t => return bad(format!("no reuse tagged {t}")),
         };
         globals.push(Global {

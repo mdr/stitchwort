@@ -21,8 +21,8 @@ expression: output
     │                 ╰─── this call to `g` might not terminate: `g`'s 1st argument is smaller than `f`'s 1st argument
     │ 
  13 │   | MkLoop n => f (MkBox n)
-    │                 ─────┬────  
-    │                      ╰────── then this call to `f`: `f`'s 1st argument, `MkBox n`, isn't seen as smaller than any of `g`'s arguments
+    │                 ─────┬─────  
+    │                      ╰─────── then this call to `f`: `f`'s 1st argument, `MkBox n`, isn't seen as smaller than any of `g`'s arguments
     │ 
     │ Note 1: going round `f` → `g` → `f`, over and over, no argument is known to get smaller
     │ 

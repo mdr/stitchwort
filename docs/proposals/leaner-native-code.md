@@ -495,7 +495,7 @@ programs whose cells moved make fewer: 2024 day 8 -20%, expressions-plain -1.7%,
 keeps that copy, but the lending is decided by one caller for all. **Fewer copies make that
 matter more:** a function that loses its copy can lose its borrowed parameter too, for every
 caller. The review's program for this runs 16% slower than before SW-7508 (58% more
-instructions). The mend belongs in `borrow.rs` (SW-7518).
+instructions). Mended since by a copy that lends (SW-7518, [borrow-inference.md](borrow-inference.md) §13).
 
 ## 8. What I couldn't explain
 

@@ -13,21 +13,26 @@
 
 use std::collections::BTreeMap;
 
-use stitchwort_core::{Ev, Icit, Name, Term};
+use stitchwort_core::{DefId, Ev, Icit, Name, Term};
+use stitchwort_elab::Elaborator;
 
 /// The path of std's `O`.
 const COST_O: &str = "Std.Cost.O";
 
 /// Every time bound the session has proved, by the full path of the
 /// function bounded, each as its line, in declaration order.
-pub fn time_bounds(g: &Ev) -> BTreeMap<String, Vec<String>> {
+pub fn time_bounds(elab: &Elaborator) -> BTreeMap<String, Vec<String>> {
+    let g = &elab.ev();
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for def in g.env.defs() {
+    for (i, def) in g.env.defs().iter().enumerate() {
         if !def.theorem() || def.path().contains('%') {
             continue;
         }
         if let Some((owner, mut line)) = bound_line(g, def.ty()) {
-            if def.body().is_some_and(|body| has_open_goal(g, body)) {
+            // As `audit` has it: the `?` may be in anything the proof uses.
+            // Free in a session with no `?`, and remembered for each
+            // finished declaration otherwise.
+            if elab.is_unfinished(DefId(i)) {
                 line = line.replace(", proved", ", not yet proved (a `?`)");
             }
             out.entry(owner).or_default().push(line);
@@ -152,21 +157,6 @@ fn cost_line(g: &Ev, names: &[Name], hypothesis: &Term) -> Option<String> {
             stitchwort_core::pretty::term(g, &inner, args[1])
         )
     })
-}
-
-/// Whether the proof `body` names a `?` itself. One relying on another
-/// theorem's `?` still reads as proved here; `stitchwort audit` finds it.
-fn has_open_goal(g: &Ev, body: &Term) -> bool {
-    let mut open = false;
-    let _ = body.rewrite_up(g, &mut |t| {
-        if let Term::Def(id) = t
-            && g.def(*id).is_open_goal()
-        {
-            open = true;
-        }
-        Ok(None)
-    });
-    open
 }
 
 /// Whether `value` takes a component of the arguments' pair: an

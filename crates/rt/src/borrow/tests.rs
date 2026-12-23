@@ -59,6 +59,10 @@ impl B {
 }
 
 fn run(codes: &[Code], used: &[bool]) -> Inference {
+    with_copies(codes, used, &HashMap::default())
+}
+
+fn with_copies(codes: &[Code], used: &[bool], copies: &HashMap<u32, Lender>) -> Inference {
     let funcs: Vec<Option<Func>> = codes
         .iter()
         .zip(used)
@@ -71,7 +75,12 @@ fn run(codes: &[Code], used: &[bool]) -> Inference {
             })
         })
         .collect();
-    infer(&funcs, &[], &[true])
+    let mut originals = funcs.clone();
+    for to in copies.values() {
+        originals[to.copy as usize] = None;
+    }
+    let alone = infer(&originals, &[], &[true]);
+    infer_lending(&funcs, &[], &[true], copies, &alone)
 }
 
 fn one(code: Code) -> Inference {
@@ -592,4 +601,104 @@ fn a_refused_body_is_named_with_its_bytecode() {
     for pc in 0..code.instrs.len() {
         assert!(msg.contains(&format!("\n  {pc}: ")), "{msg}");
     }
+}
+
+/// A walk with one parameter: tail-calls itself on a field.
+fn walk_one() -> Code {
+    B::default()
+        .push(Instr::Field {
+            dst: 1,
+            src: 0,
+            i: 0,
+        })
+        .tail(0, &[1 | MOVE])
+        .code(1, 2)
+}
+
+/// `walk_one` (0) has a lending copy (1). `keeping` (2) lends it a tree and
+/// `feeding` (3) hands one over: only the second calls the original, and the
+/// copy, whose own turns lend, goes on borrowing.
+#[test]
+fn only_a_call_that_hands_over_refuses_the_lending_copy() {
+    let codes = [walk_one(), walk_one(), keeping(), feeding()];
+    let lender = Lender {
+        copy: 1,
+        lends: vec![0],
+    };
+    let i = with_copies(
+        &codes,
+        &[false, false, true, true],
+        &HashMap::from_iter([(0, lender)]),
+    );
+    assert!(i.borrowed[1][0], "{:?}", i.reason[1]);
+    assert!(!i.borrowed[0][0], "{:?}", i.borrowed[0]);
+    let bodies: Vec<u32> = i.refused.iter().map(|(body, _)| *body).collect();
+    assert!(bodies.contains(&3), "{bodies:?}");
+    assert!(!bodies.contains(&1) && !bodies.contains(&2), "{bodies:?}");
+    // Without the copy the one that hands over decides for both.
+    let alone = run(&[walk_one(), keeping(), feeding()], &[false, true, true]);
+    assert!(!alone.borrowed[0][0]);
+}
+
+/// A walk takes its parameter apart, and so does a function that passes its
+/// own on to one; a function that only stores its parameter does not.
+#[test]
+fn a_parameter_passed_to_a_walk_is_taken_apart() {
+    let passes = B::default().tail(0, &[MOVE]).code(1, 1);
+    let store = B::default()
+        .ctor(1, &[MOVE])
+        .push(Instr::Return { src: 1 })
+        .code(1, 2);
+    let codes = [walk_one(), passes, store];
+    let funcs: Vec<Option<Func>> = (codes.iter())
+        .map(|code| {
+            Some(Func {
+                code,
+                fixed: Fixed::No,
+                value_used: false,
+                plain_consts: &[true],
+            })
+        })
+        .collect();
+    let apart = taken_apart(&funcs);
+    assert_eq!((apart[0][0], apart[1][0], apart[2][0]), (true, true, false));
+}
+
+/// `f x x`, with the last use of `x` at the second: the first isn't lent
+/// either, since the caller would hold `x` until `f` returns.
+#[test]
+fn a_value_handed_over_at_another_operand_isnt_lent() {
+    let f = || {
+        B::default()
+            .push(Instr::Field {
+                dst: 2,
+                src: 0,
+                i: 0,
+            })
+            .ctor(3, &[1 | MOVE])
+            .push(Instr::Return { src: 3 })
+            .code(2, 4)
+    };
+    let twice = B::default()
+        .call(1, 0, &[0, MOVE])
+        .push(Instr::Return { src: 1 })
+        .code(1, 2);
+    let first = B::default()
+        .call(1, 0, &[MOVE, MOVE])
+        .push(Instr::Return { src: 1 })
+        .code(1, 2);
+    let lender = Lender {
+        copy: 1,
+        lends: vec![0],
+    };
+    let copies = HashMap::from_iter([(0, lender)]);
+    let i = with_copies(
+        &[f(), f(), twice, first],
+        &[false, false, true, true],
+        &copies,
+    );
+    let bodies: Vec<u32> = i.refused.iter().map(|(body, _)| *body).collect();
+    assert!(bodies.contains(&2), "{bodies:?}");
+    // The copy owns what the function owns at the parameter it isn't for.
+    assert_eq!(i.borrowed[1], [true, false]);
 }

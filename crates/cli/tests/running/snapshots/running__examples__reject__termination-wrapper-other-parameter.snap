@@ -17,8 +17,8 @@ expression: output
     ╭─[ reject/termination-wrapper-other-parameter.sw:13:28 ]
     │
  13 │   | MkW [_, ..r], MkW q => growOther (MkW [0, 0, ..q]) (MkW r)
-    │                            ─────────────────┬────────────────  
-    │                                             ╰────────────────── this recursive call might not terminate: the 2nd argument is smaller than the 1st argument was
+    │                            ─────────────────┬─────────────────  
+    │                                             ╰─────────────────── this recursive call might not terminate: the 2nd argument is smaller than the 1st argument was
     │ 
     │ Note 1: making this call twice in a row, over and over, no argument is known to get smaller
     │ 
