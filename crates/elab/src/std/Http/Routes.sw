@@ -467,6 +467,23 @@ def Http.Routes.withHead (methods: List Http.Method): List Http.Method :=
       | Get => [Get, Http.Method.Head]
       | method => [method]))
 
+--| Of `onPath`, routes whose addresses all fit a request, the one that
+--| takes `method`: the first with that method, or for `Head` with none,
+--| the first `Get` route.
+def Http.Routes.taking (onPath: List (Http.Route e)) (method: Http.Method): Option (Http.Route e) :=
+  let takes := (wanted: Http.Method) => List.find onPath (.method.name == wanted.name)
+  match (takes method, method) with
+    | (None, Http.Method.Head) => takes Get
+    | (found, _) => found
+
+--| The route that answers `request`, in one line as the listing has it
+--| but for its method, which is the request's: `HEAD /zones/{id: Nat}`.
+--| `None` when no route takes the request. The service's own words for a
+--| request: nothing of the client's text is in it.
+def Http.Routes.lineFor (routes: Http.Routes e) (request: Http.Request): Option Text :=
+  (Http.Routes.taking (routes.filter (route => (route.run request).onPath)) request.method).map (route =>
+    "${route.method.name} ${route.address}")
+
 --| The first route whose method and address fit. When only addresses fit,
 --| the methods of the routes they belong to: a 405 must list them
 --| (RFC 9110 §15.5.6).
@@ -479,11 +496,7 @@ def Http.Routes.withHead (methods: List Http.Method): List Http.Method :=
 --| body out. A `Head` route, wherever it is in the list, is tried first.
 def Http.Routes.find (routes: Http.Routes e) (request: Http.Request): Http.Found e :=
   let onPath := routes.filter (route => (route.run request).onPath)
-  let takes := (method: Http.Method) => onPath.find (.method.name == method.name)
-  let route := match (takes request.method, request.method) with
-    | (None, Http.Method.Head) => takes Get
-    | (found, _) => found
-  match route with
+  match Http.Routes.taking onPath request.method with
     | Some route =>
       match route.run request with
         | Fits run => Handler run
@@ -777,7 +790,16 @@ test "Routes: HEAD where no route takes GET is a 405, and allow has HEAD only be
     ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/7" "")).headers.get "allow" == Some "GET, HEAD"
     ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/new" "")).headers.get "allow" == Some "GET, HEAD"
     ∧ (Http.Tests.heads.answer (Http.Test.request Http.Method.Head "/nowhere" Bytes.empty)).status.code == 404
-
+test "Routes: lineFor names the route that answers, in the service's words" :=
+  [
+    Http.Test.get "/parcels/7",
+    Http.Test.request Http.Method.Head "/parcels/7" Bytes.empty,
+    Http.Test.request Http.Method.Head "/parcels/new" Bytes.empty,
+    Http.Test.postText "/parcels/7" "",
+    Http.Test.get "/nowhere"
+  ].map
+    (Http.Routes.lineFor Http.Tests.heads)
+    == [Some "GET /parcels/{id: ParcelId}", Some "GET /parcels/{id: ParcelId}", Some "HEAD /parcels/new", None, None]
 test "Routes: an address escaped as a browser's encodeURIComponent writes it, or not at all, reaches the same route" :=
   [Http.Test.get "/users/ada%40example.com/parcels", Http.Test.get "/users/ada@example.com/parcels"].map (request =>
     Http.Tests.bodyText (Http.Tests.admin.answer request))

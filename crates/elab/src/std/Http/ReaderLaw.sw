@@ -255,9 +255,26 @@ def Http.Reader.headed (limits: Http.Limits) (whole: Bytes) (looked: Http.Reader
 
 --| [`Http.read`] is a look for the head with nothing remembered, and then
 --| the body.
+--|
+--| Both sides make the same tests in the same order, so the proof splits
+--| on each in turn, and last on the reading of the head
+--| ([`Http.Wire.head`]) as a whole: neither side looks inside it.
 theorem Http.Reader.readIsLooked ∀ (limits: Http.Limits) (bytes: Bytes):
     Http.read bytes (limits := limits) = Http.Reader.headed limits bytes (Http.Reader.lookHead limits None 0 bytes) :=
-  cases
+  let input := Http.Reader.unled bytes
+  match line: (input.take (limits.requestLine + 1)).find 0 "\n".utf8 with
+    | None => cases
+    | Some lineEnd =>
+      match ended: (input.take lineEnd).endsWith "\r".utf8 with
+        | False => cases
+        | True =>
+          match blank: (input.take (lineEnd + 1 + limits.headers)).find (lineEnd - 1) "\r\n\r\n".utf8 with
+            | None => cases
+            | Some at =>
+              match read: Throw.toResult (() =>
+                Http.Wire.head limits (input.take (lineEnd - 1)) (input.slice (lineEnd + 1) (at + 2))) with
+                | Err refusal => cases
+                | Ok head => cases
 
 -- What the reader remembers of a head not yet all there
 

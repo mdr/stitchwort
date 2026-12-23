@@ -272,6 +272,22 @@ pub const TABLE: &[Operation] = &[
         js: None,
         waits: false,
     },
+    // `Words` is what the program is in the middle of, anything else that
+    // it has finished: said on the error stream if the stop's limit ends
+    // the program meanwhile.
+    #[cfg(unix)]
+    Operation {
+        name: "stop.doing",
+        native: |_, argument| {
+            super::stop::doing(match argument {
+                Wire::Words(what) => Some(what),
+                _ => None,
+            });
+            Wire::Absent
+        },
+        js: None,
+        waits: false,
+    },
     #[cfg(unix)]
     Operation {
         name: "stop.asked",

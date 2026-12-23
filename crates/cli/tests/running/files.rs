@@ -601,11 +601,14 @@ def main(): {IO} () := Files.onDisk (() =>
         for name in ["b", "Z", "\u{ff5e}", "\u{1f600}", "é"] {
             std::fs::write(names.join(name), "").expect("write");
         }
-        std::fs::write(
-            names.join(std::ffi::OsStr::from_bytes(b"bad\xff\xfename")),
-            "",
-        )
-        .expect("write");
+        // macOS refuses to make a file whose name isn't UTF-8.
+        if cfg!(target_os = "linux") {
+            std::fs::write(
+                names.join(std::ffi::OsStr::from_bytes(b"bad\xff\xfename")),
+                "",
+            )
+            .expect("write");
+        }
         std::fs::create_dir(names.join("sub")).expect("make the folder");
         std::os::unix::fs::symlink("sub", names.join("to-sub")).expect("link");
         std::os::unix::fs::symlink("gone", names.join("to-nothing")).expect("link");
@@ -653,11 +656,17 @@ def main(): {IO} () := Files.onDisk (() =>
         outputs.push(text(&ran.stdout));
     }
     assert_eq!(outputs[1], outputs[0], "`--js` and the machine differ");
+    let not_utf8 = "[98, 97, 100, 65533, 65533, 110, 97, 109, 101] file\n";
+    let listed = if cfg!(target_os = "linux") {
+        outputs[0].replacen(not_utf8, "", 1)
+    } else {
+        outputs[0].clone()
+    };
+    assert_eq!(outputs[0].contains(not_utf8), cfg!(target_os = "linux"));
     assert_eq!(
-        outputs[0],
+        listed,
         "[90] file\n\
          [98] file\n\
-         [98, 97, 100, 65533, 65533, 110, 97, 109, 101] file\n\
          [115, 117, 98] folder\n\
          [116, 111, 45, 110, 111, 116, 104, 105, 110, 103] other\n\
          [116, 111, 45, 115, 117, 98] folder\n\
