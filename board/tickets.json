@@ -71047,17 +71047,24 @@
     {
       "id": 7581,
       "title": "Fail.toResult inside State code compiled to a match (open-row handlers, stage 2)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.\n\n23 Dec 15:43: built, Fable, 58 min (est. 45): one catch around the loop 15,658 to 253 instructions a step, a catch each step 16,226 to 453; 300 random programs agree; bench/compare code unchanged. Fail.toResult on its own isn't built (needs a convention without a state). A recursion millions deep under a catch now meets the ordinary depth limit, as the design's §3 says. Opus review started, expected 30 min.\n\n23 Dec 16:35: Opus review: merge; 222 random programs agree on every route, no ordinary program newly stops, builds not unreasonable. Two doc points added by the orchestrator. Merged, verifier running.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.\n\n23 Dec 15:43: built, Fable, 58 min (est. 45): one catch around the loop 15,658 to 253 instructions a step, a catch each step 16,226 to 453; 300 random programs agree; bench/compare code unchanged. Fail.toResult on its own isn't built (needs a convention without a state). A recursion millions deep under a catch now meets the ordinary depth limit, as the design's §3 says. Opus review started, expected 30 min.\n\n23 Dec 16:35: Opus review: merge; 222 random programs agree on every route, no ordinary program newly stops, builds not unreasonable. Two doc points added by the orchestrator. Merged, verifier running.\n\n23 Dec 16:38: verifier passed (140 native, 148 rt, 14 clang, wasm). Model result: Fable, worked; reviewed by Opus, 51 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b66a9cf1f9",
+        "919cadd20b",
+        "3a3dfc64e9",
+        "358c5b98c9",
+        "dc3a702acd",
+        "e6419b18cf"
+      ]
     },
     {
       "id": 7582,
