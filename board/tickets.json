@@ -1,5 +1,5 @@
 {
-  "next": 7745,
+  "next": 7746,
   "tickets": [
     {
       "id": 47,
@@ -73427,17 +73427,19 @@
     {
       "id": 7736,
       "title": "http://host?x=1 with no slash loses its query; Bytes.appendAssoc and appendEmpty move beside the length laws",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "microservice",
-      "body": "From SW-7708.",
+      "body": "From SW-7708.\n\nMerged. Model result: Fable, worked, 4 min (est. 20).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "450cf2dbe3"
+      ]
     },
     {
       "id": 7737,
@@ -73472,7 +73474,7 @@
     {
       "id": 7739,
       "title": "HTTP reader and printer: the hostile review's small fixes (absolute-form authority and host, Host checked, toBytes without defaults, CONNECT, 205, token names, line separators, bare CR, underscore framing names, repeated single-valued headers)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73480,10 +73482,12 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "From docs/reviews/SW-7734-http-reader.md, W2 to W8 and its question 2. Orchestrator's calls, following D4179 (strict): a target host that differs from Host is 400; a repeated authorization, content-type, cookie or other single-valued header is 400. The spelling of paths (//admin, /admin/, /%61dmin) waits for D4185.",
+      "body": "From docs/reviews/SW-7734-http-reader.md, W2 to W8 and its question 2. Orchestrator's calls, following D4179 (strict): a target host that differs from Host is 400; a repeated authorization, content-type, cookie or other single-valued header is 400. The spelling of paths (//admin, /admin/, /%61dmin) waits for D4185.\n\nMerged. The review's 232 requests rerun by the orchestrator: every difference is one asked for, nothing refused before is accepted now. Model result: Fable, worked, 15 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "041c9724f2"
+      ]
     },
     {
       "id": 7740,
@@ -73560,6 +73564,22 @@
       ],
       "epic": "microservice",
       "body": "From SW-7692.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7745,
+      "title": "Guide chapter: write a service, from @[json] types and routes to curl, with quotes-today as its example",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "first-service.md §3, straight after the serving loop. Written on a branch holding SW-7692 and SW-7710 before they merge; merges after both.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
