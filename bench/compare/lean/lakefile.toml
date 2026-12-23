@@ -128,3 +128,7 @@ root = "Compare.Generic"
 [[lean_exe]]
 name = "buyers"
 root = "Compare.Buyers"
+
+[[lean_exe]]
+name = "interp"
+root = "Compare.Interp"

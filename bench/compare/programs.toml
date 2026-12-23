@@ -385,3 +385,14 @@ set = "general"
 style = "L/L"
 input = "bench/compare/buyers/input.txt"
 stitchwort = "Aoc.Year2024.Day22.main"
+
+# A lexer, parser and evaluator for a small language with closures, lists and
+# environments in a balanced tree, running two programs: naive fib 27 with a
+# sieve of the primes below 10000, and one that ends in an unbound name.
+# `Std.Parse` and `Fail` against `Std.Internal.Parsec` and `Except`.
+[interp]
+set = "general"
+style = "E/E"
+args = ["27"]
+input = "bench/compare/interp/input.txt"
+stitchwort = "bench/compare/interp/main.sw"
