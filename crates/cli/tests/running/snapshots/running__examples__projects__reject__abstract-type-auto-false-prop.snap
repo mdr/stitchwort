@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ abstract-type-auto-false-prop/src/dates.sw:9:11 ]
+   │
+ 9 │   | [Some year, Some month, Some day] =>
+   │           ──┬─  
+   │             ╰─── `year` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[E-AUTO-FALSE] Error: `Dates.fine "2026-12-40"` is false, so `Dates.Date.checked` can't be called
+   ╭─[ abstract-type-auto-false-prop/src/uses.sw:5:18 ]
+   │
+ 5 │ def day: Date := Date.checked "2026-12-40"
+   │                  ────────────┬────────────  
+   │                              ╰────────────── this needs a proof that can't exist
+   │ 
+   │ Note: `Dates.fine "2026-12-40"` is `Some "the day is 01 to 31" = None`
+───╯

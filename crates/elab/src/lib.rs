@@ -9189,8 +9189,18 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
         .collect();
     let mark = cx.mark();
     let base = cx.level();
+    // Each field's variable carries its constructor's mark, as the one
+    // `bind_hidden` puts in the environment below does: these are the
+    // copies that go into the refined goal and context and into the later
+    // fields' types (`right: q left`), where a proof field left unmarked
+    // was compared with other proofs of its proposition and found
+    // different (rule I reads only marks; SW-7702).
     let fields: Vec<Value> = (0..ctor.fields.len())
-        .map(|i| Value::var(base + i))
+        .map(|i| {
+            let mark =
+                (ctor.field_sorts.get(i)).map_or(ProofMark::Unknown, |s| ProofMark::of_sort(*s));
+            Value::var_marked(base + i, mark)
+        })
         .collect();
     let value = Value::Ctor(d, c, fields.clone().into());
     let refined = cx.refined(x, &value, split_goal)?;

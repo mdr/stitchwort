@@ -1679,7 +1679,13 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   variables) whose two sides compute to data still computes: `byComputing`
   proves `(count [True, False]).yeses = 1` and `[7].toBag.take 7 =
   Bag.empty` with a generated helper theorem that unfolds the sealed
-  functions it reaches. Data is constructors and literals all the way down;
+  functions it reaches. An `[auto]` proof computes exactly the same
+  (SW-7697): `Date.of "2026-12-25"`, with `[auto ok: problem text = None]`
+  and `problem` sealed, checks outside the home, a text that computes to
+  something else is `E-AUTO-FALSE`, and a variable's is stuck
+  (`E-AUTO-STUCK`); so does a sealed `def fine (text: Text): Prop` of the
+  home that computes to such an equation (on a variable, `E-AUTO-NONE`:
+  nothing unfolds it). Data is constructors and literals all the way down;
   a proof field is skipped (any two proofs are equal), and a quotient's
   `Quot.mk` counts by its representative, which must be data too. A function
   anywhere else is refused, since comparing two would go under their
@@ -1705,7 +1711,8 @@ In the library, `Bag` is abstract (D3869): its counts are read with
 
 Examples: `examples/projects/accept/abstract-type`,
 `examples/projects/accept/abstract-type-neighbours` (ordinary types and an
-ability in the home), `examples/projects/reject/abstract-type-*`.
+ability in the home), `examples/projects/accept/abstract-type-auto`,
+`examples/projects/reject/abstract-type-*`.
 
 ## Generated equations
 
@@ -3947,7 +3954,7 @@ theorem enterIn: Enter ∈ keys := byDecision
 theorem small: 2 + 2 < 5 := byDecision
 ```
 
-A false one is `E-AUTO-FALSE` (`` `Digit0 = Enter ∨ Digit1 = Enter ∨ Void` is false ``); one whose procedure is stuck on a variable is `E-AUTO-STUCK`: split the variable with `cases`, which decides each case the same way, or check every value with `Finite.check` (`examples/accept/by-decision.sw`). Procedures are matched against what the goal computes to, and, where that decision is stuck, against the goal as written, its parts too: `Nat.pow 2 (Succ k)` computes to `Nat.pow 2 k * 2`, which `Nat.decPowSuccNotZero` doesn't fit, yet `auto` proves `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2`, and one with a false part is `E-AUTO-FALSE` (`examples/accept/auto-parts-as-written.sw`, `examples/reject/auto-parts-as-written-false.sw`).
+A false one is `E-AUTO-FALSE` (`` `Digit0 = Enter ∨ Digit1 = Enter ∨ Void` is false ``; for an equation, a note says what a side computed to where that isn't what is written, `` `problem "2026-13-01"` is `Some "the month is 01 to 12"` ``, cut at 120 characters); one whose procedure is stuck on a variable is `E-AUTO-STUCK`: split the variable with `cases`, which decides each case the same way, or check every value with `Finite.check` (`examples/accept/by-decision.sw`). Procedures are matched against what the goal computes to, and, where that decision is stuck, against the goal as written, its parts too: `Nat.pow 2 (Succ k)` computes to `Nat.pow 2 k * 2`, which `Nat.decPowSuccNotZero` doesn't fit, yet `auto` proves `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2`, and one with a false part is `E-AUTO-FALSE` (`examples/accept/auto-parts-as-written.sw`, `examples/reject/auto-parts-as-written-false.sw`).
 
 #### `auto`, the term
 

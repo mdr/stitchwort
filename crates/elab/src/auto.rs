@@ -438,12 +438,24 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     if let Some(decision) = decide_listed_membership(cx, &written, depth)? {
         return from_yes(cx, &written, decision);
     }
-    let decision = decide(cx, &goal, depth)?;
+    let decision = match decide(cx, &goal, depth) {
+        Ok(decision) => decision,
+        // No decision for a call of a sealed `def … : Prop` of an abstract
+        // type's home, which computes to an equation only inside it.
+        Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written)? {
+            Some(settled) => return settled,
+            None => return Err(e),
+        },
+        Err(e) => return Err(e),
+    };
     let shown = cx.show(&goal);
     match verdict(cx, &decision)? {
         Some(true) => from_yes(cx, &goal, decision),
-        Some(false) => Err(false_goal(cx, &goal, &written)?),
+        Some(false) => Err(false_goal(cx, &goal, &written, None)?),
         _ => {
+            if let Some(settled) = closed_sealed(cx, &goal, &written)? {
+                return settled;
+            }
             // A goal decided false as written is still left to the steps
             // below: a contradiction among the facts in scope proves it.
             let false_as_written = match decide_as_written(cx, &goal, depth)? {
@@ -480,7 +492,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 return Ok(proof);
             }
             if false_as_written {
-                return Err(false_goal(cx, &goal, &written)?);
+                return Err(false_goal(cx, &goal, &written, None)?);
             }
             match by_parts(cx, &goal, depth)? {
                 Parts::Proved(proof) => return Ok(proof),
@@ -783,7 +795,12 @@ fn congruence(
 
 /// `E-AUTO-FALSE` for `goal`, decided false; `written` is the goal before it
 /// was forced, for the message.
-fn false_goal(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Diagnostic> {
+fn false_goal(
+    cx: &mut Ctx,
+    goal: &Value,
+    written: &Value,
+    computed: Option<(&Term, &Term)>,
+) -> Result<Diagnostic> {
     let message = match not_in_list(cx, goal)? {
         Some(message) => message,
         None => format!("`{}` is false", cx.show_as_written(written)),
@@ -793,11 +810,82 @@ fn false_goal(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Diagnostic>
         Some(Wanted::Field(field)) => format!("{message}, so `{field}` can't be filled"),
         None => message,
     };
-    Ok(cx.error(
+    let mut error = cx.error(
         "E-AUTO-FALSE",
         message,
         "this needs a proof that can't exist",
-    ))
+    );
+    // What each side of an equation computed to, where that isn't what is
+    // written: `problem "2026-13-01"` is `Some "the month is 01 to 12"`.
+    // Not for a `Bool` test, `(1 <= xs.length) = True`: "is false" says it.
+    let (bool, _) = builtin_ctor(cx, Builtin::True)?;
+    let test = match goal {
+        Value::Eq(ty, _, _) => {
+            matches!(force(&cx.g(), (**ty).clone())?, Value::Data(d, _) if d == bool)
+        }
+        _ => false,
+    };
+    if let (Value::Eq(_, a, b), false) = (goal, test) {
+        let sides = match computed {
+            Some((ca, cb)) => [(a, cx.show_term(ca)), (b, cx.show_term(cb))],
+            None => [(a, computed_side(cx, a)?), (b, computed_side(cx, b)?)],
+        };
+        for (side, computed) in sides {
+            let as_written = cx.show_as_written(side);
+            if computed != as_written {
+                error = error.with_note(format!(
+                    "`{}` is `{}`",
+                    crate::shown::cut_to(&as_written, COMPUTED_SHOWN),
+                    crate::shown::cut_to(&computed, COMPUTED_SHOWN)
+                ));
+            }
+        }
+    }
+    // A sealed proposition that computed to a false equation.
+    if let (Some((a, b)), false) = (computed, matches!(goal, Value::Eq(..))) {
+        let computed = format!("{} = {}", cx.show_term(a), cx.show_term(b));
+        error = error.with_note(format!(
+            "`{}` is `{}`",
+            crate::shown::cut_to(&cx.show_as_written(written), COMPUTED_SHOWN),
+            crate::shown::cut_to(&computed, COMPUTED_SHOWN)
+        ));
+    }
+    Ok(error)
+}
+
+/// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if
+/// that is small (a text made by `"${n} days"` reads as the text), and
+/// otherwise the top of it.
+fn computed_side(cx: &Ctx, side: &Value) -> Result<String> {
+    /// The most nodes of a normal form that are read back to show it.
+    const NODES: u64 = 4000;
+    let normal = stitchwort_core::value::quote_at_most(&cx.g(), cx.level(), side, NODES)?;
+    Ok(match normal {
+        Some(normal) => cx.show_term(&normal),
+        None => cx.show_unfolded(side),
+    })
+}
+
+/// The most characters of a side, and of what it computed to, that
+/// `E-AUTO-FALSE`'s note shows.
+const COMPUTED_SHOWN: usize = 120;
+
+/// `goal`, stuck on a definition sealed in an abstract type's home, settled
+/// as `byComputing` settles it outside the home (docs/proposals/
+/// abstract-types.md §6a rule 3): a closed goal that computes, with the
+/// sealed definitions unfolded, to an equation of first-order data. Equal
+/// sides give the proof, a helper theorem that unfolds them, which the
+/// kernel checks; different ones the goal's `E-AUTO-FALSE`. `None` for any
+/// other goal, one with a variable in it above all, which stays stuck.
+fn closed_sealed(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Option<Result<Term>>> {
+    use crate::abstract_types::ClosedSealed;
+    Ok(match crate::abstract_types::closed_sealed_goal(cx, goal)? {
+        None => None,
+        Some(ClosedSealed::Same(set)) => Some(crate::lift::draft_unfolding(cx, goal, set)),
+        Some(ClosedSealed::Differ(a, b)) => {
+            Some(Err(false_goal(cx, goal, written, Some((&a, &b)))?))
+        }
+    })
 }
 
 /// `byComputing` for an equation whose two sides are the same term, as

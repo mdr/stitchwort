@@ -620,7 +620,7 @@ impl Elaborator {
 /// function among its data fields. Comparing two values of such a type
 /// never goes under a binder, so a closed computation of one says nothing
 /// about a variable.
-fn plain_data(g: &Ev, ty: &Value, depth: usize) -> Result<bool> {
+fn plain_data(g: &Ev, ty: &Value, depth: usize) -> std::result::Result<bool, ResourceError> {
     // Depth: one frame per nested type argument, and `depth` stops it at 17.
     if depth > 16 {
         return Ok(false);
@@ -696,6 +696,16 @@ fn first_order(g: &Ev, term: &Term) -> bool {
     true
 }
 
+/// What computing a closed goal with the sealed definitions unfolded
+/// found ([`closed_sealed`]).
+pub(crate) enum ClosedSealed {
+    /// The two sides are the same data: the sealed definitions they reach,
+    /// which a helper proving the goal unfolds.
+    Same(Rc<[DefId]>),
+    /// They are different data: what each side computed to.
+    Differ(Term, Term),
+}
+
 /// §6a rule 3: outside an abstract type's home, a closed equation `a = b`
 /// (no variable or unknown in either side) whose sides, computed with the
 /// sealed definitions unfolded, are equal first-order data
@@ -712,13 +722,43 @@ pub(crate) fn closed_sealed_refl(
     if cx.e.tables.abstract_homes_all().is_empty() {
         return Ok(None);
     }
-    let g = cx.g();
-    let Value::Eq(ty, _, _) = force(&g, expected.clone())? else {
+    let Value::Eq(ty, _, _) = force(&cx.g(), expected.clone())? else {
         return Ok(None);
     };
-    if !plain_data(&g, &ty, 0)? {
+    if !plain_data(&cx.g(), &ty, 0)? {
         return Ok(None);
     }
+    match closed_sealed(cx, &[a, b], None)? {
+        Some(ClosedSealed::Same(set)) => crate::lift::draft_unfolding(cx, expected, set).map(Some),
+        _ => Ok(None),
+    }
+}
+
+/// [`closed_sealed_refl`]'s computation, for `[auto]` too (SW-7697), which
+/// proves what `byComputing` does and reports a goal that computes to
+/// different data as false. `goal` is the closed proposition to decide: an
+/// equation as written, or a call of a sealed definition that computes to
+/// one, as `fine "2026-12-23"` does for `def fine (text: Text): Prop :=
+/// problem text = None`. `None` if it has a variable or an unknown in it,
+/// reaches no definition sealed here, or doesn't compute to an equation
+/// of first-order data.
+pub(crate) fn closed_sealed_goal(cx: &mut Ctx, goal: &Value) -> Result<Option<ClosedSealed>> {
+    if cx.e.tables.abstract_homes_all().is_empty() {
+        return Ok(None);
+    }
+    closed_sealed(cx, &[goal], Some(goal))
+}
+
+/// Computes the closed `roots` with the sealed definitions they reach
+/// unfolded: the two sides of an equation, or with `goal` the one
+/// proposition, which must then compute to an equation at a type that is
+/// data all the way down.
+fn closed_sealed(
+    cx: &mut Ctx,
+    roots: &[&Value],
+    goal: Option<&Value>,
+) -> Result<Option<ClosedSealed>> {
+    let g = cx.g();
     let closed = |cx: &Ctx, v: &Value| -> Result<Option<Term>> {
         let term = quote_as_written(&cx.g(), cx.level(), v)?;
         let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
@@ -729,10 +769,14 @@ pub(crate) fn closed_sealed_refl(
         });
         Ok((!open).then_some(term))
     };
-    let (Some(ta), Some(tb)) = (closed(cx, a)?, closed(cx, b)?) else {
-        return Ok(None);
-    };
-    let Some(reach) = cx.e.sealed_reach(&[&ta, &tb]) else {
+    let mut terms = Vec::new();
+    for root in roots {
+        let Some(term) = closed(cx, root)? else {
+            return Ok(None);
+        };
+        terms.push(term);
+    }
+    let Some(reach) = cx.e.sealed_reach(&terms.iter().collect::<Vec<_>>()) else {
         return Ok(None);
     };
     if reach.is_empty() || reach.iter().all(|&f| cx.e.sealed_outside(f).is_none()) {
@@ -743,26 +787,38 @@ pub(crate) fn closed_sealed_refl(
     let guard = g.machine.transparent.set(set.clone());
     cx.e.attempt.store.metas_taken_back();
     let was = g.machine.glue.replace(false);
-    let same = budget.aside(budget.limits(), || {
-        let a = eval(&g, &cx.env, &ta)?;
-        let b = eval(&g, &cx.env, &tb)?;
+    // The two sides' normal forms and whether they are the same, if both
+    // are first-order data.
+    type Found = Option<(bool, Term, Term)>;
+    let found: std::result::Result<Found, ResourceError> = budget.aside(budget.limits(), || {
+        let (a, b) = match goal {
+            None => (eval(&g, &cx.env, &terms[0])?, eval(&g, &cx.env, &terms[1])?),
+            Some(_) => match force(&g, eval(&g, &cx.env, &terms[0])?)? {
+                Value::Eq(ty, a, b) if plain_data(&g, &ty, 0)? => ((*a).clone(), (*b).clone()),
+                _ => return Ok(None),
+            },
+        };
+        let mut normal = Vec::new();
         for side in [&a, &b] {
             match quote_at_most(&g, cx.level(), side, NORMAL_FORM_CAP)? {
-                Some(normal) if first_order(&g, &normal) => {}
-                _ => return Ok(false),
+                Some(term) if first_order(&g, &term) => normal.push(term),
+                _ => return Ok(None),
             }
         }
-        conv(&g, cx.level(), &a, &b)
+        let same = conv(&g, cx.level(), &a, &b)?;
+        let b = normal.pop().expect("two sides");
+        let a = normal.pop().expect("two sides");
+        Ok(Some((same, a, b)))
     });
     g.machine.glue.set(was);
     drop(guard);
     cx.e.attempt.store.metas_taken_back();
-    let same = match same {
-        Err(e) if e != ResourceError::Deadline && budget.exhausted().is_none() => false,
-        same => same?,
+    let found = match found {
+        Err(e) if e != ResourceError::Deadline && budget.exhausted().is_none() => None,
+        found => found?,
     };
-    if !same {
-        return Ok(None);
-    }
-    crate::lift::draft_unfolding(cx, expected, set).map(Some)
+    Ok(found.map(|(same, a, b)| match same {
+        true => ClosedSealed::Same(set),
+        false => ClosedSealed::Differ(a, b),
+    }))
 }
