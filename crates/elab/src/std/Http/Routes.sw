@@ -130,7 +130,8 @@ def Http.Link.encode (text: Text): Text :=
 --| A path's segment as an address writes it: as [`Http.Link.encode`], but
 --| with `!$&'()*+,;=:@` as themselves too, which mean nothing special
 --| inside a segment (RFC 3986 §2.2, §3.3): `"a b/c@d"` is `a%20b%2Fc@d`.
---| It is the one spelling a server reads ([`Http.Target.read`]).
+--| A server reads this spelling and its equivalents, `%40` for `@`
+--| ([`Http.Target.read`]).
 def Http.Link.encodeSegment (text: Text): Text :=
   Text.fromList
     (text.toList.flatMap (char =>
@@ -776,3 +777,9 @@ test "Routes: HEAD where no route takes GET is a 405, and allow has HEAD only be
     ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/7" "")).headers.get "allow" == Some "GET, HEAD"
     ∧ (Http.Tests.heads.answer (Http.Test.postText "/parcels/new" "")).headers.get "allow" == Some "GET, HEAD"
     ∧ (Http.Tests.heads.answer (Http.Test.request Http.Method.Head "/nowhere" Bytes.empty)).status.code == 404
+
+test "Routes: an address escaped as a browser's encodeURIComponent writes it, or not at all, reaches the same route" :=
+  [Http.Test.get "/users/ada%40example.com/parcels", Http.Test.get "/users/ada@example.com/parcels"].map (request =>
+    Http.Tests.bodyText (Http.Tests.admin.answer request))
+    == List.replicate 2 "\"nobody reads ada@example.com's parcels\""
+    ∧ Http.Tests.Paths.parcelsOf.link "ada@example.com" == "/users/ada@example.com/parcels"
