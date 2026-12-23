@@ -700,6 +700,11 @@ mod enabled {
         PER_CODE.with(|c| c.borrow_mut().push(applies));
     }
 
+    /// The bodies compiled so far were only for a pass to look at.
+    pub fn forget_codes() {
+        PER_CODE.with(|c| c.borrow_mut().clear());
+    }
+
     /// Per instruction of the image (code's first index plus pc): its site.
     pub struct Table {
         pub starts: Vec<usize>,

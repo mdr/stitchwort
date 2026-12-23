@@ -96,6 +96,8 @@ fn by_callers(why: Reason) -> bool {
 /// The functions worth a copy, and the parameters each copy borrows.
 fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
     let image = crate::code::compile_owning(program);
+    #[cfg(feature = "apply-sites")]
+    crate::apply_sites::forget_codes();
     let plain: Vec<bool> = image.pool.iter().map(|v| !v.owns()).collect();
     let (funcs, others) = borrow::bodies(program, &image, &plain);
     let others: Vec<&Code> = others.iter().map(|c| &image.codes[*c as usize]).collect();

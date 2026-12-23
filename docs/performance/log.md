@@ -181,6 +181,25 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7518: a caller that keeps a value lends it, whatever the other callers do; a loop of lookups beside one owner 14% fewer cycles, core ten 0.3% (23 Dec 2026)
+
+- **Why.** Whether a parameter is borrowed was one decision for all callers, and one that hands over its own
+  reference made it owned. SW-7508's review: tree lookups in a loop beside one cold owner, +58% instructions.
+- **Counted first,** 27 programs: up to 32% of a program's calls (bridge) went to a function that owned its
+  parameter for another caller's sake; the counting cost at most 2.3% of instructions (const-fold), mostly under 1%.
+- **Changed.** Such a function gets a second body, `f[lend]`, that borrows what `f` takes apart
+  (`crates/rt/src/lend.rs`); each call names it unless it hands over a value there. Nothing is dropped later
+  than before, and no tail call ends. Design, and why each value has one owner: borrow-inference.md §13.
+- **Measured** in a quiet window, ordinary build, least of 5, against `450da9ecfe`: the review's loop **-14.2%**
+  cycles (-37.4% instructions), 1.604 G against 1.617 before SW-7508; core ten **-0.3%** (-0.33% instructions);
+  const-fold -2.1%, scan-mechanical -1.5%, bridge -1.4%, disk -1.2%, scan -1.0%; rbmap, binary-trees, expressions
+  +0.1%, 2025 day 9 +0.3%. dijkstra and 2021 day 15 (one program) +0.4 to +1.1% at unchanged instructions. Peak memory
+  at most 0.2% higher.
+- **Tried first, dropped:** a copy that borrows all it can. The loop's key, a number just made, counted as handed
+  over, so no call could lend.
+- **2025 day 9** has nothing left to gain here: SW-7508 kept the reuse copy that separates its owner.
+- **Compile cost:** 2020 day 21 from nothing +0.3% instructions, all cached +2.3%; its executable +1.4%.
+
 ### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.0% fewer cycles, rbmap 4.2%, 2024 day 6 10% (23 Dec 2026)
 
 - **Why.** SW-7501: the reuse copies (SW-2391) cost the core ten 3.0% of cycles, but rbmap,
