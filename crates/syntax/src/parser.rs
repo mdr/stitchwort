@@ -24,7 +24,7 @@ use crate::ast::{Expr, MatchKind, Pattern};
 use crate::lexer::{Tok, Token, Trivia};
 use crate::lower::Lower;
 use crate::negation::{
-    argument_bang, argument_minus, argument_prefix, negative_numeral, opens_atom,
+    argument_bang, argument_minus, argument_prefix, negative_numeral, opens_argument, opens_atom,
 };
 use crate::stack::StackLimit;
 use crate::tree::{DeclMarks, Mark, NodeKind, Recovery, RecoveryPoint, SyntaxFile};

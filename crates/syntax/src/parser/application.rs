@@ -78,28 +78,8 @@ impl<'t> Parser<'t> {
     }
 
     pub(super) fn starts_atom(&self) -> bool {
-        matches!(
-            self.peek(),
-            Some(
-                Tok::Lower(_)
-                    | Tok::Upper(_)
-                    | Tok::Num(_)
-                    | Tok::Float(_)
-                    | Tok::Char(_)
-                    | Tok::Str(_)
-                    | Tok::StrStart(_)
-                    | Tok::KwInclude
-                    | Tok::KwArithmetic
-                    | Tok::KwAlgebra
-                    | Tok::TypeU
-                    | Tok::Prop
-                    | Tok::LParen
-                    | Tok::LBracket
-                    | Tok::LBrace
-                    | Tok::Underscore
-                    | Tok::Question
-            )
-        ) || (self.peek() == Some(&Tok::Dot) && self.section_at(self.pos))
+        self.peek().is_some_and(opens_argument)
+            || (self.peek() == Some(&Tok::Dot) && self.section_at(self.pos))
             || self.bare_cases()
             || self.argument_prefix_at(self.pos)
     }

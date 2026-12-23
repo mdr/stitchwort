@@ -31,7 +31,8 @@ pub fn closes_operand(tok: &Tok) -> bool {
     )
 }
 
-/// Whether a token starts an atom, so a `-` right before it may negate it.
+/// Whether a token starts an atom that a `-` or `!` right before it may
+/// negate.
 pub fn opens_atom(tok: &Tok) -> bool {
     use Tok::*;
     matches!(
@@ -49,6 +50,15 @@ pub fn opens_atom(tok: &Tok) -> bool {
             | Underscore
             | Question
     )
+}
+
+/// Whether a token starts an argument (a method section and a prefixed atom
+/// aside): what [`opens_atom`] has, and the keywords and universes, which
+/// nothing negates. The parser and the formatter both ask this, so that they
+/// agree on where an application goes on.
+pub fn opens_argument(tok: &Tok) -> bool {
+    use Tok::*;
+    opens_atom(tok) || matches!(tok, KwInclude | KwArithmetic | KwAlgebra | TypeU | Prop)
 }
 
 /// An argument minus: the `-` at `i` is an argument prefix (below), as in

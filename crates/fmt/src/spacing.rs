@@ -3,7 +3,8 @@
 //! wherever spacing can change meaning (§2.3).
 
 use stitchwort_syntax::{
-    Tok, Token, argument_minus, argument_prefix, closes_operand, opens_atom, record_braces,
+    Tok, Token, argument_minus, argument_prefix, closes_operand, opens_argument, opens_atom,
+    record_braces,
 };
 
 /// What a token is, where its spelling alone doesn't say. Worked out from
@@ -307,5 +308,5 @@ fn numeral_application(tokens: &[Token], k: usize) -> bool {
         return false;
     };
     matches!(numeral.tok, Tok::Num(_) | Tok::Float(_))
-        && (opens_atom(&after.tok) || argument_prefix(tokens, k + 2))
+        && (opens_argument(&after.tok) || argument_prefix(tokens, k + 2))
 }

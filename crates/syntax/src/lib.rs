@@ -28,7 +28,8 @@ pub use lexer::{
     lex_recovering_with_trivia, lex_with_bars, lex_with_trivia,
 };
 pub use negation::{
-    argument_bang, argument_minus, argument_prefix, closes_operand, negative_numeral, opens_atom,
+    argument_bang, argument_minus, argument_prefix, closes_operand, negative_numeral,
+    opens_argument, opens_atom,
 };
 pub use parser::{
     DEFAULT_STACK, MAX_UNIVERSE_LEVEL, ROW_AS_RECORD, ROW_AS_RECORD_NOTE, decl_ranges,
