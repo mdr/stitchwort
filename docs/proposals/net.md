@@ -74,7 +74,7 @@ nothing else, so a serve loop over it is `{Net, Partial | e}`.
 | `net.receive` | `Items [Number handle, Number millis]` | `Bytes`, or `Number 0` closed, `Number 1` timed out |
 | `net.send` | `Items [Number handle, Items [Bytes…], Number millis]` | `Absent` |
 | `net.finish` | `Number handle` | `Absent` |
-| `net.close` | `Number handle` (either kind) | `Absent` |
+| `net.close` | `Number handle` (either kind; as built, §9: a socket's, and `net.stop` takes a listener's) | `Absent` |
 
 A failure is `Items [Words code, Words why]`. The wrapper's `match` maps
 anything it doesn't know to `Other`, so a wrong answer can't become a wrong
@@ -232,6 +232,28 @@ Where the code differs from the sections above:
 - **`Net.scriptedWith faults`** makes `listen`, `accept` and `send` fail.
 - **`Clock.elapsed` and `Clock.pause`** (host rows `clock.elapsed`,
   `clock.pause`), for the serving loop's deadlines and retries.
+
+Changed after the review (SW-7754, docs/reviews/SW-7709-net.md):
+
+- **A handle's key is its own**, drawn for each handle, so one handle's
+  number doesn't give another's. **`net.close`** closes only a socket and
+  **`net.stop`** only a listener.
+- **`net.send` answers `Number 0`**, so `Absent`, which `IO.simulate`
+  answers for everything, is never a success.
+- **`send` is one vectored write** of the pieces (again for what is left
+  after a partial one), and accepted sockets have no delay, so a short
+  answer is one packet at once. On Apple systems `EPROTOTYPE` from a write
+  is `PeerGone`.
+- **The fake**: `Net.Step.inPieces`; a `receive` gives at most 64 KiB of a
+  `Says`, and an empty one is skipped; `Waits length`; a caller closed with
+  bytes unsaid has `reset`; a `send` to a caller whose next step is
+  `Resets` is `PeerGone`; `listen` gives a port from 49152 when asked for
+  0 and `PortInUse` for a port it has; `Net.scriptedTimed` pauses the
+  program's clock for as long as each `receive` waited.
+- **macOS** lets a listener on 0.0.0.0 and one on 127.0.0.1 share a port
+  when both allow address reuse (checked by hand on macOS 27: either order
+  is allowed, the same address twice is refused), so `PortInUse` isn't
+  reported there.
 
 ## 8. What I couldn't verify
 
