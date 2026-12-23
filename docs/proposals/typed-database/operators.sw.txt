@@ -1,0 +1,13 @@
+namespace Probe
+
+import Std (Bool, Nat, Text)
+
+type Expr (a: Type) = { sql: Text }
+
+def Expr.lessThan (left right: Expr Nat): Expr Bool := { sql = "${left.sql} < ${right.sql}" }
+
+def grams: Expr Nat := { sql = "grams" }
+def limit: Expr Nat := { sql = "30000" }
+
+def viaOperator: Expr Bool := grams < limit
+def viaEquals: Expr Bool := grams == limit
