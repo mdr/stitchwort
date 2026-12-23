@@ -7635,7 +7635,7 @@ fn run_main(
 /// body of global `at`: a `?` standing for data, which fails the run with
 /// status 1 (D3777), or else an internal error.
 fn report_unreachable(session: &Session, at: Option<&str>, main: &Main) -> ExitCode {
-    let diagnostic = session.unreachable_diagnostic(at, main.span);
+    let diagnostic = session.unreachable_diagnostic(at, main);
     let internal = diagnostic.code == "E-INTERNAL";
     report(&session.sources, &[diagnostic]);
     if internal {

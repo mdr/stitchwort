@@ -29,8 +29,11 @@ struct Buffer(Vec<u8>);
 
 static LIVE: AtomicI64 = AtomicI64::new(0);
 
-/// How many buffers that hold memory are alive, on every thread. An empty
-/// buffer isn't counted: each thread keeps one for as long as it runs.
+/// How many buffers that hold memory are alive, on every thread of the
+/// process (a run has its own thread, so a count kept by thread would miss
+/// it). An empty buffer isn't counted: each thread keeps one for as long as
+/// it runs. A test that compares two readings needs the process to itself,
+/// which nextest gives each test and plain `cargo test` doesn't.
 pub fn live_buffers() -> i64 {
     LIVE.load(Ordering::Relaxed)
 }
@@ -70,6 +73,39 @@ pub struct Bytes {
 thread_local! {
     /// The empty buffer, shared, so that an empty result never allocates.
     static EMPTY: Rc<Buffer> = Rc::new(Buffer::new(Vec::new()));
+}
+
+/// Where the non-empty `wanted` first begins in `bytes`, by Knuth, Morris
+/// and Pratt's search: each byte of `bytes` is read once, against a table
+/// of how much of `wanted` still matches after a mismatch, so the work is
+/// the two lengths added, never multiplied.
+fn find_without_backing_up(bytes: &[u8], wanted: &[u8]) -> Option<usize> {
+    // `resume[i]`: the length of the longest proper prefix of
+    // `wanted[..=i]` that is also its suffix.
+    let mut resume = vec![0usize; wanted.len()];
+    let mut matched = 0;
+    for i in 1..wanted.len() {
+        while matched > 0 && wanted[i] != wanted[matched] {
+            matched = resume[matched - 1];
+        }
+        if wanted[i] == wanted[matched] {
+            matched += 1;
+        }
+        resume[i] = matched;
+    }
+    let mut matched = 0;
+    for (i, byte) in bytes.iter().enumerate() {
+        while matched > 0 && *byte != wanted[matched] {
+            matched = resume[matched - 1];
+        }
+        if *byte == wanted[matched] {
+            matched += 1;
+        }
+        if matched == wanted.len() {
+            return Some(i + 1 - matched);
+        }
+    }
+    None
 }
 
 impl Bytes {
@@ -182,8 +218,9 @@ impl Bytes {
     }
 
     /// The first position at or after `from` where `wanted` begins, as
-    /// `Bytes.find` defines it: `None` when `from` is past the end, and no
-    /// bytes at all are found at `from`.
+    /// `Bytes.find` defines it: `None` when `from` is past the end, and the
+    /// empty `wanted` begins at `from`. Linear in the two lengths, whatever
+    /// the bytes: `wanted` may come from the input (a multipart boundary).
     pub fn find(&self, from: usize, wanted: &[u8]) -> Option<usize> {
         let bytes = self.as_slice();
         if from > bytes.len() {
@@ -197,16 +234,27 @@ impl Bytes {
             return None;
         }
         // The candidates are the places the first byte is, which the
-        // standard library finds a word at a time.
+        // standard library finds a word at a time. A candidate that fails
+        // late was work thrown away (`aaaa…` searched for `aa…ab` fails
+        // every one at its last byte), so past a budget of it the search
+        // goes on with one that never looks back.
         let last = rest.len() - wanted.len();
+        let budget = 64 + 4 * wanted.len();
+        let mut wasted = 0;
         let mut at = 0;
         while at <= last {
             let found = rest[at..=last].iter().position(|b| *b == first)?;
             at += found;
-            if &rest[at + 1..at + wanted.len()] == more {
+            let tail = &rest[at + 1..at + wanted.len()];
+            let same = tail.iter().zip(more).take_while(|(a, b)| a == b).count();
+            if same == more.len() {
                 return Some(from + at);
             }
             at += 1;
+            wasted += same + 1;
+            if wasted > budget {
+                return find_without_backing_up(&rest[at..], wanted).map(|found| from + at + found);
+            }
         }
         None
     }
@@ -335,6 +383,57 @@ mod tests {
                         bytes.find(from, wanted),
                         plain(text, from, wanted),
                         "{text:?} from {from} for {wanted:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Inputs whose candidates fail late, long enough to pass the budget
+    /// and finish in the search that doesn't back up: the same answers.
+    #[test]
+    fn find_agrees_with_a_plain_search_when_candidates_fail_late() {
+        let plain = |bytes: &[u8], from: usize, wanted: &[u8]| {
+            (from..=bytes.len()).find(|i| bytes[*i..].starts_with(wanted))
+        };
+        let run = |unit: &[u8], times: usize, end: &[u8]| {
+            let mut out = unit.repeat(times);
+            out.extend_from_slice(end);
+            out
+        };
+        let texts = [
+            run(b"a", 3000, b""),
+            run(b"a", 3000, b"b"),
+            run(b"ab", 1500, b"abc"),
+            run(b"aab", 1000, b"aaab"),
+            run(b"\xff\x00", 1200, b"\xff\xff"),
+        ];
+        let wanteds = [
+            run(b"a", 40, b"b"),
+            run(b"a", 400, b""),
+            run(b"ab", 30, b"c"),
+            run(b"ab", 30, b"abc"),
+            run(b"aab", 20, b"aaab"),
+            run(b"\xff\x00", 50, b"\xff\xff"),
+            run(b"a", 2999, b"b"),
+        ];
+        for text in &texts {
+            let bytes = Bytes::from(&text[..]);
+            for wanted in &wanteds {
+                for from in [
+                    0,
+                    1,
+                    7,
+                    text.len() / 2,
+                    text.len().saturating_sub(41),
+                    text.len(),
+                ] {
+                    assert_eq!(
+                        bytes.find(from, wanted),
+                        plain(text, from, wanted),
+                        "{} bytes from {from} for {} bytes",
+                        text.len(),
+                        wanted.len()
                     );
                 }
             }

@@ -367,9 +367,12 @@ impl Session {
     /// The error for a run of `main` that stopped at code with nothing to
     /// run ([`RunError::Unreachable`]), in the body of global `at`: an open
     /// goal standing for data (D3777), or else a branch the kernel found
-    /// impossible, which a program that relies on no proof's goal never
-    /// reaches.
-    pub fn unreachable_diagnostic(&self, at: Option<&str>, span: Span) -> Diagnostic {
+    /// impossible. A program that relies on a `?` gets there when the goal's
+    /// statement is false (so does a native given a value its type's proof
+    /// rules out, which names no body): `E-UNREACHABLE`. One that relies on
+    /// none never does, so there it is an internal error.
+    pub fn unreachable_diagnostic(&self, at: Option<&str>, main: &Main) -> Diagnostic {
+        let span = main.span;
         let g = &self.elab.ev();
         let at = at.map(|name| stitchwort_rt::host::split_goal_name(name).0);
         let id = at.and_then(|name| {
@@ -386,6 +389,16 @@ impl Session {
                 .with_label(span, "while running this");
         }
         let place = id.map_or(String::new(), |id| format!(" in `{}`", g.def(id).name()));
+        if !main.goals.is_empty() {
+            return Diagnostic::error(
+                "E-UNREACHABLE",
+                format!(
+                    "the program reached a branch that can't be reached{place}: a proof it \
+                     relies on is an open goal (`?`) whose statement is false"
+                ),
+            )
+            .with_label(span, "while running this");
+        }
         Diagnostic::error(
             "E-INTERNAL",
             format!("internal error: the program reached a branch that can't be reached{place}"),
