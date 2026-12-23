@@ -243,6 +243,16 @@ def main(): {IO} () :=
     same_trace(source);
 }
 
+/// Every operation compiled code does inline on small numbers, on pairs at
+/// the edges of a word: each side large in turn, both, and results that
+/// cross out of a word or back.
+#[test]
+fn arithmetic_agrees_at_the_edges_of_a_word() {
+    let (source, expected) = crate::small_numbers::small_numbers();
+    assert_eq!(agrees(&source).trim_end(), expected.trim_end());
+    same_trace(&source);
+}
+
 /// `Text.repeat` and `Array.replicate` with a count that would need more
 /// memory than exists run out of steps in native code as on the machine
 /// (they are charged before the result is built), called directly or as

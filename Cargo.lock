@@ -1235,6 +1235,7 @@ dependencies = [
  "lsp-server",
  "lsp-types",
  "nix",
+ "num-bigint",
  "object",
  "rustix",
  "rustyline",

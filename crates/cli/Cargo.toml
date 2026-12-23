@@ -75,6 +75,8 @@ stitchwort-bench.workspace = true
 # this dependency).
 cli-with-dev = { package = "stitchwort-cli", path = ".", features = ["dev"] }
 insta.workspace = true
+# The answers in the native tests' `small_numbers.rs`, shared with `optimize.rs`.
+num-bigint.workspace = true
 # Reading back the `program.o` that `build` writes.
 object = { workspace = true, features = ["read_core", "macho", "elf"] }
 

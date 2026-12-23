@@ -25,6 +25,7 @@ mod relocatable;
 mod reuse;
 mod roots;
 mod s6;
+mod small_numbers;
 mod specialised;
 mod spike;
 mod tail_shapes;
