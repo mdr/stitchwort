@@ -431,3 +431,34 @@ def main(): {IO} () :=
         assert!(steps <= 28, "{steps} steps\n{program}");
     });
 }
+
+/// Whether an unread constant takes work to compute is found without
+/// walking what it is made of over and over: each of these holds the one
+/// before twice, so reading them all through would never end (SW-7513).
+#[test]
+fn an_unread_constant_of_shared_constants_builds_and_runs() {
+    let levels = 40;
+    let mut source = String::from(
+        "import Std (IO, Nat)\n\
+         type Tree = | Leaf | Node (left right: Tree)\n\
+         def t0: Tree := Leaf\n",
+    );
+    for i in 1..=levels {
+        let before = i - 1;
+        source += &format!("def t{i}: Tree := Node t{before} t{before}\n");
+    }
+    source += &format!(
+        r#"
+def skip (unused: a) (n: Nat): Nat := match n with
+  | Zero => 7
+  | Succ m => skip (m, n) m
+
+def main(): {{IO}} () :=
+  let k := match IO.readLine() with
+    | Some line => line.length
+    | None => 3
+  IO.print "${{skip (t{levels}, k) k}}"
+"#
+    );
+    assert_eq!(agrees(&source), "7\n");
+}

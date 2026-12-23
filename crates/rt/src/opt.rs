@@ -850,9 +850,11 @@ impl Cx {
         }
     }
 
-    /// Copy `h`, which nothing calls, no longer counts as one of its
-    /// function's copies or against the budget. Each is followed by a copy
-    /// that does count, so there are at most twice as many in all.
+    /// Copy `h`, in whose place a call takes a copy made from it, no longer
+    /// counts as one of its function's copies or against the budget. That
+    /// copy counts, so there are at most twice as many in all. It may still
+    /// call `h`, where a call in its body passes something else, which
+    /// leaves at most one live copy uncounted each time.
     fn give_back(&mut self, h: usize) {
         if let (Some((size, bound)), Some(origin)) = (self.sizes.get(&h), self.origin.get(&h))
             && let Some(made) = self.copies_of.get_mut(&(*origin, *bound))
@@ -2753,21 +2755,34 @@ impl Simp<'_> {
     /// Whether evaluating `e` only reads values and builds functions and
     /// constructors of them, so that a result nothing reads can be left out.
     /// A constant is computed when it's first read, so only one whose body is
-    /// such a value already counts.
+    /// such a value already counts. At most [`FOLD_SIZE`] nodes are read: a
+    /// constant read twice by each of a chain of them would be walked a
+    /// number of times that doubles with each.
     fn only_builds(&self, e: &Expr) -> bool {
-        match e {
-            Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => {
-                a.iter().all(|x| self.only_builds(x))
+        let mut seen = 0;
+        let mut todo = vec![e];
+        while let Some(e) = todo.pop() {
+            seen += 1;
+            if seen > FOLD_SIZE {
+                return false;
             }
-            Expr::Global(g) => match &self.cx.globals[g.0 as usize].kind {
-                // `Erased` stands for one being simplified ([`Cx::global`]).
-                GlobalKind::Constant { body } => {
-                    !matches!(body.expr, Expr::Erased) && self.only_builds(&body.expr)
+            match e {
+                Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => {
+                    todo.extend(a);
                 }
-                GlobalKind::Function { .. } | GlobalKind::Native(_) => true,
-            },
-            _ => trivial(e),
+                Expr::Global(g) => match &self.cx.globals[g.0 as usize].kind {
+                    // `Erased` stands for one being simplified ([`Cx::global`]).
+                    GlobalKind::Constant { body } if matches!(body.expr, Expr::Erased) => {
+                        return false;
+                    }
+                    GlobalKind::Constant { body } => todo.push(&body.expr),
+                    GlobalKind::Function { .. } | GlobalKind::Native(_) => {}
+                },
+                _ if trivial(e) => {}
+                _ => return false,
+            }
         }
+        true
     }
 
     /// Whether a function whose body is a match of type `t` with `arms` on
