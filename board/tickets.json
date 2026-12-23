@@ -1,5 +1,5 @@
 {
-  "next": 7559,
+  "next": 7561,
   "tickets": [
     {
       "id": 47,
@@ -69705,7 +69705,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).\n\n23 Dec 11:12: two more false warnings to check it against, from lane/SW-7552: bench/compare/fannkuch's reverse (decreasing) and n-body (one copy, at the start).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70452,14 +70452,14 @@
     {
       "id": 7546,
       "title": "State with Partial in the row costs 16,437 instructions a step, with IO 10,645, two states 20,180: no plan covers these open rows (SW-7542's table)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.",
+      "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.\n\n23 Dec 11:12: SW-7552 measured State with Partial at about 27,000 instructions a step, also with SW-7542: any open-ended loop with state pays it. Worth more than its place in the backlog; include it in SW-7545's design note.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70538,14 +70538,14 @@
     {
       "id": 7552,
       "title": "Lean benchmarks 2: countdown, collatz, fannkuch and n-body in both languages",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.",
+      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.\n\n23 Dec 11:12: Sonnet done in 20 min (est. 45); reviewed: fair pairs. Waits for SW-7551's keys, then both merge. First look, one run each: countdown 1.6 times Lean (with SW-7542), collatz 4.0, fannkuch about 8, n-body about 15.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70553,7 +70553,7 @@
     {
       "id": 7553,
       "title": "Lean benchmarks 3: deriv, unionfind, nqueens and k-nucleotide in both languages (absorbs SW-2457)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70635,6 +70635,36 @@
         "kind:bug"
       ],
       "body": "From SW-7542. Check after SW-7499's fix to that warning, and once SW-7542 is merged; the interpreter and other runtimes may still copy.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7559,
+      "title": "Records of Floats and Float arithmetic are slow in compiled code: n-body takes about 15 times Lean's cycles, 130 G instructions against 7 G",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7552 (bench/compare/n-body, first look, one run). A sample is topped by the runtime's primitive dispatch (prims::eval, sw_prim, charge_prim, to_f64). spectral-norm, also Floats, was 0.83 of Lean on 22 Dec, so find what differs. fannkuch (about 8 times) and collatz (4 times) to be split by cause in the same diagnosis.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7560,
+      "title": "A fold over a range builds the whole list first: (2 ..< 3000000).foldLeft with a Partial callback holds 196 MB and costs a third of collatz's time",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7552: written as plain recursion, collatz takes 9.05 G cycles, not 13.7 G. Lean's for over a range allocates nothing. See what SW-7513 (folds written naturally) covers and why not this one.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
