@@ -121,6 +121,9 @@ struct Inline {
     ops: Option<Rc<Term>>,
 }
 
+/// A variant's body, under its parameters; `None` if it can't be made.
+type MadeBody = Option<Rc<Term>>;
+
 /// One simplification: what it may still do.
 struct Simp {
     /// Inlining and beta steps left ([`FUEL`]).
@@ -149,7 +152,7 @@ pub struct Specialiser<'g> {
     rows: RefCell<HashMap<DefId, Rc<[usize]>>>,
     /// Per definition: its empty-row variant's body (under its parameters),
     /// or `None` if it can't be made; and its other variants'.
-    bodies: RefCell<HashMap<(DefId, Variant), Option<Rc<Term>>>>,
+    bodies: RefCell<HashMap<(DefId, Variant), MadeBody>>,
     inlines: RefCell<HashMap<DefId, Option<Rc<Inline>>>>,
     /// Per definition: its body simplified, if it calls a row eliminator
     /// with `Empty` or sequences with a fact.

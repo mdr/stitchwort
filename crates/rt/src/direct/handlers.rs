@@ -16,6 +16,17 @@
 //! identified by its two lambdas, so every inlined copy of one library
 //! handler shares one convention and one set of twins.
 //!
+//! **Beside operations that never resume** (SW-7580). A handler at a row
+//! whose other operations are all final (`{Fail}`, or a user's own whose
+//! answer has no values) is lowered to the first form too, with a
+//! computation for its answer ([`crate::final_rows`]): each of the other
+//! abilities' operations is one more clause that never resumes, whose
+//! result performs it again outside ([`ends_the_run`]). So nothing below
+//! treats it differently, except that code of a smaller row meets the
+//! handler through a signature map. A [`View`] is a convention seen through
+//! one ([`maps`]); a twin is made for a function and a view, and what it
+//! raises is named as the handler's own row has it.
+//!
 //! **The result of direct code.** `T(c, s)` computes `Direct_C(c, s)`: run
 //! `c` under the handler from state `s`, giving `Done(v, s′)` (it returned
 //! `v`) or `Raised(o, s′)` (it performed `o`, whose clause never resumes;
@@ -44,6 +55,7 @@
 //! | `apply (λ…)(as…)` | the lambda's body, inlined |
 //! | `let x = e; c`, `e` a closure literal or a computation, read once | `T(c, s)`, reading `e` where `x` is run or applied |
 //! | `let`, `match`, `if`, `switch` | the same, `T` in the body or arms |
+//! | `translate m c`, under a handler whose row holds other abilities | `T(c, s)` in the view through `m`, if `m` only renames operations |
 //! | `handle c with inner`, `inner` transparent (§2.8: every clause forwards its operation unchanged, or never resumes and catches one that is Abort here) | `match T(c, s) { Done(v, s₁) => T(inner's return clause on v, s₁); Raised(o, s₁) => T(inner's clause for o, s₁), or the same `Raised` if it forwards o }` |
 //! | anything else (`apply g(…)` of an unknown function, a variable, another handler) | the residual fold |
 //!

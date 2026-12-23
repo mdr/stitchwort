@@ -180,8 +180,9 @@ and one set of twins.
 A handler **qualifies** as a convention if it is at the closed row (the
 fold is `%EffectFoldStateComp` under `%EffectRunPure`, for a handler
 written for a closed row, or `%EffectFoldState`, for one written for any
-row, such as `State.run`, and used at the empty one: SW-7542), and every clause is Tail or Abort on
-fusion's and the classifier's reading. `runFrom` does. A handler with a
+row, such as `State.run`, and used at the empty one: SW-7542), or at a
+row whose other operations never resume (`{Fail}`: SW-7580, §3.1), and
+every clause is Tail or Abort on fusion's and the classifier's reading. `runFrom` does. A handler with a
 General clause doesn't qualify, and keeps today's path whole (§3).
 
 The handle site is rewritten to
@@ -444,7 +445,8 @@ value, state and tag without a cell.
 | Resumes once but does more afterwards (`let r := k v; f r`) | not a convention: today's path | none in the benchmarks |
 | Resumes twice or more | not a convention: today's path | `Each.collect`'s `fork` |
 | Keeps `k` for later (in a value, under a lambda) | not a convention: today's path | open-row state handlers: `IO.simulateWith`, `Terminal.toIO`, `scriptedHost` |
-| Handler at an open row (other abilities pass through it) | not a convention yet (§3.1) | `Fail.toResult` over `{Fail, IO}` code |
+| Handler with a state, beside abilities whose operations never resume | their operations are one more Abort clause (§3.1) | `State.run` in `{Fail}` code: union-find |
+| Handler beside an ability whose operations may be resumed | not a convention yet (§3.1) | `Fail.toResult` over `{Fail, IO}` code |
 
 "Today's path" inside a twin means a residual fold; a handler that
 doesn't qualify as a convention at all is simply left as it is.
@@ -464,9 +466,42 @@ middle of direct code. Koka does this by "yielding": each pending call
 returns a marker and adds itself to a continuation, which costs time in
 proportion to the depth for every such operation
 (`effect-runtime.md` §3). That is the quadratic behaviour the present
-runtime was built to remove. So open-row handlers are out of scope
-until a real program wants one; `Partial` as the only other ability is
-the exception, and is §6.
+runtime was built to remove. So such handlers are out of scope here
+([open-row-handlers.md](open-row-handlers.md) has the later stages);
+`Partial` as the only other ability is the exception, and is §6.
+
+**Built (SW-7580): a row whose operations never resume.** An operation
+whose answer has a type without values (`Fail.stop: Text → {Fail} Empty`,
+or a user's own) ends the run, so there is nothing to yield: a computation
+at such a *failure row* is its result or its first operation. A state
+handler there that is given its state at once is lowered to the closed
+row's form, whose result is a computation:
+
+```text
+bind (foldComp done call c) (go => go s)
+  = apply %EffectRunPure(%EffectFoldStateComp(done', call', c))(s)
+```
+
+with `call'` performing another ability's operation again, outside
+(`Call(o, done-k)`), as one more clause that uses neither `k` nor the
+jump. So the conventions, twins, entries and residual folds above serve it
+unchanged. Two things are new:
+
+- Which rows are failure rows is read from the operations' answer types
+  (`crates/rt/src/final_rows.rs`), when the program is lowered. A function
+  written for any row gets a copy for failure rows (`State.run[final]`),
+  as for the empty one, only where that brings a state handler into view.
+- A computation moved into a larger row (`%EffectTranslate(m, c)`: a
+  `{Fail}` function called in `{State, Fail}` code) is translated in
+  place. Its signature map is read as a renaming of operations
+  (`crates/rt/src/direct/maps.rs`), and a twin is made per function,
+  convention and renaming.
+
+Left to the runtime: a handler not given its state at once, or given one
+that might itself stop the run; a clause that resumes on some paths and
+fails on others; a clause that captures; a catch inside the state's
+computation (`State.run s (() => … Fail.toResult …)`), whose row holds
+operations that resume.
 
 ## 4. Code size
 
@@ -827,7 +862,8 @@ value, state and tag in registers. It can't be written in Stitchwort,
 so its ceiling is a spike on a branch, per the rethink's §4.4. No
 number until then.
 
-Not planned: open-row handlers (§3.1), continuation-passing twins for
+Not planned: handlers beside operations that may be resumed (§3.1; designed in
+[open-row-handlers.md](open-row-handlers.md)), continuation-passing twins for
 General clauses (§3), JavaScript.
 
 ## 8. What it does to the abstraction tax

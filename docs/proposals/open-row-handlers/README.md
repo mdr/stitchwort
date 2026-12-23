@@ -16,4 +16,6 @@ and count instructions with `/usr/bin/time -l` at 100,000 and 200,000 nodes.
 | `io-out` | `State` with `IO`: the loop returns `Done`, or `Out` with what is left when it meets an `IO` operation | `state-io` |
 | `io-plain` | not a stage: the state passed by hand in code at `{IO}`, which costs 746 a step today | |
 | `two-one` | two states as one ability with a pair for its state | `two-states` |
+| `user-both` | `state-fail` with a state-like and a failing ability of the program's own | `state-fail` |
+| `user-state`, `user-fail` | one of the program's own, the other std's | `state-fail` |
 | `partial-hand` | `State` with `Partial`: the state as an argument of the `{Partial}` loop | `state-partial` |
