@@ -11,11 +11,13 @@
 //! - **Which `let`s.** The value's parts are variables, constants or such
 //!   values themselves (a literal list). Never a call or arithmetic: moving
 //!   one may keep an array alive past a change to it, which then copies.
-//! - **Where to.** Down through `let`s whose values don't read `x`, to a
-//!   branch that doesn't test `x` and has an arm that doesn't read it (an
-//!   impossible arm doesn't count); then a copy at the head of each arm that
-//!   does, and on down from there. If every arm reads `x`, it stays: moving
-//!   it would only copy code. Never into a lambda, which may run many times.
+//! - **Where to.** Down through other `let`s, into the body or the value,
+//!   whichever alone reads `x` (a handler twin's branches are often the
+//!   value of a step), to a branch that doesn't test `x` and has an arm that
+//!   doesn't read it (an impossible arm doesn't count); then a copy at the
+//!   head of each arm that does, and on down from there. If every arm reads
+//!   `x`, it stays: moving it would only copy code. Never into a lambda,
+//!   which may run many times.
 //! - **Nothing is held longer.** What `v` captures was held from the outer
 //!   `let` on, so no array gains a second holder; in the arms that don't
 //!   read `x` it loses one.
@@ -83,7 +85,11 @@ fn place(e: &mut Expr, x: Slot, value: &Expr) {
 fn arms_to_sink_to(e: &mut Expr, x: Slot) -> Option<Vec<&mut Expr>> {
     let (scrutinee, arms): (&Expr, Vec<&mut Expr>) = match e {
         Expr::Let(_, value, body) => {
-            return (reads(value, x) == 0).then(|| arms_to_sink_to(body, x))?;
+            return match (reads(value, x), reads(body, x)) {
+                (0, _) => arms_to_sink_to(body, x),
+                (_, 0) => arms_to_sink_to(value, x),
+                _ => None,
+            };
         }
         Expr::If(c, t, f) => (&**c, vec![&mut **t, &mut **f]),
         Expr::Match(c, _, arms) => (&**c, arms.iter_mut().map(|Arm { body, .. }| body).collect()),
@@ -185,16 +191,36 @@ mod tests {
 
     #[test]
     fn read_in_a_nested_branch() {
-        // Past a `let` that doesn't read it, then down two branches.
+        // Past a `let` that doesn't read it, then down three branches.
         let nest = |inner: Expr| {
             let inner = Expr::Let(7, Box::new(other()), Box::new(inner));
-            let tree = iff(Expr::Local(1), other(), inner);
+            let tree = iff(
+                Expr::Local(1),
+                other(),
+                switch(vec![other(), inner], other()),
+            );
             Expr::Let(6, Box::new(other()), Box::new(tree))
         };
         becomes(
             bound(nest(iff(Expr::Local(6), call(vec![x()]), other()))),
             nest(iff(Expr::Local(6), bound(call(vec![x()])), other())),
         );
+    }
+
+    #[test]
+    fn read_in_a_branch_that_is_another_value() {
+        let step = |arm| {
+            let value = iff(Expr::Local(1), arm, other());
+            Expr::Let(6, Box::new(value), Box::new(call(vec![Expr::Local(6)])))
+        };
+        becomes(bound(step(call(vec![x()]))), step(bound(call(vec![x()]))));
+        // The code after it reads it as well.
+        let value = iff(Expr::Local(1), x(), other());
+        unchanged(bound(Expr::Let(
+            6,
+            Box::new(value),
+            Box::new(call(vec![x()])),
+        )));
     }
 
     #[test]
