@@ -167,7 +167,7 @@
 </section>
 
 <section data-slug="lex-then-parse" data-title="Lex, then parse">
-  <p>A grammar with operators or brackets is easier in two passes. A lexer is a <code>Parse</code> parser of characters whose tokens are wrapped in <code>Parse.located</code>, which keeps where each was read. A token parser reads a list of those tokens with the same <code>many</code>, <code>oneOf</code>, <code>sepBy</code> and <code>chainLeft</code>; <code>Parse.one</code> takes the next token if a function gives a value for it. <code>Parse.tokens</code> runs both, and when the second fails the message names the line and column of the token, what was expected, and the token as it was written.</p>
+  <p>A grammar with operators or brackets is easier in two passes. A lexer is a <code>Parse</code> parser of characters whose tokens keep where each was read; <code>Parse.lexer</code> makes one from a parser of the spaces between tokens and a parser of one token, and reads the spaces before, between and after them. A token parser reads a list of those tokens with the same <code>many</code>, <code>oneOf</code>, <code>sepBy</code> and <code>chainLeft</code>; <code>Parse.one</code> takes the next token if a function gives a value for it. <code>Parse.tokens</code> runs both, and when the second fails the message names the line and column of the token, what was expected, and the token as it was written.</p>
   <pre data-src="41-lex-then-parse.sw"></pre>
 </section>
 

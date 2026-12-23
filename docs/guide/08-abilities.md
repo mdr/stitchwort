@@ -391,7 +391,7 @@ A choice always backs up: when one alternative fails, the next starts from the s
 
 ### Lex, then parse
 
-A grammar with operators and brackets is easier in two passes: a lexer reads the characters into tokens, and a parser reads the tokens. Both are written with the same combinators. A lexer is a `{Parse Char}` parser whose value is a token wrapped in `Parse.located`, which keeps where the token was read (`offset` and `length`, in characters); a token parser is a `{Parse (Parse.Located Token)}` parser, and `Parse.tokens` runs the two one after the other:
+A grammar with operators and brackets is easier in two passes: a lexer reads the characters into tokens, and a parser reads the tokens. Both are written with the same combinators. A lexer is a `{Parse Char}` parser that gives the tokens, each a `Parse.Located Token`, which keeps where the token was read (`offset` and `length`, in characters). `Parse.lexer blanks token` makes one from a parser of what separates tokens and a parser of one token: it reads the blanks before the first token, between tokens and after the last one. A token parser is a `{Parse (Parse.Located Token)}` parser, and `Parse.tokens` runs the two one after the other:
 
 <!-- snippet: abilities.sw#lex-parse -->
 ```stitchwort
@@ -409,25 +409,22 @@ type Expr =
   | Add (left: Expr) (right: Expr)
   | Mul (left: Expr) (right: Expr)
 
-def lexToken(): {Parse Char} Parse.Located Token :=
-  Parse.spaces()
-  Parse.located (() =>
-    Parse.oneOf [
-      () => Num nat(),
-      () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
-      () =>
-        char '+'
-        Plus,
-      () =>
-        char '*'
-        Times,
-      () =>
-        char '('
-        Open,
-      () =>
-        char ')'
-        Close
-    ])
+def token(): {Parse Char} Token := Parse.oneOf [
+  () => Num nat(),
+  () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
+  () =>
+    char '+'
+    Plus,
+  () =>
+    char '*'
+    Times,
+  () =>
+    char '('
+    Open,
+  () =>
+    char ')'
+    Close
+]
 
 def operandOf (token: Parse.Located Token): Option Expr :=
   token
@@ -457,10 +454,11 @@ def expression(): {Parse (Parse.Located Token)} Expr := Parse.recursive (self =>
     symbol "'+'" Plus
     (left right => Add left right)))
 
-def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.many lexToken) expression
+def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.lexer Parse.spaces token) expression
 
 test "lex, then parse" :=
   toResult (() => parseExpression "1 + 2 * (x + 3)") == Ok (Add (Lit 1) (Mul (Lit 2) (Add (Var "x") (Lit 3))))
+test "spaces around the tokens" := toResult (() => parseExpression " 1 + 2 ") == Ok (Add (Lit 1) (Lit 2))
 test "a bad token" :=
   toResult (() => parseExpression "1 + * 2") == Err "line 1, column 5: expected an operand or '(', got '*'"
 test "the end of the input" :=
@@ -468,10 +466,10 @@ test "the end of the input" :=
     == Err "line 1, column 7: expected '*', '+' or ')', got the end of the input"
 test "a character no token starts with" :=
   toResult (() => parseExpression "1 + ?")
-    == Err "line 1, column 5: expected a number, a name, '+', '*', '(' or ')', got '?'"
+    == Err "line 1, column 5: expected a number, a name, '+', '*', '(', ')' or the end of the line, got '?'"
 ```
 
-`Parse.one what select` reads the next token if `select` gives a value for it and fails with "expected `what`" if not, so `operandOf` says which tokens are operands and what an operand means. `Parse.span1` is the same for a run of tokens that pass a test (`takeWhile1` for any items). A selector is a named function, with the token's type written, because a record pattern in a lambda (`match some | { value = Num value, .. } => …`) needs to know the type it matches where the lambda is checked, and that type is only known from the parser's signature once the call is done. The rest is as for characters: `oneOf`, `many`, `chainLeft` and `recursive` work on tokens, and so do the `Parse.Reads` and `Parse.Runs` lemmas. A recursive rule that passes something down, such as the layout a nested part is read at, is `Parse.recursiveWith (self argument => …) first`, with `self` taking the argument. A lexer in which every character belongs to some token (spaces and comments included) is `Parse.locatedToEnd lexeme`, where `lexeme` reads one token from the characters left: it keeps no handler per token, so it is about a third faster than `many` of `located` (a lexeme that fails then fails the whole lex). A lexer with something to give besides its tokens, such as the comments after the last one, returns a pair and goes through `Parse.tokensWith`, whose parser takes the second part. `Parse.lastRead start Parse.mark()` is the last item read since `start`.
+`Parse.one what select` reads the next token if `select` gives a value for it and fails with "expected `what`" if not, so `operandOf` says which tokens are operands and what an operand means. `Parse.span1` is the same for a run of tokens that pass a test (`takeWhile1` for any items). A selector is a named function, with the token's type written, because a record pattern in a lambda (`match some | { value = Num value, .. } => …`) needs to know the type it matches where the lambda is checked, and that type is only known from the parser's signature once the call is done. The rest is as for characters: `oneOf`, `many`, `chainLeft` and `recursive` work on tokens, and so do the `Parse.Reads` and `Parse.Runs` lemmas. A recursive rule that passes something down, such as the layout a nested part is read at, is `Parse.recursiveWith (self argument => …) first`, with `self` taking the argument. A lexer written by hand wraps each token in `Parse.located`, and has to read the blanks after the last token as well as those before each one: `Parse.many` of "spaces, then a token" stops before the spaces that end `"1 + 2 "`, and the parse fails there. A lexer in which every character belongs to some token (spaces and comments included) is `Parse.locatedToEnd lexeme`, where `lexeme` reads one token from the characters left: it keeps no handler per token, so it is about a third faster than `many` of `located` (a lexeme that fails then fails the whole lex). A lexer with something to give besides its tokens, such as the comments after the last one, returns a pair and goes through `Parse.tokensWith`, whose parser takes the second part. `Parse.lastRead start Parse.mark()` is the last item read since `start`.
 
 Errors are in the source's terms. A failure in the lexer reads as it does for `Parse.all`. A failure in the token parser names the line and column of the token it stopped at, what it expected, and the token as it was written (`got '*'`), or "got the end of the input" when it ran out; `Parse.tokens` works these out from each token's `offset` and `length`, so a token needs no `Show`. To keep the failure itself and map it your own way, run `Parse.run tokens parser`: its `offset` counts tokens.
 
