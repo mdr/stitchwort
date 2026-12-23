@@ -1,0 +1,47 @@
+namespace Agree
+
+import Std (Byte, Bytes, Http, Text, List)
+
+def unhexOnto (done: List Byte): (bytes: List Byte) → List Byte
+  | [high, low, ..rest] =>
+    match (high.hexDigit, low.hexDigit) with
+      | (Some h, Some l) => unhexOnto [Byte.wrap (h * 16 + l), ..done] rest
+      | _ => done.reverse
+  | _ => done.reverse
+
+def unhex (text: Text): Bytes := Bytes.fromList (unhexOnto [] text.utf8.toList)
+
+def small: Http.Limits := { requestLine = 40, headers = 60, headerLines = 3, body = 10 }
+
+-- Lines of "label TAB hex": each must read the same through a reader, cut in two at every place and fed
+-- a byte at a time, as through Http.read. Mode `gen FROM TO` checks the library's own generated cases.
+def loop (limits: Http.Limits) (count fails: Nat): {IO, Partial} () := match IO.readLine () with
+  | None => IO.print "END ${count} cases, ${fails} failing"
+  | Some line =>
+    let (label, hex) := (line.splitOnce "\t").getOrElse ("", line)
+    if Http.Wire.Tests.agreesHoweverCut (unhex hex) (limits := limits) then loop limits (count + 1) fails
+    else
+      IO.print "FAIL ${label} ${hex}"
+      loop limits (count + 1) (fails + 1)
+
+def main(): {IO, Partial} () :=
+  let args := IO.args ()
+  let mode := args.head.getOr "cuts"
+  if mode == "gen" then
+    let from := ((args.get 1).flatMap (.toNat)).getOr 0
+    let to := ((args.get 2).flatMap (.toNat)).getOr 100
+    let inputs := (List.range from to).map Http.Wire.Tests.generated
+    let kinds := inputs.map (bytes => ((Http.Wire.Tests.readAll bytes).reverse.head.getOr "more").take 7)
+    let bad := (List.range from to).filter (n => ¬Http.Wire.Tests.agreesHoweverCut (Http.Wire.Tests.generated n))
+    let badSmall := (List.range from to).filter (n =>
+      ¬Http.Wire.Tests.agreesHoweverCut (Http.Wire.Tests.generated n) (limits := small))
+    let sampled := (List.range from to).filter (n =>
+      ¬Http.Wire.Tests.agreesSampled
+        (Http.Wire.Tests.generated n)
+        (Http.Wire.Tests.roll n)
+        (limits := { requestLine = 30, headers = 50, headerLines = 3, body = 10 }))
+    IO.print
+      "generated ${from}..${to}: failing ${bad}, under small limits ${badSmall}, sampled under the test's limits ${sampled}"
+    IO.print
+      "refused ${(kinds.filter (== "refused")).length}, more ${(kinds.filter (== "more")).length}, requests read ${(inputs.map (bytes => (Http.Wire.Tests.readAll bytes).length)).foldLeft 0 (+)}"
+  else loop (if mode == "cutsmall" then small else Http.Limits.default) 0 0

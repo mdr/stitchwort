@@ -180,6 +180,41 @@ pub(crate) const REGISTRY: &[Spec] = &[
               `allow` per lint, as many as needed (docs/syntax.md, \"Lints\")",
     },
     Spec {
+        name: "json",
+        targets: &[Target::DataType, Target::Record],
+        argument: "",
+        doc: "the type converts to and from JSON: it gets its `Json.Codec`, written from its \
+              declaration (docs/syntax.md, \"Marks\")",
+    },
+    Spec {
+        name: "json.name",
+        targets: &[Target::Ctor, Target::Field],
+        argument: "NAME",
+        doc: "a field's key, or a constructor's tag, in the JSON of a type marked `@[json]` \
+              (without it, the Stitchwort name)",
+    },
+    Spec {
+        name: "json.tag",
+        targets: &[Target::DataType],
+        argument: "KEY",
+        doc: "the key that says which constructor a JSON object is, for a type marked \
+              `@[json]` (without it, `tag`)",
+    },
+    Spec {
+        name: "json.text",
+        targets: &[Target::Field],
+        argument: "",
+        doc: "a `Nat` or `Int` field of a type marked `@[json]` is written as text, \
+              `\"123\"`, so no reader loses its digits",
+    },
+    Spec {
+        name: "json.digits",
+        targets: &[Target::Field],
+        argument: "",
+        doc: "a `Nat` or `Int` field of a type marked `@[json]` is written as a JSON number \
+              with all its digits, which readers that keep numbers as floats round past 2^53",
+    },
+    Spec {
         name: "js.tag",
         targets: &[Target::DataType],
         argument: "KEY",
@@ -289,6 +324,103 @@ fn spec(a: &Attribute) -> Result<&'static Spec> {
         d = d.with_note(format!("did you mean `{best}`?"));
     }
     Err(d.with_note(known()))
+}
+
+/// The error for a definition `name` that failed with `d`, in the user's
+/// terms: a field's description that a mark generated
+/// (`stitchwort_syntax::marks`) fails for want of an instance when the
+/// field's type has no codec, and the way out is on the field or its type.
+pub(crate) fn mark_field_error(name: &str, d: Diagnostic) -> Diagnostic {
+    use stitchwort_syntax::marks;
+    // A proof field is decided again when a value is read.
+    let no_instance = d.kind == stitchwort_syntax::Kind::NoInstance;
+    if no_instance && let Some((mark, ty)) = marks::generated_reader(name) {
+        let mut out = Diagnostic::error(
+            "E-MARK-FIELD",
+            format!(
+                "`{ty}` is marked `@[{}]`, and this fact about its fields can't be decided when \
+                 a value is read",
+                mark.name
+            ),
+        );
+        if let Some(span) = d.primary_span() {
+            out = out.with_label(span, "no way to decide this");
+        }
+        return out.with_note(
+            "a proof field isn't written: reading a value checks the fact again, so it needs a \
+             `Decidable` instance; state it with a function that returns a `Bool`, or give the \
+             type its conversion by hand",
+        );
+    }
+    let Some((mark, ty, field)) = marks::generated_field(name) else {
+        return d;
+    };
+    if !no_instance {
+        return d;
+    }
+    let interface = mark
+        .interface
+        .strip_prefix("Std.")
+        .unwrap_or(mark.interface);
+    // The type is in the message alone, "no `I` instance for `T`": the
+    // rejected examples' snapshots pin that this still finds it.
+    let wanted = d
+        .message
+        .split_once(" instance for `")
+        .and_then(|(_, rest)| rest.strip_suffix('`'))
+        .unwrap_or("its type")
+        .to_string();
+    let field = match field.split_once('%') {
+        Some((ctor, field)) => format!("`{field}` of `{ctor}`"),
+        None => format!("`{field}`"),
+    };
+    let mut out = Diagnostic::error(
+        "E-MARK-FIELD",
+        format!(
+            "`{ty}` is marked `@[{}]`, and its field {field} holds a `{wanted}`, which has no \
+             `{interface}`",
+            mark.name
+        ),
+    );
+    if let Some(span) = d.primary_span() {
+        out = out.with_label(span, format!("`{wanted}` doesn't convert"));
+    }
+    let numbers: Vec<&str> = mark
+        .codecs
+        .iter()
+        .filter(|(_, ty, _)| *ty == wanted)
+        .map(|(attribute, ..)| *attribute)
+        .collect();
+    let named = wanted
+        .chars()
+        .all(|c| c.is_alphanumeric() || c == '.' || c == '_' || c == '\'');
+    if !numbers.is_empty() {
+        let list: Vec<String> = numbers.iter().map(|a| format!("`@[{a}]`")).collect();
+        out.with_note(format!(
+            "a `{wanted}` can be any size, and most JSON readers keep a number as a float, \
+             which is exact only up to 2^53: use `Safe{wanted}`, which stays inside that, or \
+             say how the field is written with {}",
+            list.join(" or ")
+        ))
+    } else if wanted.contains('→') || wanted.contains("->") {
+        out.with_note(
+            "a function can't be written out: keep it out of the type, or give the type its \
+             conversion by hand",
+        )
+    } else if named {
+        out.with_note(format!(
+            "only marked types convert: mark `{wanted}` with `@[{}]` where it is declared, or \
+             give it an instance of `{interface}` by hand. If `{wanted}` is marked, it and \
+             `{ty}` hold each other, which a mark can't follow yet: give one of them its \
+             instance by hand",
+            mark.name
+        ))
+    } else {
+        out.with_note(format!(
+            "only marked types convert: give `{wanted}` an instance of `{interface}`, or the \
+             field another type"
+        ))
+    }
 }
 
 /// Checks the attributes written at `place`: each known, allowed there, with
@@ -477,6 +609,55 @@ impl Elaborator {
     /// type's representation (§4.6) and keeps it. A type with none is
     /// resolved by the JS backend when an export reaches it (D612).
     pub(crate) fn data_attributes(&mut self, decl: &Decl, d: DataId) -> Result<()> {
+        let is_mark = |a: &Attribute| stitchwort_syntax::marks::Mark::of(&a.name.text).is_some();
+        let Decl::Data {
+            attrs,
+            ctors,
+            record,
+            ..
+        } = decl
+        else {
+            return Ok(());
+        };
+        let marked = attrs.iter().any(is_mark)
+            || ctors.iter().any(|c| {
+                c.attrs.iter().any(is_mark) || c.fields.iter().any(|b| b.attrs.iter().any(is_mark))
+            });
+        if !marked {
+            return self.js_attributes(decl, d);
+        }
+        // A mark's attributes are read where its instance is generated
+        // (`stitchwort_syntax::marks`); here only that each is where it may
+        // be. They say nothing about JavaScript, so the type's form there
+        // is decided without them.
+        let mut rest = decl.clone();
+        let Decl::Data { attrs, ctors, .. } = &mut rest else {
+            unreachable!()
+        };
+        let split = |attrs: &mut Vec<Attribute>, place: Place| -> Result<()> {
+            let marks: Vec<Attribute> = attrs.iter().filter(|a| is_mark(a)).cloned().collect();
+            check(&marks, place)?;
+            attrs.retain(|a| !is_mark(a));
+            Ok(())
+        };
+        let on_type = if *record {
+            Place::Record
+        } else {
+            Place::Target(Target::DataType)
+        };
+        split(attrs, on_type)?;
+        for ctor in ctors {
+            split(&mut ctor.attrs, Place::Target(Target::Ctor))?;
+            for field in &mut ctor.fields {
+                split(&mut field.attrs, Place::Target(Target::Field))?;
+            }
+        }
+        self.js_attributes(&rest, d)
+    }
+
+    /// [`Self::data_attributes`], for a declaration without a mark's
+    /// attributes.
+    fn js_attributes(&mut self, decl: &Decl, d: DataId) -> Result<()> {
         let Decl::Data {
             attrs,
             ctors,

@@ -129,7 +129,12 @@ fn lowered_module(
 ) -> Module {
     let lower = Lower::new(tree, text, file, errors).with_stack(stack);
     let (mut module, unlowered) = lower.module();
+    let marks = crate::marks::expand(&mut module, text);
     if unlowered.is_empty() {
+        if !marks.is_empty() {
+            errors.extend(marks);
+            errors.sort_by_key(|error| error.primary_span().map(|span| span.start));
+        }
         return module;
     }
     let roots: Vec<_> = tree.decls().collect();
@@ -155,6 +160,7 @@ fn lowered_module(
         }
         errors.push(error);
     }
+    errors.extend(marks);
     module.failed.sort_by_key(|failed| failed.name.span.start);
     errors.sort_by_key(|error| error.primary_span().map(|span| span.start));
     module

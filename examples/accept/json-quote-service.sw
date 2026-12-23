@@ -1,70 +1,30 @@
--- `Std.Json` (std/Json, SW-7668): JSON text in, a computation, JSON text out,
--- with the conversions coming from each type's description.
+-- `Std.Json` (std/Json): JSON text in, a computation, JSON text out, with the
+-- conversions coming from each type's description.
 --
--- Each `instance … : Json.Codec T` below is written by hand, exactly as a
--- `@[json]` mark on the type is to generate it (docs/proposals/
--- deriving-from-shape.md §5, stage 2): the line `-- @[json]` stands where the
--- mark will be. The types are those of docs/proposals/microservices/
--- layered.sw, with `SafeNat` where it has `Nat` (a plain `Nat` has no JSON
--- form: docs/proposals/json-numbers.md), and a small quote service.
+-- `@[json]` on a type gives it its `Json.Codec`, written from the declaration
+-- (docs/syntax.md, "Marks"). One type, `Booking`, has its instance written
+-- by hand instead, as the mark writes it, for comparison. The types are those
+-- of docs/proposals/microservices/layered.sw, with `SafeNat` where it has
+-- `Nat` (a plain `Nat` has no JSON form unless the field says how it is
+-- written: examples/accept/json-marks.sw), and a small quote service.
 
 import Std (Described, Json, List, Option, Result, SafeNat, Text)
 import Std.Described.Data (DCase)
-import Std.Described.Shape (SRecord, SUnion)
+import Std.Described.Shape (SRecord)
 import Std.Json.Error (Mismatch)
 import Std.Json.Step (AtIndex, AtKey)
 import Std.Json.Whole (Whole)
 
 -- A quote service: `{"postcode":"IV27 4AA","grams":1000}` in, `{"pence":1500}` out
 
--- @[json]
+@[json]
 type QuoteRequest = { postcode: Text, grams: SafeNat }
 
-instance QuoteRequest.json: Json.Codec QuoteRequest := {
-  described = {
-    shape = SRecord "QuoteRequest" [
-      { name = "postcode", shape = Json.shapeOf Text },
-      { name = "grams", shape = Json.shapeOf SafeNat }
-    ],
-    toData = request => DCase 0 [Json.dataOf request.postcode, Json.dataOf request.grams],
-    fromData = match
-      | DCase 0 [postcodeData, gramsData] =>
-        let postcode <- Json.valueOf postcodeData
-        let grams <- Json.valueOf gramsData
-        Ok { postcode, grams }
-      | _ => Described.notA "QuoteRequest"
-  }
-}
-
--- @[json]
+@[json]
 type Quote = { pence: SafeNat }
 
-instance Quote.json: Json.Codec Quote := {
-  described = {
-    shape = SRecord "Quote" [{ name = "pence", shape = Json.shapeOf SafeNat }],
-    toData = quote => DCase 0 [Json.dataOf quote.pence],
-    fromData = match
-      | DCase 0 [penceData] =>
-        let pence <- Json.valueOf penceData
-        Ok { pence }
-      | _ => Described.notA "Quote"
-  }
-}
-
--- @[json]
+@[json]
 type Refusal = { error: Text }
-
-instance Refusal.json: Json.Codec Refusal := {
-  described = {
-    shape = SRecord "Refusal" [{ name = "error", shape = Json.shapeOf Text }],
-    toData = refusal => DCase 0 [Json.dataOf refusal.error],
-    fromData = match
-      | DCase 0 [errorData] =>
-        let error <- Json.valueOf errorData
-        Ok { error }
-      | _ => Described.notA "Refusal"
-  }
-}
 
 --| £5, and a penny a gram.
 def QuoteRequest.price (request: QuoteRequest): Option Quote :=
@@ -100,20 +60,10 @@ test "the request's JSON form, pinned" := Json.outline QuoteRequest == "{postcod
 
 -- The types of layered.sw that go into JSON
 
--- @[json]
+@[json]
 type ParcelId = new SafeNat
 
-instance ParcelId.json: Json.Codec ParcelId := {
-  described = {
-    shape = Json.shapeOf SafeNat,
-    toData = id => Json.dataOf id.value,
-    fromData = data =>
-      let value <- Json.valueOf data
-      Ok (ParcelId value)
-  }
-}
-
--- @[json]
+-- By hand, as `@[json]` writes it.
 type Booking = { postcode: Text, grams: SafeNat }
 
 instance Booking.json: Json.Codec Booking := {
@@ -132,26 +82,10 @@ instance Booking.json: Json.Codec Booking := {
   }
 }
 
--- @[json]
+@[json]
 type Booked = { id: ParcelId, pence: SafeNat }
 
-instance Booked.json: Json.Codec Booked := {
-  described = {
-    shape = SRecord "Booked" [
-      { name = "id", shape = Json.shapeOf ParcelId },
-      { name = "pence", shape = Json.shapeOf SafeNat }
-    ],
-    toData = booked => DCase 0 [Json.dataOf booked.id, Json.dataOf booked.pence],
-    fromData = match
-      | DCase 0 [idData, penceData] =>
-        let id <- Json.valueOf idData
-        let pence <- Json.valueOf penceData
-        Ok { id, pence }
-      | _ => Described.notA "Booked"
-  }
-}
-
--- @[json]
+@[json]
 type ParcelView = {
   postcode: Text,
   grams: SafeNat,
@@ -159,81 +93,14 @@ type ParcelView = {
   note: Option Text
 }
 
-instance ParcelView.json: Json.Codec ParcelView := {
-  described = {
-    shape = SRecord "ParcelView" [
-      { name = "postcode", shape = Json.shapeOf Text },
-      { name = "grams", shape = Json.shapeOf SafeNat },
-      { name = "pence", shape = Json.shapeOf SafeNat },
-      { name = "note", shape = Json.shapeOf (Option Text) }
-    ],
-    toData = view =>
-      DCase 0 [Json.dataOf view.postcode, Json.dataOf view.grams, Json.dataOf view.pence, Json.dataOf view.note],
-    fromData = match
-      | DCase 0 [postcodeData, gramsData, penceData, noteData] =>
-        let postcode <- Json.valueOf postcodeData
-        let grams <- Json.valueOf gramsData
-        let pence <- Json.valueOf penceData
-        let note <- Json.valueOf noteData
-        Ok { postcode, grams, pence, note }
-      | _ => Described.notA "ParcelView"
-  }
-}
-
--- @[json]
+@[json]
 type ParcelError =
   | WeightRefused (grams: SafeNat)
   | CourierRefused (why: Text)
   | NoSuchParcel (id: ParcelId)
 
-instance ParcelError.json: Json.Codec ParcelError := {
-  described = {
-    shape = SUnion "ParcelError" "tag" [
-      { tag = "WeightRefused", fields = [{ name = "grams", shape = Json.shapeOf SafeNat }] },
-      { tag = "CourierRefused", fields = [{ name = "why", shape = Json.shapeOf Text }] },
-      { tag = "NoSuchParcel", fields = [{ name = "id", shape = Json.shapeOf ParcelId }] }
-    ],
-    toData = match
-      | WeightRefused grams => DCase 0 [Json.dataOf grams]
-      | CourierRefused why => DCase 1 [Json.dataOf why]
-      | NoSuchParcel id => DCase 2 [Json.dataOf id],
-    fromData = match
-      | DCase 0 [gramsData] =>
-        let grams <- Json.valueOf gramsData
-        Ok (WeightRefused grams)
-      | DCase 1 [whyData] =>
-        let why <- Json.valueOf whyData
-        Ok (CourierRefused why)
-      | DCase 2 [idData] =>
-        let id <- Json.valueOf idData
-        Ok (NoSuchParcel id)
-      | _ => Described.notA "ParcelError"
-  }
-}
-
--- @[json]
+@[json]
 type ApiError = { status: SafeNat, code: Text, message: Text, details: Json }
-
-instance ApiError.json: Json.Codec ApiError := {
-  described = {
-    shape = SRecord "ApiError" [
-      { name = "status", shape = Json.shapeOf SafeNat },
-      { name = "code", shape = Json.shapeOf Text },
-      { name = "message", shape = Json.shapeOf Text },
-      { name = "details", shape = Json.shapeOf Json }
-    ],
-    toData = error =>
-      DCase 0 [Json.dataOf error.status, Json.dataOf error.code, Json.dataOf error.message, Json.dataOf error.details],
-    fromData = match
-      | DCase 0 [statusData, codeData, messageData, detailsData] =>
-        let status <- Json.valueOf statusData
-        let code <- Json.valueOf codeData
-        let message <- Json.valueOf messageData
-        let details <- Json.valueOf detailsData
-        Ok { status, code, message, details }
-      | _ => Described.notA "ApiError"
-  }
-}
 
 --| A service error as the API's, its own JSON as the details: what stays by
 --| hand is the status and code, which are decisions.

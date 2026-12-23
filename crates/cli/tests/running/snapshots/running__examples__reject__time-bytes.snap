@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NO-TIME] Error: `TimeBytes.size.time` isn't generated
+    ╭─[ reject/time-bytes.sw:12:36 ]
+    │
+ 12 │ theorem sizeTime ∀ (bytes: Bytes): size.time bytes ≤ 2 := arithmetic
+    │                                    ────┬────  
+    │                                        ╰────── why: it calls `Bytes.length`, whose time isn't made: it calls `Bytes.toList`, whose time isn't made: it builds a `Bytes` or reads its bytes, and what `Bytes` costs when it runs (a buffer, with native operations) isn't what its definitions on a list cost: `Bytes` has no times yet
+    │ 
+    │ Note: `f.time` counts the calls a pure definition makes, or one whose abilities can only fail (up to its first failure), with a cost argument for each function it takes (docs/syntax.md, "Time functions"); write a time function by hand for this one
+────╯

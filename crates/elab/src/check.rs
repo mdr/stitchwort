@@ -253,6 +253,9 @@ pub struct Ctx<'e> {
     /// The call whose automatic argument is being proved, named in an
     /// `E-AUTO-FALSE` message (`auto.rs`).
     pub(crate) auto_call: Option<crate::auto::Wanted>,
+    /// The left side of the `∧` or `∨` whose right side asked for the
+    /// automatic argument being proved, for `E-AUTO-STUCK` (`auto.rs`).
+    pub(crate) auto_beside: Option<Rc<crate::auto::Beside>>,
     /// Whether [`crate::auto::decide`] also matches a proposition as
     /// written when the decision it finds for the computed form is stuck:
     /// set only while `auto` retries a stuck goal as written, so the parts
@@ -455,6 +458,7 @@ impl Saved {
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,
+            auto_beside: None,
             parts_as_written: false,
             guard_facts: Vec::new(),
             guard_written: Vec::new(),

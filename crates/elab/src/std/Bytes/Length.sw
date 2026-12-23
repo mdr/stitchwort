@@ -112,3 +112,11 @@ theorem Bytes.findDropLength ∀ (bytes: Bytes) (from: Nat) (wanted: Bytes) (pos
     (some: 0 < wanted.length):
     (bytes.drop (position + wanted.length)).length < bytes.length :=
   arithmetic [Bytes.lengthDrop bytes (position + wanted.length), Bytes.findFits bytes from wanted position found]
+
+--| Appending bytes is associative.
+theorem Bytes.appendAssoc ∀ (a b c: Bytes): (a.append b).append c = a.append (b.append c) :=
+  Bytes.toListInjective ((a.append b).append c) (a.append (b.append c)) (List.appendAssoc a.toList b.toList c.toList)
+
+--| Appending no bytes changes nothing.
+theorem Bytes.appendEmpty ∀ (a: Bytes): a.append Bytes.empty = a :=
+  Bytes.toListInjective (a.append Bytes.empty) a (List.appendNil a.toList)

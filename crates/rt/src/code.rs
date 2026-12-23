@@ -1719,7 +1719,7 @@ impl<'a> Compiler<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{Body, FileShapes, Global, GlobalKind, MainRow, Reuse, Shapes, TypeId};
+    use crate::ir::{Body, Global, GlobalKind, MainRow, Reuse, Shapes, TypeId};
     use stitchwort_core::DefId;
 
     fn constant(expr: Expr) -> Global {
@@ -1777,9 +1777,10 @@ mod tests {
                 wire_number: zero,
                 wire_words: zero,
                 wire_items: zero,
+                wire_bytes: zero,
+                bytes_buffered: zero,
                 console_record: zero,
                 stop: zero,
-                files: FileShapes::NONE,
             },
         }
     }

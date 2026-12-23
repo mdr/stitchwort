@@ -18,7 +18,8 @@ type Console = {
 
 --| Plain data: what crosses to the host and back through [`IO.host`], with
 --| no functions, proofs or types of a program's own in it. A record or a
---| list is `Items`, and a choice is `Items [Number tag, …]`. A library's
+--| list is `Items`, and a choice is `Items [Number tag, …]`. `Bytes` is
+--| what a file or a connection holds, carried as it is. A library's
 --| wrapper builds the argument and takes the answer apart with a `match`
 --| that has a last arm, so an answer of the wrong shape becomes the
 --| wrapper's own error or default. In an argument, `Items` may nest 128
@@ -30,6 +31,7 @@ type Host.Wire =
   | Number (value: Int)
   | Words (text: Text)
   | Items (items: List Host.Wire)
+  | Bytes (bytes: Bytes)
 
 --| Input and output on the console: printing, reading lines and bytes, and the terminal. Only a host interpreter performs these for real; in Stitchwort
 --| code, [`IO.simulate`] interprets them as data. `console`, `keysMode`,

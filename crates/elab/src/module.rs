@@ -2807,6 +2807,26 @@ impl Elaborator {
                 if self.unit.module.items[x].instance || !matches!(kind, Kind::Def | Kind::Test) {
                     continue;
                 }
+                // What a mark generated for a type is a part of that
+                // type's instance: it waits only for the instances of the
+                // types it names. Waiting for every instance above it
+                // would put a marked type's instance before the parts of
+                // one it holds that is declared below it.
+                let generated = items.get(x).filter(|item| {
+                    matches!(
+                        item.decl,
+                        Decl::Signature { name, .. }
+                            if stitchwort_syntax::marks::shown_name(&name.text) != name.text
+                    )
+                });
+                if let Some(item) = generated {
+                    let Some(head) = self.unit.module.items[y].head else {
+                        continue;
+                    };
+                    if !self.mentions_global(x, item, head) {
+                        continue;
+                    }
+                }
                 add(self, &reached, x, y);
             }
         }

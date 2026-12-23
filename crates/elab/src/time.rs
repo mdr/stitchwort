@@ -162,6 +162,11 @@
 //! or what the list is built from ([`Walk::elem_type`]), and a time is
 //! refused where it can't be found.
 //!
+//! **`Bytes`** has no trusted times yet, and its natives' costs aren't its
+//! definitions' on the list, so code that builds one from a list or takes
+//! one apart has no time ([`Walk::not_bytes`]); every `Bytes` operation's
+//! definition does one or the other, so nothing that uses `Bytes` has.
+//!
 //! **Array changes at a last use** (SW-5894, D3949). `set`, `push` and
 //! `pop` are declared a copy, `size + 1`; a call that `crate::consume`
 //! finds is the array's last use is charged 1 instead, the change in place,
@@ -2425,6 +2430,7 @@ impl Walk<'_> {
                 Ok(Term::Loc(*s, Rc::new(inner?)))
             }
             Term::Case(ix, data, branches) => {
+                self.not_bytes(*data)?;
                 let branches = (branches.iter())
                     .enumerate()
                     .map(|(c, b)| {
@@ -2773,6 +2779,9 @@ impl Walk<'_> {
     fn cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
         nesting(self.e)?;
         let registry = self.e.kernel.env.registry();
+        if let Term::Proj(data, ..) | Term::Ctor(data, ..) = term {
+            self.not_bytes(*data)?;
+        }
         match term {
             // An array's list, read out: the runtimes copy it.
             Term::Proj(data, 0, t) if registry.is_data(Builtin::Array, *data) => {
@@ -2855,6 +2864,25 @@ impl Walk<'_> {
             }
             Term::App(..) => self.app_cost(term, d, 0),
         }
+    }
+
+    /// Refuses a time for code that builds a `Bytes` from its list or takes
+    /// one apart. The runtimes store a `Bytes` as a buffer: both are a copy
+    /// there, and `Bytes`' operations are natives whose cost isn't their
+    /// definitions' on the list (`length` is one step, not one a byte), so
+    /// a time derived from the definitions would bound another program.
+    /// Until `Bytes` has trusted times as `Array` has, nothing that reaches
+    /// its list has a time (every `Bytes` operation's definition does).
+    fn not_bytes(&self, data: DataId) -> std::result::Result<(), Why> {
+        if self.e.kernel.env.registry().is_data(Builtin::Bytes, data) {
+            return Err(
+                "it builds a `Bytes` or reads its bytes, and what `Bytes` costs when it runs (a \
+                 buffer, with native operations) isn't what its definitions on a list cost: \
+                 `Bytes` has no times yet"
+                    .into(),
+            );
+        }
+        Ok(())
     }
 
     /// What copying the list `list` between an array and its list costs,

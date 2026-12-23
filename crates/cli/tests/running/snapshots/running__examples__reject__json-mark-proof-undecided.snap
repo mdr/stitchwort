@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Batch` is marked `@[json]`, and this fact about its fields can't be decided when a value is read
+   ╭─[ reject/json-mark-proof-undecided.sw:9:44 ]
+   │
+ 9 │ type Batch = { items: List SafeNat, small: allSmall items }
+   │                                            ───────┬──────  
+   │                                                   ╰──────── no way to decide this
+   │ 
+   │ Note: a proof field isn't written: reading a value checks the fact again, so it needs a `Decidable` instance; state it with a function that returns a `Bool`, or give the type its conversion by hand
+───╯

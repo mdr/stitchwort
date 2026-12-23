@@ -2130,9 +2130,23 @@ pub unsafe extern "C" fn sw_prim(
 fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Value]) -> bool {
     use crate::natives::{ArrayNative, BytesNative, TextNative};
     let cost = match op {
-        PrimOp::Bytes(BytesNative::Append | BytesNative::Concat | BytesNative::Utf8) => {
-            crate::prims::bytes_build_cost(shapes, op, args, context.number_words != 0)
-        }
+        PrimOp::Bytes(
+            BytesNative::FromList | BytesNative::Append | BytesNative::Concat | BytesNative::Utf8,
+        ) => match crate::prims::bytes_build_cost(shapes, op, args, context.number_words != 0) {
+            Ok(cost) => cost,
+            // Too long for any step limit, the largest included.
+            Err(crate::prims::BytesRefused::TooLong) => {
+                context.steps = context.step_limit;
+                context.error = OUT_OF_STEPS;
+                return false;
+            }
+            // No body is named: the helper doesn't know its caller's.
+            Err(crate::prims::BytesRefused::UnprovedByte) => {
+                context.reached = u64::MAX;
+                context.error = UNREACHABLE;
+                return false;
+            }
+        },
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
         PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat) => {
@@ -2162,7 +2176,12 @@ pub fn charges_steps(op: PrimOp, number_words: bool) -> bool {
     matches!(
         op,
         PrimOp::Array(ArrayNative::Replicate)
-            | PrimOp::Bytes(BytesNative::Append | BytesNative::Concat | BytesNative::Utf8)
+            | PrimOp::Bytes(
+                BytesNative::FromList
+                    | BytesNative::Append
+                    | BytesNative::Concat
+                    | BytesNative::Utf8,
+            )
             | PrimOp::Text(
                 TextNative::TextRepeat
                     | TextNative::TextAppend
