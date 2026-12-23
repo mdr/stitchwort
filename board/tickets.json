@@ -29923,7 +29923,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec (Sonnet lane): not fixed. The z.sw form (`if h: zeros 50000 = [] ∧ 1 = 1`, or List.replicate) still fails; `= []` alone now checks. The walk is unify/solve.rs rename_in: instantiate solves Decidable.and's ?p by reading back the whole evaluated list (Rust recursion to the stack floor, which the budget makes sticky; no retry from elab by design, SW-962). Trying decide with glue on did not help: the proposition is already the list. Needs a design call: the decision's implicit arguments would have to be written as the calls, which changes hashes of checking programs, or be read back without deep recursion (the term itself would then be 50,000 deep).",
       "created": "2026-11-29",
       "updated": "2026-12-23",
       "commits": []
@@ -38315,7 +38315,7 @@
     {
       "id": 5615,
       "title": "calc: a byComputing step after a ≤ step fails with E-CANNOT-INFER until given its type ((byComputing: A = B)); the same as a first step works",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -38323,7 +38323,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5612 (Opus), 2 Dec 2026.",
+      "body": "From SW-5612 (Opus), 2 Dec 2026.\n\n23 Dec: fixed (calc.rs annotates a by-computation step's equation before the J that infers it). Example accept/calc-by-computing-after-le.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
       "commits": []
@@ -59906,7 +59906,7 @@
     {
       "id": 6948,
       "title": "[Sonnet] E-ABILITY for an effectful lambda passed to a pure-arrow parameter (rs.traverse (r => checked r), checked: {Fail} Nat) should say the parameter is a plain function and suggest map, or putting the effect in the monad; passed_not_allowed (effects.rs) only handles computation arguments (SW-6937 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59914,7 +59914,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "23 Dec: fixed (effects.rs lambda_not_allowed). Still the old message: a pure caller (def h: List Nat := ns.traverse ..) and an unannotated `let ys := ns.traverse ..`; neither goes through comp_check.",
       "created": "2026-12-14",
       "updated": "2026-12-23",
       "commits": []
