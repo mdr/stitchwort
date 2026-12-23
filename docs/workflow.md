@@ -876,6 +876,8 @@ added after a lane missed it and a batch failed:
   'Measuring native code: one cache folder per binary' in
   `docs/performance/log.md`" (SW-7250: a shared folder made every run
   recompile, 40 G of a 296 G figure).
+- **Times programs:** "book a window with `dev/quiet ask SW-N MINUTES` and
+  time inside `dev/quiet run SW-N -- COMMAND` ("Lane count and load")".
 - **AoC and other application code:** small domain types, forward-reading
   call sites, statements with operators (CLAUDE.md, "Lane agents").
 - **A new AoC day** (Opus, D2427) asks for the gap analysis in its friction
@@ -954,6 +956,31 @@ load:wait -- 15` waits until it is below 15 (default cap 10 minutes).
 Lanes use it before their first build rather than writing their own
 loop: `sysctl -n vm.loadavg` starts with `{`, and two hand-written loops
 read the wrong field (SW-7034).
+
+**Quiet windows for timing** (SW-7511). A lane that needs the machine quiet
+for a few minutes books a window with `dev/quiet`, rather than asking by
+message (a message reaches a lane only between tool calls):
+
+```
+dev/quiet ask SW-N 5                  # book; refused while another lane has one
+dev/quiet run SW-N -- COMMAND...      # wait for quiet, open the window, run, close
+dev/quiet check                       # exit 75 and whose, or 0 and silent
+dev/quiet wait [MAX-MINUTES]          # until `check` passes
+```
+
+`run` waits until no cargo, rustc, nextest, `stitchwort` or build-output
+process of this user (editors' `stitchwort lsp` aside) has used much
+processor for 20 seconds, and gives up after 5 minutes with a list. While a
+window is booked or open, `task build`, `build:base`, `test:one`,
+`test:lane`, `test:affected`, `test:guards`, `test:example`, `test:hashes`,
+`snap:hashes` and the tasks depending on them wait, saying so;
+`QUIET_WINDOW=1`, which `run` sets for COMMAND, skips that. Raw `cargo` and
+`stitchwort` commands are not held back: run `dev/quiet check` first. A
+window closes when its processes die, or its minutes plus five after it was
+booked (counted afresh when `run` starts and when the window opens). The
+state is in the clone's common git folder, so all its worktrees share it; a
+scratch clone or another user does not. `dev/quiet` signals nothing: killed
+on its own, it keeps the window until COMMAND ends.
 
 ### Reporting to Matt
 
