@@ -487,6 +487,26 @@ A handler still can't go around partial code, so `Fail.toResult` can't catch a f
 
 To test code that performs `IO`, handle it: `IO.simulate` runs a computation against a list of input lines and returns what it printed ([chapter 9](09-testing.md)).
 
+### The clock and the environment
+
+The time and the program's environment variables are abilities of their own, `Clock` and `Env`, so a function's row says that it reads them, and a test decides what they say. `Clock.now ()` gives an `Instant` (read it with `toSeconds`, `toMillis` or `toMicros`), and `Env.get name` an `Option Text`, with `Env.getOr name fallback` for a default. `main` puts the real ones on with `Clock.real` and `Env.real`; a test uses `Clock.fixed` (or `Clock.ticking`, which moves on at each reading) and `Env.fixed`:
+
+<!-- snippet: clock.sw -->
+```stitchwort
+-- Chapter 8: the clock and the environment, real in `main` and fixed in a test.
+import Std (Clock, Env, IO, Instant)
+
+def greeting (): {Clock, Env} Text :=
+  "Hello, ${Env.getOr "USER" "stranger"}, ${(Clock.now ()).toSeconds} seconds into 1970"
+
+test "greets by name, at a known time" :=
+  Clock.fixed (Instant.ofSeconds 90) (() => Env.fixed [("USER", "Ada")] greeting) == "Hello, Ada, 90 seconds into 1970"
+
+def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ())))
+```
+
+In the playground there is no environment, so every variable reads as not set.
+
 ## Files
 
 `Files` is the ability for the disk, separate from `IO`: a function whose row says `{IO}` can't touch a file, and one that says `{Files}` can't print. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
