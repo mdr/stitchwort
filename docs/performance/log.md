@@ -232,6 +232,13 @@ in [../proposals/README.md](../proposals/README.md).
 - **`bench/compare`** (all 35 programs): collatz takes 6.0% fewer instructions,
   the rest from 1.0% fewer (bridge-plain) to 0.1% more (deriv). No executable is
   more than 0.2% larger.
+- **A test on big numbers is charged in native code too.** Where a limit
+  counts their words (the counterexample search), the machine charged a `Test`
+  for them and native code didn't; more tests are `Test`s now, so the two
+  stopped at different steps. The call for big numbers charges and can stop.
+  The path for small ones has no new instruction, but registers fall
+  differently: ten programs of `bench/compare` run from 0.4% fewer
+  instructions to 0.6% more (matcher), even on average.
 - **Left: pairs beside another part.** The last row is still 21% dearer. The
   test now stops at the first difference, so a tail's two fields are read in
   different branches: each read takes the pair apart again (`match v7 { MkPair(fst)
