@@ -24,3 +24,7 @@ recursion at `{Partial}`. `gen4check.py NEW BASE FROM TO DIR` runs each on
 the new compiler (`run`, `--machine`, `--js`, native, native `--optimize`)
 against the baseline with handler removal off, one at a time, and counts
 the programs that got a twin that ticks.
+
+`gen5.py FROM TO DIR` (the review's) writes programs of another shape: groups
+of functions calling each other with random nested bodies, over five types of
+state. `gen4check.py` runs them too.
