@@ -228,8 +228,17 @@ pub const TABLE: &[Operation] = &[
     },
     #[cfg(unix)]
     Operation {
-        name: "net.stop",
+        name: "net.stopListening",
         native: |state, argument| state.net.stop_listening(argument),
+        js: None,
+        waits: false,
+    },
+    // A clean stop: the first signal asks the program to stop, and ends it
+    // only after this long (docs/proposals/running-a-service.md §3.2).
+    #[cfg(unix)]
+    Operation {
+        name: "stop.heed",
+        native: |state, argument| state.net.heed(argument),
         js: None,
         waits: false,
     },

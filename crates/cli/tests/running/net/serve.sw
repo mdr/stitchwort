@@ -31,7 +31,7 @@ def pour (socket: Socket) (piece: Bytes): (turns: Nat) → {Net} Text
       | Ok _ => pour socket piece turns
       | Err error => "send: ${name error}"
 
--- Receives to the caller's end, after `Net.finish`.
+-- Receives to the caller's end, after `Net.finishSending`.
 def drain (socket: Socket) (unread: Nat): (turns: Nat) → {Net} Text
   | 0 => "still coming"
   | Succ turns =>
@@ -58,7 +58,7 @@ def talk (socket: Socket) (heard: Nat): (turns: Nat) → {Net} Text
             | Err error => "send: ${name error}"
             | Ok _ =>
               if first == 70 then
-                Net.finish socket
+                Net.finishSending socket
                 drain socket 0 1000
               else talk socket (heard + bytes.length) turns
       | Ok Closed => "closed after ${heard} bytes"

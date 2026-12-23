@@ -309,6 +309,37 @@ Size: 3 to 5 lane-hours **[guess]**, after host-abilities.md stage 3
 (`Net`), with a test that sends a real SIGTERM to a built program in the
 middle of a slow request and reads the whole answer.
 
+**Built (SW-7696, 23 December 2026),** smaller than the sketch above:
+
+- **No `Stopping` ability and no `stop.asked`.** `Net.accept` answering
+  `Err Stopping` already tells a loop all it needs: `Http.serve`'s loop
+  goes back to `accept` after each request, so the request in hand is
+  finished and the next never starts. A second way to ask the same
+  question would be one more thing for a loop to get wrong. "Finishes the
+  request in hand" is tested without a signal by `Net.scriptedWith`, whose
+  `stopAfter` asks the program to stop while it serves a caller.
+- **One host operation, `stop.heed`** (`Number millis`), behind
+  `Net.stopCleanly (within: Duration): {IO} ()`, which `Http.serve` calls
+  with `settings.stopTime` (8 seconds). A program with its own loop calls
+  it and leaves on `Stopping`. A program that never calls it is ended at
+  once, as before.
+- **The signal thread** (`crates/host/src/terminal.rs`), on the first
+  SIGTERM or SIGINT of a program that heeds, writes to the stop pipe of
+  net.md §3 and waits for a second signal or the time limit; either ends
+  the program as a signal always did (143 for SIGTERM). Otherwise `main`
+  returns and the status is its own.
+- **The listener closes when the loop next reaches `accept`,** not when
+  the signal arrives: the table of sockets is the main thread's. Until
+  then the system still queues callers, who are refused when it closes.
+- **A request in hand is not hurried.** `receive` and `send` keep their
+  own limits, and the drain after an answer its second. A client that
+  trickles a request for longer than the stop's limit is cut off with the
+  program, status 143: the limit is the runtime's, as above, so nothing a
+  client does holds the stop past it.
+- **Under `run --js` and in the playground** `stop.heed` is absent, and
+  `Net.stopCleanly` stops the run in the ordinary words, as `Net.listen`
+  would a moment later.
+
 ### 3.3 Starting
 
 - **Ready means listening.** `Service.run` reads the settings, reaches the

@@ -1,6 +1,6 @@
 //! Listening sockets as host operations: the bodies of `net.listen`,
 //! `net.accept`, `net.receive`, `net.send`, `net.finish`, `net.close` and
-//! `net.stop` (docs/proposals/net.md §2, §3), which the library's `Net.real`
+//! `net.stopListening` (docs/proposals/net.md §2, §3), which the library's `Net.real`
 //! calls.
 //!
 //! **Handles.** A program holds a listener or a connection as a number: a
@@ -75,15 +75,21 @@ pub struct Net {
     free: Vec<usize>,
     /// How many handles have ever been opened.
     opened: u64,
-    /// Made by the first `net.listen`. A byte written to it (nothing does
-    /// yet: docs/proposals/net.md §3) is never read, so every `accept`
-    /// from then on finds it readable and answers `Stopping`.
+    /// Made by the first `net.listen` or `stop.heed`. A byte written to it
+    /// (by the catcher of signals, once the program heeds:
+    /// [`super::stop`]) is never read, so every `accept` from then on
+    /// finds it readable and answers `Stopping`.
     stop: Option<(PipeReader, PipeWriter)>,
+    /// Whether this program is the one [`super::stop`] would ask.
+    heeds: bool,
 }
 
 impl Drop for Net {
     /// Closes what the program left open, newest first.
     fn drop(&mut self) {
+        if self.heeds {
+            super::stop::forget();
+        }
         let mut open: Vec<&mut Slot> = self.slots.iter_mut().filter(|s| s.open.is_some()).collect();
         open.sort_by_key(|slot| std::cmp::Reverse(slot.opened));
         for slot in open {
@@ -271,11 +277,8 @@ impl Net {
         if !self.has_room() {
             return failure("TooMany", format!("{MAX_OPEN} handles are open"));
         }
-        if self.stop.is_none() {
-            match io::pipe() {
-                Ok(pipe) => self.stop = Some(pipe),
-                Err(error) => return system_failure(&error),
-            }
+        if let Err(error) = self.stop_pipe() {
+            return system_failure(&error);
         }
         // The standard library's `bind` turns address reuse on (on Unix),
         // so a restarted service can listen at once.
@@ -305,6 +308,13 @@ impl Net {
                 return stale();
             };
             if !self.has_room() {
+                // A program asked to stop is told so even with no room for
+                // a caller: its loop tries again after a pause, and a pause
+                // no longer waits, so `TooMany` here would spin it.
+                let mut stop = [watch(self.stop_fd().unwrap_or(-1), libc::POLLIN)];
+                if matches!(wait(&mut stop, Some(Instant::now())), Ok(true)) {
+                    return failure("Stopping", "the program has been asked to stop");
+                }
                 return failure("TooMany", format!("{MAX_OPEN} handles are open"));
             }
             let mut fds = [
@@ -323,10 +333,11 @@ impl Net {
                     // No delay: an answer goes when it is sent, not when
                     // the caller has acknowledged the piece before it,
                     // which a caller may put off for tens of milliseconds.
-                    let set = stream
-                        .set_nonblocking(true)
-                        .and_then(|()| stream.set_nodelay(true));
-                    if let Err(error) = set {
+                    // Only a tuning, so its failing is nothing: macOS
+                    // refuses it (`EINVAL`) for a caller who has already
+                    // reset, and that socket says `PeerGone` when used.
+                    let _ = stream.set_nodelay(true);
+                    if let Err(error) = stream.set_nonblocking(true) {
                         return system_failure(&error);
                     }
                     return self.insert(Open::Socket(stream));
@@ -364,6 +375,10 @@ impl Net {
         };
         let mut stream: &TcpStream = stream;
         let mut buffer = vec![0; MAX_RECEIVE];
+        // Whether the system has said there is something to read: if the
+        // read then finds nothing, the time limit is looked at here, so it
+        // holds even against a system that keeps saying so.
+        let mut woken = false;
         loop {
             match stream.read(&mut buffer) {
                 Ok(0) => return Wire::Number(0.into()),
@@ -374,8 +389,11 @@ impl Net {
                 }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    if woken && Instant::now() >= until {
+                        return Wire::Number(1.into());
+                    }
                     match wait(&mut [watch(stream.as_raw_fd(), libc::POLLIN)], Some(until)) {
-                        Ok(true) => {}
+                        Ok(true) => woken = true,
                         Ok(false) => return Wire::Number(1.into()),
                         Err(error) => return system_failure(&error),
                     }
@@ -418,6 +436,8 @@ impl Net {
             })
             .collect();
         let mut rest = pieces.as_mut_slice();
+        // As in `receive`: woken and then refused, the limit is looked at.
+        let mut woken = false;
         while !rest.is_empty() {
             // A caller who has left is an error here, not a signal:
             // `SIGPIPE` is ignored by every program that runs this.
@@ -428,8 +448,11 @@ impl Net {
                 Ok(count) => IoSlice::advance_slices(&mut rest, count),
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    if woken && Instant::now() >= until {
+                        return failure("TooSlow", "the caller didn't take the bytes in time");
+                    }
                     match wait(&mut [watch(stream.as_raw_fd(), libc::POLLOUT)], Some(until)) {
-                        Ok(true) => {}
+                        Ok(true) => woken = true,
                         Ok(false) => {
                             return failure("TooSlow", "the caller didn't take the bytes in time");
                         }
@@ -470,7 +493,7 @@ impl Net {
         self.shut(&argument, |open| matches!(open, Open::Socket(_)))
     }
 
-    /// `net.stop`: a listener's `Number handle`. Stops listening and gives
+    /// `net.stopListening`: a listener's `Number handle`. Stops listening and gives
     /// the port back; anything else, a connection's handle included, or a
     /// listener stopped already, does nothing. Answers `Absent`.
     pub fn stop_listening(&mut self, argument: Wire) -> Wire {
@@ -500,8 +523,35 @@ impl Net {
         let _ = wait(&mut fds, Some(Instant::now() + length));
     }
 
-    /// Asks the program to stop, as a later stage's signal thread will:
-    /// from now on `accept` answers `Stopping`.
+    /// The stop pipe's writing end, the pipe made if there is none yet.
+    fn stop_pipe(&mut self) -> io::Result<&PipeWriter> {
+        if self.stop.is_none() {
+            self.stop = Some(io::pipe()?);
+        }
+        Ok(&self.stop.as_ref().expect("just made").1)
+    }
+
+    /// `stop.heed`: `Number millis`, at most a day. From now on the first
+    /// signal that would end the program asks it to stop instead
+    /// ([`super::stop`]): `accept` answers `Stopping` and a pause ends, and
+    /// the program has that long to end. Answers `Absent`; anything but a
+    /// number that is zero or more changes nothing, and nor does a system
+    /// that won't give a pipe: the program is then ended at once, as if it
+    /// had never asked.
+    pub fn heed(&mut self, argument: Wire) -> Wire {
+        if let Wire::Number(millis) = argument
+            && millis.sign() != num_bigint::Sign::Minus
+            && let Ok(wake) = self.stop_pipe().and_then(PipeWriter::try_clone)
+        {
+            let millis = u64::try_from(&millis).map_or(MAX_WAIT_MILLIS, |m| m.min(MAX_WAIT_MILLIS));
+            super::stop::heed(wake, Duration::from_millis(millis));
+            self.heeds = true;
+        }
+        Wire::Absent
+    }
+
+    /// Asks the program to stop, as the catcher of signals does: from now
+    /// on `accept` answers `Stopping`.
     #[cfg(test)]
     fn ask_to_stop(&mut self) {
         let (_, write) = self.stop.as_mut().expect("a listener has been made");
@@ -879,6 +929,72 @@ mod tests {
         assert!(caller.join().expect("the caller") == whole);
     }
 
+    /// Makes `caller`'s close a reset: one with no time to linger.
+    #[allow(unsafe_code)]
+    fn reset_on_close(caller: &TcpStream) {
+        let linger = libc::linger {
+            l_onoff: 1,
+            l_linger: 0,
+        };
+        // SAFETY: the descriptor is a live socket's, and the value passed
+        // is a `linger` of the size given.
+        let set = unsafe {
+            libc::setsockopt(
+                caller.as_raw_fd(),
+                libc::SOL_SOCKET,
+                libc::SO_LINGER,
+                (&raw const linger).cast(),
+                size_of::<libc::linger>() as libc::socklen_t,
+            )
+        };
+        assert_eq!(set, 0, "no lingering");
+    }
+
+    /// A caller who connects and resets before it is accepted is still a
+    /// connection, which says so when it is used: on macOS the system
+    /// refuses to set anything on such a socket, and that must not be
+    /// `accept`'s answer, or any caller could make `accept` fail.
+    #[test]
+    fn a_caller_who_reset_before_it_was_accepted_is_a_socket_that_is_gone() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        for _ in 0..20 {
+            let caller = call(port);
+            // Closing with no time to linger is a reset.
+            reset_on_close(&caller);
+            drop(caller);
+            std::thread::sleep(Duration::from_millis(5));
+            let _patient = call(port);
+            let socket = net.accept(listener.clone());
+            assert!(matches!(socket, Wire::Number(_)), "{socket:?}");
+            // Either the one who reset, where the system still hands it
+            // over, or the patient one.
+            let answer = receive(&mut net, &socket, 20);
+            assert!(
+                answer == number(1) || answer == number(0) || code(&answer) == "PeerGone",
+                "{answer:?}"
+            );
+            // Whichever it was, the queue is emptied for the next turn.
+            net.close(socket);
+        }
+    }
+
+    /// More pieces than the system takes in one write (1,024): they still
+    /// all arrive, in order.
+    #[test]
+    fn more_pieces_than_one_write_takes_all_arrive() {
+        let mut net = Net::default();
+        let (listener, port) = listen(&mut net);
+        let mut caller = call(port);
+        let socket = net.accept(listener);
+        let bytes: Vec<u8> = (0..2000usize).map(|i| (i % 251) as u8).collect();
+        let pieces: Vec<&[u8]> = bytes.chunks(1).collect();
+        assert_eq!(send(&mut net, &socket, &pieces, 5000), number(0));
+        let mut got = vec![0; bytes.len()];
+        caller.read_exact(&mut got).expect("read");
+        assert!(got == bytes);
+    }
+
     /// Each handle's key is its own, so one handle's number doesn't give
     /// another's: the next count, or another slot, with the same key is
     /// nothing.
@@ -993,6 +1109,9 @@ mod tests {
         assert_eq!(code(&net.accept(listener.clone())), "Stopping");
         // A caller waiting doesn't change that.
         let _caller = call(port);
+        assert_eq!(code(&net.accept(listener.clone())), "Stopping");
+        // Nor does a table with no room, which was `TooMany` before.
+        net.opened = u64::MAX;
         assert_eq!(code(&net.accept(listener)), "Stopping");
     }
 

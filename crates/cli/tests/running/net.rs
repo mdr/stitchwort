@@ -40,6 +40,74 @@ fn sources(name: &str) -> std::path::PathBuf {
     dir
 }
 
+/// A fresh folder holding the first service (docs/proposals/first-service)
+/// as the program, on a port the system picks: `Http.serve` says which.
+fn service_sources(name: &str) -> std::path::PathBuf {
+    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let anywhere = quotes.replace("Http.serve (port := 8080)", "Http.serve (port := 0)");
+    assert_ne!(quotes, anywhere, "the service's `main` has changed");
+    let dir = work_dir(name);
+    std::fs::write(dir.join("serve.sw"), anywhere).expect("write the source");
+    dir
+}
+
+/// One request to the service, and everything it sent back before it
+/// closed the connection.
+fn asked(server: &Server, request: &str) -> String {
+    let mut caller = server.call();
+    caller.write_all(request.as_bytes()).expect("write");
+    let mut answer = String::new();
+    caller.read_to_string(&mut answer).expect("read the answer");
+    answer
+}
+
+/// `Http.serve` on real sockets: an answer, a body read and answered, a
+/// refusal of the service's and one of the reader's, each on a connection
+/// of its own, and the service still there afterwards.
+fn service(how: &str, start: Start) {
+    let server = Server::start_saying(how, start(""), "listening on 127.0.0.1:");
+    let json = "content-type: application/json\r\n";
+    assert_eq!(
+        asked(&server, "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n"),
+        format!(
+            "HTTP/1.1 200 OK\r\n{json}content-length: 37\r\nconnection: close\r\n\r\n{}",
+            r#"{"name":"Offshore","pencePer100g":15}"#
+        ),
+        "{how}"
+    );
+    let body = r#"{"postcode":"IV27 4AA","grams":1000}"#;
+    let post = format!(
+        "POST /quotes HTTP/1.1\r\nHost: a\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    assert_eq!(
+        asked(&server, &post),
+        format!(
+            "HTTP/1.1 200 OK\r\n{json}content-length: 13\r\nconnection: close\r\n\r\n{}",
+            r#"{"pence":320}"#
+        ),
+        "{how}"
+    );
+    let refused = asked(&server, "GET /zones/9 HTTP/1.1\r\nHost: a\r\n\r\n");
+    assert!(
+        refused.starts_with("HTTP/1.1 404 Not Found\r\n") && refused.contains("no_such_zone"),
+        "{how}: {refused}"
+    );
+    let unreadable = asked(&server, "GET /zones/3 HTTP/1.1\r\n\r\n");
+    assert!(
+        unreadable.starts_with("HTTP/1.1 400 Bad Request\r\n"),
+        "{how}: {unreadable}"
+    );
+    // Twenty in turn, each on its own connection.
+    for _ in 0..20 {
+        let again = asked(&server, "GET /zones/1 HTTP/1.1\r\nHost: a\r\n\r\n");
+        assert!(
+            again.ends_with(r#"{"name":"Mainland","pencePer100g":4}"#),
+            "{how}: {again}"
+        );
+    }
+}
+
 /// A way to run the program with one argument.
 type Start<'a> = &'a dyn Fn(&str) -> Command;
 
@@ -86,7 +154,12 @@ struct Server {
 }
 
 impl Server {
-    fn start(how: &str, mut command: Command) -> Server {
+    fn start(how: &str, command: Command) -> Server {
+        Server::start_saying(how, command, "port ")
+    }
+
+    /// Starts a program whose first line is `before` and then its port.
+    fn start_saying(how: &str, mut command: Command, before: &str) -> Server {
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -109,7 +182,7 @@ impl Server {
         };
         let first = server.line(how);
         server.port = first
-            .strip_prefix("port ")
+            .strip_prefix(before)
             .and_then(|port| port.parse().ok())
             .unwrap_or_else(|| panic!("{how}: not a port: {first}"));
         server
@@ -144,6 +217,23 @@ impl Server {
             TcpStream::connect(("127.0.0.1", self.port)).is_err(),
             "{how}: the port still answers"
         );
+    }
+
+    /// Sends the program SIGTERM, as `docker stop` and `kill` do.
+    fn ask_to_stop(&self) {
+        use nix::sys::signal::{Signal, kill};
+        let pid = nix::unistd::Pid::from_raw(self.child.id().cast_signed());
+        kill(pid, Signal::SIGTERM).expect("signal the program");
+    }
+
+    /// Waits for the program to end by SIGTERM, as it does when it isn't
+    /// stopping cleanly, and says how long that took from `since`.
+    fn ended_by_the_signal(mut self, how: &str, since: std::time::Instant) -> Duration {
+        use std::os::unix::process::ExitStatusExt;
+        let status = self.child.wait().expect("wait for the program");
+        let took = since.elapsed();
+        assert_eq!(status.signal(), Some(15), "{how}: {status}");
+        took
     }
 }
 
@@ -367,6 +457,201 @@ fn sockets_in_native_code() {
     friendly("build --native", &start);
     checks("build --native", &start);
     hostile("build --native", &start);
+}
+
+#[test]
+fn the_first_service_answers_on_the_machine() {
+    let dir = service_sources("net-service-machine");
+    service("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn the_first_service_answers_as_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = service_sources("net-service-build");
+    build(&dir, &[]);
+    service("build", &|mode: &str| built(&dir, mode));
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn the_first_service_answers_in_native_code() {
+    if !have_cc() {
+        return;
+    }
+    let dir = service_sources("net-service-native");
+    service("run --native", &|mode: &str| run(&dir, &["--native"], mode));
+}
+
+/// How long the service of [`stopping_sources`] has to stop cleanly.
+const STOP_TIME: Duration = Duration::from_secs(3);
+
+/// The first service again, with [`STOP_TIME`] in place of 8 seconds.
+fn stopping_sources(name: &str) -> std::path::PathBuf {
+    let quotes = include_str!("../../../../docs/proposals/first-service/quotes-today.sw");
+    let quick = quotes.replace(
+        "Http.serve (port := 8080) routes",
+        "Http.serve (port := 0) routes (settings := { stopTime = Std.Duration.ofSeconds 3 })",
+    );
+    assert_ne!(quotes, quick, "the service's `main` has changed");
+    let dir = work_dir(name);
+    std::fs::write(dir.join("serve.sw"), quick).expect("write the source");
+    dir
+}
+
+const ZONE: &str = "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n";
+const ZONE_ANSWER: &str = r#"{"name":"Offshore","pencePer100g":15}"#;
+
+/// A clean stop (docs/proposals/running-a-service.md §3.2), with a real
+/// SIGTERM each time, sent to the program this test started.
+fn stopping(how: &str, start: Start) {
+    let begin = || Server::start_saying(how, start(""), "listening on 127.0.0.1:");
+    // What ends a clean stop well within the limit.
+    let soon = STOP_TIME - Duration::from_millis(500);
+
+    // Idle, waiting for a caller: it returns at once, with status 0.
+    let server = begin();
+    assert!(asked(&server, ZONE).ends_with(ZONE_ANSWER), "{how}");
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    server.ended(how);
+    assert!(since.elapsed() < soon, "{how}: idle, {:?}", since.elapsed());
+
+    // In the middle of a request that arrives slowly: the request is
+    // finished and answered whole, nobody else gets in, status 0.
+    let server = begin();
+    let (first, rest) = ZONE.split_at(10);
+    let mut caller = server.call();
+    caller.write_all(first.as_bytes()).expect("write");
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    std::thread::sleep(Duration::from_millis(400));
+    caller.write_all(rest.as_bytes()).expect("write");
+    let mut answer = String::new();
+    caller.read_to_string(&mut answer).expect("read the answer");
+    assert!(
+        answer.starts_with("HTTP/1.1 200 OK\r\n") && answer.ends_with(ZONE_ANSWER),
+        "{how}: {answer}"
+    );
+    server.ended(how);
+    assert!(
+        since.elapsed() < soon,
+        "{how}: mid-request, {:?}",
+        since.elapsed()
+    );
+
+    // Answered, but the caller goes on sending: the drain after the
+    // answer is a second at most, so the stop is clean.
+    let server = begin();
+    let mut caller = server.call();
+    caller.write_all(ZONE.as_bytes()).expect("write");
+    // Time for the program to accept the caller: one still waiting to be
+    // accepted when the signal comes is, rightly, never served.
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    // The answer is read as it comes, not after the chatter: once the
+    // program gives up draining and closes, the bytes it hasn't read make
+    // that a reset, and macOS then throws away what the caller has received
+    // and not yet read (Linux hands it over first).
+    let mut reader = caller.try_clone().expect("a second handle");
+    let chatter = std::thread::spawn(move || to_the_end(&mut reader));
+    let talker = std::thread::spawn(move || {
+        for _ in 0..40 {
+            if caller.write_all(b"x").is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    });
+    server.ended(how);
+    assert!(
+        since.elapsed() < soon,
+        "{how}: draining, {:?}",
+        since.elapsed()
+    );
+    let answer = String::from_utf8_lossy(&chatter.join().expect("the caller")).into_owned();
+    assert!(answer.ends_with(ZONE_ANSWER), "{how}: {answer}");
+    talker.join().expect("the caller's chatter");
+
+    // A caller who trickles a request that never ends can't hold the stop
+    // past the limit: then the program is ended as a signal always ended
+    // it.
+    let server = begin();
+    let mut caller = server.call();
+    caller.write_all(b"GET /zo").expect("write");
+    let trickle = std::thread::spawn(move || {
+        while caller.write_all(b"n").is_ok() {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    let took = server.ended_by_the_signal(how, since);
+    assert!(
+        took >= STOP_TIME - Duration::from_millis(100) && took < STOP_TIME + Duration::from_secs(3),
+        "{how}: trickling, {took:?}"
+    );
+    trickle.join().expect("the caller");
+
+    // Asked twice: the second ends it at once, request in hand or not.
+    let server = begin();
+    let mut caller = server.call();
+    caller.write_all(first.as_bytes()).expect("write");
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    std::thread::sleep(Duration::from_millis(300));
+    server.ask_to_stop();
+    let took = server.ended_by_the_signal(how, since);
+    assert!(took < soon, "{how}: twice, {took:?}");
+    assert_eq!(to_the_end(&mut caller), b"", "{how}");
+}
+
+/// A program that never asked for a clean stop is ended at once by the
+/// signal, as before: here, the server of `serve.sw`, which is `Net.real`
+/// with a loop of its own.
+fn not_asked(how: &str, start: Start) {
+    let server = Server::start(how, start("hostile"));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    let took = server.ended_by_the_signal(how, since);
+    assert!(took < Duration::from_secs(2), "{how}: {took:?}");
+}
+
+#[test]
+fn a_service_stops_cleanly_on_the_machine() {
+    let dir = stopping_sources("net-stop-machine");
+    stopping("run", &|mode: &str| run(&dir, &[], mode));
+    let dir = sources("net-stop-not-asked");
+    not_asked("run", &|mode: &str| run(&dir, &[], mode));
+}
+
+#[test]
+fn a_service_stops_cleanly_as_a_built_executable() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stopping_sources("net-stop-build");
+    build(&dir, &[]);
+    stopping("build", &|mode: &str| built(&dir, mode));
+    let dir = sources("net-stop-build-not-asked");
+    build(&dir, &[]);
+    not_asked("build", &|mode: &str| built(&dir, mode));
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn a_service_stops_cleanly_in_native_code() {
+    if !have_cc() {
+        return;
+    }
+    let dir = stopping_sources("net-stop-native");
+    stopping("run --native", &|mode: &str| run(&dir, &["--native"], mode));
 }
 
 #[cfg(feature = "native")]
