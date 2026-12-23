@@ -1,5 +1,5 @@
 {
-  "next": 7679,
+  "next": 7683,
   "tickets": [
     {
       "id": 47,
@@ -71834,7 +71834,7 @@
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.",
+      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.\n\n23 Dec 19:40: Net needs, from docs/proposals/postgres.md section 9: a time limit on receive, an explicit close, and starting TLS on an open connection. From service-crypto.md: later, the server certificate's hash.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72364,7 +72364,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md stage 1 with json-numbers.md (D4169, D4170, D4175, D4176). No compiler change. Matt, 23 Dec: 'Let's get on to the microservice stuff.'",
+      "body": "docs/proposals/deriving-from-shape.md stage 1 with json-numbers.md (D4169, D4170, D4175, D4176). No compiler change. Matt, 23 Dec: 'Let's get on to the microservice stuff.'\n\n23 Dec 19:40: from service-crypto.md: a JSON reader must be able to refuse a repeated field name (RFC 8725 section 2.6). http.md: a request must keep its raw body for webhook checks.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72402,17 +72402,19 @@
     {
       "id": 7671,
       "title": "Paper: a Postgres client in Stitchwort over network connections, and the Sql ability",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Built later (Matt: 'We still need to build it later, and build with it in mind').",
+      "body": "Built later (Matt: 'We still need to build it later, and build with it in mind').\n\n23 Dec 19:40: merged; 9 wire tests and 5 parcel tests pass (run by the orchestrator). Three questions in its section 11 (statements as literals with holes; TLS in the first database stage; a schema check) wait for the database work. Model result: Fable, worked, 13 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "48c8b8b282"
+      ]
     },
     {
       "id": 7672,
@@ -72434,17 +72436,19 @@
     {
       "id": 7673,
       "title": "Paper: cryptography and sign-in for a service: hashes, HMAC, tokens, comparing secrets, TLS",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "What to write in Stitchwort, what to take from the host, what is trusted.",
+      "body": "What to write in Stitchwort, what to take from the host, what is trusted.\n\n23 Dec 19:40: merged; 18 tests pass and the forged caller and the read of a secret are refused (run by the orchestrator). Its five questions (section 8) wait: Matt has left open whether sign-in is the framework's at all. Model result: Fable, worked, 13 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "47c83e820c"
+      ]
     },
     {
       "id": 7674,
@@ -72517,6 +72521,66 @@
       ],
       "epic": "microservice",
       "body": "Found by SW-7672.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7679,
+      "title": "An abstract type breaks every ordinary type and ability declared after it in its namespace: E-INTERNAL deriving == failed",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "Found twice on 23 Dec (SW-7671, SW-7673): namespace Probe / import Std (Nat) / abstract type Hidden = { n: Nat } / type Plain = { m: Nat }. A guess: the home's sealing reaches generated definitions. Also: abstract type Verified (a: Type) = new a makes Verified a in a later signature 'a constructor, so it isn't a type'.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7680,
+      "title": "Paper: running a service: one executable, a container, starting, stopping without dropping requests, health, settings, crashes",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "What an operator needs from the first service and what the runtime must provide.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7681,
+      "title": "Nat.xor, Nat.and and Nat.or seem to work a bit at a time (SHA-256 in Stitchwort is about 29,000 times slower than the host's)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7673, inferred from the definitions and timings.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7682,
+      "title": "Two handler clauses for one operation, by its argument's constructor, give E-DUPLICATE: say that a match inside one clause does it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7671.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
