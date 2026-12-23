@@ -316,10 +316,23 @@ pub(crate) fn fold_back(
 /// applies outside an operation (SW-962).
 ///
 /// [`Budget::attempt`]: stitchwort_core::budget::Budget::attempt
+///
+/// Steps alone don't make it cheap: a multiplication is one step however
+/// large its numbers, so a body that squares a number at each of 40 levels
+/// (`fastPow 40 3 e`, a power by squaring with literal fuel) heads for
+/// 3^(2^40) well within them (SW-7595). So it also does at most
+/// [`CHEAP_WORDS`] words of big-number work.
 pub(crate) fn cheaply<T>(g: &Ev, f: impl FnOnce() -> Result<T>) -> Option<T> {
     let _op = g.machine.budget.attempt(cheap_limits());
-    f().ok()
+    (g.machine.budget.limited_words(CHEAP_WORDS, f).ok()).flatten()
 }
+
+/// The words of big-number work ([`stitchwort_core::native::number_words`])
+/// a computation within [`cheap_limits`] may do: about as long as its
+/// steps take, by the ratio of `READ_WORDS` to `READ_STEPS`. A constant,
+/// not `STITCHWORT_READ_WORDS`'s count, since whether a value folds shows
+/// in the elaborated term.
+pub(super) const CHEAP_WORDS: u64 = 128_000_000;
 
 /// [`cheaply`]'s limits: the same in every build, `stack` included (SW-962).
 pub(super) fn cheap_limits() -> stitchwort_core::Limits {
@@ -444,8 +457,8 @@ pub(crate) type Around = (usize, usize, Rc<Term>);
 /// be written; one solved from a value read back folded holds that form;
 /// and a decision's solution is found on the unfolded goal (D484). The
 /// as-written form costs no computing, so it comes first; the other two
-/// each run within [`cheap_limits`] of their own, and one that doesn't fit
-/// is left out, so a value too large to unfold still folds back as written.
+/// each run within [`cheap_limits`] and [`CHEAP_WORDS`] of their own, and
+/// one that doesn't fit is left out, so a value too large to unfold still folds back as written.
 ///
 /// A function has none: every read-back of one is a lambda, which is never
 /// [`worth_folding`], and reading back its body can be expensive for
@@ -494,12 +507,13 @@ pub(super) fn value_forms_reading(
             true => quote_folded(g, level, value),
             false => quote_internal(g, level, value),
         };
-        let form = (g.machine.budget).aside(cheap_limits(), read);
+        let budget = &g.machine.budget;
+        let form = budget.aside(cheap_limits(), || budget.limited_words(CHEAP_WORDS, read));
         // Cancelled, or out of the operation's own stack: passed on.
         if let Some(e) = g.machine.budget.exhausted() {
             return Err(e);
         }
-        let Ok(form) = form else { continue };
+        let Ok(Some(form)) = form else { continue };
         if !(forms.iter()).any(|f| stitchwort_core::value::same_term(f, &form)) {
             forms.push(form);
         }
