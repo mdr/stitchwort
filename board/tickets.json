@@ -1,5 +1,5 @@
 {
-  "next": 7619,
+  "next": 7623,
   "tickets": [
     {
       "id": 47,
@@ -71402,7 +71402,7 @@
       "labels": [
         "kind:docs"
       ],
-      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.\n\n23 Dec 14:11: Matt, tentatively: \"Possibly Files is a mistake to be supported in main\". The revision weighs it and words the question.\n\n23 Dec 14:13: D4168, Matt: no user native integrations for now; an FFI is on the backlog. The revision covers only what comes with Stitchwort.",
+      "body": "D4165, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/host-abilities.md. From docs/proposals/microservices.md layer 1 (question 3 there). Covers SW-3361 (a clock ability) as its smallest example.\n\n23 Dec 13:31: paper merged with working samples; questions D4166 to D4168 on the page. Orchestrator's call if it's built: one table for the built-ins first (SW-3258). Model result: Fable, worked, 10 min (est. 45).\n\n23 Dec 14:11: D4166, Matt: main should be IO only (and/or Fail, Partial etc.), not arbitrary effects: \"These framework effects would be provided by a framework runner and translated into IO as needed.\" So Clock, Sqlite, Http.Server are ordinary abilities with handlers into IO, and the door to the host is under IO. D4167 (fakes required) withdrawn as moot. The paper is being revised to this.\n\n23 Dec 14:11: Matt, tentatively: \"Possibly Files is a mistake to be supported in main\". The revision weighs it and words the question.\n\n23 Dec 14:13: D4168, Matt: no user native integrations for now; an FFI is on the backlog. The revision covers only what comes with Stitchwort.\n\n23 Dec 14:14: Matt: fine that main's type doesn't show a database is needed; the playground can't do arbitrary network connections anyway; not an important detail. He expects databases mostly over network connections.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -71569,13 +71569,13 @@
     {
       "id": 7617,
       "title": "How a service handles many requests at once: concurrency, cancelling and time limits (paper)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
-      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.",
+      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.\n\n23 Dec 14:17: paper done, 11 sample tests pass. Parking a request: about 1,500 instructions and 1 KB; 100,000 waiting fit in 100 MB; an operation costs about 7,000 instructions per handler it passes. Its three questions are kept for when a build is considered (defaults: a branch of Task.both gets a copy of the handlers around it; cancelled work is dropped; parking before workers, which is sequencing and the orchestrator's). Model result: Fable, worked, 13 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71591,6 +71591,63 @@
         "impact:low"
       ],
       "body": "D4168, Matt, 23 Dec 2026: \"not yet, some kind of FFI might be something we add to the backlog, but for now we'll not support user native integrations.\" The first design, with providers named in stitchwort.yaml, is in docs/proposals/host-abilities.md at commit b7d8354932.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7619,
+      "title": "E-POSITIVITY refuses a type's own name in the result of an effectful function field: rest: Nat → {e} Parked e a",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 1.1, 8). A scheduler over requests with open rows needs it. May touch the kernel's positivity check: a design question first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7620,
+      "title": "Storing resume as a function needs answer => resume answer, and the error shows internal names (Comp Std.Effect.NoOp ...)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7621,
+      "title": "theorem move.quoteKeepsCounter is E-PARSE at the dot, without saying why move can't start a theorem's name",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7617 (docs/proposals/concurrency.md 8).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7622,
+      "title": "An operation costs about 7,000 instructions for each handler it passes on its way out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7617: benchmark docs/proposals/concurrency/cost.sw. layered.sw's courier call passes three to five handlers. Not part of the current round (D4164); see handler removal.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
