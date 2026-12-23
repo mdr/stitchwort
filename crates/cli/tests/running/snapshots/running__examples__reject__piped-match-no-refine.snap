@@ -1,0 +1,42 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/piped-match-no-refine.sw:13:18 ]
+    │
+ 13 │       | False => byComputing
+    │                  ─────┬─────  
+    │                       ╰─────── `byComputing` proves an equation or `Unit`, but the expected type is `_`
+    │ 
+    │ Note: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/piped-match-no-refine.sw:18:17 ]
+    │
+ 18 │       | True => Nat.leRefl n
+    │                 ──────┬─────  
+    │                       ╰─────── expected `0 ≤ n`, but this has type `n ≤ n`
+    │ 
+    │ Note 1: `True = True` as written
+    │ 
+    │ Note 2: a piped `match` doesn't refine the goal by the value matched: write `match b with | …`, which does
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/piped-match-no-refine.sw:24:17 ]
+    │
+ 24 │       | True => 1
+    │                 ┬  
+    │                 ╰── expected `Text`, but this has type `Nat`
+    │ 
+    │ Note: a numeral is a number type's (`Nat`, `Int`, `Fin`, `Rat`, …) or a `CommutativeRing` type's
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/piped-match-no-refine.sw:28:3 ]
+    │
+ 28 │ ╭─▶   b
+    ┆ ┆   
+ 31 │ ├─▶       | False => Nat.leRefl (Succ n)
+    │ │                                          
+    │ ╰────────────────────────────────────────── expected `pick b n ≤ n`, but this has type `Succ n ≤ Succ n`
+────╯
