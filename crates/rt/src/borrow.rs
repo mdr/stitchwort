@@ -275,6 +275,25 @@ impl Params {
         self.reason[t][p] = Some(why);
         Some(t)
     }
+
+    /// Makes the lending copy of `t` own what `t` owns, but for what the copy
+    /// is there to borrow; the copy, if that changed it.
+    fn follow(&mut self, t: usize, copies: &HashMap<u32, Lender>) -> Option<usize> {
+        let to = copies.get(&(t as u32))?;
+        let copy = to.copy as usize;
+        let mut changed = false;
+        for p in 0..self.borrowed[t].len() {
+            if self.borrowed[copy][p]
+                && !self.borrowed[t][p]
+                && to.lends.binary_search(&(p as u32)).is_err()
+            {
+                self.borrowed[copy][p] = false;
+                self.reason[copy][p] = self.reason[t][p];
+                changed = true;
+            }
+        }
+        changed.then_some(copy)
+    }
 }
 
 fn has_holes(code: &Code) -> bool {
@@ -566,6 +585,8 @@ fn escape(marks: &mut Vec<Mark>, s: &[St], r: Reg, why: Reason) {
 
 /// Whether a call hands an owned value to one of the parameters `lends` that
 /// `borrowed` says are borrowed: one the caller would have to drop itself.
+/// Another reference seen earlier ([`St::Shared`]) is no excuse: it may be
+/// gone by now, and the callee, the only holder, could reuse the value.
 fn hands_over(
     code: &Code,
     args: Ops,
@@ -576,14 +597,10 @@ fn hands_over(
 ) -> bool {
     let args = ops(code, args);
     lends.iter().any(|p| {
-        let r = args[*p as usize];
-        let st = s[(r & !MOVE) as usize];
-        borrowed[*p as usize]
-            && if tail {
-                owned(st)
-            } else {
-                r & MOVE != 0 && matches!(st, St::Fresh | St::Own)
-            }
+        let reg = args[*p as usize] & !MOVE;
+        // The value may be moved at another operand (`f x x`).
+        let ends = tail || args.contains(&(reg | MOVE));
+        borrowed[*p as usize] && ends && owned(s[reg as usize])
     })
 }
 
@@ -790,7 +807,8 @@ pub fn taken_apart(funcs: &[Option<Func>]) -> Vec<Vec<bool>> {
 ///
 /// `copies` gives a function's lending copy, by global index: another of
 /// `funcs`, with the same code. A call of the function calls the copy
-/// instead, unless it hands over a value where the copy borrows.
+/// instead, unless it hands over a value at a parameter the copy is there to
+/// borrow; at any other the copy owns what the function owns.
 pub fn infer(
     funcs: &[Option<Func>],
     others: &[&Code],
@@ -855,6 +873,9 @@ pub fn infer(
                 }
             }
         }
+    }
+    for t in copies.keys() {
+        at.follow(*t as usize, copies);
     }
     let mut stale = vec![true; n + others.len()];
     let flipped = |stale: &mut Vec<bool>, t: usize| {
@@ -921,6 +942,10 @@ pub fn infer(
                             }
                         } else if let Some(t) = at.mark(g, m) {
                             flipped(&mut stale, t);
+                            if let Some(copy) = at.follow(t, copies) {
+                                flipped(&mut stale, copy);
+                                outer = true;
+                            }
                             changed = true;
                             if t != g && group[t] != group[g] {
                                 outer = true;
@@ -976,6 +1001,9 @@ pub fn infer(
                     && let Some(t) = at.mark(usize::MAX, m)
                 {
                     flipped(&mut stale, t);
+                    if let Some(copy) = at.follow(t, copies) {
+                        flipped(&mut stale, copy);
+                    }
                     outer = true;
                 }
             }

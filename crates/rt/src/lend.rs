@@ -24,7 +24,7 @@
 //!   copy is called from a body that isn't a copy, or from a copy so called;
 //!   and where the copy does borrow more. The inference itself is run with a
 //!   copy of every candidate, and those not wanted are dropped, until none
-//!   is. The copies are capped as reuse's are ([`crate::reuse`]).
+//!   is. The two kinds of copy share one cap ([`crate::reuse`]).
 //! - **Not copied:** a copy that takes a reuse token. A function that has
 //!   such copies can have a lending one too.
 //! - **Which calls.** Not decided here. A copy is an exact clone, which nothing in
@@ -42,9 +42,13 @@
 //! 2. A call is only ever moved from the copy to the original while the
 //!    inference runs, and flags only from borrowed to owned, so it ends, with
 //!    every call seen under its final choice.
-//! 3. A call that would have to drop the value itself afterwards never calls
-//!    the copy. So no tail call is lost, no value that `f` would have freed as
-//!    it went is held until `f` returns, and peak memory doesn't rise.
+//! 3. A call that is the last use of an owned value never lends that value to
+//!    the copy, even if the value had another holder when it was read: that
+//!    one may be gone. And at every other parameter the copy owns what `f`
+//!    owns. So the copy only borrows, beyond what `f` does, what its caller
+//!    goes on holding: no tail call is lost, no value that `f` would have freed
+//!    as it went, or changed in place, is held until `f` returns, and peak
+//!    memory doesn't rise.
 
 use stitchwort_core::collections::{HashMap, HashSet};
 
@@ -114,7 +118,17 @@ fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
             (!lends.is_empty()).then_some((g as u32, lends))
         })
         .collect();
-    let budget = (program_size(program) * MAX_GROWTH / 100).max(MIN_GROWTH);
+    // What the reuse copies have used of the caps.
+    let mut reused = (0, 0);
+    for global in &program.globals {
+        if let (Reuse::Copy { .. }, GlobalKind::Function { body, .. }) =
+            (&global.reuse, &global.kind)
+        {
+            reused = (reused.0 + 1, reused.1 + size(&body.expr));
+        }
+    }
+    let written = program_size(program) - reused.1;
+    let budget = (written * MAX_GROWTH / 100).max(MIN_GROWTH);
     loop {
         let before = chosen.len();
         let copies: HashMap<u32, Lender> = (chosen.iter().zip(n as u32..))
@@ -143,8 +157,8 @@ fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
         if chosen.len() < before {
             continue;
         }
-        let mut added = 0;
-        let fit = (chosen.iter().take(MAX_COPIES))
+        let mut added = reused.1;
+        let fit = (chosen.iter().take(MAX_COPIES.saturating_sub(reused.0)))
             .take_while(|(g, _)| {
                 if let GlobalKind::Function { body, .. } = &program.globals[*g as usize].kind {
                     added += size(&body.expr);

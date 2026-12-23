@@ -282,7 +282,6 @@ def main(): {IO} () :=
 /// (`St::Shared`). `step` must change it in place, as it does when it owns
 /// its state; `cold` is the owner that makes `step[lend]` worth having.
 #[test]
-#[ignore = "fails: SW-7518's review, finding 1"]
 fn a_field_whose_holder_is_gone_is_not_lent() {
     let source = "import Std (IO, List, Nat, Array)
 
@@ -385,4 +384,56 @@ def main(): {IO} () :=
         assert!(called("Main.find") && !called("Main.find[lend]"));
     });
     same_trace(source);
+}
+
+/// The same for a parameter the copy isn't there to borrow: `put` walks its
+/// tree, which `main` lends, and changes an array whose other holder is gone.
+#[test]
+fn a_copy_owns_what_its_original_owns_elsewhere() {
+    let source = "import Std (IO, Nat, Array)
+
+type Tree =
+  | Leaf
+  | Node (left: Tree) (key: Nat) (right: Tree)
+
+type Pack =
+  | MkPack (cells: Array Nat) (size: Nat)
+
+def build: Nat → Tree
+  | Zero => Leaf
+  | Succ d => Node (build d) d (build d)
+
+def put (n: Nat): Tree → Array Nat → Array Nat
+  | Leaf, cells => cells.set (n % 100) n
+  | Node l k r, cells => if n % 2 == 0 then put n l cells else put (n + k) r cells
+
+def sizeOf: Pack → Nat → Nat
+  | MkPack cells size, Zero => size
+  | MkPack cells size, Succ n => sizeOf (MkPack cells (size + 1)) n
+
+def loop: Nat → Tree → Pack → Nat
+  | Zero, t, p => sizeOf p 0
+  | Succ n, t, p =>
+    let cells := p.cells
+    let s := sizeOf p (n % 3)
+    let next := put n t cells
+    loop n t (MkPack next (s % 1000))
+
+def cold (k: Nat): Nat := (put k (build (k % 5)) (Array.replicate 10 k)).getOr 3 0
+
+def main(): {IO} () :=
+  let t := build 4
+  IO.print \"${loop 50 t (MkPack (Array.replicate 100 1) 0)} ${cold 12} ${loop 1 t (MkPack (Array.replicate 100 1) 0)}\"
+";
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        assert!(
+            (program.globals.iter()).any(|g| g.name.ends_with("put[lend]")),
+            "`put` has no lending copy"
+        );
+        stitchwort_rt::reset_array_copies();
+        let (_, ran) = on_machine(&program, limits);
+        assert!(ran.is_ok(), "{ran:?}");
+        assert_eq!(stitchwort_rt::array_copies().count, 0);
+    });
 }

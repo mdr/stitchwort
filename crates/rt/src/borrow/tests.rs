@@ -658,3 +658,42 @@ fn a_parameter_passed_to_a_walk_is_taken_apart() {
     let apart = taken_apart(&funcs);
     assert_eq!((apart[0][0], apart[1][0], apart[2][0]), (true, true, false));
 }
+
+/// `f x x`, with the last use of `x` at the second: the first isn't lent
+/// either, since the caller would hold `x` until `f` returns.
+#[test]
+fn a_value_handed_over_at_another_operand_isnt_lent() {
+    let f = || {
+        B::default()
+            .push(Instr::Field {
+                dst: 2,
+                src: 0,
+                i: 0,
+            })
+            .ctor(3, &[1 | MOVE])
+            .push(Instr::Return { src: 3 })
+            .code(2, 4)
+    };
+    let twice = B::default()
+        .call(1, 0, &[0, MOVE])
+        .push(Instr::Return { src: 1 })
+        .code(1, 2);
+    let first = B::default()
+        .call(1, 0, &[MOVE, MOVE])
+        .push(Instr::Return { src: 1 })
+        .code(1, 2);
+    let lender = Lender {
+        copy: 1,
+        lends: vec![0],
+    };
+    let copies = HashMap::from_iter([(0, lender)]);
+    let i = with_copies(
+        &[f(), f(), twice, first],
+        &[false, false, true, true],
+        &copies,
+    );
+    let bodies: Vec<u32> = i.refused.iter().map(|(body, _)| *body).collect();
+    assert!(bodies.contains(&2), "{bodies:?}");
+    // The copy owns what the function owns at the parameter it isn't for.
+    assert_eq!(i.borrowed[1], [true, false]);
+}
