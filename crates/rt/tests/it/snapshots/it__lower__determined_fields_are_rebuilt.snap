@@ -84,7 +84,7 @@ fn Main.main(v0) {5 slots} =
   }))))
   Call(L(%print(v2)), done-k)
 fn Std.Vec.map[empty][0](v0) {1 slots} = VCons(2, Std.Vec.map[empty][1](erased))
-fn Std.Vec.map[empty][1](v0) {1 slots} = VCons(3, Std.Vec.map[empty][2](erased))
+fn Std.Vec.map[empty][1](v0) {1 slots} = Std.Vec.map[empty][1].%24
 fn Std.Vec.map[empty][2](v0) {1 slots} = VNil
 fn Std.Show.itemsAfter[3](v0) {3 slots} =
   match v0: List {
@@ -99,6 +99,7 @@ fn Std.Show.itemsAfter[4](v0, v1) {5 slots} =
         %mk(toSource: v4) => %TextAppend(", ", %TextAppend(apply v4(v2), Std.Show.itemsAfter[4](v3, v1)))
       }
   }
+const Std.Vec.map[empty][1].%24 {0 slots} = VCons(3, VNil)
 fn Std.Vec.map[empty][cells](v0, v1, v2, v3, v4) {10 slots} =
   match v1: Vec {
     VNil => %HoleFill(v3, v4, VNil)

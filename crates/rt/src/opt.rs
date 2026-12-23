@@ -4820,10 +4820,6 @@ fn only_applied(
             Expr::Closure(_, caps) => caps.iter().all(|c| is_p(c) || go(c)),
             _ => go(x),
         }),
-        // Held by a partial application, wherever it goes: if that isn't
-        // copied for in turn, the copy builds the shape itself and is
-        // refused ([`builds`]).
-        Expr::PartialApp(_, held) => held.iter().all(|x| is_p(x) || go(x)),
         Expr::Closure(l, caps) => {
             let inside = r.inside(names, caps);
             caps.iter().all(|c| is_p(c) || go(c))
@@ -4956,15 +4952,18 @@ fn looked_up(e: &Expr, p: Slot) -> bool {
     }
 }
 
-/// Whether `e` passes parameter `p` to a call, as an argument or held by a
-/// closure or partial application that is one, bound by a `let` or not
-/// (`foldLeft first (step f)` binds the function where `first` is built).
+/// Whether `e` passes parameter `p` to a call, as an argument or captured
+/// by a closure that is one.
 fn passed_on(e: &Expr, p: Slot) -> bool {
     let is_p = |x: &Expr| matches!(x, Expr::Local(s) if *s == p);
-    let holds = |x: &Expr| matches!(x, Expr::Closure(_, held) | Expr::PartialApp(_, held) if held.iter().any(is_p));
     match e {
-        Expr::Call(_, a) if a.iter().any(|x| is_p(x) || holds(x)) => true,
-        Expr::Let(s, v, b) if holds(v) && passed_on(b, *s) => true,
+        Expr::Call(_, a)
+            if a.iter().any(|x| {
+                is_p(x) || matches!(x, Expr::Closure(_, caps) if caps.iter().any(is_p))
+            }) =>
+        {
+            true
+        }
         _ => children(e).any(|x| passed_on(x, p)),
     }
 }
