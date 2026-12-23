@@ -3416,6 +3416,7 @@ fn type_named_std(span: stitchwort_syntax::Span) -> Diagnostic {
     .with_note("choose another name for the type")
 }
 
+/// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.
 fn derive_failure_report(
     data: &str,
     what: &str,
