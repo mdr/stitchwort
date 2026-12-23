@@ -1,5 +1,5 @@
 {
-  "next": 7494,
+  "next": 7495,
   "tickets": [
     {
       "id": 47,
@@ -69322,17 +69322,19 @@
     {
       "id": 7479,
       "title": "Array.replicate clones every element, 21 instructions each (SW-7470)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 00:13: merged and verified: 25% fewer instructions for a plain value, 13% for a shared cell.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "5164764583"
+      ]
     },
     {
       "id": 7480,
@@ -69380,7 +69382,7 @@
     {
       "id": 7483,
       "title": "[Sonnet] Tie the constructor cells the runtime builds (IO and Files replies, effect nodes) to their types' field counts with a test: Field and Peek read them with no size check (SW-7476)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69389,7 +69391,7 @@
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69425,17 +69427,19 @@
     {
       "id": 7486,
       "title": "[Sonnet] List.toMap on pairs already in key order takes 1,800 instructions a pair (SW-7482)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 23:54: started with SW-7479, expected 45 min.",
+      "body": "22 Dec 23:54: started with SW-7479, expected 45 min.\n\n23 Dec 00:13: merged and verified (150 and 85). 1,790 to 1,180 instructions a pair; comparing derived record keys is only about 5%. Model result: Sonnet, worked, 12 min with SW-7479 (est. 45).",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "f7dd85f6a7"
+      ]
     },
     {
       "id": 7487,
@@ -69539,6 +69543,23 @@
       "created": "2026-12-22",
       "updated": "2026-12-22",
       "commits": []
+    },
+    {
+      "id": 7494,
+      "title": "The browser build of stitchwort-rt doesn't compile since SW-7420 (20 Dec): two size assertions in value.rs hold only on 64-bit",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "23 Dec 00:13: fixed; caught and checked by cargo check for wasm32 (the quick tier's 'wasm check' step). It broke on 20 Dec with SW-7420 and went unnoticed: verifiers of crates/rt changes should run that check (6 s warm).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "a7b7a2a416"
+      ]
     }
   ]
 }
