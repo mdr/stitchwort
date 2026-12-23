@@ -69223,15 +69223,18 @@
     {
       "id": 7473,
       "title": "Generating the equations of a many-armed match computes a huge number in its hypotheses, also with 4 arms, over 14 s on main (SW-7450; may belong to kernel-kept-calls stages 2 and 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "23 Dec 00:28: started on Opus, expected 45 min.",
+      "body": "23 Dec 00:28: started on Opus, expected 45 min.\n\n23 Dec 01:04: merged and verified (40, 61, tools/fmt 150 namespaces uncached, wasm check). The 4-arm shape: over 20 s to about 1 s. Elaborator only. Left: each parameter type is still read back once per arm (about 0.1 s an arm for a huge number, bounded). Model result: Opus, worked, 24 min (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1115f2956b",
+        "5bc8d74072"
+      ]
     },
     {
       "id": 7474,
@@ -69406,10 +69409,13 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "1ad988669b",
+        "420607f22a"
+      ]
     },
     {
       "id": 7485,
@@ -69521,16 +69527,16 @@
     {
       "id": 7492,
       "title": "[Opus] Native: measure 'local kinds' (only what one body's own instructions establish: after a switch arm, a constructor, a literal, a number primitive), with no parameter, result or field kinds (docs/reviews/SW-7477-design-review.md)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 01:04: started on Opus after SW-7490, a measurement first, expected 40 min; line 2% on the core ten or 5% on rbmap.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
