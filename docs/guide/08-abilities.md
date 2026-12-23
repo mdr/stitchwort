@@ -284,6 +284,8 @@ The fact has no name, so a goal lists it as `_: xs.head = Some first`. The spec 
 
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
+**Closing afterwards.** `Fail.closing acquire release body` runs `body` with what `acquire` gives and then `release` of it, also when `body` fails; the failure then goes on. If the release fails too, the message has both: the body's, `; then closing failed: `, the release's. It sees only `Fail`. The release does not run if a handler for another ability (an `Abort`, an ability of your own) drops the body from outside the call, and it runs twice if a handler outside resumes the body twice, as `Each.collectIn` does; turn other failures into `Fail` inside the body (`Abort.orFail`). For code with no other ability, `Fail.toResultClosing` says what it gives from what its three parts give.
+
 `Fail.require` is `ensure` that keeps the check's result: `require ok msg` fails with `msg` unless `ok`, and gives the lines after it the proof that `ok = True`, for a check the rest of the function needs to prove something, such as a recursive call's decreasing measure. Bind it with `let { proof = positive } := require (rounds != 0) "ran out"`; the proof comes in a `ProofBox`, since an effectful function can't return a proof itself. Where no proof is needed, `ensure` is simpler.
 
 `Abort` is the same without a message, for code where the reason doesn't matter:
