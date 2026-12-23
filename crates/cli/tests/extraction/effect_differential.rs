@@ -1308,6 +1308,7 @@ fn run_native(session: &Session, main: &stitchwort_cli::run::Main) -> Run {
         trace_refcounts: false,
         count_bodies: false,
         pc_map: false,
+        number_words: false,
     };
     let compiled = n1::compile(&program, image, options).and_then(|islands| {
         let stack = n1::stack_for(limits.frames as u64, islands.max_frame, &islands.widest)?;

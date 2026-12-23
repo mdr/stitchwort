@@ -507,6 +507,7 @@ def step: (n: Nat) → (left: Nat) → State → State
                 trace_refcounts: false,
                 count_bodies: false,
                 pc_map: false,
+                number_words: false,
             };
             let (_, result, _) = native_unread(&program, limits, options, STACK).expect("compiles");
             let error = result.expect_err("runs out of frames");

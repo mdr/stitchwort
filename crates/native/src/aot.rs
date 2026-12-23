@@ -158,6 +158,7 @@ pub fn compile_object_with(
         n_caches,
         max_frame,
         widest,
+        once_bodies,
         pc_map,
     } = n1::emit(
         &mut *module,
@@ -227,6 +228,7 @@ pub fn compile_object_with(
             }
             let compiled = build.compile(&parts).map_err(fail)?;
             let frames = compiled.frames;
+            let (body, widest_body) = frames.widest_body(&once_bodies);
             if dump {
                 eprintln!("frames: {frames:?}");
             }
@@ -241,10 +243,10 @@ pub fn compile_object_with(
             c_objects = compiled.objects;
             let widest = functions
                 .iter()
-                .find(|(_, id)| Some(**id) == frames.widest)
+                .find(|(_, id)| Some(**id) == widest_body)
                 .map_or(widest, |(code, _)| *code);
             let max_frame = n1::level_frame(
-                frames.body,
+                body,
                 frames.adapter,
                 frames.stub,
                 frames.fold,

@@ -7730,6 +7730,7 @@ fn compile_native(
         trace_refcounts: trace,
         count_bodies: false,
         pc_map: false,
+        number_words: false,
     };
     let mut cache = open_native_cache(cache);
     let compiled =

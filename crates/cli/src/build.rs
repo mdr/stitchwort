@@ -448,6 +448,7 @@ fn native_object(
         trace_refcounts: false,
         count_bodies: profiling.count_bodies,
         pc_map: profiling.pc_map,
+        number_words: false,
     };
     let compiled = if let Some(optimizer) = optimizer {
         let backend = Backend::Clang(optimizer);

@@ -267,6 +267,62 @@ fn an_optimized_program_with_wide_frames_does_the_same() {
     assert_eq!((ran.0, &*ran.1), (Some(0), "81400\n"), "{ran:?}");
 }
 
+/// A large loop keeps its registers in variables, in a frame twice as wide
+/// as any other's: as there is one of it at most, it isn't counted, and the
+/// program may recurse as deep as without it.
+#[test]
+fn an_optimized_large_loop_leaves_the_recursion_as_deep() {
+    if !have_clang() {
+        return;
+    }
+    let mut chain = "Some 3".to_string();
+    for i in 0..20 {
+        chain = format!(
+            "andThen (pick (j % {} != n + {i}) (j + {i})) (x{i} => {chain})",
+            i + 2
+        );
+    }
+    let source = format!(
+        "import Std (IO, Nat, Option)\n\n\
+         def pick (b: Bool) (x: Nat): Option Nat := if b then Some x else None\n\n\
+         def andThen (o: Option Nat) (f: Nat → Option Nat): Option Nat := match o with\n  \
+           | Some x => f x\n  \
+           | None => None\n\n\
+         def get (o: Option Nat): Nat := match o with\n  \
+           | Some x => x * 3 + 1\n  \
+           | None => 7\n\n\
+         def loop (i n acc: Nat): Nat := match i with\n  \
+           | 0 => acc\n  \
+           | Succ j => loop j n (acc + get ({chain}))\n\n\
+         def main(): {{IO}} () := IO.print \"${{loop 1000 (IO.readAll().length) 0}}\"\n"
+    );
+    let dir = work_dir("optimize-large-loop");
+    let ran = same_as_cranelift(&dir, "large", &source, &[]);
+    assert_eq!(ran.0, Some(0), "{ran:?}");
+    let said = verbose(
+        &dir,
+        &["large.sw", "--cache-dir", CACHE, "-o", "large"],
+        &[("STITCHWORT_NATIVE_SIZES", "1")],
+    );
+    let size = said
+        .lines()
+        .find(|line| line.contains("size: Main.loop"))
+        .expect("the loop's size");
+    let instrs = after(size, "instrs=");
+    assert!(instrs > 512 && size.contains("file=false"), "{size}");
+    let frame = after(&said, "frames of at most ");
+    assert!(frame < 2048, "{frame} bytes: {said}");
+}
+
+/// The number after `prefix` in `said`.
+fn after(said: &str, prefix: &str) -> usize {
+    let (_, rest) = said.split_once(prefix).expect(prefix);
+    let digits = rest.find(|c: char| !c.is_ascii_digit());
+    rest[..digits.unwrap_or(rest.len())]
+        .parse()
+        .expect("a number")
+}
+
 /// `build --optimize --verbose ARGS`: what it said.
 fn verbose(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
     let mut all = vec!["build", "--optimize", "--verbose"];

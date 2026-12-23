@@ -24,6 +24,7 @@ fn the_object_exports_its_manifest_and_trampolines_and_its_code_is_relocatable()
             trace_refcounts: false,
             count_bodies: false,
             pc_map: false,
+            number_words: false,
         };
         let limits = stitchwort_rt::Limits::from_core(Default::default());
         let compiled = compile_object(&program, &image, options, &limits, None).expect("compiles");
@@ -114,6 +115,7 @@ fn each_body_is_named_after_its_definition() {
             trace_refcounts: false,
             count_bodies: false,
             pc_map: false,
+            number_words: false,
         };
         let limits = stitchwort_rt::Limits::from_core(Default::default());
         let compiled = compile_object(&program, &image, options, &limits, None).expect("compiles");
@@ -184,6 +186,7 @@ fn the_pc_map_covers_each_body_and_leaves_the_code_alone() {
                 trace_refcounts: false,
                 count_bodies: false,
                 pc_map,
+                number_words: false,
             };
             compile_object(&program, &image, options, &limits, None).expect("compiles")
         };

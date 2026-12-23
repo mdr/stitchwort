@@ -84,6 +84,7 @@ pub fn native_on(
         trace_refcounts,
         count_bodies: false,
         pc_map: false,
+        number_words: limits.number_words,
     };
     native_with(program, limits, options, stack)
 }

@@ -945,11 +945,21 @@ pub fn thread_stack_low() -> Option<u64> {
 }
 
 /// What the host (the driver, the runner, the CLI) may have used above
-/// the crossing into native code.
+/// the crossing into native code, and [`ONCE_ROOM`]: so the host itself may
+/// use that much less.
 pub const HOST_ROOM: usize = 8 * 1024 * 1024;
 /// What a runtime helper may use at the bottom of the stack (freeing a
-/// value, a big number's arithmetic, a native operation).
+/// value, a big number's arithmetic, a native operation). It has that much
+/// below the stack-pointer check's floor when the frame counter stops a run,
+/// and [`ONCE_ROOM`] less when the check does.
 pub const HELPER_ROOM: usize = 8 * 1024 * 1024;
+
+/// What the frames of large loops may use that are pending once at most, all
+/// told, as they aren't counted in the widest frame (`n1`'s `runs_once`).
+/// It isn't added to the stack, so that no program gets fewer frames under
+/// [`STACK_CAP`]: the floor is that much lower ([`floor_depth`]), which takes
+/// it from [`HOST_ROOM`].
+pub const ONCE_ROOM: usize = 256 * 1024;
 
 /// The most stack a native run may reserve (D1299 of
 /// docs/proposals/native-only.md): `build --native` and `run --native` fail
@@ -993,17 +1003,23 @@ pub fn native_frame_limit(ceiling: usize, max_frame: usize) -> usize {
 /// How far below the crossing the stack-pointer check puts its floor, for
 /// a stack of `stack_size` bytes and bodies of at most `max_frame`: the
 /// whole stack less the host's and helpers' room and one more frame (the
-/// check runs before a call pushes its frame). `None` if the stack is too
-/// small for that.
+/// check runs before a call pushes its frame), but [`ONCE_ROOM`] deeper, as
+/// that much may be used by frames no bound counts. The run still asks for
+/// all of [`HELPER_ROOM`] below the floor (`NativeRun::stack_floor`), so a
+/// host that has used more than the rest of its room is refused there.
+/// `None` if the stack is too small for that.
 pub fn floor_depth(stack_size: usize, max_frame: usize) -> Option<usize> {
-    stack_size.checked_sub(HOST_ROOM + HELPER_ROOM + max_frame)
+    Some(stack_size.checked_sub(HOST_ROOM + HELPER_ROOM + max_frame)? + ONCE_ROOM)
 }
 
 /// Whether the frame counter always fires before the stack-pointer check:
-/// `frame_limit` frames of at most `max_frame` fit above the floor.
+/// `frame_limit` frames of at most `max_frame`, and [`ONCE_ROOM`], fit above
+/// the floor.
 pub fn counter_fires_first(frame_limit: u64, stack_size: usize, max_frame: usize) -> bool {
-    floor_depth(stack_size, max_frame)
-        .is_some_and(|depth| frame_limit.saturating_mul(max_frame as u64) <= depth as u64)
+    floor_depth(stack_size, max_frame).is_some_and(|depth| {
+        let frames = frame_limit.saturating_mul(max_frame as u64);
+        frames.saturating_add(ONCE_ROOM as u64) <= depth as u64
+    })
 }
 
 /// Compiled code, wherever it is (JIT-compiled memory, or linked into a
@@ -1044,6 +1060,9 @@ pub struct Crossing {
     max_frame: usize,
     /// [`Context::resumes`].
     resumes: bool,
+    /// Whether the code stops where an operation on numbers runs out of
+    /// steps ([`Crossing::counting_words`]).
+    number_words: bool,
     /// What the runtime knows of the program the code was compiled from.
     outline: Outline,
 }
@@ -1075,7 +1094,9 @@ impl Crossing {
     ///   `functions` and `lambdas` are null or finished code of the
     ///   program's globals and lambdas, compiled against `tables` and
     ///   `outline`'s program (its shapes, numbering and globals), with
-    ///   frames of at most `max_frame` bytes; `resumes` says whether it has
+    ///   frames of at most `max_frame` bytes, but for bodies that can have
+    ///   one frame pending at most, of [`ONCE_ROOM`] bytes in all;
+    ///   `resumes` says whether it has
     ///   the effect runtime's bodies.
     /// - That code, and the pool and number tables `tables` points into,
     ///   stay mapped, unchanged and in place for as long as the crossing
@@ -1104,8 +1125,17 @@ impl Crossing {
             tables,
             max_frame,
             resumes,
+            number_words: false,
             outline,
         }
+    }
+
+    /// The crossing for code compiled to be run with
+    /// [`Limits::number_words`] on, if `on`. Other code would run on past
+    /// its step limit there, so such a run panics.
+    pub fn counting_words(mut self, on: bool) -> Crossing {
+        self.number_words = on;
+        self
     }
 
     /// A bound on the stack one counted frame uses.
@@ -1120,6 +1150,10 @@ impl Crossing {
 
     /// The context for a call from the runtime, with `run`'s counters.
     fn context(&self, run: &mut NativeRun<'_>) -> Context {
+        assert!(
+            self.number_words || !run.limits.number_words,
+            "internal error: native code compiled without counting numbers' words"
+        );
         Context {
             steps: run.steps,
             step_limit: run.limits.steps,
@@ -2099,8 +2133,9 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
 }
 
 /// Whether compiled code must write its steps out around a call of the
-/// helper for `op` ([`charge_prim`]).
-pub fn charges_steps(op: PrimOp) -> bool {
+/// helper for `op` ([`charge_prim`]). An operation on numbers charges only
+/// where the run counts their words ([`Limits::number_words`]).
+pub fn charges_steps(op: PrimOp, number_words: bool) -> bool {
     use crate::natives::{ArrayNative, TextNative};
     matches!(
         op,
@@ -2111,12 +2146,12 @@ pub fn charges_steps(op: PrimOp) -> bool {
                     | TextNative::TextJoin
                     | TextNative::TextConcat
             )
-            | PrimOp::Nat(_)
-            | PrimOp::Int(_)
-            | PrimOp::NegSucc
-            | PrimOp::IntEqual
             | PrimOp::Tick
-    )
+    ) || number_words
+        && matches!(
+            op,
+            PrimOp::Nat(_) | PrimOp::Int(_) | PrimOp::NegSucc | PrimOp::IntEqual
+        )
 }
 
 /// A native operation that [consumes](PrimOp::consumes) its first operand,

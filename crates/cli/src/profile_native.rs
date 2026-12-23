@@ -137,7 +137,7 @@ pub fn run(
             #[cfg(feature = "native")]
             {
                 let image = stitchwort_rt::code::compile(program);
-                let large = stitchwort_native::n1::large_bodies(program, &image);
+                let large = stitchwort_native::n1::large_bodies(program, &image, false);
                 eprint!("{}", profile.large_body_note(&large));
             }
         }

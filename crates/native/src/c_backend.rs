@@ -64,6 +64,7 @@ use cranelift_module::{
 };
 use cranelift_object::ObjectModule;
 
+use crate::n1::OnceRoom;
 use crate::slots;
 
 /// The words of arguments that go in registers: what `swiftcall` has.
@@ -97,12 +98,11 @@ pub struct Part {
     pub(crate) lines: BTreeMap<usize, (u32, FuncId)>,
 }
 
-/// The largest frame of each kind of function `n1::emit` makes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// The frame of each body, and the largest of each other kind of function
+/// `n1::emit` makes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Frames {
-    pub body: usize,
-    /// The body with the largest frame.
-    pub widest: Option<FuncId>,
+    pub bodies: BTreeMap<FuncId, usize>,
     pub adapter: usize,
     pub stub: usize,
     pub fold: usize,
@@ -1010,6 +1010,18 @@ fn big_endian(func: &ir::Function, flags: ir::MemFlags) -> bool {
 // ------------------------------------------------------------- the frames
 
 impl Frames {
+    /// The widest frame that counts towards the limit on recursion, and its
+    /// body: not those of `once`, pending once at most, as far as there is
+    /// room for them (`n1::OnceRoom`).
+    pub(crate) fn widest_body(&self, once: &BTreeSet<FuncId>) -> (usize, Option<FuncId>) {
+        let mut room = OnceRoom::default();
+        (self.bodies.iter())
+            .filter(|&(id, &bytes)| !(once.contains(id) && room.holds(bytes)))
+            .map(|(&id, &bytes)| (bytes, Some(id)))
+            .max_by_key(|&(bytes, _)| bytes)
+            .unwrap_or_default()
+    }
+
     /// Adds the frames in clang's report on `part`: lines
     /// `file:line:name<tab>bytes<tab>kind`. A function may have several lines
     /// (clang may make copies of it), and has at least one, since the limit on
@@ -1030,12 +1042,7 @@ impl Frames {
                 return Err(format!("the C compiler's report of a frame: `{report}`"));
             };
             let largest = match kind {
-                0 => {
-                    if bytes > self.body {
-                        self.widest = Some(id);
-                    }
-                    &mut self.body
-                }
+                0 => self.bodies.entry(id).or_default(),
                 2 => &mut self.adapter,
                 3 => &mut self.stub,
                 4 => &mut self.fold,
@@ -1169,10 +1176,18 @@ mod tests {
                      code.c:10:_Main.a:b.1\t112\tstatic\ncode.c:30:_apply1\t48\tstatic\n";
         let mut frames = Frames::default();
         frames.add(&part, usage).expect("a report");
-        assert_eq!(
-            (frames.body, frames.widest),
-            (320 + OUTSIDE_FRAME, Some(id(2)))
-        );
+        let none = BTreeSet::new();
+        let widest = |bytes: usize, n| (bytes + OUTSIDE_FRAME, Some(id(n)));
+        assert_eq!(frames.widest_body(&none), widest(320, 2));
+        // The frame of a body pending once at most isn't counted, unless it
+        // takes more than the room for such frames.
+        assert_eq!(frames.widest_body(&BTreeSet::from([id(2)])), widest(112, 1));
+        let room = stitchwort_rt::native_abi::ONCE_ROOM;
+        frames.bodies.insert(id(1), room);
+        let both = BTreeSet::from([id(1), id(2)]);
+        assert_eq!(frames.widest_body(&both), widest(320, 2));
+        frames.bodies.insert(id(1), room + 1);
+        assert_eq!(frames.widest_body(&both), (room + 1, Some(id(1))));
         assert_eq!((frames.stub, frames.adapter), (48 + OUTSIDE_FRAME, 0));
         assert!(
             frames
