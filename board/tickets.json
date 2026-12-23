@@ -71069,14 +71069,14 @@
     {
       "id": 7582,
       "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71747,7 +71747,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.\n\n23 Dec 16:20: built, Opus, 36 min (est. 30): no closures left at any number of parts; every row of the review's table below its base but the pair (21% over, explained). Worse than filed: on main 24 (a ∧ b) parts joined by ∨ make 96,331 lines of IR and 48 parts don't build in 30 s; now 233 and 449 lines. Fable review started.\n\n23 Dec 16:37: Fable review: merge. 200 random programs agree on five routes, no code growth against main. Two medium follow-ups filed; comment and log corrected by the orchestrator. Merges after SW-7581's checks.",
+      "body": "Finding M1 of docs/reviews/SW-7547-review.md, with a reproducer and table: 8 parts 1.193 to 2.966 G, 30 parts 3.962 to 12.618 G; twelve three-part ands joined by or 5.783 to 23.856 G, the right side also copied once per way the left can fail. Wanted: a function passed straight to them is always removed, or the right side is shared instead of copied. Also (i, n, \"a\") = … ∨ (j, [n]) = … is 21% slower with no closure, unexplained.\n\n23 Dec 14:56: from SW-7547's builder, by reading: opt.rs caps nested inlining at DEPTH 12, FUEL 200. Rewrite a full call of andThen or orElse with a lambda on the right straight to an if, spending no depth; the copies in the ands-inside-or rows need a shared join point, the larger part.\n\n23 Dec 15:43: started with SW-7547's builder (Opus), expected 30 min, stop at 45.\n\n23 Dec 16:20: built, Opus, 36 min (est. 30): no closures left at any number of parts; every row of the review's table below its base but the pair (21% over, explained). Worse than filed: on main 24 (a ∧ b) parts joined by ∨ make 96,331 lines of IR and 48 parts don't build in 30 s; now 233 and 449 lines. Fable review started.\n\n23 Dec 16:37: Fable review: merge. 200 random programs agree on five routes, no code growth against main. Two medium follow-ups filed; comment and log corrected by the orchestrator. Merges after SW-7581's checks.\n\n23 Dec 16:42: merged locally, not pushed. The verifier passed all but native n1::big_number_operations_cost_their_words_natively: native finishes at step limit 36 where the machine is out of steps. Native's Instr::Test never charges number_cost (n1.rs, fn test), where the machine does (machine.rs, Instr::Test); an old gap, reached now that jump_unless makes a Test of a comparison under a let. Only with number_words on. Back to the builder.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
