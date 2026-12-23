@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ abstract-type-auto-variable-prop/src/dates.sw:9:11 ]
+   │
+ 9 │   | [Some year, Some month, Some day] =>
+   │           ──┬─  
+   │             ╰─── `year` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[E-AUTO-NONE] Error: no way to decide `Dates.fine text`
+   ╭─[ abstract-type-auto-variable-prop/src/uses.sw:6:33 ]
+   │
+ 6 │ def later (text: Text): Date := Date.checked text
+   │                                 ────────┬────────  
+   │                                         ╰────────── the compiler needs a proof of this
+   │ 
+   │ Note: supply a proof by name, or write a decision procedure: an `instance` returning `Decidable …`
+───╯

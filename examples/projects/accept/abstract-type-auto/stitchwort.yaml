@@ -1,0 +1,2 @@
+# `[auto]` proofs about an abstract type's sealed functions, outside its home (SW-7697):
+# on a value with no variables in it they compute, as `byComputing` does there.

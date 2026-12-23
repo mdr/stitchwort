@@ -1,0 +1,2 @@
+# expect-error: E-AUTO-FALSE
+# A sealed check that computes to something else is false, and the message says what it computed (SW-7697).
