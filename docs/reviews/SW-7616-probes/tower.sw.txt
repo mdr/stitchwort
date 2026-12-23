@@ -1,0 +1,19 @@
+namespace Probe
+
+import Std (Nat, Eq)
+
+def tower: (k: Nat) → (b: Nat) → Nat
+  | Zero, b => b
+  | Succ k, b => tower k (b * b)
+
+def gap (k: Nat): Nat := tower k 2 - tower k 2
+
+theorem t1 ∀ (x y: Nat) (h: x = y): x + gap 23 = y + gap 23 := rewrite h
+theorem t2 ∀ (x: Nat) (f: Nat → Nat): f (x * 1) + gap 23 = f x + gap 23 := rewrite Nat.mulOne
+theorem t3 ∀ (x: Nat) (h: gap 23 = x): gap 23 + gap 22 = x + x := rewrite h
+theorem t4 ∀ (x: Nat) (h: gap 23 = x): gap 23 + gap 23 = x + x := rewrite h
+theorem t5 ∀ (x: Nat) (h: gap 23 = x): x = 0 := rewrite <- h
+theorem t6 ∀ (x: Nat) (h: x = gap 23): x + 0 = 0 := rewrite h
+theorem t7 ∀ (x: Nat) (h: gap 23 = x) (k: x = 1): 0 = 1 := rewrite <- h at k then k
+theorem t8 ∀ (x: Nat) (h: gap 23 = x): gap 23 + 0 = x := rewrite repeatedly [h]
+theorem t9 ∀ (x: Nat) (h: gap 23 = x): (∃ (m: Nat) => gap 23 + m = x + m) := Witness _ (rewrite h)
