@@ -1,5 +1,5 @@
 {
-  "next": 7608,
+  "next": 7613,
   "tickets": [
     {
       "id": 47,
@@ -16265,7 +16265,7 @@
     {
       "id": 3382,
       "title": "[Opus paper] A general way for libraries to derive code from a type's shape (macros? a derived description of a record's fields?), so things like Args' record form, JSON encoders or config readers are ordinary library code, not compiler special cases. Backlog per D3614",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -16273,10 +16273,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog\n\nSW-7600 (docs/proposals/microservices.md): derived JSON codecs are the main use now; its question 4 asks Matt whether to schedule this paper.\n\n23 Dec 13:19: D4165, Matt: yes. Fable paper started, docs/proposals/deriving-from-shape.md; the straw-man target is docs/proposals/microservices/layered.sw.\n\n23 Dec 13:34: paper merged; samples rechecked (8 tests pass). Questions D4169 to D4171 on the page. Model result: Fable, worked, 14 min (est. 45).",
       "created": "2026-11-15",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b9be606086"
+      ]
     },
     {
       "id": 3384,
@@ -71424,6 +71426,76 @@
         "kind:improvement"
       ],
       "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7608,
+      "title": "List.lookup has no lemmas in std (found here, skipped past a prefix, absent)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Proved by hand in deriving-from-shape/codes.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7609,
+      "title": "let Ok x := e else ... can't name the other case",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Wanted form: let Ok x := e else why => ... Syntax is Matt's to decide.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7610,
+      "title": "A theorem's implicit type variable becomes E-UNKNOWN-NAME once it's also written in an explicit [a := a]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Adding [a: Type] fixes it; cause not isolated. Reproduce first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7611,
+      "title": "Empty.absurd in a proof gives E-UNIVERSE; the message could point to .impossible",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). ",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7612,
+      "title": "The optimiser doesn't specialise a recursive function for a constant data argument",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "From SW-3382 (docs/proposals/deriving-from-shape.md, section 7). Costs a generic codec 6 to 10 times hand-written speed; also parsers over grammars and Args. Not part of the current perf round (D4164).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
