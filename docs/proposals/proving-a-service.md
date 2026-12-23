@@ -292,7 +292,10 @@ services: `layered.sw` and `json-quote-service.sw` are checked unchanged,
 with the proofs appended **[run]**. The gaps below are in what could be
 stated and what the compiler said.
 
-1. **A fact about an effectful helper can't be used under another
+1. *(Corrected by [proving-through-handlers.md](proving-through-handlers.md),
+   SW-7720: the theorem is provable today with `match reify`, and the
+   program is not reshaped. What follows is the finding as first written.)*
+   **A fact about an effectful helper can't be used under another
    handler.** *The stronger authentication theorem is not proved.*
    [stuck/unknown-caller.sw](proving-a-service/stuck/unknown-caller.sw):
    "any request `authenticate` turns away changes nothing", with the
