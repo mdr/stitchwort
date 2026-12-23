@@ -7,6 +7,7 @@
 mod alloc_trace;
 mod arrays;
 mod backend;
+mod cells;
 mod clause_kinds;
 mod codec;
 mod dispatch;

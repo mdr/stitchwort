@@ -19,6 +19,7 @@ pub mod apply_sites;
 pub mod borrow;
 pub mod call_counts;
 pub mod cell_cache;
+pub mod cells;
 pub mod census;
 pub mod clauses;
 pub mod code;

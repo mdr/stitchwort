@@ -59,6 +59,7 @@ use cranelift_codegen::ir::{
 use cranelift_codegen::isa::CallConv;
 use cranelift_frontend::{FunctionBuilder, Switch, Variable};
 use cranelift_module::{FuncId, Module};
+use stitchwort_rt::cells;
 use stitchwort_rt::native_abi::{
     self as abi, Context, FUN_CLOSURE, FUN_KEY_MASK, OUT_OF_FRAMES, OUT_OF_STEPS, RC_VALUE_AT,
     TAG_DATA, TAG_FUN, Tables, VALUE_SIZE,
@@ -718,7 +719,7 @@ pub(crate) fn emit_loop(
     let v = rt.apply(inject, &[o], &[pre], Some(env), &[Hold::Value(k_slot)]);
     let k = rt.load(k_slot, 0);
     let tag = rt.b.ins().iconst(types::I32, i64::from(emit.call_tag));
-    let two = rt.iconst(2);
+    let two = rt.iconst(cells::CALL.fields as u64);
     let cell = rt.call(rt.helpers.cell_new, &[tag, two])[0];
     for (i, field) in [v, k].iter().enumerate() {
         for (w, word) in field.iter().enumerate() {
