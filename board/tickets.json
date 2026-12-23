@@ -1,5 +1,5 @@
 {
-  "next": 7654,
+  "next": 7655,
   "tickets": [
     {
       "id": 47,
@@ -71992,14 +71992,14 @@
     {
       "id": 7644,
       "title": "Nests of 20 or more small helpers run up to 2.7x slower since SW-7627 (Option chain of 20: 0.244 G against 0.092 G; 48 unless calls: 0.353 against 0.148)",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.\n\n23 Dec 17:08: started with SW-7627's builder (Opus): we caused it today, so it is fixed before the round's measurement. Expected 35 min, stop at 52.\n\n23 Dec 17:46: built, Opus, 37 min (est. 35). Cause: a function over 128 registers or 512 instructions keeps them in a heap block allocated and freed on each turn. 48 unless calls 0.090 G (0.148 before SW-7627, 0.352 on main), the 48-part condition 2.9 G (20.0). Nests of 400 stay as on main, over the compile budget. Costs build time: 100 unless calls 0.09 to 1.15 s. Fable review started: it changes the stack bounds.",
+      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.\n\n23 Dec 17:08: started with SW-7627's builder (Opus): we caused it today, so it is fixed before the round's measurement. Expected 35 min, stop at 52.\n\n23 Dec 17:46: built, Opus, 37 min (est. 35). Cause: a function over 128 registers or 512 instructions keeps them in a heap block allocated and freed on each turn. 48 unless calls 0.090 G (0.148 before SW-7627, 0.352 on main), the 48-part condition 2.9 G (20.0). Nests of 400 stay as on main, over the compile budget. Costs build time: 100 unless calls 0.09 to 1.15 s. Fable review started: it changes the stack bounds.\n\n23 Dec 18:01: Fable review: merge after fixes. The stack argument holds and 100 random programs agree, but a table of 700 calculated elements builds in over 2.5 GB (391 MB on main), and --optimize makes recursion shallower. Back with the builder; expected 25 min, stop at 38. If the memory can't be bounded without losing the gain, it waits and the round is measured without it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72128,6 +72128,20 @@
         "kind:docs"
       ],
       "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/request-pipeline.md, built on docs/proposals/microservices/layered.sw; comes back to D4163 (one error type or one per service), which Matt parked. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 17:58: Matt: \"I don't know if we should put any emphasis on runaway computation just yet, typically a real microservice is IO bound\". Design for waiting; step budgets per request come later. The concurrency paper's order (parking, then workers) stands.\n\n23 Dec 17:58: correction by the orchestrator: \"the concurrency paper's order (parking, then workers) stands\" in the note above was mine, not Matt's. Matt has decided only the build order (HTTP/JSON in, computation, out first; database and HTTP client later, designed for now) and that runaway computation gets no emphasis yet. No concurrency model or order is decided.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7654,
+      "title": "docs/testing.md: STITCHWORT_NATIVE_FRAMES is read at build and fixes the executable's ceiling, but the table lists it under run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "Found by SW-7644's review.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
