@@ -1,0 +1,100 @@
+-- Not run: the rule in checked-text.md §4 doesn't exist. The same three
+-- programs as today/, as they would read with it. A `.txt` so that nothing
+-- tries to check it.
+
+-- ── In the standard library ────────────────────────────────────────────
+
+--| What is wrong with a literal, and where: `piece` counts the fixed texts
+--| between holes from 0; `at` and `length` count characters within it.
+type Text.Mistake = { piece: Nat, at: Nat, length: Nat, message: Text }
+
+--| A type that a text literal in the source can be. `read` is run by the
+--| compiler on the literal's fixed texts (one more than it has holes); the
+--| function it answers is given the holes' values when the program runs.
+interface Text.Literal (t: Type) (hole: Type) = { read: (fixed: List Text) → Result (List hole → t) Text.Mistake }
+
+--| A type whose values can go in a `${…}` of a literal with holes of `hole`.
+interface Text.Holds (hole: Type) (a: Type) = { hold: a → hole }
+
+-- `Text.Literal.%of`, which only the compiler can name (`%` isn't a letter
+-- of a name), as `T.%literals` is today:
+--   def Text.Literal.%of [literal: Text.Literal t hole] (fixed: List Text)
+--       (fine: (literal.read fixed).isOk = True) (holes: List hole): t
+
+-- ── A library: statements ──────────────────────────────────────────────
+
+namespace Sql
+
+abstract type Statement = { pieces: List Piece }
+
+--| What a hole of a statement holds: a value, sent beside the text, or
+--| another statement, joined in with its own values.
+abstract type Part = | Sent (value: Value) | Joined (statement: Statement)
+
+instance [auto column: Column a]: Text.Holds Part a := { hold = x => Sent (column.write x) }
+
+instance: Text.Holds Part Statement := { hold = Joined }
+
+instance: Text.Literal Statement Part := {
+  read = fixed =>
+    match Sql.firstProblem fixed with      -- quotes closed, one statement, no `$1` by hand
+      | Some mistake => Err mistake
+      | None => Ok (parts => Statement.weave fixed parts)
+}
+
+-- ── A program ──────────────────────────────────────────────────────────
+
+def find (id: ParcelId) (owner: Text): {Sql} List Parcel :=
+  Sql.query "select owner, postcode from parcels where id = ${id.value} and owner = ${owner}"
+
+def mine (user: UserId) (onlyOpen: Bool): Statement :=
+  let filter: Statement := if onlyOpen then " and status = 'open'" else ""
+  "select * from parcels where owner = ${user.name}${filter}"
+
+def christmas: Date := "2026-12-25"
+
+def routes: List (Route (Request → Response)) := [
+  Route.on Get "/parcels/{id:Nat}" (id => Handlers.show (ParcelId id)),
+  Route.on Get "/parcels/{id:Nat}/events/{seq:Nat}" (id seq => Handlers.event (ParcelId id) seq)
+]
+
+-- ── What the compiler makes of `find`'s literal ────────────────────────
+
+--   Sql.query
+--     (Text.Literal.%of
+--       ["select owner, postcode from parcels where id = ", " and owner = ", ""]
+--       byComputing
+--       [Text.Holds.hold id.value, Text.Holds.hold owner])
+--
+-- with the instances found as any `auto` argument is: `Text.Literal
+-- Statement Part` from the expected type `Statement`, then `Text.Holds Part
+-- Nat` and `Text.Holds Part Text` from each hole's type. `byComputing`
+-- stands for the proof of `(read […]).isOk = True`, made by running `read`.
+
+-- ── The mistakes, and the messages they would get ──────────────────────
+
+-- def spliced (postcode: Text): {Sql} List Parcel :=
+--   let sql := "select * from parcels where postcode = '${postcode}'"
+--   Sql.query sql
+--
+-- [E-TYPE-MISMATCH] expected `Statement`, but this has type `Text`
+--   Note: a `Statement` is written as a literal where one is expected:
+--   `Sql.query "… ${postcode}"`, or `let sql: Statement := "…"`
+
+-- Sql.query "select * from parcels where owner = 'ada"
+--                                                ─┬──
+-- [E-TEXT-LITERAL] this isn't a `Statement`: this quote is never closed
+
+-- Sql.query "select * from parcels where id = ${ids}"        (ids: List Nat)
+--                                               ─┬─
+-- [E-TEXT-HOLE] a `List Nat` can't go in a hole of a `Statement`
+--   Note: its holes take a `Statement`, or a type with a `Sql.Column`
+--   instance (`Nat`, `Text`, `Option a`)
+
+-- def boxingDay: Date := "2026-13-26"
+--                              ┬─
+-- [E-TEXT-LITERAL] this isn't a `Date`: the month is 01 to 12
+
+-- def due (days: Nat): Date := "2026-12-${days}"
+--                                       ───┬───
+-- [E-TEXT-HOLE] a `Date` is written without holes
