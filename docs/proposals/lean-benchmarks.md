@@ -50,7 +50,7 @@ Expected ratios are of cycles, with `--optimize`, **[estimated]** unless marked.
 | 10 | pipeline | closures and `map`/`filter`/`fold` chains over lists and arrays | L/L | 2 to 4 |
 | 11 | validate | failure caught and recovered a million times | E/E | 5 to 30: lose badly |
 | 12 | stream-take | lazy streams (`Stream` against Lean's iterators) | L/L | 3 to 10 |
-| 13 | bigfact | big × big multiplication and printing a 99,000-digit number | P/P | 1 to 4 |
+| 13 | bigfact | big × big multiplication, division and remainder | P/P | 1 to 4 |
 | 14 | generic | one algorithm over an interface, at three instances | P/P | 3 to 6 |
 | 15 | interp | a small language's lexer, parser and evaluator, about 350 lines | E/E | 5 to 20 |
 | 16 | aoc-day | 2024 day 22 as it stands in `aoc/` (bit operations, a map of 4-tuples) | L/L | 3 to 6 |
@@ -147,7 +147,7 @@ never in a mean.* The pairings:
 | `State` | `let mut` in a `do` block where the state stays in one function; `StateM`/`StateT` where it crosses functions | `for` becomes `ForIn.forIn`, and `let mut`/`return` are translated "similarly to the way that `StateT` would" **[web]**; all cost the same in §3.1 |
 | `Fail` | `Except`/`ExceptT`, or `Option` | |
 | `IO` | `IO` | |
-| `Parse` | a parser monad written in the program (30 lines: state, failure, choice), as Lean users do; not hand-written index loops | Lean's own parser combinators are in `Std.Internal`, so not a public library to pair with **[not verified beyond the name]** |
+| `Parse` | a parser monad, `Std.Internal.Parsec` or one written in the program; not hand-written index loops | Lean's own combinators are in an `Internal` namespace, but they are what ships; `interp` uses them, and parsing is under 1% of its instructions **[measured, SW-7557]** |
 | `Each`, any handler that resumes more than once or not at the tail | **none.** Lean has no handlers and no captured continuations. The nearest idiom is a list of results or explicit backtracking | always a mixed row; the table says "no counterpart" |
 | `Partial` | `partial def` | both opaque to the checker and compiled as plain recursion (Lean generates code from the definition as written, for `partial` and for well-founded recursion alike **[web]**) |
 | `decreasing` measure, fuel | well-founded recursion, fuel | the same; ours passes fuel at run time where Lean's proof is erased, so fuel rows are marked |
@@ -225,8 +225,8 @@ programs are written fresh from the task's description, nothing copied.
    text equality on variable names. Ours needs a measure or `Partial` for `add`/`mul`: use
    `Partial`, the direct partner of Lean's `partial`. Check: Lean's printed counts. Size 10,
    or 9 if memory needs it. Expect 1.5 to 2.5, near const-fold's 1.27 **[log]**.
-6. **unionfind** (E/E). Lean's `tests/bench/unionfind_clean.lean` **[web: the file is listed
-   there]** (SW-2457): union-find over an array inside a state-and-failure monad. New: an
+6. **unionfind** (E/E). Lean's `tests/compile_bench/unionfind.lean`
+   (SW-2457): union-find over an array inside a state-and-failure monad. New: an
    array that must stay unshared while it lives in a handler's state. Ours: `State` and `Fail`.
    Check: Lean's output. Lean's size is 3,000,000; ours may need 300,000. Plain twin: yes.
    Expect 10 to 50, and worse if the array is copied each step: the row most likely to
@@ -250,20 +250,23 @@ programs are written fresh from the task's description, nothing copied.
 10. **pipeline** (L/L). Over 2,000,000 numbers: `map`, `filter`, `zip`, `foldLeft`, `sortBy`
     with a comparator closure, and a function built by composing 50 closures. New: closure
     calls and intermediate lists, which the core ten avoid. Lean's `List`/`Array` functions,
-    no hand fusion on either side. Check: a closed-form sum for the first stages. Expect 2 to 4.
+    no hand fusion on either side; Lean on arrays throughout is a second row,
+    `pipeline-array`, outside the means. Check: a closed-form sum for the first stages. Expect 2 to 4.
 11. **validate** (E/E). A million generated records, one in ten invalid; each is checked by
     code that `Fail`s three calls deep, caught per record with `Fail.toResult`, errors counted
     by kind. Lean: `Except String`. New: installing a handler a million times, and the failing
     path. Plain twin (`Result` by hand): yes. Check: counts known from the generator. Expect 5
     to 30.
 12. **stream-take** (L/L). The first 3,000,000 values of a generator, mapped and filtered,
-    summed lazily: ours `Std.Stream`, Lean's `Std` iterators **[web: `iterators.lean` is in
-    Lean's benchmark folder; I did not read its API]**. The weakest pair: the two libraries
-    are built differently (ours re-walks in doubling blocks, `Stream/Stream.sw:14-21`). If a
-    reviewer can't call it like for like, it becomes a mixed row. Expect 3 to 10.
+    summed lazily: ours `Std.Stream`, Lean's `Std` iterators. The weakest pair: the two libraries
+    are built differently (ours makes a cell and a closure for each value, Lean's is inlined
+    into a loop; the re-walk in doubling blocks of `Stream/Stream.sw:14-21` is `tail`'s, which
+    `fold` doesn't use). The Lean review (SW-7557) called it like for like: on both sides a
+    pure, unbounded sequence that holds no values, folded once. Expect 3 to 10.
 13. **bigfact** (P/P). 25,000! by a product tree, then its decimal digits' sum. New: big ×
-    big multiplication and big-number printing, where GMP has faster algorithms than a simple
-    library; pidigits only multiplies big by small. Check: digit sum against Python's. Expect
+    big multiplication, division and remainder, where GMP has faster algorithms than a simple
+    library; pidigits only multiplies big by small. Neither side prints the whole number: Lean's
+    `toString` divides by ten once per digit, so both split it at powers of ten first. Check: digit sum against Python's. Expect
     1 to 4.
 14. **generic** (P/P). Fast exponentiation and polynomial multiplication written once over a
     `Ring`-like interface, run at `Int`, integers mod p, and 2 × 2 matrices; a sort over
@@ -389,12 +392,12 @@ Stages 2 to 6 touch separate folders and can run side by side after 1. File now,
   arguments when the attribute is given: lean-lang.org/doc/api/Lean/Compiler/LCNF/SpecInfo.html.
 - effect-handlers-bench: MIT, eleven programs, no Lean: github.com/effect-handlers/effect-handlers-bench.
 
+- Compiled Lean programs use GMP for big numbers: `bigfact`'s profile is `libgmp` functions
+  (SW-7557).
+
 **Not verified:**
-- That compiled Lean programs use GMP for big numbers: the reference names GMP, but in the
-  passage I read it was about the kernel, and the runtime header I tried was a 404.
 - Which C compiler nixpkgs' `leanc` runs, and its version against ours.
 - How Lean handles deep recursion (I believe a guard page and "Stack overflow detected", from
   forum threads only), so the "checks" row says nothing firm about Lean's stack.
-- Lean's iterator API (stream-take) and whether `Std` has a public parser library.
 - Every "expect" figure in §0 and §4 except countdown's.
 - The Benchmarks Game's licence: nothing is copied from it, so it wasn't needed.
