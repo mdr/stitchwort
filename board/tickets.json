@@ -1,5 +1,5 @@
 {
-  "next": 7563,
+  "next": 7566,
   "tickets": [
     {
       "id": 47,
@@ -69705,7 +69705,7 @@
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).\n\n23 Dec 11:12: two more false warnings to check it against, from lane/SW-7552: bench/compare/fannkuch's reverse (decreasing) and n-body (one copy, at the start).\n\n23 Dec 11:18: also four false warnings on bench/compare/dijkstra-plain (no copies in the machine profile).",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.\n\n23 Dec 07:04: D4154 is on the decisions page. Before merging: look for theorems in std, AoC and the roguelike that would stop checking. Branch lane/SW-7499 is kept (2ee22fc743, f2b15f305b); its worktree is removed.\n\n23 Dec 08:00: checked with the fix (branch lane/SW-7499-merge, the two commits alone on today's main): the 18 std files, 10 AoC files and 55 examples that state a running time or concern array copies all check, no error; the roguelike has none. Waits for Matt's word on D4154 in chat (accept button pressed 07:47).\n\n23 Dec 11:12: two more false warnings to check it against, from lane/SW-7552: bench/compare/fannkuch's reverse (decreasing) and n-body (one copy, at the start).\n\n23 Dec 11:18: also four false warnings on bench/compare/dijkstra-plain (no copies in the machine profile).\n\n23 Dec 11:25: also check bench/compare/unionfind and unionfind-plain: warnings on State.modify with set and push, no copies in the profile.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70444,7 +70444,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "20,594 instructions a step (measured); ceiling about 215 (measured on one ability with all three operations). Narrower than option B, which D3918 left until a real program needs it. After SW-7542. Building it is Matt's decision.",
+      "body": "20,594 instructions a step (measured); ceiling about 215 (measured on one ability with all three operations). Narrower than option B, which D3918 left until a real program needs it. After SW-7542. Building it is Matt's decision.\n\n23 Dec 11:25: unionfind (State with Fail, bench/compare/unionfind) takes 65 times Lean's cycles and its plain twin 1.7: about 38 times is the abilities' cost. The strongest case for this note.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70561,22 +70561,27 @@
     {
       "id": 7553,
       "title": "Lean benchmarks 3: deriv, unionfind, nqueens and k-nucleotide in both languages (absorbs SW-2457)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 items 5-8.",
+      "body": "§4 items 5-8.\n\n23 Dec 11:25: reviewed (fair pairs), merged. First look, one run each on a busy machine, cycles against Lean: deriv 11x, unionfind 65x, unionfind-plain 1.7x, nqueens 29x, k-nucleotide 2.0x (tree map) and 5.1x (Lean's hash map). Model result: Sonnet, worked, 13 min (est. 35).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "40af3459c9",
+        "0eb3259e15",
+        "00aedb95b6",
+        "0236100d8a"
+      ]
     },
     {
       "id": 7554,
       "title": "Lean benchmarks 4: logsum, pipeline, validate and stream-take in both languages",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -70702,6 +70707,51 @@
       ],
       "epic": "performance",
       "body": "From SW-7551, bench/compare/scan-plain.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7563,
+      "title": "deriv takes 11 times Lean's cycles: symbolic differentiation, plain recursion over a small tree type with overlapping patterns",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7553 (bench/compare/deriv), one run: 76.1 G instructions against 8.1 G. The design expected 1.5 to 2.5, near const-fold's 1.27. To find out: what Partial costs here (the same program with fuel), Int literal patterns, how the overlapping patterns compile (Lean's file is the same shape), Int arithmetic. Diagnose after SW-7559.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7564,
+      "title": "Each (trying every choice) costs about 29 times a hand-written backtracking search: nqueens",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7553 (bench/compare/nqueens, a mixed pair), one run: 110 G instructions against 3.1 G. Each.collect resumes once per column, which handler removal doesn't cover. First step: a plain twin of ours to split the handler's cost from the rest, then whether Each at a closed row can become a flatMap.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7565,
+      "title": "Plain union-find peaks at 117 MB, against 45 MB written with State and Fail and 20 MB in Lean",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7553, bench/compare/unionfind-plain at 400,000 nodes. Unexplained: perhaps the Result and tuple returned per find.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
