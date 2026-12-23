@@ -6,8 +6,8 @@ expression: output
     ╭─[ soundness/mutual-alternating-growth.sw:9:18 ]
     │
   9 │   | Succ x, y => g x (Succ y)
-    │                  ─────┬─────  
-    │                       ╰─────── this call to `g` might not terminate: `g`'s 1st argument is smaller than `f`'s 1st argument
+    │                  ──────┬─────  
+    │                        ╰─────── this call to `g` might not terminate: `g`'s 1st argument is smaller than `f`'s 1st argument
     │ 
  13 │   | Succ y => f (Succ (Succ x)) y
     │               ─────────┬─────────  

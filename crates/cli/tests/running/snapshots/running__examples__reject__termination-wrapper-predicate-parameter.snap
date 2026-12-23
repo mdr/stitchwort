@@ -17,8 +17,8 @@ expression: output
     ╭─[ reject/termination-wrapper-predicate-parameter.sw:12:21 ]
     │
  12 │       | MkLoop n => f (MkBoxF n)
-    │                     ─────┬─────  
-    │                          ╰─────── this recursive call might not terminate: the 1st argument, `MkBoxF n`, isn't seen as smaller than `b`
+    │                     ──────┬─────  
+    │                           ╰─────── this recursive call might not terminate: the 1st argument, `MkBoxF n`, isn't seen as smaller than `b`
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 

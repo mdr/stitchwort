@@ -6,8 +6,8 @@ expression: output
    ╭─[ reject/stream-function-recursion.sw:6:49 ]
    │
  6 │ def from (n: Nat): Stream Nat := Stream.cons n (from (n + 1))
-   │                                                 ─────┬─────  
-   │                                                      ╰─────── this recursive call might not terminate: no argument is known to be smaller
+   │                                                 ──────┬─────  
+   │                                                       ╰─────── this recursive call might not terminate: no argument is known to be smaller
    │ 
    │ Note 1: a stream that refers to itself is built with `Stream.repeat`, `Stream.iterate` or `Stream.unfold` (`Stream.repeat 1` is 1, 1, 1, …)
    │ 

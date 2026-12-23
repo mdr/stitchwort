@@ -6,8 +6,8 @@ expression: output
     ╭─[ reject/termination-wrapper-same-size.sw:10:15 ]
     │
  10 │   | MkW [] => emptyAgain (MkW [])
-    │               ─────────┬────────  
-    │                        ╰────────── this recursive call might not terminate: the 1st argument, `MkW []`, stays the same
+    │               ─────────┬─────────  
+    │                        ╰─────────── this recursive call might not terminate: the 1st argument, `MkW []`, stays the same
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 
@@ -17,8 +17,8 @@ expression: output
     ╭─[ reject/termination-wrapper-same-size.sw:16:27 ]
     │
  16 │   | MkRose [k, ..rest] => roseGrows (MkRose [k, k, ..rest])
-    │                           ────────────────┬───────────────  
-    │                                           ╰───────────────── this recursive call might not terminate: the 1st argument, `MkRose [k, k, ..rest]`, isn't seen as smaller
+    │                           ────────────────┬────────────────  
+    │                                           ╰────────────────── this recursive call might not terminate: the 1st argument, `MkRose [k, k, ..rest]`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
@@ -28,8 +28,8 @@ expression: output
     ╭─[ reject/termination-wrapper-same-size.sw:20:27 ]
     │
  20 │   | MkRose [k, ..rest] => roseFirst (MkRose [k])
-    │                           ──────────┬──────────  
-    │                                     ╰──────────── this recursive call might not terminate: the 1st argument, `MkRose [k]`, isn't seen as smaller
+    │                           ───────────┬──────────  
+    │                                      ╰──────────── this recursive call might not terminate: the 1st argument, `MkRose [k]`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
@@ -39,8 +39,8 @@ expression: output
     ╭─[ reject/termination-wrapper-same-size.sw:30:38 ]
     │
  30 │   | MkWv (VCons x (VCons y rest)) => vecAgain (MkWv (VCons x (VCons y rest)))
-    │                                      ──────────────────┬──────────────────  
-    │                                                        ╰──────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons (Succ n) x (VCons n y rest))`, stays the same
+    │                                      ────────────────────┬───────────────────  
+    │                                                          ╰───────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons (Succ n) x (VCons n y rest))`, stays the same
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 
@@ -50,8 +50,8 @@ expression: output
     ╭─[ reject/termination-wrapper-same-size.sw:34:38 ]
     │
  34 │   | MkWv (VCons x (VCons y rest)) => vecSameLength (MkWv (VCons y (VCons y rest)))
-    │                                      ─────────────────────┬────────────────────  
-    │                                                           ╰────────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons (Succ n) y (VCons n y rest))`, isn't seen as smaller
+    │                                      ──────────────────────┬──────────────────────  
+    │                                                            ╰──────────────────────── this recursive call might not terminate: the 1st argument, `MkWv (VCons (Succ n) y (VCons n y rest))`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 

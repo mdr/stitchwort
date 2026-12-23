@@ -316,6 +316,9 @@ fn in_context(
     patterns: &[Pattern],
     columns: &[usize],
 ) -> Diagnostic {
+    if kind == MatchKind::Let && matches!(d.code, "E-UNKNOWN-NAME" | "E-NOT-A-CONSTRUCTOR") {
+        return capital_in_let(d, patterns);
+    }
     if d.code != "E-NONEXHAUSTIVE" || d.missing_words().is_none() {
         return d;
     }
@@ -337,6 +340,37 @@ fn in_context(
             refutable(cx, &d, kind, patterns, columns)
         }
     }
+}
+
+/// `let T := e`: a capitalised name alone is a constructor pattern, so the
+/// error for there being no such constructor says why it was read as one.
+#[cold]
+fn capital_in_let(mut d: Diagnostic, patterns: &[Pattern]) -> Diagnostic {
+    let [Pattern::Ctor(name, args, _)] = patterns else {
+        return d;
+    };
+    if !args.is_empty()
+        || name.text.contains('.')
+        || d.labels.first().is_none_or(|label| label.span != name.span)
+    {
+        return d;
+    }
+    let mut chars = name.text.chars();
+    let Some(first) = chars.next() else {
+        return d;
+    };
+    let mut lower: String = first.to_lowercase().chain(chars).collect();
+    if stitchwort_syntax::keywords().contains(&lower.as_str()) {
+        lower.push('\'');
+    }
+    d.message = format!(
+        "`{}` is read as a constructor: a name bound by `let` starts with a small letter",
+        name.text
+    );
+    d.labels[0].message = "no such constructor".to_string();
+    d.with_note(format!(
+        "rename it, here and where it's used: `let {lower} …`"
+    ))
 }
 
 /// `E-LET-REFUTABLE` (§5.1): a pattern in `let` or in a lambda must match

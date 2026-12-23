@@ -82,8 +82,8 @@ def halvings (n: Nat): Nat := if n ≤ 1 then 0 else 1 + halvings (n / 2)
    ╭─[ errors/termination.sw:1:56 ]
    │
  1 │ def halvings (n: Nat): Nat := if n ≤ 1 then 0 else 1 + halvings (n / 2)
-   │                                                        ───────┬───────
-   │                                                               ╰───────── this recursive call might not terminate: no argument is known to be smaller
+   │                                                        ────────┬───────
+   │                                                                ╰───────── this recursive call might not terminate: no argument is known to be smaller
    │
    │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
    │

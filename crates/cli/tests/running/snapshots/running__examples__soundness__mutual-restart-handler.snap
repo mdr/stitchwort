@@ -6,8 +6,8 @@ expression: output
     ╭─[ soundness/mutual-restart-handler.sw:20:20 ]
     │
  20 │   | Call o rest => again (Call o rest)
-    │                    ─────────┬────────  
-    │                             ╰────────── this call to `again` might not terminate: `again`'s 1st argument is `bad`'s 1st argument
+    │                    ─────────┬─────────  
+    │                             ╰─────────── this call to `again` might not terminate: `again`'s 1st argument is `bad`'s 1st argument
     │ 
  22 │ def again (c: Comp PingOp PingRes Nat): Prop := bad c
     │                                                 ──┬──  
