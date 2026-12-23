@@ -69863,7 +69863,7 @@
     {
       "id": 7512,
       "title": "[Opus] A fold step that matches Some entry and returns best rebuilds the Some for every element it keeps",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69878,7 +69878,7 @@
     {
       "id": 7513,
       "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
