@@ -3,10 +3,10 @@ one byte: 16 groups agree
 random: 16 groups agree
 repeats: 16 groups agree
 text bytes: 16 groups agree
-empty text: 4 groups agree
-plain text: 4 groups agree
-mixed text: 4 groups agree
-edge characters: 4 groups agree
+empty text: 5 groups agree
+plain text: 5 groups agree
+mixed text: 5 groups agree
+edge characters: 5 groups agree
 long: 7 groups agree
 [104, 105] is [104, 105]
 [194, 128] is [128]
@@ -27,5 +27,9 @@ long: 7 groups agree
 [226, 130] is not UTF-8
 [226, 40, 161] is not UTF-8
 [255] is not UTF-8
-h���i𝄞
+h��i𝄞
+��������A
+��������A
+�����A��B
+����A
 Bytes.fromNats [71, 69, 84, 32, 47] [69, 84] Some 1
