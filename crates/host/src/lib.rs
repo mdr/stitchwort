@@ -7,6 +7,8 @@
 use stitchwort_test_alloc as _;
 
 #[cfg(unix)]
+pub mod interrupt;
+#[cfg(unix)]
 pub mod stack;
 #[cfg(unix)]
 pub mod terminal;

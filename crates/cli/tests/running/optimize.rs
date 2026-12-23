@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::build::{
-    CACHE, ECHO, have_cc, native_bench, run_executable, stitchwort, stitchwort_with_env, text,
-    work_dir,
+    CACHE, ECHO, have_cc, interrupt_a_build, native_bench, run_executable, stalling_compiler,
+    stitchwort, stitchwort_with_env, text, work_dir,
 };
 
 #[path = "../../../native/tests/it/tail_shapes.rs"]
@@ -252,6 +252,28 @@ fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let mode = std::fs::Permissions::from_mode(0o755);
     std::fs::set_permissions(&path, mode).expect("make it executable");
     path
+}
+
+/// Ctrl-C while clang is compiling a part: clang ends, its folder is
+/// removed, and an executable built before is left as it was.
+#[test]
+fn an_interrupted_optimized_build_leaves_nothing_behind() {
+    if !have_clang() {
+        return;
+    }
+    let dir = work_dir("optimize-interrupted");
+    std::fs::write(dir.join("call.sw"), native_bench("micro_call.sw")).expect("write");
+    std::fs::write(dir.join("out"), "an earlier build").expect("write");
+    let clang = stalling_compiler(&dir, "stalling-clang", "*\" -c \"*", "clang");
+    interrupt_a_build(
+        &dir,
+        &["--optimize", "--no-cache"],
+        ("STITCHWORT_CLANG", &clang),
+        nix::sys::signal::Signal::SIGINT,
+        true,
+    );
+    let out = std::fs::read_to_string(dir.join("out")).expect("read");
+    assert_eq!(out, "an earlier build");
 }
 
 /// `--verbose` names the clang and its options; a second build compiles no

@@ -619,6 +619,102 @@ fn a_program_out_of_frames_reports_as_run_does() {
 
 /// `build` says what's wrong when it can't link: no library, no C compiler,
 /// or a linker that fails, with what the linker said.
+/// A shell script at `dir/name` that stands for a compiler: once asked to do
+/// what `when` (a `case` pattern over its arguments) matches, it writes
+/// part of its output, names its process in the file `started` and sleeps;
+/// otherwise it runs `real`.
+#[cfg(unix)]
+pub(super) fn stalling_compiler(dir: &Path, name: &str, when: &str, real: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let script = dir.join(name);
+    let body = format!(
+        "#!/bin/sh\ncase \" $* \" in\n{when}) ;;\n*) exec {real} \"$@\" ;;\nesac\n\
+         out=\nwhile [ $# -gt 0 ]; do [ \"$1\" = -o ] && out=$2; shift; done\n\
+         echo partial > \"$out\"\n\
+         echo $$ > '{dir}/started.new' && mv '{dir}/started.new' '{dir}/started'\n\
+         exec sleep 60\n",
+        dir = dir.display()
+    );
+    std::fs::write(&script, body).expect("write the script");
+    let mode = std::fs::Permissions::from_mode(0o755);
+    std::fs::set_permissions(&script, mode).expect("make it executable");
+    script
+}
+
+/// Builds `call.sw` in `dir` to `out` with `env` naming a
+/// [`stalling_compiler`], sends `signal` once that has started (to the
+/// build's process group, as Ctrl-C does, or to the build alone) and checks
+/// that the build ends by the signal, the compiler with it, and that no
+/// temporary folder is left.
+#[cfg(unix)]
+pub(super) fn interrupt_a_build(
+    dir: &Path,
+    flags: &[&str],
+    env: (&str, &Path),
+    signal: nix::sys::signal::Signal,
+    group: bool,
+) {
+    use nix::sys::signal::{kill, killpg};
+    use nix::unistd::Pid;
+    use std::os::unix::process::{CommandExt, ExitStatusExt};
+    let temporary = dir.join("tmp");
+    std::fs::create_dir_all(&temporary).expect("make a folder");
+    let _ = std::fs::remove_file(dir.join("started"));
+    let mut command = crate::common::cli_with("build", &["call.sw", "-o", "out"]);
+    command
+        .args(flags)
+        .args(["--cache-dir", CACHE])
+        .current_dir(dir)
+        .env("STITCHWORT_RUNTIME", runtime_library())
+        .env("TMPDIR", &temporary)
+        .env(env.0, env.1)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0);
+    let mut build = command.spawn().expect("start the build");
+    let started = loop {
+        if let Ok(pid) = std::fs::read_to_string(dir.join("started")) {
+            break pid.trim().parse::<i32>().expect("a process number");
+        }
+        let ended = build.try_wait().expect("look at the build");
+        assert!(ended.is_none(), "the build ended first: {ended:?}");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let pid = Pid::from_raw(build.id().try_into().expect("a process number"));
+    if group {
+        killpg(pid, signal).expect("signal the group");
+    } else {
+        kill(pid, signal).expect("signal the build");
+    }
+    let built = build.wait_with_output().expect("wait for the build");
+    let said = text(&built.stderr);
+    assert_eq!(built.status.signal(), Some(signal as i32), "{said}");
+    assert!(!said.contains("error"), "{said}");
+    assert!(kill(Pid::from_raw(started), None).is_err(), "still running");
+    let left: Vec<_> = std::fs::read_dir(&temporary)
+        .expect("list the folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .filter(|name| name.to_string_lossy().starts_with("stitchwort-"))
+        .collect();
+    assert!(left.is_empty(), "left behind: {left:?}");
+}
+
+/// Ctrl-C, or a signal to `build` alone, while the linker is writing: the
+/// temporary folder and the half-written executable are removed.
+#[cfg(unix)]
+#[test]
+fn an_interrupted_build_leaves_nothing_behind() {
+    use nix::sys::signal::Signal;
+    let dir = work_dir("interrupted");
+    std::fs::write(dir.join("call.sw"), ECHO).expect("write");
+    let cc = stalling_compiler(&dir, "stalling-cc", "*", "false");
+    for (signal, group) in [(Signal::SIGINT, true), (Signal::SIGTERM, false)] {
+        interrupt_a_build(&dir, &[], ("CC", &cc), signal, group);
+        assert!(!dir.join("out").exists(), "a half-written executable");
+    }
+}
+
 #[test]
 fn link_failures_are_explained() {
     let dir = work_dir("link-errors");

@@ -7,6 +7,8 @@ publish.workspace = true
 
 [dependencies]
 stitchwort-core.workspace = true
+# Ending clang and removing its folder when a signal ends a build.
+stitchwort-host.workspace = true
 stitchwort-rt.workspace = true
 # The native code cache's keys (src/code_cache.rs).
 blake3.workspace = true
