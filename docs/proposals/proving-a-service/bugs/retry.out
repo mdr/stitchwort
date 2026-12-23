@@ -1,0 +1,41 @@
+[E-REWRITE-NOTHING] Error: `rewrite` found no `if key = key then Some (ParcelId store.parcels.length) else store.answered.lookup key` in the goal
+     ╭─[ bug-retry.sw:119:23 ]
+     │
+ 107 │ ╭─▶ def Store.book (store: Store) (key: Text) (parcel: Parcel): (Store, ParcelId) := match store.answered.lookup key with
+     ┆ ┆   
+ 111 │ ├─▶     ({ parcels = store.parcels ++ [parcel], answered = store.answered }, id)
+     │ │                                                                                  
+     │ ╰────────────────────────────────────────────────────────────────────────────────── this `match`
+     │ 
+ 117 │       match answered: store.answered.lookup key with
+     │                       ────────────┬────────────  
+     │                                   ╰────────────── this `match` replaced `store.answered.lookup key` with `None`
+     │ 
+ 119 │         | None => rewrite List.lookup.eq2 key (ParcelId store.parcels.length) store.answered key byComputing
+     │                           ─────────────────────────────────────────┬────────────────────────────────────────  
+     │                                                                    ╰────────────────────────────────────────── looking for `if key = key then Some (ParcelId store.parcels.length) else store.answered.lookup key`
+     │     
+     │     Note 1: this statement is false; a counterexample:
+     │               store = { parcels = [], answered = [] }
+     │               key = ""
+     │               parcel = { postcode = "", grams = 0, pence = 0 }
+     │             `(store.book key parcel).fst.book key parcel = store.book key parcel` is false at those values:
+     │               left:  ({ parcels = [{ postcode = "", grams = 0, pence = 0 }, { postcode = "", grams = 0, pence = 0 }], answered = [] }, ParcelId 1)
+     │               right: ({ parcels = [{ postcode = "", grams = 0, pence = 0 }], answered = [] }, ParcelId 0)
+     │               first difference at .0.parcels[1]: right ends, left has { postcode = "", grams = 0, pence = 0 } (left has 2 elements, right has 1 element)
+     │     
+     │     Note 2: `if key = key then Some (ParcelId store.parcels.length) else store.answered.lookup key` computes to a term with `store.answered.lookup key` in it, which the `match` replaced with `None` in the goal and in the hypotheses: the equation fits what they said before the `match`, so a hypothesis it would have rewritten is already refined: use it as it is
+     │     
+     │     Note 3: goal: `(match store.answered.lookup key with …) = ({ store | parcels = store.parcels ++ [parcel] }, ParcelId store.parcels.length)`
+     │     
+     │     Note 4: `List.lookup.eq2` is a generated equation for an arm of `List.lookup`. A call that computes in the goal (its arguments are constructors) is already its computed form, as the goal shows above, so there is nothing for the equation to replace. Arm equations are for calls that are stuck (on a variable, or in a `decreasing` or `opaque` definition): `stitchwort doc List.lookup` marks those `[stuck]`
+     │     
+     │     Note 5: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+     │     
+     │     Note 6: to replace the right side by the left, write `rewrite <- …`
+     │     
+     │     Note 7: the goal holds a `(match … with …)` whose test isn't known, so it hasn't computed to one arm: the search looks at its test and the values it is passed, never inside its arms, and an earlier `rewrite` doesn't change the arms either; `match` on its test first, and look for the term in the arm
+     │     
+     │     Note 8: `(match …)` is a `match` written inside `Parcels.Next.Store.book`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+─────╯
+1 error: in `Parcels.Next.Store.retryChangesNothing`

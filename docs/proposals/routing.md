@@ -9,12 +9,45 @@ more reifiable than a match expression" (D4178), and HTTP is read strictly
 this paper treats that as one candidate among four and compares 21 routing
 libraries to choose.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). A route's handler
+carries a row: `Http.Routes e` is `List (Route (Request → {e} Response))`,
+where the samples have `Request → Response`. `Routes.respond`'s own answers
+(400 for a body or query that doesn't read, 404, 405) become thrown
+`ApiError`s, so every refusal has one body. Two findings for whoever builds
+D4183's answer (first-service.md §2): every route begins `Path.root |>`, which
+`Path.at "quotes"` could replace; and each handler is handed a `Request` that
+most don't use, so a handler should get it only when it asks.
+
 Labels: **[run]** I ran it today (samples and their tests in
 [routing/](routing/)); **[web]** from a primary page (official docs, source,
 README) read on 23 December 2026 through agents that summarise pages, linked
 in §2, so quotations should be checked before they are copied on; **[guess]**
 a design claim with nothing run behind it. Other languages' code in §2 is
 adapted from their documentation and was not compiled.
+
+**Built** (SW-7707, 23 Dec 2026): candidate A is in the library as
+`Http.Routes` (`crates/elab/src/std/Http/Routes.sw`; guide chapter 8,
+"Routes"), after D4183 ("pipes look nice, let's do them"). It differs from
+§4.1's sample in four ways, each the builder's choice and easy to change.
+A path's type is what its holes hold, `Path ParcelId` and `Path (ParcelId,
+Nat)`, where the sample has `Path (ParcelId → h) h`; so a handler of two
+holes takes a pair, a link is `Paths.event.link (ParcelId 7, 2)`, and a
+path with no holes is its own type, `Http.FixedPath`, with `Route.fixed`.
+The reason is the handler's row: a handler `ParcelId → {Throw ApiError}
+Response` is not `ParcelId → h` for any type `h`, so the curried form can
+only drop the trailing `Request` by putting a row on every hole's arrow. A
+path starts `Path.from "parcels"`, since `Path.at` can't be both the starter
+and the method. A handler gets the request by asking: `path |> .request`.
+And `Http.Routes e` fixes `Throw ApiError` and `Fail` in every handler's
+row with `e` the rest, since a row can't be written as a type's argument
+(`Http.Routes {Throw ApiError}` doesn't parse). The mistakes of §4.1 and
+their messages as built are in
+[routing/mistakes/std-routes-messages.txt](routing/mistakes/std-routes-messages.txt).
+`_h` is gone; `_e` has taken its place in two of them.
 
 ## 0. The page that stands alone
 

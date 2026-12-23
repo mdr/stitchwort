@@ -1,0 +1,95 @@
+-- The first service as it would read with everything built. NOT CHECKED: it
+-- needs the `@[json]` mark (SW-7692, being built), a route table (routes as
+-- D4183 recommends them, pipes; not decided) and `Http.serve` (not built). Part 3 and the
+-- tests of quotes-today.sw are this file with stand-ins, and those run.
+namespace Quotes
+
+import Std (Http, Json, SafeNat, Throw)
+import Std.Http (ApiError, Path, Route, Status)
+
+@[json]
+type Ask = { postcode: Text, grams: SafeNat }
+
+@[json]
+type Quote = { @[json.digits] pence: Nat }
+
+@[json]
+type ZoneRate = { name: Text, @[json.digits] pencePer100g: Nat }
+
+--| A weight a courier will take: over nothing, and at most 30 kg.
+type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
+
+def Weight.parse (grams: Nat): Option Weight := if h: 0 < grams ∧ grams ≤ 30000 then Some { grams, ok = h } else None
+
+type Zone = | Mainland | Highlands | Offshore
+
+def Zone.of (postcode: Text): Option Zone := match postcode with
+  | "EH" ++ _ => Some Mainland
+  | "IV" ++ _ => Some Highlands
+  | "ZE" ++ _ => Some Offshore
+  | _ => None
+
+def Zone.numbered: Nat → Option Zone := match some
+  | 1 => Mainland
+  | 2 => Highlands
+  | 3 => Offshore
+
+def Zone.name: Zone → Text
+  | Mainland => "Mainland"
+  | Highlands => "Highlands"
+  | Offshore => "Offshore"
+
+--| Pence for each whole 100 g.
+def Zone.rate: Zone → Nat
+  | Mainland => 4
+  | Highlands => 7
+  | Offshore => 15
+
+--| The price in pence: a fixed 250 and the zone's rate for each 100 g.
+def Tariff.pence (zone: Zone) (weight: Weight): Nat := 250 + zone.rate * (weight.grams / 100)
+
+--| No quote is over £47.50, whatever is asked for.
+theorem Tariff.neverOver ∀ (zone: Zone) (weight: Weight): Tariff.pence zone weight ≤ 4750 :=
+  let ok := weight.ok
+  match zone with
+    | Mainland => arithmetic
+    | Highlands => arithmetic
+    | Offshore => arithmetic
+
+def quote (ask: Ask): {Throw ApiError} Quote :=
+  let Some weight := Weight.parse ask.grams.toNat
+    else Http.refuse Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+  let Some zone := Zone.of ask.postcode
+    else Http.refuse Status.unprocessable "no_delivery" "we don't deliver there"
+  { pence = Tariff.pence zone weight }
+
+def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
+  let Some zone := Zone.numbered id else Http.refuse Status.notFound "no_such_zone" "zones are numbered 1 to 3"
+  { name = zone.name, pencePer100g = zone.rate }
+
+def routes: Http.Routes {Throw ApiError} := [
+  Route.on Post (Path.root |> .at "quotes" |> .body Ask) (ask _ => Http.ok (quote ask)),
+  Route.on Get (Path.root |> .at "zones" |> .hole (Hole.nat "id")) (id _ => Http.ok (zoneRate id))
+]
+
+def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+
+test "a quote" :=
+  Http.answer routes (Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 1000 })
+    == Http.ok ({ pence = 320 }: Quote)
+
+test "a zone by its number" :=
+  Http.answer routes (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
+
+test "each way of going wrong has its status" :=
+  [
+      Http.Test.post "/quotes" { postcode = "IV27 4AA", grams = 5000000 },
+      Http.Test.post "/quotes" { postcode = "ROCKALL", grams = 10 },
+      Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
+      Http.Test.postText "/quotes" "{\"postcode\":",
+      Http.Test.get "/zones/9",
+      Http.Test.get "/zones/seven",
+      Http.Test.get "/nowhere",
+      Http.Test.get "/quotes"
+    ].map (request => (Http.answer routes request).status.code)
+    == [422, 422, 400, 400, 404, 404, 404, 405]

@@ -122,6 +122,14 @@ theorem Nat.divLtSucc ∀ (m k: Nat) (h: 1 < k): Succ m / k < Succ m :=
 
 theorem Nat.divLt ∀ (n k: Nat) (h0: 0 < n) (h1: 1 < k): n / k < n := match n with | Succ m => Nat.divLtSucc m k h1
 
+--| Dividing by 64 twice is dividing by 4,096: the fact that connects the
+--| two quotients for `arithmetic`, which treats each as a number of its own
+--| inside a larger goal (the six-bit groups of UTF-8).
+theorem Nat.div64Div64 ∀ (n: Nat): n / 64 / 64 = n / 4096 := arithmetic
+
+--| Dividing by 4,096 and then by 64 is dividing by 262,144.
+theorem Nat.div4096Div64 ∀ (n: Nat): n / 4096 / 64 = n / 262144 := arithmetic
+
 --| A product is 0 only when a factor is (Lean's `Nat.mul_eq_zero`).
 theorem Nat.mulEqZero ∀ (m n: Nat) (h: m * n = 0): (m = 0) ∨ (n = 0) := match m, n with
   | Zero, n => Inl byComputing

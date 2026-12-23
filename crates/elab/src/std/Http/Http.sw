@@ -1,0 +1,525 @@
+import Http.Method (Get, Head, Post, Put, Patch, Options)
+
+--| `Http`: the values of a service that takes requests and gives responses,
+--| with no network in them. A service is a function from a request to a
+--| response that may refuse by throwing an [`Http.ApiError`]:
+--|
+--|   import Std (Http, Throw)
+--|   import Std.Http.Method (Get, Post)
+--|
+--|   def routes (request: Http.Request): {Throw Http.ApiError} Http.Response :=
+--|     match (request.method, request.path) with
+--|       | (Post, ["quotes"]) => Http.ok (quote (request.json Ask))
+--|       | (Get, ["zones", id]) => Http.ok (zoneRate id)
+--|       | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
+--|
+--|   test "a quote" :=
+--|     Http.answer routes (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Ask))
+--|       == Http.ok ({ pence = 320 }: Quote)
+--|
+--| [`Http.answer`] is what a server runs for each request, and what a test
+--| calls: the thrown refusal becomes its response, and a failure nobody
+--| meant (`Fail`) becomes a 500 that doesn't say why.
+--|
+--| Every name here is under `Http.`; an `import Std.Http (Request, Response)`
+--| shortens the ones a file uses, and `import Std.Http.Method (Get, Post)`
+--| brings the methods for a `match`.
+--|
+--| What isn't here: reading a request from bytes or writing a response to
+--| them, and sockets. A route table of any kind is a function of the type
+--| above; [`Http.Routes`] is the library's, a list of routes.
+-- (docs/proposals/http.md §4, docs/proposals/first-service.md)
+
+--| A request's method. `Other` holds a method this type doesn't name, as it
+--| was sent.
+type Http.Method =
+  | Get
+  | Head
+  | Post
+  | Put
+  | Patch
+  | Delete
+  | Options
+  | Other (token: Text)
+
+--| The method as it is written in a request: `GET`.
+def Http.Method.name: (method: Http.Method) → Text
+  | Get => "GET"
+  | Head => "HEAD"
+  | Post => "POST"
+  | Put => "PUT"
+  | Patch => "PATCH"
+  | Http.Method.Delete => "DELETE"
+  | Options => "OPTIONS"
+  | Http.Method.Other token => token
+
+--| The status of a finished response: 200 to 599. The 1xx statuses are a
+--| server's own business and aren't values of this type.
+type Http.Status = { code: Nat, final: 200 ≤ code ∧ code ≤ 599 }
+
+--| The status with this code: `Http.Status.of 418`. A literal is checked
+--| when compiled; [`Http.Status.parse`] is for a number made at run time.
+def Http.Status.of (code: Nat) [auto final: 200 ≤ code ∧ code ≤ 599]: Http.Status := { code, final }
+
+--| The status with this code, if it is from 200 to 599.
+def Http.Status.parse (code: Nat): Option Http.Status :=
+  if final: 200 ≤ code ∧ code ≤ 599 then Some { code, final } else None
+
+--| Two statuses with the same code are equal.
+theorem Http.Status.ext ∀ (a b: Http.Status) (same: a.code = b.code): a = b := match a, b with
+  | { code = x, final = p }, { code = y, final = q } =>
+    let step :=
+      J
+        (y' e' => ∀ (q': 200 ≤ y' ∧ y' ≤ 599) => ({ code = x, final = p }: Http.Status) = { code = y', final = q' })
+        (q' =>
+          J
+            (r e'' => ({ code = x, final = p }: Http.Status) = { code = x, final = r })
+            byComputing
+            (Prop.irrel (200 ≤ x ∧ x ≤ 599) p q'))
+        same
+    step q
+
+--| `==` on statuses: equal exactly when their codes are.
+instance Http.Status.instDecEq: DecEq Http.Status := {
+  decide = a b =>
+    if h: a.code = b.code then Decidable.yes (Http.Status.ext a b h) else Decidable.no (e => h (Eq.cong (.code) e))
+}
+
+--| The code: `"${status}"` is `404`.
+instance Http.Status.instShow: Show Http.Status := Show.fromText (status => Nat.toText status.code)
+
+--| 200.
+def Http.Status.ok: Http.Status := Http.Status.of 200
+
+--| 201.
+def Http.Status.created: Http.Status := Http.Status.of 201
+
+--| 204.
+def Http.Status.noContent: Http.Status := Http.Status.of 204
+
+--| 400.
+def Http.Status.badRequest: Http.Status := Http.Status.of 400
+
+--| 401.
+def Http.Status.unauthorized: Http.Status := Http.Status.of 401
+
+--| 403.
+def Http.Status.forbidden: Http.Status := Http.Status.of 403
+
+--| 404.
+def Http.Status.notFound: Http.Status := Http.Status.of 404
+
+--| 405.
+def Http.Status.methodNotAllowed: Http.Status := Http.Status.of 405
+
+--| 409.
+def Http.Status.conflict: Http.Status := Http.Status.of 409
+
+--| 422.
+def Http.Status.unprocessable: Http.Status := Http.Status.of 422
+
+--| 500.
+def Http.Status.internalError: Http.Status := Http.Status.of 500
+
+--| Whether `name` and `value` can be a header: the name is one or more
+--| visible ASCII characters with no capital, colon or space, and the value
+--| has no control character but a tab. So neither holds a line end, and a
+--| header can't start a second header or a body.
+def Http.Header.fine (name value: Text): Bool :=
+  name != ""
+    ∧ name.all (char => 33 ≤ char.toNat ∧ char.toNat ≤ 126 ∧ char != ':' ∧ ¬char.isAsciiUppercase)
+    ∧ value.all (char => (32 ≤ char.toNat ∧ char.toNat ≠ 127) ∨ char == '\t')
+
+--| One header: a lower-case name and a value, with the proof that neither
+--| can break out of its line ([`Http.Header.fine`]).
+type Http.Header = {
+  name: Text,
+  value: Text,
+  clean: Http.Header.fine name value = True
+}
+
+--| The header, from literals: `Http.Header.of "content-type" "text/plain"`.
+--| Text that isn't fine doesn't compile; for text made at run time,
+--| [`Http.Header.parse`].
+def Http.Header.of (name value: Text) [auto clean: Http.Header.fine name value = True]: Http.Header :=
+  { name, value, clean }
+
+--| The header with this name, lower-cased, and this value, or `None` if
+--| either could break out of its line: where text from a request, or any
+--| text made at run time, is checked before it can be a header.
+def Http.Header.parse (name value: Text): Option Http.Header :=
+  if clean: Http.Header.fine name.toAsciiLower value = True then Some { name = name.toAsciiLower, value, clean }
+  else None
+
+--| Two headers with the same name and value are equal.
+theorem Http.Header.ext ∀ (a b: Http.Header) (sameName: a.name = b.name) (sameValue: a.value = b.value): a = b :=
+  match a, b with
+    | { name = n, value = v, clean = p }, { name = n2, value = v2, clean = q } =>
+      let step :=
+        J
+          (n' e' =>
+            ∀ (v': Text) (ev: v = v') (q': Http.Header.fine n' v' = True) => ({
+              name = n,
+              value = v,
+              clean = p
+            }: Http.Header)
+              = { name = n', value = v', clean = q' })
+          (v' ev q' =>
+            let inner :=
+              J
+                (v'' e'' =>
+                  ∀ (q'': Http.Header.fine n v'' = True) => ({ name = n, value = v, clean = p }: Http.Header)
+                    = { name = n, value = v'', clean = q'' })
+                (q'' =>
+                  J
+                    (r e''' => ({ name = n, value = v, clean = p }: Http.Header) = { name = n, value = v, clean = r })
+                    byComputing
+                    (Prop.irrel (Http.Header.fine n v = True) p q''))
+                ev
+            inner q')
+          sameName
+      step v2 sameValue q
+
+--| `==` on headers: equal exactly when their names and values are.
+instance Http.Header.instDecEq: DecEq Http.Header := {
+  decide = a b =>
+    if sameName: a.name = b.name then
+      if sameValue: a.value = b.value then Decidable.yes (Http.Header.ext a b sameName sameValue)
+      else Decidable.no (e => sameValue (Eq.cong (.value) e))
+    else Decidable.no (e => sameName (Eq.cong (.name) e))
+}
+
+--| As it is written: `content-type: text/plain`.
+instance Http.Header.instShow: Show Http.Header := Show.fromText (header => "${header.name}: ${header.value}")
+
+--| A request's or a response's headers, in order, repeats kept.
+type Http.Headers = { entries: List Http.Header }
+
+--| No headers.
+def Http.Headers.empty: Http.Headers := { entries = [] }
+
+--| The first value under `name`, whatever case `name` is written in.
+def Http.Headers.get (headers: Http.Headers) (name: Text): Option Text :=
+  headers.entries.find (.name == name.toAsciiLower) |> .map (.value)
+
+--| Every value under `name`, in order.
+def Http.Headers.getAll (headers: Http.Headers) (name: Text): List Text :=
+  headers.entries.filter (.name == name.toAsciiLower) |> .map (.value)
+
+--| The headers with `header` after them.
+def Http.Headers.with (headers: Http.Headers) (header: Http.Header): Http.Headers :=
+  { entries = headers.entries ++ [header] }
+
+--| A request, read: the method, the path's segments, the query's names and
+--| values in order, the headers and the whole body.
+type Http.Request = {
+  method: Http.Method,
+  path: List Text,
+  query: List (Text, Text),
+  headers: Http.Headers,
+  body: Bytes
+}
+
+--| The request with one more header: `request.withHeader "x-user" "ada"`.
+def Http.Request.withHeader (request: Http.Request) (name value: Text)
+    [auto clean: Http.Header.fine name value = True]:
+    Http.Request :=
+  { request | headers = request.headers.with (Http.Header.of name value) }
+
+--| A response. Build one with [`Http.ok`] and its neighbours and
+--| `withHeader`, not as a record: the body won't always be whole bytes.
+type Http.Response = { status: Http.Status, headers: Http.Headers, body: Bytes }
+
+--| Whether a response's own code may not set the header `name`: the three
+--| that say where a message ends, which whoever writes the response's
+--| bytes sets from the body it has.
+def Http.Header.framing (name: Text): Bool :=
+  name == "content-length" ∨ name == "transfer-encoding" ∨ name == "connection"
+
+--| The response with one more header:
+--| `response.withHeader "cache-control" "no-store"`. Text that could break
+--| out of its line, or a header that says where the message ends, doesn't
+--| compile.
+def Http.Response.withHeader (response: Http.Response) (name value: Text)
+    [auto clean: Http.Header.fine name value = True]
+    [auto settable: Http.Header.framing name = False]:
+    Http.Response :=
+  { response | headers = response.headers.with (Http.Header.of name value) }
+
+--| A response with this status and no body.
+def Http.Response.empty (status: Http.Status): Http.Response :=
+  { status, headers = Http.Headers.empty, body = Bytes.empty }
+
+--| A response with this status and `json` as its body, marked
+--| `application/json`.
+def Http.Response.ofJson (status: Http.Status) (json: Json): Http.Response :=
+  { status, headers = { entries = [Http.Header.of "content-type" "application/json"] }, body = json.toText.utf8 }
+
+--| `value` as JSON, with this status: `Http.respond (Http.Status.of 202) job`.
+def Http.respond [auto codec: Json.Codec a] (status: Http.Status) (value: a): Http.Response :=
+  Http.Response.ofJson status (Json.encode value)
+
+--| 200, with `value` as JSON.
+def Http.ok [auto codec: Json.Codec a] (value: a): Http.Response := Http.respond Http.Status.ok value
+
+--| 201, with `value` as JSON.
+def Http.created [auto codec: Json.Codec a] (value: a): Http.Response := Http.respond Http.Status.created value
+
+--| 204, with no body.
+def Http.noContent: Http.Response := Http.Response.empty Http.Status.noContent
+
+--| A response's body as an `a`: for a test that reads an answer back.
+--| `Err` says why not: the body isn't UTF-8, isn't JSON, or isn't an `a`.
+def Http.Response.json (response: Http.Response) (a: Type) [auto codec: Json.Codec a]: Result a Text :=
+  match response.body.toText with
+    | None => Err "the body isn't UTF-8"
+    | Some text => (Json.decodeText [a := a] text).mapError (.message)
+
+--| A refusal, as every client sees one: its status, and a JSON body
+--| `{"code": …, "message": …, "details": …}`. `code` is for programs and
+--| doesn't change; `message` is for people; `details` is whatever helps,
+--| `{}` when nothing does.
+type Http.ApiError = {
+  status: Http.Status,
+  code: Text,
+  message: Text,
+  details: Json,
+  -- Headers the refusal's response carries besides its content type: a 405's `allow`.
+  headers: List Http.Header := []
+}
+
+--| The refusal as a response.
+def Http.ApiError.toResponse (error: Http.ApiError): Http.Response :=
+  let response :=
+    Http.Response.ofJson error.status
+      (JObject [("code", JText error.code), ("message", JText error.message), ("details", error.details)])
+  { response | headers = { entries = response.headers.entries ++ error.headers } }
+
+--| Ends the request with a refusal:
+--| `Http.refuse Http.Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"`.
+def Http.refuse (status: Http.Status) (code message: Text): {Throw Http.ApiError} a :=
+  Throw.throw { status, code, message, details = JObject [] }
+
+--| [`Http.refuse`] with details: `Http.refuseWith status code message (Json.encode ask)`.
+def Http.refuseWith (status: Http.Status) (code message: Text) (details: Json): {Throw Http.ApiError} a :=
+  Throw.throw { status, code, message, details }
+
+--| The request's body as an `a`, or a 400 with the code `bad_body` saying
+--| where it went wrong: `request.json Ask`. The request's `content-type`
+--| isn't looked at.
+def Http.Request.json (request: Http.Request) (a: Type) [auto codec: Json.Codec a]: {Throw Http.ApiError} a :=
+  match request.body.toText with
+    | None => Http.refuse Http.Status.badRequest "bad_body" "the body isn't UTF-8"
+    | Some text =>
+      match Json.decodeText [a := a] text with
+        | Ok value => value
+        | Err why => Http.refuse Http.Status.badRequest "bad_body" why.message
+
+--| What a failure nobody meant is answered with: 500, the code `internal`,
+--| and no reason.
+def Http.Response.failed: Http.Response := Http.ApiError.toResponse {
+  status = Http.Status.internalError,
+  code = "internal",
+  message = "something went wrong",
+  details = JObject []
+}
+
+--| A request's answer, and the reason if it was a failure nobody meant.
+--| The reason is for whoever runs the service: it is never in `response`.
+type Http.Outcome = { response: Http.Response, failure: Option Text }
+
+--| One request to its outcome. What `respond` returns is the response; a
+--| refusal it throws becomes that refusal's response; a `Fail` becomes
+--| [`Http.Response.failed`], with the message kept beside it for a log.
+--| The result's row has neither `Throw` nor `Fail`: whatever `respond`
+--| does, there is a response. Any other ability of `respond`'s stays in the
+--| row for the caller to handle, round one request or round all of them.
+--| A server's loop runs this for each request.
+def Http.outcome (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request):
+    {e} Http.Outcome :=
+  Fail.recover (why => { response = Http.Response.failed, failure = Some why }) (() =>
+    Throw.recover (error => { response = error.toResponse, failure = None }) (() =>
+      { response = respond request, failure = None }))
+
+--| One request to its answer: [`Http.outcome`]'s response. What a test
+--| calls, `Http.answer routes (Http.Test.get "/zones/2")`.
+def Http.answer (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response) (request: Http.Request):
+    {e} Http.Response :=
+  (Http.outcome respond request).response
+
+--| A path and query as a request would carry them: `/zones/2?unit=kg` is
+--| the segments `zones` and `2` and the pair `unit`, `kg`. Nothing is
+--| percent-decoded: that is the reader's work, and a test writes plain
+--| text.
+def Http.Test.target (target: Text): (List Text, List (Text, Text)) :=
+  let (path, query) := (target.splitOnce "?").getOrElse (target, "")
+  (
+    (path.split '/').filter (segment => segment != ""),
+    (query.split '&').filter (pair => pair != "") |> .map (pair => (pair.splitOnce "=").getOrElse (pair, ""))
+  )
+
+--| A request with this method, target and body, and no headers.
+def Http.Test.request (method: Http.Method) (target: Text) (body: Bytes): Http.Request :=
+  let (path, query) := Http.Test.target target
+  { method, path, query, headers = Http.Headers.empty, body }
+
+--| A GET of `target`: `Http.Test.get "/zones/2"`.
+def Http.Test.get (target: Text): Http.Request := Http.Test.request Get target Bytes.empty
+
+--| A POST to `target` with `value` as its JSON body.
+def Http.Test.post [auto codec: Json.Codec a] (target: Text) (value: a): Http.Request :=
+  Http.Test.request Post target (Json.encodeText value).utf8
+
+--| A POST to `target` with this text as its body, for a body that isn't
+--| what the service expects.
+def Http.Test.postText (target body: Text): Http.Request := Http.Test.request Post target body.utf8
+
+--| A refusal's response has the refusal's status.
+theorem Http.ApiError.toResponseStatus ∀ (error: Http.ApiError): error.toResponse.status = error.status := byComputing
+
+--| What `respond` returns is the answer.
+theorem Http.outcomeReturned ∀ (response: Http.Response) (request: Http.Request):
+    Http.outcome (_ => response) request = { response, failure = None } :=
+  byComputing
+
+--| A thrown refusal is answered with its response, and isn't a failure.
+theorem Http.outcomeThrown ∀ (error: Http.ApiError) (request: Http.Request):
+    Http.outcome (_ => Throw.throw error) request = { response = error.toResponse, failure = None } :=
+  byComputing
+
+--| A failure is answered with the fixed 500, whatever its message, and the
+--| message is kept beside it.
+theorem Http.outcomeFailed ∀ (why: Text) (request: Http.Request):
+    Http.outcome (_ => Fail.fail why) request = { response = Http.Response.failed, failure = Some why } :=
+  byComputing
+
+--| Everything [`Http.outcome`] can do, for any `respond` that throws and
+--| fails and does nothing else: it returns, throws or fails, and the
+--| outcome is the one of [`Http.outcomeReturned`], [`Http.outcomeThrown`]
+--| or [`Http.outcomeFailed`].
+theorem Http.outcomeCases ∀ (respond: Http.Request → {Throw Http.ApiError, Fail} Http.Response) (request: Http.Request):
+    Http.outcome respond request
+      = (match Fail.toResult (() => Throw.toResult (() => respond request)) with
+        | Ok (Ok response) => { response, failure = None }
+        | Ok (Err error) => { response = error.toResponse, failure = None }
+        | Err why => { response = Http.Response.failed, failure = Some why }) :=
+  match reify (() => respond request) with
+    | return response => byComputing
+    | Throw.raise error, _ => byComputing
+    | Fail.stop why, _ => byComputing
+
+--| A 500 never shows its reason: either there is no failure to report, or
+--| the response is the fixed one.
+theorem Http.outcomeFailureHidden ∀
+    (respond: Http.Request → {Throw Http.ApiError, Fail} Http.Response) (request: Http.Request):
+    (Http.outcome respond request).failure = None ∨ (Http.outcome respond request).response = Http.Response.failed :=
+  match reify (() => respond request) with
+    | return response => Inl byComputing
+    | Throw.raise error, _ => Inl byComputing
+    | Fail.stop message, _ => Inr byComputing
+
+type Http.Tests.Ask = { postcode: Text, grams: SafeNat }
+
+instance Http.Tests.Ask.json: Json.Codec Http.Tests.Ask := {
+  described = {
+    shape = Described.Shape.SRecord "Ask" [
+      { name = "postcode", shape = Json.shapeOf Text },
+      { name = "grams", shape = Json.shapeOf SafeNat }
+    ],
+    toData = ask => Described.Data.DCase 0 [Json.dataOf ask.postcode, Json.dataOf ask.grams],
+    fromData = match
+      | Described.Data.DCase 0 [postcode, grams] => (Json.valueOf postcode).flatMap (readPostcode =>
+        (Json.valueOf grams).map (readGrams => { postcode = readPostcode, grams = readGrams }))
+      | _ => Described.notA "Ask"
+  }
+}
+
+def Http.Tests.routes (request: Http.Request): {Throw Http.ApiError, Fail} Http.Response :=
+  match (request.method, request.path) with
+    | (Post, ["quotes"]) =>
+      let ask := request.json Http.Tests.Ask
+      if ask.grams.toNat > 30000 then
+        Http.refuseWith Http.Status.unprocessable "weight_refused" "too heavy" (Json.encode ask)
+      Http.ok ask
+    | (Get, ["broken"]) => Fail.fail "the rate table is empty"
+    | (Get, ["echo"]) => Http.ok (request.query.map (.snd))
+    | (Http.Method.Delete, ["quotes", _]) => Http.noContent
+    | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
+
+def Http.Tests.bodyText (response: Http.Response): Text := response.body.toText.getOrElse "not UTF-8"
+
+test "Http: a status from a literal, and from a number" :=
+  (Http.Status.of 418).code == 418
+    ∧ Http.Status.parse 99 == None
+    ∧ Http.Status.parse 600 == None
+    ∧ Http.Status.parse 404 == Some Http.Status.notFound
+test "Http: a header's name is lower-cased, and found in any case" :=
+  ((Http.Header.parse "X-User" "ada").map (header => ({ entries = [header] }: Http.Headers))).flatMap (.get "x-USER")
+    == Some "ada"
+test "Http: a header can't hold a line end, in its value or its name" :=
+  [
+    Http.Header.parse "x-user" "ada\r\nset-cookie: admin=1",
+    Http.Header.parse "x-user" "ada\nset-cookie: admin=1",
+    Http.Header.parse "x-user\r\nset-cookie" "ada",
+    Http.Header.parse "x user" "ada",
+    Http.Header.parse "x-user:" "ada",
+    Http.Header.parse "" "ada"
+  ]
+    == [None, None, None, None, None, None]
+test "Http: a header's value may hold spaces and tabs" :=
+  (Http.Header.parse "accept" "text/html,\tapplication/json; q=0.9").isSome
+test "Http: ok is 200, JSON, and marked so" :=
+  let response := Http.ok ({ postcode = "IV27 4AA", grams = 1000 }: Http.Tests.Ask)
+  (response.status.code, response.headers.get "Content-Type", Http.Tests.bodyText response)
+    == (200, Some "application/json", "{\"postcode\":\"IV27 4AA\",\"grams\":1000}")
+test "Http: withHeader adds after the others" :=
+  ((Http.noContent.withHeader "cache-control" "no-store").withHeader "x-a" "1").headers.entries.map (.name)
+    == ["cache-control", "x-a"]
+test "Http: a request's JSON body, answered and read back" :=
+  (Http.answer Http.Tests.routes
+        (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 1000 }: Http.Tests.Ask))).json Http.Tests.Ask
+    == Ok { postcode = "IV27 4AA", grams = 1000 }
+test "Http: a refusal has its status and the one body" :=
+  let response :=
+    Http.answer Http.Tests.routes (Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 40000 }: Http.Tests.Ask))
+  (response.status.code, Http.Tests.bodyText response)
+    == (
+      422,
+      "{\"code\":\"weight_refused\",\"message\":\"too heavy\",\"details\":{\"postcode\":\"IV27 4AA\",\"grams\":40000}}"
+    )
+test "Http: a body that isn't the type, isn't JSON, isn't UTF-8" :=
+  [
+    Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
+    Http.Test.postText "/quotes" "{\"postcode\":",
+    Http.Test.request Post "/quotes" (Bytes.fromNats [255, 254])
+  ].map
+    (request => Http.Tests.bodyText (Http.answer Http.Tests.routes request))
+    == ["{\"code\":\"bad_body\",\"message\":\"grams: expected a whole number, found \\\"heavy\\\"\",\"details\":{}}",
+      "{\"code\":\"bad_body\",\"message\":\"line 1, column 13: expected a value, found the end\",\"details\":{}}",
+      "{\"code\":\"bad_body\",\"message\":\"the body isn't UTF-8\",\"details\":{}}"]
+test "Http: a failure is a 500 that doesn't say why, and the reason is beside it" :=
+  let outcome := Http.outcome Http.Tests.routes (Http.Test.get "/broken")
+  (outcome.response.status.code, Http.Tests.bodyText outcome.response, outcome.failure)
+    == (
+      500,
+      "{\"code\":\"internal\",\"message\":\"something went wrong\",\"details\":{}}",
+      Some "the rate table is empty"
+    )
+test "Http: statuses of the other routes" :=
+  [Http.Test.get "/nowhere", Http.Test.request Http.Method.Delete "/quotes/7" Bytes.empty, Http.Test.get "/quotes"].map
+    (request => (Http.answer Http.Tests.routes request).status.code)
+    == [404, 204, 404]
+test "Http: a test request's path and query" :=
+  let request := (Http.Test.get "/echo/?unit=kg&deep&x=1=2").withHeader "x-user" "ada"
+  (request.path, request.query, request.headers.get "x-user")
+    == (["echo"], [("unit", "kg"), ("deep", ""), ("x", "1=2")], Some "ada")
+test "Http: the query reaches the handler" :=
+  (Http.answer Http.Tests.routes (Http.Test.get "/echo?a=1&b=2")).json (List Text) == Ok ["1", "2"]
+test "Http: a handler's own ability stays in the row" :=
+  Emit.toListIn (() =>
+    (Http.answer
+      (request =>
+        Emit.emit "asked"
+        Http.Tests.routes request)
+      (Http.Test.get "/nowhere")).status.code)
+    == (["asked"], 404)

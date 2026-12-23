@@ -1,0 +1,39 @@
+[E-REWRITE-NOTHING] Error: `rewrite` found no `SafeNat.ofNat (500 + request.grams.value)` in the goal
+     ╭─[ bug-quote.sw:312:11 ]
+     │
+ 312 │   rewrite SafeNat.ofNat.eq.ifTrue (500 + request.grams.value) arithmetic
+     │           ───────────────────────────────┬──────────────────────────────  
+     │                                          ╰──────────────────────────────── looking for `SafeNat.ofNat (500 + request.grams.value)`
+     │ 
+     │ Note 1: this statement is false; a counterexample:
+     │           request = { postcode = "", grams = { value = 0, fits = byComputing } }
+     │         `request.grams.value ≤ 30000` holds
+     │         `request.price.map (quote => quote.pence.value) = Some (500 + request.grams.value)` is false at those values:
+     │           left:  Some 50
+     │           right: Some 500
+     │           first difference at .Some.value: 50 vs 500
+     │ 
+     │ Note 2: goal: `request.price.map (quote => quote.pence.value) = Some (500 + request.grams.value)`
+     │ 
+     │ Note 3: the search compares what terms compute to: it looked for `if h: request.grams.value ≤ 9007199254740491 then Some { value = 500 + request.grams.value, fits = h } else None`, what `SafeNat.ofNat (500 + request.grams.value)` computes to, in what the goal computes to
+     │ 
+     │ Note 4: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+     │ 
+     │ Note 5: to replace the right side by the left, write `rewrite <- …`
+─────╯
+[E-REWRITE-NOTHING] Error: `rewrite` found no `SafeNat.ofNat (500 + lighter.grams.value)` in the type of `first`
+     ╭─[ bug-quote.sw:321:26 ]
+     │
+ 321 │     let first := rewrite SafeNat.ofNat.eq.ifTrue (500 + lighter.grams.value) arithmetic at first then first
+     │                          ───────────────────────────────┬──────────────────────────────  
+     │                                                         ╰──────────────────────────────── looking for `SafeNat.ofNat (500 + lighter.grams.value)`
+     │ 
+     │ Note 1: `first`: `lighter.price = Some cheap`
+     │ 
+     │ Note 2: the search compares what terms compute to: it looked for `if h: lighter.grams.value ≤ 9007199254740491 then Some { value = 500 + lighter.grams.value, fits = h } else None`, what `SafeNat.ofNat (500 + lighter.grams.value)` computes to, in what the type of `first` computes to
+     │ 
+     │ Note 3: (see the note above: "occurrences are looked for…")
+     │ 
+     │ Note 4: (see the note above: "to replace the right…")
+─────╯
+2 errors: in `QuoteRequest.pricedUpToCourierLimit` and `QuoteRequest.heavierNeverCheaper`

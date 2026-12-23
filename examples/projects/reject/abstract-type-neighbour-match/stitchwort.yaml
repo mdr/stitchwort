@@ -1,0 +1,2 @@
+# expect-error: E-ABSTRACT
+# An ordinary record of the home is matched outside it, but not the abstract voter it holds (SW-7679).

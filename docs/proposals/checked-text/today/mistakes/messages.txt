@@ -1,0 +1,127 @@
+   ╭─[ today/mistakes/Mistakes/Address.sw:8:60 ]
+   │
+ 8 │ def badKind: Option Nat := Address.on "/parcels/{id:nat}" (id => id + 1) "/parcels/7"
+   │                                                            ──────┬─────  
+   │                                                                  ╰─────── this is a function, but the expected type is `Nat`
+───╯
+[E-AUTO-FALSE] Error: `Today.Address.problem "/parcels/{id" = None` is false, so `Today.Address.Link.to` can't be called
+    ╭─[ today/mistakes/Mistakes/Address.sw:11:24 ]
+    │
+ 11 │ def openBrace: Text := Link.to "/parcels/{id"
+    │                        ───────────┬──────────  
+    │                                   ╰──────────── this needs a proof that can't exist
+────╯
+[E-TYPE-MISMATCH] Error: `+` works on `Nat`, `Int`, `Float` and `Rat`
+    ╭─[ today/mistakes/Mistakes/Address.sw:14:82 ]
+    │
+ 14 │ def tooFew: Option Nat := Address.on "/parcels/{id:Nat}/events/{seq:Nat}" (id => id + 1) "/parcels/7/events/2"
+    │                                                                                  ───┬──  
+    │                                                                                     ╰──── but `Nat → Nat` is expected here
+    │ 
+    │ Note: on other types `+` is `Add.add`, and there's no `Add` instance for `Nat → Nat` here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/mistakes/Mistakes/Address.sw:17:64 ]
+    │
+ 17 │ def wrongType: Option Nat := Address.on "/parcels/{id}" (id => id + 1) "/parcels/7"
+    │                                                                ─┬  
+    │                                                                 ╰── expected `Nat`, but this has type `Text`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-AUTO-FALSE] Error: `Today.DateText.problem "2026-13-01" = None` is false, so `Today.Date.Date.of` can't be called
+   ╭─[ today/mistakes/Mistakes/Date.sw:8:20 ]
+   │
+ 8 │ def month: Date := Date.of "2026-13-01"
+   │                    ──────────┬─────────  
+   │                              ╰─────────── this needs a proof that can't exist
+───╯
+[E-AUTO-FALSE] Error: `Today.DateText.problem "2026-02-29" = None` is false, so `Today.Date.Date.of` can't be called
+    ╭─[ today/mistakes/Mistakes/Date.sw:11:19 ]
+    │
+ 11 │ def leap: Date := Date.of "2026-02-29"
+    │                   ──────────┬─────────  
+    │                             ╰─────────── this needs a proof that can't exist
+────╯
+[E-AUTO-STUCK] Error: can't decide `Today.DateText.problem text = None` here
+    ╭─[ today/mistakes/Mistakes/Date.sw:14:33 ]
+    │
+ 14 │ def later (text: Text): Date := Date.of text
+    │                                 ──────┬─────  
+    │                                       ╰─────── it involves values that aren't known here, and computing it doesn't settle it
+    │
+    ├─[ today/src/Today/DateText.sw:13:42 ]
+    │
+ 13 │ ╭─▶ def problem (text: Text): Option Text := match (text.split '-').toList.map .toNat with
+    ┆ ┆   
+ 18 │ ├─▶   | _ => Some "a date is written 2026-12-23"
+    │ │                                                  
+    │ ╰────────────────────────────────────────────────── this `match`
+    │     
+    │     Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+    │     
+    │     Note 2: computing it gives `(match [(MkText (Text.splitChars '-' text.chars).fst).toNat, ..(Text.textsOf (Text.splitChars '-' text.chars).snd).map Text.toNat] with …) = None`
+    │     
+    │     Note 3: `(match …)` is a `match` written inside `Today.DateText.problem`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/mistakes/Mistakes/Date.sw:17:20 ]
+    │
+ 17 │ def plain: Date := "2026-12-23"
+    │                    ──────┬─────  
+    │                          ╰─────── expected `Date`, but this has type `Text`
+────╯
+[E-AUTO-STUCK] Error: can't decide `Today.SqlText.fine ("select * from parcels where postcode = '" ++ postcode.toText ++ "'")` here
+   ╭─[ today/mistakes/Mistakes/Sql.sw:8:44 ]
+   │
+ 8 │ def spliced (postcode: Text): Statement := Statement.of "select * from parcels where postcode = '${postcode}'" []
+   │                                            ───────────────────────────────────┬──────────────────────────────────  
+   │                                                                               ╰──────────────────────────────────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: (see the note above: "establish it first, with…")
+   │ 
+   │ Note 2: computing it gives `((Text.containsChars [';'] (postcode.chars ++ ['\''])).not && ((postcode.chars ++ ['\'']).foldLeft 1 (n x => n.succIf …) - Std.List.foldLeft … 1 … / 2 * 2).equal 0 && (Text.containsChars ['$'] (postcode.chars ++ ['\''])).not) = True`
+───╯
+[E-AUTO-STUCK] Error: can't decide `Today.SqlText.fine ("select * from parcels where postcode = '" ++ postcode ++ "'")` here
+    ╭─[ today/mistakes/Mistakes/Sql.sw:13:3 ]
+    │
+ 13 │   Statement.of sql []
+    │   ─────────┬─────────  
+    │            ╰─────────── it involves values that aren't known here, and computing it doesn't settle it
+    │ 
+    │ Note 1: (see the note above: "establish it first, with…")
+    │ 
+    │ Note 2: computing it gives `((Text.containsChars [';'] (postcode.chars ++ ['\''])).not && ((postcode.chars ++ ['\'']).foldLeft 1 (n x => n.succIf …) - Std.List.foldLeft … 1 … / 2 * 2).equal 0 && (Text.containsChars ['$'] (postcode.chars ++ ['\''])).not) = True`
+────╯
+[E-AUTO-FALSE] Error: `Today.SqlText.places "select * from parcels where id = ? and owner = ?" = [param id].length` is false, so `Today.Sql.Statement.of` can't be called
+    ╭─[ today/mistakes/Mistakes/Sql.sw:16:35 ]
+    │
+ 16 │ def short (id: Nat): Statement := Statement.of "select * from parcels where id = ? and owner = ?" [param id]
+    │                                   ─────────────────────────────────────┬────────────────────────────────────  
+    │                                                                        ╰────────────────────────────────────── this needs a proof that can't exist
+────╯
+[E-AUTO-FALSE] Error: `Today.SqlText.fine "select * from parcels where owner = 'ada"` is false, so `Today.Sql.Statement.of` can't be called
+    ╭─[ today/mistakes/Mistakes/Sql.sw:19:29 ]
+    │
+ 19 │ def openQuote: Statement := Statement.of "select * from parcels where owner = 'ada" []
+    │                             ─────────────────────────────┬────────────────────────────  
+    │                                                          ╰────────────────────────────── this needs a proof that can't exist
+────╯
+[E-INSTANCE-NONE] Error: no `Today.Sql.Column` instance for `List Nat`
+    ╭─[ today/mistakes/Mistakes/Sql.sw:22:95 ]
+    │
+ 22 │ def noColumn (ids: List Nat): Statement := Statement.of "select * from parcels where id = ?" [param ids]
+    │                                                                                               ────┬────  
+    │                                                                                                   ╰────── this needs `Today.Sql.Column (List Nat)`
+    │ 
+    │ Note: an instance of `Today.Sql.Column` for `List` can be declared in `Today.Sql`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/mistakes/Mistakes/Sql.sw:25:35 ]
+    │
+ 25 │ def plain (id: Nat): Statement := "select * from parcels where id = ${id}"
+    │                                   ────────────────────┬───────────────────  
+    │                                                       ╰───────────────────── expected `Statement`, but this has type `Text`
+────╯
+14 errors: in `Mistakes.Address.badKind`, `Mistakes.Address.openBrace`, `Mistakes.Address.tooFew` and 11 more
+7 lint hints, not shown: `stitchwort lint` lists them

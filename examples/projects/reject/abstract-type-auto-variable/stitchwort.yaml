@@ -1,0 +1,2 @@
+# expect-error: E-AUTO-STUCK
+# An [auto] proof about a sealed function on a variable stays stuck outside the home (SW-7697).

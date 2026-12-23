@@ -299,6 +299,32 @@ def halfOf (n: Nat): {Abort} Nat :=
 test "abort" := Abort.toOption (() => halfOf 6) == Some 3 ∧ Abort.toOption (() => halfOf 7) == None
 ```
 
+`Throw` is `Fail` with an error of your own type in place of the message, for a refusal the caller is meant to tell apart: the row says which errors, `{Throw OrderError}`, and a `match` on the error must cover every one. It isn't a default name, so a file that uses it has `import Std (Throw)`. `Throw.throw`, `Throw.ensure` and `orThrow` stop; `Throw.toResult` and `Throw.recover` handle; `Throw.mapError` changes the error's type where one layer calls another, since a row holds `Throw` at one type only; and `Throw.orFail` turns an error nobody will answer into a `Fail`:
+
+<!-- snippet: abilities.sw#throw -->
+```stitchwort
+type OrderError = | OutOfStock (item: Text) | TooMany (asked: Nat)
+
+def reserve (stock: Map Text Nat) (item: Text) (asked: Nat): {Throw OrderError} Nat :=
+  Throw.ensure (asked ≤ 10) (TooMany asked)
+  let onHand := (stock.get item).orThrow (OutOfStock item)
+  if onHand < asked then Throw.throw (OutOfStock item)
+  onHand - asked
+
+def OrderError.status: OrderError → Nat
+  | OutOfStock _ => 409
+  | TooMany _ => 422
+
+def tea: Map Text Nat := Map.fromList [("tea", 3)]
+
+test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
+test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
+test "each refusal has its status" :=
+  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+test "as a failure, with a message" :=
+  toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
+```
+
 A block of `let x <- e` steps ([chapter 4](04-functions.md#steps-that-may-find-nothing-let-x---e)) may perform abilities too, in a function whose type allows them. Here a missing value is still `None`, but a tie is a failure:
 
 <!-- snippet: abilities.sw#let-arrow-fail -->
@@ -450,6 +476,132 @@ test "a character no token starts with" :=
 Errors are in the source's terms. A failure in the lexer reads as it does for `Parse.all`. A failure in the token parser names the line and column of the token it stopped at, what it expected, and the token as it was written (`got '*'`), or "got the end of the input" when it ran out; `Parse.tokens` works these out from each token's `offset` and `length`, so a token needs no `Show`. To keep the failure itself and map it your own way, run `Parse.run tokens parser`: its `offset` counts tokens.
 
 The rest of the library (`findAll`, `grid`, `Parse.token` (spaces around a parser), `Parse.between` (a parser inside brackets, `Parse.between "[" "]" Parse.nat`), `Parse.ensure`, the `Parse.Reads` lemmas for proving what a parser accepts, and the `Parse.Follows` lemmas for proving that two runs on related inputs, such as a source and the same source without its comments, give related results, for a parser that never backs up) is described by `stitchwort doc` (for instance `stitchwort doc Parse.findAll`), the [parser library note](../proposals/parser-combinators.md) and `examples/accept/parse-basics.sw`.
+
+## A service without a network
+
+`Http` (`import Std (Http)`) has the values of a service that takes requests and gives responses: `Http.Request`, `Http.Response`, `Http.Status` and `Http.ApiError`. It has no sockets in it. A service is a function from a request to a response, and a route table is whatever function you write; here it is a `match` on the method and the path's segments. A file that uses these names often shortens them: `import Std.Http (ApiError, Request, Response, Status)` and `import Std.Http.Method (Get, Post)`.
+
+A request ends in one of three ways. It returns a response: `Http.ok value` is a 200 with `value` as JSON, for any type that converts to JSON. It refuses, with `Http.refuse status code message`, which throws an `ApiError` (`Throw`, above), so the function's row says `Throw ApiError`. Or it fails in a way nobody planned for, with `Fail`. `request.json T` reads the body as a `T` and refuses with a 400 when it isn't one:
+
+<!-- snippet: service.sw#service -->
+```stitchwort
+def total (numbers: List SafeNat): {Fail} SafeNat :=
+  (SafeNat.ofNat (numbers.map (.toNat) |> .sum)).orFail "the total is too large to send"
+
+def routes (request: Request): {Throw ApiError, Fail} Response := match (request.method, request.path) with
+  | (Post, ["totals"]) => Http.ok (total (request.json (List SafeNat)))
+  | (Get, ["greetings", name]) =>
+    if name.length > 20 then Http.refuse Status.unprocessable "name_too_long" "a name has at most 20 letters"
+    Http.ok "hello, ${name}"
+  | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
+```
+
+`Http.answer routes request` runs one request to its answer, and is what a test calls: it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and `details`, the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
+
+<!-- snippet: service.sw#service-tests -->
+```stitchwort
+test "a total" := (Http.answer routes (Http.Test.post "/totals" ([1, 2, 3]: List SafeNat))).json SafeNat == Ok 6
+test "a greeting" := Http.answer routes (Http.Test.get "/greetings/ada") == Http.ok "hello, ada"
+test "each ending has its status" :=
+  [
+    Http.Test.get "/greetings/ada",
+    Http.Test.get "/greetings/a-name-of-far-too-many-letters",
+    Http.Test.get "/nowhere",
+    Http.Test.postText "/totals" "[1, 2,",
+    Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat)
+  ].map
+    (request => (Http.answer routes request).status.code)
+    == [200, 422, 404, 400, 500]
+test "a refusal's body" :=
+  (Http.answer routes (Http.Test.get "/nowhere")).body.toText
+    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\",\"details\":{}}"
+test "a failure's reason is beside the answer, not in it" :=
+  let outcome := Http.outcome routes (Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat))
+  (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)
+```
+
+A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it.
+
+HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`; however the bytes were cut up on the way makes no difference to it (`Http.Reader.feedFeed`).
+
+`response.toBytes` writes a response. The length it writes is counted from the body, a response to `HEAD` (`toBytes (method := request.method)`) gets the length without the body, and a 204 gets neither. `Http.Test.overBytes respond bytes` does all three steps for every request in `bytes`, as a server would on one connection:
+
+<!-- snippet: service.sw#service-bytes -->
+```stitchwort
+test "the same service, through its bytes" :=
+  (Http.Test.overBytes (Http.answer routes) "GET /greetings/ada HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8).toText
+    == Some "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 12\r\n\r\n\"hello, ada\""
+test "a request with two lengths is refused" :=
+  match (Http.read
+      "POST /totals HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nContent-Length: 7\r\n\r\n[1,2]".utf8).fst with
+    | Refused refusal => refusal.status.code == 400
+    | _ => False
+```
+
+Listening on a port is not in the library yet.
+
+## Routes
+
+A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. Shorten the names with `import Std.Http (Hole, Path, Route)`.
+
+A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"`, `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
+
+<!-- snippet: routes.sw#routes -->
+```stitchwort
+type Shelf = new Nat
+
+def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf (.value)
+
+def Paths.book: Path (Shelf, Nat) := Path.from "shelves" |> .hole Shelf.hole |> .at "books" |> .hole (Hole.nat "place")
+
+def Paths.search: Path (Option Text) := Path.from "books" |> .query (Hole.text "title")
+
+def book (shelf: Shelf) (place: Nat): {Throw ApiError} Text :=
+  if place > 40 then Http.refuse Status.notFound "no_such_book" "a shelf holds 40 books"
+  "book ${place} on shelf ${shelf.value}"
+
+def routes: Http.Routes e := [
+  Route.on Get Paths.book ((shelf, place) => Http.ok (book shelf place)),
+  Route.on Get Paths.search (title => Http.ok "looking for ${title.getOrElse "anything"}"),
+  Route.on Post (Path.from "totals" |> .body (List SafeNat)) (numbers => Http.ok "${numbers.length} numbers"),
+  Route.fixed Get (Path.from "shelves" |> .at "count") (() => Http.ok "12 shelves")
+]
+```
+
+`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route:
+
+<!-- snippet: routes.sw#routes-tests -->
+```stitchwort
+test "a book" := Http.answer routes.respond (Http.Test.get "/shelves/3/books/7") == Http.ok "book 7 on shelf 3"
+test "each ending has its status" :=
+  [
+    Http.Test.get "/books?title=emma",
+    Http.Test.get "/shelves/3/books/70",
+    Http.Test.get "/shelves/three/books/7",
+    Http.Test.get "/totals",
+    Http.Test.postText "/totals" "[1, 2,"
+  ].map
+    (request => (Http.answer routes.respond request).status.code)
+    == [200, 404, 404, 405, 400]
+test "a 405 says what the address takes" :=
+  (Http.answer routes.respond (Http.Test.get "/totals")).headers.get "allow" == Some "POST"
+test "the listing" :=
+  routes.describe
+    == ["GET /shelves/{shelf: Shelf}/books/{place: Nat}", "GET /books ?title: Text", "POST /totals body: JSON",
+      "GET /shelves/count"]
+test "links come from the same paths" :=
+  [Paths.book.link (Shelf 3, 7), Paths.search.link (Some "war & peace")]
+    == ["/shelves/3/books/7", "/books?title=war%20%26%20peace"]
+```
+
+`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says only that the proof can't exist. Stating it as a theorem gives a message that names the hidden route and the one hiding it:
+
+<!-- snippet: routes.sw#routes-hidden -->
+```stitchwort
+theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComputing
+```
+
+`routes.under "admin"` puts a list's routes under a first segment, and `[..publicRoutes, ..adminRoutes.under "admin"]` joins lists.
 
 ## `IO` and `main`
 

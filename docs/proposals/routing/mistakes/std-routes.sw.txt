@@ -1,0 +1,40 @@
+--| Meant to be refused: the likeliest mistakes with `Std.Http`'s routes, for
+--| their messages (docs/proposals/routing.md §4.1, as built in SW-7707).
+import Std (Fail, Http, List, Nat, Option, Text, Throw)
+import Std.Http (Hole, Path, Request, Response, Route)
+import Std.Http.Method (Get)
+
+type ParcelId = new Nat
+
+def ParcelId.hole: Hole ParcelId := (Hole.nat "id").as "ParcelId" ParcelId (.value)
+
+def Paths.parcel: Path ParcelId := Path.from "parcels" |> .hole ParcelId.hole
+
+def Paths.event: Path (ParcelId, Nat) := Paths.parcel |> .at "events" |> .hole (Hole.nat "seq")
+
+def showByText (id: Text): Response := Http.ok id
+
+def show (id: ParcelId): Response := Http.ok "parcel ${id.value}"
+
+-- 1. The handler takes text where the hole gives a `ParcelId`.
+def wrongType: Http.Routes e := [Route.on Get Paths.parcel showByText]
+
+-- 2. Two holes, and a handler that takes one.
+def tooFew: Http.Routes e := [Route.on Get Paths.event show]
+
+-- 3. A handler that wants the request, on a path that doesn't give it.
+def unasked: Http.Routes e := [Route.on Get Paths.parcel ((id, request) => Http.ok "parcel ${id.value}")]
+
+-- 4. A link with a hole left empty.
+def shortLink: Text := Paths.event.link (ParcelId 7)
+
+-- 5. A route that an earlier one hides, in a list that is served.
+def hiding: Http.Routes e := [
+  Route.on Get (Path.from "users" |> .hole (Hole.text "user")) (user => Http.ok user),
+  Route.fixed Get (Path.from "users" |> .at "me") (() => Http.ok "me")
+]
+
+def served (request: Request): Response := Http.answer hiding.respond request
+
+-- 6. A fixed path given to `Route.on`.
+def fixedOn: Http.Routes e := [Route.on Get (Path.from "health") (() => Http.ok "up")]

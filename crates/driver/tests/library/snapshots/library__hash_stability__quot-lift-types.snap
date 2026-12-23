@@ -29,4 +29,4 @@ Main.test "a variable lifted" c950322925cdf64a737b4e1260f297dd10f12241558d934a9a
 Main.test "a variable lifted, given a lambda" ce88312153c02aaafa5c62caf8e18b57deb82da67e3598fedad55e75355127e1
 Main.test "a data representative" f7bd91cab550ff695a2ba260ed1eda432900d35c7220cf764f0695915d7097aa
 Main.test "a lift applied further" 438d8828533bf6537517d933eba0348daae9ac4cb30f9a5e8cfab994b92fcbea
-Main.main 6b47e1927ee9af6b5d36668d3c29aaaf413228435db04f7507b9bc5914b109cc
+Main.main 8f4d7b7aa40d97ec13466cb0a0e06ac6f2780ee0e9ad79718a81a3e1c631cb4c

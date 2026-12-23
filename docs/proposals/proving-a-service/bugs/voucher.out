@@ -1,0 +1,23 @@
+[E-ARITHMETIC] Error: `arithmetic` can't prove `((lines.foldLeft Add.zero (acc x => acc + x.pence)) - voucher) + voucher = lines.foldLeft Add.zero (acc x => acc + x.pence)`
+    ╭─[ bug-voucher.sw:69:3 ]
+    │
+ 69 │   arithmetic
+    │   ─────┬────  
+    │        ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           lines = []
+    │           voucher = 1
+    │         `(Invoice.make lines voucher).toPay + (Invoice.make lines voucher).discount = Line.total lines` is false at those values:
+    │           left:  1
+    │           right: 0
+    │ 
+    │ Note 2: facts: none in scope
+    │ 
+    │ Note 3: atoms: `(lines.foldLeft Add.zero (acc x => acc + x.pence)) - voucher`, `lines.foldLeft Add.zero (acc x => acc + x.pence)`, `voucher`
+    │ 
+    │ Note 4: `Nat` subtraction stops at 0: `(lines.foldLeft Add.zero (acc x => acc + x.pence)) - voucher` is only `(lines.foldLeft Add.zero (acc x => acc + x.pence))` minus `voucher` when `voucher ≤ (lines.foldLeft Add.zero (acc x => acc + x.pence))`, and no fact says so
+    │ 
+    │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): (lines.foldLeft Add.zero (acc x => acc + x.pence)) - voucher = 0, lines.foldLeft Add.zero (acc x => acc + x.pence) = 0, voucher = 1
+────╯
+1 error: in `Parcels.Next.Invoice.addsUp`

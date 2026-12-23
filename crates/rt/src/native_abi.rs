@@ -89,6 +89,7 @@ pub const TAG_DATA: u8 = 8;
 pub const TAG_FUN: u8 = 9;
 pub const TAG_DELAY: u8 = 10;
 pub const TAG_ARRAY: u8 = 11;
+pub const TAG_BYTES: u8 = 12;
 
 /// The tags of the values that hold a reference ([`Value::owns`]): bit `t`
 /// is set for tag `t`. Each of them keeps an `Rc`'s address at byte 8.
@@ -98,7 +99,8 @@ pub const OWNING_TAGS: u64 = (1 << TAG_BIG_NAT)
     | (1 << TAG_DATA)
     | (1 << TAG_FUN)
     | (1 << TAG_DELAY)
-    | (1 << TAG_ARRAY);
+    | (1 << TAG_ARRAY)
+    | (1 << TAG_BYTES);
 
 /// A value is three words: the tag (byte 0) and a constructor's tag (bytes
 /// 4–7) in the first, then the payload.
@@ -146,7 +148,7 @@ fn words(v: &Value) -> [u64; 3] {
     // initialises: the tag byte always, a constructor's `u32` tag at bytes
     // 4-7 for `Tag` and `Data`, the payload at bytes 8-15 for every variant
     // that has one, the length at bytes 16-23 for `Data`, and the start and
-    // length at bytes 16-19 and 20-23 for `Text`. The padding (bytes 1-3,
+    // length at bytes 16-19 and 20-23 for `Text` and `Bytes`. The padding (bytes 1-3,
     // and 4-7 elsewhere) is never read; the words it would fill stay 0.
     unsafe {
         let mut out = [0u64; 3];
@@ -158,7 +160,7 @@ fn words(v: &Value) -> [u64; 3] {
         if tag != TAG_ERASED && tag != TAG_TAG {
             out[1] = *(p.add(8).cast::<u64>());
         }
-        if matches!(tag, TAG_DATA | TAG_TEXT) {
+        if matches!(tag, TAG_DATA | TAG_TEXT | TAG_BYTES) {
             out[2] = *(p.add(16).cast::<u64>());
         }
         out
@@ -271,6 +273,10 @@ fn probe() -> Result<(), String> {
             TAG_DELAY,
         ),
         (Value::array(vec![Value::Nat(1)]), TAG_ARRAY),
+        (
+            Value::Bytes(crate::bytes::Bytes::from(&b"abc"[..])),
+            TAG_BYTES,
+        ),
     ];
     for (v, tag) in &tags {
         check(words(v)[0] as u8 == *tag, &format!("{v:?}'s tag"))?;
@@ -328,6 +334,19 @@ fn probe() -> Result<(), String> {
         "a text's buffer address, start and length",
     )?;
     check(counts_at(allocation(&tv)).0 == 2, "a text's count")?;
+    // A `Bytes` is laid out as a text is: native code counts its buffer's
+    // references through the same word.
+    let bytes = crate::bytes::Bytes::from(&b"hello"[..]);
+    let bv = Value::Bytes(bytes.slice(1, 4));
+    let bw = words(&bv);
+    let half = |at: i32| (bw[at as usize / 8] >> (at % 8 * 8)) as u32;
+    check(
+        bw[1] + RC_VALUE_AT as u64 == bytes.buffer_address() as u64
+            && half(TEXT_START_AT) == 1
+            && half(TEXT_LEN_AT) == 3,
+        "a `Bytes`'s buffer address, start and length",
+    )?;
+    check(counts_at(allocation(&bv)).0 == 2, "a `Bytes`'s count")?;
     // A spare capacity, so the capacity word can't be mistaken for the length.
     let mut items = Vec::with_capacity(7);
     items.extend([Value::Nat(1), Value::Nat(2), Value::Nat(3)]);
@@ -2109,8 +2128,11 @@ pub unsafe extern "C" fn sw_prim(
 /// The steps in the context must be current: compiled code writes them out
 /// before a call that can charge (and reads them back after).
 fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Value]) -> bool {
-    use crate::natives::{ArrayNative, TextNative};
+    use crate::natives::{ArrayNative, BytesNative, TextNative};
     let cost = match op {
+        PrimOp::Bytes(BytesNative::Append | BytesNative::Concat | BytesNative::Utf8) => {
+            crate::prims::bytes_build_cost(shapes, op, args, context.number_words != 0)
+        }
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
         PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat) => {
@@ -2136,10 +2158,11 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
 /// helper for `op` ([`charge_prim`]). An operation on numbers charges only
 /// where the run counts their words ([`Limits::number_words`]).
 pub fn charges_steps(op: PrimOp, number_words: bool) -> bool {
-    use crate::natives::{ArrayNative, TextNative};
+    use crate::natives::{ArrayNative, BytesNative, TextNative};
     matches!(
         op,
         PrimOp::Array(ArrayNative::Replicate)
+            | PrimOp::Bytes(BytesNative::Append | BytesNative::Concat | BytesNative::Utf8)
             | PrimOp::Text(
                 TextNative::TextRepeat
                     | TextNative::TextAppend

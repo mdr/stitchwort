@@ -24,7 +24,7 @@
 --| It sees a `Fail` and nothing else. `release` does **not** run when a
 --| handler for another ability drops the body: a `Throw` of your own, an
 --| `Abort`, a time limit. Turn those into `Fail` inside the body
---| (`Abort.orFail`), or handle them inside it. And `release` runs **twice**
+--| (`Abort.orFail`, `Throw.orFail`), or handle them inside it. And `release` runs **twice**
 --| if a handler outside this call resumes the body twice. A handler inside
 --| `body` does neither harm. So this closes promptly on the ordinary paths;
 --| it doesn't promise that nothing is left open

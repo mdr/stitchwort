@@ -1,0 +1,6 @@
+POST /quotes {"postcode":"IV27 4AA","grams":1000}
+GET /zones/2
+POST /quotes {"postcode":"IV27 4AA","grams":5000000}
+GET /zones/seven
+POST /quotes {"postcode":
+DELETE /quotes

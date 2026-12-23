@@ -14,6 +14,7 @@ use std::sync::{Mutex, MutexGuard};
 use num_bigint::{BigInt, BigUint};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_native::n1::{Options, compile, stack_for};
+use stitchwort_rt::bytes::Bytes;
 use stitchwort_rt::cell_cache::{ARITIES, CAP, CellCache, RELEASE_CAP, block_bytes};
 use stitchwort_rt::host::{NoTerminal, RunError};
 use stitchwort_rt::text::Text;
@@ -182,7 +183,7 @@ fn a_run_frees_its_cached_cells_however_it_ends() {
 // ------------------------------------------------ dropping through the cache
 
 /// The number of kinds of value ([`kind`]).
-const KINDS: usize = 12;
+const KINDS: usize = 13;
 
 /// `v`'s kind. A new kind of value doesn't compile until it's here, and then
 /// [`samples`] must have one.
@@ -200,6 +201,7 @@ fn kind(v: &Value) -> usize {
         Value::Fun(_) => 9,
         Value::Delay(_) => 10,
         Value::Array(_) => 11,
+        Value::Bytes(_) => 12,
     }
 }
 
@@ -247,6 +249,7 @@ fn samples() -> Vec<Value> {
         Value::Delay(Rc::new(Delay::Bind(Value::data(1, [text()]), text()))),
         Value::array(vec![]),
         Value::array(vec![text(), Value::data(1, [text()])]),
+        Value::bytes(Bytes::whole(b"a buffer of its own".to_vec())),
     ];
     let kinds: BTreeSet<usize> = samples.iter().map(kind).collect();
     assert_eq!(kinds.len(), KINDS, "a kind of value has no sample");

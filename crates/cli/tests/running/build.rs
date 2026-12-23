@@ -1613,6 +1613,203 @@ fn native_code_out_of_frames_reports_as_run_does() {
     }
 }
 
+/// A built program reads `STITCHWORT_NATIVE_FRAMES` when it runs, as
+/// `stitchwort run` does: a recursion the build's own limit allows stops at
+/// the lower one, with the same report.
+#[cfg(feature = "native")]
+#[test]
+fn a_built_program_s_frame_limit_can_be_lowered_when_it_runs() {
+    if !have_cc() {
+        return;
+    }
+    let dir = work_dir("native-frames-at-run-time");
+    let source = "import Std (Nat)\n\n\
+                  def count : Nat -> Nat\n  \
+                    | 0      => 0\n  \
+                    | Succ n => 2 * count n\n\n\
+                  def main () : {IO} () :=\n  \
+                    IO.print (Nat.toText (count 200000))\n";
+    std::fs::write(dir.join("deep.sw"), source).expect("write the source");
+    let built = stitchwort(
+        &dir,
+        &["build", "deep.sw", "--native", "--cache-dir", CACHE],
+        b"",
+    );
+    assert!(built.status.success(), "{}", text(&built.stderr));
+    let exe = dir.join("deep");
+    let plain = run_executable(&exe, b"");
+    assert_eq!(text(&plain.stdout), "0\n", "{}", text(&plain.stderr));
+    let mut lowered = Command::new(&exe);
+    lowered.env("STITCHWORT_NATIVE_FRAMES", "100000");
+    let lowered = run_with_input(lowered, b"");
+    assert_eq!(lowered.status.code(), Some(2));
+    let stderr = text(&lowered.stderr);
+    assert!(
+        stderr.starts_with("[E-RESOURCE] Error: ran out of resources: "),
+        "{stderr}"
+    );
+    assert!(stderr.contains("(99999 frames pending)"), "{stderr}");
+    // Never raised: the stack was sized for the limit built in.
+    let mut raised = Command::new(&exe);
+    raised.env("STITCHWORT_NATIVE_FRAMES", "999999999999");
+    let raised = run_with_input(raised, b"");
+    assert_eq!(text(&raised.stdout), "0\n", "{}", text(&raised.stderr));
+}
+
+/// Builds `source` as `NAME.sw` in a fresh folder with `flag` (`--native`
+/// or `--machine`). `None` without a C compiler, or for `--native` in a
+/// build without native code.
+#[cfg(unix)]
+fn built_with(name: &str, source: &str, flag: &str) -> Option<PathBuf> {
+    if !have_cc() || (flag == "--native" && !cfg!(feature = "native")) {
+        return None;
+    }
+    let dir = work_dir(&format!("{name}{flag}"));
+    let file = format!("{name}.sw");
+    std::fs::write(dir.join(&file), source).expect("write the source");
+    let built = stitchwort(&dir, &["build", &file, flag, "--cache-dir", CACHE], b"");
+    assert!(built.status.success(), "{}", text(&built.stderr));
+    Some(dir.join(name))
+}
+
+/// Starts a built program with its three streams piped, not ignoring any
+/// signal.
+#[cfg(unix)]
+fn start_built(exe: &Path) -> std::process::Child {
+    let mut command = Command::new(exe);
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    ignoring(&mut command, None);
+    command.spawn().expect("start the program")
+}
+
+/// Waits up to ten seconds for `child` to end; kills it and panics if it
+/// hasn't.
+#[cfg(unix)]
+fn ended_soon(child: &mut std::process::Child) -> std::process::ExitStatus {
+    for _ in 0..500 {
+        if let Some(status) = child.try_wait().expect("look at the program") {
+            return status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    panic!("the program was still running ten seconds after the signal");
+}
+
+/// Prints `go` on standard error (which writes out what was printed
+/// before), then a line on standard output, then loops for ever.
+#[cfg(unix)]
+const PRINTS_THEN_LOOPS: &str = "import Std (IO, Nat)\n\n\
+     def spin (n: Nat): {Partial} Nat := spin (n + 1)\n\n\
+     def main(): {IO, Partial} () :=\n  \
+       IO.printError \"go\"\n  \
+       IO.print \"printed before the loop\"\n  \
+       IO.print \"${spin 0}\"\n";
+
+/// SIGTERM, as a container runtime sends, and Ctrl-C end a built program
+/// with what it printed written, as they do under `stitchwort run`
+/// (SW-1635).
+#[cfg(unix)]
+#[test]
+fn a_signal_keeps_what_a_built_program_printed() {
+    use nix::sys::signal::Signal;
+    use std::io::{BufRead, BufReader, Read};
+    use std::os::unix::process::ExitStatusExt;
+    for flag in ["--native", "--machine"] {
+        let Some(exe) = built_with("kept", PRINTS_THEN_LOOPS, flag) else {
+            continue;
+        };
+        for signal in [Signal::SIGTERM, Signal::SIGINT] {
+            let mut child = start_built(&exe);
+            let mut errors = BufReader::new(child.stderr.take().unwrap());
+            let mut line = String::new();
+            errors.read_line(&mut line).expect("read standard error");
+            assert_eq!(line, "go\n", "{flag}");
+            // The next line is printed by now, however loaded the machine.
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let pid = nix::unistd::Pid::from_raw(child.id().try_into().unwrap());
+            nix::sys::signal::kill(pid, signal).expect("signal the program");
+            let status = ended_soon(&mut child);
+            assert_eq!(status.signal(), Some(signal as i32), "{flag}: {status}");
+            let mut printed = String::new();
+            child
+                .stdout
+                .take()
+                .unwrap()
+                .read_to_string(&mut printed)
+                .expect("read standard output");
+            assert_eq!(printed, "printed before the loop\n", "{flag}, {signal}");
+        }
+    }
+}
+
+/// What a built program prints is seen while it computes: a line printed
+/// before a loop that never ends arrives on a pipe, with nothing read, no
+/// full buffer and no signal to write it out. A service's log is read this
+/// way.
+#[cfg(unix)]
+#[test]
+fn a_built_program_s_output_is_seen_while_it_computes() {
+    use std::io::{BufRead, BufReader};
+    for flag in ["--native", "--machine"] {
+        let Some(exe) = built_with("seen", PRINTS_THEN_LOOPS, flag) else {
+            continue;
+        };
+        let mut child = start_built(&exe);
+        let output = child.stdout.take().unwrap();
+        let (send, arrived) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut line = String::new();
+            let _ = BufReader::new(output).read_line(&mut line);
+            let _ = send.send(line);
+        });
+        let line = arrived.recv_timeout(std::time::Duration::from_secs(10));
+        // SIGKILL: nothing of the program's runs to write the line now.
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(
+            line.as_deref(),
+            Ok("printed before the loop\n"),
+            "{flag}: not seen within ten seconds"
+        );
+    }
+}
+
+/// A signal ends a built program promptly when its standard output is a
+/// pipe that is full and nobody reads: the thread that writes out what was
+/// printed doesn't wait for the program's own write, nor for its own.
+#[cfg(unix)]
+#[test]
+fn a_signal_ends_a_built_program_stuck_writing_to_a_full_pipe() {
+    use nix::sys::signal::Signal;
+    use std::os::unix::process::ExitStatusExt;
+    let source = "import Std (IO, Nat)\n\n\
+                  def chatter (n: Nat): {IO, Partial} () :=\n  \
+                    IO.print \"line ${n} of a great many, none of them read\"\n  \
+                    chatter (n + 1)\n\n\
+                  def main(): {IO, Partial} () := chatter 0\n";
+    for flag in ["--native", "--machine"] {
+        let Some(exe) = built_with("stuck", source, flag) else {
+            continue;
+        };
+        let mut child = start_built(&exe);
+        // Long enough to fill the pipe: 64 KiB takes milliseconds.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let pid = nix::unistd::Pid::from_raw(child.id().try_into().unwrap());
+        nix::sys::signal::kill(pid, Signal::SIGTERM).expect("signal the program");
+        let status = ended_soon(&mut child);
+        assert_eq!(
+            status.signal(),
+            Some(Signal::SIGTERM as i32),
+            "{flag}: {status}"
+        );
+    }
+}
+
 /// Milestone M2: the roguelike built with `--native` runs every body
 /// natively (its entry too since stage NO4), and plays as under `run`, piped
 /// and in a terminal, with no machine inside (stage NO6).

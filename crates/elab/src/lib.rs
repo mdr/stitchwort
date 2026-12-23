@@ -2751,6 +2751,10 @@ impl Elaborator {
     /// (constructors `A.op`), `A.res` giving each operation's result type,
     /// and the eliminator `A.elim` that handlers use.
     fn ability(&mut self, decl: &Decl) -> Result<()> {
+        self.generating_unsealed(|e| e.ability_generated(decl))
+    }
+
+    fn ability_generated(&mut self, decl: &Decl) -> Result<()> {
         use ast::{Binder, CtorDecl, Expr};
         let Decl::Ability {
             name: ability,
@@ -3378,7 +3382,11 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            match self.after_data(decl, *d) {
+            let generated = match self.is_abstract_decl(decl) {
+                true => self.after_data(decl, *d),
+                false => self.generating_unsealed(|e| e.after_data(decl, *d)),
+            };
+            match generated {
                 Ok(()) => admitted.push((item, decl, *d)),
                 Err(e) => out.push((item, e)),
             }
@@ -3390,7 +3398,11 @@ impl Elaborator {
             if item.is_some() {
                 self.unit.module.item = item;
             }
-            if let Err(e) = self.field_defaults(decl, d) {
+            let defaults = match self.is_abstract_decl(decl) {
+                true => self.field_defaults(decl, d),
+                false => self.generating_unsealed(|e| e.field_defaults(decl, d)),
+            };
+            if let Err(e) = defaults {
                 out.push((item, e));
             }
         }
@@ -3804,6 +3816,17 @@ impl Elaborator {
                 shown.join(" or "),
             )),
         );
+    }
+
+    /// Whether `decl` declares an `abstract type`.
+    fn is_abstract_decl(&self, decl: &Decl) -> bool {
+        matches!(
+            decl,
+            Decl::Data {
+                is_abstract: true,
+                ..
+            }
+        )
     }
 
     /// After a data type is admitted: registering builtins (in the prelude),
@@ -9166,8 +9189,18 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
         .collect();
     let mark = cx.mark();
     let base = cx.level();
+    // Each field's variable carries its constructor's mark, as the one
+    // `bind_hidden` puts in the environment below does: these are the
+    // copies that go into the refined goal and context and into the later
+    // fields' types (`right: q left`), where a proof field left unmarked
+    // was compared with other proofs of its proposition and found
+    // different (rule I reads only marks; SW-7702).
     let fields: Vec<Value> = (0..ctor.fields.len())
-        .map(|i| Value::var(base + i))
+        .map(|i| {
+            let mark =
+                (ctor.field_sorts.get(i)).map_or(ProofMark::Unknown, |s| ProofMark::of_sort(*s));
+            Value::var_marked(base + i, mark)
+        })
         .collect();
     let value = Value::Ctor(d, c, fields.clone().into());
     let refined = cx.refined(x, &value, split_goal)?;

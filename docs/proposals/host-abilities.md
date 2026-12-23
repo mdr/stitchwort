@@ -6,6 +6,22 @@ is groundwork for [microservices.md](microservices.md), judged by what
 [microservices/layered.sw](microservices/layered.sw)'s `main` and tests would
 look like.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). §5.1's `Net` takes
+http.md §10's form: `receive` with a time limit (`(Socket, Duration) → {Net}
+Result Net.Received Text`), `send` of a list of pieces, and `close`; without a
+limit one silent client holds a one-at-a-time server for ever. §5.2's
+`Service.run`, with its fixed row `{Clock, Log, Sql, Http.Client, Fail}` and
+its database connection before listening, is one possible later wrapper, not
+the first runner: the first is `Http.serve (port := …) routes`, whose handlers
+have the open row `{Throw ApiError, Fail | e}`, so an application handles
+`Clock` or its own abilities itself, round one request or round the server.
+Where a listen or connect fails, keep the system's reason in the message
+(running-a-service.md, finding 5). §5.1's `Sql` gives way to postgres.md §5's.
+
 **Decided, and what each fixes here** (Matt, 23 Dec 2026):
 
 - **D4166**: "`main` should be `IO` only (and/or `Fail/Partial` etc), but not
@@ -604,8 +620,9 @@ it). `Words` is checked UTF-8 on both sides, so bytes can't ride in it, and
 `Items` of `Number` costs a list cell and a number a byte.
 
 1. A fifth constructor, `Host.Wire.Bytes (bytes: Bytes)`. `Host.Wire` is
-   declared in `std/core/IO.sw`, so `Bytes` must be in the core before it
-   (SW-7669 moves the two types there).
+   declared in `std/core/IO.sw` and `Bytes` in `std/Bytes/` (SW-7669), which
+   the core can't name: the bytes types move to the core first (SW-7669's
+   lane says only the two types need to).
 2. Rust: `Wire::Bytes(Vec<u8>)`; the registry's `WireBytes`; the shape
    `wire_bytes` and its cell (`crates/rt/src/cells.rs`, with the count in
    `tests/it/cells.rs`).
@@ -613,8 +630,11 @@ it). `Words` is checked UTF-8 on both sides, so bytes can't ride in it, and
    `crates/rt/src/run.rs`, `Session::wire_of` and `Shapes::wire_value` in
    `crates/driver/src/run.rs`, and `fromWire` and `toWire` in the JavaScript
    runner (a `Uint8Array`). The answer should move its buffer into the
-   value, as `Words` does; an argument is copied unless the runtime's bytes
-   value can give up a buffer it alone holds.
+   value (the runtime's `Value::Bytes` is a piece of a shared buffer, so a
+   `Vec<u8>` becomes one without a copy), as `Words` does; an argument is
+   copied, unless `Wire::Bytes` holds that shared piece itself, which is the
+   choice to make then: it saves the copy on every `send` and file write,
+   and puts a runtime type into `Wire`, which is otherwise plain owned data.
 4. A round trip of bytes through `wire.echo` on every runner
    (`crates/cli/tests/running/host.rs`), including bytes that aren't UTF-8
    and an empty one; the prelude's hash snapshot.

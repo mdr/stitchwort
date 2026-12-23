@@ -125,7 +125,7 @@ fn kind(v: &Value) -> usize {
         Value::Float(_) => 9,
         Value::Data(..) => 10,
         Value::Fun(_) => 11,
-        Value::Text(_) => 12,
+        Value::Text(_) | Value::Bytes(_) => 12,
         Value::Array(_) => 13,
         Value::Delay(_) => 14,
     }
