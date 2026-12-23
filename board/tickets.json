@@ -70596,17 +70596,21 @@
     {
       "id": 7555,
       "title": "Lean benchmarks 5: bigfact, generic and AoC 2024 day 22 in both languages",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 items 13, 14, 16.",
+      "body": "§4 items 13, 14, 16.\n\nLane done (Sonnet 5.6, 11:47): bench/compare/{bigfact,generic,buyers} and their Lean programs; sizes 400000!, 6000 rounds, 1500 generated buyers (no real input for the day in the repo). One first look (cycles, ours/Lean): bigfact 2.00x, generic 2.23x, buyers 5.50x. For the reviewer: bigfact's Lean splits by powers of ten where ours calls toText, since Lean's toString is quadratic (2.4 s against about 0.02 s for the digits at 25000!); it may want a toString row too.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "079e121d4a",
+        "ef9630d108",
+        "d636c983ca"
+      ]
     },
     {
       "id": 7556,
