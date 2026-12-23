@@ -181,6 +181,80 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7582: a `State` loop that may not finish is plain code; 16,232 instructions a step to 194 (23 Dec 2026)
+
+- **Why.** Handler removal covered code that finishes. With `Partial` in
+  the row (`{State Nat, Partial}`: any `while`-like loop over a state) the
+  handler stayed on the runner: 16,232 instructions a step, and a recursion
+  under it that isn't a tail call took time quadratic in its depth (100,000
+  deep: 31 s). Stage 3 of
+  [open-row-handlers.md](../proposals/open-row-handlers.md) §2.3.
+- **Predicted** 184 a step, from a loop written by hand (`partial-hand`,
+  183 on the compiler before).
+- **What.** A handler around partial code is a `Delay` the runner steps,
+  not the fold the earlier stages read, so the pass first reads that shape
+  (`direct/handlers/partial.rs`); then the same rules give direct code, in
+  which a recursive call is `%tick()` and a call, so the step limit stops
+  the same call. Such twins aren't total: the optimiser and the later
+  passes leave them alone, as SW-7245's. It goes by the handler's shape:
+  std's `State` and a program's own state-like ability are the same case,
+  and a catch each step is a match as in SW-7581. There is no fallback
+  inside a twin, so a handle site is rewritten only when all the code
+  under it is direct; otherwise it is left exactly as it was.
+- **Measured**, instructions a step (native `--optimize`, (201,000 steps −
+  1,000) / 200,000; before is 468698c5c5 built by `dev/build-base`; probes
+  in `docs/reviews/SW-7582-probes/`):
+
+  | Probe | Before | After | Predicted |
+  |---|---:|---:|---:|
+  | `state-partial` (`modify.sw`): `State` with `Partial`, through `modify` | 16,232 | 194 | 184 |
+  | `get-put`: through `get` and `put` in a helper that isn't partial | 33,155 | 180 | |
+  | `catch-step`: `{State, Fail, Partial}`, `Fail.toResult` every step | 29,783 | 523 | |
+  | `user-both`: the same with the program's own two abilities | 28,745 | 783 | |
+  | `foreach`: `forEach` over two elements every step | 36,389 | 548 | |
+  | earlier stages: `state-fail`, `modify`, `get-put`, `fail-inside-state`, `caught-each-step`, `handler-inside` | 255, 179, 179, 254, 266, 1,113 | 256, 178, 171, 254, 267, 1,111 | |
+  | `foreach`, `list`, `foreach-state-fail`, `catch-step-today` (total code) | 437, 436, 565, 452 | 446, 448, 575, 466 | |
+
+  The last row is 2 to 3% up with the same optimised code line for line
+  (checked for `foreach`, `list` and `catch-step-today`): the runtime
+  library is built from the crate this change is in, and its code moved,
+  as SW-7580 and SW-7581 found.
+- **Above the prediction.** `state-partial` is 10 over. The twins get no
+  optimiser run, so the pass itself applies an operation's function in its
+  clause and drops what nothing reads; what is left is a few copies of
+  variables. The catch probes are further off their total twins (523
+  against 452 to 466 for the same loop in code that finishes): a catch's
+  result is built and matched at once, which the optimiser would remove.
+- **Unchanged.** The optimised code of every `bench/compare` program with
+  a `main.sw` (34) is the same, line for line. `interp`, which evaluates at
+  `{Fail, Partial}`, is among them: it has no state handler, and a catch
+  alone is not a convention (§2.2, "Not built").
+- **Depth.** A recursion under the handler that isn't a tail call now
+  holds real frames, as SW-7245 gave `{Partial}` recursion without a
+  handler (D4112) and SW-7581 the total case. A million deep: over 60 s
+  before (stopped; 154 MB), now 1 s, in 546 MB natively and 811 MB on the
+  machine. Natively 3 million deep finishes (1.46 GB). On the machine past
+  2 million it stops with "recursed more deeply than allowed ... deepest in
+  `down` (1999999 frames pending)" (1.58 GB), where before it would have
+  finished after hours.
+- **Not covered**, left on the runner as before: a failure or any other
+  ability's operation that leaves the handler; a recursive call inside a
+  catch; a function value applied under the handler that isn't known where
+  it is applied; and a handler straight inside `IO.print` in `main`
+  (SW-7642).
+- **Ordinary loops it misses too** (the review's findings; instructions a
+  step, and what a small change to the program brings): a `forEach` or `map`
+  callback that uses a variable of the loop, 38,615 (392 with a literal
+  there); a loop whose result is dropped for a constant, `(let _ := spin 0 n;
+  ())`, 16,738 (151); a program's own wrapper around `State.run` for any row,
+  16,679 (151); a clause that resumes with a computed answer, `k (m + st) s`,
+  15,177 (106 with a `let` for it); one computation given to two handlers.
+  A loop left on the runner is up to 3.6% slower than before.
+- **Checked.** 200 random programs with recursion at `{Partial}`
+  (`gen4.py`) print on the machine, JavaScript, native and native
+  `--optimize` what the compiler before prints with handler removal off;
+  114 of them got a twin that ticks. `STITCHWORT_DIRECT_PARTIAL=0` turns the rule off.
+
 ### SW-7627: a named condition of many parts makes no closure, and a test under a `let` makes no `Bool` (23 Dec 2026)
 
 - **Why.** Since SW-7547 the right side of `∧` and `∨` in `if h:` is a lambda.

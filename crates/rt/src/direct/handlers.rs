@@ -48,6 +48,35 @@
 //! named as its own row has it. A residual fold under catches uses a
 //! dispatch that raises their operations ([`caught_dispatch`]).
 //!
+//! **Around code that may not finish** (SW-7582;
+//! docs/proposals/open-row-handlers.md §2.3). A handler whose row has
+//! `Partial` is a `Delay` the runner steps, not a fold, and [`partial`]
+//! reads a convention from it. Its code is translated by the same rules,
+//! with the `Delay` forms beside the `Comp` ones, and three differences:
+//!
+//! - *Ticks.* The body of a recursive group is entered by `pfix`, and a
+//!   call into the group is a request to the runner, which counts a step
+//!   and runs the body again. In a twin the request is `%tick()` and then a
+//!   call of the body's twin ([`T::request`], [`View::tie`]), so the step
+//!   limit stops the same call. Such a twin isn't total: it is named as
+//!   SW-7245's twins are ([`super::is_twin`]), the later passes leave it
+//!   alone, the optimiser doesn't run over it, and the tick and the call
+//!   are each a `let`'s value or in tail position. What the optimiser
+//!   would have done that matters is done here: an operation's function is
+//!   applied in its clause, and values nothing reads are dropped
+//!   ([`drop_unread`]).
+//! - *When it runs.* The handle site's value was a `Delay`, which runs
+//!   when the runner steps it. It still is: the site becomes `bindD(now(_),
+//!   f)` with `f` a function holding all of the site's code
+//!   ([`T::partial_site`]), so nothing runs earlier or twice.
+//! - *All or nothing.* There is no residual fold: a partial computation
+//!   can't be run to its end from inside a twin. So a site is rewritten
+//!   only if no code reached from it needs one ([`Twins::declined`]):
+//!   every operation is answered in place or caught, and every function
+//!   applied is known. Otherwise the site is left to the runner as it was.
+//!   This is also why the row need not be known to be closed: an operation
+//!   of another ability is code that isn't direct.
+//!
 //! **The result of direct code.** `T(c, s)` computes `Direct_C(c, s)`: run
 //! `c` under the handler from state `s`, giving `Done(v, s′)` (it returned
 //! `v`) or `Raised(o, s′)` (it performed `o`, whose clause never resumes;
@@ -154,10 +183,13 @@
 //! recursion over the IR ([`MAX_DEPTH`]): past it, that computation is a
 //! residual fold, and its walks over whole bodies are iterative.
 
+mod partial;
+
 use std::rc::Rc;
 
 use stitchwort_core::DefId;
 use stitchwort_core::collections::{HashMap, HashSet};
+use stitchwort_core::partial::Primitive;
 
 use super::{MAX_DEPTH, maps, rename, with_lets};
 use crate::effect::{EffectOp, Rule};
@@ -320,6 +352,14 @@ pub fn optimise_enabled() -> bool {
         .unwrap_or_else(|| std::env::var_os("STITCHWORT_DIRECT_OPT").is_none_or(|v| v != "0"))
 }
 
+/// Whether handlers around partial code are removed
+/// (docs/proposals/open-row-handlers.md §2.3): on unless
+/// `STITCHWORT_DIRECT_PARTIAL=0`, which leaves them to the runner and the
+/// rest of handler removal on.
+pub fn partial_enabled() -> bool {
+    std::env::var_os("STITCHWORT_DIRECT_PARTIAL").is_none_or(|v| v != "0")
+}
+
 /// `f`, with the optimiser's run over the twins on or off on this thread.
 pub fn with_optimise<R>(on: bool, f: impl FnOnce() -> R) -> R {
     let old = OPTIMISE.replace(Some(on));
@@ -367,6 +407,15 @@ struct Convention {
     /// Whether its row holds other abilities, whose operations never resume
     /// ([`crate::final_rows`]): the handler's last clause raises them.
     others: bool,
+    /// The lambdas its handle sites have: `ret` and `dispatch`, or for a
+    /// handler around partial code the two those were read from
+    /// ([`partial::fuse`]).
+    site: (LambdaId, LambdaId),
+    /// Whether it is a handler around partial code ([`partial`]): its
+    /// twins tick and may not finish, and there is no residual fold for it
+    /// (nothing runs a `Delay` from inside a function), so a site of it is
+    /// rewritten only if all the code under it is direct.
+    partial: bool,
 }
 
 /// A convention, and the row a computation under it is written for: what a
@@ -392,6 +441,23 @@ struct View {
     /// the renaming done first and each catch's operations raised
     /// ([`caught_dispatch`]).
     dispatch: Option<LambdaId>,
+    /// For code in the body of a recursive partial definition
+    /// (`pfix(body, request)`), run under the handler: its recursion
+    /// requests are calls of the body's twin ([`T::request`]).
+    tie: Option<Tie>,
+}
+
+/// The `pfix` a view's code is the body of.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Tie {
+    /// The group's body: a function of the request.
+    body: GlobalId,
+    /// How many of the view's catches are outside the `pfix`. A request
+    /// from under the others is wrapped in an `R` for each.
+    catches: usize,
+    /// The view of the body's own code: this view, or the one it was made
+    /// from by going under catches.
+    view: usize,
 }
 
 /// The most views in a program; a computation that needs one more is a
@@ -419,6 +485,10 @@ struct Cx<'a> {
     /// By lambda, whether a closure of it may be applied as a value
     /// ([`applied_as_values`]): only those get a direct entry.
     as_values: Vec<bool>,
+    /// The type of recursion requests, `Rec`, if the program has it.
+    rec: Option<TypeId>,
+    /// Calls read as handlers around partial code ([`partial::Reveal`]).
+    reveal: partial::Reveal,
 }
 
 /// What a direct entry is for: a closure of a lambda, or a function used
@@ -458,6 +528,13 @@ struct Twins {
     /// The lambdas made for views ([`View::dispatch`]), to follow the
     /// program's own: kept from one translation to the next, like the views.
     lambdas: Vec<crate::ir::Lambda>,
+    /// The code made for handle sites around partial code
+    /// ([`T::partial_site`]): a function each, with the residual folds it
+    /// would have needed and the site's key.
+    sites: Vec<(GlobalId, Global, u32, String)>,
+    /// The sites around partial code left as they are, by key: some code
+    /// under one wasn't direct.
+    declined: HashSet<String>,
 }
 
 /// A table of direct entries: its constant, and its index by lambda.
@@ -474,6 +551,10 @@ enum Of {
     /// captures hold (where it is a continuation called from a twin that
     /// knew them).
     Lambda(LambdaId, Consts),
+    /// One arm of a recursive partial group's body, the code for one
+    /// member's requests: its twin takes the request's fields, so a
+    /// recursive call builds no request.
+    Arm(GlobalId, u32),
 }
 
 /// Parameters known to hold a constructor without fields: the parameter,
@@ -639,6 +720,7 @@ pub(super) fn apply(
     program: &mut Program,
     comp: Option<TypeId>,
     plus: Option<TypeId>,
+    rec: Option<TypeId>,
 ) -> Option<Made> {
     let (Some(comp), Some(plus)) = (comp, plus) else {
         return None;
@@ -661,7 +743,31 @@ pub(super) fn apply(
         .into_iter()
         .filter(|(ret, dispatch)| qualifies(program, plus, *ret, *dispatch))
         .collect();
-    if pairs.is_empty() {
+    // Handlers around partial code, in the program's own code or in a
+    // function called with its row as constants.
+    let mut reveal = partial::Reveal::default();
+    let partial_pairs = if rec.is_some() && partial_enabled() {
+        partial_pairs(program, comp, &mut reveal)
+    } else {
+        Vec::new()
+    };
+    let fused: Vec<((LambdaId, LambdaId), (LambdaId, LambdaId))> = partial_pairs
+        .into_iter()
+        .filter_map(|(ret, dispatch)| {
+            let (r, d) = partial::fuse(program, plus, ret, dispatch)?;
+            let at = program.lambdas.len() as u32;
+            program.lambdas.push(r);
+            program.lambdas.push(d);
+            let fused = (LambdaId(at), LambdaId(at + 1));
+            if qualifies(program, plus, fused.0, fused.1) {
+                Some(((ret, dispatch), fused))
+            } else {
+                program.lambdas.truncate(at as usize);
+                None
+            }
+        })
+        .collect();
+    if pairs.is_empty() && fused.is_empty() {
         return None;
     }
     let closures = closures(program);
@@ -670,7 +776,10 @@ pub(super) fn apply(
     let (step, table) = add_types(program, comp);
     let mut conventions = Vec::new();
     for (ret, dispatch) in pairs {
-        conventions.push(convention(program, plus, step, ret, dispatch));
+        conventions.push(convention(program, plus, step, ret, dispatch, None));
+    }
+    for (site, (ret, dispatch)) in fused {
+        conventions.push(convention(program, plus, step, ret, dispatch, Some(site)));
     }
     // The handle sites, rewritten.
     let n = program.globals.len();
@@ -683,10 +792,16 @@ pub(super) fn apply(
         closures,
         fun_values,
         as_values,
+        rec,
+        reveal,
     };
     // Refusing a twin can leave a loop that called it not worth it either,
     // so the translation is done again until no more are refused.
     let mut skip: HashSet<(Of, usize)> = HashSet::default();
+    // A site around partial code some of whose code isn't direct is left
+    // as it is, and the translation done again without it, until every
+    // site rewritten is wholly direct: such a site has no fallback.
+    let mut declined: HashSet<String> = HashSet::default();
     let mut views: Vec<View> = (0..conventions.len())
         .map(|convention| View {
             convention,
@@ -694,21 +809,39 @@ pub(super) fn apply(
             maps: Vec::new(),
             catches: Vec::new(),
             dispatch: None,
+            tie: None,
         })
         .collect();
     let mut lambdas = Vec::new();
     let mut rounds = 1;
     let round = loop {
-        let mut round = translate(&cx, n, views, lambdas, skip.clone());
+        let mut round = translate(&cx, n, views, lambdas, skip.clone(), declined.clone());
         let lost = losing(&round.calls, &round.work);
         let before = skip.len();
-        skip.extend(
-            (round.twins.ids.iter())
-                .filter(|(_, id)| lost.get(id.0 as usize - n).copied().unwrap_or(false))
-                .map(|(key, _)| key.clone()),
+        if rounds < MAX_ROUNDS {
+            skip.extend(
+                (round.twins.ids.iter())
+                    .filter(|(_, id)| lost.get(id.0 as usize - n).copied().unwrap_or(false))
+                    .map(|(key, _)| key.clone()),
+            );
+        }
+        let direct = wholly_direct(&round.calls, &round.work);
+        let refused = declined.len();
+        declined.extend(
+            (round.sites.iter())
+                .filter(|(at, _)| !direct[*at])
+                .map(|(_, key)| key.clone()),
         );
-        if skip.len() == before || rounds == MAX_ROUNDS {
+        if skip.len() == before && declined.len() == refused {
             break round;
+        }
+        if declined.len() > refused && residuals_reported() {
+            eprintln!(
+                "a handler around partial code is left to the runner: code under it isn't direct"
+            );
+            for line in &round.twins.report {
+                eprintln!("  {line}");
+            }
         }
         views = round.twins.views;
         lambdas = std::mem::take(&mut round.twins.lambdas);
@@ -721,6 +854,7 @@ pub(super) fn apply(
         mut made,
         calls,
         work,
+        sites: _,
     } = round;
     for line in &twins.report {
         eprintln!("{line}");
@@ -816,6 +950,9 @@ struct Round {
     /// By twin, the twins it calls, and what it does.
     calls: Vec<Vec<usize>>,
     work: Vec<Work>,
+    /// The functions made for handle sites around partial code, by their
+    /// place among the twins, each with its site's key.
+    sites: Vec<(usize, String)>,
 }
 
 /// What a twin's body does under its own handler.
@@ -839,6 +976,7 @@ fn translate(
     views: Vec<View>,
     lambdas: Vec<crate::ir::Lambda>,
     skip: HashSet<(Of, usize)>,
+    declined: HashSet<String>,
 ) -> Round {
     let program = cx.program;
     let mut twins = Twins {
@@ -854,6 +992,8 @@ fn translate(
         skip,
         report: Vec::new(),
         lambdas,
+        sites: Vec::new(),
+        declined,
     };
     let mut places = vec![Place::Entry];
     places.extend((0..program.globals.len()).map(Place::Global));
@@ -884,6 +1024,7 @@ fn translate(
         let (twin, does) = match of {
             Of::Fun(g, consts) => make_twin(cx, &mut twins, g, &consts, conv),
             Of::Lambda(l, consts) => make_lambda_twin(cx, &mut twins, l, &consts, conv),
+            Of::Arm(g, member) => make_arm_twin(cx, &mut twins, g, member, conv),
         };
         let at = (id.0 as usize) - n;
         if made.len() <= at {
@@ -898,6 +1039,17 @@ fn translate(
         made[at] = Some(twin);
         work[at] = does;
     }
+    let mut sites = Vec::new();
+    for (id, global, folds, key) in std::mem::take(&mut twins.sites) {
+        let at = (id.0 as usize) - n;
+        if made.len() <= at {
+            made.resize_with(at + 1, || None);
+            work.resize(at + 1, Work::default());
+        }
+        made[at] = Some(global);
+        work[at] = Work { folds, answered: 0 };
+        sites.push((at, key));
+    }
     let calls = calls_of(n, &made);
     Round {
         twins,
@@ -906,7 +1058,64 @@ fn translate(
         made,
         calls,
         work,
+        sites,
     }
+}
+
+/// By twin, whether it is wholly direct: it has no residual fold of its
+/// own, and every twin it calls is wholly direct. The greatest such set,
+/// found by iterating from "all without a residual fold".
+fn wholly_direct(calls: &[Vec<usize>], work: &[Work]) -> Vec<bool> {
+    let mut direct: Vec<bool> = work.iter().map(|w| w.folds == 0).collect();
+    let mut changed = true;
+    while changed {
+        changed = false;
+        for i in 0..direct.len() {
+            if direct[i] && calls[i].iter().any(|&j| !direct[j]) {
+                direct[i] = false;
+                changed = true;
+            }
+        }
+    }
+    direct
+}
+
+/// The handlers around partial code in `program`, each by its two lambdas
+/// as the code has them: in its own code ([`partial::site`]), or in a
+/// function a call gives constants ([`partial::Reveal`]).
+fn partial_pairs(
+    program: &mut Program,
+    comp: TypeId,
+    reveal: &mut partial::Reveal,
+) -> Vec<(LambdaId, LambdaId)> {
+    let mut pairs: Vec<(LambdaId, LambdaId)> = Vec::new();
+    let mut calls: Vec<(GlobalId, partial::Known)> = Vec::new();
+    super::walk_all(program, |e| match e {
+        Expr::Call(g, args) => {
+            let known = partial::constants(args, comp);
+            if !known.is_empty() && !calls.contains(&(*g, known.clone())) {
+                calls.push((*g, known));
+            }
+        }
+        Expr::Let(..) | Expr::Prim(PrimOp::Delay(Primitive::BindD), _) => {
+            if let Some(site) = partial::site(program, e)
+                && !pairs.contains(&(site.ret, site.dispatch))
+            {
+                pairs.push((site.ret, site.dispatch));
+            }
+        }
+        _ => {}
+    });
+    for (g, known) in calls {
+        reveal.read(program, comp, g, &known);
+        if let Some(read) = reveal.get(g, &known)
+            && let Some(site) = partial::site(program, &read.body)
+            && !pairs.contains(&(site.ret, site.dispatch))
+        {
+            pairs.push((site.ret, site.dispatch));
+        }
+    }
+    pairs
 }
 
 /// The twins of loops that direct code makes slower: by cycle of calls,
@@ -1091,17 +1300,7 @@ fn finish_tables(
     work: &[Work],
     pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
 ) -> Vec<(GlobalId, Vec<Expr>, Rc<str>)> {
-    let mut direct: Vec<bool> = work.iter().map(|w| w.folds == 0).collect();
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for i in 0..direct.len() {
-            if direct[i] && calls[i].iter().any(|&j| !direct[j]) {
-                direct[i] = false;
-                changed = true;
-            }
-        }
-    }
+    let direct = wholly_direct(calls, work);
     pending
         .into_iter()
         .map(|(id, entries)| {
@@ -1697,6 +1896,7 @@ fn convention(
     step: TypeId,
     ret: LambdaId,
     dispatch: LambdaId,
+    partial: Option<(LambdaId, LambdaId)>,
 ) -> Convention {
     let left = program.shapes.left;
     let original = &program.lambdas[dispatch.0 as usize];
@@ -1753,6 +1953,8 @@ fn convention(
         aborts,
         ability,
         others,
+        site: partial.unwrap_or((ret, dispatch)),
+        partial: partial.is_some(),
     }
 }
 
@@ -1765,7 +1967,8 @@ fn handled_below(e: &Expr, x: Slot) -> bool {
             e = b;
         }
         matches!(e, Expr::Prim(PrimOp::Effect(
-            EffectOp::FoldIn | EffectOp::FoldLazy | EffectOp::FoldForwarding), a)
+            EffectOp::FoldIn | EffectOp::FoldLazy | EffectOp::FoldForwarding)
+            | PrimOp::Delay(Primitive::FoldD), a)
             if matches!(a.last(), Some(Expr::Local(y)) if *y == x))
     };
     let mut e = e;
@@ -1848,6 +2051,13 @@ fn passes_on<'e>(program: &Program, comp: TypeId, rest: &'e Expr, o: Slot, k: Sl
     match e {
         Expr::Prim(PrimOp::Effect(EffectOp::Bind), a) if a.len() == 2 => {
             performed(&a[0]).is_some_and(|next| matches!(next, Expr::DoneK)) && resumes(&a[1])
+        }
+        // The same around partial code: `bindD(lift(Call(o, done-k)), k)`.
+        Expr::Prim(PrimOp::Delay(Primitive::BindD), a) if a.len() == 2 => {
+            matches!(read(&a[0]), Expr::Prim(PrimOp::Delay(Primitive::Lift), c)
+                if c.len() == 1
+                    && performed(&c[0]).is_some_and(|next| matches!(next, Expr::DoneK)))
+                && resumes(&a[1])
         }
         _ => performed(e).is_some_and(resumes),
     }
@@ -2024,7 +2234,8 @@ fn hex(bytes: &[u8]) -> Option<u32> {
 fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
     let mut found = false;
     super::walk_expr(&body.expr, |e| {
-        found |= site(e).is_some_and(|(r, d, _, _)| cx.convention(r, d).is_some());
+        found |= site(e).is_some_and(|(r, d, _, _)| cx.convention(r, d).is_some())
+            || cx.partial_site(e, &twins.declined).is_some();
     });
     if !found {
         return None;
@@ -2041,8 +2252,20 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         consts: HashMap::default(),
         size: 0,
     };
-    let mut stack: Vec<&mut Expr> = vec![&mut expr];
-    while let Some(e) = stack.pop() {
+    // With each expression, the closures bound around it: a handler around
+    // partial code is given its computation as a function, which is often
+    // bound before the site.
+    type Closures = Rc<HashMap<Slot, Expr>>;
+    let rebound = |closures: &Closures, slots: &[Slot]| -> Closures {
+        if !(closures.iter()).any(|(x, v)| slots.iter().any(|s| s == x || mentions(v, *s))) {
+            return closures.clone();
+        }
+        let mut inner = (**closures).clone();
+        inner.retain(|x, v| !slots.iter().any(|s| s == x || mentions(v, *s)));
+        Rc::new(inner)
+    };
+    let mut stack: Vec<(&mut Expr, Closures)> = vec![(&mut expr, Rc::default())];
+    while let Some((e, closures)) = stack.pop() {
         if let Some((ret, dispatch, c, s0)) = site(e)
             && let Some(conv) = cx.convention(ret, dispatch)
         {
@@ -2056,14 +2279,104 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
             if let Some(new) = t.site(c, s0) {
                 *e = new;
             }
+        } else if let Some((conv, read, key)) = cx.partial_site(e, &t.twins.declined)
+            && let Some(new) = t.partial_site(conv, read, key, e, &closures)
+        {
+            // All of the site's code is in a function of its own.
+            *e = new;
+            continue;
         }
-        children_mut(e, &mut stack);
+        match e {
+            Expr::Let(x, v, b) => {
+                let mut inner = rebound(&closures, &[*x]);
+                if matches!(**v, Expr::Closure(..)) && !mentions(v, *x) {
+                    let mut with = (*inner).clone();
+                    with.insert(*x, (**v).clone());
+                    inner = Rc::new(with);
+                }
+                stack.push((v, closures));
+                stack.push((b, inner));
+            }
+            Expr::Match(x, _, arms) => {
+                stack.push((x, closures.clone()));
+                for arm in arms {
+                    let slots: Vec<Slot> = arm.fields.iter().map(|(_, s)| *s).collect();
+                    stack.push((&mut arm.body, rebound(&closures, &slots)));
+                }
+            }
+            _ => {
+                let mut children = Vec::new();
+                children_mut(e, &mut children);
+                stack.extend(children.into_iter().map(|c| (c, closures.clone())));
+            }
+        }
     }
     t.report("a handle site's body");
     Some(Body {
         frame: t.next,
         expr,
     })
+}
+
+/// The name [`T::view_tied`] gives a recursion request in a view's rules,
+/// in place of a side of `Plus`.
+const REQUEST: u32 = u32::MAX;
+
+/// `e` without the `let`s of values that only name or build something (a
+/// variable, a constant, a closure, a constructor of those) and that
+/// nothing reads: what the optimiser would remove from a twin it ran over,
+/// for the twins of partial code, which it must not. A `%tick()`, a call or
+/// arithmetic is never one of these, so nothing that could stop or not
+/// finish is dropped. A slot counts as read if anything in `e` reads a slot
+/// of that number.
+fn drop_unread(e: &mut Expr) {
+    fn built(v: &Expr) -> bool {
+        match v {
+            Expr::Local(_) | Expr::Captured(_) | Expr::Global(_) | Expr::Lit(_) | Expr::Erased => {
+                true
+            }
+            Expr::Closure(_, parts) | Expr::Ctor(_, _, parts) => parts.iter().all(built),
+            _ => false,
+        }
+    }
+    loop {
+        let mut reads: HashSet<Slot> = HashSet::default();
+        super::walk_expr(e, |e| {
+            if let Expr::Local(x) = e {
+                reads.insert(*x);
+            }
+        });
+        let mut dropped = false;
+        let mut stack = vec![&mut *e];
+        while let Some(e) = stack.pop() {
+            while let Expr::Let(x, v, b) = e
+                && !reads.contains(x)
+                && built(v)
+            {
+                *e = std::mem::replace(&mut **b, Expr::Unreachable);
+                dropped = true;
+            }
+            children_mut(e, &mut stack);
+        }
+        if !dropped {
+            return;
+        }
+    }
+}
+
+/// `e` with every slot it reads or binds moved up by `by`.
+fn shift_slots(e: &mut Expr, by: Slot) {
+    let mut stack = vec![e];
+    while let Some(e) = stack.pop() {
+        match e {
+            Expr::Local(x) | Expr::Let(x, _, _) => *x += by,
+            Expr::Match(_, _, arms) => {
+                (arms.iter_mut().flat_map(|a| &mut a.fields)).for_each(|(_, x)| *x += by);
+            }
+            _ => {}
+        }
+        children_mut(e, &mut stack);
+    }
 }
 
 fn children_mut<'e>(e: &'e mut Expr, stack: &mut Vec<&'e mut Expr>) {
@@ -2102,10 +2415,35 @@ fn children_mut<'e>(e: &'e mut Expr, stack: &mut Vec<&'e mut Expr>) {
 }
 
 impl Cx<'_> {
+    /// `e` as a handle site around partial code: its convention, the body
+    /// read for it if `e` is a call ([`partial::Reveal`]), and the site's
+    /// key. `None` if the site was declined.
+    fn partial_site(
+        &self,
+        e: &Expr,
+        declined: &HashSet<String>,
+    ) -> Option<(usize, Option<Rc<partial::Revealed>>, String)> {
+        let (found, read) = match e {
+            Expr::Call(g, args) => {
+                let read = self.reveal.get(*g, &partial::constants(args, self.comp))?;
+                (partial::site(self.program, &read.body)?, Some(read))
+            }
+            Expr::Let(..) | Expr::Prim(PrimOp::Delay(Primitive::BindD), _) => {
+                (partial::site(self.program, e)?, None)
+            }
+            _ => return None,
+        };
+        let conv = (self.conventions.iter())
+            .position(|c| c.partial && c.site == (found.ret, found.dispatch))?;
+        // Sites with the same code are translated alike.
+        let key = format!("{conv}:{e:?}");
+        (!declined.contains(&key)).then_some((conv, read, key))
+    }
+
     fn convention(&self, ret: LambdaId, dispatch: LambdaId) -> Option<usize> {
         self.conventions
             .iter()
-            .position(|c| c.ret == ret && c.dispatch == dispatch)
+            .position(|c| !c.partial && c.ret == ret && c.dispatch == dispatch)
     }
 }
 
@@ -2140,16 +2478,20 @@ fn make_twin(
     };
     let known = const_names(cx, consts, conv);
     // The state is the last parameter, so the body's other slots move up.
-    let expr = match rename(&body.expr, &|x| Some(if x < p { x } else { x + 1 }), &[], 0) {
+    let mut expr = match rename(&body.expr, &|x| Some(if x < p { x } else { x + 1 }), &[], 0) {
         Some(e) => t.comp(&e, p, 0),
         None => {
             let call = Expr::Call(g, (0..p).map(Expr::Local).collect());
             t.residual(&call, p)
         }
     };
+    if t.partial() {
+        drop_unread(&mut expr);
+    }
     t.report(&format!("{}{known}", original.name));
+    let ticks = t.ticks();
     let global = Global {
-        name: format!("{}{known}{MARK}", original.name).into(),
+        name: format!("{}{known}{MARK}{ticks}", original.name).into(),
         def: original.def,
         kind: GlobalKind::Function {
             params: p + 1,
@@ -2229,7 +2571,7 @@ fn make_lambda_twin(
     };
     let captured: Vec<Slot> = (0..caps).collect();
     let moved = |x: Slot| Some(if x < p { caps + x } else { state + 1 + x });
-    let expr = match rename(&lambda.body.expr, &moved, &captured, 0) {
+    let mut expr = match rename(&lambda.body.expr, &moved, &captured, 0) {
         Some(e) => t.comp(&e, state, 0),
         None => {
             let closure = Expr::Closure(l, (0..caps).map(Expr::Local).collect());
@@ -2237,6 +2579,9 @@ fn make_lambda_twin(
             t.residual(&Expr::Apply(Box::new(closure), args), state)
         }
     };
+    if t.partial() {
+        drop_unread(&mut expr);
+    }
     let (_, def, name) = (cx.closures.iter())
         .find(|(m, _, _)| *m == l)
         .cloned()
@@ -2246,11 +2591,12 @@ fn make_lambda_twin(
             cx.program.globals[0].name.clone(),
         ));
     t.report(&format!("{name}.λ{}", l.0));
+    let ticks = t.ticks();
     let global = Global {
         // `[closure]` keeps it apart from the twin of the optimiser's lifted
         // copy of the same lambda, `{owner}.λ{l}[handled]`.
         name: format!(
-            "{name}.λ{}[closure]{}{MARK}",
+            "{name}.λ{}[closure]{}{MARK}{ticks}",
             l.0,
             const_names(cx, consts, conv)
         )
@@ -2266,6 +2612,84 @@ fn make_lambda_twin(
         reuse: Reuse::None,
     };
     (global, t.work.get())
+}
+
+/// The twin of arm `member` of `g`, the body of a recursive partial group
+/// (a `match` on its request), for view `conv`: the request's fields, then
+/// the state; its body `T` of the arm's. With it, what the body does.
+fn make_arm_twin(
+    cx: &Cx,
+    twins: &mut Twins,
+    g: GlobalId,
+    member: u32,
+    conv: usize,
+) -> (Global, Work) {
+    let original = &cx.program.globals[g.0 as usize];
+    let (t, frame, arm) = arm_of(cx.program, g, member).expect("asked for an arm the body has");
+    let ctor = &cx.program.types[t.0 as usize].ctors[member as usize];
+    let p = ctor.fields.len() as Slot;
+    let mut t = T {
+        cx,
+        twins,
+        conv,
+        next: p + 1 + frame,
+        known: HashMap::default(),
+        work: Default::default(),
+        why: Default::default(),
+        consts: HashMap::default(),
+        size: size(&arm.body),
+    };
+    // The fields are the parameters, in the constructor's order, then the
+    // state; the body's other slots follow.
+    let field_of: HashMap<Slot, Slot> = arm.fields.iter().map(|(i, s)| (*s, *i)).collect();
+    let moved = |x: Slot| match field_of.get(&x) {
+        Some(i) => Some(*i),
+        None if x == 0 => None,
+        None => Some(p + 1 + x),
+    };
+    let mut expr = match rename(&arm.body, &moved, &[], 0) {
+        Some(e) => t.comp(&e, p, 0),
+        None => t.residual(&Expr::Unreachable, p),
+    };
+    drop_unread(&mut expr);
+    let name = format!(
+        "{}.{}{}",
+        original.name,
+        ctor.name,
+        const_names(cx, &[], conv)
+    );
+    t.report(&name);
+    let ticks = t.ticks();
+    let global = Global {
+        name: format!("{name}{MARK}{ticks}").into(),
+        def: original.def,
+        kind: GlobalKind::Function {
+            params: p + 1,
+            body: Body {
+                frame: t.next,
+                expr,
+            },
+        },
+        reuse: Reuse::None,
+    };
+    (global, t.work.get())
+}
+
+/// Function `g`, the body of a recursive partial group, if it is a `match`
+/// on its request: the request's type, the body's frame, and its arm for
+/// `member`, if that arm doesn't read the request whole.
+fn arm_of(program: &Program, g: GlobalId, member: u32) -> Option<(TypeId, Slot, &Arm)> {
+    let GlobalKind::Function { params: 1, body } = &program.globals[g.0 as usize].kind else {
+        return None;
+    };
+    let Expr::Match(x, MatchKind::Data(t), arms) = &body.expr else {
+        return None;
+    };
+    if !matches!(**x, Expr::Local(0)) {
+        return None;
+    }
+    let arm = arms.iter().find(|arm| arm.ctor == member)?;
+    (!mentions(&arm.body, 0)).then_some((*t, body.frame, arm))
 }
 
 /// Whether `STITCHWORT_DIRECT_RESIDUALS` is set: each twin's residual folds
@@ -2392,7 +2816,12 @@ impl T<'_, '_> {
             Expr::Closure(..) => true,
             // A function value applied, giving a computation: the IR is
             // pure, so it may run where it's read (`List.find`'s test).
-            Expr::Apply(f, args) => plain(f) && args.iter().all(plain),
+            // (Around partial code a handler's computation is a function
+            // applied to the unit value.)
+            Expr::Apply(f, args) => {
+                let unit = |e: &Expr| matches!(e, Expr::Ctor(_, _, f) if f.is_empty());
+                plain(f) && args.iter().all(|a| plain(a) || (self.partial() && unit(a)))
+            }
             // A call likewise. If it gives something else, its one use
             // isn't in a computation's place, and it stays where it is.
             // Its arguments may be anything a `bind`'s may (a list
@@ -2402,12 +2831,15 @@ impl T<'_, '_> {
             // A computation moved into another row may be the one a catch
             // runs, whose row has the catch's ability too.
             Expr::Prim(PrimOp::Effect(EffectOp::Bind | EffectOp::Translate), _) => true,
+            // A partial computation is a value until it is run: building
+            // it where it is read builds the same one.
+            Expr::Prim(PrimOp::Delay(_), _) => self.partial(),
             // `Fail.ensure`, inlined and moved into the row: `let c = if …;
             // Translate(m, c)`. (Only here, as in `T::view_under`.)
             // A handler's fold whose result is a computation, with the
             // clauses bound before it: a catch ([`T::caught`]).
             _ if self.folds(v) => true,
-            _ => self.open() && self.gives_a_computation(v),
+            _ => (self.open() || self.partial()) && self.gives_a_computation(v),
         }
     }
 
@@ -2425,6 +2857,7 @@ impl T<'_, '_> {
             Expr::Prim(PrimOp::Effect(EffectOp::FoldForwarding), a) => {
                 matches!(a[0], Expr::Erased) || self.at_a_row(&a[0])
             }
+            Expr::Prim(PrimOp::Delay(Primitive::FoldD), _) => self.partial(),
             _ => false,
         }
     }
@@ -2450,6 +2883,7 @@ impl T<'_, '_> {
                 }
                 Expr::Ctor(t, _, _) if *t == self.cx.comp => return true,
                 Expr::Prim(PrimOp::Effect(EffectOp::Bind | EffectOp::Translate), _) => return true,
+                Expr::Prim(PrimOp::Delay(_), _) if self.partial() => return true,
                 _ => {}
             }
         }
@@ -2503,7 +2937,7 @@ impl T<'_, '_> {
     /// Only under a handler whose row holds other abilities, to leave what
     /// the others compile to as it was: the rule is as true for them.
     fn view_under(&mut self, m: &Expr) -> Option<usize> {
-        if !self.open() || !maps::closed(m) {
+        if !(self.open() || self.partial()) || !maps::closed(m) {
             return None;
         }
         let rules = maps::rules(self.cx.program, self.cx.plus, m)?;
@@ -2511,7 +2945,52 @@ impl T<'_, '_> {
         let rules = maps::compose(&rules, &here.rules);
         let maps = [&[Rc::new(m.clone())][..], &here.maps[..]].concat();
         let catches = here.catches.clone();
-        self.view(rules, maps, catches)
+        // Code of another row makes no request of this body's.
+        self.view(rules, maps, catches, None)
+    }
+
+    /// The view of the code in `body`, the body of a recursive partial
+    /// group entered here by `pfix`. Its row is this one's with the
+    /// group's requests before it: an operation there is `L` of a request,
+    /// or `R` of one of this row's.
+    fn view_tied(&mut self, body: GlobalId) -> Option<usize> {
+        let right = self.cx.program.shapes.right;
+        let here = self.twins.views[self.conv].clone();
+        let mut rules: Vec<Rule> = (here.rules.iter())
+            .map(|r| Rule {
+                from: [&[right][..], &r.from[..]].concat(),
+                to: r.to.clone(),
+            })
+            .collect();
+        // A request keeps a name no operation has, through the maps and
+        // catches inside the body, where [`T::request`] reads it.
+        rules.push(Rule {
+            from: vec![self.cx.program.shapes.left],
+            to: vec![REQUEST],
+        });
+        let tie = Tie {
+            body,
+            catches: here.catches.len(),
+            view: usize::MAX,
+        };
+        let at = self.view(rules, here.maps, here.catches, Some(tie))?;
+        if let Some(tie) = &mut self.twins.views[at].tie {
+            tie.view = at;
+        }
+        Some(at)
+    }
+
+    /// Whether this view's handler is around partial code: its twins tick,
+    /// and it has no residual fold ([`Convention::partial`]).
+    fn partial(&self) -> bool {
+        self.conv().partial
+    }
+
+    /// What follows [`MARK`] in the name of a twin for this view: the mark
+    /// of code that ticks, which the later passes leave as it is
+    /// ([`super::is_twin`]).
+    fn ticks(&self) -> &'static str {
+        if self.partial() { super::MARK } else { "" }
     }
 
     /// The view of a computation under a catch of `ability`'s operations in
@@ -2526,7 +3005,8 @@ impl T<'_, '_> {
         let outside = maps::compose(passed, &here.rules);
         let rules = maps::under_catch(&outside, shapes.left, shapes.right);
         let catches = [&here.catches[..], &[ability]].concat();
-        self.view(rules, Vec::new(), catches)
+        let tie = here.tie;
+        self.view(rules, Vec::new(), catches, tie)
     }
 
     /// Whether code under this view may be of a row with more abilities
@@ -2543,14 +3023,22 @@ impl T<'_, '_> {
         rules: Vec<Rule>,
         maps: Vec<Rc<Expr>>,
         catches: Vec<TypeId>,
+        tie: Option<Tie>,
     ) -> Option<usize> {
         let convention = self.twins.views[self.conv].convention;
-        let found = (self.twins.views.iter())
-            .position(|v| v.convention == convention && v.rules == rules && v.catches == catches);
+        let same_tie =
+            |a: &Option<Tie>| a.map(|t| (t.body, t.catches)) == tie.map(|t| (t.body, t.catches));
+        let found = (self.twins.views.iter()).position(|v| {
+            v.convention == convention
+                && v.rules == rules
+                && v.catches == catches
+                && same_tie(&v.tie)
+        });
         if found.is_some() || self.twins.views.len() >= MAX_VIEWS {
             return found;
         }
-        let dispatch = if catches.is_empty() {
+        // (A handler around partial code has no residual fold to give one.)
+        let dispatch = if catches.is_empty() || self.partial() {
             None
         } else {
             let lambda = caught_dispatch(self.cx, self.conv(), &rules, catches.len())?;
@@ -2564,6 +3052,7 @@ impl T<'_, '_> {
             maps,
             catches,
             dispatch,
+            tie,
         });
         Some(self.twins.views.len() - 1)
     }
@@ -2604,6 +3093,11 @@ impl T<'_, '_> {
         if residuals_reported() {
             self.why.borrow_mut().push(self.describe(c));
         }
+        if self.partial() {
+            // No fold can run a partial computation from here. The count
+            // above has the site left as it was, so this is never run.
+            return Expr::Unreachable;
+        }
         self.fold(c, s)
     }
 
@@ -2631,6 +3125,243 @@ impl T<'_, '_> {
             Box::new(Expr::Prim(PrimOp::Effect(EffectOp::RunPure), vec![fold])),
             vec![Expr::Local(s)],
         )
+    }
+
+    /// `T` of a recursion request, for code in the body of a recursive
+    /// partial group ([`View::tie`]): `%tick()`, which does what the runner
+    /// does when it answers a request, then a call of the body's twin from
+    /// this state. `None` if `op` isn't a request of that body's.
+    ///
+    /// The tick and the call are each a `let`'s value: twins of partial
+    /// code are not total, so nothing may drop or move either
+    /// ([`super`], "Nothing may drop a tick").
+    fn request(&mut self, op: &Expr, s: Slot) -> Option<Expr> {
+        let view = &self.twins.views[self.conv];
+        let (tie, rec) = (view.tie?, self.cx.rec?);
+        let (plus, step, shapes) = (self.cx.plus, self.cx.step, self.cx.program.shapes);
+        // Under each catch inside the `pfix`, a request is another
+        // ability's operation: an `R` more.
+        let inside = view.catches.len() - tie.catches;
+        let named = maps::rename_operation(plus, &view.rules, op)?;
+        let mut op = &named;
+        for _ in 0..inside {
+            match op {
+                Expr::Ctor(t, side, f) if *t == plus && *side == shapes.right && f.len() == 1 => {
+                    op = &f[0]
+                }
+                _ => return None,
+            }
+        }
+        let Expr::Ctor(t, REQUEST, f) = op else {
+            return None;
+        };
+        let [Expr::Ctor(r, recur, request)] = &f[..] else {
+            return None;
+        };
+        if *t != plus || *r != rec || *recur != shapes.recur {
+            return None;
+        }
+        let request = request.first()?;
+        self.work.get_mut().answered += 1;
+        let outer = std::mem::replace(&mut self.conv, tie.view);
+        let call = self.enter(tie.body, request, s);
+        self.conv = outer;
+        let tick = self.fresh();
+        let tick = |rest: Expr| {
+            Expr::Let(
+                tick,
+                Box::new(Expr::Prim(PrimOp::Tick, vec![])),
+                Box::new(rest),
+            )
+        };
+        if inside == 0 {
+            return Some(tick(call));
+        }
+        // What the call raises is named as the body's row has it; here it
+        // is an operation that passes the catches inside.
+        let (r, v, s1, o, s2) = (
+            self.fresh(),
+            self.fresh(),
+            self.fresh(),
+            self.fresh(),
+            self.fresh(),
+        );
+        let passing = (0..inside).fold(Expr::Local(o), |o, _| {
+            Expr::Ctor(plus, shapes.right, vec![o])
+        });
+        let renamed = Expr::Match(
+            Box::new(Expr::Local(r)),
+            MatchKind::Data(step),
+            vec![
+                Arm {
+                    ctor: DONE,
+                    fields: vec![(0, v), (1, s1)],
+                    body: self.done(Expr::Local(v), Expr::Local(s1)),
+                },
+                Arm {
+                    ctor: RAISED,
+                    fields: vec![(0, o), (1, s2)],
+                    body: Expr::Ctor(step, RAISED, vec![passing, Expr::Local(s2)]),
+                },
+                unreachable(ENTRY),
+                unreachable(NO_ENTRY),
+            ],
+        );
+        Some(tick(Expr::Let(r, Box::new(call), Box::new(renamed))))
+    }
+
+    /// A call of the twin of `body`, the body of a recursive partial group,
+    /// on `request` from state `s`, in this view (the body's own): of the
+    /// arm for the request's member on its fields, when the request is a
+    /// constructor, so that none is built; otherwise of the whole body.
+    fn enter(&mut self, body: GlobalId, request: &Expr, s: Slot) -> Expr {
+        let program = self.cx.program;
+        if let Expr::Ctor(t, member, fields) = request
+            && let Some((rt, _, _)) = arm_of(program, body, *member)
+            && rt == *t
+            && program.types[t.0 as usize].ctors[*member as usize]
+                .fields
+                .len()
+                == fields.len()
+            && let Some(twin) = self.twin_of(Of::Arm(body, *member))
+        {
+            let mut args = fields.clone();
+            args.push(Expr::Local(s));
+            return Expr::Call(twin, args);
+        }
+        match self.twin(body) {
+            Some(twin) => Expr::Call(twin, vec![request.clone(), Expr::Local(s)]),
+            None => self.residual(&Expr::Call(body, vec![request.clone()]), s),
+        }
+    }
+
+    /// A handle site around partial code ([`partial::site`]), of convention
+    /// `conv`: `e`, or for a call the callee's body `read` for it. The
+    /// site's code, `let s = s0` and a match on `T(c, s)` that gives the
+    /// return clause's `Delay` or the raised operation's clause's, goes in
+    /// a function of its own, of the variables it reads and one argument
+    /// more; the site becomes `bindD(now(erased), that function)`. So, as
+    /// before, nothing runs until the runner steps the site's value, and
+    /// then all of it does, in a function the later passes leave alone
+    /// ([`super::is_twin`]). `closures` are the closures bound around `e`.
+    ///
+    /// `None` leaves the site as it is. A site whose code needed a residual
+    /// fold is rewritten here all the same, and found and declined once
+    /// the twins are made ([`Twins::declined`]).
+    fn partial_site(
+        &mut self,
+        conv: usize,
+        read: Option<Rc<partial::Revealed>>,
+        key: String,
+        e: &Expr,
+        closures: &HashMap<Slot, Expr>,
+    ) -> Option<Expr> {
+        let program = self.cx.program;
+        self.conv = conv;
+        self.known = closures.clone();
+        self.consts.clear();
+        let (params, code) = match (e, read) {
+            (Expr::Call(_, args), Some(read)) => {
+                let base = self.frame(read.frame.max(read.params));
+                let mut body = read.body.clone();
+                shift_slots(&mut body, base);
+                let params: Vec<(Slot, Expr)> =
+                    (0..).map(|i| base + i).zip(args.iter().cloned()).collect();
+                (params, body)
+            }
+            _ => (Vec::new(), e.clone()),
+        };
+        for (slot, value) in &params {
+            self.learn(*slot, value);
+        }
+        let found = partial::site(program, &code)?;
+        let folds = self.work.get().folds;
+        self.size = size(&found.c);
+        let c = self.fresh_binders(&found.c);
+        let (ret, dispatch, site) = {
+            let conv = self.conv();
+            (conv.ret, conv.dispatch, conv.site)
+        };
+        let r = &program.lambdas[ret.0 as usize].body;
+        let rb = self.frame(r.frame.max(2));
+        let ret_body = rename(&r.expr, &|x| Some(rb + x), &[], 0)?;
+        let d = &program.lambdas[dispatch.0 as usize].body;
+        let db = self.frame(d.frame.max(4));
+        let aborts = rename(&self.conv().aborts.clone(), &|x| Some(db + x), &[], 0)?;
+        let s = self.fresh();
+        let first = self.comp(&c, s, 0);
+        let body = self.seq(
+            first,
+            rb,
+            rb + 1,
+            ret_body,
+            Some((db + OP, db + STATE, aborts)),
+        );
+        let mut code = with_lets(params, Expr::Let(s, Box::new(found.s0), Box::new(body)));
+        drop_unread(&mut code);
+        let folds = self.work.get().folds - folds;
+        self.report("a handle site around partial code");
+        self.why.get_mut().clear();
+        // What the enclosing lambda captured is passed like a variable.
+        let mut captured: Vec<(u32, Slot)> = Vec::new();
+        let mut stack = vec![&mut code];
+        while let Some(e) = stack.pop() {
+            if let Expr::Captured(i) = e {
+                let slot = match captured.iter().find(|(j, _)| j == i) {
+                    Some((_, slot)) => *slot,
+                    None => {
+                        let slot = self.fresh();
+                        captured.push((*i, slot));
+                        slot
+                    }
+                };
+                *e = Expr::Local(slot);
+            }
+            children_mut(e, &mut stack);
+        }
+        let free = partial::free(&code);
+        let shift = free.len() as Slot + 1;
+        shift_slots(&mut code, shift);
+        let expr = with_lets(
+            (free.iter().enumerate())
+                .map(|(i, x)| (x + shift, Expr::Local(i as Slot)))
+                .collect(),
+            code,
+        );
+        let id = self.global_id();
+        let (def, owner) = (program.lambdas[site.1.0 as usize].origin.clone())
+            .unwrap_or((program.globals[0].def, program.globals[0].name.clone()));
+        let global = Global {
+            name: format!("{owner}.%handled{}{MARK}{}", id.0, super::MARK).into(),
+            def,
+            kind: GlobalKind::Function {
+                params: shift,
+                body: Body {
+                    frame: self.next + shift,
+                    expr,
+                },
+            },
+            reuse: Reuse::None,
+        };
+        self.twins.sites.push((id, global, folds, key));
+        let given: Vec<Expr> = (free.iter())
+            .map(|x| match captured.iter().find(|(_, slot)| slot == x) {
+                Some((i, _)) => Expr::Captured(*i),
+                None => Expr::Local(*x),
+            })
+            .collect();
+        let entry = if given.is_empty() {
+            Expr::Global(id)
+        } else {
+            Expr::PartialApp(id, given)
+        };
+        Some(Expr::Prim(
+            PrimOp::Delay(Primitive::BindD),
+            vec![
+                Expr::Prim(PrimOp::Delay(Primitive::Now), vec![Expr::Erased]),
+                entry,
+            ],
+        ))
     }
 
     /// A handle site: `let s = s0`, then a match on `T(c, s)` that runs the
@@ -2758,6 +3489,9 @@ impl T<'_, '_> {
                     let op = Expr::Ctor(*t, *tag, vec![f[0].clone(), Expr::DoneK]);
                     return self.bind(&op, &f[1], s, depth);
                 }
+                if let Some(e) = self.request(&f[0], s) {
+                    return e;
+                }
                 match self.operation(&f[0], s) {
                     Some(e) => e,
                     None => self.residual(c, s),
@@ -2766,6 +3500,37 @@ impl T<'_, '_> {
             Expr::Prim(PrimOp::Effect(EffectOp::Bind), a) if a.len() == 2 => {
                 self.bind(&a[0], &a[1], s, depth)
             }
+            Expr::Prim(PrimOp::Delay(prim), a) if self.partial() => match (prim, &a[..]) {
+                (Primitive::Now, [v]) => self.done(v.clone(), Expr::Local(s)),
+                (Primitive::Lift, [c]) => self.comp(c, s, depth),
+                (Primitive::BindD, [d, k]) => self.bind(d, k, s, depth),
+                (Primitive::MapSig, [m, d]) => match self.view_under(m) {
+                    Some(view) => {
+                        let outer = std::mem::replace(&mut self.conv, view);
+                        let out = self.comp(d, s, depth);
+                        self.conv = outer;
+                        out
+                    }
+                    None => self.residual(c, s),
+                },
+                // Entering a `pfix` isn't a tick, as for the runner.
+                (Primitive::Pfix, [Expr::Global(body), request]) => match self.view_tied(*body) {
+                    Some(view) => {
+                        let outer = std::mem::replace(&mut self.conv, view);
+                        let out = self.enter(*body, request, s);
+                        self.conv = outer;
+                        out
+                    }
+                    None => self.residual(c, s),
+                },
+                (Primitive::FoldD, [ret, dispatch, inner]) => {
+                    match self.caught(ret, dispatch, None, inner, s, depth) {
+                        Some(e) => e,
+                        None => self.residual(c, s),
+                    }
+                }
+                _ => self.residual(c, s),
+            },
             Expr::Prim(PrimOp::Effect(EffectOp::Translate), a) if a.len() == 2 => {
                 match self.view_under(&a[0]) {
                     Some(view) => {
@@ -2855,8 +3620,11 @@ impl T<'_, '_> {
                     rest = b;
                 }
                 let mut body = self.comp(rest, s, depth);
+                // (Around partial code, where no optimiser follows, a
+                // closure nothing reads is dropped here too.)
+                let unread = |v: &Expr| self.partial() && matches!(v, Expr::Closure(..));
                 for (x, v, known) in lets.into_iter().rev() {
-                    if !known || mentions(&body, x) {
+                    if mentions(&body, x) || !(known || unread(v)) {
                         body = Expr::Let(x, Box::new(v.clone()), Box::new(body));
                     }
                 }
@@ -3064,7 +3832,7 @@ impl T<'_, '_> {
             let [inner] = &inner[..] else {
                 return None;
             };
-            if *t != self.cx.plus {
+            if *t != self.cx.plus || *side == REQUEST {
                 return None;
             }
             if *side == program.shapes.left {
@@ -3113,6 +3881,11 @@ impl T<'_, '_> {
         {
             return None;
         }
+        // Around partial code, an operation of another ability: nothing
+        // at the site would answer it ([`partial::fuse`]).
+        if self.partial() && matches!(e, Expr::Unreachable) {
+            return None;
+        }
         match classify(e)? {
             Kind::Abort => Some(Expr::Ctor(
                 self.cx.step,
@@ -3125,7 +3898,17 @@ impl T<'_, '_> {
                 let base = self.frame(d.frame.max(4));
                 let body = rename(e, &|x| Some(base + x), &[], 0)?;
                 // A walk of its own, like `rename`'s.
-                let body = self.jumps(body, base + JUMP, 0)?;
+                let mut body = self.jumps(body, base + JUMP, 0)?;
+                if self.partial() {
+                    // A function the operation carries, applied by its
+                    // clause (`State.modify`'s): the optimiser, which
+                    // inlines it into other twins, doesn't run over these.
+                    for (slot, field) in &lets {
+                        if let Some(Expr::Closure(l, caps)) = self.closure(field) {
+                            body = self.applied(body, base + slot, l, &caps);
+                        }
+                    }
+                }
                 let mut bound = vec![(base + STATE, Expr::Local(s))];
                 if mentions(e, OP) {
                     bound.push((base + OP, op.clone()));
@@ -3135,9 +3918,47 @@ impl T<'_, '_> {
                         .filter(|(slot, _)| mentions(e, *slot))
                         .map(|(slot, v)| (base + slot, v)),
                 );
-                Some(with_lets(bound, body))
+                Some(if self.partial() {
+                    with_used_lets(bound, body)
+                } else {
+                    with_lets(bound, body)
+                })
             }
         }
+    }
+
+    /// `e` with each `apply slot(args)` in it replaced by the body of lambda
+    /// `l`, a closure of which with captures `caps` is what `slot` holds.
+    fn applied(&mut self, mut e: Expr, slot: Slot, l: LambdaId, caps: &[Expr]) -> Expr {
+        // The slots that hold it: the clause's lambdas captured it, and a
+        // capture read here is a `let` of the slot.
+        let mut holders = vec![slot];
+        loop {
+            let before = holders.len();
+            super::walk_expr(&e, |e| {
+                if let Expr::Let(x, v, _) = e
+                    && matches!(**v, Expr::Local(y) if holders.contains(&y))
+                    && !holders.contains(x)
+                {
+                    holders.push(*x);
+                }
+            });
+            if holders.len() == before {
+                break;
+            }
+        }
+        let mut stack = vec![&mut e];
+        while let Some(e) = stack.pop() {
+            if let Expr::Apply(f, args) = e
+                && matches!(**f, Expr::Local(x) if holders.contains(&x))
+                && let Some((lets, body)) = self.inline(l, caps, args)
+            {
+                *e = with_lets(lets, body);
+                continue;
+            }
+            children_mut(e, &mut stack);
+        }
+        e
     }
 
     /// `T(handle c with inner, s)` for an inner handler transparent for this
@@ -3460,6 +4281,9 @@ impl T<'_, '_> {
                 _ => 0,
             },
             Of::Lambda(l, _) => size(&self.cx.program.lambdas[l.0 as usize].body.expr),
+            Of::Arm(g, member) => {
+                arm_of(self.cx.program, *g, *member).map_or(0, |(_, _, arm)| size(&arm.body))
+            }
         };
         if self.twins.ids.len() >= MAX_TWINS || self.twins.spent >= self.twins.allowance {
             self.twins.refused += 1;
@@ -3549,6 +4373,10 @@ impl T<'_, '_> {
     /// and the state; otherwise the residual fold (§2.6).
     fn apply_direct(&mut self, g: &Expr, args: &[Expr], s: Slot) -> Expr {
         let apply = |g: Expr, args: Vec<Expr>| Expr::Apply(Box::new(g), args);
+        if self.partial() {
+            // A direct entry's fallback is a residual fold.
+            return self.residual(&apply(g.clone(), args.to_vec()), s);
+        }
         let table = if entries_enabled() {
             self.table(args.len() as u32)
         } else {

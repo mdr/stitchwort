@@ -185,7 +185,15 @@ pub fn optimize(p: &mut Program, types: Types) {
 pub fn optimize_twins(p: &mut Program, types: Types, step: TypeId, first: usize, allowance: usize) {
     let mut cx = Cx::new(p, types, Some((step, allowance)));
     for i in 0..cx.globals.len() {
-        cx.note(i);
+        // The twins of a handler around partial code tick and may not
+        // finish: they are neither simplified nor inlined, since the rules
+        // here assume code that is pure and total ([`crate::direct`],
+        // "Nothing may drop a tick").
+        if crate::direct::is_twin(&cx.globals[i].name) {
+            cx.early.insert(i);
+        } else {
+            cx.note(i);
+        }
     }
     let (mut g, mut l) = (first, cx.lambdas.len());
     cx.drain(&mut g, &mut l);
