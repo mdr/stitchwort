@@ -121,13 +121,30 @@ def Http.Status.unprocessable: Http.Status := Http.Status.of 422
 --| 500.
 def Http.Status.internalError: Http.Status := Http.Status.of 500
 
---| Whether `name` and `value` can be a header: the name is one or more
---| visible ASCII characters with no capital, colon or space, and the value
---| has no control character but a tab. So neither holds a line end, and a
+--| Whether the character with this code may be in a header's name: a
+--| lower-case letter, a digit or one of ``!#$%&'*+-.^_`|~`` (RFC 9110
+--| §5.6.2's token characters, without the capitals).
+def Http.Header.tokenChar (code: Nat): Bool :=
+  (97 ≤ code ∧ code ≤ 122)
+    ∨ (48 ≤ code ∧ code ≤ 57)
+    ∨ code == 33
+    ∨ (35 ≤ code ∧ code ≤ 39)
+    ∨ code == 42
+    ∨ code == 43
+    ∨ code == 45
+    ∨ code == 46
+    ∨ (94 ≤ code ∧ code ≤ 96)
+    ∨ code == 124
+    ∨ code == 126
+
+--| Whether `name` and `value` can be a header: the name is a token with
+--| no capital (RFC 9110 §5.1: one or more letters, digits and
+--| ``!#$%&'*+-.^_`|~``), and the value has no control character but a
+--| tab. So neither holds a line end, and a
 --| header can't start a second header or a body.
 def Http.Header.fine (name value: Text): Bool :=
   name != ""
-    ∧ name.all (char => 33 ≤ char.toNat ∧ char.toNat ≤ 126 ∧ char != ':' ∧ ¬char.isAsciiUppercase)
+    ∧ name.all (char => Http.Header.tokenChar char.toNat)
     ∧ value.all (char => (32 ≤ char.toNat ∧ char.toNat ≠ 127) ∨ char == '\t')
 
 --| One header: a lower-case name and a value, with the proof that neither
