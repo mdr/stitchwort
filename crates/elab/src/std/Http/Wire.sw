@@ -539,33 +539,6 @@ def Http.Reader.answer (reader: Http.Reader) (stepped: Option (Http.Reading, Htt
 def Http.Reader.next (reader: Http.Reader): (Http.Reading, Http.Reader) :=
   Http.Reader.answer reader (Http.Reader.step reader.limits reader.stage reader.need reader.size (() => reader.joined))
 
---| Appending bytes is associative.
-theorem Bytes.appendAssoc ∀ (a b c: Bytes): (a.append b).append c = a.append (b.append c) :=
-  Bytes.toListInjective ((a.append b).append c) (a.append (b.append c)) (List.appendAssoc a.toList b.toList c.toList)
-
---| Appending no bytes changes nothing.
-theorem Bytes.appendEmpty ∀ (a: Bytes): a.append Bytes.empty = a :=
-  Bytes.toListInjective (a.append Bytes.empty) a (List.appendNil a.toList)
-
---| Joining pieces with one more at the end is joining them and appending
---| it.
-theorem Bytes.concatListsSnoc ∀ (pieces: List Bytes) (last: Bytes):
-    Bytes.concatLists (List.append pieces [last]) = List.append (Bytes.concatLists pieces) last.toList :=
-  match pieces with
-    | [] => List.appendNil last.toList
-    | [piece, ..rest] =>
-      rewrite Bytes.concatListsSnoc rest last then
-        Eq.flipped (List.appendAssoc piece.toList (Bytes.concatLists rest) last.toList)
-
---| Joining pieces with one more at the end is joining them and appending
---| it.
-theorem Bytes.concatSnoc ∀ (pieces: List Bytes) (last: Bytes):
-    Bytes.concat (List.append pieces [last]) = (Bytes.concat pieces).append last :=
-  Bytes.toListInjective
-    (Bytes.concat (List.append pieces [last]))
-    ((Bytes.concat pieces).append last)
-    (Bytes.concatListsSnoc pieces last)
-
 --| One more piece puts its bytes at the end of what a reader holds.
 theorem Http.Reader.joinPiece ∀ (unread: Bytes) (pieces: List Bytes) (piece: Bytes):
     Http.Reader.join unread [piece, ..pieces] = (Http.Reader.join unread pieces).append piece :=
