@@ -39,7 +39,7 @@ The answer is JSON, so the text arrives in quotes. The rest of the chapter is a 
 
 ## A service that prices parcels
 
-`POST /quotes` takes a postcode and a weight and answers a price; `GET /zones/2` answers a delivery zone's rate. The whole program is [examples/quotes.sw](examples/quotes.sw), about 80 lines without its tests; every piece below is quoted from it.
+`POST /quotes` takes a postcode and a weight and answers a price; `GET /zones/2` answers a delivery zone's rate and what a kilogram costs there, and `GET /zones/2?grams=250` what 250 g does. The whole program is [examples/quotes.sw](examples/quotes.sw), about 80 lines without its tests; every piece below is quoted from it.
 
 ### The types that cross the wire
 
@@ -52,7 +52,15 @@ type Ask = { postcode: Text, grams: SafeNat }
 type Quote = { @[json.digits] pence: Nat }
 
 @[json]
-type ZoneRate = { name: Text, @[json.digits] pencePer100g: Nat }
+type ZoneRate = {
+  name: Text,
+  @[json.digits] pencePer100g: Nat,
+  @[json.digits] grams: Nat,
+  @[json.digits] pence: Nat
+}
+
+@[json]
+type Limits = { minGrams: SafeNat, maxGrams: SafeNat }
 ```
 
 `@[json]` gives a type its JSON form, written from the declaration: a record is an object with a key for each field. There is no conversion code to write, and a body that isn't an `Ask` is refused before your code runs, with a message that names the field.
@@ -69,6 +77,9 @@ The rules are ordinary functions and types, with no HTTP in them.
 type Weight = { grams: Nat, ok: 0 < grams ∧ grams ≤ 30000 }
 
 def Weight.parse (grams: Nat): Option Weight := if h: 0 < grams ∧ grams ≤ 30000 then Some { grams, ok = h } else None
+
+--| The parcel a zone's price is shown for when none is asked about.
+def Weight.kilo: Weight := { grams = 1000 }
 
 type Zone = | Mainland | Highlands | Offshore
 
@@ -98,24 +109,34 @@ def Zone.rate: Zone → Nat
 def Tariff.pence (zone: Zone) (weight: Weight): Nat := 250 + zone.rate * (weight.grams / 100)
 ```
 
-A `Weight` carries the proof that it is in range (chapter 10, "Dependent types"), and `Weight.parse` is where a number becomes one. So `Tariff.pence` can't be handed a weight nobody checked: there is no such value.
+A `Weight` carries the proof that it is in range (chapter 10, "Dependent types"), and `Weight.parse` is where a number becomes one. So `Tariff.pence` can't be handed a weight nobody checked: there is no such value. `Weight.kilo` is a weight written down: its `ok` is left out, because with the numbers known the compiler decides `0 < 1000 ∧ 1000 ≤ 30000` itself (and `{ grams = 0 }` doesn't compile).
 
 ### Refusing
 
 <!-- snippet: quotes.sw#handlers -->
 ```stitchwort
+def weighed (grams: Nat): {Throw ApiError} Weight :=
+  let Some weight := Weight.parse grams
+    else Http.refuseWith Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+      (Json.encode ({ minGrams = 1, maxGrams = 30000 }: Limits))
+  weight
+
 def quote (ask: Ask): {Throw ApiError} Quote :=
-  let Some weight := Weight.parse ask.grams.toNat
-    else Http.refuse Status.unprocessable "weight_refused" "a parcel weighs between 1 g and 30 kg"
+  let weight := weighed ask.grams.toNat
   let Some zone := Zone.of ask.postcode else Http.refuse Status.unprocessable "no_delivery" "we don't deliver there"
+  if zone == Offshore ∧ weight.grams > 10000 then
+    Http.refuse Status.unprocessable "too_heavy_offshore" "the boat takes parcels of up to 10 kg"
   { pence = Tariff.pence zone weight }
 
-def zoneRate (id: Nat): {Throw ApiError} ZoneRate :=
+def zoneRate (id: Nat) (grams: Option Nat): {Throw ApiError} ZoneRate :=
   let Some zone := Zone.numbered id else Http.refuse Status.notFound "no_such_zone" "zones are numbered 1 to 3"
-  { name = zone.name, pencePer100g = zone.rate }
+  let weight := match grams with
+    | Some grams => weighed grams
+    | None => Weight.kilo
+  { name = zone.name, pencePer100g = zone.rate, grams = weight.grams, pence = Tariff.pence zone weight }
 ```
 
-A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some weight := … else …` takes the value when there is one and otherwise runs the `else`, which must leave.
+A handler answers or refuses. `Http.refuse status code message` stops with an `ApiError` (it is a `Throw`, from chapter 8), and the function's type says so: `{Throw ApiError} Quote`. `let Some zone := … else …` takes the value when there is one and otherwise runs the `else`, which must leave; an `if` whose branch refuses needs no `else`. `Http.refuseWith` is `Http.refuse` with details for a program to read: any JSON, here a marked type's, from `Json.encode`.
 
 Every refusal, yours or the library's, reaches the client in one shape: the status, and a body of `code` and `message` (and `details`, when the refusal has any). Clients can rely on `code`; `message` is for a person.
 
@@ -123,17 +144,17 @@ Every refusal, yours or the library's, reaches the client in one shape: the stat
 
 <!-- snippet: quotes.sw#routes -->
 ```stitchwort
-def Paths.zone: Path Nat := Path.from "zones" |> .hole (Hole.nat "id")
+def Paths.zone: Path (Nat, Option Nat) := Path.from "zones" |> .hole (Hole.nat "id") |> .query (Hole.nat "grams")
 
 def routes: Http.Routes e := [
   Route.on Post (Path.from "quotes" |> .body Ask) (ask => Http.ok (quote ask)),
-  Route.on Get Paths.zone (id => Http.ok (zoneRate id))
+  Route.on Get Paths.zone ((id, grams) => Http.ok (zoneRate id grams))
 ]
 ```
 
-A route is a method, a path and a handler. A path's type says what its holes hold (`Path Nat`), and the handler takes exactly that; `.body Ask` reads the body as an `Ask`. The list is a value: `routes.describe` lists it, and `Paths.zone.link 2` is `/zones/2`, made from the same path the route reads, so a link can't go stale.
+A route is a method, a path and a handler. A path's type says what its holes hold, in order, and the handler takes exactly that: `.hole` is a segment of the address, `.query` a query parameter, which may be absent and so is an `Option`, and `.body Ask` reads the body as an `Ask`. The list is a value: `routes.describe` lists it, and `Paths.zone.link (2, Some 250)` is `/zones/2?grams=250`, made from the same path the route reads, so a link can't go stale. [Chapter 8](08-abilities.md#routes) has the rest: fixed paths, holes of your own types, the request's headers, routes nested under a prefix.
 
-The library answers what no route does: 404 for an address no route has, 405 (with `allow`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
+The library answers what no route does: 404 for an address no route has, 405 (with an `allow` header, and the methods in `details`) for a method the address doesn't take, 400 for a body or a query that doesn't read.
 
 The `e` in `Http.Routes e` stands for whatever else your handlers perform; these perform nothing else, so it is left open.
 
@@ -146,25 +167,34 @@ test "a quote" :=
     == Http.ok ({ pence = 320 }: Quote)
 
 test "a zone by its number" :=
-  routes.answer (Http.Test.get "/zones/2") == Http.ok ({ name = "Highlands", pencePer100g = 7 }: ZoneRate)
+  routes.answer (Http.Test.get "/zones/2")
+    == Http.ok ({ name = "Highlands", pencePer100g = 7, grams = 1000, pence = 320 }: ZoneRate)
+
+test "a zone and a weight" :=
+  routes.answer (Http.Test.get "/zones/3?grams=250")
+    == Http.ok ({ name = "Offshore", pencePer100g = 15, grams = 250, pence = 280 }: ZoneRate)
 
 test "each way of going wrong has its status" :=
   [
     Http.Test.post "/quotes" ({ postcode = "IV27 4AA", grams = 5000000 }: Ask),
     Http.Test.post "/quotes" ({ postcode = "ROCKALL", grams = 10 }: Ask),
+    Http.Test.post "/quotes" ({ postcode = "ZE1 0AA", grams = 12000 }: Ask),
     Http.Test.postText "/quotes" "{\"postcode\":\"IV27 4AA\",\"grams\":\"heavy\"}",
     Http.Test.postText "/quotes" "{\"postcode\":",
     Http.Test.get "/zones/9",
     Http.Test.get "/zones/seven",
+    Http.Test.get "/zones/2?grams=0",
+    Http.Test.get "/zones/2?grams=heavy",
     Http.Test.get "/nowhere",
     Http.Test.get "/quotes"
   ].map
     (request => (routes.answer request).status.code)
-    == [422, 422, 400, 400, 404, 404, 404, 405]
+    == [422, 422, 422, 400, 400, 404, 404, 422, 400, 404, 405]
 
-test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat}"]
+test "the routes, listed" := routes.describe == ["POST /quotes body: Ask", "GET /zones/{id: Nat} ?grams: Nat"]
 
-test "a link to a zone" := Paths.zone.link 2 == "/zones/2"
+test "links to a zone" :=
+  [Paths.zone.link (2, None), Paths.zone.link (2, Some 250)] == ["/zones/2", "/zones/2?grams=250"]
 ```
 
 `routes.answer request` runs one request through the routes, in memory. It always gives a response: a refusal becomes its status and body, and a handler that fails (`Fail`) becomes a 500 that doesn't say why. Run them with `stitchwort test quotes.sw`; nothing listens and nothing is mocked.
@@ -191,10 +221,10 @@ In another terminal:
 $ curl -i localhost:8080/zones/2
 HTTP/1.1 200 OK
 content-type: application/json
-content-length: 37
+content-length: 62
 connection: close
 
-{"name":"Highlands","pencePer100g":7}
+{"name":"Highlands","pencePer100g":7,"grams":1000,"pence":320}
 
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":1000}'
 HTTP/1.1 200 OK
@@ -207,10 +237,10 @@ connection: close
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":0}'
 HTTP/1.1 422 Unprocessable Content
 content-type: application/json
-content-length: 75
+content-length: 117
 connection: close
 
-{"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg"}
+{"code":"weight_refused","message":"a parcel weighs between 1 g and 30 kg","details":{"minGrams":1,"maxGrams":30000}}
 
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA"}'
 HTTP/1.1 400 Bad Request
@@ -219,15 +249,6 @@ content-length: 55
 connection: close
 
 {"code":"bad_body","message":"missing field \"grams\""}
-
-$ curl -i -X DELETE localhost:8080/quotes
-HTTP/1.1 405 Method Not Allowed
-content-type: application/json
-allow: POST
-content-length: 94
-connection: close
-
-{"code":"method_not_allowed","message":"this address takes POST","details":{"allow":["POST"]}}
 ```
 
 To ship it, build an executable (chapter 11): one file, with nothing to install beside it.
@@ -246,24 +267,7 @@ $ wait 4711; echo $?
 
 `kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. On the first of either the server takes no more connections, finishes the request in hand and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
 
-The answers `curl` showed are held by tests too. `Http.Test.overBytes` takes the bytes of a request and gives the bytes of the answer, through the same reader and writer the server uses. Here is the first; the example file has one for each answer above:
-
-<!-- snippet: quotes.sw#bytes -->
-```stitchwort
---| What the server writes back for these bytes of a request.
-def answered (request: Text): Option Text := (Http.Test.overBytes routes.answer request.utf8).toText
-
---| The request `curl` sends for a POST of `body` to `/quotes`.
-def posted (body: Text): Text :=
-  "POST /quotes HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\nContent-Length: ${body.utf8.length}\r\n\r\n${body}"
-
-test "a zone, as bytes" :=
-  answered "GET /zones/2 HTTP/1.1\r\nHost: localhost:8080\r\nConnection: close\r\n\r\n"
-    == Some
-        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 37\r\nconnection: close\r\n\r\n{\"name\":\"Highlands\",\"pencePer100g\":7}"
-```
-
-The reader is strict. A request whose end two programs could read differently (two lengths, a length beside `Transfer-Encoding`, a line that ends without a carriage return) is refused with a 400, so the service can sit behind a proxy without the two disagreeing about where a request stops.
+The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 
 The server prints one line when it starts, and one for each 500: the method, the path and the failure's message, which the client isn't told. This service has no handler that fails, so it never prints the second.
 
@@ -357,10 +361,12 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
   match Weight.parse ask.grams.toNat with
     | Some weight =>
       match Zone.of ask.postcode with
-        | Some zone => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
+        | Some zone =>
+          match zone == Offshore ∧ weight.grams > 10000 with
+            | False => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
 ```
 
-`Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's two decisions. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those cases itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. Chapter 10 has the tools.
+`Throw.toResult` runs the handler and gives `Ok` with its quote or `Err` with its refusal, so the statement reads: whenever `quote` answers, the answer is at most £47.50. The proof follows the handler's three decisions, each a `match` on what the handler tested, with only the arm in which it went on: a weight, a zone, and `False` for the `if`. Where it refused, `answered` would say that an `Err` equals an `Ok`, and the compiler drops those arms itself; where it answered, the quote is `Tariff.pence zone weight`, and the first theorem finishes it. (When you split with `if heavy: … then … else …` instead, the refusing branch is still yours to close, and `cases` closes it.) Chapter 10 has the tools.
 
 ## What it can't do yet
 

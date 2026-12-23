@@ -70,8 +70,8 @@ fn service(how: &str, start: Start) {
     assert_eq!(
         asked(&server, "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n"),
         format!(
-            "HTTP/1.1 200 OK\r\n{json}content-length: 37\r\nconnection: close\r\n\r\n{}",
-            r#"{"name":"Offshore","pencePer100g":15}"#
+            "HTTP/1.1 200 OK\r\n{json}content-length: 62\r\nconnection: close\r\n\r\n{}",
+            r#"{"name":"Offshore","pencePer100g":15,"grams":1000,"pence":400}"#
         ),
         "{how}"
     );
@@ -102,7 +102,7 @@ fn service(how: &str, start: Start) {
     for _ in 0..20 {
         let again = asked(&server, "GET /zones/1 HTTP/1.1\r\nHost: a\r\n\r\n");
         assert!(
-            again.ends_with(r#"{"name":"Mainland","pencePer100g":4}"#),
+            again.ends_with(r#"{"name":"Mainland","pencePer100g":4,"grams":1000,"pence":290}"#),
             "{how}: {again}"
         );
     }
@@ -503,7 +503,7 @@ fn stopping_sources(name: &str) -> std::path::PathBuf {
 }
 
 const ZONE: &str = "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n";
-const ZONE_ANSWER: &str = r#"{"name":"Offshore","pencePer100g":15}"#;
+const ZONE_ANSWER: &str = r#"{"name":"Offshore","pencePer100g":15,"grams":1000,"pence":400}"#;
 
 /// A clean stop (docs/proposals/running-a-service.md §3.2), with a real
 /// SIGTERM each time, sent to the program this test started.
