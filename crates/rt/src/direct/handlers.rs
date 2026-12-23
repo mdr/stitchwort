@@ -1334,6 +1334,21 @@ fn mentions(e: &Expr, s: Slot) -> bool {
     false
 }
 
+/// The slots `e` binds, by `let` or in a `match`'s arms.
+fn bound_in(e: &Expr) -> HashSet<Slot> {
+    let mut out = HashSet::default();
+    super::walk_expr(e, |e| match e {
+        Expr::Let(x, _, _) => {
+            out.insert(*x);
+        }
+        Expr::Match(_, _, arms) => {
+            out.extend(arms.iter().flat_map(|a| &a.fields).map(|(_, x)| *x));
+        }
+        _ => {}
+    });
+    out
+}
+
 /// An arm of a match on `Direct.Step` that no run reaches.
 fn unreachable(ctor: u32) -> Arm {
     Arm {
@@ -1699,6 +1714,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         conv: 0,
         next: body.frame,
         known: HashMap::default(),
+        read: HashSet::default(),
         work: Default::default(),
         why: Default::default(),
         consts: HashMap::default(),
@@ -1794,6 +1810,7 @@ fn make_twin(
         conv,
         next: body.frame + 1,
         known: HashMap::default(),
+        read: HashSet::default(),
         work: Default::default(),
         why: Default::default(),
         consts: (consts.iter())
@@ -1883,6 +1900,7 @@ fn make_lambda_twin(
         conv,
         next: state + 1 + lambda.body.frame,
         known: HashMap::default(),
+        read: HashSet::default(),
         work: Default::default(),
         why: Default::default(),
         consts: (consts.iter())
@@ -1953,6 +1971,8 @@ struct T<'a, 'b> {
     /// Slots bound to a closure literal or a computation that `T` reads
     /// through where the slot is applied or run.
     known: HashMap<Slot, Expr>,
+    /// The slots whose known value was read in place ([`T::known`]).
+    read: HashSet<Slot>,
     /// What the body does so far. A twin with a residual fold is partial,
     /// and is no closure's entry.
     work: std::cell::Cell<Work>,
@@ -1987,30 +2007,23 @@ impl T<'_, '_> {
         }
     }
 
-    /// `e` with slots of its own for the variables it binds: for a value read
-    /// in place of its slot, in the scope of variables bound since, one of
+    /// `e` with a new slot for each variable it binds for which `clashes`:
+    /// for a value moved into the scope of variables bound since, one of
     /// which may have a slot `e` binds. (The lowerer numbers slots by depth,
-    /// so the first `let` inside a slot's value has that very slot.)
-    fn fresh_binders(&mut self, e: &Expr) -> Expr {
-        let mut bound: HashMap<Slot, Slot> = HashMap::default();
-        super::walk_expr(e, |e| match e {
-            Expr::Let(x, _, _) => {
-                bound.entry(*x).or_insert_with(|| self.fresh());
-            }
-            Expr::Match(_, _, arms) => {
-                for (_, x) in arms.iter().flat_map(|a| &a.fields) {
-                    bound.entry(*x).or_insert_with(|| self.fresh());
-                }
-            }
-            _ => {}
-        });
+    /// so the first `let` inside the value of `let x` has `x`'s own slot.)
+    /// Only those, as every slot more is a wider frame.
+    fn rebound(&mut self, e: &Expr, clashes: &dyn Fn(Slot) -> bool) -> Expr {
+        let new: HashMap<Slot, Slot> = (bound_in(e).into_iter())
+            .filter(|x| clashes(*x))
+            .map(|x| (x, self.fresh()))
+            .collect();
         let mut out = e.clone();
-        if bound.is_empty() {
+        if new.is_empty() {
             return out;
         }
-        // A slot bound in `e` isn't read from outside it: it would be bound
+        // `e` doesn't read such a slot from outside: it would then be bound
         // again while in scope.
-        let moved = |x: &mut Slot| *x = bound.get(x).copied().unwrap_or(*x);
+        let moved = |x: &mut Slot| *x = new.get(x).copied().unwrap_or(*x);
         let mut stack = vec![&mut out];
         while let Some(e) = stack.pop() {
             match e {
@@ -2025,10 +2038,16 @@ impl T<'_, '_> {
         out
     }
 
-    /// The value a slot is known to hold, to be read in its place.
+    /// The value slot `x` is known to hold, to be read in its place. A
+    /// second copy, which may land in the scope of the first, binds slots
+    /// of its own.
     fn known(&mut self, x: Slot) -> Option<Expr> {
         let value = self.known.get(&x).cloned()?;
-        Some(self.fresh_binders(&value))
+        Some(if self.read.insert(x) {
+            value
+        } else {
+            self.rebound(&value, &|_| true)
+        })
     }
 
     /// `f` as a closure literal, if it is one or a slot known to hold one.
@@ -2169,6 +2188,7 @@ impl T<'_, '_> {
         // a slot that site bound may be a variable this one reads from
         // outside `c`, which `T` never sees bound.
         self.known.clear();
+        self.read.clear();
         self.consts.clear();
         let conv = self.conv();
         let (ret, dispatch) = (conv.ret, conv.dispatch);
@@ -2320,7 +2340,14 @@ impl T<'_, '_> {
                     // too.
                     let known = match &**v {
                         Expr::Local(y) => self.known.get(y).cloned(),
-                        v if self.movable(v) && self.live_uses(b, *x) == 1 => Some(v.clone()),
+                        v if self.movable(v) && self.live_uses(b, *x) == 1 => {
+                            let since = if bound_in(v).is_empty() {
+                                HashSet::default()
+                            } else {
+                                bound_in(b)
+                            };
+                            Some(self.rebound(v, &|y| y == *x || since.contains(&y)))
+                        }
                         _ => None,
                     };
                     match self.constant(v) {
@@ -2459,6 +2486,12 @@ impl T<'_, '_> {
         if matches!(k, Expr::DoneK) {
             return self.comp(first, s, depth);
         }
+        // `k` moves into the scope of what `first`'s code binds.
+        let apart = (!bound_in(k).is_empty()).then(|| {
+            let ahead = bound_in(first);
+            self.rebound(k, &|x| ahead.contains(&x))
+        });
+        let k = apart.as_ref().unwrap_or(k);
         let head = self.comp(first, s, depth);
         let s1 = self.fresh();
         let known = self.closure(k);
