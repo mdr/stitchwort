@@ -1,6 +1,8 @@
 # A second set of benchmarks against Lean (SW-7538)
 
-**Status:** design, 23 December 2026. Nothing is built. It builds on
+**Status:** design, 23 December 2026, decided by Matt the same day (§7): all sixteen programs
+are open and nothing is being published. The harness is built (SW-7551; its reference is
+[bench/compare/README.md](../../bench/compare/README.md)). It builds on
 [comparative-speed.md](comparative-speed.md) (the harness and its fairness rules),
 [the breadth review](../reviews/SW-2450-benchmark-breadth.md) (candidates, most of which it
 keeps), and [native-gap.md](native-gap.md) (why we trail). Numbers are marked **[measured]**
@@ -34,73 +36,54 @@ which is which misleads in whichever direction suits the reader.
 **The programs.** "Style" is ours/theirs: P plain, E effects (ability or monad), L library.
 Expected ratios are of cycles, with `--optimize`, **[estimated]** unless marked.
 
-| # | Program | What it shows | Style | Set | Expect (× Lean) |
-|---|---|---|---|---|---|
-| 1 | countdown | one `State` operation in a tight loop | E/E | open | 41 **[measured]**: lose badly |
-| 2 | collatz | small-number arithmetic; `Partial` against `partial def` | P/P | open | 1.5 to 2 |
-| 3 | fannkuch | small arrays flipped in place | P/P | open | 2 to 4 |
-| 4 | n-body | floats in records, `sqrt` in the inner loop | P/P | open | 0.8 to 1.5: may win |
-| 5 | deriv (Lean's own) | pattern matching over a larger type, `Int`, text compare | P/P | open | 1.5 to 2.5 |
-| 6 | unionfind (Lean's own) | state and failure around an array changed in place | E/E | open | 10 to 50: lose badly |
-| 7 | nqueens | a handler that resumes several times (`Each`); Lean has no counterpart | E/P, mixed | open | 3 to 10 |
-| 8 | k-nucleotide | a map with text keys at scale | L/L | open | 3 to 5 tree against tree; 5 to 10 against Lean's hash map: lose badly |
-| 9 | logsum | text: split lines, read numbers, group, format a report | L/L | sealed | 3 to 6 |
-| 10 | pipeline | closures and `map`/`filter`/`fold` chains over lists and arrays | L/L | sealed | 2 to 4 |
-| 11 | validate | failure caught and recovered a million times | E/E | sealed | 5 to 30: lose badly |
-| 12 | stream-take | lazy streams (`Stream` against Lean's iterators) | L/L | sealed | 3 to 10 |
-| 13 | bigfact | big × big multiplication and printing a 99,000-digit number | P/P | sealed | 1 to 4 |
-| 14 | generic | one algorithm over an interface, at three instances | P/P | sealed | 3 to 6 |
-| 15 | interp | a small language's lexer, parser and evaluator, about 350 lines | E/E | sealed | 5 to 20 |
-| 16 | aoc-day | 2024 day 22 as it stands in `aoc/` (bit operations, a map of 4-tuples) | L/L | sealed | 3 to 6 |
+| # | Program | What it shows | Style | Expect (× Lean) |
+|---|---|---|---|---|
+| 1 | countdown | one `State` operation in a tight loop | E/E | 41 **[measured]**: lose badly |
+| 2 | collatz | small-number arithmetic; `Partial` against `partial def` | P/P | 1.5 to 2 |
+| 3 | fannkuch | small arrays flipped in place | P/P | 2 to 4 |
+| 4 | n-body | floats in records, `sqrt` in the inner loop | P/P | 0.8 to 1.5: may win |
+| 5 | deriv (Lean's own) | pattern matching over a larger type, `Int`, text compare | P/P | 1.5 to 2.5 |
+| 6 | unionfind (Lean's own) | state and failure around an array changed in place | E/E | 10 to 50: lose badly |
+| 7 | nqueens | a handler that resumes several times (`Each`); Lean has no counterpart | E/P, mixed | 3 to 10 |
+| 8 | k-nucleotide | a map with text keys at scale | L/L | 3 to 5 tree against tree; 5 to 10 against Lean's hash map: lose badly |
+| 9 | logsum | text: split lines, read numbers, group, format a report | L/L | 3 to 6 |
+| 10 | pipeline | closures and `map`/`filter`/`fold` chains over lists and arrays | L/L | 2 to 4 |
+| 11 | validate | failure caught and recovered a million times | E/E | 5 to 30: lose badly |
+| 12 | stream-take | lazy streams (`Stream` against Lean's iterators) | L/L | 3 to 10 |
+| 13 | bigfact | big × big multiplication and printing a 99,000-digit number | P/P | 1 to 4 |
+| 14 | generic | one algorithm over an interface, at three instances | P/P | 3 to 6 |
+| 15 | interp | a small language's lexer, parser and evaluator, about 350 lines | E/E | 5 to 20 |
+| 16 | aoc-day | 2024 day 22 as it stands in `aoc/` (bit operations, a map of 4-tuples) | L/L | 3 to 6 |
 
 **What it would tell us.** (1) Whether months of work on the core ten made Stitchwort faster
 or only made those ten faster: the new set's ratio beside the core ten's 1.90 **[log]**, at
 the same commit, before anyone tunes for it. (2) The size of the effect gap on code that isn't
 a parser, which nothing measures today. (3) Where we lose for reasons we haven't looked at:
-text keys, interfaces, streams, failure. Half the set stays "sealed": in the repository, but
-never profiled or named in a speed lane's brief, so it keeps answering (1).
+text keys, interfaces, streams, failure. (1) is answered by the first measurement, taken
+before anything is tuned for these programs; every one of them may steer work after it.
 
 **Three present pairs fail the rule**: expressions, scan and dijkstra pair our library and
-ability code with hand-written Lean loops (§2.3). They stay, labelled as mixed.
+ability code with hand-written Lean loops (§2.3). They stay, labelled as mixed, and a second
+core mean puts their like-for-like rows in their places.
 
 ## 1. What the comparison is for
-
-There are three possible purposes, and one set can't serve all of them.
 
 | Purpose | Needs | Who looks |
 |---|---|---|
 | Steering compiler work | few programs, profiled daily, stable history | speed lanes |
 | Checking the gains are general | programs nobody has tuned for | Matt, at milestones |
-| A claim others can check | fair pairs, sources shown, losses shown | outsiders |
 
-**Recommendation: the new set is for the second, and is built so the third is possible.** The
-core ten keep steering. Reason: the ten have been profiled function by function since
-November (the log's entries name them in almost every heading), and the wide five were added in
-November for this purpose but have since been steered by too (rbmap, const-fold and mapops
-appear in the 23 December entries). There is no longer any program whose speed is a prediction
-rather than a result.
+The core ten keep steering. They have been profiled function by function since November (the
+log's entries name them in almost every heading), and the wide five were added in November to
+check generality but have since been steered by too (rbmap, const-fold and mapops appear in the
+23 December entries). There is no longer any program whose speed is a prediction rather than a
+result.
 
-**Keeping part unseen.** In a repository every agent can read, "unseen" can't mean secret. It
-doesn't need to: a benchmark is spoiled by being *optimised against*, not by being read. Three
-ways:
-
-- **A. Sealed by convention, in the repo (recommended).** `set = "sealed"` in
-  `programs.toml`. The rules: no speed lane's brief names a sealed program; `bench:instructions`,
-  `gap.py`'s successor and `--profile` runs leave the sealed set out unless `--sealed` is given;
-  only the milestone measurement (stage 6) passes it. The report gives each sealed program's
-  ratio, nothing below that (no profile, no hot function). When a sealed program is opened to
-  find out why it is slow, it moves to `set = "general"` in the same commit and a new program
-  is written to replace it. A test checks that no file under `docs/performance/` names a sealed program. Cost: it relies on briefs; a lane that greps can read the
-  sources, but has no numbers to aim at.
-- **B. Outside the repo** (a folder on Overmind). Truly unseen, but unreviewed, unversioned
-  with the compiler, and it rots at the first syntax change. Rejected.
-- **C. No sealed set; write fresh programs at each milestone.** Honest and simple, but each
-  milestone costs a lane, and the numbers can't be compared between milestones. This is the
-  fallback if A leaks.
-
-**The first run is the real hold-out.** Whatever is decided, all sixteen are unseen today. The
-first measurement is recorded before any change is made for them, and that table is kept for
-good (`bench/compare/history.toml`, keys `general_*` and `sealed_*`).
+The new set answers the second purpose once: **the first run is the prediction.** All sixteen
+are untuned today, so the first measurement is recorded before any change is made for them, and
+that table is kept for good (`bench/compare/history.toml`, keys `general_*`). After it the set
+is open: any of them may be profiled, named in a speed lane's brief and steered by (D4157). No
+claim is made outside the project (D4159), so nothing here is designed for an outside reader.
 
 ## 2. What makes a pair fair
 
@@ -134,7 +117,7 @@ The rule is in §0. Its parts, each with the reason:
   and that Lean's reference-counting operations are inline C from `lean.h` while most of ours
   are calls into the Rust library. The second is our design, not unfairness.
 - Lean version: the harness pins 4.34.1 (`bench/compare/lean/lean-toolchain`); the newest
-  release is 4.37.1, 17 December 2026 **[web]**. A claim made outside should use the newest.
+  release is 4.37.1, 17 December 2026 **[web]**.
 
 ### 2.3 Which present pairs fail the rule
 
@@ -145,13 +128,13 @@ Read from the Lean ports (`bench/compare/lean/Compare/*.lean`) and native-gap.md
 | expressions | `Std.Parse` (an ability) over `Text` | hand-written functions over a `ByteArray` and a position (`Expressions.lean:32-48`) | **fails twice**: E against P, characters against bytes. The fair rows exist already: `expressions-plain` against Lean is P/P (1.66 on 22 Dec **[log]**) |
 | scan | `Std.Parse` over `Text` | `Id.run do` loops over a `ByteArray` (`Scan.lean:7-36`) | **fails twice**, the same way; `scan-plain` is the P/P row (0.61 **[log]**) |
 | dijkstra | std's `Graph.distances` | the search written out over `Std.TreeSet` (`Dijkstra.lean`) | **fails**: library against written-out. Lean has no graph library in `Std` to pair with **[not verified]**, so the fair row is a written-out twin of ours |
-| matcher, disk, octopus, bridge, memory-game | records, lists, `Map`, arrays | `HashMap`, `TreeMap`, `Array`, `let mut` loops | pass on a reading of the Lean side only; I did not read our five programs line by line |
+| matcher, disk, octopus, bridge, memory-game | records, lists, `Map`, arrays; bridge and matcher read the input with `Std.Parse` | `HashMap`, `TreeMap`, `Array`, `let mut` loops; input by `splitOn` | P/P on reading both sides (SW-7551), except **bridge**, which is E/P: its `Std.Parse` reader is 60% of its cycles, so it too is mixed, with a `bridge-plain` twin. Differences the letters don't show: octopus is a grid of lists against a flat array, disk's part 1 lists against arrays, and matcher `Map` against `HashMap` |
 | binary-trees, pidigits, spectral-norm, const-fold, rbmap, rbmap-ck, mapops | same code shape both sides | | pass |
 
 With `--optimize` they are at 3.83, 2.01 and 2.80 **[log]**; only disk (3.43) is as far
 behind. They are honest measurements of "our idiomatic program against a good Lean
 program", and should stay; they are not measurements of the compiler, and the table should say
-so (D4160).
+so: they are labelled mixed, with a second core mean beside the first (D4160).
 
 ## 3. Effects
 
@@ -219,7 +202,7 @@ byte, plus the independent check named below. Lean files copied from `leanprover
 Apache-2.0 and keep their header; Benchmarks Game and effect-handlers-bench (MIT **[web]**)
 programs are written fresh from the task's description, nothing copied.
 
-**Open (may steer work once the first run is recorded):**
+**Programs 1 to 8:**
 
 1. **countdown** (E/E). Count down from N with `State.get`/`put`; effect-handlers-bench's
    `countdown`. New cost: one tail-resumptive operation, nothing else. Lean: `StateM`. Check:
@@ -257,7 +240,7 @@ programs are written fresh from the task's description, nothing copied.
    mean). Check: the three agree, and the k = 1 counts sum to the length. 1,000,000 bases.
    Expect 3 to 5 and 5 to 10.
 
-**Sealed:**
+**Programs 9 to 16:**
 
 9. **logsum** (L/L). A generated log of 300,000 lines (`time level key=value …`): split,
    read numbers, total per key and level, sort, print a 2,000-line aligned report, and a
@@ -307,7 +290,7 @@ removal is more general than §3.1 suggests.
 | **Cycles** (the ratio's basis) | macOS `/usr/bin/time -l`, "cycles elapsed"; least of 5, the runners alternating within each round, `null` subtracted (as `gap.py` does) | every row |
 | Instructions | the same run, "instructions retired" | every row; steady under load, so the before/after measure |
 | Peak memory | the same run, "maximum resident set size" | every row; it costs nothing more, and rbmap-ck's size was set by memory, not time |
-| Wall time | hyperfine, only for a table meant for outsiders, on a quiet Overmind | milestone only |
+| Wall time | hyperfine (`bench:compare`), on a quiet machine | beside the core ten, not here |
 | Compile time | wall, once, cold cache, both sides | its own table, never in a ratio |
 | Executable size | bytes, stripped | its own table |
 
@@ -316,15 +299,13 @@ removal is more general than §3.1 suggests.
   mean of 27, which describes none of them.
 - **One derived number for purpose (2):** the new set's P/P and L/L mean divided by the core
   ten's, at the same commit. Near 1 means the gains were general.
-- **How often.** Open set: with the core ten, whenever a speed lane measures. Sealed set:
-  at milestones only (after a named piece of compiler work lands, or monthly), by one command,
-  with the table going to the performance log.
-- **Into the harness.** `programs.toml` gains `set = "general" | "sealed"`, `style = "E/E"`,
-  and `lean = "Compare.Name"` so two entries can share a Stitchwort file (as the twins share an
-  input). `compare.py` prints the style column and the per-style means, and skips `sealed`
-  without `--sealed`. `gap.py` moves to `bench/compare/cycles.py` behind `task bench:cycles`,
-  takes `--set`, and adds the instruction and memory columns it already has the data for.
-  Python ports are optional for the new set (the harness already shows SKIP).
+- **How often.** With the core ten, whenever a speed lane measures.
+- **In the harness (built).** `programs.toml` has `set = "general"`, a `style` such as `"E/E"`
+  on every program, and `lean = "Compare.Name"` so two entries can share a Lean program.
+  `compare.py` prints the style column, the means by set and style and the like-for-like core
+  mean. `task bench:cycles` (`bench/compare/cycles.py`, from SW-7460's `gap.py`) measures
+  cycles, instructions and peak memory and takes `--set`. Python ports are optional for the new
+  set (the harness already shows SKIP).
 
 ## 6. Who writes the Lean, and how we know it is good
 
@@ -340,68 +321,31 @@ removal is more general than §3.1 suggests.
   20-minute attempt to speed each one up by rewriting, with any gain over 10% adopted.
 - **The same in reverse** for ours: the orchestrator's usual review, plus the rule that the
   Stitchwort side is the style the guide teaches, not a tuned one.
-- **Before anything is said outside**, one Lean user who is not us reads the Lean sources
-  (D4159).
 
-## 7. Decisions for Matt
+## 7. Matt's decisions (23 December 2026)
 
-**D4157: what is the new set for?**
-- *Problem.* Every program we measure against Lean has been tuned for, so we can't tell
-  whether Stitchwort got faster or those programs did.
-- *Change.* Sixteen new programs; the first run recorded before any tuning; eight then
-  "sealed": in the repo, run only at milestones, never profiled or named in a speed brief, and
-  replaced when one is opened up.
-- *What it should do.* Give a number that stays a prediction. Estimated cost: 5 agent-hours
-  to build, about 10 minutes of machine time a milestone.
-- *Options.* (a) all sixteen open, as the wide set was; (b) eight sealed by convention;
-  (c) no standing set, fresh programs each milestone.
-- **[rec: (b). (a) is spoiled within a month, as the wide five were; (c) costs a lane each
-  time and its numbers can't be compared between milestones.]**
-
-**D4158: the fairness rule.**
-- *Problem.* The same loop is 1.75 or 41 or 265 times Lean depending on whether it uses
-  abilities, and today's table mixes both kinds in one mean.
-- *Change.* Like with like (ability against monad, plain against plain, library against the
-  same kind of library), every row labelled, means per kind, mixed rows shown but not averaged.
-- *What it should do.* Nobody can read a compiler number as an effects number or the reverse.
-- *Options.* (a) like with like, labelled; (b) each language's natural program, one mean (the
-  present rule, D3342); (c) the identical algorithm written plainly on both sides only.
-- **[rec: (a). (b) hides a 20-fold spread in one figure; (c) measures only the backend and
-  says nothing about the language people will write.]**
-
-**D4159: what may be said outside.**
-- *Problem.* "1.9 times Lean" is true of ten tuned programs, three of them mixed pairs.
-- *Change.* No single figure is quoted outside. What may be published is the whole table (all
-  rows, losses included, both sources linked, Lean version and flags stated), after a Lean
-  user outside the project has read the Lean side.
-- *What it should do.* A claim that survives a Lean developer reading it.
-- *Options.* (a) nothing outside for now; (b) the whole table after an outside read; (c) a
-  headline mean.
-- **[rec: (b), and (a) until the outside read has happened.]**
-
-**D4160: the core ten's headline.**
-- *Problem.* expressions, scan and dijkstra fail the rule (§2.3): they measure our library
-  and ability code against plain Lean loops, and the core mean counts them as compiler rows.
-- *Change.* Keep the ten and their history as they are, label those three "mixed", and print
-  beside the core mean a second one in which each is replaced by its like-for-like row
-  (`expressions-plain`, `scan-plain`, and a written-out dijkstra twin).
-- *What it should do.* The steering number keeps its history; the honest compiler number sits
-  next to it. On 22 December's figures the swap would move the mean from 3.15 to about
-  2.2 **[estimated from native-gap.md §0 and §1, without `--optimize`; dijkstra's twin taken
-  as 2.6 times faster]**.
-- *Options.* (a) two means, as above; (b) rewrite the three Lean ports with a parser monad and
-  a library-shaped search, breaking the history; (c) leave it.
-- **[rec: (a).]**
+- **D4157, what the new set is for: all sixteen programs stay open.** There is no sealed or
+  holdout set. (The paper proposed sealing eight from speed work.)
+- **D4158, the fairness rule: like with like**, tried to see how it goes: ability against
+  monad, plain against plain, library against the same kind of library, every row labelled,
+  means per kind, mixed rows shown and not averaged.
+- **D4159, what may be said outside: moot.** Nothing is being published, so no outside reader
+  of the Lean sources is needed.
+- **D4160, the core ten's headline: both means.** The ten and their history stay;
+  expressions, scan and dijkstra are labelled mixed; beside the core mean a second one takes
+  their like-for-like rows (`expressions-plain`, `scan-plain`, `dijkstra-plain`). Building
+  the harness found `bridge` mixed too (§2.3); it is swapped the same way (`bridge-plain`). On
+  22 December's figures that moves 3.15 to about 2.2 **[estimated from native-gap.md §0 and §1,
+  without `--optimize`; dijkstra's twin taken as 2.6 times faster]**.
 
 **Calls I made:**
-- Cycles are the basis of every ratio; wall time only for outside tables.
+- Cycles are the basis of every ratio.
 - Python is optional for the new set.
 - No Koka or OCaml runner now; the multishot row is mixed and says so.
 - Lean's own files are used unchanged, `@[specialize]` and all; ports we write add none.
-- Lean stays at the harness's pinned version for steering; a published table uses the newest.
+- Lean stays at the harness's pinned version.
 - Defaults on both sides for every check and limit; no "limits off" column.
 - qsort is left out (fannkuch covers arrays in place); liasolver too (interp is the real program).
-- Sealed means "not optimised against", enforced by briefs and one test, not secrecy.
 - Each E/E program gets a plain Stitchwort twin where it takes under an hour.
 - The §3.1 finding is filed as a ticket and not investigated here.
 
@@ -412,15 +356,15 @@ under an hour) and scaled by the 0.33 median.
 
 | Stage | Work | Model | Estimate | Checks it runs |
 |---|---|---|---|---|
-| 1 | Harness: `set`, `style`, `lean` keys; per-style means; `--sealed`; `gap.py` to `bench/compare/cycles.py` with instructions and memory; the test that sealed names stay out of the log and briefs | Sonnet | 40 min | `test_compare_partial.py`, `test_instructions.py`, a new `test_cycles.py` |
-| 2 | Open A: countdown, collatz, fannkuch, n-body, with countdown's plain twin | Sonnet | 45 min | `task bench:compare:check -- NAMES` |
-| 3 | Open B: deriv, unionfind (Lean's files), nqueens, k-nucleotide (absorbs SW-2457) | Sonnet | 60 min | the same |
-| 4 | Sealed A: logsum, pipeline, validate, stream-take, with validate's twin | Sonnet | 60 min | the same |
-| 5 | Sealed B: bigfact, generic, aoc-day (Lean port of 2024 day 22) | Sonnet | 45 min | the same |
+| 1 | Harness: `set`, `style`, `lean` keys; per-style means; `gap.py` to `bench/compare/cycles.py` with instructions and memory | Sonnet | 40 min | `test_compare_partial.py`, `test_instructions.py`, a new `test_cycles.py` |
+| 2 | Programs 1 to 4: countdown, collatz, fannkuch, n-body, with countdown's plain twin | Sonnet | 45 min | `task bench:compare:check -- NAMES` |
+| 3 | Programs 5 to 8: deriv, unionfind (Lean's files), nqueens, k-nucleotide (absorbs SW-2457) | Sonnet | 60 min | the same |
+| 4 | Programs 9 to 12: logsum, pipeline, validate, stream-take, with validate's twin | Sonnet | 60 min | the same |
+| 5 | Programs 13, 14 and 16: bigfact, generic, aoc-day (Lean port of 2024 day 22) | Sonnet | 45 min | the same |
 | 6 | interp, both sides | Sonnet | 60 min | the same |
 | 7 | Lean review (§6), paper | Opus | 40 min | none |
 | 8 | Fixes from the review | DeepSeek | 20 min | `bench:compare:check` |
-| 9 | First measurement on a quiet machine, the table into the performance log and `history.toml`, findings filed | Sonnet, on Overmind | 30 min | `task bench:cycles -- --sealed` |
+| 9 | First measurement on a quiet machine, the table into the performance log and `history.toml`, findings filed | Sonnet, on Overmind | 30 min | `task bench:cycles -- --set general` |
 
 Stages 2 to 6 touch separate folders and can run side by side after 1. File now, separately:
 **`State` in a loop is 41 times Lean, and 265 with `Fail` beside it** (§3.1; reproducer
@@ -452,6 +396,5 @@ Stages 2 to 6 touch separate folders and can run side by side after 1. File now,
 - How Lean handles deep recursion (I believe a guard page and "Stack overflow detected", from
   forum threads only), so the "checks" row says nothing firm about Lean's stack.
 - Lean's iterator API (stream-take) and whether `Std` has a public parser library.
-- Our five core programs marked "pass on a reading of the Lean side only" (§2.3).
 - Every "expect" figure in §0 and §4 except countdown's.
 - The Benchmarks Game's licence: nothing is copied from it, so it wasn't needed.
