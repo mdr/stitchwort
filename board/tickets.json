@@ -69138,15 +69138,17 @@
     {
       "id": 7468,
       "title": "clippy --all-targets fails on crates/native/tests/it/handler_direct.rs:1373 (useless_format, SW-7400)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "76ea7c57f4"
+      ]
     },
     {
       "id": 7469,
@@ -69310,17 +69312,20 @@
     {
       "id": 7478,
       "title": "[Opus] Native: cheaper Nat number tests, both operands at once; probe on memory-game-plain first, stop under 8% (leaner-native-code.md, stage 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:19: started on Opus, expected 60 min, the first 20 a trial (stop under 8% on memory-game-plain).",
+      "body": "23 Dec 01:19: started on Opus, expected 60 min, the first 20 a trial (stop under 8% on memory-game-plain).\n\n23 Dec 02:06: tried and stopped (orchestrator's call, bar set before the timing). All three edits: core ten -2.2% instructions but -1.5% cycles (needed 2), memory-game 0% (needed 5), const-fold 1.6% worse. Tests at a word's edges merged; code on lane/SW-7478-trial. Model result: Opus, worked, about 45 min of work (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "053cc582b0",
+        "1a73dc632c"
+      ]
     },
     {
       "id": 7479,
@@ -69518,16 +69523,16 @@
     {
       "id": 7491,
       "title": "[Opus] Optimiser: copy a function that walks a list for the std function feeding it (ceiling 70% of 416 sites); first rerun list-cost.sh and the disk ladder after SW-7490/7477: only if a list still costs over 80 instructions an element (natural-code-fast.md 3a)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 02:06: started on Opus: measure in cycles first, then a design of two pages. Expected 60 min.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69625,16 +69630,18 @@
     {
       "id": 7498,
       "title": "Clippy: useless_format at crates/native/tests/it/handler_direct.rs:1373",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "chore"
       ],
-      "body": "Seen by SW-7483 and SW-7484.",
+      "body": "Seen by SW-7483 and SW-7484.\n\nSame as SW-7468.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "76ea7c57f4"
+      ]
     }
   ]
 }
