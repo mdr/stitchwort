@@ -70553,14 +70553,14 @@
     {
       "id": 7553,
       "title": "Lean benchmarks 3: deriv, unionfind, nqueens and k-nucleotide in both languages (absorbs SW-2457)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "review",
+      "agent": "Sonnet",
+      "where": "lane/SW-7553",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "§4 items 5-8.",
+      "body": "§4 items 5-8.\n\nDone on lane/SW-7553: deriv, unionfind (+unionfind-plain), nqueens (12), k-nucleotide (+k-nucleotide-hash), outputs byte-identical both sides. First look, cycles ours/Lean: deriv 20.6G/2.0G, unionfind 48.9G/0.75G (plain 1.2G), nqueens 23.9G/0.84G, k-nucleotide 22.9G/11.4G (hash 4.5G), one run each under load. Lean's unionfind is tests/compile_bench/unionfind.lean (124876f273); tests/bench/unionfind_clean.lean, which the note cites, is Lean 3. No harness key keeps k-nucleotide-hash out of the means yet.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
