@@ -204,10 +204,9 @@ impl Session {
             Err(CallError::Other(d)) => Err(d),
             Err(CallError::Type { span, ty }) => {
                 // `Files` was allowed in `main`'s row once, and reads as if
-                // it should be: say what to write now.
-                let files = ty
-                    .split(|c: char| !c.is_alphanumeric() && c != '.')
-                    .any(|word| word == "Files" || word == "Std.Files");
+                // it should be: say what to write now. It is the library's
+                // `Files` if `main` runs in a row with that added.
+                let files = self.fits_with_files("main");
                 let error = Diagnostic::error(
                     "E-MAIN-TYPE",
                     "`main` must have type `() -> {IO} ()` or `() -> {IO} ExitStatus`, with either of `Fail` and `Partial` added to the row",
@@ -224,6 +223,24 @@ impl Session {
                 })
             }
         }
+    }
+
+    /// Whether a call of `name` checks in `main`'s largest row with the
+    /// library's `Files` added, returning `()` or an `ExitStatus`: whether
+    /// `Files` is all that keeps it from running. `Std.Files` doesn't
+    /// resolve unless the library's file is loaded, and then no call checks.
+    fn fits_with_files(&mut self, name: &str) -> bool {
+        [
+            format!("((u => {name} ()) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} ()) ()"),
+            format!(
+                "((u => Std.ExitStatus.toNat ({name} ())) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} Std.Nat) ()"
+            ),
+        ]
+        .iter()
+        .any(|call| {
+            self.parse_internal("<main>", call)
+                .is_ok_and(|expr| self.elab.infer_expr_to_run(&expr).is_ok())
+        })
     }
 
     /// Elaborates a call of the definition `name` at `index` (the first of

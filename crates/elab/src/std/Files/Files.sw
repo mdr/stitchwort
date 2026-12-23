@@ -1,10 +1,12 @@
 --| `Files`: read and write whole text files, list folders and ask what a
 --| path is. Every operation returns a `Result`, so a missing file is a value
---| the program handles, not a crash. Code that touches the disk says
---| `{Files}` in its row; code that says only `{IO}` can't. `main` wraps its
---| body in [`Files.onDisk`] (`def main(): {IO} () := Files.onDisk (() =>
---| …)`), which performs the operations on the real disk, with the program's
---| own permissions. Checking and testing never do: in a test,
+--| the program handles, not a crash. Code whose row is only `{Files}`
+--| touches files and nothing else, and its handler decides which: a pretend
+--| disk, or the real one. (`{IO}` promises nothing: it is everything outside
+--| the program, the disk included.) `main` wraps its body in
+--| [`Files.onDisk`] (`def main(): {IO} () := Files.onDisk (() => …)`),
+--| which performs the operations on the real disk, with the program's own
+--| permissions. Checking and testing never do: in a test,
 --| [`Files.simulate`] runs the same code against a [`Disk`] held in memory.
 --|
 --|   def shout (path: Path): {Files} (Result () FileError) := match Files.read path with
@@ -378,6 +380,15 @@ test "a host's answers: each error keeps the operation's path" :=
   let path := "notes/a.txt".toPath
   [1, 2, 3, 4, 5].map (kind => Files.readAnswer path (Host.Wire.Items [Host.Wire.Number kind]))
     == [Err (NotFound path), Err (NotPermitted path), Err (NotAFile path), Err (NotAFolder path), Err (NotText path)]
+
+test "a host's answers: the kinds, and ones of no known shape" :=
+  let path := "notes".toPath
+  [0, 1, 2, 7].map (kind => Files.hostKind (Host.Wire.Number kind)) == [File, Folder, Other, Other]
+    ∧ Files.hostKind Host.Wire.Absent == Other
+    ∧ Files.hostEntry (Host.Wire.Words "a.txt") == { name = "", kind = Other }
+    ∧ Files.infoAnswer path (Host.Wire.Items [Host.Wire.Number 1]) == Err (NotFound path)
+    ∧ Files.listAnswer path (Host.Wire.Items [Host.Wire.Number 4]) == Err (NotAFolder path)
+    ∧ Files.infoAnswer path Host.Wire.Absent == Err (OtherError path "there is no disk here")
 
 test "a host's answers: a listing and what a path is" :=
   let path := "notes".toPath

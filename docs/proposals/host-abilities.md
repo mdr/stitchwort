@@ -602,10 +602,11 @@ gets `E-MAIN-TYPE` with a note saying to wrap its body in `Files.onDisk`.
 - **Where this differs from §5.3's table.** The playground still answers
   each operation with a `FileError` ("operation not supported on this
   platform", from the Rust standard library's stub), because the rows exist
-  there too; it doesn't stop the run. `E-JS-FILES` stays, raised before
-  anything runs for a program that reaches `Files.onDisk`: the rows have no
-  JavaScript bodies yet, and without the check the first read would stop a
-  program half way with stage 1's "this runner can't perform `file.read`".
+  there too; it doesn't stop the run. `E-JS-FILES` becomes `E-JS-HOST`, raised
+  before anything runs for a program that reaches a definition calling
+  `IO.host` and holding the name of a row without JavaScript (the disk's,
+  and the sockets'): without the check the first read would stop a program
+  half way with stage 1's "this runner can't perform `file.read`".
 - **Speed.** The self-hosted formatter, built natively, over all 5,465
   `.sw` files of the repository (19.7 MB) in batch mode, three runs each,
   alternating, on a machine at load 100: 14.2 s of processor time before
@@ -614,36 +615,17 @@ gets `E-MAIN-TYPE` with a note saying to wrap its body in `Files.onDisk`.
   rule didn't fire. A written text is copied once more than before (into the
   `Wire`); a read one is still moved.
 
-**What the bytes type needs here, once** (for `IO.readBytes`, a `Files`
-read as `Bytes`, and stage 3's sockets; whichever lane comes first adds
-it). `Words` is checked UTF-8 on both sides, so bytes can't ride in it, and
-`Items` of `Number` costs a list cell and a number a byte.
-
-1. A fifth constructor, `Host.Wire.Bytes (bytes: Bytes)`. `Host.Wire` is
-   declared in `std/core/IO.sw` and `Bytes` in `std/Bytes/` (SW-7669), which
-   the core can't name: the bytes types move to the core first (SW-7669's
-   lane says only the two types need to).
-2. Rust: `Wire::Bytes(Vec<u8>)`; the registry's `WireBytes`; the shape
-   `wire_bytes` and its cell (`crates/rt/src/cells.rs`, with the count in
-   `tests/it/cells.rs`).
-3. The three conversions, each one more arm: `wire_of` and `wire_value` in
-   `crates/rt/src/run.rs`, `Session::wire_of` and `Shapes::wire_value` in
-   `crates/driver/src/run.rs`, and `fromWire` and `toWire` in the JavaScript
-   runner (a `Uint8Array`). The answer should move its buffer into the
-   value (the runtime's `Value::Bytes` is a piece of a shared buffer, so a
-   `Vec<u8>` becomes one without a copy), as `Words` does; an argument is
-   copied, unless `Wire::Bytes` holds that shared piece itself, which is the
-   choice to make then: it saves the copy on every `send` and file write,
-   and puts a runtime type into `Wire`, which is otherwise plain owned data.
-4. A round trip of bytes through `wire.echo` on every runner
-   (`crates/cli/tests/running/host.rs`), including bytes that aren't UTF-8
-   and an empty one; the prelude's hash snapshot.
-
-Then a file read as bytes is a row `file.readBytes` with this stage's
-answer shape (`Items [Number 0, Bytes …]`, the same error numbers, never 5),
-and `file.read` can stay as it is, or become that row with the UTF-8 check
-in std. Sockets need the variant for what they send and receive, and
-`HostState` for their handles, which is §4.3 and not `Wire`'s business.
+**Bytes, with stage 3's `Wire` (SW-7709).** `Host.Wire.Bytes (bytes:
+Bytes)` exists once the sockets lane is in, with `Byte` and `Bytes` in the
+core, `Wire::Bytes(Vec<u8>)` in Rust and an arm in each runner's two
+conversions. So a file read as bytes needs no more of `Wire`: it is a row
+`file.readBytes` with this stage's answer shape (`Items [Number 0, Bytes
+…]`, the same error numbers, never 5) and a clause in `Files.onDisk`, and
+`file.read` can stay as it is, or become that row with the UTF-8 check in
+std. `IO.readBytes` is `IO`'s own operation and doesn't cross the table.
+The file rows are marked as not waiting (`waits: false`): a regular file
+answers at once, and the runners never wrote the program's output out
+before a file operation.
 
 ## 6. The questions that are Matt's
 

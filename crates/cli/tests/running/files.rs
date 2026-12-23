@@ -183,7 +183,7 @@ fn start_folder(name: &str) -> PathBuf {
 #[test]
 fn files_scripts_agree_with_the_model_on_each_runner() {
     let sources = work_dir("conformance-sources");
-    let mut runners: Vec<&[&str]> = vec![&[], &["--reference"]];
+    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"]];
     if cfg!(feature = "native") {
         runners.push(&["--native"]);
     }
@@ -315,7 +315,7 @@ def main(): {IO} () := Files.onDisk (() =>
 "#,
     )
     .expect("write the program");
-    let mut runners: Vec<&[&str]> = vec![&[], &["--reference"]];
+    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"]];
     if cfg!(feature = "native") {
         runners.push(&["--native"]);
     }
@@ -395,6 +395,68 @@ fn a_main_with_files_in_its_row_is_told_to_wrap_its_body() {
     }
 }
 
+/// The note about `Files.onDisk` is for the library's `Files` only, and a
+/// `Files.read` in a `main` without the wrapper is told of it too.
+#[test]
+fn the_advice_to_wrap_main_is_for_the_library_s_files() {
+    let dir = work_dir("advice");
+    let own = dir.join("own.sw");
+    std::fs::write(
+        &own,
+        "ability Files where\n  ping: () → {Files} ()\n\n\
+         def main(): {Files, IO} () := Files.ping ()\n",
+    )
+    .expect("write the program");
+    let errors = text(&run(&dir, &[], &own, &[]).stderr);
+    assert!(
+        errors.contains("[E-MAIN-TYPE]") && !errors.contains("Files.onDisk"),
+        "{errors}"
+    );
+    let bare = dir.join("bare.sw");
+    std::fs::write(
+        &bare,
+        "import Std (Files, IO, Path, Result)\n\n\
+         def main(): {IO} () := IO.print \"${(Files.read \"a\".toPath).isOk}\"\n",
+    )
+    .expect("write the program");
+    let errors = text(&run(&dir, &[], &bare, &[]).stderr);
+    assert!(
+        errors.contains("[E-ABILITY]") && errors.contains("wrap the body in `Files.onDisk`"),
+        "{errors}"
+    );
+}
+
+/// `--js` refuses a program that calls a host operation Node has no code
+/// for by `IO.host` itself, before it prints; a program that only holds
+/// such a name as a text runs.
+#[test]
+fn js_refuses_by_the_operations_a_program_calls() {
+    let dir = work_dir("js-names");
+    let direct = dir.join("direct.sw");
+    std::fs::write(
+        &direct,
+        "import Std (Host, IO)\n\n\
+         def main(): {IO} () :=\n  IO.print \"start\"\n  \
+         IO.print \"${(IO.host (\"file.read\", Host.Wire.Words \"a.txt\")).asText}\"\n",
+    )
+    .expect("write the program");
+    let ran = run(&dir, &["--js"], &direct, &[]);
+    assert_eq!(text(&ran.stdout), "");
+    let errors = text(&ran.stderr);
+    assert!(
+        errors.contains("[E-JS-HOST]") && errors.contains("the host operation `file.read`"),
+        "{errors}"
+    );
+    let mention = dir.join("mention.sw");
+    std::fs::write(
+        &mention,
+        "def main(): {IO} () := IO.print \"file.read and net.send are names\"\n",
+    )
+    .expect("write the program");
+    let ran = run(&dir, &["--js"], &mention, &[]);
+    assert_eq!(text(&ran.stdout), "file.read and net.send are names\n");
+}
+
 /// The program the invariant test checks: `main` overwrites its own source
 /// and writes a marker file, and a test runs the same code, handled by
 /// `Files.simulate`.
@@ -456,7 +518,7 @@ fn files_under_js_is_refused() {
     let ran = run(&dir, &["--js"], &source, &[]);
     assert!(!ran.status.success());
     assert!(
-        text(&ran.stderr).contains("E-JS-FILES"),
+        text(&ran.stderr).contains("E-JS-HOST"),
         "{}",
         text(&ran.stderr)
     );
@@ -487,7 +549,7 @@ def main(): {IO, Fail, Partial} () := Files.onDisk (() =>
 fn a_main_with_files_io_fail_and_partial_runs_on_each_runner() {
     let source = work_dir("every-source").join("every.sw");
     std::fs::write(&source, EVERY_ABILITY).expect("write the program");
-    let mut runners: Vec<&[&str]> = vec![&[], &["--reference"]];
+    let mut runners: Vec<&[&str]> = vec![&[], &["--machine"], &["--reference"]];
     if cfg!(feature = "native") {
         runners.push(&["--native"]);
     }
