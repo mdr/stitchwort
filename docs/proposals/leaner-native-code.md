@@ -373,7 +373,100 @@ the known kinds, which won't be built either
 - dijkstra spends about a fifth of its instructions changing balanced-tree
   maps, which include `Graph.distances`' queue. I didn't split them further.
 
-## 7. What I couldn't explain
+## 7. Small results, and the reuse copies (SW-7501, 23 December 2026)
+
+Measured on `main` at `19a5807ecb`, before loop records (SW-7484). Cycles are the
+ordinary build's, least of 3, alternated on a quiet machine; the same executable against
+itself moved by at most 0.4%. Every output was checked.
+[Probes](../reviews/SW-7501-probes/README.md).
+
+**Returning small results without a cell: don't build it.** The line was 3% of cycles on
+the core ten, or 10% on two natural programs.
+
+- *How often* [counted on the machine]: cells a function has just made, which the
+  immediate caller takes apart, are 6.8% of the core ten's cells on average: scan 22%,
+  dijkstra 19%, expressions 16%, bridge 10%, disk 2.5%, the rest none. Of twenty AoC days the
+  median is 4.6% and the highest 2025 day 9, 27%. The formatter has 6 to 10%.
+  About half the core ten's come from a function known at the call.
+- *What it saves:* a prototype hands the fields over in fixed slots, for known functions;
+  a caller that needs a cell builds one. Over the same build without it, both with no
+  reuse copies: core ten -0.1%, 2025 day 9 -0.4%, scan 0.0%. Two hand-specialised twins
+  gain more: scan-mechanical -6.4%, scan-specialised -5.0%.
+- *Left out:* functions called as values; results handed to a match's own helper
+  function (55% of matcher's cells); functions that also return a constant.
+- *Why so little:* a cell from the free list is nearly free. A loop that takes an
+  `Option` apart costs 42.2 cycles a turn with no reuse copies, and 42.7 when the call
+  returns a plain number instead.
+
+**What the joined loops of [walker-copies.md](walker-copies.md) lost was the reuse copy,
+not the cell.** The loop takes the `Some` apart, keeps its emptied cell, and passes it to
+its own next turn. That turn is a second function, `loop[reuse]`, so a jump becomes a real
+tail call with every carried value moved, and the way back is another.
+
+| cycles a turn | today | the copy jumps to itself | no copies | the call returns a number |
+|---|---:|---:|---:|---:|
+| nothing carried | 54 | 49 | 42 | 43 |
+| 6 values carried | 82 | 59 | 52 | 53 |
+
+(The second column is from an earlier run, under load.)
+
+**Two steps blamed on parameter counts are the inliner's size limits.** SW-7484's
+`call-3-12` keeps its helper as two calls a turn, where `call-3-11` has it inlined: 206
+cycles against 120, and 129 with `CONTEXT_SIZE` raised from 80 to 140. SW-7491's loop of 13
+parameters stays two functions where the narrower one became one; raising that limit didn't
+change it, so it is probably the other limit, `INLINE_SIZE` (read from the code, not tested).
+
+**The reuse copies no longer pay on the core ten.** They were built (SW-2391) when a new
+cell was dear; since SW-7476 it isn't. Change in cycles:
+
+| | no copies | copies only of functions that build the cell themselves |
+|---|---:|---:|
+| **core ten** | **-3.0%** | **-2.1%** |
+| bridge | -9.3% | -9.4% |
+| dijkstra | -8.4% | -5.0% |
+| octopus | -5.3% | -5.5% |
+| matcher | -4.8% | -0.3% |
+| expressions-plain | -11.6% | -5.3% |
+| scan | +0.6% | +1.4% |
+| rbmap | +3.1% | +0.1% |
+| scan-mechanical | +3.3% | +0.9% |
+| const-fold | -1.5% | **+53%** |
+| 2025 day 9 | **+14.6%** | +0.8% |
+
+So neither can simply be switched. Why const-fold slows by half with 0.6% more
+instructions isn't known; its peak memory rises 7%. What becomes of the emptied cells
+passed fits most rows, though not const-fold's [counted]:
+
+| | cells passed | filled | passed on | freed unused | calls passed nothing |
+|---|---:|---:|---:|---:|---:|
+| rbmap | 71.3 M | 54.6 M | 16.8 M | 0 | 0 |
+| 2025 day 9 | 4.18 M | 0.50 M | 3.56 M | 0.12 M | 0.01 M |
+| scan-mechanical | 12.0 M | 7.8 M | 2.1 M | 2.0 M | 0.1 M |
+| dijkstra | 6.1 M | 0.8 M | 0.1 M | 5.1 M | 0.01 M |
+| const-fold | 5.2 M | 0 | 0 | 5.2 M | 0 |
+| bridge | 1.3 M | 0.8 M | 0.3 M | 0.3 M | 50.5 M |
+
+**Options, cheapest first.** Only the first and last are measured.
+
+1. *The copy jumps to itself*, with an empty token when the turn has none. About ten lines.
+   Keeps all of rbmap's and scan-mechanical's gain. It mends the loops above, but no core
+   ten or wide program moves (0.0% of instructions). Keeping the token in a local across the turn is the same code.
+2. *Free an unused token in line*, not through the runtime. Keeps every gain. Aimed at
+   dijkstra and const-fold; does nothing for bridge, whose tokens are mostly empty.
+3. *Copy a function only if every path through it fills the token or passes it on.* Should
+   keep rbmap's gain, where none is wasted, and most of what the first column wins.
+   scan-mechanical and 2025 day 9 waste some, so may lose theirs. A count of
+   which copies pass the rule is the cheapest disproof.
+4. *No copy where a loop carries more than N values:* no. The loop that carries nothing
+   loses too.
+5. *No copies.* The first column: it gives up rbmap's 3%, scan-mechanical's 3% and 2025
+   day 9's 15%.
+
+I recommend trying 3, with 1 beside it, on `main` as it is now. Loop records already stops
+such a loop passing on the cells its turns take apart, but only for loops it made itself.
+That may change memory-game and disk; neither gained much here (+1.2% and -1.9%).
+
+## 8. What I couldn't explain
 
 - **const-fold's last 4.6 G.** With every edit and clang it still runs 9.4 G
   to Lean's 4.8. The limit checks are 1.0 of it. The rest is not located.
@@ -386,7 +479,7 @@ the known kinds, which won't be built either
 - **Today's distance from Lean** came out as 2.68 and 2.20 here, where SW-7460
   gives 2.77 and 2.25. I didn't rerun Lean, so read the ratios to about 4%.
 
-## 8. Questions for Matt
+## 9. Questions for Matt
 
 - **D4148: build stage 1 now?** [rec: yes]
   - The problem: freeing a dead cell costs us about 155 to 205 instructions, a
