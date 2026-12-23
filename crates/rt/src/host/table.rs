@@ -24,6 +24,8 @@ pub enum Wire {
     Number(BigInt),
     Words(String),
     Items(Vec<Wire>),
+    /// What a file or a connection holds, as it is.
+    Bytes(Vec<u8>),
 }
 
 /// How deeply `Items` may nest in an argument. Reading and building a
@@ -44,8 +46,9 @@ pub struct Operation {
     pub name: &'static str,
     pub native: fn(&mut HostState, Wire) -> Wire,
     /// For the JavaScript runner: a function from the argument to the
-    /// answer, with `null` for `Absent`, a `bigint`, a string, or an array
-    /// of these. `None` if that runner can't perform it.
+    /// answer, with `null` for `Absent`, a `bigint`, a string, an array of
+    /// these, or a `Uint8Array` for `Bytes`. `None` if that runner can't
+    /// perform it.
     pub js: Option<&'static str>,
 }
 

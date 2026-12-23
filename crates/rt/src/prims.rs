@@ -1711,6 +1711,8 @@ mod text_chars_tests {
             wire_number: 0,
             wire_words: 0,
             wire_items: 0,
+            wire_bytes: 0,
+            bytes_buffered: 0,
             console_record: 0,
             stop: 0,
             files: FileShapes::NONE,

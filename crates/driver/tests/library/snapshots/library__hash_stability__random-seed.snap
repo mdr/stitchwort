@@ -2,8 +2,8 @@
 source: crates/driver/tests/library/hash_stability.rs
 expression: lines
 ---
-Main.main 22b58f2c4617d8cb0392e1fa1c68428f23f6be7caca62b9ea268122ea4116cf6
-Main.test "main under simulate rolls the same every time" d5a4364982c287c7f1e85bf4cb21ff7af93a36f60da72dff89107ef0e9ff0870
-Main.test "the seed is 0 under simulate" 77b6fa49b70a761ded9964de4d5c792d2c6da830d7394b1c65dffad4784f9899
-Main.test "simulateWith gives the seed" 88b7f3aced6e5e433d3a42d5cd2a806bdb58efc83f2a74ff004fa39ddd11600b
-Main.test "main under simulateWith rolls what that seed gives" 3827464c1f940c5d2598d20694ac86781a359f478a13eb8e5e22f5dfc58a255f
+Main.main 196ed61a008e83ab75a5e934746d332f95e4a43e3e3f1595c8ebb4bd57745c9e
+Main.test "main under simulate rolls the same every time" 98597738e9cbb1a2a1b747253fe435e1baf526f1ab04a4f4b879893b96469b93
+Main.test "the seed is 0 under simulate" 19fdbfbc89ee203b7cb846ebd7091de0f1f972b21fbfb7ab8f68f757a9ce94fc
+Main.test "simulateWith gives the seed" dceb92fc1fcf2b68a4f6a48bc4066aed30624cc274a480587d20f2545e327e74
+Main.test "main under simulateWith rolls what that seed gives" b0081143848ff599e0232cd33d06ce761e65ec2a1125586167797e766d9951cc

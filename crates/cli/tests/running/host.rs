@@ -43,6 +43,7 @@ def leaf: (wire: Host.Wire) → Text
   | Host.Wire.Number value => "${value}"
   | Host.Wire.Words text => "'${text}'"
   | Host.Wire.Items _ => "deeper"
+  | Host.Wire.Bytes _ => "bytes"
 
 def inner: (wire: Host.Wire) → Text
   | Host.Wire.Items items => "[${(items.map leaf).joinWith " "}]"
@@ -60,6 +61,56 @@ def main(): {IO} () := samples.forEach (sample => IO.print (render (IO.host ("wi
 "#;
 
 const ECHO_SAYS: &str = "absent\n0\n42\n-1\n-9223372036854775809\n340282366920938463463374607431768211456\n''\n'héllo, wörld ✓'\n[]\n[absent 7 'x' [[] -7]]\n";
+
+/// Sends bytes to the host and compares and prints what comes back, in a
+/// program that doesn't import the library's `Bytes`: a `Host.Wire` can
+/// hand any program one, so `==` and printing are in the core.
+const WIRE_BYTES: &str = r#"import Std (Host, IO)
+
+def sample (): Std.Bytes := {
+  toList = [
+    { value = 0, small = byComputing },
+    { value = 13, small = byComputing },
+    { value = 10, small = byComputing },
+    { value = 128, small = byComputing },
+    { value = 255, small = byComputing }
+  ]
+}
+
+def back: (wire: Host.Wire) → Text
+  | Host.Wire.Bytes bytes => "${bytes == sample ()} ${bytes}"
+  | _ => "not bytes"
+
+def main(): {IO} () :=
+  IO.print (back (IO.host ("wire.echo", Host.Wire.Bytes (sample ()))))
+  IO.print (back (IO.host ("wire.echo", Host.Wire.Bytes { toList = [] })))
+  match IO.host ("wire.echo", Host.Wire.Items [Host.Wire.Bytes (sample ()), Host.Wire.Number 1]) with
+    | Host.Wire.Items [inner, Host.Wire.Number 1] => IO.print "inside items: ${back inner}"
+    | _ => IO.print "inside items: lost"
+"#;
+
+const WIRE_BYTES_SAYS: &str = "True Bytes.fromNats [0, 13, 10, 128, 255]\nFalse Bytes.fromNats []\ninside items: True Bytes.fromNats [0, 13, 10, 128, 255]\n";
+
+/// Every byte value, a text's UTF-8 and a buffer of 10,240 bytes, there and
+/// back, read with the library's `Bytes`.
+const MANY_BYTES: &str = r#"import Std (Bytes, Host, IO, List)
+
+def every: Bytes := Bytes.fromNats (List.range 0 256)
+
+def back (sent: Bytes): {IO} Text := match IO.host ("wire.echo", Host.Wire.Bytes sent) with
+  | Host.Wire.Bytes bytes => "${bytes == sent} ${bytes.length} ${(bytes.drop (bytes.length - 3)).toNats}"
+  | _ => "not bytes"
+
+def main(): {IO} () :=
+  IO.print (back every)
+  IO.print (back (Bytes.concat (List.replicate 40 every)))
+  IO.print (back (every.slice 7 9))
+  match IO.host ("wire.echo", Host.Wire.Bytes "héllo, wörld ✓".utf8) with
+    | Host.Wire.Bytes bytes => IO.print "${bytes.toText}"
+    | _ => IO.print "not bytes"
+"#;
+
+const MANY_BYTES_SAYS: &str = "True 256 [253, 254, 255]\nTrue 10240 [253, 254, 255]\nTrue 2 [7, 8]\nSome \"héllo, wörld ✓\"\n";
 
 /// Asks for a host operation no runner has.
 const UNKNOWN: &str = r#"import Std (Host, IO)
@@ -134,7 +185,7 @@ fn build_and_run(dir: &Path, flags: &[&str], name: &str) -> Output {
     run_with_input(command, b"")
 }
 
-/// What each of the four programs does, given a way to run one.
+/// What each of the programs does, given a way to run one.
 fn check(how: &str, run: impl Fn(&str) -> Output) {
     let ran = run("host.sw");
     assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
@@ -142,6 +193,14 @@ fn check(how: &str, run: impl Fn(&str) -> Output) {
     let ran = run("echo.sw");
     assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
     assert_eq!(text(&ran.stdout), ECHO_SAYS, "{how}");
+    for (name, says) in [
+        ("wire-bytes.sw", WIRE_BYTES_SAYS),
+        ("many-bytes.sw", MANY_BYTES_SAYS),
+    ] {
+        let ran = run(name);
+        assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
+        assert_eq!(text(&ran.stdout), says, "{how}: {name}");
+    }
     // What was printed first still appears; the variable's value, which the
     // run has, is in neither stream.
     let ran = run("unknown.sw");
@@ -170,6 +229,8 @@ fn sources(name: &str) -> std::path::PathBuf {
     for (file, source) in [
         ("host.sw", CLOCK_AND_ENV),
         ("echo.sw", ECHO),
+        ("wire-bytes.sw", WIRE_BYTES),
+        ("many-bytes.sw", MANY_BYTES),
         ("unknown.sw", UNKNOWN),
         ("deep.sw", DEEP),
     ] {

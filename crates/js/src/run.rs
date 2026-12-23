@@ -416,6 +416,14 @@ impl Shapes {
             ctor_of(Builtin::WireItems)?.1,
             &["wireList"],
         )?;
+        // Its field is a `Bytes`, which this runner stores as its list of
+        // bytes, each a bigint (`Data::unboxed_field`).
+        ctor(
+            "wireBytes",
+            wire,
+            ctor_of(Builtin::WireBytes)?.1,
+            &["wireBuffer"],
+        )?;
         // `Fail`'s one operation, once its library file has loaded: a `main`
         // that may fail loads it.
         if let Some(fail) = g.env.registry().loaded_data(Builtin::Fail) {
@@ -726,7 +734,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
   const HOST = new Map([
 @HOST_OPERATIONS@  ]);
   // A `Host.Wire` as plain data, and back. `Items` may nest `room` deep,
-  // as on the other runners. An answer that is none of the four is
+  // as on the other runners. An answer that is none of the five is
   // `Absent`.
   const fromWire = (wire, room) => {
     switch (wire.tag) {
@@ -744,6 +752,13 @@ import { execFileSync as __execFileSync } from "node:child_process";
         }
         return items;
       }
+      case SHAPE.wireBytes: {
+        const bytes = [];
+        for (let l = wire[SHAPE.wireBuffer]; l.tag === SHAPE.cons; l = l[SHAPE.tail]) {
+          bytes.push(Number(l[SHAPE.head]));
+        }
+        return Uint8Array.from(bytes);
+      }
       default:
         return null;
     }
@@ -758,6 +773,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
       }
       return { tag: SHAPE.wireItems, [SHAPE.wireList]: list };
     }
+    if (plain instanceof Uint8Array) return { tag: SHAPE.wireBytes, [SHAPE.wireBuffer]: byteList(plain) };
     return { tag: SHAPE.wireAbsent };
   };
 

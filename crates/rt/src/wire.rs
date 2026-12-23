@@ -326,7 +326,9 @@ shapes!(
     wire_absent,
     wire_number,
     wire_words,
-    wire_items;
+    wire_items,
+    wire_bytes,
+    bytes_buffered;
     read,
     write,
     list,

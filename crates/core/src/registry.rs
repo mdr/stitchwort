@@ -658,6 +658,10 @@ builtins! {
     WireNumber = "Number": Ctor(Builtin::Wire),
     WireWords = "Words": Ctor(Builtin::Wire),
     WireItems = "Items": Ctor(Builtin::Wire),
+    WireBytes = "Bytes": Ctor(Builtin::Wire),
+    // What a `Bytes` is a list of (core/Bytes.sw): the reference runner
+    // builds and reads one to carry a `Host.Wire`'s `Bytes`
+    Byte = "Byte": Data,
     Simulate = "IO.simulate": Def => "[e] [%div.e] [a] input prog",
     // `Fail` (std/Fail/Fail.sw): a `main` may leave it unhandled, and the
     // runners perform `stop` themselves, as they perform `print`

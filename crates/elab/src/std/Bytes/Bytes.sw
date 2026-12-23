@@ -22,7 +22,10 @@
 --| no overlong forms, no surrogates, nothing above U+10FFFF), and
 --| [`Bytes.utf8RoundTrip`] says the two agree. A byte literal is a text's:
 --| `"HTTP/1.1".utf8`.
--- docs/proposals/http.md §1.
+-- docs/proposals/http.md §1. The types `Byte` and `Bytes` are declared in the
+-- core (core/Bytes.sw), because `Host.Wire` carries a `Bytes`, and so their
+-- instances and `Bytes.decEq` are too (core/BytesInstances.sw). The rest is
+-- here, and `import Std (Bytes)` brings both the type's name and this file.
 
 --| `Some` of the number as a byte, if it is under 256.
 def Byte.ofNat (n: Nat): Option Byte := if h: n < 256 then Some { value = n, small = h } else None
