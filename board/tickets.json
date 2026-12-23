@@ -1,5 +1,5 @@
 {
-  "next": 7684,
+  "next": 7689,
   "tickets": [
     {
       "id": 47,
@@ -72453,17 +72453,19 @@
     {
       "id": 7674,
       "title": "Paper: how routes are written, compared with other routing libraries (Unison, Servant, Tapir, Elm, http4s and others) on our own service",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Matt, 23 Dec 2026, on D4178: routes are a list of values; 'the exact details of the DSL, have we done some comparisons with other HTTP routing libraries, particularly in the functional programming space, Unison, etc.?' http.md section 5 ran three styles and read about seven libraries; Unison's routing isn't there.",
+      "body": "Matt, 23 Dec 2026, on D4178: routes are a list of values; 'the exact details of the DSL, have we done some comparisons with other HTTP routing libraries, particularly in the functional programming space, Unison, etc.?' http.md section 5 ran three styles and read about seven libraries; Unison's routing isn't there.\n\n23 Dec 19:47: merged; 18 tests pass (run by the orchestrator). Four candidates over the same nine routes; 21 libraries compared. D4183 asks Matt which way of writing them. The orchestrator's calls, easy to change: query and body declared on the path, routes tried in list order with a hidden route refused, one way of writing rather than two. Model result: Fable, worked, 15 min (est. 40).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "08f2ab4d4f"
+      ]
     },
     {
       "id": 7675,
@@ -72595,6 +72597,81 @@
         "kind:bug"
       ],
       "body": "Found by SW-7670, which made Instant a record instead. A two-line guard in crates/elab/src/derive_ord.rs, as new_types.rs has for Add, gives it a record's order; passed to SW-7679's lane.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7684,
+      "title": "Paper: text in the source that the compiler checks against a type: SQL with holes, addresses, others",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "Both docs/proposals/postgres.md (question 1: statements as literals whose holes become parameters) and routing.md (candidate C: an address as checked text) want it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7685,
+      "title": "List can't hold Type 1 values (E-UNIVERSE): blocks a list of typed path segments and a general proof that links read back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7674, docs/proposals/routing.md section 8.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7686,
+      "title": "A function added in one namespace to another's type can't be called through the type from a third (Route.on: E-UNKNOWN-NAME, or E-AMBIGUOUS if both are imported)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7674 (docs/proposals/routing, finding 6).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7687,
+      "title": "Messages: a mismatch leaves _h 'not worked out' though the surrounding list fixes it; a type computed from text prints unreduced; an ability named like a namespace hides it on import",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "Findings 2, 3 and 5 of docs/proposals/routing.md section 8; routing/mistakes has reproducers.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7688,
+      "title": "A bare lambda passed where the parameter's type is an unknown is refused, so every parameter needs a type",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "Finding 4 of docs/proposals/routing.md: most of candidate B's extra length. Compare SW-3379 (postponement).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
