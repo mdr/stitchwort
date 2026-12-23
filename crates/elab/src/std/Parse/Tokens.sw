@@ -59,6 +59,24 @@ def Parse.locatedToEnd (lexeme: List Char → {Parse Char} a): {Parse Char} List
   let start := Parse.mark()
   Parse.locatedToEndFrom (start.left + 1) lexeme [] start
 
+--| A lexer for `Parse.tokens` from a parser of one token and a parser of
+--| the blanks between tokens: `blanks`, then `token`'s values while it
+--| succeeds, each with where it was read and `blanks` after it. So blanks
+--| are read before the first token, between tokens and after the last one.
+--| A lexer written as `Parse.many` of "blanks, then a token" leaves the
+--| blanks after the last token unread, and so fails on `"1 + 2 "`.
+--| `blanks` must succeed when there is nothing to skip, as `Parse.spaces`
+--| does; one that also reads comments leaves them out of the tokens.
+--|
+--|   def parse (input: Text): {Fail} Program :=
+--|     Parse.tokens input (() => Parse.lexer Parse.spaces token) program
+def Parse.lexer (blanks: () → {Parse Char} ()) (token: () → {Parse Char} a): {Parse Char} List (Parse.Located a) :=
+  blanks()
+  Parse.many (() =>
+    let found := Parse.located token
+    blanks()
+    found)
+
 --| Where a failure at token `index` is, in the source: the start of that
 --| token, or the end of the last one when `index` is past them all.
 def Parse.tokenPosition (tokens: List (Parse.Located token)) (index: Nat): Nat := match tokens.drop index with
@@ -221,6 +239,41 @@ test "Parse.tokens: the line is the token's, not the end's" :=
 
 test "Parse.tokens: a lexing failure keeps Parse.all's message" :=
   Parse.Tests.parseCalls "f(1) $" == Err "line 1, column 6: expected a name, a number or a symbol, got '$'"
+
+-- `lexer`: the same tokens, with spaces and line breaks as the blanks.
+
+def Parse.Tests.blanks(): {Parse Char} () :=
+  let skipped := Parse.span (char => char == ' ' ∨ char == '\n')
+  ()
+
+def Parse.Tests.tok(): {Parse Char} Parse.Tests.Tok := Parse.oneOf [
+  () => Word (Parse.takeWhile1 "a name" Char.isAsciiLetter),
+  () => Number Parse.nat(),
+  () => Symbol (Parse.satisfy "a symbol" (char => char == '(' ∨ char == ')' ∨ char == ',' ∨ char == ';'))
+]
+
+def Parse.Tests.lexedCalls (input: Text): Result (List (Text, Nat)) Text :=
+  Fail.toResult (() => Parse.tokens input (() => Parse.lexer Parse.Tests.blanks Parse.Tests.tok) Parse.Tests.calls)
+
+test "Parse.lexer: blanks before, between and after the tokens" :=
+  Parse.Tests.lexedCalls "  f(1, 2) ;\n gg(3);  " == Ok [("f", 3), ("gg", 3)]
+
+test "Parse.lexer: where each token was read" :=
+  match Parse.run " ab 12 ".toList (() => Parse.lexer Parse.Tests.blanks Parse.Tests.tok) with
+    | Ok found =>
+      found == [{ value = Word "ab", offset = 1, length = 2 }, { value = Number 12, offset = 4, length = 2 }]
+    | Err failure => False
+
+test "Parse.lexer: only blanks" := Parse.Tests.lexedCalls "  " == Ok []
+
+test "Parse.lexer: a character no token starts with" :=
+  Parse.Tests.lexedCalls "f(1) $"
+    == Err "line 1, column 6: expected a name, a number, a symbol or the end of the line, got '$'"
+
+-- `Parse.many` of "blanks, then a token" stops before the last blanks.
+test "Parse.tokens: many of blanks-then-token leaves the blanks after the last token" :=
+  Parse.Tests.parseCalls "f(1); "
+    == Err "line 1, column 7: expected a name, a number or a symbol, got the end of the input"
 
 -- `locatedToEnd`: a lexer of runs of spaces and runs of other characters.
 
