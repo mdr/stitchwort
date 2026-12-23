@@ -1,5 +1,5 @@
 {
-  "next": 7617,
+  "next": 7618,
   "tickets": [
     {
       "id": 47,
@@ -71562,6 +71562,20 @@
         "kind:bug"
       ],
       "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7617,
+      "title": "How a service handles many requests at once: concurrency, cancelling and time limits (paper)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
