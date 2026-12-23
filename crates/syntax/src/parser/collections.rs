@@ -152,6 +152,31 @@ impl<'t> Parser<'t> {
         self.record_body(start)
     }
 
+    /// The span of the `}` closing the `{` at token `start`, if the braces
+    /// look like an ability row before its result type: they start with a
+    /// capital name, and something a type can start with follows on the same
+    /// line.
+    #[cold]
+    fn row_before_type(&self, start: u32) -> Option<Span> {
+        let start = start as usize;
+        if !matches!(self.tokens.get(start + 1)?.tok, Tok::Upper(_)) {
+            return None;
+        }
+        let mut depth = 0usize;
+        for (i, token) in self.tokens.iter().enumerate().skip(start + 1) {
+            match token.tok {
+                Tok::LParen | Tok::LBracket | Tok::LBrace => depth += 1,
+                Tok::RParen | Tok::RBracket | Tok::RBrace if depth > 0 => depth -= 1,
+                Tok::RBrace => {
+                    let next = self.tokens.get(i + 1)?;
+                    return (!next.line_start && opens_atom(&next.tok)).then_some(token.span);
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
     pub(super) fn record_body(&mut self, start: u32) -> Result<()> {
         if self.peek() == Some(&Tok::RBrace) {
             self.bump();
@@ -178,6 +203,17 @@ impl<'t> Parser<'t> {
             if self.peek() != Some(&Tok::Pipe) && self.bracket_ran_out() {
                 self.node(start, NodeKind::Error);
                 return Ok(());
+            }
+            if matches!(self.peek(), Some(Tok::RBrace | Tok::Comma))
+                && let Some(close) = self.row_before_type(start)
+            {
+                return Err(Diagnostic::error("E-PARSE", ROW_AS_RECORD)
+                    .with_label(
+                        self.tokens[start as usize].span.to(close),
+                        "read as a record",
+                    )
+                    .with_note(ROW_AS_RECORD_NOTE)
+                    .into());
             }
             if self.peek() != Some(&Tok::Pipe) {
                 let mut diagnostic = self.unexpected("`|` and the fields to update");

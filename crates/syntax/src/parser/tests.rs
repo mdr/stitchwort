@@ -150,6 +150,30 @@ fn subset_is_a_comparison_that_does_not_chain() {
     }
 }
 
+/// The code and message of the error for `def f: Nat := body`.
+fn body_error(body: &str) -> (&'static str, String) {
+    let file = SourceMap::new().next_id();
+    let errors =
+        parse_module(file, &format!("def f: Nat := {body}\n")).expect_err("the body is refused");
+    (errors[0].code, errors[0].message.clone())
+}
+
+#[test]
+fn a_row_outside_a_result_type_says_it_is_read_as_a_record() {
+    for row in [
+        "a => {Partial} a",
+        "a => ({Fail, Partial} a)",
+        "{Parse Char} Nat",
+    ] {
+        assert_eq!(body_error(row).1, ROW_AS_RECORD, "{row}");
+    }
+    // A record update left without its `|` keeps its own message.
+    assert_eq!(
+        body_error("{ P }").1,
+        "expected `|` and the fields to update, but found `}`"
+    );
+}
+
 #[test]
 fn union_and_intersect_sit_between_append_and_plus() {
     // D3931: `∩` tighter than `∪`, both left-associative, tighter than

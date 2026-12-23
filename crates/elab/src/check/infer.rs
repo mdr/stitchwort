@@ -1080,6 +1080,22 @@ pub(super) fn infer_unnamed_head_app(
         Expr::Goal(span) => Some(*span),
         _ => None,
     };
+    // A record is never a function, and braces holding only names, applied
+    // to something, are most likely an ability row and its result type,
+    // `{e} a`. Refused here: the literal alone would wait for its type, and
+    // report it from there.
+    if let Expr::Record {
+        base: None,
+        fields,
+        span,
+    } = head
+        && !args.is_empty()
+        && fields
+            .iter()
+            .all(|(name, value)| matches!(value, Expr::Var(v) if v.text == name.text))
+    {
+        return Err(row_as_record(*span));
+    }
     let head = match head {
         // A numeral given arguments is never a function, whatever its
         // type turns out to be: decided by its syntax, as a `Nat`, not
@@ -1115,6 +1131,14 @@ pub(super) fn infer_unnamed_head_app(
         }
         result => result,
     }
+}
+
+#[cold]
+#[inline(never)]
+fn row_as_record(span: Span) -> Diagnostic {
+    Diagnostic::error("E-NOT-A-RECORD", stitchwort_syntax::ROW_AS_RECORD)
+        .with_label(span, "read as a record, which can't be applied")
+        .with_note(stitchwort_syntax::ROW_AS_RECORD_NOTE)
 }
 
 /// `head args`, where `head` is a lambda without parameter types called in
