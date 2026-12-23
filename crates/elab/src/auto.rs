@@ -904,6 +904,12 @@ fn false_goal(
             }
         }
     }
+    // Which part of a `Bool` test made of several is the false one.
+    if let (Value::Eq(_, a, _), true) = (goal, test) {
+        for note in false_part(cx, a) {
+            error = error.with_note(note);
+        }
+    }
     // A sealed proposition that computed to a false equation.
     if let (Some((a, b)), false) = (computed, matches!(goal, Value::Eq(..))) {
         let computed = format!("{} = {}", cx.show_term(a), cx.show_term(b));
@@ -914,6 +920,172 @@ fn false_goal(
         ));
     }
     Ok(error)
+}
+
+/// For a `Bool` test that computed to `False`, notes saying which part of it
+/// did, where it is made of parts: the first false operand of an `&&` chain,
+/// and the first item an `all` is false for. The test is followed as
+/// written, through the definitions it calls (a `fine` whose body is three
+/// rules joined by `&&`), for as long as each step is one of those; an
+/// opaque or sealed definition is not looked into. A part found in a
+/// definition is shown as the definition writes it, with its parameters'
+/// names, since the values it has there would show it already computed.
+/// Empty where the test is one part, or where following it fails: the
+/// message stands without them.
+fn false_part(cx: &mut Ctx, test: &Value) -> Vec<String> {
+    false_part_notes(cx, test).unwrap_or_default()
+}
+
+/// [`false_part`]'s notes, or the error that stopped it.
+fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
+    /// The most steps followed: operands taken, definitions unfolded.
+    const STEPS: usize = 64;
+    /// The most items of a list an `all` is tried on.
+    const ITEMS: usize = 10_000;
+    let g = cx.g();
+    let (bool, true_) = builtin_ctor(cx, Builtin::True)?;
+    let Some(if_then_else) = g.env.registry().loaded_def(Builtin::IfThenElse) else {
+        return Ok(Vec::new());
+    };
+    let holds = |env: &[Value], term: &Term| -> Result<Option<bool>> {
+        let value = stitchwort_core::value::eval(&g, env, term)?;
+        Ok(match force(&g, value)? {
+            Value::Ctor(d, c, _) if d == bool => Some(c == true_),
+            _ => None,
+        })
+    };
+    let lambda = |term: &Term| match term.strip_loc() {
+        Term::Lam(name, _, body, _) => Some((name.clone(), body.clone())),
+        _ => None,
+    };
+    let is_false = |term: &Term| {
+        matches!(term.strip_loc(), Term::Ctor(d, c, fields)
+            if *d == bool && *c != true_ && fields.is_empty())
+    };
+    // The term followed, which is false, with the values and the names of
+    // the variables it is under.
+    let mut env: Vec<Value> = cx.env.to_vec();
+    let mut names: Vec<Name> = cx.shown_names(false);
+    let mut term = Rc::new(stitchwort_core::value::quote_as_written_shown(
+        &g,
+        cx.level(),
+        test,
+    )?);
+    // The definition whose body `term` is part of, once one is unfolded.
+    let mut inside: Option<String> = None;
+    let part_note = |names: &[Name], term: &Term, inside: &Option<String>| {
+        let shown = stitchwort_core::pretty::term_for_message_in(&g, cx.e, names, term);
+        let shown = crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN);
+        match inside {
+            Some(definition) => {
+                format!("the part of it that is false is `{shown}`, in `{definition}`")
+            }
+            None => format!("the part of it that is false is `{shown}`"),
+        }
+    };
+    let mut notes = Vec::new();
+    // The note for the false operand found last, not yet among `notes`: a
+    // later one inside it says more.
+    let mut part: Option<String> = None;
+    for _ in 0..STEPS {
+        let (head, args) = term.spine();
+        let Term::Def(id) = head else {
+            break;
+        };
+        // `a && b` is `if a then b else False`, each branch a thunk.
+        if *id == if_then_else
+            && let [_, cond, then, otherwise] = args[..]
+            && let (Some((unused, then)), Some((_, otherwise))) = (lambda(then), lambda(otherwise))
+            && is_false(&otherwise)
+        {
+            match holds(&env, cond)? {
+                Some(false) => {
+                    part = Some(part_note(&names, cond, &inside));
+                    term = Rc::new(cond.clone());
+                }
+                Some(true) => {
+                    // The thunk's parameter, which its body doesn't use.
+                    env.push(Value::Refl);
+                    names.push(unused);
+                    part = Some(part_note(&names, &then, &inside));
+                    term = then;
+                }
+                None => break,
+            }
+            continue;
+        }
+        let def = g.def(*id);
+        // `xs.all p`: the first item `p` is false for, then `p`'s body on it.
+        if matches!(&**def.path(), "Std.List.all" | "List.all")
+            && let [.., xs, p] = args[..]
+        {
+            let test = stitchwort_core::value::eval(&g, &env, p)?;
+            let text = g.env.builtins().text.as_ref();
+            let mut rest = force(&g, stitchwort_core::value::eval(&g, &env, xs)?)?;
+            let mut failing = None;
+            for _ in 0..ITEMS {
+                let fields: Vec<Value> = match (&rest, text) {
+                    (Value::Chars(chars), Some(text)) => {
+                        stitchwort_core::chars::split(text, chars).1
+                    }
+                    (Value::Ctor(_, _, fields), _) => fields.iter().cloned().collect(),
+                    _ => break,
+                };
+                let [item, tail] = &fields[..] else {
+                    break;
+                };
+                let result = stitchwort_core::value::apply(&g, test.clone(), item.clone())?;
+                if matches!(force(&g, result)?, Value::Ctor(d, c, _) if d == bool && c != true_) {
+                    failing = Some(item.clone());
+                    break;
+                }
+                rest = force(&g, tail.clone())?;
+            }
+            let Some(item) = failing else {
+                break;
+            };
+            notes.extend(part.take());
+            notes.push(format!(
+                "the first item it is false for is `{}`",
+                crate::shown::cut_to(&cx.show_as_written(&item), COMPUTED_SHOWN)
+            ));
+            let Some((name, body)) = lambda(p) else {
+                break;
+            };
+            env.push(item);
+            names.push(name);
+            term = body;
+            continue;
+        }
+        // A call of a definition whose body is the next thing to follow.
+        if def.opaque() {
+            break;
+        }
+        let Some(mut body) = def.computing_body().cloned() else {
+            break;
+        };
+        let mut called = Vec::with_capacity(args.len());
+        let mut parameters = Vec::with_capacity(args.len());
+        let mut whole = true;
+        for arg in &args {
+            let Some((name, inner)) = lambda(&body) else {
+                whole = false;
+                break;
+            };
+            called.push(stitchwort_core::value::eval(&g, &env, arg)?);
+            parameters.push(name);
+            body = inner;
+        }
+        if !whole {
+            break;
+        }
+        inside = Some(cx.e.written(def.path()));
+        env = called;
+        names = parameters;
+        term = body;
+    }
+    notes.extend(part);
+    Ok(notes)
 }
 
 /// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if
