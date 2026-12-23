@@ -140,7 +140,10 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "clock.elapsed",
         native: |state, _| Wire::Number(state.elapsed.micros().into()),
-        js: Some("() => process.hrtime.bigint() / 1000n"),
+        // The first reading is kept, so that this one counts from it too.
+        js: Some(
+            "(() => { let start; return () => { const now = process.hrtime.bigint(); start ??= now; return (now - start) / 1000n; }; })()",
+        ),
         waits: false,
     },
     // Not in the playground, which can't wait: there the name is no
@@ -220,6 +223,13 @@ pub const TABLE: &[Operation] = &[
     Operation {
         name: "net.close",
         native: |state, argument| state.net.close(argument),
+        js: None,
+        waits: false,
+    },
+    #[cfg(unix)]
+    Operation {
+        name: "net.stop",
+        native: |state, argument| state.net.stop_listening(argument),
         js: None,
         waits: false,
     },
@@ -408,7 +418,7 @@ mod tests {
         let pieces = Wire::Items(vec![Wire::Bytes(b"pong".to_vec())]);
         assert_eq!(
             call("net.send", Wire::Items(vec![socket, pieces, limit()])),
-            Some(Wire::Absent)
+            Some(Wire::Number(0.into()))
         );
         drop(state);
         let mut rest = String::new();

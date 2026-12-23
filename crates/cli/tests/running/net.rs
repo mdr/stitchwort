@@ -30,6 +30,7 @@ a listener that has stopped: Stale
 the port once it is given back: listening
 the wrong shape: Other: `net.listen` was given an argument of the wrong shape
 the wrong shape: Other: `net.send` was given an argument of the wrong shape
+a listener closed as a socket: PortInUse
 ";
 
 /// A fresh folder holding the program.
