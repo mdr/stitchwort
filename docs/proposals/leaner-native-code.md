@@ -302,6 +302,47 @@ join it.
 - *Cheapest disproof:* edit the templates for `Nat` addition, subtraction and
   comparison to test both operands at once, and count memory-game-plain. Its
   loop spends 78 of 201 instructions on such questions.
+- *Tried, 23 December 2026 (SW-7478): stopped, not to be built.* That edit alone
+  (a) saves 1.4% of memory-game-plain's instructions. Two more were tried with
+  it: (p) the test a `NatCase` makes also serves the `NatPred` straight after
+  it, and (r) an array and its index are tested at once. Change against `main`
+  on the ordinary build, least of 5, interleaved on a quiet machine, every
+  output checked [measured]; `main` against itself moved by at most 0.3%:
+
+  | | instructions: p | a, p and r | cycles: p | a, p and r |
+  |---|---:|---:|---:|---:|
+  | memory-game-plain | -8.2% | -14.0% | -3.6% | -4.4% |
+  | pidigits | 0.0% | 0.0% | 0.0% | -0.1% |
+  | binary-trees | -1.9% | -3.1% | -1.5% | -3.4% |
+  | memory-game | -1.0% | -4.7% | +0.8% | 0.0% |
+  | dijkstra | -0.2% | -2.0% | -0.5% | -1.2% |
+  | octopus | -3.4% | -6.4% | -2.2% | -6.2% |
+  | disk | -0.5% | -1.8% | +0.1% | -1.5% |
+  | expressions | 0.0% | -0.2% | +0.3% | +0.4% |
+  | scan | -0.2% | -0.4% | +0.2% | -0.1% |
+  | matcher | -0.3% | -1.7% | -1.0% | -1.7% |
+  | bridge | -0.3% | -1.2% | -0.3% | -1.0% |
+  | **core ten** | **-0.8%** | **-2.2%** | **-0.4%** | **-1.5%** |
+  | rbmap | -0.1% | -2.8% | -0.3% | -2.1% |
+  | const-fold | -0.4% | -0.6% | -0.1% | +1.6% |
+
+  The bar, set before the cycles were measured, was 2% of cycles on the core
+  ten, or 5% on both memory-game programs, with nothing over 1% worse. All
+  three edits together miss each part of it. Not run through clang.
+- *Testing both operands at once gives little.* Cranelift doesn't merge the two
+  tests: it makes each a 0 or 1 and joins them, nine instructions with the
+  branch. Asked at once they are five. But few operations in the loop test two
+  unknown numbers: where one operand is a literal, Cranelift already drops its
+  test.
+- *On memory-game-plain most of the saving is in a test repeated straight after
+  another, and most of that isn't time.* p removes about 6 instructions a turn
+  by the machine code but saves about 20: the rest is fewer loads and stores on
+  the stack, from registers being allocated differently, so it can't be counted
+  on elsewhere. 14% of instructions became 4% of cycles; the likely cause, not
+  tested, is that the processor predicts these branches and runs the tests
+  beside other work. The core ten differ: p is a third of the saving there, and
+  about two thirds of the instructions saved show as cycles.
+- The code is on `lane/SW-7478-trial`, not for merging.
 
 **Stage 4: a loop's record carried as its fields.** Cost: unknown.
 - memory-game -33% [estimated from the twin, 12.1 to 8.1 G]. Others unknown.
@@ -309,8 +350,13 @@ join it.
   that rebuild a record every turn. If fewer than three programs spend 5% there,
   don't build it.
 
-**Where that ends:** the core ten at about 2.25 times Lean, and about 1.85 with
-clang [stages 1 and 2 measured, 3 estimated, 4 left out].
+**Where that ends:** the core ten at about 2.45 times Lean, and about 2.0 with
+clang. That is today's 2.68 and 2.20 less what was built: stage 1 (1.07 and 1.08
+times faster) and the part of stage 2 that needs no kinds (1.02 and 1.01)
+[measured apart and multiplied; Lean not run again]. Stage 4 is left out. The
+plan said 2.25 and 1.85. Without stage 3 that is 2.33 and 1.90, and those need
+the known kinds, which won't be built either
+([known-kinds.md](known-kinds.md)).
 
 **Not in the plan**
 - The limit checks. With everything else done, removing them saves 1 to 11%
