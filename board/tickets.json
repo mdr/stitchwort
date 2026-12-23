@@ -69497,17 +69497,23 @@
     {
       "id": 7490,
       "title": "[Opus] Native templates, the part that needs no kinds: a two-way switch as compare and branch, reuse tokens trusted, refilled fields not erased first (SW-7477's trial: 4.0% of instructions on average, rbmap 11.5%)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 23:54: built and timed: core ten 1.02x (-2.2% instructions), rbmap 1.05x (-7.7%), through clang 1.01x and 1.00x. Not erasing refilled fields left out (0.1% more, the one risky state). Opus review running. Model result: Opus, worked, 38 min (est. 50).",
+      "body": "22 Dec 23:54: built and timed: core ten 1.02x (-2.2% instructions), rbmap 1.05x (-7.7%), through clang 1.01x and 1.00x. Not erasing refilled fields left out (0.1% more, the one risky state). Opus review running. Model result: Opus, worked, 38 min (est. 50).\n\n23 Dec 01:09: reviewed (docs/reviews/SW-7490-review.md: merge, no path over a live cell, six planted faults caught), merged and verified (88, 163 with clang, wasm check). Lane's figures: core ten 1.02x, rbmap 1.05x, const-fold 1.03x. Model result: Opus, worked, one small fix after review.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "a27ada017c",
+        "13199b8af1",
+        "3828c6f509",
+        "e4e659a149",
+        "dbd8d0543b"
+      ]
     },
     {
       "id": 7491,
