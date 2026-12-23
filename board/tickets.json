@@ -1,5 +1,5 @@
 {
-  "next": 7652,
+  "next": 7654,
   "tickets": [
     {
       "id": 47,
@@ -72100,6 +72100,34 @@
         "kind:bug"
       ],
       "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7652,
+      "title": "HTTP for a Stitchwort service, from bytes to a route: the bytes type, reading and writing requests, limits, routes, testing without a network (paper)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/http.md, with a sample that parses real requests. Started 23 Dec 17:53; expected 25 min, stop at 40.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7653,
+      "title": "What wraps every request: logging with a request id, sign-in, errors to status codes, configuration and secrets, each as an effect (paper)",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/request-pipeline.md, built on docs/proposals/microservices/layered.sw; comes back to D4163 (one error type or one per service), which Matt parked. Started 23 Dec 17:53; expected 25 min, stop at 40.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
