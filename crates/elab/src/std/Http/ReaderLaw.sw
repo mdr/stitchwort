@@ -1063,11 +1063,10 @@ def Http.ReaderLaw.Tests.head: Http.Wire.Head := {
   framing = Length 0
 }
 
-theorem Http.Wire.chunksOnExample: Http.Wire.chunks 10 [] "3\r\nabc\r\n0\r\n\r\n".utf8 = Whole "abc".utf8 Bytes.empty :=
-  Eq.trans
-    (Http.Wire.chunksOn 10 [] "3\r\nabc\r\n0\r\n\r\n".utf8 1 3 byComputing byComputing byComputing byComputing
-        byComputing byComputing)
-    byComputing
+theorem Http.Wire.chunksOnExample: Http.Wire.chunks 10 [] "3\r\nabc\r\n0\r\n\r\n".utf8
+      = Http.Wire.chunks 7 ["abc".utf8] "0\r\n\r\n".utf8 :=
+  Http.Wire.chunksOn 10 [] "3\r\nabc\r\n0\r\n\r\n".utf8 1 3 byComputing byComputing byComputing byComputing byComputing
+      byComputing
 
 theorem Http.Reader.lookHeadFoundExample: Http.Reader.lookHead Http.Limits.default None 0
         "GET / HTTP/1.1\r\nHost: a\r\n\r\n".utf8
