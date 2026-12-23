@@ -41,6 +41,10 @@ pub enum Kind {
     /// go on (a derive notes it, `findable` re-raises it), so it must not
     /// count as [`Diagnostic::is_resource`] or fatal to `undo`.
     InstanceBudget,
+    /// A `match` refused because one scrutinee is a part of another, or
+    /// its type mentions another: the `match` may check without a
+    /// scrutinee that is only carried along (SW-7730).
+    ScrutineesOverlap,
 }
 
 /// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its

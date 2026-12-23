@@ -16,7 +16,8 @@
 //!    constructors (`False = True`), refuted by `J` along it into a family
 //!    that is `Unit` at one constructor and `Void` at the other; or `e =
 //!    True` beside `e = False` for the same Bool `e`, stuck or not
-//!    ([`bool_clash`]);
+//!    ([`bool_clash`]); or a variable in scope whose type is data with no
+//!    constructors ([`no_values`]);
 //! 3. **taking an equation apart**: a hypothesis `C a = C b` adds `a = b`
 //!    (by `J` along it with a projection), and the node starts again;
 //! 4. **a hypothesis** of exactly the goal's type, or a part of one: a
@@ -2607,7 +2608,29 @@ pub(crate) fn by_contradiction(
     {
         return contradiction(cx, eq, goal).map(Some);
     }
+    if let Some(term) = no_values(cx)? {
+        return Ok(Some(term));
+    }
     bool_clash(cx, goal, levels)
+}
+
+/// A proof of any goal from a variable in scope whose type is data with no
+/// constructors (`Empty`, `Void`, and `Effect.NoOp`, the operations of a
+/// row with no abilities left, which a computation taken apart as data
+/// binds once each ability of its row is accounted for): the `case` on it
+/// with no alternatives. Every variable is looked at, the ones a split
+/// bound without a name too; a stale copy has no values either.
+fn no_values(cx: &Ctx) -> Result<Option<Term>> {
+    let g = cx.g();
+    for level in (0..cx.level()).rev() {
+        if let Value::Data(d, _) = &*stitchwort_core::value::force_ref(&g, &cx.types[level])?
+            && g.data(*d).ctors().is_empty()
+        {
+            let index = cx.level() - 1 - level;
+            return Ok(Some(Term::Case(index, *d, Vec::new().into())));
+        }
+    }
+    Ok(None)
 }
 
 /// A hypothesis `e = C` or `C = e` (`C` a Bool constructor, `e` a Bool term
