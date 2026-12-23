@@ -70791,14 +70791,14 @@
     {
       "id": 7568,
       "title": "Floating-point arithmetic, Int arithmetic and Array.size compiled in line, not as runtime calls: n-body down about 65%, spectral-norm 71% (prototype)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.",
+      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\nBuilt (Opus lane, branch lane/SW-7568), 23 Dec 2026: the operations of brief 1 run in line, by Cranelift and clang. Measured in a quiet window with --optimize: n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76%, fannkuch -2%, octopus -3%; the other nine of the core ten within 0.1% in instructions. New tests: s6::inline_numbers_agree_to_the_bit, optimize::optimized_inline_numbers_agree_to_the_bit, and float cases in the_c_means_what_cranelift_means. Not run: x86-64 and Linux. Details in docs/performance/log.md.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
