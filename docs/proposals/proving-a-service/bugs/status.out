@@ -1,0 +1,43 @@
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits next = Cancelled, status = Delivered, event = Cancel
+    ╭─[ bug-status.sw:47:3 ]
+    │
+ 47 │   cases
+    │   ──┬──  
+    │     ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           status = Delivered
+    │           next = Cancelled
+    │           event = Cancel
+    │         `status.after event = Some next` holds
+    │         `status.rank < next.rank` is false
+    │ 
+    │ Note 2: goal: False = True
+    │ 
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 4: 29 other cases were closed (5 by computation, 24 by contradiction)
+────╯
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits status = Delivered, event = Cancel
+    ╭─[ bug-status.sw:50:113 ]
+    │
+ 50 │ theorem Status.finished ∀ (status: Status) (event: Event) (done: status.rank = 2): status.after event = None := cases
+    │                                                                                                                 ──┬──  
+    │                                                                                                                   ╰──── this `cases`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           status = Delivered
+    │           event = Cancel
+    │         `status.rank = 2` holds
+    │         `status.after event = None` is false at those values:
+    │           left:  Some Cancelled
+    │           right: None
+    │           first difference at the top: Some Cancelled vs None (different constructors: Some and None)
+    │ 
+    │ Note 2: goal: Status.after Delivered Cancel = None
+    │ 
+    │ Note 3: (see the note above: "the goal isn't stuck…")
+    │ 
+    │ Note 4: 9 other cases were closed (6 by computation, 3 by `arithmetic`)
+────╯
+2 errors: in `Parcels.Next.Status.neverBackwards` and `Parcels.Next.Status.finished`

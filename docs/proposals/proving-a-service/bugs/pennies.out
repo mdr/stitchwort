@@ -1,0 +1,26 @@
+[E-REWRITE-NOTHING] Error: `rewrite` found no `(List.replicate more (pence / Succ more) ++ [pence - more * (pence / Succ more)]).sum` in the goal
+    ╭─[ bug-pennies.sw:92:13 ]
+    │
+ 92 │     rewrite List.sumAppend (List.replicate more (pence / Succ more)) [pence - more * (pence / Succ more)],
+    │             ──────────────────────────────────────────────┬──────────────────────────────────────────────  
+    │                                                           ╰──────────────────────────────────────────────── looking for `(List.replicate more (pence / Succ more) ++ [pence - more * (pence / Succ more)]).sum`
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           pence = 1
+    │           parts = 2
+    │         `(instalments pence parts).sum = pence` is false at those values:
+    │           left:  0
+    │           right: 1
+    │ 
+    │ Note 2: goal as written: `(instalments pence (Succ more)).sum = pence`
+    │ 
+    │ Note 3: goal as it computes: `[pence / Succ more, ..List.replicate more (pence / Succ more)].sum = pence`
+    │ 
+    │ Note 4: the search compares what terms compute to: it looked for `(List.replicate more (pence / Succ more) ++ [pence - more * (pence / Succ more)]).foldLeft 0 Nat.add`, what `(List.replicate more (pence / Succ more) ++ [pence - more * (pence / Succ more)]).sum` computes to, in what the goal computes to
+    │ 
+    │ Note 5: occurrences are looked for by their outer function and compared by computing; one that uses a variable bound inside a function argument is rewritten through the congruence lemma of the call the function is passed to
+    │ 
+    │ Note 6: to replace the right side by the left, write `rewrite <- …`
+────╯
+1 error: in `Parcels.Next.instalmentsAddUp`
+1 lint hint, not shown: `stitchwort lint` lists them
