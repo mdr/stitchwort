@@ -181,6 +181,69 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7513, SW-7512: more ways to write a fold step are copied for its function and order; 27% to 76% fewer cycles on those (23 Dec 2026)
+
+- **Why.** SW-7503's searches of a map were dear when the step was written the
+  natural way: a `let` before the `match`, the key's value kept beside the
+  entry, or an `Option` of the best so far. The loop stayed general: `f`
+  was applied as a closure and `compare` read from the `Ord` record for every
+  entry.
+- **Causes**, in the optimised code of small programs. A copy of the loop for
+  `f` and the order was not tried, or was made and refused, because:
+  - it was refused for its applies: SW-7500 mends that, and with it the plain
+    `let` before a `match` (this ticket's first shape);
+  - a `match` lifted to its own function is given every variable in scope, so
+    the copy built `f` each round for a `match` that never reads it (an
+    accumulator of three);
+  - the order of pairs is a record built where the loop is called, inside the
+    step's partial application, and so wasn't known;
+  - the step applies `f` itself and wasn't copied along with its loop.
+- **What** (`crates/rt/src/opt.rs`): the last three are seen through. The rule
+  that refuses a copy is SW-7500's, unchanged. An argument that the function
+  called never reads is left out, but only where making it does no more than
+  read and build.
+- **SW-7512's cause was another.** Its ticket blames the `Some entry` built
+  again for each element kept. That cell is the one just emptied, filled again
+  in place. A pass that returned the matched value instead ran more
+  instructions on all five `Option` probes (+0.5% to +13%): the fields are then
+  counted up and down, where before they were moved. It was not kept. What
+  the probes paid for was the step applying `f` as a closure, the last cause
+  above. (The ticket's 43%, at 100,000 entries, was not measured again.)
+- **Measured** in a quiet window, three runs each, 20,000 folds over a map of
+  1,000 (Gc: billions of cycles, median):
+
+  | step | main | SW-7500 | with this | against SW-7500 |
+  |---|---|---|---|---|
+  | `let`, `match` on the accumulator | 4.153 | 0.839 | 0.839 | 0% |
+  | the same, keys in pairs | 7.470 | 1.691 | 1.692 | 0% |
+  | accumulator of three | 1.685 | 1.693 | 1.231 | -27% |
+  | the same, keys in pairs | 5.660 | 5.584 | 2.134 | -62% |
+  | `Option` of the best so far | 2.252 | 2.252 | 1.329 | -41% |
+  | the same, keys in pairs | 6.220 | 6.219 | 2.487 | -60% |
+  | step partly applied to a built order | 7.331 | 7.360 | 1.733 | -76% |
+
+  Those are against the main of that night. Again on the final code, against
+  main with SW-7500 and SW-7508, in one window of three runs (median): the
+  accumulator of three -27%, with pairs -61%; the `Option` -41% and -60%; the
+  built order -76%; the least and the greatest by a key in one fold -80%. The
+  core ten, `const-fold`, `rbmap`, `spectral-norm` and the twins are within 1%,
+  or read up to 2% either way on unchanged instructions (`memory-game`,
+  `mg-m2`, `mapops`, `expressions-plain`, `scan-plain`).
+- **A loop may have 64 copies, and these must not use up its places.** The
+  first version did: a fold ordered by a pair is copied for its function, then
+  again for the order, and both counted, so past 31 such folds a later loop
+  lost the copy it had (12,578 to 20,840 steps, found in review). The first
+  copy now gives its place and size back when the second replaces it, and
+  copies for an order built there are counted apart, up to 64 more. With 5 to
+  70 folds, of one kind and mixed, a later loop keeps its copy (1,000 elements,
+  50,000 times, after 35 folds: 9% fewer cycles than main).
+- **Steps and frames** at the least limit under which a program finishes, on
+  the machine: none higher than main in 590 generated programs, most with
+  steps given arguments that compute; results equal, no leaks. This is a
+  measurement, not a guarantee: the limits on copies and their size are still
+  there, and a program that meets them can lose a copy it had.
+
+### 23 Dec 2026: the core ten against Lean, before and after one night (SW-7482)
 ### SW-7518: a caller that keeps a value lends it, whatever the other callers do; a loop of lookups beside one owner 14% fewer cycles, const-fold 2% (23 Dec 2026)
 
 - **Why.** Whether a parameter is borrowed was one decision for all callers, and one that hands over its own

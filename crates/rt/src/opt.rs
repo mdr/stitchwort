@@ -405,6 +405,7 @@ impl Cx {
                 })
                 .collect(),
             params: p.globals.iter().map(|g| g.kind.params()).collect(),
+            unread: vec![Vec::new(); n],
             types,
             true_: p.shapes.true_,
             false_: p.shapes.false_,
@@ -429,6 +430,8 @@ impl Cx {
                 None => COPY_BUDGET.max(program_size),
             },
             copies_of: HashMap::default(),
+            sizes: HashMap::default(),
+            given_back: HashSet::default(),
             origin: HashMap::default(),
             lifted: HashMap::default(),
             open_copies: HashMap::default(),
@@ -464,6 +467,9 @@ struct Cx {
     aliases: Vec<Option<GlobalId>>,
     natives: Vec<Option<PrimOp>>,
     params: Vec<u32>,
+    /// Each simplified function's parameters that its body doesn't read;
+    /// empty for one not simplified yet.
+    unread: Vec<Vec<bool>>,
     types: Types,
     true_: u32,
     false_: u32,
@@ -496,7 +502,15 @@ struct Cx {
     budget: usize,
     /// How many copies each function has, by the function copied first
     /// ([`Cx::origin`]).
-    copies_of: HashMap<usize, u32>,
+    /// Those for a record bound first ([`Simp::records_out`], `true`) are
+    /// counted apart, up to as many again: a loop with no such record then
+    /// keeps the copy it would have if those had not been tried.
+    copies_of: HashMap<(usize, bool), u32>,
+    /// The size each copy took from `budget`, and which count it is in.
+    sizes: HashMap<usize, (usize, bool)>,
+    /// Copies nothing calls, since copies of them took their place, which
+    /// `copies_of` and `budget` don't count ([`Cx::give_back`]).
+    given_back: HashSet<usize>,
     /// The function each copy was made from in the end: a copy of a copy
     /// counts against the first one's [`COPIES_PER_FUNCTION`].
     origin: HashMap<usize, usize>,
@@ -815,8 +829,17 @@ impl Cx {
         self.globals[i].kind = kind;
     }
 
-    /// Notes whether function `i`, of body `body`, is worth inlining.
+    /// Notes whether function `i`, of body `body`, is worth inlining, and
+    /// which of its parameters it doesn't read.
     fn note_function(&mut self, i: usize, params: u32, body: &Expr) {
+        self.unread[i] = vec![true; params as usize];
+        crate::trmc::each(body, &mut |e| {
+            if let Expr::Local(s) = e
+                && let Some(unread) = self.unread[i].get_mut(*s as usize)
+            {
+                *unread = false;
+            }
+        });
         let n = size(body);
         if n <= CONTEXT_SIZE && !self.recursive(body, i) {
             if n <= INLINE_SIZE {
@@ -824,6 +847,30 @@ impl Cx {
             } else {
                 self.context[i] = Context::of(params, body).map(Rc::new);
             }
+        }
+    }
+
+    /// Copy `h`, in whose place a call takes a copy made from it, no longer
+    /// counts as one of its function's copies or against the budget. That
+    /// copy counts, so there are at most twice as many in all. It may still
+    /// call `h`, where a call in its body passes something else, which
+    /// leaves at most one live copy uncounted each time.
+    fn give_back(&mut self, h: usize) {
+        if let (Some((size, bound)), Some(origin)) = (self.sizes.get(&h), self.origin.get(&h))
+            && let Some(made) = self.copies_of.get_mut(&(*origin, *bound))
+            && self.given_back.insert(h)
+        {
+            *made -= 1;
+            self.budget += size;
+        }
+    }
+
+    /// Copy `h` is called after all, and counts again.
+    fn take_again(&mut self, h: usize) {
+        if self.given_back.remove(&h) {
+            let (size, bound) = self.sizes[&h];
+            *self.copies_of.entry((self.origin[&h], bound)).or_insert(0) += 1;
+            self.budget = self.budget.saturating_sub(size);
         }
     }
 
@@ -927,6 +974,7 @@ impl Cx {
         self.aliases.push(None);
         self.natives.push(None);
         self.params.push(params);
+        self.unread.push(Vec::new());
         id
     }
 
@@ -969,6 +1017,7 @@ impl Cx {
             depth: 0,
             global,
             spine_end: Vec::new(),
+            records: HashSet::default(),
         };
         let expr = s.simp(expr);
         let expr = s.take_apart(expr);
@@ -1625,6 +1674,9 @@ struct Simp<'a> {
     /// takes as a chain: in a call an unrolled copy makes of what it was
     /// copied from, the types of the chains it was copied for.
     spine_end: Vec<TypeId>,
+    /// The variables bound to records built inside a function value
+    /// ([`Simp::records_out`]).
+    records: HashSet<Slot>,
 }
 
 impl Simp<'_> {
@@ -1797,6 +1849,13 @@ impl Simp<'_> {
             let rest: Box<dyn FnOnce(&mut Self) -> Expr + '_> =
                 Box::new(move |s| s.let_with(slot, *b, simp_body));
             return self.let_with(inner, *v, rest);
+        }
+        // A function holding a record built there, likewise.
+        if self.holds_record(&value) {
+            let mut lets = Vec::new();
+            let value = self.records_out(value, &mut lets);
+            lets.reverse();
+            return self.with_lets(lets, |s| s.let_with(slot, value, simp_body));
         }
         // `let r = C(…, closure, …); body` is `let f = closure; let r =
         // C(…, f, …); body`: the same functions built, in the same order,
@@ -2511,6 +2570,10 @@ impl Simp<'_> {
             debug_assert_eq!(context.params as usize, args.len());
             return self.instantiate(&context.body, args, None, &[]);
         }
+        if let Some(at) = args.iter().position(|a| self.holds_record(a)) {
+            return self.call_with_records(g, args, at);
+        }
+        let made_before = self.cx.globals.len();
         match self.specialise(g, &args) {
             // A copy for a character list literal, simplified as it was
             // made, may be small enough to inline: unrolled over the
@@ -2538,9 +2601,131 @@ impl Simp<'_> {
                 debug_assert_eq!(*params as usize, rest.len());
                 self.instantiate(body, rest, None, &[])
             }
+            Some(Expr::Call(h, args)) => {
+                // The copy may take a known dictionary as an open value,
+                // where the function it's for captured it (`step f` at the
+                // order of pairs): copied again for that. Nothing then calls
+                // the first copy, if it was made just now, so it doesn't
+                // count: two counted for each such fold would leave a later
+                // loop without the copy it could have had.
+                if h != g
+                    && self.cx.open_copies.contains_key(&(h.0 as usize))
+                    && args.iter().any(|a| self.known_record(a))
+                {
+                    let uncalled = h.0 as usize >= made_before;
+                    if uncalled {
+                        self.cx.give_back(h.0 as usize);
+                    }
+                    if let Some(Expr::Call(h, args)) = self.specialise(h, &args) {
+                        let args = self.without_unread(h, args);
+                        return Expr::Call(h, args);
+                    }
+                }
+                self.cx.take_again(h.0 as usize);
+                let args = self.without_unread(h, args);
+                Expr::Call(h, args)
+            }
             Some(call) => call,
-            None => Expr::Call(g, args),
+            None => {
+                let args = self.without_unread(g, args);
+                Expr::Call(g, args)
+            }
         }
+    }
+
+    /// Whether `e` is a variable bound to a record of functions, such as a
+    /// dictionary built from others.
+    fn known_record(&self, e: &Expr) -> bool {
+        matches!(e, Expr::Local(s) if matches!(self.env.get(s), Some(Known::Ctor(..))))
+            && matches!(self.shape(e, &mut Vec::new(), 0), Some(Expr::Ctor(..)))
+    }
+
+    /// Whether `e`, under its `let`s, is a record with a function among its
+    /// fields, as an instance dictionary is.
+    fn makes_dictionary(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Let(_, _, b) => self.makes_dictionary(b),
+            Expr::Ctor(_, _, a) => {
+                makes_record(e)
+                    && a.iter()
+                        .any(|x| function_value(x) || self.known_function(x).is_some())
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `e` is a function holding such a record, built there.
+    fn holds_record(&self, e: &Expr) -> bool {
+        matches!(e, Expr::Closure(_, held) | Expr::PartialApp(_, held)
+            if held.iter().any(|x| self.makes_dictionary(x)))
+    }
+
+    /// A call of `g` whose argument `at` is a function holding a record
+    /// built there (`foldLeft first (step f)`, `step` given the order of
+    /// pairs): the record bound by a `let` first, so that it is known.
+    fn call_with_records(&mut self, g: GlobalId, mut args: Vec<Expr>, at: usize) -> Expr {
+        let mut lets = Vec::new();
+        args[at] = self.records_out(std::mem::replace(&mut args[at], Expr::Erased), &mut lets);
+        lets.reverse();
+        self.with_lets(lets, |s| s.call(g, args))
+    }
+
+    /// Function value `f` with the records it holds that are built there
+    /// ([`Simp::makes_dictionary`]) read from variables, added to `lets`.
+    fn records_out(&mut self, f: Expr, lets: &mut Vec<(Slot, Expr)>) -> Expr {
+        let mut out = |s: &mut Self, held: Vec<Expr>| {
+            (held.into_iter())
+                .map(|x| {
+                    if !s.makes_dictionary(&x) {
+                        return x;
+                    }
+                    let n = s.fresh();
+                    s.records.insert(n);
+                    lets.push((n, x));
+                    Expr::Local(n)
+                })
+                .collect()
+        };
+        match f {
+            Expr::Closure(l, held) => Expr::Closure(l, out(self, held)),
+            Expr::PartialApp(h, held) => Expr::PartialApp(h, out(self, held)),
+            f => f,
+        }
+    }
+
+    /// `lets` (the first last) around what `body` makes.
+    fn with_lets(
+        &mut self,
+        mut lets: Vec<(Slot, Expr)>,
+        body: impl FnOnce(&mut Self) -> Expr,
+    ) -> Expr {
+        match lets.pop() {
+            None => body(self),
+            Some((n, v)) => {
+                let rest: Box<dyn FnOnce(&mut Self) -> Expr + '_> =
+                    Box::new(move |s| s.with_lets(lets, body));
+                self.let_with(n, v, rest)
+            }
+        }
+    }
+
+    /// `args` of a call of `g` with `Erased` for those it doesn't read, as
+    /// [`crate::dead_params`] does for the whole program at the end. A
+    /// `match` lifted to a function of its own takes every variable in
+    /// scope, so in a copy for a closure it would be given that closure,
+    /// built each round for nothing to read, and the copy be refused
+    /// ([`builds`]).
+    ///
+    /// Only an argument that does no more than read and build
+    /// ([`Simp::only_builds`]): any other takes steps, which a limit counts,
+    /// and may not end.
+    fn without_unread(&self, g: GlobalId, mut args: Vec<Expr>) -> Vec<Expr> {
+        for (arg, unread) in args.iter_mut().zip(&self.cx.unread[g.0 as usize]) {
+            if *unread && self.only_builds(arg) {
+                *arg = Expr::Erased;
+            }
+        }
+        args
     }
 
     /// Whether function `h` is a copy for the end of a chain of
@@ -2565,6 +2750,39 @@ impl Simp<'_> {
                 if !fields.is_empty() && chains.contains(t));
         });
         !links && builds(&body.expr) == 0
+    }
+
+    /// Whether evaluating `e` only reads values and builds functions and
+    /// constructors of them, so that a result nothing reads can be left out.
+    /// A constant is computed when it's first read, so only one whose body is
+    /// such a value already counts. At most [`FOLD_SIZE`] nodes are read: a
+    /// constant read twice by each of a chain of them would be walked a
+    /// number of times that doubles with each.
+    fn only_builds(&self, e: &Expr) -> bool {
+        let mut seen = 0;
+        let mut todo = vec![e];
+        while let Some(e) = todo.pop() {
+            seen += 1;
+            if seen > FOLD_SIZE {
+                return false;
+            }
+            match e {
+                Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => {
+                    todo.extend(a);
+                }
+                Expr::Global(g) => match &self.cx.globals[g.0 as usize].kind {
+                    // `Erased` stands for one being simplified ([`Cx::global`]).
+                    GlobalKind::Constant { body } if matches!(body.expr, Expr::Erased) => {
+                        return false;
+                    }
+                    GlobalKind::Constant { body } => todo.push(&body.expr),
+                    GlobalKind::Function { .. } | GlobalKind::Native(_) => {}
+                },
+                _ if trivial(e) => {}
+                _ => return false,
+            }
+        }
+        true
     }
 
     /// Whether a function whose body is a match of type `t` with `arms` on
@@ -3050,7 +3268,8 @@ impl Simp<'_> {
             // only under Lean's rule, holes or not: a record built from
             // functions alone (`%mk(Nat.compare, Nat.toText)`) used other
             // than taken apart would be built again in the copy.
-            let plain = holes.is_empty() && self.known_argument(&shape).is_some();
+            let closed = holes.is_empty();
+            let plain = closed && self.known_argument(&shape).is_some();
             // In a twin, a known function only passed on to calls isn't
             // worth a copy: the callee is a twin too, and the copy loses
             // what `reuse` gave the original (Day 3 of 2024's `findAll`
@@ -3081,6 +3300,10 @@ impl Simp<'_> {
                     )
                     && (recursive
                         || passed_on(analysed, slot)
+                        // A record of functions with nothing open is the
+                        // same at every call, as a dictionary constant is.
+                        || (closed && used_here(analysed, slot))
+                        || (self.put_in_here(&shape) && used_here(analysed, slot))
                         || (self.cx.twins && looked_up(analysed, slot))))
             {
                 continue;
@@ -3104,6 +3327,43 @@ impl Simp<'_> {
             return self.copy_for(g, args, &known);
         }
         None
+    }
+
+    /// Whether the function being simplified is a copy for `shape`, a
+    /// closure or partial application, among others: a loop copied for the
+    /// function its step applies. The loop would build it every round to
+    /// pass to a step that isn't copied for it too, and be refused.
+    ///
+    /// Not a function that calls back one still being copied (`recursive
+    /// (self => …)`): a copy tied to that knot comes before the caller's
+    /// constants are known, and takes them as open values, where the copy
+    /// made at the constants would unroll over them.
+    fn put_in_here(&self, shape: &Expr) -> bool {
+        let Some(copy) = self.global.and_then(|g| self.cx.open_copies.get(&g)) else {
+            return false;
+        };
+        let mut own = Own::default();
+        for (_, known) in &copy.known {
+            own.add(known);
+        }
+        // A global being simplified has no body meanwhile ([`Cx::global`]).
+        let copying = |e: &Expr| {
+            let mut found = false;
+            crate::trmc::each(e, &mut |e| {
+                if let Expr::Call(h, _) = e {
+                    found |= matches!(&self.cx.globals[h.0 as usize].kind,
+                        GlobalKind::Constant { body } if matches!(body.expr, Expr::Erased));
+                }
+            });
+            found
+        };
+        match shape {
+            Expr::Closure(l, _) => {
+                own.lambdas.contains(&l.0) && !copying(&self.cx.lambdas[l.0 as usize].body.expr)
+            }
+            Expr::PartialApp(h, _) => own.heads.contains(&h.0),
+            _ => false,
+        }
     }
 
     /// [`Simp::specialise`] for the `known` arguments of `args`, each with
@@ -3170,7 +3430,14 @@ impl Simp<'_> {
                 }
                 let own_before = own.builds(&self.cx.lambdas, &body.expr);
                 let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
-                let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
+                let count = |s: &Self, bound: bool| {
+                    s.cx.copies_of.get(&(origin, bound)).copied().unwrap_or(0)
+                };
+                let bound = known.iter().any(|(k, _, open)| {
+                    (open.iter().chain([&args[*k]]))
+                        .any(|x| matches!(x, Expr::Local(s) if self.records.contains(s)))
+                }) && count(self, true) < COPIES_PER_FUNCTION;
+                let made = count(self, bound);
                 let cost = size(&body.expr);
                 if made >= COPIES_PER_FUNCTION || cost > self.cx.budget {
                     return None;
@@ -3254,6 +3521,7 @@ impl Simp<'_> {
                 self.cx.aliases.push(None);
                 self.cx.natives.push(None);
                 self.cx.params.push(kept + open);
+                self.cx.unread.push(Vec::new());
                 self.cx.copies.insert(key, id);
                 let mut chains: Vec<TypeId> = Vec::new();
                 for (_, f, _) in known {
@@ -3282,7 +3550,8 @@ impl Simp<'_> {
                     self.cx.open_copies.insert(id.0 as usize, Rc::new(record));
                 }
                 self.cx.budget -= cost;
-                self.cx.copies_of.insert(origin, made + 1);
+                self.cx.copies_of.insert((origin, bound), made + 1);
+                self.cx.sizes.insert(id.0 as usize, (cost, bound));
                 self.cx.origin.insert(id.0 as usize, origin);
                 // Simplified now, so that a call of it made before the
                 // drain reaches it sees its simplified body: a copy of it
@@ -3545,6 +3814,26 @@ impl Simp<'_> {
         if !args[kept..].iter().any(fixed_value) {
             return None;
         }
+        // An argument left out because the copy doesn't read it
+        // ([`Simp::without_unread`]) is lost to the original, which may.
+        let left_out = |j: usize| {
+            matches!(args[j], Expr::Erased)
+                && self.cx.unread[g.0 as usize]
+                    .get(j)
+                    .copied()
+                    .unwrap_or(false)
+        };
+        let of_reads = |p: usize| {
+            let unread = self.cx.unread[record.of.0 as usize].get(p);
+            !unread.copied().unwrap_or(false)
+        };
+        let kept_params =
+            (0..record.params as usize).filter(|p| !record.known.iter().any(|(k, _)| k == p));
+        if (kept..args.len()).any(left_out)
+            || (kept_params.enumerate()).any(|(j, p)| left_out(j) && of_reads(p))
+        {
+            return None;
+        }
         let mut kept_args = args[..kept].iter();
         let mut open = &args[kept..];
         let mut rebuilt = Vec::with_capacity(record.params as usize);
@@ -3603,6 +3892,7 @@ impl Simp<'_> {
         self.cx.aliases.push(None);
         self.cx.natives.push(None);
         self.cx.params.push(params + captures);
+        self.cx.unread.push(Vec::new());
         self.cx.lifted.insert(l.0, id);
         Some(id)
     }

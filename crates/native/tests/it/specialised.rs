@@ -26,6 +26,88 @@ def main(): {IO} () :=
     same_trace(source);
 }
 
+/// A fold step given a function and an order built from others, both put in
+/// the loop's copy, which has the step in line (SW-7513): native
+/// code stops where the machine does at every step and frame limit. The key
+/// takes its two captures apart, so a swap would show.
+#[test]
+fn a_step_copied_for_its_function_and_order_agrees_at_every_limit() {
+    let source = r#"import Std (IO, Nat, List)
+
+def step [auto bOrd: Ord b] (f: a → b) (best: (Option a, b)) (x: a): (Option a, b) :=
+  let score := f x
+  match best with
+    | (_, old) => match Ord.compare old score with
+      | Greater => (Some x, score)
+      | _ => best
+
+def least [auto bOrd: Ord b] (f: a → b) (worst: b) (xs: List a): Option a :=
+  (xs.foldLeft (None, worst) (step f)).fst
+
+def pick (w: Nat) (k: Nat): Nat := match least (x => (x * w % 11, x + k)) (10, 99) [7, 9, 4, 8, 5] with
+  | None => 0
+  | Some x => x * 10 + k
+
+def main(): {IO} () :=
+  IO.print "${List.map (1 ..< 5) (a => pick (a + 1) a)}"
+"#;
+    assert_eq!(agrees(source), "[71, 42, 93, 94]\n");
+    same_trace(source);
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        let text = program.to_string();
+        let folds = (text.split("\nfn ")).filter(|f| f.starts_with("Std.List.foldLeft[empty]["));
+        assert!(
+            folds.clone().count() > 0 && folds.clone().all(|f| !f.contains("apply")),
+            "{text}"
+        );
+        every_limit_agrees(&program, limits);
+    });
+}
+
+/// A call rebuilt where copies may no longer be checked never uses an
+/// argument left out because the first copy didn't read it (SW-7513).
+/// `walk`'s copy for `i j => i + c` reads no `p`, so `run` leaves it out.
+/// Eight loops deep (`EARLY_DEPTH` in `opt.rs`), `c` is found to be 5, but a
+/// copy of `walk` can be made there only for `dbl`: that one would multiply
+/// the missing `p` by 3. One loop fewer or more doesn't get there, so the
+/// depths around it are tried too, should that limit move.
+#[test]
+fn a_call_is_not_rebuilt_from_an_argument_left_out() {
+    for depth in 7..=10 {
+        let mut inner = "run (cfg 0) (x0 + w) ys".to_string();
+        for i in 0..depth {
+            inner = format!("each (x{i} => {inner} + x{i}) ys {i}");
+        }
+        let source = format!(
+            r#"import Std (IO, List, Nat)
+
+def dbl (x: Nat): Nat := x * 2 + 1
+def five (x: Nat): Nat := x + 5
+
+def walk (f: Nat → Nat → Nat) (k: Nat → Nat) (p: Nat): List Nat → Nat → Nat
+  | [], acc => acc
+  | [x, ..rest], acc => walk f k (x + 1) rest (f (k acc) (p * 3 + 1) % 1009)
+
+def run (c p: Nat) (xs: List Nat): Nat := walk (i j => i + c) dbl p xs 0
+
+def each (f: Nat → Nat): List Nat → Nat → Nat
+  | [], acc => acc
+  | [x, ..rest], acc => each f rest (acc + f x)
+
+def nest (cfg: Nat → Nat) (w: Nat) (ys: List Nat): Nat := {inner}
+
+def main(): {{IO}} () :=
+  let w := List.length IO.args() + 1
+  IO.print "${{nest five w (List.range 0 (w + 1))}}"
+"#
+        );
+        // As printed without the copies of SW-7513.
+        let expected = (20 << depth) - (depth + 2);
+        assert_eq!(agrees(&source), format!("{expected}\n"), "{depth} deep");
+    }
+}
+
 /// Two arguments specialised at once, each with its own capture: the
 /// second's open values come after the first's.
 #[test]
@@ -348,4 +430,35 @@ def main(): {IO} () :=
         let (steps, _) = every_limit_agrees(&program, limits);
         assert!(steps <= 28, "{steps} steps\n{program}");
     });
+}
+
+/// Whether an unread constant takes work to compute is found without
+/// walking what it is made of over and over: each of these holds the one
+/// before twice, so reading them all through would never end (SW-7513).
+#[test]
+fn an_unread_constant_of_shared_constants_builds_and_runs() {
+    let levels = 40;
+    let mut source = String::from(
+        "import Std (IO, Nat)\n\
+         type Tree = | Leaf | Node (left right: Tree)\n\
+         def t0: Tree := Leaf\n",
+    );
+    for i in 1..=levels {
+        let before = i - 1;
+        source += &format!("def t{i}: Tree := Node t{before} t{before}\n");
+    }
+    source += &format!(
+        r#"
+def skip (unused: a) (n: Nat): Nat := match n with
+  | Zero => 7
+  | Succ m => skip (m, n) m
+
+def main(): {{IO}} () :=
+  let k := match IO.readLine() with
+    | Some line => line.length
+    | None => 3
+  IO.print "${{skip (t{levels}, k) k}}"
+"#
+    );
+    assert_eq!(agrees(&source), "7\n");
 }

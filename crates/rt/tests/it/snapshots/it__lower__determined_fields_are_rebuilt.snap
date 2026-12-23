@@ -72,7 +72,7 @@ fn Main.height(v0, v1) {3 slots} =
       %Nat.add(v2, 1)
   }
 fn Main.main(v0) {5 slots} =
-  let v1 = Std.Vec.map[empty][0](2)
+  let v1 = Std.Vec.map[empty][0](erased)
   let v2 = %TextAppend(%NatToText(1), %TextAppend(" ", %TextAppend(%NatToText(1), %TextAppend(" ", {
     let v2 = Std.Vec.toList(2, v1)
     %TextAppend("[", %TextAppend({
@@ -83,9 +83,7 @@ fn Main.main(v0) {5 slots} =
     }, "]"))
   }))))
   Call(L(%print(v2)), done-k)
-fn Std.Vec.map[empty][0](v0) {2 slots} =
-  let v1 = %Nat.sub(v0, 1)
-  VCons(2, Std.Vec.map[empty][1](erased))
+fn Std.Vec.map[empty][0](v0) {1 slots} = VCons(2, Std.Vec.map[empty][1](erased))
 fn Std.Vec.map[empty][1](v0) {1 slots} = Std.Vec.map[empty][1].%24
 fn Std.Vec.map[empty][2](v0) {1 slots} = VNil
 fn Std.Show.itemsAfter[3](v0) {3 slots} =
@@ -120,4 +118,4 @@ fn Std.Vec.toList[cells](v0, v1, v2, v3) {9 slots} =
       let v8 = %HoleFill(v2, v3, v7)
       Std.Vec.toList[cells](v6, v5, v7, 1)
   }
-entry {0 slots} = %Effect.lift(Main.main(UnitValue))
+entry {0 slots} = %Effect.lift(Main.main(erased))
