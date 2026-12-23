@@ -121,7 +121,8 @@ def Http.Wire.decoded (piece: Bytes): Option Text := match Http.Wire.unescapeOnt
   | None => None
 
 --| The target without `http://host` or `https://host` in front, for a
---| client that sends the absolute form (RFC 9112 §3.2.2).
+--| client that sends the absolute form (RFC 9112 §3.2.2). The host ends at
+--| the first `/` or `?`; with no path before a query, the path is `/`.
 def Http.Wire.originForm (target: Bytes): Bytes :=
   let lower := (target.take 8).toAsciiLower
   let afterScheme :=
@@ -130,9 +131,8 @@ def Http.Wire.originForm (target: Bytes): Bytes :=
     else None
   match afterScheme with
     | Some from =>
-      match target.find from "/".utf8 with
-        | Some slash => target.drop slash
-        | None => "/".utf8
+      let afterHost := (target.drop from).dropWhile (byte => byte.value ≠ 47 ∧ byte.value ≠ 63)
+      if afterHost.startsWith "/".utf8 then afterHost else Bytes.append "/".utf8 afterHost
     | None => target
 
 --| A request's target as its path segments and its query pairs. The path
@@ -356,14 +356,6 @@ def Http.Reader.feed (reader: Http.Reader) (bytes: Bytes): Http.Reader :=
 def Http.Reader.next (reader: Http.Reader): (Http.Reading, Http.Reader) :=
   let (reading, rest) := Http.read reader.buffer (limits := reader.limits)
   (reading, { reader | buffer = rest })
-
---| Appending bytes is associative.
-theorem Bytes.appendAssoc ∀ (a b c: Bytes): (a.append b).append c = a.append (b.append c) :=
-  Bytes.toListInjective ((a.append b).append c) (a.append (b.append c)) (List.appendAssoc a.toList b.toList c.toList)
-
---| Appending no bytes changes nothing.
-theorem Bytes.appendEmpty ∀ (a: Bytes): a.append Bytes.empty = a :=
-  Bytes.toListInjective (a.append Bytes.empty) a (List.appendNil a.toList)
 
 --| Feeding in two pieces is feeding their bytes at once: how the bytes
 --| arrived, cut anywhere, is nothing the reader can tell.
@@ -617,11 +609,12 @@ test "Http.read: the limits, each with its status" :=
 test "Http.read: the path is cut first and decoded second" :=
   ["/a%2Fb/c", "/a/../b/./c", "/caf%C3%A9/%E2%82%AC", "//a///b/", "/",
     "/search?q=a%20b&lang=en&flag&x=1=2&plus=a+b&%3D=%26", "http://example.com:8080/a/b?c=d", "HTTPS://example.com",
-    "/a%252Fb"].map
+    "/a%252Fb", "http://example.com?x=1", "https://example.com?next=/a/b"].map
     (target => (Http.Tests.read "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n").fst)
     == ["GET [a/b, c] ? [host=a] ", "GET [a, .., b, ., c] ? [host=a] ", "GET [café, €] ? [host=a] ",
       "GET [a, b] ? [host=a] ", "GET [] ? [host=a] ", "GET [search] ?q=a b&lang=en&flag=&x=1=2&plus=a+b&==& [host=a] ",
-      "GET [a, b] ?c=d [host=a] ", "GET [] ? [host=a] ", "GET [a%2Fb] ? [host=a] "]
+      "GET [a, b] ?c=d [host=a] ", "GET [] ? [host=a] ", "GET [a%2Fb] ? [host=a] ", "GET [] ?x=1 [host=a] ",
+      "GET [] ?next=/a/b [host=a] "]
 test "Http.read: a target with a NUL, a control byte, bad UTF-8, a bad escape or no slash is 400" :=
   ["/a%00b", "/a%0Ab", "/a%7Fb", "/%FF", "/%C3", "/a%2", "/a%zz", "/a?b=%", "*", "example.com:443", "/a#b",
     "/caf\u{e9}"].map
