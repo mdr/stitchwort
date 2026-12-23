@@ -125,8 +125,8 @@ use std::rc::Rc;
 use stitchwort_core::DefId;
 use stitchwort_core::collections::{HashMap, HashSet};
 
-use super::{MAX_DEPTH, rename, with_lets};
-use crate::effect::EffectOp;
+use super::{MAX_DEPTH, maps, rename, with_lets};
+use crate::effect::{EffectOp, Rule};
 use crate::ir::{
     Arm, Body, CtorInfo, Expr, Global, GlobalId, GlobalKind, LambdaId, Lit, MatchKind, PrimOp,
     Program, Reuse, Slot, TypeId, TypeInfo,
@@ -330,7 +330,27 @@ struct Convention {
     /// When the handler's row has one ability: its type, and the tags of
     /// its Abort operations (what a transparent inner handler may catch).
     ability: Option<(TypeId, Vec<u32>)>,
+    /// Whether its row holds other abilities, whose operations never resume
+    /// ([`crate::final_rows`]): the handler's last clause raises them.
+    others: bool,
 }
+
+/// A convention, and the row a computation under it is written for: what a
+/// twin is made for. Under `%EffectTranslate(m, c)`, `c` is run by the same
+/// handler, its operations renamed as `m` does on their way there.
+#[derive(Clone)]
+struct View {
+    convention: usize,
+    /// How `c`'s operations are renamed to the handler's.
+    rules: Vec<Rule>,
+    /// The signature maps that do it, the innermost first, for a residual
+    /// fold.
+    maps: Vec<Rc<Expr>>,
+}
+
+/// The most views in a program; a computation that needs one more is a
+/// residual fold.
+const MAX_VIEWS: usize = 256;
 
 /// The types and shapes the rules match on.
 struct Cx<'a> {
@@ -358,9 +378,13 @@ enum Key {
     Global(GlobalId),
 }
 
-/// The twins asked for so far: `(function, convention)` to the twin's id,
-/// and those not yet made.
+/// The twins asked for so far: `(function, view)` to the twin's id, and
+/// those not yet made.
 struct Twins {
+    /// The views met, the first of each convention's its own row. Kept from
+    /// one translation of the program to the next, since [`Twins::skip`]
+    /// names them.
+    views: Vec<View>,
     ids: HashMap<(Of, usize), GlobalId>,
     todo: Vec<(Of, usize, GlobalId)>,
     next: u32,
@@ -372,7 +396,7 @@ struct Twins {
     /// The tables of direct entries asked for: each one's constant, and
     /// the lambdas it may list with their twins.
     pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
-    /// The table of direct entries for a convention and an arity: its
+    /// The table of direct entries for a view and an arity: its
     /// constant and its index ([`entry`]); `None` if no lambda qualifies.
     tables: HashMap<(usize, u32), Option<Table>>,
     /// Twins found not worth making ([`losing`]): a call of one is a
@@ -609,9 +633,16 @@ pub(super) fn apply(
     // Refusing a twin can leave a loop that called it not worth it either,
     // so the translation is done again until no more are refused.
     let mut skip: HashSet<(Of, usize)> = HashSet::default();
+    let mut views: Vec<View> = (0..conventions.len())
+        .map(|convention| View {
+            convention,
+            rules: maps::identity(),
+            maps: Vec::new(),
+        })
+        .collect();
     let mut rounds = 1;
     let round = loop {
-        let round = translate(&cx, n, skip.clone());
+        let round = translate(&cx, n, views, skip.clone());
         let lost = losing(&round.calls, &round.work);
         let before = skip.len();
         skip.extend(
@@ -622,6 +653,7 @@ pub(super) fn apply(
         if skip.len() == before || rounds == MAX_ROUNDS {
             break round;
         }
+        views = round.twins.views;
         rounds += 1;
     };
     let Round {
@@ -742,9 +774,10 @@ const MAX_ROUNDS: usize = 8;
 
 /// Rewrites the handle sites of `cx`'s program and makes the twins they
 /// need, except `skip`'s. Twin `i` is global `n + i`.
-fn translate(cx: &Cx, n: usize, skip: HashSet<(Of, usize)>) -> Round {
+fn translate(cx: &Cx, n: usize, views: Vec<View>, skip: HashSet<(Of, usize)>) -> Round {
     let program = cx.program;
     let mut twins = Twins {
+        views,
         ids: HashMap::default(),
         todo: Vec::new(),
         next: n as u32,
@@ -1132,7 +1165,7 @@ pub fn declined(program: &Program, plus: TypeId) -> Vec<String> {
                     Some(not_a_loop(program, &a[1]))
                 }
                 EffectOp::FoldLazy | EffectOp::FoldIn | EffectOp::FoldForwarding => {
-                    Some("its row may hold other abilities")
+                    Some("its row may hold an operation that can be resumed")
                 }
                 EffectOp::Bind | EffectOp::Translate | EffectOp::RunPure => None,
             };
@@ -1238,10 +1271,33 @@ fn clauses_of<'e>(
                 if *t == plus && matches!(**y, Expr::Local(s) if s == f))
         {
             clauses_of(&arm.body, f, plus, left, out)?;
+        } else if ends_the_run(&arm.body) {
+            out.push(&arm.body);
         }
         // Otherwise the closed row's end: no operation reaches it.
     }
     Some(())
+}
+
+/// Whether `rest`, what a handler does with the operations of the other
+/// abilities, is a clause that never resumes: at a row whose operations are
+/// all final (`{Fail}`), the lowering makes it the computation that performs
+/// the operation ([`crate::final_rows`]). At the closed row it resumes.
+fn ends_the_run(rest: &Expr) -> bool {
+    !mentions(rest, K) && !mentions(rest, JUMP) && !matches!(rest, Expr::Unreachable)
+}
+
+/// Whether dispatch body `e` has such a clause for the operations of the
+/// other abilities, after its own abilities' ([`clauses_of`]).
+fn raises_others(e: &Expr, plus: TypeId, left: u32) -> bool {
+    let mut e = e;
+    while let Expr::Match(_, MatchKind::Data(t), arms) = e
+        && *t == plus
+        && let Some(arm) = arms.iter().find(|a| a.ctor != left)
+    {
+        e = &arm.body;
+    }
+    ends_the_run(e)
 }
 
 /// The same clauses, to change in place. The closed row's end becomes
@@ -1273,6 +1329,8 @@ fn clauses_of_mut(
                 if *t == plus && matches!(**y, Expr::Local(s) if s == f))
         {
             clauses_of_mut(&mut arm.body, f, plus, left, clause);
+        } else if ends_the_run(&arm.body) {
+            clause(&mut arm.body);
         } else {
             arm.body = Expr::Unreachable;
         }
@@ -1576,7 +1634,10 @@ fn convention(
 ) -> Convention {
     let left = program.shapes.left;
     let original = &program.lambdas[dispatch.0 as usize];
-    let ability = ability_of(&original.body.expr, OP, plus, left).map(|(t, ops)| {
+    let others = raises_others(&original.body.expr, plus, left);
+    // Under a transparent inner handler every operation is the ability's own.
+    let ability = ability_of(&original.body.expr, OP, plus, left).filter(|_| !others);
+    let ability = ability.map(|(t, ops)| {
         let aborts = (ops.iter())
             .filter(|a| classify(&a.body) == Some(Kind::Abort))
             .map(|a| a.ctor)
@@ -1625,6 +1686,7 @@ fn convention(
         residual_dispatch,
         aborts,
         ability,
+        others,
     }
 }
 
@@ -2058,8 +2120,30 @@ impl T<'_, '_> {
             Expr::Apply(f, args) => plain(f) && args.iter().all(plain),
             Expr::Ctor(t, _, _) => *t == self.cx.comp,
             Expr::Prim(PrimOp::Effect(EffectOp::Bind), _) => true,
-            _ => false,
+            // `Fail.ensure`, inlined and moved into the row: `let c = if …;
+            // Translate(m, c)`. (Only here, as in `T::view_under`.)
+            _ => self.conv().others && self.gives_a_computation(v),
         }
+    }
+
+    /// Whether a result of `v` is positively a computation.
+    fn gives_a_computation(&self, v: &Expr) -> bool {
+        let mut stack = vec![v];
+        while let Some(e) = stack.pop() {
+            match e {
+                Expr::Let(_, _, b) => stack.push(b),
+                Expr::Match(_, _, arms) => stack.extend(arms.iter().map(|a| &a.body)),
+                Expr::If(_, t, f) => stack.extend([&**t, &**f]),
+                Expr::NumSwitch(_, cases, default) => {
+                    stack.extend(cases.iter().map(|(_, e)| e));
+                    stack.push(default);
+                }
+                Expr::Ctor(t, _, _) if *t == self.cx.comp => return true,
+                Expr::Prim(PrimOp::Effect(EffectOp::Bind | EffectOp::Translate), _) => return true,
+                _ => {}
+            }
+        }
+        false
     }
 
     /// How many times `e` reads slot `s`, leaving out the arms of a `match`
@@ -2100,7 +2184,34 @@ impl T<'_, '_> {
     }
 
     fn conv(&self) -> &Convention {
-        &self.cx.conventions[self.conv]
+        &self.cx.conventions[self.twins.views[self.conv].convention]
+    }
+
+    /// The view of a computation under signature map `m` in this one, made
+    /// if new. `None` if `m` isn't read as a renaming.
+    ///
+    /// Only under a handler whose row holds other abilities, to leave what
+    /// the others compile to as it was: the rule is as true for them.
+    fn view_under(&mut self, m: &Expr) -> Option<usize> {
+        if !self.conv().others || !maps::closed(m) {
+            return None;
+        }
+        let rules = maps::rules(self.cx.program, self.cx.plus, m)?;
+        let here = &self.twins.views[self.conv];
+        let rules = maps::compose(&rules, &here.rules);
+        let convention = here.convention;
+        let found =
+            (self.twins.views.iter()).position(|v| v.convention == convention && v.rules == rules);
+        if found.is_some() || self.twins.views.len() >= MAX_VIEWS {
+            return found;
+        }
+        let maps = [&[Rc::new(m.clone())][..], &here.maps[..]].concat();
+        self.twins.views.push(View {
+            convention,
+            rules,
+            maps,
+        });
+        Some(self.twins.views.len() - 1)
     }
 
     fn done(&self, v: Expr, s: Expr) -> Expr {
@@ -2146,12 +2257,13 @@ impl T<'_, '_> {
     /// direct entry's fallback, run only for a function value with no entry.
     fn fold(&self, c: &Expr, s: Slot) -> Expr {
         let conv = self.conv();
+        let c = maps::translated(&self.twins.views[self.conv].maps, c.clone());
         let fold = Expr::Prim(
             PrimOp::Effect(EffectOp::FoldStateComp),
             vec![
                 Expr::Closure(conv.residual_ret, vec![]),
                 Expr::Closure(conv.residual_dispatch, vec![]),
-                c.clone(),
+                c,
             ],
         );
         Expr::Apply(
@@ -2292,6 +2404,17 @@ impl T<'_, '_> {
             }
             Expr::Prim(PrimOp::Effect(EffectOp::Bind), a) if a.len() == 2 => {
                 self.bind(&a[0], &a[1], s, depth)
+            }
+            Expr::Prim(PrimOp::Effect(EffectOp::Translate), a) if a.len() == 2 => {
+                match self.view_under(&a[0]) {
+                    Some(view) => {
+                        let outer = std::mem::replace(&mut self.conv, view);
+                        let out = self.comp(&a[1], s, depth);
+                        self.conv = outer;
+                        out
+                    }
+                    None => self.residual(c, s),
+                }
             }
             Expr::Prim(PrimOp::Effect(EffectOp::FoldForwarding), a) if a.len() == 5 => {
                 match self.forwarding(&a[1], &a[2], &a[3], &a[4], s, depth) {
@@ -2525,6 +2648,9 @@ impl T<'_, '_> {
     /// known constructor.
     fn operation(&mut self, op: &Expr, s: Slot) -> Option<Expr> {
         let program = self.cx.program;
+        // As the handler's row has it, which is how a `Raised` carries it.
+        let rules = &self.twins.views[self.conv].rules;
+        let op = &maps::rename_operation(self.cx.plus, rules, op)?;
         let d = &program.lambdas[self.conv().dispatch.0 as usize].body;
         let mut known: HashMap<Slot, &Expr> = HashMap::default();
         known.insert(OP, op);
@@ -2598,6 +2724,10 @@ impl T<'_, '_> {
             &program.lambdas[dl.0 as usize],
         );
         if r.params != 1 || r.dispatch || d.params != 2 || !d.dispatch {
+            return None;
+        }
+        // In another view the operations it forwards have other names.
+        if !self.twins.views[self.conv].maps.is_empty() {
             return None;
         }
         let (ability, aborts) = self.conv().ability.clone()?;

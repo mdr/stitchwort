@@ -70,6 +70,7 @@
 //! off handler removal alone ([`handlers::handlers_enabled`]).
 
 pub mod handlers;
+mod maps;
 
 use stitchwort_core::DefId;
 use stitchwort_core::collections::HashMap;

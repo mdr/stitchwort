@@ -31,15 +31,25 @@
 //! parameter" below means a parameter of either type, and "the empty row"
 //! its constructor.
 //!
+//! The runtime's lowering also makes copies for *failure rows*, those whose
+//! operations never resume ([`crate::final_rows`], SW-7580): a
+//! [`Variant`] says which row parameters are one, the others being empty.
+//! In such a copy the row is one fixed failure row, and the row eliminators
+//! at `Ops` are inlined as those at `Empty` are. A definition gets one only
+//! where that brings a state handler at a failure row into view, in it or
+//! in one it calls ([`Specialiser::leads_to_site`]); elsewhere the generic
+//! code runs, as before.
+//!
 //! Generated code is pure and total (a partial computation is a value until
 //! the runner runs it), so moving a computation to where its value is used,
 //! or dropping one nothing uses, doesn't change what a program does.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::erase::def_telescope;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
@@ -48,6 +58,7 @@ use stitchwort_core::{DataId, DefId, Ev, Term, Value};
 use stitchwort_syntax::Diagnostic;
 
 use crate::erasure::def_shape;
+use crate::final_rows::FinalRows;
 
 const PASS: &str = "empty-row specialisation";
 /// The largest branch (in subterms) inlined at a call with the empty row.
@@ -58,9 +69,31 @@ const FUEL: usize = 1000;
 /// say) is left as it is, since the passes here recurse over it.
 const MAX_NESTING: usize = 1000;
 
-/// A row parameter of an empty-row variant, by level, and the constructor
-/// (a data type and its index) it's fixed at.
-pub type RowConstant = (usize, (DataId, usize));
+/// A row parameter of a variant, by level, and the closed row it's fixed
+/// at.
+pub type RowConstant = (usize, Term);
+
+/// Which copy of a definition: a bit for each of its row parameters, in
+/// order, set if that one is a failure row ([`crate::final_rows`]) and clear
+/// if it is empty (or `Total`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Variant(u32);
+
+impl Variant {
+    /// The empty-row variant.
+    pub const EMPTY: Variant = Variant(0);
+
+    /// The mark in the copy's name.
+    pub fn mark(self) -> String {
+        match self {
+            Variant::EMPTY => "[empty]".into(),
+            // Nearly always the first of two parameters, a row and its
+            // divergence.
+            Variant(1) => "[final]".into(),
+            Variant(rows) => format!("[final {rows}]"),
+        }
+    }
+}
 
 /// Why a variant can't be made: the backends then call the generic code.
 enum Fail {
@@ -79,11 +112,28 @@ impl From<stitchwort_core::ResourceError> for Fail {
 type Step<T> = std::result::Result<T, Fail>;
 
 /// A row eliminator that inlines at `Empty`: its arity, the level of its row
-/// parameter, and its `Empty` branch (under its parameters).
+/// parameter, and its `Empty` branch (under its parameters). For `Effects`,
+/// its `Ops` branch too, under its parameters and the row's two fields.
 struct Inline {
     arity: usize,
     row: usize,
-    branch: Rc<Term>,
+    branch: Option<Rc<Term>>,
+    ops: Option<Rc<Term>>,
+}
+
+/// One simplification: what it may still do.
+struct Simp {
+    /// Inlining and beta steps left ([`FUEL`]).
+    fuel: usize,
+    /// Whether row eliminators at `Ops` are inlined, as in a copy for a
+    /// failure row.
+    ops: bool,
+}
+
+impl Simp {
+    fn new(ops: bool) -> Simp {
+        Simp { fuel: FUEL, ops }
+    }
 }
 
 /// Decides which calls are at the empty row and makes the variants, with
@@ -98,12 +148,17 @@ pub struct Specialiser<'g> {
     /// body takes (empty if none, or if it can't be specialised).
     rows: RefCell<HashMap<DefId, Rc<[usize]>>>,
     /// Per definition: its empty-row variant's body (under its parameters),
-    /// or `None` if it can't be made.
-    bodies: RefCell<HashMap<DefId, Option<Rc<Term>>>>,
+    /// or `None` if it can't be made; and its other variants'.
+    bodies: RefCell<HashMap<(DefId, Variant), Option<Rc<Term>>>>,
     inlines: RefCell<HashMap<DefId, Option<Rc<Inline>>>>,
     /// Per definition: its body simplified, if it calls a row eliminator
     /// with `Empty` or sequences with a fact.
     generics: RefCell<HashMap<DefId, Option<Rc<Term>>>>,
+    /// Recognises failure rows, if variants are made for them.
+    finals: Option<FinalRows>,
+    /// By definition and variant for a failure row, whether it leads to a
+    /// state handler at one ([`Specialiser::leads_to_site`]).
+    leads: RefCell<HashMap<(DefId, Variant), bool>>,
 }
 
 impl<'g> Specialiser<'g> {
@@ -128,7 +183,23 @@ impl<'g> Specialiser<'g> {
             bodies: RefCell::default(),
             inlines: RefCell::default(),
             generics: RefCell::default(),
+            finals: None,
+            leads: RefCell::default(),
         }
+    }
+
+    /// The same, with variants for failure rows too: for a backend that
+    /// runs state handlers at them as loops.
+    pub fn with_final_rows(g: &'g Ev<'g>) -> Self {
+        Specialiser {
+            finals: FinalRows::new(g),
+            ..Specialiser::new(g)
+        }
+    }
+
+    /// What recognises failure rows, if variants are made for them.
+    pub fn finals(&self) -> Option<&FinalRows> {
+        self.finals.as_ref()
     }
 
     /// Whether `term` is the constant a row parameter is specialised on
@@ -192,35 +263,146 @@ impl<'g> Specialiser<'g> {
     /// Whether `id` applied to `args` passes the empty row as a constant for
     /// every one of its row parameters, and its variant can be made.
     pub fn empty_call(&self, id: DefId, args: &[&Term]) -> std::result::Result<bool, Diagnostic> {
-        let rows = self.rows(id)?;
-        if rows.is_empty()
-            || !rows
-                .iter()
-                .all(|level| args.get(*level).is_some_and(|a| self.is_empty_row(a)))
-        {
-            return Ok(false);
-        }
-        Ok(self.empty_body(id)?.is_some())
+        Ok(self.variant(id, args)? == Some(Variant::EMPTY))
     }
 
-    /// The body of `id`'s empty-row variant, under all of its parameters
-    /// (as `Term::peel_lams` gives the original's), or `None` if it can't be
-    /// made. The variant's row parameters are unused.
+    /// The variant that `id` applied to `args` calls, if any: each of its
+    /// row parameters is given the empty row or a failure row, the variant
+    /// can be made, and one for a failure row is of use
+    /// ([`Specialiser::leads_to_site`]).
+    pub fn variant(
+        &self,
+        id: DefId,
+        args: &[&Term],
+    ) -> std::result::Result<Option<Variant>, Diagnostic> {
+        let Some(variant) = self.constant_rows(id, args)? else {
+            return Ok(None);
+        };
+        let wanted = variant == Variant::EMPTY
+            || crate::fusion::is_lifted_match(self.g, id)
+            || self.leads_to_site(id, variant)?;
+        Ok((wanted && self.body(id, variant)?.is_some()).then_some(variant))
+    }
+
+    /// Which row each of `id`'s row parameters is given by `args`: `None`
+    /// if it has none, or if one is given a row that is neither empty nor a
+    /// failure row, or isn't known.
+    fn constant_rows(
+        &self,
+        id: DefId,
+        args: &[&Term],
+    ) -> std::result::Result<Option<Variant>, Diagnostic> {
+        let rows = self.rows(id)?;
+        if rows.is_empty() {
+            return Ok(None);
+        }
+        // The cheap test of every parameter first.
+        let mut variant = 0u32;
+        for (i, level) in rows.iter().enumerate() {
+            let Some(arg) = args.get(*level) else {
+                return Ok(None);
+            };
+            if self.is_empty_row(arg) {
+                continue;
+            }
+            match &self.finals {
+                Some(finals) if i < 32 && finals.fields(arg).is_some() => variant |= 1 << i,
+                _ => return Ok(None),
+            }
+        }
+        if let Some(finals) = &self.finals {
+            for (i, level) in rows.iter().enumerate() {
+                if i < 32 && variant & (1 << i) != 0 && !finals.is_final(self.g, args[*level])? {
+                    return Ok(None);
+                }
+            }
+        }
+        Ok(Some(Variant(variant)))
+    }
+
+    /// Whether `id`'s copy for a failure row has a state handler at one in
+    /// it ([`FinalRows::site`]), or calls, directly or not, a copy that has.
+    /// Any other copy would do what the generic code does, a little faster.
+    fn leads_to_site(&self, id: DefId, variant: Variant) -> std::result::Result<bool, Diagnostic> {
+        if let Some(leads) = self.leads.borrow().get(&(id, variant)) {
+            return Ok(*leads);
+        }
+        let Some(finals) = &self.finals else {
+            return Ok(false);
+        };
+        let mut seen: HashSet<(DefId, Variant)> = HashSet::default();
+        let mut todo = vec![(id, variant)];
+        let mut found = false;
+        'search: while let Some(at) = todo.pop() {
+            if !seen.insert(at) {
+                continue;
+            }
+            match self.leads.borrow().get(&at) {
+                Some(true) => {
+                    found = true;
+                    break;
+                }
+                Some(false) => continue,
+                None => {}
+            }
+            let Some(body) = self.body(at.0, at.1)? else {
+                continue;
+            };
+            for (term, _) in body.subterms() {
+                let Term::App(..) = term else {
+                    continue;
+                };
+                let (head, args) = term.spine();
+                let Term::Def(callee) = head.strip_loc() else {
+                    continue;
+                };
+                if *callee == finals.bind && finals.site(self.g, &args)?.is_some() {
+                    found = true;
+                    break 'search;
+                }
+                if let Some(v) = self.constant_rows(*callee, &args)?
+                    && v != Variant::EMPTY
+                {
+                    todo.push((*callee, v));
+                }
+            }
+        }
+        let mut leads = self.leads.borrow_mut();
+        if !found {
+            // Nor does anything it calls.
+            leads.extend(seen.into_iter().map(|at| (at, false)));
+        }
+        leads.insert((id, variant), found);
+        Ok(found)
+    }
+
+    /// The body of `id`'s empty-row variant ([`Specialiser::body`]).
     pub fn empty_body(&self, id: DefId) -> std::result::Result<Option<Rc<Term>>, Diagnostic> {
-        if let Some(body) = self.bodies.borrow().get(&id) {
+        self.body(id, Variant::EMPTY)
+    }
+
+    /// The body of `id`'s `variant`, under all of its parameters (as
+    /// `Term::peel_lams` gives the original's), or `None` if it can't be
+    /// made. The variant's row parameters are unused.
+    pub fn body(
+        &self,
+        id: DefId,
+        variant: Variant,
+    ) -> std::result::Result<Option<Rc<Term>>, Diagnostic> {
+        if let Some(body) = self.bodies.borrow().get(&(id, variant)) {
             return Ok(body.clone());
         }
         let rows = self.rows(id)?;
         let body = if rows.is_empty() {
             None
         } else {
-            match self.make_body(id, &rows) {
+            match self.make_body(id, variant, &rows) {
                 Ok(body) => Some(Rc::new(body)),
                 Err(Fail::Unsupported) => None,
                 Err(Fail::Resource(e)) => return Err(Diagnostic::from(e)),
             }
         };
-        self.bodies.borrow_mut().insert(id, body.clone());
+        self.bodies.borrow_mut().insert((id, variant), body.clone());
         Ok(body)
     }
 
@@ -239,27 +421,41 @@ impl<'g> Specialiser<'g> {
             .collect())
     }
 
-    /// The constructor each of `rows` (row parameters of `id`, by level) is
-    /// specialised on in its empty-row variant.
-    fn constants(&self, id: DefId, rows: &[usize]) -> Step<Vec<RowConstant>> {
+    /// The row each of `rows` (row parameters of `id`, by level) is fixed at
+    /// in its `variant`.
+    fn constants(&self, id: DefId, variant: Variant, rows: &[usize]) -> Step<Vec<RowConstant>> {
         let tel = def_telescope(self.g, id).map_err(|_| Fail::Unsupported)?;
         let mut constants = Vec::new();
-        for &level in rows {
+        for (i, &level) in rows.iter().enumerate() {
             let (_, ty, _) = tel.params.get(level).ok_or(Fail::Unsupported)?;
             let Value::Data(d, _) = force(self.g, ty.clone())? else {
                 return Err(Fail::Unsupported);
             };
-            constants.push((level, self.driver_of(d).ok_or(Fail::Unsupported)?));
+            let (d, c) = self.driver_of(d).ok_or(Fail::Unsupported)?;
+            let constant = if i < 32 && variant.0 & (1 << i) != 0 {
+                let finals = self.finals.as_ref().ok_or(Fail::Unsupported)?;
+                if d != finals.data() {
+                    return Err(Fail::Unsupported);
+                }
+                finals.canonical()
+            } else {
+                Term::Ctor(d, c, Vec::new())
+            };
+            constants.push((level, constant));
         }
         Ok(constants)
     }
 
-    /// The constructor (a data type and its index) each row parameter of
-    /// `id`'s empty-row variant is fixed at, by the parameter's level: what
-    /// the variant's body knows that the definition's doesn't.
-    pub fn row_constants(&self, id: DefId) -> std::result::Result<Vec<RowConstant>, Diagnostic> {
+    /// The row each row parameter of `id`'s `variant` is fixed at, by the
+    /// parameter's level: what the variant's body knows that the
+    /// definition's doesn't.
+    pub fn row_constants(
+        &self,
+        id: DefId,
+        variant: Variant,
+    ) -> std::result::Result<Vec<RowConstant>, Diagnostic> {
         let rows = self.rows(id)?;
-        match self.constants(id, &rows) {
+        match self.constants(id, variant, &rows) {
             Ok(constants) => Ok(constants),
             Err(Fail::Resource(e)) => Err(Diagnostic::from(e)),
             Err(Fail::Unsupported) => Err(Diagnostic::error(
@@ -269,7 +465,7 @@ impl<'g> Specialiser<'g> {
         }
     }
 
-    fn make_body(&self, id: DefId, rows: &[usize]) -> Step<Term> {
+    fn make_body(&self, id: DefId, variant: Variant, rows: &[usize]) -> Step<Term> {
         let def = self.g.def(id);
         let arity = def.arity();
         let body = def.run_body().ok_or(Fail::Unsupported)?;
@@ -277,13 +473,13 @@ impl<'g> Specialiser<'g> {
         if nesting(tree) > MAX_NESTING {
             return Err(Fail::Unsupported);
         }
-        let constants: HashMap<usize, (DataId, usize)> =
-            self.constants(id, rows)?.into_iter().collect();
+        let constants: HashMap<usize, Term> =
+            self.constants(id, variant, rows)?.into_iter().collect();
         // Variable `ix` under `depth` binders is the parameter at level
         // `arity - 1 - (ix - depth)`.
         let row_at = |ix: usize, depth: usize| {
             (ix >= depth && ix - depth < arity)
-                .then(|| constants.get(&(arity - 1 - (ix - depth))).copied())
+                .then(|| constants.get(&(arity - 1 - (ix - depth))))
                 .flatten()
         };
         let fixed = self.subst(
@@ -291,19 +487,22 @@ impl<'g> Specialiser<'g> {
             0,
             &|ix, depth| {
                 Ok(match row_at(ix, depth) {
-                    Some((d, c)) => Term::Ctor(d, c, Vec::new()),
+                    // Closed, so the same at any depth.
+                    Some(row) => row.clone(),
                     None => Term::Var(ix),
                 })
             },
             &|ix, depth| {
                 Ok(match row_at(ix, depth) {
-                    Some((_, c)) => Scrutinee::Known(c),
+                    // (A `case` on a failure row, whose branch has fields,
+                    // isn't handled: [`Self::subst`].)
+                    Some(Term::Ctor(_, c, _)) => Scrutinee::Known(*c),
+                    Some(_) => return Err(Fail::Unsupported),
                     None => Scrutinee::Var(ix),
                 })
             },
         )?;
-        let mut fuel = FUEL;
-        self.simp(&fixed, &mut fuel)
+        self.simp(&fixed, &mut Simp::new(variant != Variant::EMPTY))
     }
 
     /// The body to generate for `id` (under its parameters), if it isn't
@@ -319,8 +518,7 @@ impl<'g> Specialiser<'g> {
         let tree = def.run_body().map(|b| b.peel_lams(def.arity()));
         let body = match tree {
             Some(tree) if nesting(tree) <= MAX_NESTING && self.calls_empty_eliminator(tree) => {
-                let mut fuel = FUEL;
-                match self.simp(tree, &mut fuel) {
+                match self.simp(tree, &mut Simp::new(false)) {
                     Ok(body) => Some(Rc::new(body)),
                     Err(Fail::Unsupported) => None,
                     Err(Fail::Resource(e)) => return Err(Diagnostic::from(e)),
@@ -346,7 +544,9 @@ impl<'g> Specialiser<'g> {
             };
             crate::erasure::is_bind_always(self.g, *id)
                 || self.inline(*id).is_some_and(|inline| {
-                    args.len() >= inline.arity && self.is_empty_row(args[inline.row])
+                    inline.branch.is_some()
+                        && args.len() >= inline.arity
+                        && self.is_empty_row(args[inline.row])
                 })
         })
     }
@@ -379,21 +579,31 @@ impl<'g> Specialiser<'g> {
         if *ix >= arity {
             return None;
         }
-        let branch = branches.get(empty)?.body.clone()?;
-        let mut size = 0;
-        for (t, _) in branch.subterms() {
-            size += 1;
-            if size > INLINE_SIZE || matches!(t, Term::Case(..) | Term::NumCase(..)) {
-                return None;
+        let small = |c: usize| {
+            let branch = branches.get(c)?.body.clone()?;
+            let mut size = 0;
+            for (t, _) in branch.subterms() {
+                size += 1;
+                if size > INLINE_SIZE || matches!(t, Term::Case(..) | Term::NumCase(..)) {
+                    return None;
+                }
+                if matches!(t, Term::Def(d) if *d == id) {
+                    return None;
+                }
             }
-            if matches!(t, Term::Def(d) if *d == id) {
-                return None;
-            }
-        }
-        Some(Inline {
+            Some(branch)
+        };
+        let (branch, ops) = (
+            small(empty),
+            (self.finals.as_ref())
+                .filter(|finals| finals.data() == *d)
+                .and_then(|finals| small(finals.ops())),
+        );
+        (branch.is_some() || ops.is_some()).then_some(Inline {
             arity,
             row: arity - 1 - ix,
             branch,
+            ops,
         })
     }
 
@@ -401,10 +611,10 @@ impl<'g> Specialiser<'g> {
 
     /// `term` with the row eliminators applied to `Empty` inlined and the
     /// redexes that makes reduced.
-    fn simp(&self, term: &Term, fuel: &mut usize) -> Step<Term> {
+    fn simp(&self, term: &Term, fuel: &mut Simp) -> Step<Term> {
         self.g.machine.budget.nesting(PASS)?;
         let go =
-            |t: &Rc<Term>, fuel: &mut usize| -> Step<Rc<Term>> { Ok(Rc::new(self.simp(t, fuel)?)) };
+            |t: &Rc<Term>, fuel: &mut Simp| -> Step<Rc<Term>> { Ok(Rc::new(self.simp(t, fuel)?)) };
         Ok(match term {
             Term::App(..) => {
                 let (head, args) = term.spine();
@@ -480,8 +690,8 @@ impl<'g> Specialiser<'g> {
     /// `head` applied to `args`, both simplified: a lambda applied is
     /// beta-reduced, a row eliminator applied to `Empty` inlined, and a
     /// twin of `bind` that hands on a fact made the form it runs as.
-    fn reduce(&self, head: Term, mut args: Vec<Term>, fuel: &mut usize) -> Step<Term> {
-        if args.is_empty() || *fuel == 0 {
+    fn reduce(&self, head: Term, mut args: Vec<Term>, fuel: &mut Simp) -> Step<Term> {
+        if args.is_empty() || fuel.fuel == 0 {
             return Ok(rebuild(head, args));
         }
         let mut core = &head;
@@ -502,9 +712,9 @@ impl<'g> Specialiser<'g> {
                 if has_case(body) {
                     return Ok(rebuild(head, args));
                 }
-                *fuel -= 1;
+                fuel.fuel -= 1;
                 let rest = args.split_off(k);
-                let reduced = self.beta(body, args)?;
+                let reduced = self.beta(body, args, fuel.ops)?;
                 let reduced = self.simp(&reduced, fuel)?;
                 if rest.is_empty() {
                     return Ok(reduced);
@@ -519,7 +729,7 @@ impl<'g> Specialiser<'g> {
                 if crate::erasure::is_bind_always(self.g, *id) {
                     let refs: Vec<&Term> = args.iter().collect();
                     if let Some(plain) = crate::erasure::bind_always_as_bind(self.g, *id, &refs)? {
-                        *fuel -= 1;
+                        fuel.fuel -= 1;
                         let (h, more) = plain.spine();
                         let more = more.into_iter().cloned().collect();
                         return self.reduce(h.clone(), more, fuel);
@@ -528,13 +738,32 @@ impl<'g> Specialiser<'g> {
                 let Some(inline) = self.inline(*id) else {
                     return Ok(rebuild(head, args));
                 };
-                if args.len() < inline.arity || !self.is_empty_row(&args[inline.row]) {
+                if args.len() < inline.arity {
                     return Ok(rebuild(head, args));
                 }
-                *fuel -= 1;
-                // `(x1 … xn => branch) a1 … an`, reduced as any redex.
-                let mut lam = (*inline.branch).clone();
-                for _ in 0..inline.arity {
+                // `(x1 … xn => branch) a1 … an`, reduced as any redex; at
+                // `Ops op res`, whose branch has them as fields, `op` and
+                // `res` too.
+                let mut binders = inline.arity;
+                let branch = if self.is_empty_row(&args[inline.row]) {
+                    &inline.branch
+                } else if fuel.ops
+                    && let Some([op, res]) =
+                        (self.finals.as_ref()).and_then(|finals| finals.fields(&args[inline.row]))
+                {
+                    let fields = [(**op).clone(), (**res).clone()];
+                    binders += fields.len();
+                    args.splice(inline.arity..inline.arity, fields);
+                    &inline.ops
+                } else {
+                    &None
+                };
+                let Some(branch) = branch else {
+                    return Ok(rebuild(head, args));
+                };
+                fuel.fuel -= 1;
+                let mut lam = (**branch).clone();
+                for _ in 0..binders {
                     lam = Term::Lam(
                         "x".into(),
                         stitchwort_core::Icit::Explicit,
@@ -552,8 +781,8 @@ impl<'g> Specialiser<'g> {
     /// variables (`args[0]` for the outermost): each argument is put in place
     /// if it's a value, or used once and not inside a lambda in `body`, and
     /// dropped if unused; the others are bound by `let`s around the result,
-    /// in order.
-    fn beta(&self, body: &Term, args: Vec<Term>) -> Step<Term> {
+    /// in order. With `types`, a type is a value however it is written.
+    fn beta(&self, body: &Term, args: Vec<Term>, types: bool) -> Step<Term> {
         let g = self.g;
         let k = args.len();
         // For each argument: `None` to put it in place, or its `let`'s
@@ -563,6 +792,7 @@ impl<'g> Specialiser<'g> {
         for (i, arg) in args.iter().enumerate() {
             let (uses, under_lambda) = occurrences(body, k - 1 - i);
             let in_place = uses == 0
+                || types && self.is_type(arg)
                 || is_value(arg) && (uses == 1 || !matches!(arg.strip_loc(), Term::Lam(..)))
                 || uses == 1 && !under_lambda;
             if in_place {
@@ -619,6 +849,16 @@ impl<'g> Specialiser<'g> {
             );
         }
         Ok(out)
+    }
+
+    /// Whether `term` is a row, or a call that gives a type: neither is
+    /// there at run time.
+    fn is_type(&self, term: &Term) -> bool {
+        match term.spine().0.strip_loc() {
+            Term::Ctor(d, ..) => self.driver_of(*d).is_some(),
+            Term::Def(id) => def_shape(self.g, *id, false).is_ok_and(|s| s.result_erased),
+            _ => false,
+        }
     }
 
     // ----------------------------------------------------- substituting
@@ -810,6 +1050,8 @@ fn occurrences(body: &Term, target: usize) -> (usize, bool) {
 pub struct Reach {
     pub used: Vec<bool>,
     pub empty: Vec<bool>,
+    /// The variants for failure rows, where they're made.
+    pub finals: BTreeSet<(DefId, Variant)>,
 }
 
 /// How a call is compiled: as a call of its definition, or replaced by
@@ -863,9 +1105,12 @@ pub fn reachable_inlining(
     let mut reach = Reach {
         used: vec![false; g.env.defs().len()],
         empty: vec![false; g.env.defs().len()],
+        finals: BTreeSet::new(),
     };
-    // (definition, whether its variant)
-    let mut todo: Vec<(DefId, bool)> = roots.into_iter().collect();
+    // (definition, which variant)
+    let mut todo: Vec<(DefId, Option<Variant>)> = (roots.into_iter())
+        .map(|(id, empty)| (id, empty.then_some(Variant::EMPTY)))
+        .collect();
     let mut found = Vec::new();
     // Definitions whose bodies are being followed for an inlined call, so
     // that a self-call doesn't recurse.
@@ -875,18 +1120,18 @@ pub fn reachable_inlining(
     }
     todo.append(&mut found);
     while let Some((id, variant)) = todo.pop() {
-        let seen = if variant {
-            &mut reach.empty[id.0]
-        } else {
-            &mut reach.used[id.0]
+        let seen = match variant {
+            Some(Variant::EMPTY) => std::mem::replace(&mut reach.empty[id.0], true),
+            Some(variant) => !reach.finals.insert((id, variant)),
+            None => std::mem::replace(&mut reach.used[id.0], true),
         };
-        if std::mem::replace(seen, true) {
+        if seen {
             continue;
         }
         let def = g.def(id);
         if !opaque(id) {
-            let body = if variant {
-                sp.empty_body(id)?
+            let body = if let Some(variant) = variant {
+                sp.body(id, variant)?
             } else {
                 match sp.generic_body(id)? {
                     Some(body) => Some(body),
@@ -915,20 +1160,20 @@ pub fn reachable_inlining(
 /// The definitions a call of `id` runs as, if it is a twin of `bind` that
 /// hands on a fact ([`crate::erasure::bind_always_as_bind`]): used
 /// wherever one is, since a backend may make the calls there.
-fn runs_as(g: &Ev, id: DefId) -> impl Iterator<Item = (DefId, bool)> {
+fn runs_as(g: &Ev, id: DefId) -> impl Iterator<Item = (DefId, Option<Variant>)> {
     crate::erasure::bind_always_runs_as(g, id)
         .into_iter()
-        .map(|plain| (plain, false))
+        .map(|plain| (plain, None))
 }
 
-/// The definitions `term` refers to, each with whether it's called at the
-/// empty row (so through its variant).
+/// The definitions `term` refers to, each with the variant it's called
+/// through, if any.
 fn scan(
     sp: &Specialiser,
     term: &Term,
     opaque: &impl Fn(DefId) -> bool,
     inline: &impl Fn(DefId, &[&Term]) -> Inlined,
-    found: &mut Vec<(DefId, bool)>,
+    found: &mut Vec<(DefId, Option<Variant>)>,
     inlined: &mut Vec<DefId>,
 ) -> std::result::Result<(), Diagnostic> {
     let mut pending = vec![term];
@@ -940,7 +1185,11 @@ fn scan(
                 found.extend(runs_as(sp.g, id));
                 match inline(id, &args) {
                     Inlined::No => {
-                        let variant = !opaque(id) && sp.empty_call(id, &args)?;
+                        let variant = if opaque(id) {
+                            None
+                        } else {
+                            sp.variant(id, &args)?
+                        };
                         found.push((id, variant));
                     }
                     Inlined::Args => {}
@@ -955,7 +1204,11 @@ fn scan(
                         }
                     }
                     Inlined::Body => {
-                        let variant = !opaque(id) && sp.empty_call(id, &args)?;
+                        let variant = if opaque(id) {
+                            None
+                        } else {
+                            sp.variant(id, &args)?
+                        };
                         found.push((id, variant));
                     }
                 }
@@ -975,7 +1228,7 @@ fn scan(
             }
         }
         if let Term::Def(id) = term {
-            found.push((*id, false));
+            found.push((*id, None));
             found.extend(runs_as(sp.g, *id));
         }
         if let Term::Ctor(d, c, fields) = term {

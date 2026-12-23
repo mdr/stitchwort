@@ -44,6 +44,10 @@
 //!   reduced that (an empty-row variant of a handler written for `{e}`):
 //!   any clauses, since `doneIn Empty` is the identity.
 //!
+//! At a row whose operations never resume (`{Fail}`), the runtime's lowering
+//! rewrites a fold given its state at once in the same way
+//! ([`StateFusion::fuse_final`], [`crate::final_rows`]).
+//!
 //! A clause that is `k v` itself, at the closed empty row (where `k v` is
 //! `Done` of the state's function), is `s => k v s`: a jump.
 //!
@@ -83,6 +87,9 @@ pub type MatchBodies<'a> = &'a dyn Fn(DefId, &[&Term]) -> Option<Rc<Term>>;
 /// What the rewrite of one fold's clauses has done so far.
 struct Walk<'a> {
     bodies: Option<MatchBodies<'a>>,
+    /// `bind`, at a row of final operations, where `k v` is a computation
+    /// that gives the state's function.
+    bind: Option<DefId>,
     /// Tail resumptions made jumps.
     jumps: usize,
     /// `match`es inlined.
@@ -104,6 +111,7 @@ pub struct StateFusion {
     handle_plus_mask: Vec<bool>,
     if_then_else: Option<DefId>,
     elim_dec: Option<DefId>,
+    call_d: Option<DefId>,
 }
 
 /// A fold to run as a loop: its rewritten return clause and operation
@@ -140,6 +148,7 @@ impl StateFusion {
             handle_plus_mask,
             if_then_else: r.loaded_def(Builtin::IfThenElse),
             elim_dec: r.loaded_def(Builtin::ElimDec),
+            call_d: r.loaded_def(Builtin::CallD),
         })
     }
 
@@ -159,14 +168,50 @@ impl StateFusion {
         let Some(comp) = self.carrier(args[3]) else {
             return Ok(None);
         };
+        self.rewrite(g, args, comp, None, bodies)
+    }
+
+    /// The same for a fold whose carrier is `Comp op res (S -> Comp op res
+    /// R)`, `op` holding only operations that never resume, and whose
+    /// result is given its state at once ([`crate::final_rows`], which
+    /// checks both): `Done` of a function from the state to the
+    /// computation that the fold and its state give. `bind` is the
+    /// library's.
+    ///
+    /// An operation of the other abilities ends the run, whatever the
+    /// state, so it is a clause like any other that never resumes: the
+    /// computation that performs it.
+    pub(crate) fn fuse_final(
+        &self,
+        g: &Ev,
+        args: &[&Term],
+        bind: DefId,
+        bodies: Option<MatchBodies>,
+    ) -> Result<Option<Fused>> {
+        if args.len() != 7 {
+            return Ok(None);
+        }
+        self.rewrite(g, args, true, Some(bind), bodies)
+    }
+
+    fn rewrite(
+        &self,
+        g: &Ev,
+        args: &[&Term],
+        comp: bool,
+        bind: Option<DefId>,
+        bodies: Option<MatchBodies>,
+    ) -> Result<Option<Fused>> {
         let done = if comp {
             let Term::Lam(x, i, body, _) = args[4].strip_loc() else {
                 return Ok(None);
             };
-            let Some(e) = self.done_field(body) else {
-                return Ok(None);
+            let e = match (self.done_field(body), bind) {
+                (Some(e), _) => e.clone(),
+                (None, Some(bind)) => given_state(g, body, bind)?,
+                (None, None) => return Ok(None),
             };
-            Term::Lam(x.clone(), *i, Rc::new(e.clone()), ProofMark::Unknown)
+            Term::Lam(x.clone(), *i, Rc::new(e), ProofMark::Unknown)
         } else {
             args[4].clone()
         };
@@ -203,8 +248,17 @@ impl StateFusion {
         if elim_args.len() > elim_mask.len() {
             return Ok(None);
         }
+        let forward = if let Some(bind) = bind {
+            let Some(forward) = self.final_forward(g, plus_args[forward_at].0, bind)? else {
+                return Ok(None);
+            };
+            Some(forward)
+        } else {
+            None
+        };
         let mut walk = Walk {
             bodies,
+            bind,
             jumps: 0,
             inlined: 0,
         };
@@ -225,10 +279,10 @@ impl StateFusion {
         }
         let mut call = head.clone();
         for (i, (arg, icit)) in plus_args.iter().enumerate() {
-            let arg = if i == elim_at {
-                elim.clone()
-            } else {
-                (*arg).clone()
+            let arg = match &forward {
+                _ if i == elim_at => elim.clone(),
+                Some(forward) if i == forward_at => forward.clone(),
+                _ => (*arg).clone(),
             };
             call = Term::app_icit(call, arg, *icit);
         }
@@ -286,9 +340,14 @@ impl StateFusion {
             return Ok(None);
         };
         // The state's function, under `x` and `k`.
+        let eta;
         let f = if comp {
             match self.done_field(body) {
                 Some(f) => f,
+                None if let Some(bind) = walk.bind => {
+                    eta = given_state(g, body, bind)?;
+                    &eta
+                }
                 None => {
                     // `k v` itself, not `Done` of a function: `k` gives
                     // `Done` of the state's function, so the clause is
@@ -362,6 +421,17 @@ impl StateFusion {
                 }
             }
             _ => {}
+        }
+        // `bind (k v) (r => r s′)`.
+        if let Some(bind) = walk.bind
+            && let Some((Term::Def(id), args)) = spine_icit(term)
+            && *id == bind
+            && let [_, _, _, _, (value, _), (next, _)] = args[..]
+            && let Some(v) = self.resume(value, depth)
+            && let Some(s) = applied_first(next)
+        {
+            walk.jumps += 1;
+            return Ok(jump(v, &s.instantiate_var(g, 0)?));
         }
         // `let r := k v; r s′`, or the same as an applied lambda.
         let bound = match term {
@@ -496,6 +566,48 @@ impl StateFusion {
         Ok(term.clone())
     }
 
+    /// The forward `o => k => …` of a row whose operations never resume, as
+    /// `o => k => jump => s => Call o′ Done`, where `Call o′ …` is what it
+    /// performs. `None` if it has another shape than the elaborator's.
+    fn final_forward(&self, g: &Ev, forward: &Term, bind: DefId) -> Result<Option<Term>> {
+        let Term::Lam(o, oi, inner, _) = strip(forward) else {
+            return Ok(None);
+        };
+        let Term::Lam(k, ki, body, _) = strip(inner) else {
+            return Ok(None);
+        };
+        // `callD d row o′ k`, `Call o′ rest`, or `bind (Call o′ rest) k`.
+        let call = |t: &Term| match strip(t) {
+            Term::Ctor(d, 1, fields) if *d == self.comp && fields.len() == 2 => {
+                Some(fields[0].clone())
+            }
+            _ => None,
+        };
+        let performed = match spine_icit(body) {
+            Some((Term::Def(id), args)) if *id == bind && args.len() == 6 => call(args[4].0),
+            Some((Term::Def(id), args)) if Some(*id) == self.call_d && args.len() == 5 => {
+                Some(Rc::new(args[3].0.clone()))
+            }
+            _ => call(body),
+        };
+        let Some(performed) = performed.filter(|o| !o.mentions(0)) else {
+            return Ok(None);
+        };
+        let lam =
+            |x: &str, icit, body| Term::Lam(x.into(), icit, Rc::new(body), ProofMark::Unknown);
+        let done = Term::Ctor(self.comp, 0, vec![Rc::new(Term::Var(0))]);
+        let call = Term::Ctor(
+            self.comp,
+            1,
+            vec![
+                Rc::new(performed.shift(g, 2, 0)?),
+                Rc::new(lam("y", Icit::Explicit, done)),
+            ],
+        );
+        let state = lam("jump", Icit::Explicit, lam("s", Icit::Explicit, call));
+        Ok(Some(lam(o, *oi, lam(k, *ki, state))))
+    }
+
     /// Where the two branches are among the arguments of `id` applied to
     /// `n` arguments, if it's a conditional whose result is a branch's.
     fn branches(&self, id: DefId, n: usize) -> Option<usize> {
@@ -528,6 +640,33 @@ impl StateFusion {
             _ => None,
         }
     }
+}
+
+/// `s`, if `next` is `r => r s` and `s` doesn't mention `r` (it is under its
+/// binder).
+pub(crate) fn applied_first(next: &Term) -> Option<&Term> {
+    let Term::Lam(_, _, body, _) = strip(next) else {
+        return None;
+    };
+    match strip(body) {
+        Term::App(r, s, _) if matches!(strip(r), Term::Var(0)) && !s.mentions(0) => Some(&**s),
+        _ => None,
+    }
+}
+
+/// `s => bind c (f => f s)`: computation `c`, which gives a function of the
+/// state, as a function of the state.
+fn given_state(g: &Ev, c: &Term, bind: DefId) -> Result<Term> {
+    let lam =
+        |x: &str, body| Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown);
+    let next = lam("f", Term::app(Term::Var(0), Term::Var(1)));
+    // `bind`'s first four arguments are types, which nothing reads.
+    let mut call = Term::Def(bind);
+    for _ in 0..4 {
+        call = Term::app_icit(call, Term::Refl, Icit::Implicit);
+    }
+    call = Term::app(call, c.shift(g, 1, 0)?);
+    Ok(lam("s", Term::app(call, next)))
 }
 
 /// Whether `id` is a `match` lifted out of a definition (`f.%match1`).
