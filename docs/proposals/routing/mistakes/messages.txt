@@ -1,0 +1,156 @@
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Patterns.sw:10:81 ]
+    │
+ 10 │   [Routing.Patterns.Route.on Get "/parcels/{id}" (id => Handlers.show (ParcelId id))]
+    │                                                                                 ─┬
+    │                                                                                  ╰── expected `Nat`, but this has type `Text`
+────╯
+[E-TYPE-MISMATCH] Error: `Request` here, but `Nat` is expected
+    ╭─[ routing/mistakes/Mistakes/Patterns.sw:14:78 ]
+    │
+ 14 │   [Routing.Patterns.Route.on Get "/parcels/{id:Nat}/events/{seq:Nat}" (id => Handlers.show (ParcelId id))]
+    │                                                                              ─────────────┬────────────
+    │                                                                                           ╰────────────── this has the `found` type below
+    │
+    │ Note: expected: Nat → Routing.Patterns.Asks (Pattern.asks "/parcels/{id:Nat}/events/{seq:Nat}") (Request → Response)
+    │          found: Request → Response
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Patterns.sw:18:85 ]
+    │
+ 18 │   [Routing.Patterns.Route.on Get "/parcels/{id:nat}" (id => Handlers.show (ParcelId id))]
+    │                                                                                     ─┬
+    │                                                                                      ╰── expected `Nat`, but this has type `Request`
+────╯
+[E-AUTO-FALSE] Error: `Pattern.Fine "/parcels/{id"` is false, so `Routing.Patterns.Route.on` can't be called
+    ╭─[ routing/mistakes/Mistakes/Patterns.sw:21:54 ]
+    │
+ 21 │ def openBrace: List (Route (Request → Response)) := [Routing.Patterns.Route.on Get "/parcels/{id" Handlers.blank]
+    │                                                      ─────────────────────────────┬─────────────────────────────
+    │                                                                                   ╰─────────────────────────────── this needs a proof that can't exist
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Patterns.sw:24:24 ]
+    │
+ 24 │ def shortLink: Text := Link.to "/parcels/{id:Nat}/events/{seq:Nat}" 7
+    │                        ───────────────────────┬──────────────────────
+    │                                               ╰──────────────────────── expected `Text`, but this has type `Nat → Text`
+    │
+    │ Note: this expression is a function still waiting for one more argument
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Pipes.sw:12:94 ]
+    │
+ 12 │ def wrongType: List (Route (Request → Response)) := [Routing.Pipes.Route.on Get Paths.parcel showByText]
+    │                                                                                              ─────┬────
+    │                                                                                                   ╰────── expected `ParcelId → _h`, but this has type `Text → Request → Response`
+    │
+    │ Note: `_h` is `Routing.Pipes.Route.on`'s implicit `h`, not worked out
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Pipes.sw:15:90 ]
+    │
+ 15 │ def tooFew: List (Route (Request → Response)) := [Routing.Pipes.Route.on Get Paths.event Handlers.show]
+    │                                                                                          ──────┬──────
+    │                                                                                                ╰──────── expected `ParcelId → Nat → _h`, but this has type `ParcelId → Request → Response`
+    │
+    │ Note: `_h` is `Routing.Pipes.Route.on`'s implicit `h`, not worked out
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Pipes.sw:18:54 ]
+    │
+ 18 │ def unguarded: List (Route (Request → Response)) := [Routing.Pipes.Route.on Get Paths.parcelsOf Handlers.parcelsOf]
+    │                                                      ──────────────────────────────┬──────────────────────────────
+    │                                                                                    ╰──────────────────────────────── expected `Route (Request → Response)`, but this has type `Route (Routing.Base.UserId → Request → Response)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Pipes.sw:21:24 ]
+    │
+ 21 │ def shortLink: Text := Paths.event.link (ParcelId 7)
+    │                        ──────────────┬─────────────
+    │                                      ╰─────────────── expected `Text`, but this has type `Nat → Text`
+    │
+    │ Note: this expression is a function still waiting for one more argument
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ routing/mistakes/Mistakes/Pipes.sw:24:76 ]
+    │
+ 24 │ theorem hiddenIsReachable: Routes.unreachable Routing.Pipes.hidden = [] := byComputing
+    │                                                                            ─────┬─────
+    │                                                                                 ╰─────── `Routes.unreachable Routing.Pipes.hidden` and `[]` aren't equal
+    │
+    │ Note 1: this statement is false:
+    │         `Routes.unreachable Routing.Pipes.hidden = []` is false:
+    │           left:  [("GET /users/me", "GET /users/{user: UserId}")]
+    │           right: []
+    │           first difference at [0]: right ends, left has ("GET /users/me", "GET /users/{user: Use… (left has 1 element, right has 0 elements)
+    │
+    │ Note 2: computing the left side gives `[(MkText ['G', 'E', 'T', ' ', '/', 'u', 's', 'e', 'r', …, …], MkText ['G', 'E', 'T', ' ', '/', 'u', 's', 'e', 'r', …, …])]`
+    │
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Records.sw:11:114 ]
+    │
+ 11 │ def wrongType: List (Route (Request → Response)) := [Routing.Records.Route.on Get Paths.parcel (at => showByText at.id)]
+    │                                                                                                                  ──┬──
+    │                                                                                                                    ╰──── expected `Text`, but this has type `ParcelId`
+────╯
+[E-UNKNOWN-FIELD] Error: `Routing.Records.ParcelAt` has no field or function `seq`
+    ╭─[ routing/mistakes/Mistakes/Records.sw:15:77 ]
+    │
+ 15 │   [Routing.Records.Route.on Get Paths.parcel (at => Handlers.event at.id at.seq)]
+    │                                                                             ─┬─
+    │                                                                              ╰─── looked in `Routing.Records.ParcelAt`
+    │
+    │ Note: its fields are `id`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Records.sw:21:29 ]
+    │
+ 21 │     |> .hole ParcelId.hole (.seq)
+    │                             ──┬─
+    │                               ╰─── expected `ParcelId`, but this has type `Nat`
+    │
+    │ Note: a `Nat` isn't a `ParcelId`: wrap it, `Routing.Base.ParcelId (…)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ routing/mistakes/Mistakes/Records.sw:27:3 ]
+    │
+ 27 │   Path.for ((id: ParcelId) (seq: Nat) => ({ id, seq }: EventAt)) |> .at "parcels" |> .hole ParcelId.hole (.id)
+    │   ─────────────────────────────────────────────────────┬─────────────────────────────────────────────────────
+    │                                                        ╰─────────────────────────────────────────────────────── expected `Path EventAt EventAt`, but this has type `Path EventAt (Nat → EventAt)`
+────╯
+[E-RECORD-FIELD] Error: this `Routing.Records.EventAt` is missing `seq`
+    ╭─[ routing/mistakes/Mistakes/Records.sw:30:41 ]
+    │
+ 30 │ def shortLink: Text := Paths.event.link { id = ParcelId 7 }
+    │                                         ─────────┬─────────
+    │                                                  ╰─────────── every field must be given
+────╯
+[E-NONEXHAUSTIVE] Error: missing case: no arm matches `Label _`
+| Label _ => ?
+    ╭─[ routing/mistakes/Mistakes/Addresses.sw:13:3 ]
+    │
+ 13 │ ╭─▶   | Blank => [(Get, Handlers.blank)]
+ 14 │ ├─▶   | Parcel id => [(Get, Handlers.show id)]
+    │ │
+    │ ╰──────────────────────────────────────────────── missing case: no arm matches `Label _`
+────╯
+try: add `| Label id1 => ?`
+[E-RECORD-FIELD] Error: this `Routing.Records.ParcelAt` is missing `id`
+    ╭─[ routing/mistakes/Mistakes/Addresses.sw:17:95 ]
+    │
+ 17 │ def crossed: Spot Address := Spot.of Paths.parcel (at => Parcel at.id) (match some | Blank => {})
+    │                                                                                               ─┬
+    │                                                                                                ╰── every field must be given
+────╯
+[E-CANNOT-INFER] Error: `Parcel` is missing 1 argument(s)
+    ╭─[ routing/mistakes/Mistakes/Addresses.sw:20:27 ]
+    │
+ 20 │ def shortLink: Address := Parcel
+    │                           ───┬──
+    │                              ╰──── add the missing arguments, or a type annotation
+────╯
+18 errors: in `Mistakes.Patterns.wrongType`, `Mistakes.Patterns.tooFew`, `Mistakes.Patterns.badKind` and 15 more
+7 lint hints, not shown: `stitchwort lint` lists them
