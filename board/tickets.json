@@ -1,5 +1,5 @@
 {
-  "next": 7733,
+  "next": 7737,
   "tickets": [
     {
       "id": 47,
@@ -72982,32 +72982,39 @@
     {
       "id": 7707,
       "title": "HTTP routes, as D4183 is answered",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.\n\n23 Dec 20:40: D4183, Matt: \"pipes look nice, let's do them\". Lane started, est. 60 min. The orchestrator's choices, not his: query and body on the path, list order with a hidden route refused, one way to write a route, Path.at starts a path, the request only when asked for.",
+      "body": "docs/proposals/first-service.md step 3, routing.md. Let Path.at start a path, and give a handler the request only when it asks.\n\n23 Dec 20:40: D4183, Matt: \"pipes look nice, let's do them\". Lane started, est. 60 min. The orchestrator's choices, not his: query and body on the path, list order with a hidden route refused, one way to write a route, Path.at starts a path, the request only when asked for.\n\n23 Dec 21:04: merged; read and rerun by the orchestrator (8 tests; the mistakes with tonight's compiler: the hidden-route error now names both routes). A path's type is a tuple of its holes, Path (ParcelId, Nat), and the handler takes the tuple: not what the D4183 page showed, so it is asked as D4184. Model result: Fable, worked, 22 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "4c3e6e2b31",
+        "31c1a56992",
+        "e49e0d6ca8"
+      ]
     },
     {
       "id": 7708,
       "title": "The HTTP reader and printer: bytes to a Request, a Response to bytes, strict",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 4; http.md, the reader experiment. D4179. After the HTTP values.",
+      "body": "docs/proposals/first-service.md step 4; http.md, the reader experiment. D4179. After the HTTP values.\n\n23 Dec 21:04: merged; the code read by the orchestrator, a separate hostile review started. Chunked request bodies are in (the orchestrator's call). Model result: Fable, worked, 28 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "9beb33c804",
+        "74482dcdb0"
+      ]
     },
     {
       "id": 7709,
@@ -73027,8 +73034,8 @@
     {
       "id": 7710,
       "title": "Http.serve: listen, read, answer, write, again",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
@@ -73360,6 +73367,66 @@
         "kind:bug"
       ],
       "body": "From SW-7702: enter_branch lost the proof mark; about 150 other calls not looked at.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7733,
+      "title": "A row can't be a type's argument: Http.Routes {Log} is a parse error",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7707: Step {Fail} and Step ({Fail}) both read as a record update, so a service whose handlers perform an ability of its own can't give its list of routes a type. With it: '_e, not worked out' in a mismatch though the list's type fixes it; and a tuple pattern against a type suggesting '{ value }' when the number of parts is what's wrong.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7734,
+      "title": "Hostile review of the HTTP reader and printer",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "Of SW-7708.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7735,
+      "title": "The HTTP reader reads the head again on each piece that arrives, and copies the buffer: keep its place",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7708, bounded by the limits. Wants the law that more bytes never change an answer other than More; http.md 2.5 (a), (c).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7736,
+      "title": "http://host?x=1 with no slash loses its query; Bytes.appendAssoc and appendEmpty move beside the length laws",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7708.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
