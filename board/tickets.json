@@ -1,5 +1,5 @@
 {
-  "next": 7646,
+  "next": 7649,
   "tickets": [
     {
       "id": 47,
@@ -71586,13 +71586,13 @@
     {
       "id": 7616,
       "title": "Unfolding in zonk_in and the proof-search attempts bound steps but not big-number work, so other programs could still hang check",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.",
+      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.\n\n23 Dec 16:08: the real program this waited for, found by SW-7631: with import Std (Nat), theorem when ∀ (n: Nat) (h: Nat.bitLengthWhen False n = 3): Nat.bitLengthWhen False n + 1 = 4 := rewrite h takes 1.5 GB in 1 s. Several reads in rewrite.rs and interfaces::scanned compute the goal and the rule's left side without a word limit.\n\n23 Dec 16:19: started with SW-7631's builder (Opus), with SW-7639; expected 35 min, stop at 52.\n\n23 Dec 17:08: built, Opus, 47 min with SW-7639 (est. 35): the ticket's example checks in under a second at about 10 MB (1.5 GB in 1 s before). No newly refused program found; one theoretical case (steps charged twice near the step limit). Fable review started.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71916,13 +71916,13 @@
     {
       "id": 7639,
       "title": "search --at runs out of memory while printing a goal that states a huge computation (closing::show_with_vars, pretty::value_for_goal)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-7631's lane; the editor's proof search shares the code. Other attempts in closing.rs and search.rs have a step limit but no word limit. Run anything here under a memory cap.",
+      "body": "Found by SW-7631's lane; the editor's proof search shares the code. Other attempts in closing.rs and search.rs have a step limit but no word limit. Run anything here under a memory cap.\n\n23 Dec 17:08: built with SW-7616; the three probe searches end at 622 to 716 MB. Fable review started.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71988,14 +71988,14 @@
     {
       "id": 7644,
       "title": "Nests of 20 or more small helpers run up to 2.7x slower since SW-7627 (Option chain of 20: 0.244 G against 0.092 G; 48 unless calls: 0.353 against 0.148)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.",
+      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.\n\n23 Dec 17:08: started with SW-7627's builder (Opus): we caused it today, so it is fixed before the round's measurement. Expected 35 min, stop at 52.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72010,6 +72010,48 @@
         "kind:perf"
       ],
       "body": "F1 of docs/reviews/SW-7627-review.md; docs/reviews/SW-7627-probes/deep.py writes the program. The time is in the optimiser or the bytecode compiler, not profiled. Nothing under a few hundred deep is affected. A cap on how deep the free rule nests would bound it. Run under a memory cap.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7646,
+      "title": "check still runs out of memory on a huge computed number where the rewrite rule has unknowns (rewrite h _, rewrite Nat.addComm _ 1), in rewrite Nat.bitLengthWhen.eq2 n, and in algebra with such a call as an atom",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7647,
+      "title": "search --lemmas --at takes 34 s on a goal with a huge call, past its 10 s default",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7639's lane: 614 comparisons ran out; probably each runs to its word limit without looking at the deadline. Not profiled.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7648,
+      "title": "Reads with a step or node limit but no limit on big-number work: about 25 places listed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "body": "From SW-7616's lane, by reading; no program runs away through them yet, and probes of arithmetic, match, a Vec index and a direct hypothesis stayed at 133 MB. check/transport.rs 51, 83, 96, 123; matching.rs 1774, 1792, 1826, 3292, 3390, 3416, 3581, 4326; matching/as_written.rs 260, 313, 783; matching/untouched.rs 64; cases.rs 660, 4484, 5302; abstract_types.rs 731; unify/calls.rs 673, solve.rs 197, rules.rs 584, mod.rs 425, zonk.rs 424; check/compare.rs 1267; omega/quote.rs 689, 721; rewrite/as_written.rs (hidden_copy_in's capped reads); rewrite/under.rs 341; rewrite/repeatedly.rs 1893, 1911.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
