@@ -1,5 +1,5 @@
 {
-  "next": 7642,
+  "next": 7644,
   "tickets": [
     {
       "id": 47,
@@ -71054,7 +71054,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.\n\n23 Dec 15:43: built, Fable, 58 min (est. 45): one catch around the loop 15,658 to 253 instructions a step, a catch each step 16,226 to 453; 300 random programs agree; bench/compare code unchanged. Fail.toResult on its own isn't built (needs a convention without a state). A recursion millions deep under a catch now meets the ordinary depth limit, as the design's §3 says. Opus review started, expected 30 min.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.\n\n23 Dec 15:43: built, Fable, 58 min (est. 45): one catch around the loop 15,658 to 253 instructions a step, a catch each step 16,226 to 453; 300 random programs agree; bench/compare code unchanged. Fail.toResult on its own isn't built (needs a convention without a state). A recursion millions deep under a catch now meets the ordinary depth limit, as the design's §3 says. Opus review started, expected 30 min.\n\n23 Dec 16:35: Opus review: merge; 222 random programs agree on every route, no ordinary program newly stops, builds not unreasonable. Two doc points added by the orchestrator. Merged, verifier running.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71941,6 +71941,35 @@
         "kind:perf"
       ],
       "body": "Three findings from SW-7627, all there before SW-7547.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7642,
+      "title": "State.run written straight inside IO.print in main misses handler removal: 29,986 instructions a step against 489 through a pure function",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Finding 4 of docs/reviews/SW-7581-review.md. The row there has IO in it. Users write it this way, so it matters more than its size suggests; moving the pure part into a function of its own is the workaround.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7643,
+      "title": "A body with eight catches nested through lets doesn't build in 60 s, before and after SW-7581",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7581's review; its generator is docs/reviews/SW-7581-probes/seqg.py (python3 seqg.py 8 nest). The slow phase isn't known. Run it under a memory cap. May be SW-7623's blow-up again.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
