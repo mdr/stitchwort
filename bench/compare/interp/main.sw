@@ -301,14 +301,14 @@ def eval (env: Map.Tree Text Value) (expr: Expr): {Fail, Partial} Value := match
           eval inner body
       | _ => failAt at "type mismatch: expected a function"
 
-def render (value: Value): {Partial} Text := match value with
+def render (value: Value): Text := match value with
   | IntValue n => "${n}"
   | BoolValue b => if b then "true" else "false"
   | NilValue => "[]"
   | ConsValue first rest => "[${render first}${renderRest rest}]"
   | Closure _ _ _ _ => "<function>"
 
-def renderRest (value: Value): {Partial} Text := match value with
+def renderRest (value: Value): Text := match value with
   | ConsValue first rest => ", ${render first}${renderRest rest}"
   | _ => ""
 

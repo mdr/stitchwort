@@ -354,14 +354,14 @@ partial def eval (env : Env) : Expr → Except String Value
 
 mutual
 
-partial def render : Value → String
+def render : Value → String
   | .int n => toString n
   | .bool b => if b then "true" else "false"
   | .nil => "[]"
   | .cons first rest => s!"[{render first}{renderRest rest}]"
   | .closure .. => "<function>"
 
-partial def renderRest : Value → String
+def renderRest : Value → String
   | .cons first rest => s!", {render first}{renderRest rest}"
   | _ => ""
 
