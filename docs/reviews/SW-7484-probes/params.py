@@ -1,7 +1,8 @@
 """params.py OUT: loops over a record of 3 or 8 fields that also carry other numbers, so that the copy
 taking the fields has 9 to 16 parameters in all: `loop-R-N.sw`; and the same with a helper given the
-record and the numbers twice a turn, so that it stays a call, whose copy has N parameters: `call-R-N.sw`.
-Build each with STITCHWORT_LOOP_RECORDS 0 and 1; 20 million turns, or 5 million with the helper."""
+record and the numbers twice a turn, so that it stays a call, whose copy has N parameters: `call-R-N.sw`, where
+the helper adds up all the numbers, and `few-R-N.sw`, where it adds up three.
+Build each with STITCHWORT_LOOP_RECORDS 0 and 1; 20 million turns, or 5 million with a helper."""
 import sys
 out = sys.argv[1]
 for r in (3, 8):
@@ -11,7 +12,7 @@ for r in (3, 8):
     start = "{ " + ", ".join(f"{f} = {i + 1}" for i, f in enumerate(fs)) + " }"
     total = " + ".join(f"r.{f}" for f in fs)
     for n in range(9, 17):
-        for kind in ("loop", "call"):
+        for kind in ("loop", "call", "few"):
             count = n - r - (1 if kind == "loop" else 0)
             ks = [f"k{i}" for i in range(count)]
             names, typed = " ".join(ks), (" (" + " ".join(ks) + ": Nat)" if ks else "")
@@ -21,7 +22,7 @@ for r in (3, 8):
             if kind == "loop":
                 helper, value = "", "f0 + " + (ks[0] if ks else "1")
             else:
-                sums = " + ".join(["f0"] + ks)
+                sums = " + ".join(["f0"] + (ks if kind == "call" else ks[:3]))
                 helper = (f"def help{typed} (r: R): Nat := match r with\n  | {pat} =>\n"
                           f"    if f0 < {fs[-1]} then (if f1 < f0 then f0 + 1 else f1 + 2)\n"
                           f"    else if f1 < {fs[-1]} then ({sums}) % 1000\n    else (f1 + {sums}) % 1000\n\n")

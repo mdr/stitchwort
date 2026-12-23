@@ -167,6 +167,27 @@ Fields never cost more on the ordinary build, and at most 1.2% more through clan
 (the helper with 2 fields). So the bound is 8, the widest measured, and there was
 no width at which to refuse.
 
+### How many parameters
+
+SW-7491 found a helper of 13 parameters some 60 cycles a turn dearer than one of 11.
+The bound of 8 is on the record's fields, so a copy can have more parameters than
+that in all. Loops and called helpers whose copy has 9 to 16, cycles a turn, record /
+fields [measured, least of 3 rounds on a quiet machine; `params.py` in the probes]:
+
+| the copy's parameters | 9 | 11 | 12 | 13 | 16 |
+|---|---:|---:|---:|---:|---:|
+| loop, 3 fields | 24 / 14 | 27 / 18 | 30 / 20 | 30 / 22 | 37 / 27 |
+| loop, 8 fields | 32 / 7 | 36 / 9 | 38 / 11 | 41 / 12 | 46 / 17 |
+| helper called twice a turn, 3 fields | 79 / 74 | 83 / 78 | 84 / 80 | 86 / 82 | 91 / 87 |
+| the same, 8 fields | 78 / 55 | 93 / 72 | 95 / 72 | 96 / 74 | 100 / 78 |
+| the same, 3 fields, adding up every number | 102 / 98 | 120 / 115 | 205 / 190 | 219 / 204 | 263 / 248 |
+
+The copy wins at every width, so there is no bound on the total. The last row does
+jump by 80 cycles, but at the same program with the pass on and off, where the helper
+has 12 and 10 parameters: it comes with the ninth number added up, not with a number of
+parameters. Why, I didn't look into. Above 16 nothing was measured. The widest copy
+in memory-game, disk and the days of section 7 has 6.
+
 ### Changes to the design
 
 - **Only tail calls.** Section 2 allowed any call of itself. The first turn stays

@@ -207,6 +207,11 @@ in [../proposals/README.md](../proposals/README.md).
   2020 day 12, 2025 day 6 and 2026 days 6, 7, 9 and 10: -0.5 to 0.0% in
   instructions. 2020 day 12 took 3.4% more cycles, of 11 million: too short a
   run to tell. Peak memory is unchanged everywhere.
+- **After the review's fixes and with `main` merged in** (one run each):
+  memory-game 12.55 / 7.59 G, disk 26.41 / 25.07 G, off and on.
+- **No edge from many parameters.** Copies with 9 to 16 parameters in all took
+  fewer cycles than the record in all 48 pairs measured, so SW-7491's dear
+  helper of 13 sets no bound here (loop-records.md, "How many parameters").
 - **Size and compile time.** The formatter, the largest program: 32 bytes more in
   88 MB; lowering 0.48 to 0.52 s without, 0.52 to 0.54 s with (two builds each).
 - **Steps, frames and cells made** never rise; steps fall by one a turn where a
