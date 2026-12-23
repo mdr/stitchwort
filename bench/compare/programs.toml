@@ -220,3 +220,20 @@ set = "general"
 style = "P/P"
 args = ["10"]
 stitchwort = "bench/compare/deriv/main.sw"
+
+# Lean's unionfind (compile_bench), 400,000 nodes: an array inside a state and
+# failure monad. Lean's own size is 3,000,000, too slow for ours today.
+[unionfind]
+set = "general"
+style = "E/E"
+args = ["400000"]
+stitchwort = "bench/compare/unionfind/main.sw"
+
+# unionfind without the abilities, against unionfind's Lean program, so a mixed
+# pair: what `State` and `Fail` cost.
+[unionfind-plain]
+set = "general"
+style = "P/E"
+lean = "Compare.Unionfind"
+args = ["400000"]
+stitchwort = "bench/compare/unionfind-plain/main.sw"
