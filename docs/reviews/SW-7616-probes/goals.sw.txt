@@ -1,0 +1,15 @@
+namespace Probe
+
+import Std (Nat, Eq, List)
+
+def big: Nat := 100000000000000000000000
+def twice (n: Nat): Nat := n * 100000000000000000000000 * 100000000000000000000000
+
+theorem g1 ∀ (n m: Nat): n + m = m + n := ?
+theorem g2 ∀ (xs ys: List Nat): List.length (List.append xs ys) = List.length xs + List.length ys := ?
+theorem g3 ∀ (n: Nat): n * 1 + twice 2 = n + twice 2 := ?
+theorem g4 ∀ (n: Nat) (h: n = big): n * n + 1 = big * big + 1 := ?
+theorem g5 ∀ (xs: List Nat): List.append (List.map xs twice) [] = List.map xs twice := ?
+theorem g6 ∀ (n m: Nat) (h: n ≤ m): n ≤ m + twice 3 := ?
+theorem g7: twice 2 + twice 3 = twice 5 := ?
+theorem g8 ∀ (a b c: Nat): a * (b + c) = a * b + a * c := ?

@@ -58,6 +58,17 @@ pub(crate) const ATTEMPT: Limits = Limits {
 /// give up at [`crate::unify::CHEAP_WORDS`] and are written another way.
 const ATTEMPT_WORDS: u64 = 4 * crate::unify::CHEAP_WORDS;
 
+/// `f`, within [`ATTEMPT`] and [`ATTEMPT_WORDS`]: out of steps past either.
+pub(crate) fn within_attempt<T, E: From<stitchwort_core::ResourceError>>(
+    g: &Ev,
+    f: impl FnOnce() -> std::result::Result<T, E>,
+) -> std::result::Result<T, E> {
+    let budget = &g.machine.budget;
+    let _op = budget.attempt(ATTEMPT);
+    (budget.limited_words(ATTEMPT_WORDS, f))
+        .and_then(|done| done.ok_or_else(|| stitchwort_core::ResourceError::Work.into()))
+}
+
 /// What a pattern's outermost layer is: the calls inside a candidate that
 /// are tried as `subterm` targets have the same.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -594,12 +605,11 @@ pub fn conjuncts(g: &Ev, ty: &Term, and: DataId) -> Vec<(Part, Term)> {
     let level = binders.len();
     let was = g.machine.glue.replace(true);
     let mut out = Vec::new();
-    let found = (|| -> Res<()> {
-        let _op = g.machine.budget.attempt(ATTEMPT);
+    let found = within_attempt(g, || -> Res<()> {
         let env: Vec<Value> = (0..level).map(Value::var).collect();
         let concl = eval(g, &env, t)?;
         split_conjunction(g, concl, level, and, Part::NONE, &mut out)
-    })();
+    });
     g.machine.glue.set(was);
     if found.is_err() {
         return Vec::new();
@@ -640,8 +650,7 @@ fn unfolded_conclusion(g: &Ev, ty: &Term) -> Option<Term> {
         return None;
     }
     let was = g.machine.glue.replace(true);
-    let opened = (|| -> Res<Vec<(stitchwort_core::Name, Icit, Term)>> {
-        let _op = g.machine.budget.attempt(ATTEMPT);
+    let opened = within_attempt(g, || -> Res<Vec<(stitchwort_core::Name, Icit, Term)>> {
         let mut level = binders.len();
         let env: Vec<Value> = (0..level).map(Value::var).collect();
         let mut v = force(g, eval(g, &env, t)?)?;
@@ -657,7 +666,7 @@ fn unfolded_conclusion(g: &Ev, ty: &Term) -> Option<Term> {
             crate::check::quote_folded(g, level, &v)?,
         ));
         Ok(extra)
-    })();
+    });
     g.machine.glue.set(was);
     let mut opened = opened.ok()?;
     let (_, _, conclusion) = opened.pop()?;
@@ -1742,8 +1751,7 @@ fn equation_premises_substituted(g: &Ev, term: &Term) -> Vec<(usize, Term)> {
 pub(crate) fn projections_computed(g: &Ev, term: &Term) -> Option<Term> {
     let changed = std::cell::Cell::new(false);
     let was = g.machine.glue.replace(true);
-    let out = {
-        let _op = g.machine.budget.attempt(ATTEMPT);
+    let out = within_attempt(g, || {
         crate::lift::replace_with(g, term, 0, &|l| Ok(Term::Var(l)), &|t, under| {
             // A projection, or a call of a field accessor (`Decidable.holds`).
             let (of, field) = match t.strip_loc() {
@@ -1772,7 +1780,7 @@ pub(crate) fn projections_computed(g: &Ev, term: &Term) -> Option<Term> {
             changed.set(true);
             Some(computed)
         })
-    };
+    });
     g.machine.glue.set(was);
     out.ok().filter(|_| changed.get())
 }
@@ -2166,10 +2174,7 @@ impl Elaborator {
         }
         let g = &self.ev();
         let was = g.machine.glue.replace(self.gluing());
-        let term = {
-            let _op = g.machine.budget.attempt(ATTEMPT);
-            crate::check::quote_folded(g, 0, &pattern.value).ok()
-        };
+        let term = within_attempt(g, || crate::check::quote_folded(g, 0, &pattern.value)).ok();
         g.machine.glue.set(was);
         term
     }
@@ -2226,8 +2231,7 @@ impl Elaborator {
         self.clear_metas();
         let g = &self.unifier();
         let was = g.machine.glue.replace(self.gluing());
-        let made = (|| -> Res<Option<Pattern>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let made = within_attempt(g, || -> Res<Option<Pattern>> {
             let def = g.def(id);
             let mut env: Vec<Value> = Vec::new();
             let mut t = def.ty().strip_loc();
@@ -2252,7 +2256,7 @@ impl Elaborator {
                 _ => return Ok(None),
             };
             self.finish_pattern(value, ty, Some(constants(written)))
-        })();
+        });
         g.machine.glue.set(was);
         made.ok().flatten()
     }
@@ -2268,8 +2272,7 @@ impl Elaborator {
         self.clear_metas();
         let g = &self.unifier();
         let was = g.machine.glue.replace(self.gluing());
-        let made = (|| -> Res<Option<Pattern>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let made = within_attempt(g, || -> Res<Option<Pattern>> {
             let def = g.def(id);
             let mut env: Vec<Value> = Vec::new();
             let mut t = def.ty().strip_loc();
@@ -2285,7 +2288,7 @@ impl Elaborator {
                 p.whole_only = true;
                 p
             }))
-        })();
+        });
         g.machine.glue.set(was);
         made.ok().flatten()
     }
@@ -2307,8 +2310,7 @@ impl Elaborator {
         self.clear_metas();
         let g = &self.unifier();
         let was = g.machine.glue.replace(self.gluing());
-        let made = (|| -> Res<std::result::Result<Pattern, NoPattern>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let made = within_attempt(g, || -> Res<std::result::Result<Pattern, NoPattern>> {
             let def = g.def(lemma);
             let mut env: Vec<Value> = Vec::new();
             for _ in 0..depth {
@@ -2422,7 +2424,7 @@ impl Elaborator {
             Ok(self
                 .finish_pattern(ty, Some(Ty::Type), Some(written))?
                 .ok_or(NoPattern::BareConclusion))
-        })();
+        });
         g.machine.glue.set(was);
         match made {
             Ok(made) => made,
@@ -2587,11 +2589,10 @@ impl Elaborator {
     pub(crate) fn folded_index(&self, ty: &Term) -> Option<Index> {
         let g = &self.ev();
         let was = g.machine.glue.replace(self.gluing());
-        let found = (|| {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let found = within_attempt(g, || {
             let v = eval(g, &[], ty)?;
             crate::check::quote_folded(g, 0, &v)
-        })();
+        });
         g.machine.glue.set(was);
         found.ok().map(|t| syntactic_index(&t))
     }
@@ -3155,13 +3156,7 @@ impl Elaborator {
             }
             Ok(best)
         };
-        let found = {
-            let budget = &g.machine.budget;
-            let _op = budget.attempt(ATTEMPT);
-            (budget.limited_words(ATTEMPT_WORDS, match_targets))
-                .and_then(|hit| hit.ok_or(stitchwort_core::ResourceError::Work))
-        };
-        match found {
+        match within_attempt(g, match_targets) {
             Ok(hit) => hit,
             Err(why) => {
                 static DEBUG: OnceLock<bool> = OnceLock::new();

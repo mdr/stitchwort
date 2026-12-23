@@ -1,0 +1,18 @@
+namespace Probe
+
+import Std (Nat, Eq, List, Exists, Add, Mul, Option, Show)
+
+def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
+  | Zero, b, _ => b
+  | Succ fuel, b, n => if b ≤ n then past fuel (b * b) n else b
+
+def dbl (n: Nat): Nat := n + n
+
+def sq (n: Nat): Nat := n * n
+
+type Pt = { x: Nat, y: Nat }
+
+theorem h01 ∀ (n x: Nat) (h: past 1 100000000000000000000000 n = x): past 1 100000000000000000000000 n + (if 100000000000000000000000 ≤ n then 10000000000000000000000000000000000000000000000 else 100000000000000000000000) = x + x := rewrite h
+theorem h02 ∀ (n x: Nat) (h: past 1 100000000000000000000000 n = x): past 1 100000000000000000000000 n + past 1 100000000000000000000000 n = x + x := rewrite h
+theorem h03 ∀ (n x: Nat) (h: past 1 100000000000000000000000 n = x): (if 100000000000000000000000 ≤ n then 10000000000000000000000000000000000000000000000 else 100000000000000000000000) = x := rewrite h
+theorem h04 ∀ (n x: Nat) (h: past 1 100000000000000000000000 n = x): (if 100000000000000000000000 ≤ n then 10000000000000000000000000000000000000000000000 else 100000000000000000000000) = x := h

@@ -1,0 +1,31 @@
+namespace Probe
+
+import Std (Nat, Eq, List, Exists, Add, Mul, Option, Show)
+
+def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
+  | Zero, b, _ => b
+  | Succ fuel, b, n => if b ≤ n then past fuel (b * b) n else b
+
+def dbl (n: Nat): Nat := n + n
+
+def sq (n: Nat): Nat := n * n
+
+type Pt = { x: Nat, y: Nat }
+
+theorem p35 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 := rewrite h
+theorem p36 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 5 := rewrite h
+theorem p37 ∀ (n m: Nat) (h: n = m): past 40 3 n = past 40 3 m := rewrite h
+theorem p38 ∀ (n: Nat): past 40 3 n + 0 = past 40 3 n := rewrite Nat.addZero
+theorem p39 ∀ (n: Nat): past 40 3 n + 1 = 1 + past 40 3 n := rewrite Nat.addComm _ 1
+theorem p40 ∀ (n: Nat): past 40 3 n + 1 = 1 + past 40 3 n := rewrite Nat.addComm
+theorem p65 ∀ (n: Nat) (h: past 40 3 n = 3) (e: past 40 3 n = 4): 3 = 4 := rewrite h at e then e
+theorem p90 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + past 40 3 n = 7 := rewrite h
+theorem p91 ∀ (n m: Nat) (h: past 40 3 n = m): past 40 3 n + past 40 3 n = m + m := rewrite h
+theorem p92 ∀ (n m: Nat) (h: m = past 40 3 n): past 40 3 n + past 40 3 n = m + m := rewrite <- h
+theorem p93 ∀ (n: Nat) (h: n = 2): past 40 3 n = 3 := rewrite h
+theorem p94 ∀ (n: Nat) (h: n = 2): past 40 3 n = 4 := rewrite h
+theorem p95 ∀ (n: Nat) (h: past 40 3 n = 3): (∃ (m: Nat) => past 40 3 n + m = 3 + m) := Witness _ (rewrite h)
+theorem p96 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 := rewrite h then ?
+theorem p97 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + 1 = 4 := rewrite repeatedly [h]
+theorem p98 ∀ (n: Nat) (h: past 40 3 n = 3): (if 3 ≤ n then past 39 9 n else 3) + 1 = 4 := rewrite h
+theorem p99 ∀ (n: Nat) (h: past 40 3 n = 3): past 40 3 n + (if 3 ≤ n then past 39 9 n else 3) = 6 := rewrite h

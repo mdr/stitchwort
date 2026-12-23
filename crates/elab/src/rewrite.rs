@@ -1371,9 +1371,62 @@ fn hypothesis_as_written(
     let Value::Eq(..) = force(&cx.g(), cx.types[level].clone())? else {
         return Ok(None);
     };
-    if !pending_metas(&cx.quote_folded(goal)?).is_empty() {
+    match cx.within_words(|| cx.quote_folded(goal))? {
+        Some(goal) if !pending_metas(&goal).is_empty() => return Ok(None),
+        Some(_) => {}
+        None if cx.written_without_unknowns(goal)? => {}
+        None => {
+            if !pending_metas(&cx.quote_folded(goal)?).is_empty() {
+                return Ok(None);
+            }
+        }
+    }
+    closed_as_written(cx, rule, place, goal, remaining, stats)
+}
+
+/// [`hypothesis_as_written`] for any rule, where reading the goal or the left
+/// side back unfolded is too much big-number work to do unless it must be
+/// (`Nat.bitLengthWhen False n + 1`, whose call heads for 2^(2^64), SW-7616):
+/// for a rule with no unknowns of its own, in a goal with none, the usual
+/// path too keeps what the search as written finds, whatever those reads
+/// give. `None` for any other rule.
+fn huge_as_written(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    goal: &Value,
+    remaining: &mut u64,
+    stats: &mut Stats,
+) -> Result<Option<Vec<Step>>> {
+    if rule.unfold || !cx.written_without_unknowns(goal)? {
         return Ok(None);
     }
+    let snapshot = Snapshot::take(cx);
+    let equation = elaborate_rule(cx, rule, place)?;
+    let closed = cx.written_without_unknowns(&equation.lhs)?
+        && cx.written_without_unknowns(&equation.rhs)?
+        && cx.written_without_unknowns(&equation.carrier)?;
+    // A generated arm equation may have nothing to replace, as in
+    // [`rewrite_once`].
+    let closed = closed && !computing_arm_equation(cx, rule, &equation)?;
+    snapshot.restore(cx);
+    match closed {
+        true => closed_as_written(cx, rule, place, goal, remaining, stats),
+        false => Ok(None),
+    }
+}
+
+/// The rewrite by `rule`, which has no unknowns, in a goal with none, where
+/// the search as written keeps its result; `None` otherwise, with everything
+/// undone ([`hypothesis_as_written`]).
+fn closed_as_written(
+    cx: &mut Ctx,
+    rule: &RewriteRule,
+    place: Place,
+    goal: &Value,
+    remaining: &mut u64,
+    stats: &mut Stats,
+) -> Result<Option<Vec<Step>>> {
     let snapshot = Snapshot::take(cx);
     let budget = *remaining;
     // A side too large to read back unfolded (`settles: settle x k 3000 =
@@ -1384,8 +1437,13 @@ fn hypothesis_as_written(
     let mut found = Stats::default();
     let outcome = (|| -> Result<Option<Step>> {
         let equation = elaborate_rule(cx, rule, place)?;
-        let lhs_term = cx.quote_unfolded(&equation.lhs)?;
-        if key(&lhs_term, 0).is_none() || equation.open(&lhs_term) {
+        let lhs_term = match cx.within_words(|| cx.quote_unfolded(&equation.lhs))? {
+            Some(lhs_term) => Some(lhs_term),
+            // Only an unknown would settle it below.
+            None if cx.written_without_unknowns(&equation.lhs)? => None,
+            None => Some(cx.quote_unfolded(&equation.lhs)?),
+        };
+        if lhs_term.is_some_and(|t| key(&t, 0).is_none() || equation.open(&t)) {
             return Ok(None);
         }
         match as_written::first(cx, rule, place, &equation, goal, None, remaining, true)? {
@@ -1447,7 +1505,18 @@ fn rewrite_once(
     let goal_value = force(&g, goal.clone())?;
     let read_back = match repeated.and_then(|r| r.computed) {
         Some(term) => Ok(term.clone()),
-        None => cx.quote_unfolded(&goal_value),
+        None => match cx.within_words(|| cx.quote_unfolded(&goal_value)) {
+            Ok(Some(term)) => Ok(term),
+            Ok(None) => {
+                if repeated.is_none()
+                    && let Some(steps) = huge_as_written(cx, rule, place, goal, remaining, stats)?
+                {
+                    return Ok(steps);
+                }
+                cx.quote_unfolded(&goal_value)
+            }
+            Err(e) => Err(e),
+        },
     };
     let mut goal_term = match read_back {
         Ok(term) => term,

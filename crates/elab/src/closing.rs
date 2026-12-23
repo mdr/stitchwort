@@ -31,9 +31,9 @@ use crate::Elaborator;
 use crate::GoalSnapshot;
 use crate::check::{Ctx, infer, quote_folded};
 use crate::search::{
-    ATTEMPT, Candidate, Found, HeadKey, Hit, Item, Mode, Opts, Pattern, Place, Relation, Restore,
-    Step, Ty, constants, data_types, explain_candidate, explain_needle, head_key, size,
-    type_of_target,
+    Candidate, Found, HeadKey, Hit, Item, Mode, Opts, Pattern, Place, Relation, Restore, Step, Ty,
+    constants, data_types, explain_candidate, explain_needle, head_key, size, type_of_target,
+    within_attempt,
 };
 
 type Res<T> = std::result::Result<T, stitchwort_core::ResourceError>;
@@ -313,7 +313,14 @@ impl Elaborator {
             let unforced = v.clone();
             let target = force(g, v)?;
             let prop = crate::rewrite::is_proof_type(cx, &target)?;
-            let quoted = quote_folded(g, 0, &target)?;
+            // A call that steps at once can compute a number too large to
+            // keep: then every call as written.
+            let words = stitchwort_core::budget::read_words();
+            let folded = (g.machine.budget).limited_words(words, || quote_folded(g, 0, &target))?;
+            let quoted = match folded {
+                Some(quoted) => quoted,
+                None => stitchwort_core::value::quote_as_written(g, 0, &target)?,
+            };
             let shown = self.show_with_vars(&vars, &target)?;
             let metas = self.metas().metas.borrow().len();
             let free: Vec<usize> = (0..metas)
@@ -550,8 +557,7 @@ impl Elaborator {
             glue: g.machine.glue.replace(self.gluing()),
         };
         let span = candidate.item.span(g);
-        let made = (|| -> Res<Vec<Plan>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let made = within_attempt(g, || -> Res<Vec<Plan>> {
             let opened = open_binders(g, &candidate.ty, span)?;
             let conclusion = eval(g, &opened.env, &opened.conclusion)?;
             let autos: Vec<usize> = (opened.binders.iter())
@@ -598,7 +604,7 @@ impl Elaborator {
             }
             plans.sort_by_key(|p| p.args.iter().filter(|a| **a == Arg::Open).count());
             Ok(plans)
-        })();
+        });
         made.unwrap_or_default()
     }
 
@@ -738,10 +744,7 @@ impl Elaborator {
         // Reading the target back can compute it too (a goal about a closed
         // list of 130,000 sequences, AoC 2024 day 22, ran for over an hour):
         // under a comparison's budget, and no plans if it runs out.
-        let target = {
-            let _op = g.machine.budget.attempt(ATTEMPT);
-            quote_folded(g, 0, &goal.pattern.value)
-        };
+        let target = within_attempt(g, || quote_folded(g, 0, &goal.pattern.value));
         let Ok(target) = target else {
             return Vec::new();
         };
@@ -779,11 +782,8 @@ impl Elaborator {
             // Reading the call's type and printing it evaluate it, which can
             // compute it (a closed list of 130,000 sequences in AoC 2024 day
             // 22 took minutes and gigabytes): under a comparison's budget.
-            let pattern = {
-                let _op = g.machine.budget.attempt(ATTEMPT);
-                self.call_pattern(&call)
-            };
-            let Some(pattern) = pattern else {
+            let pattern = within_attempt(g, || Res::Ok(self.call_pattern(&call)));
+            let Ok(Some(pattern)) = pattern else {
                 continue;
             };
             if deadline_passed(goal) {
@@ -811,11 +811,10 @@ impl Elaborator {
             if deadline_passed(goal) {
                 break;
             }
-            let shown = {
-                let _op = g.machine.budget.attempt(ATTEMPT);
-                eval(g, &[], &call).map(|v| self.show_with_vars(&goal.vars, &v))
-            };
-            let Ok(Ok(subterm)) = shown else {
+            let shown = within_attempt(g, || {
+                Res::Ok(eval(g, &[], &call).map(|v| self.show_with_vars(&goal.vars, &v)))
+            });
+            let Ok(Ok(Ok(subterm))) = shown else {
                 continue;
             };
             if seen.contains(&subterm) {
@@ -897,8 +896,7 @@ impl Elaborator {
             glue: g.machine.glue.replace(self.gluing()),
         };
         let span = candidate.item.span(g);
-        let made = (|| -> Res<Option<Plan>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let made = within_attempt(g, || -> Res<Option<Plan>> {
             let opened = open_binders(g, &candidate.ty, span)?;
             let side = match opened.conclusion.strip_loc() {
                 Term::Eq(_, l, r) => if backwards { r } else { l }.clone(),
@@ -916,7 +914,7 @@ impl Elaborator {
                 plan.args.pop();
             }
             Ok(Some(plan))
-        })();
+        });
         made.ok().flatten()
     }
 
@@ -959,8 +957,7 @@ impl Elaborator {
             frozen: g.store.frozen_metas.borrow().len(),
             glue: g.machine.glue.replace(self.gluing()),
         };
-        let made = (|| -> Res<Vec<RecursivePlan>> {
-            let _op = g.machine.budget.attempt(ATTEMPT);
+        let made = within_attempt(g, || -> Res<Vec<RecursivePlan>> {
             let opened = open_binders(g, &ty, span)?;
             let conclusion = eval(g, &opened.env, &opened.conclusion)?;
             // The arguments at the goal: what its parameters stand for in
@@ -1153,7 +1150,7 @@ impl Elaborator {
             });
             out.truncate(max);
             Ok(out)
-        })();
+        });
         made.unwrap_or_default()
     }
 

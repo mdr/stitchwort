@@ -2091,6 +2091,11 @@ impl Elaborator {
     /// its type: the induction hypothesis (SW-993). What is checked is then
     /// the proof given it; that the call is on a smaller argument is
     /// checked only with the proof in its declaration.
+    ///
+    /// A proof that takes more than `READ_WORDS` words of big-number work to
+    /// check isn't offered: its limits on steps don't bound that, and a tactic
+    /// tried on a goal that states `Nat.bitLengthSquaring 64 n 1 2 []` heads
+    /// for 2^(2^64) (SW-7639).
     pub fn check_proof_at(
         &mut self,
         snapshot: &GoalSnapshot,
@@ -2099,7 +2104,13 @@ impl Elaborator {
         body: &Expr,
     ) -> Result<Checked> {
         let saved = self.kernel.machine.budget.start(self.proof_limits());
+        let words = stitchwort_core::budget::read_words();
+        let allowance = self.kernel.machine.budget.start_words(words);
         let result = self.glued(|e| e.check_proof_at_glued(snapshot, extra, recursive, body));
+        let result = match self.kernel.machine.budget.end_words(allowance) {
+            true => Err(stitchwort_core::ResourceError::Work.into()),
+            false => result,
+        };
         self.kernel.machine.budget.restore(saved);
         self.clear_metas();
         self.clear_goals();

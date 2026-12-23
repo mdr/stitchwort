@@ -960,6 +960,37 @@ impl<'e> Ctx<'e> {
         Ok(quote_unfolded(&self.g(), self.level(), value)?)
     }
 
+    /// What `read` gives, or `None` where it does more than `READ_WORDS`
+    /// words of big-number work ([`stitchwort_core::budget::READ_WORDS`]),
+    /// which its steps don't bound: for a read-back whose answer can then be
+    /// had another way. One whose answer can't makes the read again without
+    /// the bound, since a program that checks slowly must still check.
+    pub(crate) fn within_words<T>(&self, read: impl FnOnce() -> Result<T>) -> Result<Option<T>> {
+        let g = self.g();
+        let budget = &g.machine.budget;
+        let ran_out_in = budget.take_ran_out_in();
+        budget.set_ran_out_in(ran_out_in);
+        let read = budget.limited_words(stitchwort_core::budget::read_words(), read)?;
+        if read.is_none() {
+            budget.set_ran_out_in(ran_out_in);
+        }
+        Ok(read)
+    }
+
+    /// Whether `value`, every call as the call, is cheap to write and
+    /// mentions no unknown. Computing it finds none then either: a
+    /// definition is closed, so its unfolding mentions only the unknowns of
+    /// its arguments, which the call shows.
+    pub(crate) fn written_without_unknowns(&self, value: &Value) -> Result<bool> {
+        let g = self.g();
+        let read = || stitchwort_core::value::quote_as_written(&g, self.level(), value);
+        let written = match crate::check::within_read_work(&g, read) {
+            Err(e) if g.machine.budget.exhausted().is_some() => return Err(e.into()),
+            written => written.ok().flatten(),
+        };
+        Ok(written.is_some_and(|t| !t.subterms().any(|(t, _)| matches!(t, Term::Meta(_)))))
+    }
+
     /// Read-back of a small internal term (a builtin's type, a test value)
     /// that cannot be a user's hypothesis or goal ([`quote_internal`]).
     pub fn quote_internal(&self, value: &Value) -> Result<Term> {
@@ -976,11 +1007,11 @@ impl<'e> Ctx<'e> {
 
     /// [`Ctx::quote_unfolded`] for a note in a message, or `None` past
     /// [`UNFOLD_NODES`] nodes: `Parse.exactly 2^128 p` unfolds 2^128 levels
-    /// deep, and a note does without a side that big (SW-2580).
+    /// deep, and a note does without a side that big (SW-2580). `None` too
+    /// past `READ_WORDS` words of big-number work.
     pub fn quote_for_note(&self, value: &Value) -> Option<Term> {
-        quote_at_most(&self.g(), self.level(), value, UNFOLD_NODES)
-            .ok()
-            .flatten()
+        let read = || Ok(quote_at_most(&self.g(), self.level(), value, UNFOLD_NODES)?);
+        self.within_words(read).ok().flatten().flatten()
     }
 
     /// `side`'s normal form for a note, read back on first use ([`NoteSide`]).
@@ -1001,9 +1032,16 @@ impl<'e> Ctx<'e> {
     /// [`Ctx::quote_for_note`] with calls written as calls, one that steps
     /// at once by that step (`value::quote_shown`).
     pub fn quote_shown_for_note(&self, value: &Value) -> Option<Term> {
-        stitchwort_core::value::quote_shown_at_most(&self.g(), self.level(), value, UNFOLD_NODES)
-            .ok()
-            .flatten()
+        let (g, level) = (self.g(), self.level());
+        let read = || {
+            Ok(stitchwort_core::value::quote_shown_at_most(
+                &g,
+                level,
+                value,
+                UNFOLD_NODES,
+            )?)
+        };
+        self.within_words(read).ok().flatten().flatten()
     }
 
     /// [`Ctx::quote_unfolded`] with calls written as calls, not their unfoldings
@@ -1509,15 +1547,16 @@ impl<'e> Ctx<'e> {
         // compare alike, so a difference is only found above the depth.
         const DIFFERENCE_DEPTH: usize = 256;
         let shown = |v| {
-            stitchwort_core::value::quote_unfolded_shown_to_depth(
-                &g,
-                level,
-                v,
-                UNFOLD_NODES,
-                DIFFERENCE_DEPTH,
-            )
-            .ok()
-            .flatten()
+            let read = || {
+                Ok(stitchwort_core::value::quote_unfolded_shown_to_depth(
+                    &g,
+                    level,
+                    v,
+                    UNFOLD_NODES,
+                    DIFFERENCE_DEPTH,
+                )?)
+            };
+            self.within_words(read).ok().flatten().flatten()
         };
         let (x, y) = (shown(a)?, shown(b)?);
         let found = pretty::first_difference_in(&g, self.e, &self.shown_names(false), &x, &y)?;

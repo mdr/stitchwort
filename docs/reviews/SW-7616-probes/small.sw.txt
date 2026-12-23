@@ -1,0 +1,96 @@
+namespace Probe
+
+import Std (Nat, Eq, List, Exists, Add, Mul, Option, Show)
+
+def past: (fuel: Nat) → (b: Nat) → (n: Nat) → Nat
+  | Zero, b, _ => b
+  | Succ fuel, b, n => if b ≤ n then past fuel (b * b) n else b
+
+def dbl (n: Nat): Nat := n + n
+
+def sq (n: Nat): Nat := n * n
+
+type Pt = { x: Nat, y: Nat }
+
+theorem p01 ∀ (n: Nat) (h: n = 3): n + 1 = 4 := rewrite h
+theorem p02 ∀ (n m: Nat) (h: n = m): n * 7 + 12 = m * 7 + 12 := rewrite h
+theorem p03 ∀ (n m: Nat) (h: n = m): m * 7 + 12 = n * 7 + 12 := rewrite <- h
+theorem p04 ∀ (n: Nat): n + 0 = n := rewrite Nat.addZero n
+theorem p05 ∀ (n: Nat): n + 0 = n := rewrite Nat.addZero
+theorem p06 ∀ (n: Nat): (n + 0) + 0 = n := rewrite Nat.addZero, Nat.addZero
+theorem p07 ∀ (n: Nat): (n + 0) + 0 = n := rewrite repeatedly [Nat.addZero]
+theorem p08 ∀ (n m: Nat): n + m = m + n := rewrite Nat.addComm n m
+theorem p09 ∀ (n m: Nat): n + m + 5 = m + n + 5 := rewrite Nat.addComm n m
+theorem p10 ∀ (n m: Nat): 2 * 3 + (n + m) = 6 + (m + n) := rewrite Nat.addComm n m
+theorem p11 ∀ (n m k: Nat): (n + m) + k = n + (m + k) := rewrite Nat.addAssoc
+theorem p12 ∀ (n m k: Nat): n + (m + k) = (n + m) + k := rewrite <- Nat.addAssoc
+theorem p13 ∀ (n: Nat) (h: dbl n = 8): dbl n + 100 = 108 := rewrite h
+theorem p14 ∀ (n: Nat) (h: n + n = 8): dbl n + 100 = 108 := rewrite h
+theorem p15 ∀ (n: Nat) (h: dbl n = 8): n + n + 100 = 108 := rewrite h
+theorem p16 ∀ (n: Nat) (h: sq n = 9): sq n * sq n = 81 := rewrite h
+theorem p17 ∀ (n: Nat) (h: sq n = 9): sq n * sq n = 81 := rewrite h then byComputing
+theorem p18 ∀ (n: Nat) (h: n = 3) (k: n + 1 = 5): 4 = 5 := rewrite h at k then k
+theorem p19 ∀ (n: Nat) (h: n = 3) (k: n * 1000 = 5): 3000 = 5 := rewrite h at k then k
+theorem p20 ∀ (xs: List Nat): List.append (List.append xs []) [] = xs := rewrite repeatedly [List.appendNil]
+theorem p21 ∀ (xs ys: List Nat): List.length (List.append xs ys) + 1000 = List.length xs + List.length ys + 1000 :=
+  rewrite List.lengthAppend
+theorem p22 ∀ (xs: List Nat) (f g: Nat → Nat): List.map (List.map xs g) f = List.map xs (x => f (g x)) :=
+  rewrite List.mapMap
+theorem p23 ∀ (f: Nat → Nat) (h: ∀ (x: Nat) => f x = x + 1000): (∀ (y: Nat) => f y + 0 = y + 1000) :=
+  y => rewrite Nat.addZero, h y
+theorem p24 ∀ (f: Nat → Nat) (h: ∀ (x: Nat) => f x = x + 1000): (∀ (y: Nat) => f y + 0 = y + 1000) :=
+  y => rewrite h, Nat.addZero
+theorem p25 ∀ (n: Nat) (h: n = 3): (∃ (m: Nat) => n + m = 2000 + 3) := rewrite h then Witness 2000 byComputing
+theorem p26 ∀ (n: Nat) (h: n = 3): (∃ (m: Nat) => n + m = 2000 + 3) := Witness 2000 (rewrite h)
+theorem p27 ∀ (n: Nat) (h: n = 3): n + 1 = 5 := rewrite h
+theorem p28 ∀ (n: Nat) (h: n = 3): n + 1 = 5 := rewrite h then byComputing
+theorem p29 ∀ (n: Nat) (h: n = 3): 7 + 1000 = 1008 := rewrite h
+theorem p30 ∀ (n m: Nat) (h: m = 3): n + 1000 = 1008 := rewrite h
+theorem p31 ∀ (n: Nat) (h: 2 * 500 = n): n + 1 = 1001 := rewrite <- h
+theorem p32 ∀ (n: Nat) (h: 2 * 500 = n): 1000 + 1 = n + 1 := rewrite h
+theorem p33 ∀ (n: Nat) (h: 1000 = n): 500 + 500 + 1 = n + 1 := rewrite h
+theorem p34 ∀ (n: Nat) (h: past 3 3 n = 3): past 3 3 n + 1 = 4 := rewrite h
+theorem p41 ∀ (p: Pt) (h: p.x = 1000): p.x + p.y = 1000 + p.y := rewrite h
+theorem p42 ∀ (p q: Pt) (h: p = q): p.x + 1000 = q.x + 1000 := rewrite h
+theorem p43 ∀ (n m: Nat) (h: n = m) (v: List Nat) (k: List.length v = n): List.length v = m := rewrite <- h then k
+theorem p44 ∀ (n m: Nat): n * m + 2 * 3 = m * n + 6 := rewrite Nat.mulComm n m
+theorem p45 ∀ (n m: Nat): n * m + 2 * 3 = m * n + 6 := rewrite Nat.mulComm
+theorem p46 ∀ (n: Nat): n * 1 + 1000 * 2 = n + 2000 := rewrite Nat.mulOne
+theorem p47 ∀ (a b c d: Nat): (a + b) + (c + d) = (b + a) + (d + c) := rewrite Nat.addComm a b, Nat.addComm c d
+theorem p48 ∀ (a b: Nat) (h: a = b) (g: Nat → Nat): g (a + 1000) = g (b + 1000) := rewrite h
+theorem p49 ∀ (a b: Nat) (h: a + 1000 = b) (g: Nat → Nat): g (a + 1000) = g b := rewrite h
+theorem p50 ∀ (a b: Nat) (h: a + 1000 = b) (g: Nat → Nat): g (a + 500 + 500) = g b := rewrite h
+theorem p51 ∀ (a b: Nat) (h: a + 1000 = b) (g: Nat → Nat): g (a + (500 + 500)) = g b := rewrite h
+theorem p52 ∀ (a: Nat) (h: a = 2): (x => x + a + 1000) = ((x: Nat) => x + 2 + 1000) := rewrite h
+theorem p53 ∀ (a: Nat) (xs: List Nat) (h: a = 2): List.map xs (x => x * a) = List.map xs (x => x * 2) := rewrite h
+theorem p54 ∀ (n: Nat) (h: n = 3): ? := rewrite h then ?
+theorem p55 ∀ (n: Nat) (h: n = 1000 + 3): n + 1 = 1004 := rewrite h then ?
+theorem p56 ∀ (n: Nat) (h: sq 1000 = n): n = 1000000 := rewrite <- h
+theorem p57 ∀ (n: Nat) (h: n = sq 1000): 1000000 = n := rewrite h
+theorem p58 ∀ (n: Nat) (h: n = sq 1000): 1000 * 1000 = n := rewrite h
+theorem p59 ∀ (n: Nat) (h: sq 1000 = n): 1000 * 1000 + 1 = n + 1 := rewrite h
+theorem p60 ∀ (n: Nat) (h: 1000 * 1000 = n): sq 1000 + 1 = n + 1 := rewrite h
+theorem p61 ∀ (xs: List Nat) (h: xs = [1000, 2000]): List.length xs + 5 = 7 := rewrite h
+theorem p62 ∀ (xs: List Nat) (h: xs = [1000, 2000]): List.sum xs = 3000 := rewrite h
+theorem p63 ∀ (o: Option Nat) (h: o = Some (500 + 500)): Option.getOr o 0 = 1000 := rewrite h
+theorem p64 ∀ (a b: Nat) (h: a = b): "${a + 1000}" = "${b + 1000}" := rewrite h
+theorem p66 ∀ (n: Nat) (h: n + 0 = 3): n + 0 + 1000 = 1003 := rewrite h
+theorem p67 ∀ (n: Nat) (h: n = 3): n + 0 + 1000 = 1003 := rewrite Nat.addZero n, h
+theorem p68 ∀ (n: Nat) (h: n = 3): 1000 + n = 1003 := rewrite Nat.addComm, h
+theorem p69 ∀ (n: Nat): 1000 * 1000 + n = n + 1000000 := rewrite Nat.addComm
+theorem p70 ∀ (n: Nat): 1000 * 1000 + n = n + 1000000 := rewrite Nat.addComm 1000000 n
+theorem p71 ∀ (n: Nat): n + 0 = n := rewrite Nat.addZero _
+theorem p72 ∀ (n: Nat): (n + 0) + 0 = n := rewrite Nat.addZero _, Nat.addZero _
+theorem p73 ∀ (n: Nat): (n + 0) + 0 + 1000 * 2 = n + 2000 := rewrite repeatedly [Nat.addZero _]
+theorem p74 ∀ (f: Nat → Nat) (h: ∀ (x: Nat) => f x = x + 1000): (∀ (y: Nat) => f y + 0 = y + 1000) :=
+  y => rewrite Nat.addZero _, h y
+theorem p75 ∀ (n m k: Nat): (n + m) + k + 2 * 3 = n + (m + k) + 6 := rewrite Nat.addAssoc _ _ _
+theorem p76 ∀ (n m: Nat): n * m + 2 * 3 = m * n + 6 := rewrite Nat.mulComm _ _
+theorem p77 ∀ (n: Nat): n * 1 + 1000 * 2 = n + 2000 := rewrite Nat.mulOne _
+theorem p78 ∀ (n: Nat): 1000 * 1000 + n = n + 1000000 := rewrite Nat.addComm _ n
+theorem p79 ∀ (n: Nat): (1000 * 1000 + n) + 0 = 1000000 + n := rewrite Nat.addZero _
+theorem p80 ∀ (xs: List Nat): List.length (List.append xs [1000 * 3]) = List.length xs + 1 := rewrite List.lengthAppend _ _
+theorem p81 ∀ (n: Nat) (h: n = 3): n + 1000 * 2 = 2003 := rewrite h then ?
+theorem p82 ∀ (n: Nat): n + 0 + 1000 * 2 = n + 2000 := rewrite Nat.addZero _ then ?
+theorem p83 ∀ (a b: Nat) (h: a = b): a + (b + 0) + 2 * 500 = b + b + 1000 := rewrite Nat.addZero _, h
+theorem p84 ∀ (a: Nat): (a + 0) * (a + 0) + 2 * 500 = a * a + 1000 := rewrite Nat.addZero _

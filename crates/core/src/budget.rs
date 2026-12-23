@@ -800,6 +800,12 @@ pub fn read_words() -> u64 {
 /// millisecond) that failing it in every arm of a match costs little.
 pub const FIRST_READ_STEPS: u64 = 20_000;
 
+/// An allowance of big-number work that [`Budget::start_words`] started: what
+/// was left of the one outside it, what it started with, and what was asked
+/// for; nothing if the operation had run out already.
+#[derive(Debug)]
+pub struct WordAllowance(Option<(Option<u64>, u64, u64)>);
+
 /// The steps that take about as long as [`READ_WORDS`] words of big-number
 /// work.
 const STEPS_LIKE_READ_WORDS: u64 = 2_000_000;
@@ -1410,19 +1416,44 @@ impl Budget {
     /// make the operation run out: going over stops `f` only, and the
     /// operation carries on as [`Budget::limited`]'s caller's does. Inside
     /// another, `f` has at most what that one has left, and going over that
-    /// is the outer one's to take back.
+    /// is the outer one's to take back. An attempt inside `f`
+    /// ([`Budget::attempt`]) that runs out of `f`'s words takes that as its
+    /// own running out, and `f` goes on with none left, so this can still
+    /// give `Some`: a caller that must know (a test that nothing did too much)
+    /// ends `f` by asking [`Budget::number_words`] for one word more.
     pub fn limited_words<T, E>(
         &self,
         words: u64,
         f: impl FnOnce() -> std::result::Result<T, E>,
     ) -> std::result::Result<Option<T>, E> {
+        let allowance = self.start_words(words);
+        let result = f();
+        match self.end_words(allowance) {
+            true => Ok(None),
+            false => result.map(Some),
+        }
+    }
+
+    /// Starts [`Budget::limited_words`]'s allowance of `words`, for a caller
+    /// whose work needs the budget's owner mutably; [`Budget::end_words`]
+    /// ends it.
+    pub fn start_words(&self, words: u64) -> WordAllowance {
         if self.exhausted.get().is_some() {
-            return f().map(Some);
+            return WordAllowance(None);
         }
         let outer = self.read_words.get();
         let start = outer.map_or(words, |left| left.min(words));
         self.read_words.set(Some(start));
-        let result = f();
+        WordAllowance(Some((outer, start, words)))
+    }
+
+    /// Ends `allowance`: whether the work since it started was stopped by
+    /// running out of it, so that its result is none.
+    #[must_use]
+    pub fn end_words(&self, allowance: WordAllowance) -> bool {
+        let Some((outer, start, words)) = allowance.0 else {
+            return false;
+        };
         let left = self.read_words.get().unwrap_or(0);
         let out = self.read_words_out.replace(false);
         self.read_words
@@ -1431,15 +1462,15 @@ impl Budget {
             // The outer allowance ran out with this one's: the outer
             // `limited_words` takes the stop back.
             self.read_words_out.set(true);
-            return result.map(Some);
+            return false;
         }
         if out && self.exhausted.get() == Some(ResourceError::Work) {
             self.exhausted.set(None);
             self.ran_out_in.set(None);
             self.arm();
-            return Ok(None);
+            return true;
         }
-        result.map(Some)
+        false
     }
 
     /// Stops the operation for [`Budget::limited_words`], as running out of

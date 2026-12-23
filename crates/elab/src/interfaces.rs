@@ -2397,6 +2397,20 @@ pub(crate) fn scanned(cx: &Ctx, v: &Value) -> Result<Term> {
     }
 }
 
+/// [`scanned`] for a caller that looks only for unknowns: `None` where the
+/// read-back does more than `READ_WORDS` words of big-number work and `v` as
+/// written shows that there is none (`Nat.bitLengthWhen False n`, which heads
+/// for 2^(2^64), SW-7616).
+fn scanned_for_unknowns(cx: &Ctx, v: &Value) -> Result<Option<Term>> {
+    if let Some(term) = cx.within_words(|| scanned(cx, v))? {
+        return Ok(Some(term));
+    }
+    if cx.written_without_unknowns(v)? {
+        return Ok(None);
+    }
+    scanned(cx, v).map(Some)
+}
+
 /// `v` with the solutions of its unknowns substituted, computed again: a
 /// definition left folded because it was stuck on an unknown that's solved
 /// now takes its step. Read back as written, not as its normal form: a
@@ -2417,6 +2431,17 @@ pub(crate) fn refresh(cx: &Ctx, v: &Value) -> Result<Value> {
 /// [`crate::check::READ_STEPS`] steps it scans the value with calls as
 /// written, as [`scanned`] does.
 pub(crate) fn has_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
+    if let Some(met) = cx.within_words(|| meets_unsolved(cx, v))? {
+        return Ok(met);
+    }
+    if cx.written_without_unknowns(v)? {
+        return Ok(false);
+    }
+    meets_unsolved(cx, v)
+}
+
+/// [`has_unsolved`], with no bound on big-number work.
+fn meets_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
     let g = cx.g();
     // The erased placeholder (`ELIDED`) is no unknown, and no index into
     // the store.
@@ -2438,7 +2463,9 @@ pub(crate) fn has_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
 
 /// An unknown that `v` mentions and that nothing has solved, if any.
 pub(crate) fn unsolved_in(cx: &Ctx, v: &Value) -> Result<Option<usize>> {
-    let term = scanned(cx, v)?;
+    let Some(term) = scanned_for_unknowns(cx, v)? else {
+        return Ok(None);
+    };
     let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
     Ok(term.subterms().find_map(|(t, _)| match t {
         Term::Meta(m) if *m != ELIDED && cx.g().meta_solution(*m).is_none() => Some(*m),
@@ -2734,7 +2761,13 @@ fn unsolved_placeholder(cx: &Ctx, meta: &Term) -> Result<bool> {
 /// dictionary's name (`Add.%add {…} x y`, `Add.%add Nat.instAdd x y`), which
 /// [`refresh`] computes.
 pub(crate) fn stuck_on_found(cx: &Ctx, v: &Value) -> Result<bool> {
-    Ok(stuck_term(cx, &scanned(cx, v)?))
+    let term = match cx.within_words(|| scanned(cx, v))? {
+        Some(term) => term,
+        // With no unknown made, no dictionary has been found.
+        None if cx.metas().metas.borrow().is_empty() => return Ok(false),
+        None => scanned(cx, v)?,
+    };
+    Ok(stuck_term(cx, &term))
 }
 
 fn stuck_term(cx: &Ctx, term: &Term) -> bool {
@@ -2777,7 +2810,13 @@ pub(crate) fn find_ready_dictionaries(
     {
         return Ok(None);
     }
-    let term = scanned(cx, ty)?;
+    let term = match cx.within_words(|| scanned(cx, ty))? {
+        Some(term) => term,
+        // With no unknown made, there is no dictionary to find and none
+        // found that a projection could be stuck on.
+        None if cx.metas().metas.borrow().is_empty() => return Ok(None),
+        None => scanned(cx, ty)?,
+    };
     let mut stale = stuck_term(cx, &term);
     let zonked = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
     let mut keep = Vec::new();
