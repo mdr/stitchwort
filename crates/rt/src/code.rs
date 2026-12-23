@@ -40,11 +40,14 @@
 //! - A token is used by the instruction it's claimed for, in the order the
 //!   instructions are emitted: a constructor or call evaluated first gets
 //!   it. A constructor takes any token of its size, the innermost first.
-//! - A call takes one only if more tokens of the size are held than the
-//!   constructors still to come on its path can use: those of the
-//!   expressions evaluated after it (a later operand, a `let`'s body, the
-//!   arms after a scrutinee) and of the constructor whose field it is
-//!   ([`Later`]). So `Node (insert x l) y r` reuses the cell in `Node`.
+//! - A call takes one only if what is still to come on its path can't use
+//!   it: the constructors, and the calls of functions with such a copy, in
+//!   the expressions evaluated after it (a later operand, a `let`'s body, the
+//!   arms after a scrutinee), and the constructor or call whose operand it
+//!   is ([`Later`]). So `Node (insert x l) y r` reuses the cell in `Node`,
+//!   and `balance (insert x l) y r` in `balance`. A later branch keeps a token
+//!   only if every arm can use it, and a token made in a branch is out of
+//!   reach of what comes after the branch.
 //! - A match keeps the token of a cell it takes apart if its arm builds a
 //!   constructor of the size or calls a function with such a copy;
 //!   [`Instr::DropReuse`] keeps one if there are fewer than that, counting
@@ -533,11 +536,33 @@ fn record_apply_sites(image: &Image) {
         Some(crate::apply_sites::Table { starts, sites });
 }
 
+/// What [`plan`] finds.
+#[derive(Default)]
+pub(crate) struct Plan {
+    /// The calls that would be passed a token, with its size, in the order
+    /// met: what [`crate::reuse`] makes copies of.
+    pub given: Vec<(GlobalId, usize)>,
+    /// What becomes of the token the body is itself given.
+    pub exits: Exits,
+}
+
+/// Where the paths of a copy's code stop holding the token it is given:
+/// each instruction that uses it, and each that leaves with it unused.
+#[derive(Default)]
+pub(crate) struct Exits {
+    /// The constructors that fill it.
+    pub fills: usize,
+    /// The functions whose copies it is passed on to, one for each call.
+    pub passes: Vec<GlobalId>,
+    /// The returns, and the tail calls that aren't given it.
+    pub unused: usize,
+}
+
 /// Where the code of `body` (with `params` parameters, and given a reuse
 /// token of size `token` if it's a copy's) would pass a reuse token to a
 /// function, were there a copy of every function and size that `wants`
-/// says: what [`crate::reuse`] makes copies of, in the order met. `own` is
-/// the loop whose body it is, if it carries a record as its fields.
+/// says, and what it would do with its own. `own` is the loop whose body it
+/// is, if it carries a record as its fields.
 pub(crate) fn plan(
     program: &Program,
     params: u32,
@@ -545,7 +570,7 @@ pub(crate) fn plan(
     token: Option<usize>,
     own: Option<GlobalId>,
     wants: &dyn Fn(GlobalId, usize) -> bool,
-) -> Vec<(GlobalId, usize)> {
+) -> Plan {
     let mut pool = Pool::default();
     let mut cx = Compiler::new(
         program,
@@ -556,7 +581,46 @@ pub(crate) fn plan(
     );
     cx.own = own;
     cx.compile(&body.expr, token);
-    cx.planned
+    let passed = cx.passed;
+    Plan {
+        exits: passed.map_or_else(Exits::default, |reg| exits(&cx.code, reg)),
+        given: cx.planned,
+    }
+}
+
+/// What becomes of the token that `code` is given in `reg`, along every path
+/// from its start.
+fn exits(code: &Code, reg: Reg) -> Exits {
+    let mut out = Exits::default();
+    let mut seen = vec![false; code.instrs.len()];
+    let mut to_visit = vec![0];
+    while let Some(pc) = to_visit.pop() {
+        if std::mem::replace(&mut seen[pc as usize], true) {
+            continue;
+        }
+        let instr = &code.instrs[pc as usize];
+        match instr {
+            Instr::CtorReuse { token, .. } if *token == reg => {
+                out.fills += 1;
+                continue;
+            }
+            Instr::Call { g, args, .. } | Instr::TailCall { g, args }
+                if code.ops[args.start as usize..][..args.len as usize].contains(&(reg | MOVE)) =>
+            {
+                out.passes.push(GlobalId(*g));
+                continue;
+            }
+            Instr::Return { .. }
+            | Instr::TailCall { .. }
+            | Instr::TailApply { .. }
+            | Instr::TailPrim { .. } => out.unused += 1,
+            _ => {}
+        }
+        if crate::borrow::successors(code, instr, &mut to_visit) {
+            to_visit.push(pc + 1);
+        }
+    }
+    out
 }
 
 /// A native that makes a `Bool`, which [`Instr::Test`] tests directly.
@@ -718,6 +782,34 @@ fn builds(e: &Expr, n: usize, call: &dyn Fn(GlobalId) -> bool) -> usize {
     }
 }
 
+/// How many tokens of size `n` every path of `e` could use: as [`builds`],
+/// but of the branch that uses fewest. `None` if no path goes on from `e`.
+fn surely(e: &Expr, n: usize, call: &dyn Fn(GlobalId) -> bool) -> Option<usize> {
+    let all = |es: &[Expr]| -> Option<usize> { es.iter().map(|a| surely(a, n, call)).sum() };
+    let least = |es: &mut dyn Iterator<Item = &Expr>| es.filter_map(|a| surely(a, n, call)).min();
+    match e {
+        Expr::Unreachable => None,
+        Expr::Local(_)
+        | Expr::Captured(_)
+        | Expr::Global(_)
+        | Expr::Erased
+        | Expr::Lit(_)
+        | Expr::DoneK => Some(0),
+        Expr::Ctor(_, _, args) => Some(usize::from(args.len() == n) + all(args)?),
+        Expr::Call(g, args) => Some(usize::from(call(*g)) + all(args)?),
+        Expr::Prim(_, args) | Expr::PartialApp(_, args) | Expr::Closure(_, args) => all(args),
+        Expr::Apply(f, args) => Some(surely(f, n, call)? + all(args)?),
+        Expr::Let(_, value, body) => Some(surely(value, n, call)? + surely(body, n, call)?),
+        Expr::Match(_, _, arms) => least(&mut arms.iter().map(|arm| &arm.body)),
+        Expr::NumSwitch(_, arms, default) => {
+            least(&mut arms.iter().map(|(_, body)| body).chain([&**default]))
+        }
+        Expr::If(cond, then, otherwise) => {
+            Some(surely(cond, n, call)? + least(&mut [&**then, &**otherwise].into_iter())?)
+        }
+    }
+}
+
 /// A reuse token held: a register that may hold an emptied cell for a
 /// constructor of `size` fields.
 #[derive(Clone, Copy)]
@@ -726,10 +818,14 @@ struct Token {
     reg: Reg,
     /// The token a copy is passed, rather than one this body made.
     passed: bool,
+    /// How many entries of [`Compiler::later`] there were when it was made.
+    /// It is held only to the end of the branch that made it, so those can't
+    /// use it.
+    beyond: usize,
 }
 
 /// What is evaluated after the expression being compiled, on its path, and
-/// may build constructors that a call there mustn't take the token of.
+/// may use tokens that a call there mustn't take.
 #[derive(Clone, Copy)]
 enum Later<'a> {
     Expr(&'a Expr),
@@ -738,6 +834,8 @@ enum Later<'a> {
     /// The constructor of this many fields whose operands are being
     /// compiled.
     Ctor(usize),
+    /// The call of this function whose operands are being compiled.
+    Call(GlobalId),
 }
 
 /// The copies of functions that calls can pass a token to.
@@ -782,12 +880,14 @@ struct Compiler<'a> {
     token_regs: Slots,
     /// What is evaluated after the expression being compiled ([`Later`]).
     later: Vec<Later<'a>>,
-    /// How many constructors of a size an expression builds, by its address
-    /// ([`builds`]), for [`Compiler::reserved`].
-    local_builds: HashMap<(*const Expr, usize), usize>,
+    /// How many tokens of a size every path of an expression could use, by
+    /// its address ([`surely`]), for [`Compiler::spare`].
+    sure: HashMap<(*const Expr, usize), Option<usize>>,
     /// The loop this is the body of, if it's one that carries a record as
     /// its fields ([`crate::loop_records`]): see [`Compiler::claim_for_call`].
     own: Option<GlobalId>,
+    /// While planning a copy: the register its token is in.
+    passed: Option<Reg>,
     /// While planning: the calls given a token, with its size.
     planned: Vec<(GlobalId, usize)>,
     /// The slots each expression of the body reads.
@@ -822,8 +922,9 @@ impl<'a> Compiler<'a> {
             tokens: Vec::new(),
             token_regs: Slots::default(),
             later: Vec::new(),
-            local_builds: HashMap::default(),
+            sure: HashMap::default(),
             own: None,
+            passed: None,
             planned: Vec::new(),
             cache: HashMap::default(),
         }
@@ -852,8 +953,10 @@ impl<'a> Compiler<'a> {
                 size,
                 reg,
                 passed: true,
+                beyond: 0,
             });
             self.token_regs.insert(reg);
+            self.passed = Some(reg);
         }
         fill(expr, &mut self.cache);
         let dst = self.temp();
@@ -1022,7 +1125,9 @@ impl<'a> Compiler<'a> {
             }
             Expr::Call(g, args) => {
                 let es: Vec<&Expr> = args.iter().collect();
+                self.later.push(Later::Call(*g));
                 let mut regs = self.operands(&es, live, true);
+                self.later.pop();
                 let g = match self.claim_for_call(*g) {
                     Some((copy, token)) => {
                         regs.push(token | MOVE);
@@ -1244,6 +1349,7 @@ impl<'a> Compiler<'a> {
                                         size: arity,
                                         reg: token,
                                         passed: false,
+                                        beyond: self.later.len(),
                                     });
                                     self.token_regs.insert(token);
                                     token
@@ -1442,6 +1548,7 @@ impl<'a> Compiler<'a> {
                         size: n,
                         reg: token,
                         passed: false,
+                        beyond: self.later.len(),
                     });
                     self.token_regs.insert(token);
                 }
@@ -1474,41 +1581,56 @@ impl<'a> Compiler<'a> {
         }
     }
 
+    /// Whether a call of `g` could be given a token of size `n` that this
+    /// body made.
+    fn takes(&self, g: GlobalId, n: usize) -> bool {
+        Some(g) != self.own && self.copy_of(g, n).is_some()
+    }
+
     /// How many constructors of `n` fields `e` builds, or how many reuse
     /// tokens of that size it could use, counting the calls that could be
     /// given one.
     fn wanted(&self, e: &Expr, n: usize) -> usize {
-        builds(e, n, &|g| {
-            Some(g) != self.own && self.copy_of(g, n).is_some()
-        })
+        builds(e, n, &|g| self.takes(g, n))
     }
 
-    /// How many tokens of size `n` the constructors evaluated after this
-    /// point of its path may use ([`Later`]).
-    fn reserved(&mut self, n: usize) -> usize {
-        let later = std::mem::take(&mut self.later);
-        let mut local = |e: &Expr| {
-            *self
-                .local_builds
+    /// Whether what is evaluated later ([`Later`]) can fill as many tokens
+    /// without the one at `i` as with it: it may be given to a call now. A
+    /// later branch counts as the arm that can use fewest: a cell kept for a
+    /// call that seldom runs is wasted every other time.
+    fn spare(&mut self, i: usize) -> bool {
+        let n = self.tokens[i].size;
+        let mut memo = std::mem::take(&mut self.sure);
+        let mut sure = |e: &Expr| {
+            *memo
                 .entry((e as *const Expr, n))
-                .or_insert_with(|| builds(e, n, &|_| false))
+                .or_insert_with(|| surely(e, n, &|g| self.takes(g, n)))
         };
-        let reserved = later
-            .iter()
+        let uses: Vec<usize> = (self.later.iter())
             .map(|l| match l {
-                Later::Expr(e) => local(e),
-                Later::Either(a, b) => local(a).max(local(b)),
+                Later::Expr(e) => sure(e).unwrap_or(0),
+                Later::Either(a, b) => (sure(a).into_iter().chain(sure(b))).min().unwrap_or(0),
                 Later::Ctor(m) => usize::from(*m == n),
+                Later::Call(g) => usize::from(self.takes(*g, n)),
             })
-            .sum();
-        self.later = later;
-        reserved
+            .collect();
+        self.sure = memo;
+        // What is evaluated last is reached by the fewest tokens, and any
+        // that reaches it reaches the rest, so it takes its tokens first.
+        let filled = |without: Option<usize>| {
+            uses.iter().enumerate().fold(0, |filled, (at, uses)| {
+                let held = (self.tokens.iter().enumerate())
+                    .filter(|(j, t)| t.size == n && t.beyond <= at && Some(*j) != without)
+                    .count();
+                filled + (*uses).min(held - filled)
+            })
+        };
+        filled(Some(i)) == filled(None)
     }
 
     /// A token for a call of `g`, to its copy taking one: the innermost
-    /// token of a size it has a copy for, if more of that size are held
-    /// than are [reserved](Self::reserved). The copy, and the token's
-    /// register.
+    /// token of a size it has a copy for that is [spare](Self::spare). The
+    /// copy, and the token's register.
     ///
     /// A loop that carries a record as its fields builds the record once,
     /// where it ends, so its own next turn is only passed the token the loop
@@ -1523,8 +1645,7 @@ impl<'a> Compiler<'a> {
             let Some(copy) = self.copy_of(g, n) else {
                 continue;
             };
-            let held = self.tokens.iter().filter(|t| t.size == n).count();
-            if held <= self.reserved(n) {
+            if !self.spare(i) {
                 continue;
             }
             let token = self.tokens.remove(i);
@@ -1693,7 +1814,8 @@ mod tests {
         };
         let mut program = program(vec![constant(Expr::Erased)]);
         program.types = vec![info("List", &[0, 2]), info("Pair", &[2])];
-        let given = |token, own| plan(&program, 3, &body, token, own, &|g, n| g == go && n == 2);
+        let given =
+            |token, own| plan(&program, 3, &body, token, own, &|g, n| g == go && n == 2).given;
         assert_eq!(given(None, None), [(go, 2)]);
         assert_eq!(given(None, Some(go)), []);
         assert_eq!(given(Some(2), Some(go)), [(go, 2)]);

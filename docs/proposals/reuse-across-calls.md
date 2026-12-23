@@ -10,6 +10,9 @@ from the review: dijkstra's gain was estimated at 4–10% (the 15% upper end
 wasn't supported) and measured at 11.0% of instructions; and lists get
 nothing (`List.map`, `filter`, `append` are TRMC loops, which get no copies),
 nor do small record methods, which are inlined and already reuse locally.
+Since SW-7508 a cell is also kept for a later *call* that can fill it, and only
+functions that use one at more than half of their exits are copied
+([leaner-native-code.md](leaner-native-code.md) §7).
 
 Labels: **[measured]** a number from a run (the run is named), **[cited]** read
 in the source or paper named, **[checked]** read in our code for this note,
