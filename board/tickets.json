@@ -1,5 +1,5 @@
 {
-  "next": 7551,
+  "next": 7558,
   "tickets": [
     {
       "id": 47,
@@ -10554,7 +10554,7 @@
     {
       "id": 2457,
       "title": "Wide benchmark set: deriv and unionfind (Lean) and k-nucleotide (text, string-keyed maps)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -10563,9 +10563,9 @@
         "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2450 (ranks 5-7). After the first port. 3 h.\n\nAudit note (22 Nov): 22 Nov: deriv, unionfind and k-nucleotide are not in bench/compare/programs.toml (it holds the core ten plus spectral-norm, const-fold, rbmap, rbmap-ck, mapops).\n\nTriage (D3799, 2026-11-29): Wide set ports Size L. Evidence: programs.toml has no deriv, unionfind or k-nucleotide",
+      "body": "From SW-2450 (ranks 5-7). After the first port. 3 h.\n\nAudit note (22 Nov): 22 Nov: deriv, unionfind and k-nucleotide are not in bench/compare/programs.toml (it holds the core ten plus spectral-norm, const-fold, rbmap, rbmap-ck, mapops).\n\nTriage (D3799, 2026-11-29): Wide set ports Size L. Evidence: programs.toml has no deriv, unionfind or k-nucleotide\n\n23 Dec 10:50: covered by the new Lean benchmark set: SW-7553 (deriv, unionfind, k-nucleotide) and SW-7551 (cycles task).",
       "created": "2026-11-08",
-      "updated": "2026-11-29",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -70188,14 +70188,14 @@
     {
       "id": 7528,
       "title": "[Sonnet] Make the cycles comparison with Lean a task (docs/reviews/SW-7460-probes/gap.py): several compilers side by side in one quiet window",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "Used on 23 Dec 2026 for the figure 2.35x / 1.90x. It has this machine's paths in it; bench/compare/compare.py times with hyperfine and has no --optimize column.",
+      "body": "Used on 23 Dec 2026 for the figure 2.35x / 1.90x. It has this machine's paths in it; bench/compare/compare.py times with hyperfine and has no --optimize column.\n\n23 Dec 10:50: covered by the new Lean benchmark set: SW-7553 (deriv, unionfind, k-nucleotide) and SW-7551 (cycles task).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70335,14 +70335,14 @@
     {
       "id": 7538,
       "title": "Design: a new set of benchmarks comparing Stitchwort --optimize with Lean: which programs, and what makes each pair fair (effects against pure code among them)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Matt, 23 Dec 2026: come up with a new set of additional benchmarks to compare Lean and Stitchwort, our --optimize native build with theirs; decide what to compare, whether comparing effects vs non-effects is fair etc. Fable paper lane.\n\n23 Dec 09:38: Fable paper lane started, expected 40 min; decisions come back as D questions from D4157.\n\n23 Dec 09:54: Fable's design merged (15 min, est. 40). Waits for D4157-D4160 on the decisions page. Finding filed as SW-7542. Absorbs SW-2457; its gap.py stage covers SW-7528.",
+      "body": "Matt, 23 Dec 2026: come up with a new set of additional benchmarks to compare Lean and Stitchwort, our --optimize native build with theirs; decide what to compare, whether comparing effects vs non-effects is fair etc. Fable paper lane.\n\n23 Dec 09:38: Fable paper lane started, expected 40 min; decisions come back as D questions from D4157.\n\n23 Dec 09:54: Fable's design merged (15 min, est. 40). Waits for D4157-D4160 on the decisions page. Finding filed as SW-7542. Absorbs SW-2457; its gap.py stage covers SW-7528.\n\n23 Dec 10:50: Matt's answers. D4158: try like with like. D4160: yes, both averages. D4157: keep all sixteen open, no holdout set. D4159: moot, nothing is being said publicly; dropped, with the outside reader. Building in stages below.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70516,6 +70516,111 @@
         "kind:bug"
       ],
       "body": "From SW-7489: seen in backtraces; the consequence isn't verified.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7551,
+      "title": "Lean benchmarks 1: harness: style and lean keys, an average per style, the core ten's three mixed pairs labelled with a corrected average beside, gap.py as task bench:cycles; the note brought in line with Matt's answers",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/lean-benchmarks.md stage 1, without anything about a sealed set (D4157: all open). Covers SW-7528. D4158, D4160. Sonnet, expected 40 min.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7552,
+      "title": "Lean benchmarks 2: countdown, collatz, fannkuch and n-body in both languages",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/lean-benchmarks.md §4 items 1-4, with countdown's plain twin. Sonnet, expected 45 min.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7553,
+      "title": "Lean benchmarks 3: deriv, unionfind, nqueens and k-nucleotide in both languages (absorbs SW-2457)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "§4 items 5-8.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7554,
+      "title": "Lean benchmarks 4: logsum, pipeline, validate and stream-take in both languages",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "§4 items 9-12.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7555,
+      "title": "Lean benchmarks 5: bigfact, generic and AoC 2024 day 22 in both languages",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "§4 items 13, 14, 16.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7556,
+      "title": "Lean benchmarks 6: a small interpreter in both languages, about 350 lines a side",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "§4 item 15.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7557,
+      "title": "Lean benchmarks 7: review of the Lean programs by a reader not told our numbers (§6), fixes, then the first measurement of all sixteen into the performance log",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "§6 and stages 7-9. Opus review, DeepSeek or Sonnet fixes. Measured on Speedwell in quiet windows while Overmind is offline.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
