@@ -62,15 +62,15 @@ def ofMade (n i: Nat): Nat := match (Array.tabulate n (k => k * k)).get (i / 2) 
   | None => 0
 
 --| The array is made for the read, whose match comes after another array is
---| changed: by then the first array's variable is out of scope.
-def laterOfMade (array: Array Nat) (n i: Nat): (Nat, Array Nat) :=
+--| changed. The first array's variable shares a slot with the element's.
+def laterOfMade (array: Array Nat) (i: Nat): Array Nat :=
   let found :=
-    let made := Array.tabulate n (k => k * k + 1)
-    made.get (i / 2 + made.size - n)
+    let made := Array.tabulate 3 (k => k * k + 1)
+    made.get (made.size - i)
   let array := array.set 0 i
   match found with
-    | Some x => (x, array.set 1 x)
-    | None => (0, array)
+    | Some x => array.set 1 x
+    | None => array
 
 --| Read inside a function value, from an array it captures.
 def lookups (array: Array Nat) (wanted: List Nat): List Nat := wanted.map (i => match array.get (i - 1) with
@@ -93,7 +93,7 @@ def lines: List Text :=
   , "${indices.map (i => pair numbers passes i i)} ${indices.map (i => pair numbers passes i 0)}"
   , "${indices.map (i => ofMade 3 i)}"
   , "${lookups numbers indices}"
-  , "${indices.map (i => (laterOfMade numbers.copy 3 i).fst)} ${(laterOfMade numbers.copy 3 2).snd.toList}"
+  , "${indices.map (i => (laterOfMade numbers.copy i).toList)}"
   , "${(copied numbers 5).fst.toList} ${(copied numbers 5).snd.toList}"
   , "${(copied passes { name = "z", seats = [] }).fst.toList.map .name} ${(copied passes { name = "z", seats = [] }).snd.toList.map .name}"
   , "${(numbers.copy.modify 2 (x => x + 1)).toList} ${(numbers.copy.modify 3 (x => x + 1)).toList}"
@@ -113,7 +113,7 @@ pub const EXPECTED: &str = r#"[[10, 11, 12], [12, 11, 10], [10, 11, 12], [10, 11
 ["10b", "12-", "--", "--", "--"] ["10b", "12b", "-b", "-b", "-b"]
 [1, 2, 2, 0, 0]
 [10, 11, 12, 99, 99]
-[1, 2, 2, 0, 0] [2, 2, 12]
+[[0, 11, 12], [2, 2, 12], [3, 1, 12], [18446744073709551615, 1, 12], [100000000000000000000000, 1, 12]]
 [10, 11, 12] [5, 11, 12]
 ["a", "b", "c"] ["z", "b", "c"]
 [10, 11, 13] [10, 11, 12]

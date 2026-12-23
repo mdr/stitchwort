@@ -448,40 +448,46 @@ fn a_tuple_pattern_accumulator_changes_in_place() {
     assert_eq!(copies, ArrayCopies::default());
 }
 
-/// A helper that matches the `get` it is passed is inlined where it's called
-/// (`stitchwort_rt::array_matches`): another argument that fails still fails
-/// first, whether the helper reads it or not, and one that doesn't is still
-/// evaluated once.
+/// A match inside an argument is a function of its own, inlined where it is
+/// given the `get` (`stitchwort_rt::array_matches`): it keeps its other
+/// arguments apart, and what one of them needs still fails or runs as before.
 #[test]
-fn a_helper_given_an_element_beside_an_argument_that_fails() {
-    let run = |wanted: &str| {
-        let source = format!(
-            r#"import Std (Array, Fail, IO, List, Nat, Option)
+fn a_lifted_match_beside_an_argument_that_fails() {
+    let source = r#"import Std (Array, Fail, IO, List, Nat, Option)
 
-def positive (n: Nat): {{Fail, IO}} Nat :=
-  IO.print "asked ${{n}}"
-  if n == 0 then Fail.fail "zero" else n
+def positive (n: Nat): {Fail} Nat := if n == 0 then Fail.fail "zero" else n
 
-def both (array: Array Nat) (i n: Nat): {{Fail, IO}} Nat :=
-  let sum := plus (array.get i) (positive n) + 1
-  sum + first (array.get (i + 1)) (positive (n - 1))
+def slow (n: Nat): {Partial} Nat := if n == 0 then 7 else slow (n - 1)
 
-def plus (found: Option Nat) (other: Nat): Nat := match found with
-  | Some x => x + other
-  | None => other
+def climb (array: Array Nat) (extra: Nat): Nat → Array Nat
+  | Zero => array
+  | Succ n => climb (match array.get n with
+    | Some x => array.set 1 (x * 2 + extra)
+    | None => array.push (n * 10 + extra)) (extra + 2) n
 
-def first (found: Option Nat) (other: Nat): Nat := match found with
-  | Some x => x
-  | None => 100
+def stride (array: Array Nat) (sum i: Nat): Nat → {Partial} Nat
+  | Zero => sum
+  | Succ n =>
+    let more := slow i
+    stride array (match array.get i with
+      | Some x => sum + x * more
+      | None => sum * 2 + more) (i + 1) n
 
-def main(): {{Fail, IO}} () := IO.print "${{both (Array.fromList [10, 20]) {wanted}}}"
-"#
-        );
-        crate::differential::both_ways(&source, b"")
-    };
-    let failed = Err("zero".to_string());
-    assert_eq!(run("0 2"), ("asked 2\nasked 1\n33\n".into(), Ok(())));
-    assert_eq!(run("1 2"), ("asked 2\nasked 1\n123\n".into(), Ok(())));
-    assert_eq!(run("0 0"), ("asked 0\n".into(), failed.clone()));
-    assert_eq!(run("0 1"), ("asked 1\nasked 0\n".into(), failed));
+def checked (array: Array Nat) (sum i: Nat): Nat → {Fail} Nat
+  | Zero => sum
+  | Succ n =>
+    let more := positive (3 - i)
+    checked array (match array.get i with
+      | Some x => sum + x * more
+      | None => sum * 2 + more) (i + 1) n
+
+def main(): {Fail, IO, Partial} () :=
+  let array := Array.fromList [10, 20]
+  IO.print "${(climb array 100 4).toList} ${stride array 1 0 3} ${checked array 1 0 3}"
+  IO.print "${checked array 1 0 4}"
+"#;
+    assert_eq!(
+        crate::differential::both_ways(source, b""),
+        ("[10, 126, 130] 429 143\n".into(), Err("zero".into()))
+    );
 }

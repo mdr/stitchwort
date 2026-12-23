@@ -216,13 +216,17 @@ in [../proposals/README.md](../proposals/README.md).
   n-body (one lookup, before its loop) changes.
 - **Steps.** The same, but for one fewer, and a frame, where a matcher is
   inlined.
-- **Tried and wrong at first:** inlining a matcher that calls itself with its
-  next `get` unfolded union-find's `find` 50 times, and unionfind-plain took
-  6.4 times the instructions. A matcher that is a loop is now left alone,
-  with its `Option`s.
-- **Left:** those loops (`find` in unionfind-plain, a search with `Fail`),
-  where the optimiser has merged the caller into the matcher, so the `Option`
-  is a parameter.
+- **Tried and wrong at first:** inlining matchers that are part of a loop. One
+  that calls itself with its next `get` was unfolded 50 times (unionfind-plain
+  took 6.4 times the instructions), and functions that call each other became
+  trees of copies (twelve of them: 1.13 to 3.37 G instructions, an executable of 1.8
+  MB to 4.2; found in [review](../reviews/SW-7569-review.md)). A function that
+  can come back to itself by any calls is now left alone.
+- **Left:** those loops keep their `Option`s. That includes a `Partial` loop whose
+  body is one match on a `get`: the loop and its matcher call each other. While
+  such a matcher was inlined, one that follows and sets 3 million elements
+  took 0.064 G cycles and 3 MB, where it takes 0.271 and 80, as before this
+  change (shared machine).
 
 ### SW-7588: `Nat.bitLength` splits long numbers (23 Dec 2026)
 
