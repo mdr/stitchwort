@@ -11,7 +11,7 @@ import Http.Wire.Chunks (Wait, Whole, Bad)
 --|
 --|   match Http.read received with
 --|     | (Complete request close, rest) => (respond request).toBytes (method := request.method) (close := close)
---|     | (Refused refusal, _) => refusal.toResponse.toBytes (close := True)
+--|     | (Refused refusal, _) => refusal.toResponse.toBytes (method := Get) (close := True)
 --|     | (More, _) => Bytes.empty
 --|
 --| The reader is strict: wherever two programs could disagree about where
@@ -113,16 +113,30 @@ def Http.Wire.unescapeOnto (done: List Byte): (bytes: List Byte) → Option (Lis
         | _ => None
     else Http.Wire.unescapeOnto [byte, ..done] rest
 
+--| Whether a character past ASCII is one that some programs end a line
+--| at: the controls U+0080 to U+009F (U+0085 is "next line"), and the line
+--| and paragraph separators U+2028 and U+2029. Text from a request that a
+--| service may print holds none of them, so a request can't forge a line.
+def Http.Wire.breaksLine (char: Char): Bool :=
+  (128 ≤ char.toNat ∧ char.toNat ≤ 159) ∨ char.toNat == 8232 ∨ char.toNat == 8233
+
 --| One piece of a target (a path segment, a query name or value) as text:
 --| percent-decoded once. `None` for a bad escape, a decoded control byte
---| (NUL among them) or bytes that aren't UTF-8.
+--| (NUL among them), bytes that aren't UTF-8, or a character that
+--| [`Http.Wire.breaksLine`].
 def Http.Wire.decoded (piece: Bytes): Option Text := match Http.Wire.unescapeOnto [] piece.toList with
-  | Some bytes => if bytes.all (byte => 32 ≤ byte.value ∧ byte.value ≠ 127) then (Bytes.fromList bytes).toText else None
+  | Some bytes =>
+    if bytes.all (byte => 32 ≤ byte.value ∧ byte.value ≠ 127) then
+      (Bytes.fromList bytes).toText.filter (text => ¬text.any Http.Wire.breaksLine)
+    else None
   | None => None
 
---| The target without `http://host` or `https://host` in front, for a
---| client that sends the absolute form (RFC 9112 §3.2.2).
-def Http.Wire.originForm (target: Bytes): Bytes :=
+--| A target cut into the host it names, if it is in the absolute form
+--| (`http://host/path`, RFC 9112 §3.2.2), and the rest in origin form. The
+--| host (with its port, and anything else before the path) ends at the
+--| first `/`, `?` or `#` (RFC 3986 §3.2); with no path before a query, the
+--| path is `/`.
+def Http.Wire.originForm (target: Bytes): (Option Bytes, Bytes) :=
   let lower := (target.take 8).toAsciiLower
   let afterScheme :=
     if lower.startsWith "http://".utf8 then Some 7
@@ -130,10 +144,37 @@ def Http.Wire.originForm (target: Bytes): Bytes :=
     else None
   match afterScheme with
     | Some from =>
-      match target.find from "/".utf8 with
-        | Some slash => target.drop slash
-        | None => "/".utf8
-    | None => target
+      let (host, afterHost) := (target.drop from).span (byte => byte.value ≠ 47 ∧ byte.value ≠ 63 ∧ byte.value ≠ 35)
+      (Some host, if afterHost.startsWith "/".utf8 then afterHost else Bytes.append "/".utf8 afterHost)
+    | None => (None, target)
+
+--| Whether `char` is a hexadecimal digit, in either case.
+def Http.Wire.isHexChar (char: Char): Bool := char.isAsciiDigit ∨ char ∈ "abcdefABCDEF".toList
+
+--| Whether `text` is what RFC 3986 §3.2.2 calls a registered name: letters,
+--| digits, `-._~!$&'()*+,;=`, and `%` with two hexadecimal digits.
+def Http.Wire.isRegName: (text: List Char) → Bool
+  | [] => True
+  | ['%', high, low, ..rest] => Http.Wire.isHexChar high ∧ Http.Wire.isHexChar low ∧ Http.Wire.isRegName rest
+  | [char, ..rest] => (char.isAsciiAlphanumeric ∨ char ∈ "-._~!$&'()*+,;=".toList) ∧ Http.Wire.isRegName rest
+
+--| Whether `value` can be a `Host` header: a registered name, an IPv4
+--| address or an IPv6 address in square brackets, then perhaps a colon and
+--| a port's digits, and nothing else (RFC 9110 §7.2: `uri-host [ ":" port
+--| ]`). So no blank, slash, `@` or second host, which a service building a
+--| link from its host would otherwise copy.
+def Http.Wire.isHost (value: Text): Bool :=
+  let portOk := (rest: Text) => rest == "" ∨ (rest.startsWith ":" ∧ (rest.drop 1).all (.isAsciiDigit))
+  match value with
+    | "[" ++ bracketed =>
+      match bracketed.splitOnce "]" with
+        | Some (address, rest) =>
+          address != "" ∧ address.all (char => Http.Wire.isHexChar char ∨ char == ':' ∨ char == '.') ∧ portOk rest
+        | None => False
+    | _ =>
+      match value.splitOnce ":" with
+        | Some (name, port) => Http.Wire.isRegName name.toList ∧ port.all (.isAsciiDigit)
+        | None => Http.Wire.isRegName value.toList
 
 --| A request's target as its path segments and its query pairs. The path
 --| is cut at each `/` first and each segment decoded second, so `%2F` is a
@@ -141,15 +182,14 @@ def Http.Wire.originForm (target: Bytes): Bytes :=
 --| segments like any other; an empty segment (`//`, or a `/` at the end)
 --| is dropped. The query is cut at `&` and each piece at its first `=`,
 --| then decoded; a `+` stays a `+`.
-def Http.Wire.target (target: Bytes): {Throw Http.Refusal} (List Text, List (Text, Text)) :=
-  let origin := Http.Wire.originForm target
+def Http.Wire.target (origin: Bytes): {Throw Http.Refusal} (List Text, List (Text, Text)) :=
   Throw.ensure (origin.startsWith "/".utf8) (Http.Wire.no 400 "the target starts with a slash")
   let (path, query) := match origin.find 0 "?".utf8 with
     | Some at => (origin.take at, origin.drop (at + 1))
     | None => (origin, Bytes.empty)
   let piece := (bytes: Bytes) =>
     (Http.Wire.decoded bytes).orThrow
-      (Http.Wire.no 400 "the target has a bad escape, a control character or bytes that aren't UTF-8")
+      (Http.Wire.no 400 "the target has a bad escape, a control or line-breaking character, or bytes that aren't UTF-8")
   let segments := (path.split "/".utf8).filter (segment => ¬segment.isEmpty) |> .map piece
   let pairs :=
     (query.split "&".utf8).filter (pair => ¬pair.isEmpty)
@@ -171,7 +211,26 @@ def Http.Wire.header (line: Bytes): {Throw Http.Refusal} Http.Header :=
   let header := match (name.toText, (rest.drop 1).trimBlanks.toText) with
     | (Some key, Some value) => Http.Header.parse key value
     | _ => None
-  header.orThrow (Http.Wire.no 400 "a header's value has a control byte, a bare line end or bytes that aren't UTF-8")
+  let read :=
+    header.orThrow (Http.Wire.no 400 "a header's value has a control byte, a bare line end or bytes that aren't UTF-8")
+  Throw.ensure
+    (¬read.value.any Http.Wire.breaksLine)
+    (Http.Wire.no 400 "a header's value has a line-breaking character")
+  Throw.ensure
+    (¬(read.name.contains "_" ∧ Http.Header.framing (read.name.replace "_" "-")))
+    (Http.Wire.no 400 "a header named as a length or encoding header, with an underscore")
+  read
+
+--| The request headers that hold one value and so come at most once: those
+--| RFC 9110 defines without a list (its Appendix A; §5.3 lets a sender
+--| repeat only a header defined as a list), and `cookie`, which only
+--| HTTP/2 may split and which is joined again before HTTP/1.1 (RFC 9113
+--| §8.2.3). Two of one are refused: a proxy that checks the first and a
+--| service that reads the second would disagree. `host` and
+--| `content-length` have rules of their own.
+def Http.Wire.once: List Text := ["authorization", "content-location", "content-range", "content-type", "cookie",
+  "date", "from", "if-modified-since", "if-range", "if-unmodified-since", "max-forwards", "proxy-authorization",
+  "range", "referer", "user-agent"]
 
 --| How a request says where its body ends.
 type Http.Wire.Framing = | Length (bytes: Nat) | Chunked
@@ -214,7 +273,11 @@ def Http.Wire.head (limits: Http.Limits) (line block: Bytes): {Throw Http.Refusa
   let (method, target, version) := match line.split " ".utf8 with
     | [method, target, version] => (method, target, version)
     | _ => Throw.throw (Http.Wire.no 400 "the request line is a method, a target and a version, one space between")
+  Throw.ensure
+    (line.toList.all (byte => 32 ≤ byte.value ∧ byte.value ≠ 127))
+    (Http.Wire.no 400 "the request line has a control byte")
   Throw.ensure (¬method.isEmpty ∧ method.toList.all Http.Wire.isToken) (Http.Wire.no 400 "the method isn't a token")
+  Throw.ensure (method != "CONNECT".utf8) (Http.Wire.no 501 "CONNECT isn't supported: this is no proxy")
   Throw.ensure
     (¬target.isEmpty ∧ target.toList.all (byte => 33 ≤ byte.value ∧ byte.value ≤ 126 ∧ byte.value ≠ 35))
     (Http.Wire.no 400 "the target is visible ASCII with no fragment")
@@ -223,11 +286,24 @@ def Http.Wire.head (limits: Http.Limits) (line block: Bytes): {Throw Http.Refusa
     else if version == "HTTP/1.0".utf8 then True
     else if version.startsWith "HTTP/".utf8 then Throw.throw (Http.Wire.no 505 "only HTTP/1.1 and HTTP/1.0 are read")
     else Throw.throw (Http.Wire.no 400 "the request line ends with the version")
-  let (path, query) := Http.Wire.target target
+  let (targetHost, origin) := Http.Wire.originForm target
+  let (path, query) := Http.Wire.target origin
   let lines := if block.isEmpty then [] else (block.take (block.length - 2)).split Http.Wire.crlf
   Throw.ensure (lines.length ≤ limits.headerLines) (Http.Wire.no 431 "over ${limits.headerLines} header lines")
   let headers: Http.Headers := { entries = lines.map Http.Wire.header }
-  Throw.ensure ((headers.getAll "host").length == 1) (Http.Wire.no 400 "exactly one Host header")
+  let host := match headers.getAll "host" with
+    | [host] => host
+    | _ => Throw.throw (Http.Wire.no 400 "exactly one Host header")
+  Throw.ensure (Http.Wire.isHost host) (Http.Wire.no 400 "Host is a host name or an address, and perhaps a port")
+  match targetHost with
+    | Some named =>
+      Throw.ensure
+        (¬named.isEmpty ∧ named.toAsciiLower == host.toAsciiLower.utf8)
+        (Http.Wire.no 400 "the target names a host other than Host's")
+    | None => ()
+  Throw.ensure
+    (Http.Wire.once.all (name => (headers.getAll name).length ≤ 1))
+    (Http.Wire.no 400 "a header that may come once comes twice")
   Throw.ensure (headers.get "expect").isNone (Http.Wire.no 417 "Expect isn't supported")
   let framing := Http.Wire.framing limits old headers
   {
@@ -357,14 +433,6 @@ def Http.Reader.next (reader: Http.Reader): (Http.Reading, Http.Reader) :=
   let (reading, rest) := Http.read reader.buffer (limits := reader.limits)
   (reading, { reader | buffer = rest })
 
---| Appending bytes is associative.
-theorem Bytes.appendAssoc ∀ (a b c: Bytes): (a.append b).append c = a.append (b.append c) :=
-  Bytes.toListInjective ((a.append b).append c) (a.append (b.append c)) (List.appendAssoc a.toList b.toList c.toList)
-
---| Appending no bytes changes nothing.
-theorem Bytes.appendEmpty ∀ (a: Bytes): a.append Bytes.empty = a :=
-  Bytes.toListInjective (a.append Bytes.empty) a (List.appendNil a.toList)
-
 --| Feeding in two pieces is feeding their bytes at once: how the bytes
 --| arrived, cut anywhere, is nothing the reader can tell.
 theorem Http.Reader.feedFeed ∀ (reader: Http.Reader) (a b: Bytes): (reader.feed a).feed b = reader.feed (a.append b) :=
@@ -389,6 +457,7 @@ def Http.Status.reason (status: Http.Status): Text :=
     (201, "Created"),
     (202, "Accepted"),
     (204, "No Content"),
+    (205, "Reset Content"),
     (301, "Moved Permanently"),
     (302, "Found"),
     (303, "See Other"),
@@ -429,21 +498,24 @@ def Http.Status.bodiless (status: Http.Status): Bool := status.code == 204 ∨ s
 --| The length is counted from the body here, and any header of the
 --| response's own that says where a message ends ([`Http.Header.framing`])
 --| is left out, so the two can't disagree. A response to `HEAD` gives the
---| length and no body; a 204 or 304 has neither. Since no header holds a
+--| length and no body; a 204 or 304 has neither; a 205 has length 0 and no
+--| body (RFC 9110 §15.3.6). `method` and `close` have no defaults: a body
+--| written after `HEAD` would be read as the next response, so the caller
+--| says which request it answers. Since no header holds a
 --| line end ([`Http.Header`]), the only blank line before the body is the
 --| one written here: text copied into a header can't start a second
 --| response.
-def Http.Response.toBytes (response: Http.Response) (method: Http.Method := Http.Method.Get) (close: Bool := False):
-    Bytes :=
+def Http.Response.toBytes (response: Http.Response) (method: Http.Method) (close: Bool): Bytes :=
   let bodiless := response.status.bodiless
+  let reset := response.status.code == 205
   let own :=
     response.headers.entries.filter (header => ¬Http.Header.framing header.name)
       |> .map (header => "${header.name}: ${header.value}\r\n")
-  let length := if bodiless then [] else ["content-length: ${response.body.length}\r\n"]
+  let length := if bodiless then [] else ["content-length: ${if reset then 0 else response.body.length}\r\n"]
   let closing := if close then ["connection: close\r\n"] else []
   let head :=
     Text.concat ["HTTP/1.1 ${response.status.code} ${response.status.reason}\r\n", ..own, ..length, ..closing, "\r\n"]
-  if bodiless ∨ method == Http.Method.Head then head.utf8 else Bytes.concat [head.utf8, response.body]
+  if bodiless ∨ reset ∨ method == Http.Method.Head then head.utf8 else Bytes.concat [head.utf8, response.body]
 
 --| The answers to the requests in `bytes`, as a server would write them
 --| on one connection: each request read ([`Http.read`]), answered by
@@ -461,7 +533,8 @@ def Http.Test.overBytes (respond: Http.Request → {e} Http.Response)
     | Succ fuel =>
       match Http.read unread (limits := limits) with
         | (More, _) => Bytes.concat answers.reverse
-        | (Refused refusal, _) => Bytes.concat [refusal.toResponse.toBytes (close := True), ..answers].reverse
+        | (Refused refusal, _) =>
+          Bytes.concat [refusal.toResponse.toBytes (method := Http.Method.Get) (close := True), ..answers].reverse
         | (Complete request close, rest) =>
           let answer := (respond request).toBytes (method := request.method) (close := close)
           if close then Bytes.concat [answer, ..answers].reverse else go fuel [answer, ..answers] rest
@@ -616,12 +689,13 @@ test "Http.read: the limits, each with its status" :=
     == [414, 414, 501, 431, 431, 431, 413, 0, 0, 413, 0, 505, 417]
 test "Http.read: the path is cut first and decoded second" :=
   ["/a%2Fb/c", "/a/../b/./c", "/caf%C3%A9/%E2%82%AC", "//a///b/", "/",
-    "/search?q=a%20b&lang=en&flag&x=1=2&plus=a+b&%3D=%26", "http://example.com:8080/a/b?c=d", "HTTPS://example.com",
-    "/a%252Fb"].map
+    "/search?q=a%20b&lang=en&flag&x=1=2&plus=a+b&%3D=%26", "http://a/a/b?c=d", "HTTPS://A", "/a%252Fb", "http://a?x=1",
+    "https://a?next=/a/b", "http://a?/admin"].map
     (target => (Http.Tests.read "GET ${target} HTTP/1.1\r\nHost: a\r\n\r\n").fst)
     == ["GET [a/b, c] ? [host=a] ", "GET [a, .., b, ., c] ? [host=a] ", "GET [café, €] ? [host=a] ",
       "GET [a, b] ? [host=a] ", "GET [] ? [host=a] ", "GET [search] ?q=a b&lang=en&flag=&x=1=2&plus=a+b&==& [host=a] ",
-      "GET [a, b] ?c=d [host=a] ", "GET [] ? [host=a] ", "GET [a%2Fb] ? [host=a] "]
+      "GET [a, b] ?c=d [host=a] ", "GET [] ? [host=a] ", "GET [a%2Fb] ? [host=a] ", "GET [] ?x=1 [host=a] ",
+      "GET [] ?next=/a/b [host=a] ", "GET [] ?/admin= [host=a] "]
 test "Http.read: a target with a NUL, a control byte, bad UTF-8, a bad escape or no slash is 400" :=
   ["/a%00b", "/a%0Ab", "/a%7Fb", "/%FF", "/%C3", "/a%2", "/a%zz", "/a?b=%", "*", "example.com:443", "/a#b",
     "/caf\u{e9}"].map
@@ -655,15 +729,18 @@ def Http.Tests.written (bytes: Bytes): (Option Nat, Nat, Nat) :=
 def Http.Tests.says (text: Text): Http.Response := Http.Response.ofJson Http.Status.ok (Json.JText text)
 
 test "Http.Response.toBytes: the bytes of a small answer" :=
-  ((Http.Tests.says "hi").withHeader "cache-control" "no-store").toBytes.toText
+  ((Http.Tests.says "hi").withHeader "cache-control" "no-store").toBytes (method := Http.Method.Get) (close := False)
+    |> .toText
     == Some
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncache-control: no-store\r\ncontent-length: 4\r\n\r\n\"hi\""
 test "Http.Response.toBytes: HEAD has the length and no body; 204 has neither; close is said" :=
   [
     (Http.Tests.says "abc").toBytes (method := Http.Method.Head) (close := True),
-    Http.noContent.toBytes,
-    ({ status = Http.Status.noContent, headers = Http.Headers.empty, body = "abc".utf8 }: Http.Response).toBytes,
-    (Http.Response.empty (Http.Status.of 299)).toBytes
+    Http.noContent.toBytes (method := Http.Method.Get) (close := False),
+    ({ status = Http.Status.noContent, headers = Http.Headers.empty, body = "abc".utf8 }: Http.Response).toBytes
+      (method := Http.Method.Get)
+      (close := False),
+    (Http.Response.empty (Http.Status.of 299)).toBytes (method := Http.Method.Get) (close := False)
   ].map
     (.toText)
     == [
@@ -678,7 +755,8 @@ test "Http.Response.toBytes: the length written is the body's, whatever the resp
   [0, 1, 9, 10, 99, 100, 12345].all (count =>
     let response: Http.Response :=
       { status = Http.Status.ok, headers = { entries = lying }, body = (Text.repeat "é" count).utf8 }
-    Http.Tests.written response.toBytes == (Some (2 * count), 2 * count, 2))
+    Http.Tests.written (response.toBytes (method := Http.Method.Get) (close := False))
+      == (Some (2 * count), 2 * count, 2))
 test "Http.Test.overBytes: requests in, answers out, and a refusal is the last" :=
   let respond := (request: Http.Request) =>
     Http.Response.ofJson Http.Status.ok (Json.JText "${request.method.name} [${request.path.joinWith ", "}]")
@@ -688,3 +766,93 @@ test "Http.Test.overBytes: requests in, answers out, and a refusal is the last" 
       ("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\n\r\n\"GET [a]\""
         ++ "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"
         ++ "HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 80\r\nconnection: close\r\n\r\n{\"code\":\"unreadable_request\",\"message\":\"exactly one Host header\",\"details\":null}")
+
+--| The status a GET of `/` with these header lines after `Host: a` is
+--| refused with, or 0.
+def Http.Tests.refusedWith (lines: List Text): Nat :=
+  Http.Tests.refused "GET / HTTP/1.1\r\nHost: a\r\n${Text.concat (lines.map (line => line ++ "\r\n"))}\r\n"
+
+--| The status a GET of `target` with this `Host` is refused with, or 0.
+def Http.Tests.refusedAt (target host: Text): Nat :=
+  Http.Tests.refused "GET ${target} HTTP/1.1\r\nHost: ${host}\r\n\r\n"
+
+test "Http.read: an absolute-form target's host is Host's, or the request is refused" :=
+  [("http://a/admin", "a"), ("http://EXAMPLE.com:8080/x", "example.COM:8080"), ("https://[::1]:80/x", "[::1]:80")].map
+    (pair => Http.Tests.refusedAt pair.fst pair.snd)
+    == [0, 0, 0]
+    ∧ [
+      ("http://other.example/admin", "public.example"),
+      ("http://a@b/c", "b"),
+      ("http://a\\b/c", "a"),
+      ("http:///admin", "a"),
+      ("http://a:80/x", "a"),
+      ("http://a/x", "a:80")
+    ].map
+      (pair => Http.Tests.refusedAt pair.fst pair.snd)
+      == List.replicate 6 400
+test "Http.read: Host is a host name or an address and a port, nothing else" :=
+  ["example.com", "example.com:8080", "127.0.0.1", "[::1]:80", "[2001:db8::1]", "a%41b", "a:"].map (host =>
+    Http.Tests.refusedAt "/" host)
+    == List.replicate 7 0
+    ∧ ["a/../b @c", "a, b", "a b", "a/b", "a@b", "a:b", "a:80:80", "[::1", "[zz]", "[::1]x", "a?b", "a#b", "a%4",
+      "caf\u{e9}"].map
+      (host => Http.Tests.refusedAt "/" host)
+      == List.replicate 14 400
+test "Http.read: CONNECT is 501, and a bare carriage return in the request line is 400" :=
+  [
+    Http.Tests.refused "CONNECT /x HTTP/1.1\r\nHost: a\r\n\r\n",
+    Http.Tests.refused "CONNECT a:443 HTTP/1.1\r\nHost: a:443\r\n\r\n",
+    Http.Tests.refused "GET / HTTP/1.1\rX\r\nHost: a\r\n\r\n",
+    Http.Tests.refused "GET / HTTP/9\rX\r\nHost: a\r\n\r\n"
+  ]
+    == [501, 501, 400, 400]
+test "Http.read: C1 controls and the line and paragraph separators are refused, decoded in a target or in a header" :=
+  ["/a%C2%85b", "/a%C2%80", "/%C2%9F", "/a%E2%80%A8b", "/a%E2%80%A9", "/a?x=%C2%85", "/a?%E2%80%A8=1"].map (target =>
+    Http.Tests.refusedAt target "a")
+    == List.replicate 7 400
+    ∧ ["X: a\u{85}b", "X: \u{80}", "X: a\u{9f}", "X: a\u{2028}b", "X: a\u{2029}"].map (line =>
+      Http.Tests.refusedWith [line])
+      == List.replicate 5 400
+    ∧ [
+      Http.Tests.refusedAt "/caf%C3%A9/%C2%A0/%E2%80%A7" "a",
+      Http.Tests.refusedWith ["X: caf\u{e9}\u{a0}\u{2027}\u{202a}"]
+    ]
+      == [0, 0]
+test "Http.read: a header named as a framing header with _ for - is refused" :=
+  ["Content_Length: 0", "content_length: 0", "Transfer_Encoding: chunked", "transfer_encoding: identity"].map (line =>
+    Http.Tests.refusedWith [line])
+    == List.replicate 4 400
+    ∧ Http.Tests.refusedWith ["X_Content: 0", "content_type: a/b"] == 0
+test "Http.read: a header that may come once is refused twice; a list header may repeat" :=
+  [
+        ["Authorization: Bearer one", "authorization: Bearer two"],
+        ["Content-Type: application/json", "Content-Type: application/json"],
+        ["Cookie: a=1", "Cookie: b=2"],
+        ["Proxy-Authorization: Basic eA==", "Proxy-Authorization: Basic eA=="],
+        ["User-Agent: a", "User-Agent: b"],
+        ["Referer: /a", "Referer: /b"],
+        ["Range: bytes=0-1", "Range: bytes=2-3"],
+        ["If-Modified-Since: x", "If-Modified-Since: y"],
+        ["Date: x", "Date: y"],
+        ["From: a@b", "From: c@d"],
+        ["Max-Forwards: 1", "Max-Forwards: 2"]
+      ].map Http.Tests.refusedWith
+    == List.replicate 11 400
+    ∧ [
+          ["Accept: text/html", "Accept: application/json"],
+          ["Cache-Control: no-cache", "Cache-Control: no-store"],
+          ["X-Forwarded-For: 1.2.3.4", "X-Forwarded-For: 5.6.7.8"],
+          ["If-None-Match: \"a\"", "If-None-Match: \"b\""],
+          ["Authorization: Bearer one", "Cookie: a=1; b=2", "Content-Type: a/b"]
+        ].map Http.Tests.refusedWith
+      == List.replicate 5 0
+test "Http.Response.toBytes: a 205 has length 0 and no body" :=
+  (({ status = Http.Status.of 205, headers = Http.Headers.empty, body = "abc".utf8 }: Http.Response).toBytes
+    (method := Http.Method.Get)
+    (close := False)).toText
+    == Some "HTTP/1.1 205 Reset Content\r\ncontent-length: 0\r\n\r\n"
+test "Http.Header: a name is a token" :=
+  ["x(y)", "x y", "x\"y", "x/y", "x@y", "x[y]", "x{y}", "x,y", "x;y", "x=y", "x<y", "x?y", "x\\y"].map (name =>
+    (Http.Header.parse name "1").isSome)
+    == List.replicate 13 False
+    ∧ ((Http.Header.parse "X-y_z.1~!#$%&'*+^`|" "1").map (.name)) == Some "x-y_z.1~!#$%&'*+^`|"
