@@ -1,5 +1,5 @@
 {
-  "next": 7797,
+  "next": 7808,
   "tickets": [
     {
       "id": 47,
@@ -71853,7 +71853,7 @@
     {
       "id": 7633,
       "title": "Printing is derived for every type, so a record holding a password prints it in a log line",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -71863,7 +71863,10 @@
       "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.\n\n23 Dec 18:03: the request-pipeline paper (section 4, question 3) recommends a Secret type that prints *** and has no JSON form, over a mark on every printed type; for the first-milestone talk.\n\n23 Dec 19:35: D4182 (is a Secret type that prints as *** enough, or should only marked types print?): Matt, chat: \"Don't worry about this for now. Put it on the backlog.\"",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "9f315ed270",
+        "a5bc2d6093"
+      ]
     },
     {
       "id": 7634,
@@ -72211,7 +72214,7 @@
     {
       "id": 7657,
       "title": "A new type's .value is always public, so a program can't make an opaque type such as Secret",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72220,7 +72223,9 @@
       "body": "Found by SW-7653. Check first what private fields and namespaces offer today.\n\nAnswered by abstract type (D3867): abstract type Secret = new Text refuses .value, printing, == and JSON outside its home. A guide section is being written.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "ed787cdb97"
+      ]
     },
     {
       "id": 7658,
@@ -73707,7 +73712,7 @@
     {
       "id": 7749,
       "title": "File operations on Node: bodies for file.read, write, list and info; then E-JS-FILES and its check go",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73717,7 +73722,9 @@
       "body": "From SW-7632.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "227aa65bf6"
+      ]
     },
     {
       "id": 7750,
@@ -73893,8 +73900,8 @@
     {
       "id": 7760,
       "title": "HTTP addresses: two spellings are left, %2f beside %2F and an escape nobody needs (%21); and a fixed path segment no request can reach isn't refused",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -74481,6 +74488,180 @@
         "impact:low"
       ],
       "body": "Findings 2, 3 and 5 of SW-7763's lane.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7797,
+      "title": "Under --js a file over 2 GiB can't be read: read it in pieces; and the runner-agreement test takes 72 s, fewer seeds under --js",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "SW-7749's lane.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7798,
+      "title": "One JSON number of a million digits holds a service for 113 s: a limit on a number's length",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/service-from-outside.md, finding 1 (SW-7777).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7799,
+      "title": "HTTP responses have no Date header (RFC 9110 6.6.1); any Host and any Content-Type are served, which lets a web page reach a service on 127.0.0.1",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/service-from-outside.md, findings 6 and 7.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7800,
+      "title": "The guide's quotes service has its port compiled in: read it from an argument or the environment",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Working friction of SW-7777; every deployed service needs it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7801,
+      "title": "A connection that has sent nothing gets the whole 30 s: 135 idle sockets are over an hour of outage",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Finding 2 of SW-7777; a 5 s limit for the first byte, in SW-7757's lane. The real answer is reading many connections at once (SW-7772).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7802,
+      "title": "`cases` opens a call that is the same on both sides of an equation: Http.Wire.head made one proof pass 20,000,000 steps",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "Found merging SW-7763: Http.Reader.readIsLooked compares two functions that make the same call to Http.Wire.head. The proof went through until head grew one more check, then E-CASES-BUDGET. Treating a call with the same arguments on both sides as one unknown would keep such a proof independent of what the function does inside.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7803,
+      "title": "A send already under way when the service is asked to stop keeps its whole limit (10 s, longer than stopTime)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7757's lane. Std can't shorten it: net.send would have to watch the stop pipe with a second limit, which changes Net.send's documented rule; a line in docs/proposals/net.md first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7804,
+      "title": "Http: a real test of the line that names a handler running past stopTime; Http.serveWith can't name its request",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7757's lane. The test needs a handler that computes past the limit and the error stream captured in the test's Server.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7805,
+      "title": "On a value typed Http.Routes e, .find means Http.Routes.find and not List.find, with a confusing type error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:diagnostics",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "SW-7757's lane; it cost two rounds.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7806,
+      "title": "Pilot: @[json] also writes the proof that a type's values are read back (Json.Faithful); measure what it costs each type to check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "After SW-7759 stage 1. Library half done in SW-7721 (Json/RoundTrip.sw, Json/Faithful.sw); a hand-written proof for a recursive type took about 30 lines.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7807,
+      "title": "JSON text round trip: Json.parse json.toText = Ok json, for distinct keys and depth within the reader's limit",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/deriving-from-shape.md §5.6; false without the two conditions (SW-7721's counterexamples). On Overmind, in three stages.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
