@@ -29,4 +29,5 @@ def go(j):
         open(f"{out}/{name}.txt","w").write(r.stderr); open(f"{out}/{name}.out","w").write(r.stdout); s=r.returncode
     except subprocess.TimeoutExpired: s="timeout"
     print(name,s,f"{time.time()-t0:.0f}s",flush=True)
+keep=os.environ.get("ONLY"); jobs=[j for j in jobs if not keep or j[0] in keep.split(",")]
 with ThreadPoolExecutor(3) as ex: list(ex.map(go,jobs))

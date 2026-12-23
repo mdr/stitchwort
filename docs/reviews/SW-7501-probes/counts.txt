@@ -1,0 +1,45 @@
+program                cells(M) calls(M) | open%cells known always-made cell-reused passed-on kept | open%calls | hops% tail% | types
+2025-09                    5.1    17.3 |  26.5  26.5  26.5  16.8   2.5   0.0 |   7.8 |  0.0 21.6 | Option 19, NonEmptyList 5, Pair 2
+scan                      48.3    29.0 |  21.6   9.1   9.1   8.8   0.0   7.7 |  35.9 |  0.0 16.1 | Direct.Step 8, Parse.DigitRun 1, Option 0
+2021-15                   22.3    23.5 |  18.6  11.6  11.6  12.8   8.8  20.1 |  17.6 |  0.0 15.4 | Option 10, Pair 8, Direct.Step 0
+dijkstra                  22.3    23.5 |  18.6  11.6  11.6  12.8   8.8  20.1 |  17.6 |  0.0 15.4 | Option 10, Pair 8, Direct.Step 0
+2021-04                    0.1     1.0 |  16.9  15.8  15.5  10.8   0.2   2.4 |   2.0 |  0.0  8.5 | Option 5, Pair 5, Direct.Step 3
+expressions               95.2    68.7 |  15.5   5.1   4.2   4.4   0.0   4.3 |  21.5 |  0.0  8.0 | Direct.Step 2, Parse.DigitRun 2, Option 2
+scan-mechanical           44.8    34.1 |  15.4  15.4  15.4  15.4  10.5   8.3 |  20.2 |  0.0  9.8 | Pair 14, Twin.Step 1, Parse.DigitRun 1
+scan-specialised          35.4    34.9 |  12.8  12.8  12.8  12.8  13.3  10.5 |  13.0 |  0.0 17.4 | Pair 12, Parse.DigitRun 1, Twin.Step 0
+2021-07                    0.0     4.0 |  10.8   3.6   3.6   7.2   0.0   0.0 |   0.1 |  0.0  3.6 | Direct.Step 4, Parse.DigitRun 4, Pair 0
+2025-06                    0.5     0.7 |  10.6  10.6  10.6   0.2   0.1   0.0 |   7.8 |  0.0  0.7 | Option 11, Pair 0
+bridge                    46.9    97.7 |  10.0   7.9   7.4   9.7   8.0   3.1 |   4.8 |  0.0 10.5 | Pair 4, Parse.DigitRun 3, Direct.Step 3
+2020-21                    0.8     4.6 |   9.9   9.9   9.9   9.9   0.3   8.7 |   1.7 |  0.0  3.8 | Option 9, Pair 0, Direct.Step 0
+expressions-mechanical   102.7    91.4 |   9.6   8.2   8.2   9.6  10.8   5.3 |  10.8 |  0.0 12.3 | Twin.Step 6, Parse.DigitRun 2, Pair 1
+2018-01                    4.8    11.0 |   8.4   0.1   0.1   0.1   2.8  75.0 |   3.7 |  0.0 66.7 | Pair 5, Stream.Cells 3, Direct.Step 0
+expressions-specialised    95.0    87.0 |   5.8   5.8   5.8   5.8  10.6   5.7 |   6.3 |  0.0 13.3 | Pair 3, Parse.DigitRun 2, Twin.Step 1
+2024-08                    0.4     0.6 |   5.4   5.4   5.4   0.0   3.0  15.3 |   3.6 |  0.0 11.3 | Option 5, Direct.Step 0, Pair 0
+2020-06                    0.5     0.7 |   5.0   4.6   4.5   3.5   3.6  13.2 |   3.5 |  0.0 17.8 | Pair 3, Direct.Step 1, Option 1
+expressions-plain         32.7    32.0 |   4.9   4.9   4.9   4.9  18.2   0.6 |   5.0 |  0.0 15.2 | Pair 5
+2026-08                    0.0     0.0 |   4.9   4.9   4.9   2.7   0.0   1.3 |   0.1 |  0.0  5.8 | Option 2, Pair 1, Parse.DigitRun 1
+2024-01                    0.2     0.1 |   4.3   4.3   4.3   3.1   0.0   7.6 |   4.8 |  0.0  7.4 | Pair 2, Parse.DigitRun 1, Direct.Step 1
+2020-13                    0.0     0.0 |   4.1   2.4   0.7   2.2   0.0   0.2 |   2.9 |  0.0  0.8 | Direct.Step 2, Option 1, Parse.DigitRun 0
+2020-02                    0.2     0.2 |   3.6   3.1   3.1   1.0   0.0   2.1 |   4.4 |  0.0  4.1 | Option 1, Parse.DigitRun 1, Direct.Step 1
+scan-plain                 8.0    14.3 |   3.6   3.6   3.6   3.6   1.9   0.7 |   2.0 |  0.0  5.5 | Option 4
+2025-02                    0.0     0.0 |   3.1   2.7   2.3   2.7   2.2   0.1 |   1.2 |  0.0  2.0 | Pair 2, Parse.DigitRun 1, Direct.Step 0
+2018-04                    0.4     0.5 |   3.0   2.7   2.7   1.9   0.1  15.4 |   2.7 |  0.0 16.0 | Parse.DigitRun 1, Direct.Step 1, Option 1
+disk                      81.0   111.0 |   2.5   2.5   1.9   2.0   0.7  20.9 |   1.8 |  0.0 20.8 | Direct.Step 1, Option 1, Pair 1
+disk-plain                27.5    81.3 |   2.5   2.5   2.3   1.0   0.8  56.3 |   0.8 |  0.0 54.7 | Option 2, Pair 0
+2026-04                    0.3     2.6 |   1.3   1.3   1.3   0.0   0.7   9.6 |   0.1 |  0.0  1.6 | Option 1
+2020-10                    0.0     0.0 |   1.3   1.3   1.3   0.0   0.7   6.3 |   1.7 |  0.0  2.5 | Parse.DigitRun 1, Option 0
+fmt                        0.0     0.0 |   0.4   0.3   0.2   0.3   0.3   3.7 |   0.9 |  0.0  1.3 | Result 0, List 0, Pair 0
+2020-17                    9.0    48.0 |   0.1   0.1   0.1   0.1   0.3  61.6 |   0.0 |  0.0 57.9 | Option 0, Pair 0, Direct.Step 0
+matcher                   33.1   135.1 |   0.1   0.0   0.0   0.0  54.9   0.1 |   0.0 |  0.0 45.4 | Direct.Step 0, Option 0, Parse.DigitRun 0
+2021-11                    3.1     9.6 |   0.0   0.0   0.0   0.0   0.0   0.1 |   0.0 |  0.0  0.0 | Direct.Step 0, Option 0
+octopus                   11.4    41.6 |   0.0   0.0   0.0   0.0   0.0   0.0 |   0.0 |  0.0  0.0 | Direct.Step 0, Option 0
+rbmap-ck                  14.4    15.6 |   0.0   0.0   0.0   0.0  22.6  49.2 |   0.0 |  0.0 24.5 | 
+memory-game               30.0    60.0 |   0.0   0.0   0.0   0.0   0.0   0.0 |   0.0 |  0.0  0.0 | Direct.Step 0, Parse.DigitRun 0, Aoc.Year2020.Day15.Game 0
+rbmap                     79.4    85.4 |   0.0   0.0   0.0   0.0  23.6  50.2 |   0.0 |  0.0 24.9 | 
+2024-04                    0.2     0.4 |   0.0   0.0   0.0   0.0   0.0   0.1 |   0.0 |  0.0  0.1 | 
+binary-trees              34.0   205.7 |   0.0   0.0   0.0   0.0   1.0  99.0 |   0.0 |  0.0  0.0 | 
+const-fold                76.6   107.5 |   0.0   0.0   0.0   0.0   0.0  23.1 |   0.0 |  0.0 10.3 | 
+mapops                    13.2    33.1 |   0.0   0.0   0.0   0.0   1.4  95.7 |   0.0 |  0.0 94.3 | 
+memory-game-plain          0.0    30.0 |   0.0   0.0   0.0   0.0   0.0   0.0 |   0.0 |  0.0  0.0 | 
+pidigits                   0.1     0.2 |   0.0   0.0   0.0   0.0   0.0   6.6 |   0.0 |  0.0  7.3 | 
+[('Pair', 22202388), ('Option', 9068927), ('Direct.Step', 8323415), ('Twin.Step', 8257920), ('Parse.DigitRun', 7900210), ('List', 303422), ('NonEmptyList', 244006), ('Stream.Cells', 133753), ('Map.Tree', 260), ('Result', 3), ('Aoc.Year2020.Day19.Received', 2), ('Aoc.Year2020.Day15.Game', 2)]

@@ -181,6 +181,23 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7501: small results without a cell: measured, not to be built; the reuse copies cost the core ten 3% (23 Dec 2026)
+
+- **Why.** SW-7491 found that a loop taking apart a cell a call returned loses 2 to 24
+  cycles a turn, and guessed that returning the fields directly would help.
+- **Measured** at `19a5807ecb`, ordinary build, cycles, least of 3, quiet machine; the same
+  executable against itself moved by at most 0.4%. Results handed over in slots: core ten
+  -0.1%, 2025 day 9 -0.4%, scan 0.0% (the line: 3%, or 10% on two natural programs).
+- **The cause was elsewhere:** the loop's `[reuse]` copy (SW-2391) turns its self-jump into
+  tail calls between two functions. Without the copies such a loop costs what it does when
+  the call returns a number.
+- **No reuse copies at all:** core ten -3.0% (bridge -9.3%, dijkstra -8.4%), but rbmap +3.1%,
+  scan-mechanical +3.3%, 2025 day 9 +14.6%. **Copies only of functions that build the cell
+  themselves:** core ten -2.1%, const-fold +53%, not explained.
+- **Nothing changed yet.** Options in
+  [leaner-native-code.md](../proposals/leaner-native-code.md) §7;
+  [probes](../reviews/SW-7501-probes/README.md).
+
 ### SW-7485: `Graph.distances` keeps one array of plain numbers, and searches by number; dijkstra 11.9% fewer instructions, 16% fewer cycles, 101 MB to 74 MB (23 Dec 2026)
 
 - **Why.** The search kept two arrays of `Option Nat`, one for settled
