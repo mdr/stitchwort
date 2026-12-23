@@ -1,5 +1,5 @@
 {
-  "next": 7655,
+  "next": 7658,
   "tickets": [
     {
       "id": 47,
@@ -70732,7 +70732,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.",
+      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.\n\n23 Dec 18:03: a second case for handlers over operations that resume: docs/proposals/request-pipeline/cost.sw, five nested handlers, 43,000 instructions a request against 155 for the bare function.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71839,7 +71839,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.",
+      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.\n\n23 Dec 18:03: the request-pipeline paper (section 4, question 3) recommends a Secret type that prints *** and has no JSON form, over a mark on every printed type; for the first-milestone talk.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72121,16 +72121,18 @@
     {
       "id": 7653,
       "title": "What wraps every request: logging with a request id, sign-in, errors to status codes, configuration and secrets, each as an effect (paper)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
-      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/request-pipeline.md, built on docs/proposals/microservices/layered.sw; comes back to D4163 (one error type or one per service), which Matt parked. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 17:58: Matt: \"I don't know if we should put any emphasis on runaway computation just yet, typically a real microservice is IO bound\". Design for waiting; step budgets per request come later. The concurrency paper's order (parking, then workers) stands.\n\n23 Dec 17:58: correction by the orchestrator: \"the concurrency paper's order (parking, then workers) stands\" in the note above was mine, not Matt's. Matt has decided only the build order (HTTP/JSON in, computation, out first; database and HTTP client later, designed for now) and that runaway computation gets no emphasis yet. No concurrency model or order is decided.",
+      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/request-pipeline.md, built on docs/proposals/microservices/layered.sw; comes back to D4163 (one error type or one per service), which Matt parked. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 17:58: Matt: \"I don't know if we should put any emphasis on runaway computation just yet, typically a real microservice is IO bound\". Design for waiting; step budgets per request come later. The concurrency paper's order (parking, then workers) stands.\n\n23 Dec 17:58: correction by the orchestrator: \"the concurrency paper's order (parking, then workers) stands\" in the note above was mine, not Matt's. Matt has decided only the build order (HTTP/JSON in, computation, out first; database and HTTP client later, designed for now) and that runaway computation gets no emphasis yet. No concurrency model or order is decided.\n\n23 Dec 18:03: paper merged, 11 sample tests pass (run by the orchestrator). A request id, access line, errors, sign-in and settings each as a handler, in one order the framework applies; three wrong orders shown by tests; five nested handlers cost 43,000 instructions a request. Its three questions (section 9) wait for the first-milestone talk; D4163 isn't asked again. Model result: Fable, worked, 9 min (est. 25).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "a8da55d6c0"
+      ]
     },
     {
       "id": 7654,
@@ -72142,6 +72144,48 @@
         "kind:docs"
       ],
       "body": "Found by SW-7644's review.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7655,
+      "title": "arithmetic doesn't use a record's proof field until it is named (let ok := weight.ok), and shows a counterexample the type rules out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7656,
+      "title": "Guide: how to write a wrapper that both uses an ability and passes it through (E-DUPLICATE until the abilities are listed on both sides)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "Found by SW-7653: signedIn in docs/proposals/request-pipeline/pipeline.sw needed Log and Throw ApiError on both sides.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7657,
+      "title": "A new type's .value is always public, so a program can't make an opaque type such as Secret",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "Found by SW-7653. Check first what private fields and namespaces offer today.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
