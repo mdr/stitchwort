@@ -69847,13 +69847,13 @@
     {
       "id": 7511,
       "title": "A flag file for quiet timing windows: dev/quiet on|off|check, which lanes check before a build, test or timing run",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
-      "body": "On 23 Dec 2026 messages to lanes arrived after a build had started, and a window was called over while its timing still ran. The file holds the lane and the timing process's PID; check exits non-zero while that PID lives; briefs say to run it first.",
+      "body": "On 23 Dec 2026 messages to lanes arrived after a build had started, and a window was called over while its timing still ran. The file holds the lane and the timing process's PID; check exits non-zero while that PID lives; briefs say to run it first.\n\nBuilt: dev/quiet (ask, run, check, wait, gate) with dev/quiet_test.py (14 tests, about 5 s); build, build:base, test:one, test:lane, test:affected, test:guards, test:example, test:hashes and snap:hashes wait while a window is booked or open. run needs the lane's own booking; a kill of dev/quiet alone keeps the window until the command ends (it signals nothing). Docs in docs/workflow.md.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
