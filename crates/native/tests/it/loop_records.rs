@@ -9,7 +9,7 @@ use crate::common::*;
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::run::Policy;
 use stitchwort_rt::loop_records::with_switch;
-use stitchwort_rt::{Limits, Program, alloc_trace};
+use stitchwort_rt::{Limits, Program, alloc_trace, array_copies, reset_array_copies};
 
 fn on_reference(source: &str) -> String {
     let mut session = Session::for_stack(STACK);
@@ -480,4 +480,298 @@ def loop: (left: Nat) → State → State
         ),
         "(loop turns { sum = 1, at = turns }).total",
     ));
+}
+
+/// Two arguments of a helper written in the loop are computed, and the
+/// second binds a variable of its own (`%` does, of a sum).
+#[test]
+fn a_helper_with_computed_arguments_is_written_in_place() {
+    state_loop(
+        r#"
+def bid (state: State) (low: Nat) (high: Nat): Nat := match state with
+  | { sum, at } =>
+    if at < low then (if sum % 3 == 0 then low + sum % 7 else low + at)
+    else if high < at then (if sum % 5 == 0 then high + 1 else high + sum % 11)
+    else if sum % 2 == 0 then (at + sum) % 100
+    else (at * 3 + low) % 100
+
+def loop: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | { sum, at } => loop left { sum = bid state (at * 2 + left) ((sum + left) % 100), at = at + 1 }
+"#,
+        &["loop"],
+    );
+}
+
+/// Every branch of one turn's record is the old one: it's passed on, not
+/// built again.
+#[test]
+fn a_record_kept_on_every_branch_is_not_built() {
+    state_loop(
+        r#"
+def slow: (times: Nat) → Nat → Nat
+  | Zero, n => n
+  | Succ times, n => slow times (n + 1)
+
+def loop: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | { sum, at } =>
+      if left == 5 then loop left { sum = sum + at, at = at + 1 }
+      else loop left (let k := slow left at; if k % 2 == 0 then state else state)
+"#,
+        &["loop"],
+    );
+}
+
+/// The loop swaps its two records, passes one as the other, or passes one
+/// twice: only a record built in its own place each turn, or passed on in
+/// it, is carried.
+#[test]
+fn records_that_change_places_are_the_same() {
+    let source = program(
+        &format!(
+            r#"{STATE}
+def swap: (left: Nat) → State → State → State
+  | Zero, a, b => a
+  | Succ left, a, b => match a with
+    | {{ sum, at }} => match b with
+      | {{ sum = other, at = spot }} =>
+        swap left {{ sum = sum + other, at = spot }} {{ sum = at, at = other + left }}
+
+def cross: (left: Nat) → State → State → State
+  | Zero, a, b => a
+  | Succ left, a, b => match a with
+    | {{ sum, at }} =>
+      if left % 2 == 0 then cross left {{ sum = sum + 1, at = at + b.sum }} a
+      else cross left {{ sum = at, at = sum + b.at }} b
+"#
+        ),
+        "(swap turns { sum = 1, at = turns } { sum = turns, at = 3 }).total \
+         + (cross turns { sum = 1, at = turns } { sum = turns, at = 3 }).total",
+    );
+    assert_eq!(agrees_carrying(&source).0, names(&["swap"]));
+}
+
+/// Two loops give their records to one helper, which gets one copy.
+#[test]
+fn two_loops_share_a_helper() {
+    state_loop(
+        &format!(
+            r#"{REPLY}
+def first: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | {{ sum, at }} => first left {{ sum = reply state left, at = at + 1 }}
+
+def second: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | {{ sum, at }} => second left {{ sum = at + left, at = reply state (left + 2) }}
+
+def loop (turns: Nat) (state: State): State := second turns (first turns state)
+"#
+        ),
+        &["first", "second", "reply"],
+    );
+}
+
+/// A helper that may give the record back would build it every turn. (What
+/// it gives goes to a function that recurses, so the optimiser can't take
+/// it apart where it's made.)
+#[test]
+fn a_helper_that_returns_the_record_is_refused() {
+    state_loop(
+        r#"
+def weigh: (times: Nat) → State → Nat
+  | Zero, state => state.sum
+  | Succ times, state => (weigh times state + state.at) % 1000
+
+def settle (state: State) (left: Nat): State := match state with
+  | { sum, at } =>
+    if sum < left * 3 then (if at < left + 7 then state else if at == left + 9 then { sum = at, at = sum } else state)
+    else if at < left then { sum = (at + sum + left + 5) % 1000, at = left }
+    else if sum == left * 3 then state
+    else { sum = (sum + left * 3 + 1) % 1000, at = at }
+
+def loop: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | { sum, at } =>
+      loop left { sum = weigh 2 (settle state left) + 1, at = at + weigh 1 (settle state 4) }
+"#,
+        &[],
+    );
+}
+
+/// The arguments of a helper written in the loop are computed in order: the
+/// array is read, then changed in place.
+#[test]
+fn a_helper_written_in_place_computes_its_arguments_in_order() {
+    let source = format!(
+        r#"import Std (Array, IO, List, Nat, Option)
+{STATE}
+def orZero: Option Nat → Nat
+  | None => 0
+  | Some n => n
+
+def bid (state: State) (low: Nat) (cells: Array Nat): Nat := match state with
+  | {{ sum, at }} =>
+    if at < low then (if sum % 3 == 0 then low + sum % 7 else low + at)
+    else if (cells.get 0 |> orZero) < at then (if sum % 5 == 0 then low + 1 else low + sum % 11)
+    else if sum % 2 == 0 then (at + sum + (cells.get 1 |> orZero)) % 100
+    else (at * 3 + low) % 100
+
+def loop: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | {{ sum, at }} =>
+      let cells := Array.replicate 9 (left + sum)
+      loop left {{ sum = bid state (cells.get 1 |> orZero) (cells.set 0 at), at = at + 1 }}
+
+def main(): {{IO}} () :=
+  IO.print "${{(loop 30 {{ sum = List.length IO.args(), at = 1 }}).total}}"
+"#
+    );
+    with_stack(STACK, move || {
+        for on in [false, true] {
+            let (program, limits) = with_switch(on, || lowered(&source));
+            assert_eq!(!carried(&program).is_empty(), on);
+            reset_array_copies();
+            let _ = on_machine(&program, limits);
+            assert_eq!(array_copies().count, 0, "pass: {on}");
+        }
+    });
+}
+
+/// Partial code that rebuilds a record isn't carried; the total loop it
+/// calls is, and its ticks and steps are the same.
+#[test]
+fn a_loop_called_by_partial_code_is_carried() {
+    let source = format!(
+        r#"import Std (IO, List, Nat, Option)
+{STATE}
+def loop: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | {{ sum, at }} => loop left {{ sum = (sum + at * left) % 1000, at = at + 1 }}
+
+def halve (state: State): {{Partial}} State :=
+  if state.sum <= 1 then state
+  else match state with
+    | {{ sum, at }} =>
+      if sum % 2 == 0 then halve {{ sum = sum / 2, at = at + 1 }}
+      else halve {{ sum = sum * 3 + 1, at = (loop 3 {{ sum = sum, at = at }}).at }}
+
+def main(): {{IO, Partial}} () :=
+  IO.print "${{(halve {{ sum = 7 + List.length IO.args(), at = 1 }}).total}}"
+"#
+    );
+    assert_eq!(agrees_carrying(&source).0, names(&["loop"]));
+}
+
+/// A handler that resumes twice: each run of the rest has its own fields.
+/// (Three of them, so that no node of the handler has a record's size.)
+#[test]
+fn a_loop_between_two_resumptions_is_carried() {
+    let source = r#"import Std (IO, List, Nat, Option)
+type State = { sum: Nat, at: Nat, last: Nat }
+
+ability Choose where
+  pick: Nat → {Choose} Nat
+
+def loop: (left: Nat) → State → State
+  | Zero, state => state
+  | Succ left, state => match state with
+    | { sum, at, last } => loop left { sum = sum + at * left, at = at + 1, last = left }
+
+def walk: (left: Nat) → State → {Choose} State
+  | Zero, state => state
+  | Succ left, state =>
+    let k := pick left
+    match state with
+      | { sum, at, last } => walk left (loop 2 { sum = sum * 2 + k + last, at = at, last = k })
+
+def both (body: () → {Choose} State): List State :=
+  handle body() with
+    | return state => [state]
+    | pick n, resume => resume 0 ++ resume 1
+
+def main(): {IO} () :=
+  let start := { sum = List.length IO.args(), at = 1, last = 0 }
+  IO.print "${(both (() => walk 2 start)).map (state => state.sum * 100 + state.at)}"
+"#;
+    assert_eq!(agrees_carrying(source).0, names(&["loop"]));
+}
+
+/// The programs in the folder `LOOP_RECORDS_DIR`, which
+/// `dev/fuzz-loop-records.py --only-write` fills, print the same with the
+/// pass on and off; take no more steps, frames or copies of arrays with it; and native
+/// code stops where the machine does under limits spread over the run,
+/// freeing every cell. More cells with it are only listed: a cell kept for a
+/// record may be reserved for something else once nothing builds the record
+/// (docs/reviews/SW-7484-review.md).
+#[test]
+#[ignore = "needs generated programs in LOOP_RECORDS_DIR"]
+fn generated_loops_agree() {
+    let dir = std::env::var("LOOP_RECORDS_DIR").expect("LOOP_RECORDS_DIR");
+    let mut paths: Vec<_> = std::fs::read_dir(dir)
+        .expect("reads")
+        .map(|entry| entry.expect("reads").path())
+        .collect();
+    paths.sort();
+    for path in paths {
+        let source = std::fs::read_to_string(&path).expect("reads");
+        eprintln!("{}", path.display());
+        with_stack(STACK, move || {
+            let run = |on: bool| {
+                let (program, limits) = with_switch(on, || lowered(&source));
+                let whole = on_machine(&program, limits);
+                assert!(whole.1.is_ok(), "{}: {whole:?}", path.display());
+                // The least limit that the run finishes under.
+                let least = |at: &dyn Fn(u64) -> Limits| {
+                    let (mut low, mut high) = (0, 1);
+                    while on_machine(&program, at(high)).1.is_err() {
+                        (low, high) = (high, high * 2);
+                    }
+                    while low + 1 < high {
+                        let middle = low.midpoint(high);
+                        if on_machine(&program, at(middle)).1.is_err() {
+                            low = middle;
+                        } else {
+                            high = middle;
+                        }
+                    }
+                    for k in (0..5).map(|i| high * i / 5).chain([high - 1, high]) {
+                        alloc_trace::start();
+                        let (ran, _) = native(&program, at(k), false);
+                        let trace = alloc_trace::finish();
+                        let here = format!("{}, pass {on}, limit {k}", path.display());
+                        assert_eq!(ran, on_machine(&program, at(k)), "{here}");
+                        assert_eq!(trace.leaks(), Vec::<u32>::new(), "{here}");
+                    }
+                    high
+                };
+                let steps = least(&|n| Limits { steps: n, ..limits });
+                let frames = least(&|n| Limits {
+                    frames: usize::try_from(n).expect("fits"),
+                    ..limits
+                });
+                reset_array_copies();
+                let _ = on_machine(&program, limits);
+                let copied = array_copies().count;
+                (whole, steps, frames, cells(&program, limits), copied)
+            };
+            let (off, on) = (run(false), run(true));
+            let here = path.display();
+            assert_eq!(on.0, off.0, "{here}");
+            assert!(on.1 <= off.1, "{here}: steps {} on, {} off", on.1, off.1);
+            assert!(on.2 <= off.2, "{here}: frames {} on, {} off", on.2, off.2);
+            assert!(on.4 <= off.4, "{here}: arrays {} on, {} off", on.4, off.4);
+            if on.3 > off.3 {
+                eprintln!("{here}: cells {} on, {} off", on.3, off.3);
+            }
+        });
+    }
 }

@@ -86,15 +86,28 @@ class Gen:
                 return f"{n}.{r.choice(nats)}"
         if k == 1:
             return f"(match {n} with | {self.pattern(fields)} => {self.nat(sc + fields, d - 1)})"
+        return self.ask(n, sc, d) or self.nat([s for s in sc if s[1] not in self.records], d - 1)
+
+    def ask(self, n, sc, d):
+        """A helper called with record `n`, if there's one left."""
+        r, u = self.r, self.visible(sc, n)
         hs = [h for h in self.helpers if h[1] == u]
-        if hs:
-            h = r.choice(hs)
-            # Called from one place, it's written there by the pass.
-            if r.random() < 0.7:
-                self.helpers.remove(h)
-            args = [n if t == u and i == h[3] else self.expr(t, sc, d - 1) for i, t in enumerate(h[2])]
-            return "(" + " ".join([h[0], *args]) + ")"
-        return self.nat([s for s in sc if s[1] not in self.records], d - 1)
+        if not hs:
+            return None
+        h = r.choice(hs)
+        # Called from one place, it's written there by the pass.
+        if r.random() < 0.7:
+            self.helpers.remove(h)
+        args = [n if t == u and i == h[3] else self.argument(t, sc, d - 1) for i, t in enumerate(h[2])]
+        return "(" + " ".join([h[0], *args]) + ")"
+
+    def argument(self, t, sc, d):
+        """An argument of a helper, often one that binds a variable (`%` of
+        a sum does) or takes something apart."""
+        if t == "Nat" and self.r.random() < 0.85:
+            a, b = self.expr(t, sc, 0), self.expr(t, sc, 0)
+            return self.r.choice([f"(({a} + {b}) % 100)", f"({a} * 2 + {b})", f"(slow {b} {a})"])
+        return self.expr(t, sc, d)
 
     @staticmethod
     def pattern(fields):
@@ -131,6 +144,9 @@ class Gen:
             if self.r.random() < 0.3 and self.visible(sc, f) == u:
                 return f
             e = self.expr(u, sc, d)
+            held = [n for n, v in sc if v in self.records and self.visible(sc, n) == v]
+            if u == "Nat" and d > 1 and held and self.r.random() < 0.3:
+                e = self.ask(self.r.choice(held), sc, d) or e
             return f"({e}) % 1000" if u == "Nat" else e
         body = ", ".join(f"{f} = {field(f, u)}" for f, u in self.records[t])
         return f"({{ {body} }}: {t})"
@@ -201,7 +217,7 @@ class Gen:
             out.append(f"def show{i} (s: {t}): List Nat := {' ++ '.join(shown)}\n")
         for i in range(r.randrange(2, 8)):
             t = r.choice(list(self.records))
-            types = [t] + r.choices(["Nat", "Nat", "List Nat", t], k=r.randrange(0, 3))
+            types = [t] + r.choices(["Nat", "Nat", "Nat", "Nat", "List Nat", t], k=r.randrange(0, 4))
             at = r.randrange(len(types))
             types[0], types[at] = types[at], types[0]
             at = r.choice([j for j, u in enumerate(types) if u == t])
@@ -209,10 +225,15 @@ class Gen:
             body = self.nat(sc, 1)
             for _ in range(r.randrange(4, 9)):
                 body = f"(if {self.cond(sc, 1)} then {self.nat(sc, 2)} else {body})"
+            head = f"def helper{i} " + " ".join(f"(p{j}: {u})" for j, u in enumerate(types)) + ": Nat :="
             if r.random() < 0.8:
                 inner = self.nat(sc + self.records[t], 3)
-                body = f"(match p{at} with | {self.pattern(self.records[t])} => (if {self.cond(sc + self.records[t], 1)} then {inner} else {body}))"
-            out.append(f"def helper{i} " + " ".join(f"(p{j}: {u})" for j, u in enumerate(types)) + f": Nat := {body} % 1000\n")
+                test = self.cond(sc + self.records[t], 1)
+                body = f"match p{at} with | {self.pattern(self.records[t])} => (if {test} then {inner} else {body})"
+                # Without the `%` the match is the definition's body, and the
+                # optimiser leaves the helper's arguments where they are.
+                body = f"({body}) % 1000" if r.random() < 0.3 else body
+            out.append(f"{head} {body}\n")
             self.helpers.append((f"helper{i}", t, types, at))
         for i in range(loops):
             t = r.choice(list(self.records))
@@ -268,7 +289,8 @@ def main():
                     copies = set(re.findall(r"^fn (\S*)\[fields\d*\]\(", done.stderr, re.M))
                     carried += sum("loop" in c for c in copies)
                     helpers += sum("helper" in c for c in copies)
-                runs[where, on] = (done.returncode, done.stdout, done.stderr if done.returncode else "")
+                said = [line for line in done.stderr.splitlines() if re.match(r"\[E-|error", line)]
+                runs[where, on] = (done.returncode, done.stdout, "\n".join(said))
         ok = runs["--machine", "0"]
         if ok[0] != 0 and "E-RUNTIME" not in ok[2]:
             tally["doesn't check"] += 1

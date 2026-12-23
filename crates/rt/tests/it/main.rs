@@ -17,6 +17,7 @@ mod effect_runtime;
 mod interp;
 mod linked;
 mod live_run;
+mod loop_records;
 mod lower;
 mod machine;
 mod partial_handlers;
