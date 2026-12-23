@@ -3,25 +3,6 @@
 -- A file of its own, so that programs using `Bytes` don't check these
 -- proofs.
 
---| A character's code is at most U+10FFFF.
-theorem Char.toNatLe ∀ (char: Char): char.toNat ≤ 1114111 := match char with | MkChar code valid => cases
-
---| [`Char.fromNat`]'s shape with the test a variable, so that it can be
---| split on.
-def Char.fromTest (answer: Bool) (make: answer = True → Char): Option Char :=
-  if holds: answer = True then Some (make holds) else None
-
-theorem Char.fromTestTrue ∀ (answer: Bool) (make: answer = True → Char)
-    (holds: answer = True):
-    Char.fromTest answer make = Some (make holds) :=
-  match answer, make, holds with
-    | True, make, holds => byComputing
-    | False, make, holds => cases
-
---| The character with a character's code is that character.
-theorem Char.fromNatToNat ∀ (char: Char): Char.fromNat char.toNat = Some char := match char with
-  | MkChar code valid => Char.fromTestTrue (Char.isScalar code) (holds => MkChar code holds) valid
-
 --| A character in front of the decoded rest.
 theorem Bytes.decodedToNat ∀ (char: Char) (chars: List Char):
     Bytes.decoded char.toNat (Some chars) = Some [char, ..chars] :=
@@ -92,10 +73,6 @@ theorem Bytes.decodeUtf8Four ∀ (lead second third fourth: Nat) (rest: List Nat
       from,
       to,
       shortest
-
-theorem Nat.div64Div64 ∀ (n: Nat): n / 64 / 64 = n / 4096 := arithmetic
-
-theorem Nat.div4096Div64 ∀ (n: Nat): n / 4096 / 64 = n / 262144 := arithmetic
 
 --| Decoding a character's UTF-8, with anything after it, gives the
 --| character's code and goes on with what is after. One case for each
