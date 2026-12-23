@@ -1,5 +1,5 @@
 {
-  "next": 7692,
+  "next": 7695,
   "tickets": [
     {
       "id": 47,
@@ -72359,17 +72359,19 @@
     {
       "id": 7668,
       "title": "JSON 1: descriptions of types and Std.Json over them (value, parser, printer, codecs), instances by hand",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md stage 1 with json-numbers.md (D4169, D4170, D4175, D4176). No compiler change. Matt, 23 Dec: 'Let's get on to the microservice stuff.'\n\n23 Dec 19:40: from service-crypto.md: a JSON reader must be able to refuse a repeated field name (RFC 8725 section 2.6). http.md: a request must keep its raw body for webhook checks.",
+      "body": "docs/proposals/deriving-from-shape.md stage 1 with json-numbers.md (D4169, D4170, D4175, D4176). No compiler change. Matt, 23 Dec: 'Let's get on to the microservice stuff.'\n\n23 Dec 19:40: from service-crypto.md: a JSON reader must be able to refuse a repeated field name (RFC 8725 section 2.6). http.md: a request must keep its raw body for webhook checks.\n\n23 Dec 19:52: merged. 38 library and 14 example tests pass (run by the orchestrator), and hostile input is refused at once: huge exponents, 100,000 nested brackets, the edges of the safe range. The prelude hash snapshot is checked with the next batch. The stop rule (an instance is 15 lines against 8 by hand): the orchestrator's ruling is to go on, since instances are generated, not written. Also its calls: a key twice in one object and a byte order mark are refused. A 500 KB round trip took 9 s, compile included; not looked into. Model result: Fable, worked, 25 min (est. 90).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e401e56aa1"
+      ]
     },
     {
       "id": 7669,
@@ -72719,6 +72721,50 @@
         "kind:improvement"
       ],
       "body": "Found by SW-7628.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7692,
+      "title": "@[json] on a type writes its Json.Codec, with @[json.name], @[json.tag], @[json.text] and @[json.digits]",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/deriving-from-shape.md stage 2, over SW-7668's library; section 9 there says how stage 1 was built. D4169-D4171, D4175, D4176.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7693,
+      "title": "let p <- e in a std library file is E-INTERNAL: the loader's reference analysis misses Monad",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7668; user code is fine. std's JSON code uses flatMap instead.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7694,
+      "title": "match Json.decodeText body with | Ok request => QuoteRequest.price request can't work out the type; it needs an annotation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7668. Every service would write this.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
