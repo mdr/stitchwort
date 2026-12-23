@@ -378,6 +378,7 @@ impl NativeIslands for Islands {
 /// message, then a note.
 pub fn stack_for(frame_limit: u64, max_frame: usize, widest: &str) -> Result<usize, Vec<String>> {
     abi::native_stack(frame_limit, max_frame).ok_or_else(|| {
+        let widest = stitchwort_rt::shared::user_name(widest);
         let gib = |bytes: f64| bytes / (1024.0 * 1024.0 * 1024.0);
         let needed = (frame_limit as f64 + 1.0) * max_frame as f64
             + (abi::HOST_ROOM + abi::HELPER_ROOM) as f64;
@@ -596,7 +597,7 @@ pub(crate) fn plan(program: &Program, image: &Image, roots: &[u32]) -> Result<Pl
             let keys: Vec<String> = blockers.into_iter().map(|k| format!("`{k}`")).collect();
             refusals.push(format!(
                 "`{}` uses {}, which the native compiler doesn't compile yet",
-                body_name(program, image, code),
+                stitchwort_rt::shared::user_name(&body_name(program, image, code)),
                 keys.join(", ")
             ));
         }
@@ -5747,6 +5748,12 @@ impl Gen<'_, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stack_too_big_names_the_function_as_written() {
+        let refused = super::stack_for(1 << 40, 1 << 20, "Main.f[sum]").unwrap_err();
+        assert!(refused[1].contains("split `Main.f` into"), "{refused:?}");
+    }
 
     /// A function returning the constant `n`.
     fn returning(n: i64) -> ir::Function {

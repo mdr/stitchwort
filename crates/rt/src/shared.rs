@@ -201,60 +201,67 @@ pub(crate) fn body_name<'a>(
     "an anonymous function".to_string()
 }
 
-/// The name a global's source has: without the optimiser's copy
-/// numbers (`Std.List.map[empty][7][cells]` is `Std.List.map[empty][cells]`)
-/// and the mark of a copy that takes a record's fields,
-/// or `None` for a lambda it lifted to a global (`Main.f.λ12`), which the
-/// source doesn't name.
+/// The name a global's source has, for messages: [`user_name`], or `None`
+/// for a lambda it lifted to a global (`Main.f.λ12`), which the source
+/// doesn't name.
 pub(crate) fn source_name(name: &str) -> Option<String> {
-    let mut out = String::with_capacity(name.len());
-    let mut rest = name;
-    while let Some(at) = rest.find('[') {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + 1..];
-        match after.find(']') {
-            Some(end) if end > 0 && after[..end].bytes().all(|b| b.is_ascii_digit()) => {
-                rest = &after[end + 1..];
-            }
-            // A loop or helper taking a record's fields
-            // (`crate::loop_records`).
-            Some(end)
-                if after[..end]
-                    .strip_prefix("fields")
-                    .is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit())) =>
-            {
-                rest = &after[end + 1..];
-            }
-            // A direct twin of a partial group's code (`crate::direct`), and
-            // its entry: named by the member, `Main.f` for
-            // `Main.f.description[direct]`, and for the arm of group body
-            // `Main.f.body` for `g`'s requests, `Main.f.body.g.request[direct]`.
-            Some(end) if matches!(&after[..end], "direct" | "run") => {
-                if let Some((group, member)) = out.split_once(".body.") {
-                    let member = member.strip_suffix(".request").unwrap_or(member);
-                    out = match group.rsplit_once('.') {
-                        Some((namespace, _)) => format!("{namespace}.{member}"),
-                        None => member.to_string(),
-                    };
-                } else if let Some(at) = out.find(".description") {
-                    out.truncate(at);
-                } else if let Some(member) = out.strip_suffix(".body") {
-                    out.truncate(member.len());
-                }
-                rest = &after[end + 1..];
-            }
-            _ => {
-                out.push('[');
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
-    let lifted = out.split('[').next().and_then(|n| n.rsplit_once(".λ"));
+    let name = user_name(name);
+    let lifted = name.rsplit_once(".λ");
     match lifted {
         Some((_, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => None,
-        _ => Some(out),
+        _ => Some(name),
     }
+}
+
+/// The name the user wrote for the compiled function `name`: without the
+/// marks the compiler's passes put on their copies (`go[cells#1]`,
+/// `Std.List.map[empty][7]`, and any later mark in brackets) and without the
+/// names of the helpers the elaborator lifts out of a definition
+/// (`f.%match1`, `f.%step`). No name a program can write has a bracket or a
+/// `%`, so nothing of the user's is cut. Derived instances and their
+/// functions (`T.%instOrd`) stay, having no other name.
+pub fn user_name(name: &str) -> String {
+    let mut out = match name.find('[') {
+        Some(at) if at > 0 => name[..at].to_string(),
+        _ => name.to_string(),
+    };
+    // A direct twin of a partial group's code (`crate::direct`), and its
+    // entry: named by the member, `Main.f` for
+    // `Main.f.description[direct]`, and for the arm of group body
+    // `Main.f.body` for `g`'s requests, `Main.f.body.g.request[direct]`.
+    if name.contains(crate::direct::MARK) || name.contains("[run]") {
+        if let Some((group, member)) = out.split_once(".body.") {
+            let member = member.strip_suffix(".request").unwrap_or(member);
+            out = match group.rsplit_once('.') {
+                Some((namespace, _)) => format!("{namespace}.{member}"),
+                None => member.to_string(),
+            };
+        } else if let Some(at) = out.find(".description") {
+            out.truncate(at);
+        } else if let Some(member) = out.strip_suffix(".body") {
+            out.truncate(member.len());
+        }
+    }
+    while let Some((owner, last)) = out.rsplit_once(".%") {
+        // `%m1%size` is helper 1 of `size`, made for a nested type.
+        if let Some((index, what)) = last.split_once('%')
+            && let Some(index) = index.strip_prefix('m')
+            && index.bytes().all(|b| b.is_ascii_digit())
+        {
+            out = format!("{owner}.{what}");
+            continue;
+        }
+        let kind = last.trim_end_matches(|c: char| c.is_ascii_digit());
+        let helper = matches!(
+            kind,
+            "match" | "if" | "step" | "go" | "body" | "irrel" | "unfoldStep"
+        ) || kind.starts_with("copy");
+        if !helper {
+            break;
+        }
+        out.truncate(owner.len());
+    }
+    out
 }
 
 /// The global whose body `code` is (`global_code`, by global), a copy
@@ -313,18 +320,36 @@ mod tests {
     use super::source_name;
 
     #[test]
+    fn copies_of_one_function_are_one_entry_of_the_copy_note() {
+        let names = ["`f`", "`g`", "`f`"];
+        let named =
+            crate::prims::copies_by_name(&[(1, (1, 30)), (0, (2, 20)), (2, (3, 15))], |c| {
+                Some(names[c as usize].to_string())
+            });
+        assert_eq!(
+            named,
+            [("`f`".to_string(), (5, 35)), ("`g`".to_string(), (1, 30))]
+        );
+    }
+
+    #[test]
     fn copy_numbers_and_lifted_lambdas_are_not_source_names() {
         assert_eq!(source_name("Main.count").as_deref(), Some("Main.count"));
         assert_eq!(
             source_name("Std.List.map[empty][7][cells]").as_deref(),
-            Some("Std.List.map[empty][cells]")
+            Some("Std.List.map")
         );
         assert_eq!(source_name("Main.g[2][3]").as_deref(), Some("Main.g"));
         assert_eq!(source_name("Main.g[2][fields]").as_deref(), Some("Main.g"));
         assert_eq!(source_name("Main.g[fields1]").as_deref(), Some("Main.g"));
         assert_eq!(source_name("Main.f.λ12"), None);
         assert_eq!(source_name("Main.f.λ12[3]"), None);
-        assert_eq!(source_name("Main.f[]").as_deref(), Some("Main.f[]"));
+        // Marks a later pass may add, and the elaborator's helpers.
+        for name in ["Main.f[lend]", "Main.f.%step[0]", "Main.f.%match1[reuse2]"] {
+            assert_eq!(source_name(name).as_deref(), Some("Main.f"), "{name}");
+        }
+        assert_eq!(source_name("T.%m1%size[sum]").as_deref(), Some("T.size"));
+        assert_eq!(source_name("T.%instOrd").as_deref(), Some("T.%instOrd"));
         // Direct twins of partial code are named by their member.
         assert_eq!(
             source_name("Main.f.description[direct]").as_deref(),
