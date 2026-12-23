@@ -535,6 +535,25 @@ impl State {
         Ok(())
     }
 
+    /// Charges what a `Bytes` native costs ([`prims::bytes_build_cost`]), or
+    /// stops the run where it can't build its result: out of resources for
+    /// one too long, and as unreachable code, in the body `code`, for a
+    /// byte whose bound was never proved.
+    fn charge_bytes(
+        &mut self,
+        cost: std::result::Result<u64, prims::BytesRefused>,
+        code: Option<u32>,
+    ) -> Result<()> {
+        match cost {
+            Ok(cost) => self.charge(cost),
+            Err(prims::BytesRefused::TooLong) => Err(ResourceError::Work),
+            Err(prims::BytesRefused::UnprovedByte) => {
+                self.reached = code;
+                Err(ResourceError::Unreachable)
+            }
+        }
+    }
+
     /// Puts `args` on top of the registers, for `apply`, `enter` or
     /// `effect`: how many.
     fn put_args(&mut self, args: impl IntoIterator<Item = Value>) -> usize {
@@ -762,6 +781,20 @@ impl State {
                         );
                         drop(refs);
                         if let Err(e) = self.charge(cost) {
+                            self.regs.truncate(at);
+                            return Err(e);
+                        }
+                    }
+                    if let PrimOp::Bytes(_) = op {
+                        let refs: SmallVec<[&Value; 4]> = self.regs[at..].iter().collect();
+                        let cost = prims::bytes_build_cost(
+                            &program.shapes,
+                            *op,
+                            &refs,
+                            self.limits.number_words,
+                        );
+                        drop(refs);
+                        if let Err(e) = self.charge_bytes(cost, None) {
                             self.regs.truncate(at);
                             return Err(e);
                         }
@@ -1460,6 +1493,17 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                             st.charge(cost)?;
                         }
                     }
+                    if let PrimOp::Bytes(_) = op {
+                        let refs: SmallVec<[&Value; 4]> =
+                            o.iter().map(|r| &st.regs[base + *r as usize]).collect();
+                        let cost = prims::bytes_build_cost(s, op, &refs, st.limits.number_words);
+                        drop(refs);
+                        if cost != Ok(0) {
+                            save!();
+                            let code = st.frames.last().map(|f| f.code);
+                            st.charge_bytes(cost, code)?;
+                        }
+                    }
                     if st.limits.number_words {
                         let refs: SmallVec<[&Value; 4]> =
                             o.iter().map(|r| &st.regs[base + *r as usize]).collect();
@@ -1825,6 +1869,7 @@ fn still_owned(v: &Value) {
         Value::BigNat(n) => Rc::strong_count(n),
         Value::BigInt(i) => Rc::strong_count(i),
         Value::Text(t) => t.references(),
+        Value::Bytes(b) => b.references(),
         _ => usize::MAX,
     };
     assert!(

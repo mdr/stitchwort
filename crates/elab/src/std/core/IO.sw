@@ -16,11 +16,33 @@ type Console = {
   rows: Nat
 }
 
+--| Plain data: what crosses to the host and back through [`IO.host`], with
+--| no functions, proofs or types of a program's own in it. A record or a
+--| list is `Items`, and a choice is `Items [Number tag, …]`. `Bytes` is
+--| what a file or a connection holds, carried as it is. A library's
+--| wrapper builds the argument and takes the answer apart with a `match`
+--| that has a last arm, so an answer of the wrong shape becomes the
+--| wrapper's own error or default. In an argument, `Items` may nest 128
+--| deep; a deeper one stops the run.
+-- (docs/proposals/host-abilities.md §4.1)
+-- A registry built-in, so the runners can read and build it.
+type Host.Wire =
+  | Absent -- no argument; no answer
+  | Number (value: Int)
+  | Words (text: Text)
+  | Items (items: List Host.Wire)
+  | Bytes (bytes: Bytes)
+
 --| Input and output on the console: printing, reading lines and bytes, and the terminal. Only a host interpreter performs these for real; in Stitchwort
 --| code, [`IO.simulate`] interprets them as data. `console`, `keysMode`,
 --| `readBytes` and `write` are what a terminal handler is built on. The host's
 --| `print`, `readLine` and `readAll` leave keys mode first, if it's on.
--- (docs/proposals/terminal-io.md §4)
+--| `host` is how the library reaches the rest of the outside world (the
+--| clock, the environment): [`Clock.real`] and [`Env.real`] are built on it,
+--| and programs use those. Nothing stops a program calling `host` itself:
+--| it reaches only the operations the runner has, and their names and
+--| answers may change, so call the library's wrappers instead.
+-- (docs/proposals/terminal-io.md §4, docs/proposals/host-abilities.md §4)
 ability IO where
   print: Text → {IO} () -- writes the text, then a line ending
   readLine: () → {IO} Option Text -- None only at end of input
@@ -32,6 +54,15 @@ ability IO where
   randomSeed: () → {IO} Nat -- a fresh 64-bit number each run, from the host's entropy; 0 in `IO.simulate`
   args: () → {IO} List Text -- the arguments after the program's name; none in `IO.simulate`
   printError: Text → {IO} () -- writes the text, then a line ending, on standard error; dropped by `IO.simulate`
+  host: (Text, Host.Wire) → {IO} Host.Wire -- a host operation by name, such as "clock.now", on its argument; a name the runner doesn't have stops the run; `Absent` in `IO.simulate`
+
+--| The number, if it is one that isn't negative; 0 otherwise.
+def Host.Wire.asNat: (wire: Host.Wire) → Nat
+  | Host.Wire.Number (OfNat n) => n
+  | _ => 0
+
+--| The text, if it is one.
+def Host.Wire.asText: (wire: Host.Wire) → Option Text := match some | Host.Wire.Words text => text
 
 --| The first line of scripted input, if there is one.
 def IO.nextLine: (lines: List Text) → Option Text
@@ -70,6 +101,8 @@ def IO.noConsole: Console := { inputIsTerminal = False, outputIsTerminal = False
 --| there's no terminal ([`IO.noConsole`]), [`IO.keysMode`] does nothing,
 --| [`IO.randomSeed`] gives 0 and [`IO.args`] gives no arguments. What
 --| [`IO.printError`] writes isn't recorded: it isn't the program's output.
+--| Every [`IO.host`] operation answers `Absent`, which the library's
+--| wrappers read as their failure or a zero.
 -- The payloads are collected in reverse and turned round at the end, so a
 -- long run doesn't build a deep chain of pending pairs.
 def IO.simulateWith (seed: Nat) (input: List Text) (prog: () → {IO | e} a): {e} Pair (List Text) a :=
@@ -86,6 +119,7 @@ def IO.simulateWith (seed: Nat) (input: List Text) (prog: () → {IO | e} a): {e
       | IO.randomSeed u, k => ins out => k seed ins out
       | IO.args u, k => ins out => k [] ins out
       | IO.printError t, k => ins out => k() ins out
+      | IO.host call, k => ins out => k Host.Wire.Absent ins out
   run input []
 
 --| `IO.simulateWith 0`: [`IO.randomSeed`] gives 0.

@@ -140,6 +140,8 @@ fn the_library_types_with_eta_by_shape() {
                 "Fail",
                 "Ring.REnv",
                 "Emit",
+                "Env",
+                "Throw",
                 "Recall"
             ]
             .map(String::from)

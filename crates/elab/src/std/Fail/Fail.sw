@@ -203,6 +203,18 @@ theorem Fail.toResultThen ∀ (t: () → {Fail} a) (k: a → {Fail} b):
     | return x => byComputing
     | Fail.stop msg, _ => byComputing
 
+--| A computation that can only fail is its result, failed again: it has
+--| either finished or failed, and nothing else. So a proof about code that
+--| calls a `{Fail}` helper, under whatever handlers, can `rewrite` the call
+--| to its result and split on that, without going into the helper:
+--| `rewrite Fail.isItsResult (() => parse line)`. [`Fail.toResultOrFail`]
+--| is the other direction. Proof idea: split on what `t` does first; if it
+--| failed, the two sides differ only in what follows the failure, which
+--| takes an `Empty` and so is never reached.
+theorem Fail.isItsResult ∀ (t: () → {Fail} a): t () = Result.orFail (Fail.toResult t) := match reify t with
+  | return x => byComputing
+  | Fail.stop msg, rest => Eq.cong (Effect.Comp.Call _) (Quot.funext _ _ _ _ (y => Empty.impossible y))
+
 theorem Fail.toOptionThen ∀ (t: () → {Fail} a) (k: a → {Fail} b):
     Fail.toOption (() => k (t ())) = Option.flatMap (Fail.toOption t) (x => Fail.toOption (() => k x)) :=
   match reify t with

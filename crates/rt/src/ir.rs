@@ -30,7 +30,7 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::{BigUint, DataId, DefId, native};
 
 use crate::effect::EffectOp;
-use crate::natives::{ArrayNative, FloatPrim, IntNative, TextNative};
+use crate::natives::{ArrayNative, BytesNative, FloatPrim, IntNative, TextNative};
 
 /// A slot of a frame.
 pub type Slot = u32;
@@ -212,6 +212,21 @@ pub struct Shapes {
     pub random_seed: u32,
     pub args: u32,
     pub print_error: u32,
+    /// `IO`'s `%host (name, wire)`, and `Host.Wire`'s `Absent` (no
+    /// fields), `Number value`, `Words text`, `Items items`, `Bytes bytes`:
+    /// what [`crate::host::table`] is called through.
+    pub host: u32,
+    pub wire_absent: u32,
+    pub wire_number: u32,
+    pub wire_words: u32,
+    pub wire_items: u32,
+    pub wire_bytes: u32,
+    /// 1 if a `Bytes` is a piece of a buffer in this program
+    /// (`Value::Bytes`), 0 if it is its list of numbers, as when the
+    /// library's `Bytes` isn't the declaration the buffer was written for
+    /// ([`crate::natives::BYTES_DATA_HASH`]): which of the two the runner
+    /// reads and builds for a `Host.Wire`'s `Bytes`.
+    pub bytes_buffered: u32,
     /// `Console`'s one constructor, `IO.console`'s reply: four fields.
     pub console_record: u32,
     /// `Fail`'s `%stop msg`, if `Fail`'s library file has loaded;
@@ -489,6 +504,9 @@ pub enum PrimOp {
     /// apart. Those that [consume](ArrayNative::consumes) their array are
     /// given it by value.
     Array(ArrayNative),
+    /// A `Bytes` operation, where a `Bytes` is a piece of a shared buffer
+    /// (`Value::Bytes`).
+    Bytes(BytesNative),
     /// `%tick()`, before each recursive call of partial code run as
     /// ordinary recursion ([`crate::direct`]): what the runner does on a
     /// recursion request. It stops the run inconclusively if the tick limit
@@ -578,6 +596,7 @@ impl PrimOp {
                 HoleOp::Take => 1,
             },
             PrimOp::Array(op) => op.arity(),
+            PrimOp::Bytes(op) => op.arity(),
             PrimOp::Tick => 0,
             PrimOp::DirectEntry => 3,
         }
@@ -597,6 +616,7 @@ impl PrimOp {
             PrimOp::Effect(op) => format!("Effect{op:?}"),
             PrimOp::Hole(op) => format!("Hole{op:?}"),
             PrimOp::Array(op) => format!("Array{op:?}"),
+            PrimOp::Bytes(op) => format!("Bytes{op:?}"),
             PrimOp::Tick => "tick".into(),
             PrimOp::DirectEntry => "directEntry".into(),
         }

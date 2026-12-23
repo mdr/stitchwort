@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ abstract-type-auto-variable/src/dates.sw:9:11 ]
+   │
+ 9 │   | [Some year, Some month, Some day] =>
+   │           ──┬─  
+   │             ╰─── `year` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[E-AUTO-STUCK] Error: can't decide `Dates.problem text = None` here
+   ╭─[ abstract-type-auto-variable/src/uses.sw:6:33 ]
+   │
+ 6 │ def later (text: Text): Date := Date.of text
+   │                                 ──────┬─────  
+   │                                       ╰─────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note 1: establish it first, with `if h: … then … else …` or `match h: … with`
+   │ 
+   │ Note 2: `problem` is a function of the abstract type `Date`. Outside `Dates` it computes only on values with no variables in them
+   │ 
+   │ Note 3: there's no lemma about this yet: add it in `Dates`, stated with `Date`'s functions only
+───╯

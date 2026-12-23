@@ -8,6 +8,21 @@ Status: proposal, 23 Dec 2026. A paper: nothing here is built. It follows
 request and response types and how routes are written are the sibling paper's
 (SW-7652, http.md); this one uses layered.sw's types for them.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). The first version is
+layers 5 and 6 alone, as one function `Http.answer`, under `Http.serve`; the
+other layers, the fixed order and `Service.run` are later, and undecided with
+logging. So §8's stage 2 splits: `ApiError` and `Http.answer` now
+(first-service.md §3, step 2), the logging layers and their laws later. In the
+code, read `status: Nat` as http.md's `Status` (`Status.of 422`), `body: Json`
+as `Bytes` read by `request.json Ask`, a response literal as `Http.ok value`,
+and `throw` as std's `Throw.throw` (SW-7705). `calling` is `Throw.mapError
+QuoteError.toApi`. `Secret` and `Caller` give way to service-crypto.md §4's
+(`abstract type Secret`, `Verified Identity`) when that work is scheduled.
+
 Claims are marked **[run]** (I ran it with the compiler built for these
 papers), **[read]** (in the repo), **[web]** (a page read on 23 Dec 2026,
 linked in §12) or **[guess]**.

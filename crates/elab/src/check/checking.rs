@@ -211,6 +211,7 @@ pub(super) fn implicit_arg_in_tree(
                 tree: budget_tree.unwrap_or(tree),
                 call,
                 note: None,
+                beside: None,
             });
     }
     meta
@@ -3925,6 +3926,7 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
         let (decision, _) = infer(cx, &decision)?;
         return Ok((prop, decision));
     }
+    let before = cx.e.attempt.obligations.borrow().len();
     let (prop, sort) = check_type(cx, cond).map_err(|e| {
         if is_true_test(cond) {
             e.with_note(format!(
@@ -3942,6 +3944,16 @@ pub(crate) fn if_h_condition(cx: &mut Ctx, h: &AstName, cond: &Expr) -> Result<(
             "`if h: …` needs a proposition",
             "this is a type of data; use `if c then … else …` for a `Bool`",
         ));
+    }
+    // What the right side of its `&&` or `||` asked `auto` for was asked in
+    // a named condition, which `E-AUTO-STUCK` says how to write.
+    for ob in (cx.e.attempt.obligations.borrow_mut().iter_mut()).skip(before) {
+        if let Some(beside) = &ob.beside {
+            ob.beside = Some(Rc::new(crate::auto::Beside {
+                named: true,
+                ..(**beside).clone()
+            }));
+        }
     }
     let decision = crate::bind::decide(cx, &prop)?.term(cx)?;
     Ok((prop, decision))

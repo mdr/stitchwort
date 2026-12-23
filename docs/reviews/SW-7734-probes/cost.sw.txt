@@ -1,0 +1,60 @@
+namespace Costs
+
+import Std (Byte, Bytes, Http, Text, List)
+import Std.Http.Reading (More, Complete, Refused)
+
+def brief: (reading: Http.Reading) → Text
+  | More => "more"
+  | Refused refusal => "refused ${refusal.status.code}"
+  | Complete request _ =>
+    "complete, ${request.path.length} segments, ${request.query.length} pairs, ${request.headers.entries.length} headers, body ${request.body.length}"
+
+-- Feeds the pieces one at a time, asking the reader after each; the last answer, and how many asked for more.
+def trickle (pieces: List Bytes): Text :=
+  let (reader, mores, last) := pieces.foldLeft (Http.Reader.start, 0, "nothing") (state piece =>
+    let (reader, mores, _) := state
+    let (reading, next) := (reader.feed piece).next
+    match reading with
+      | More => (next, mores + 1, "more")
+      | other => (next, mores, brief other))
+  "${pieces.length} pieces, ${mores} times more, last: ${last}, ${reader.buffer.length} bytes left"
+
+def each (bytes: Bytes) (size: Nat): List Bytes :=
+  (List.range 0 ((bytes.length + size - 1) / size)).map (index => bytes.slice (index * size) (index * size + size))
+
+def once (bytes: Bytes): Text := "${bytes.length} bytes at once: ${brief (Http.read bytes).fst}"
+
+def again (bytes: Bytes) (times: Nat): Text :=
+  let answers := (List.range 0 times).map (_ => brief (Http.read bytes).fst)
+  "${bytes.length} bytes read ${times} times: ${answers.head.getOr ""}"
+
+def withLength (n: Nat): Bytes := "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: ${n}\r\n\r\n${Text.repeat "x" n}".utf8
+
+def tinyChunks (n: Nat): Bytes :=
+  "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n${Text.repeat "1\r\nx\r\n" n}0\r\n\r\n".utf8
+
+def main(): {IO} () :=
+  let args := IO.args ()
+  let kind := args.head.getOr ""
+  let n := ((args.get 1).flatMap (.toNat)).getOr 1
+  let line :=
+    if kind == "length-bytewise" then trickle (each (withLength n) 1)
+    else if kind == "length-once" then once (withLength n)
+    else if kind == "chunks-once" then once (tinyChunks n)
+    else if kind == "chunks-bytewise" then trickle (each (tinyChunks n) 1)
+    else if kind == "chunks-each" then trickle (each (tinyChunks n) 6)
+    else if kind == "segments" then again "GET ${Text.repeat "/a" n} HTTP/1.1\r\nHost: a\r\n\r\n".utf8 200
+    else if kind == "escapes" then again "GET /${Text.repeat "%41" n} HTTP/1.1\r\nHost: a\r\n\r\n".utf8 200
+    else if kind == "pairs" then again "GET /?${Text.repeat "a&" n} HTTP/1.1\r\nHost: a\r\n\r\n".utf8 200
+    else if kind == "headers" then
+      again "GET / HTTP/1.1\r\nHost: a\r\n${Text.repeat "a: ${Text.repeat "b" 320}\r\n" n}\r\n".utf8 200
+    else if kind == "header-lines" then again "GET / HTTP/1.1\r\nHost: a\r\n${Text.repeat "a:\r\n" n}\r\n".utf8 200
+    else if kind == "bighead-bytewise" then
+      trickle
+        (each
+          "POST /${Text.repeat "%41" 2600} HTTP/1.1\r\nHost: a\r\nContent-Length: ${n}\r\n${Text.repeat "a: ${Text.repeat "b" 320}\r\n" 98}\r\n${Text.repeat "x" n}".utf8
+          1)
+    else if kind == "no-line-end" then trickle (each (Text.repeat "A" n).utf8 1)
+    else if kind == "no-blank-line" then trickle (each "GET / HTTP/1.1\r\n${Text.repeat "a: b\r\n" n}".utf8 6)
+    else "unknown kind"
+  IO.print "${kind} ${n}: ${line}"

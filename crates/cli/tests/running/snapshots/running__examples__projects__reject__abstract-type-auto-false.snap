@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+   ╭─[ abstract-type-auto-false/src/dates.sw:9:11 ]
+   │
+ 9 │   | [Some year, Some month, Some day] =>
+   │           ──┬─  
+   │             ╰─── `year` is never used
+   │ 
+   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+───╯
+try: write `_`
+[E-AUTO-FALSE] Error: `Dates.problem "2026-13-01" = None` is false, so `Dates.Date.of` can't be called
+   ╭─[ abstract-type-auto-false/src/uses.sw:5:20 ]
+   │
+ 5 │ def month: Date := Date.of "2026-13-01"
+   │                    ──────────┬─────────  
+   │                              ╰─────────── this needs a proof that can't exist
+   │ 
+   │ Note: `Dates.problem "2026-13-01"` is `Some "the month is 01 to 12"`
+───╯

@@ -62,6 +62,13 @@ fn native_rows(session: &Session) -> Vec<NativeRow> {
         }
         Err(e) => eprintln!("array natives: {e:?}"),
     }
+    match natives::bind_bytes(g) {
+        Ok(b) => {
+            all.push(("bytes (data)".to_string(), b.hash.clone(), b.bound));
+            all.extend(rows("bytes", &b.natives));
+        }
+        Err(e) => eprintln!("bytes natives: {e:?}"),
+    }
     all
 }
 
@@ -69,8 +76,9 @@ fn native_rows(session: &Session) -> Vec<NativeRow> {
 fn rows() -> (Vec<Row>, Vec<NativeRow>) {
     match Session::try_with_prelude_falling_back(prelude()) {
         Ok(mut session) => {
-            // `Float`'s pins, and the natives of `Fin`, `Array` and some of `Text`, are in library files loaded on demand.
-            let program = "import Std (Array, Fin, Float, Text)\n\
+            // `Float`'s pins, and the natives of `Fin`, `Array`, `Bytes` and some of `Text`, are in library files loaded on demand.
+            let program = "import Std (Array, Bytes, Fin, Float, Text)\n\
+                 def useBytes (b: Bytes): Nat := b.length\n\
                  def zero: Float := 0.0\n\
                  def useFin (n: Nat) (i: Fin n): Nat := i.toNat\n\
                  def useArray (a: Array Nat): Nat := a.size\n\

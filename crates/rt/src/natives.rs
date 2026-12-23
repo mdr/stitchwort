@@ -962,6 +962,204 @@ const ARRAY_NATIVES: &[(Builtin, ArrayNative, &str)] = &[
     ),
 ];
 
+/// A `Bytes` operation with a native implementation, where a `Bytes` is a
+/// piece of a shared buffer (`Value::Bytes`; docs/proposals/http.md §1).
+/// Like the other natives these are trusted, and each computes what the
+/// definition it replaces computes on the list of bytes
+/// (`crates/cli/tests/running/bytes.rs` runs both on every runner).
+/// `FromList` and `ToList` are the record's constructor and its `toList`
+/// field; a `Byte` is stored as its number (a record of one run-time
+/// field).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BytesNative {
+    FromList,
+    ToList,
+    Length,
+    Get,
+    Take,
+    Drop,
+    Slice,
+    Uncons,
+    Append,
+    Concat,
+    StartsWith,
+    Find,
+    DecEq,
+    /// `Text.utf8`.
+    Utf8,
+    /// `Bytes.toText`: strict UTF-8.
+    ToText,
+}
+
+impl BytesNative {
+    pub const ALL: [BytesNative; 15] = [
+        BytesNative::FromList,
+        BytesNative::ToList,
+        BytesNative::Length,
+        BytesNative::Get,
+        BytesNative::Take,
+        BytesNative::Drop,
+        BytesNative::Slice,
+        BytesNative::Uncons,
+        BytesNative::Append,
+        BytesNative::Concat,
+        BytesNative::StartsWith,
+        BytesNative::Find,
+        BytesNative::DecEq,
+        BytesNative::Utf8,
+        BytesNative::ToText,
+    ];
+
+    /// How many runtime arguments it takes.
+    pub fn arity(self) -> u32 {
+        match self {
+            BytesNative::FromList
+            | BytesNative::ToList
+            | BytesNative::Length
+            | BytesNative::Uncons
+            | BytesNative::Concat
+            | BytesNative::Utf8
+            | BytesNative::ToText => 1,
+            BytesNative::Get
+            | BytesNative::Take
+            | BytesNative::Drop
+            | BytesNative::Append
+            | BytesNative::StartsWith
+            | BytesNative::DecEq => 2,
+            BytesNative::Slice | BytesNative::Find => 3,
+        }
+    }
+}
+
+/// Each bytes native with a definition, the definition it replaces, and
+/// that definition's content hash, as for [`TEXT_NATIVES`]: one whose
+/// definition has changed runs as written, through the list.
+const BYTES_NATIVES: &[(Builtin, BytesNative, &str)] = &[
+    (
+        Builtin::BytesLength,
+        BytesNative::Length,
+        "f03d63f3bcc2e33db32ea6a8748d79effd168f7a734364382c0c1f83d53471ce",
+    ),
+    (
+        Builtin::BytesGet,
+        BytesNative::Get,
+        "ade0136f906f8dde3e9543197452435194bc42eac793f96cdd4f5d68cd7ef7ef",
+    ),
+    (
+        Builtin::BytesTake,
+        BytesNative::Take,
+        "88e805c1c1f33839f27872f7517f0b40354f1ea887ec10c1996d4b01de532c48",
+    ),
+    (
+        Builtin::BytesDrop,
+        BytesNative::Drop,
+        "ea451b9531bd5f8929ae3503f6c27ba040cbe56a4901a7eace241481d6bea023",
+    ),
+    (
+        Builtin::BytesSlice,
+        BytesNative::Slice,
+        "ef4a63c8b4eaff6d458236a717b1396c7e8c18d6cabea2fc67a43bd7a63fec39",
+    ),
+    (
+        Builtin::BytesUncons,
+        BytesNative::Uncons,
+        "54f7de10257ce41e6eab2b7c036700dfa6d92e91e8502c68b2bf2d0b506a7e1f",
+    ),
+    (
+        Builtin::BytesAppend,
+        BytesNative::Append,
+        "a94ccd45aa32bc535a4346dc36e9b8fc4780e7cd12fc8222bc8e45a8eb12dd9d",
+    ),
+    (
+        Builtin::BytesConcat,
+        BytesNative::Concat,
+        "8741a8a99f5b89045ee74fcb100c7dd46bea690c880a6c7de9cb9cd6302b051c",
+    ),
+    (
+        Builtin::BytesStartsWith,
+        BytesNative::StartsWith,
+        "a7e32ac2a67a66fa5f0acc005bd3962d3445e409a71d83b0cb6e56c2a0056428",
+    ),
+    (
+        Builtin::BytesFind,
+        BytesNative::Find,
+        "6c60f43b329da00e1e1f437c233ef5f49c5e39d9f6d461b255edfad46e4d7da5",
+    ),
+    (
+        Builtin::BytesDecEq,
+        BytesNative::DecEq,
+        "3b56c5cb5d620376c657cce35b5a0a02f1ab96c8aaeb4295cc1099eb9266b624",
+    ),
+    (
+        Builtin::TextUtf8,
+        BytesNative::Utf8,
+        "2b4eeb6b1a6f5126281509d22449b2c97cbc6fc4a7f1b73628e8b381dff58ee3",
+    ),
+    (
+        Builtin::BytesToText,
+        BytesNative::ToText,
+        "50469b6b9156e9fd1afcab39a632804e7d1a0f74d2a3e5b70cdceeb4b330d22a",
+    ),
+];
+
+/// The content hash of the library's `Bytes` (std/Bytes/Bytes.sw), which
+/// the buffer representation was written for: a record of one field, a
+/// `List Byte`, a `Byte` being a record of a `Nat` and a proof that it is
+/// under 256 (so the hash covers `Byte` too, and a byte is stored as its
+/// number). The representation applies exactly when this matches; otherwise
+/// a `Bytes` is the list, and no native applies.
+pub const BYTES_DATA_HASH: &str =
+    "6e0490071addcf6d7dbe2ba0a21aba9413a7ae5cf3fe15e4e90d859ddcf4c04d";
+
+/// Whether the buffer representation applies to the library's `Bytes`, and
+/// to which of its definitions the natives apply.
+pub struct BytesBinding {
+    /// The library's `Bytes`, if its file is loaded.
+    pub data: Option<DataId>,
+    /// Its content hash, in hex.
+    pub hash: Option<String>,
+    /// Whether it's the data type the representation was written for.
+    pub bound: bool,
+    /// Each native, whether or not the representation applies: a native is
+    /// used only if both its definition and the representation are bound.
+    pub natives: Vec<NativeBinding<BytesNative>>,
+}
+
+impl BytesBinding {
+    /// The representation and the natives that apply with it, if the file
+    /// is loaded and `Bytes` is the declaration the buffer was written for.
+    pub fn applies(&self) -> Option<(DataId, HashMap<DefId, BytesNative>)> {
+        let data = self.data.filter(|_| self.bound)?;
+        let natives = self
+            .natives
+            .iter()
+            .filter(|b| b.bound)
+            .filter_map(|b| Some((b.id?, b.native)))
+            .collect();
+        Some((data, natives))
+    }
+}
+
+/// Matches the buffer representation with the library's `Bytes`, and each
+/// bytes native with the definition it replaces, by content hash.
+pub fn bind_bytes(g: &Ev) -> Result<BytesBinding, ResourceError> {
+    let _op = g
+        .machine
+        .budget
+        .operation(Limits::stack_only(Limits::default().stack));
+    let data = g.env.registry().loaded_data(Builtin::Bytes);
+    let hash = match data {
+        Some(d) => data_hash(g, d)?.map(|h| h.hex()),
+        None => None,
+    };
+    Ok(BytesBinding {
+        data,
+        bound: hash.as_deref() == Some(BYTES_DATA_HASH),
+        hash,
+        natives: bind_natives(g, BYTES_NATIVES)?,
+    })
+}
+
 /// The content hash of the library's `Array` (std/Array/Array.sw), which the
 /// buffer representation was written for: a record of one field, a `List`.
 /// It and every entry of [`ARRAY_NATIVES`] apply together or not at all.

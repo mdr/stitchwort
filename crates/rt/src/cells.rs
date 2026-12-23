@@ -69,6 +69,11 @@ std_ctors! {
     NOT_A_FOLDER: files.not_a_folder = "FileError" "NotAFolder" 3 1;
     NOT_TEXT: files.not_text = "FileError" "NotText" 4 1;
     OTHER_ERROR: files.other_error = "FileError" "OtherError" 5 2;
+    WIRE_ABSENT: wire_absent = "Host.Wire" "Absent" 0 0;
+    WIRE_NUMBER: wire_number = "Host.Wire" "Number" 1 1;
+    WIRE_WORDS: wire_words = "Host.Wire" "Words" 2 1;
+    WIRE_ITEMS: wire_items = "Host.Wire" "Items" 3 1;
+    WIRE_BYTES: wire_bytes = "Host.Wire" "Bytes" 4 1;
 }
 
 /// `Ordering`'s tags, which the comparing natives make: it isn't in
@@ -144,6 +149,22 @@ pub(crate) fn file_info(s: &Shapes, kind: Value, size: Value) -> Value {
 /// `NotPermitted`'s, `NotAFile`'s, `NotAFolder`'s or `NotText`'s.
 pub(crate) fn path_error(tag: u32, path: Value) -> Value {
     Value::data::<PATH_ERROR_FIELDS>(tag, [path])
+}
+
+pub(crate) fn wire_number(s: &Shapes, value: Value) -> Value {
+    Value::data::<{ WIRE_NUMBER.fields }>(s.wire_number, [value])
+}
+
+pub(crate) fn wire_words(s: &Shapes, text: Value) -> Value {
+    Value::data::<{ WIRE_WORDS.fields }>(s.wire_words, [text])
+}
+
+pub(crate) fn wire_items(s: &Shapes, items: Value) -> Value {
+    Value::data::<{ WIRE_ITEMS.fields }>(s.wire_items, [items])
+}
+
+pub(crate) fn wire_bytes(s: &Shapes, bytes: Value) -> Value {
+    Value::data::<{ WIRE_BYTES.fields }>(s.wire_bytes, [bytes])
 }
 
 pub(crate) fn other_error(s: &Shapes, path: Value, message: Value) -> Value {

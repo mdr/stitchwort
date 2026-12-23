@@ -310,6 +310,11 @@ pub(crate) struct Decl {
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
     pub(crate) in_instance_signature: Cell<bool>,
+    /// Whether the definitions being generated are those of a type that
+    /// isn't abstract, or of an ability: an abstract type's home doesn't
+    /// seal them, since they are that type's or ability's own, known by
+    /// its declaration (`abstract_types.rs`).
+    pub(crate) generating_unsealed: Cell<bool>,
     /// Where each arm's leaves are in the case trees checked for the
     /// declaration being elaborated, for its generated equations
     /// (`equations.rs`, docs/proposals/function-equations.md §9 stage 1a).
@@ -598,6 +603,7 @@ impl Decl {
             hole_log,
             total_rows_only,
             in_instance_signature,
+            generating_unsealed,
             leaf_log,
             arm_probe,
             local_asts,
@@ -684,6 +690,7 @@ impl Decl {
             ("hole_log", hole_log.borrow().is_none()),
             ("total_rows_only", !total_rows_only.get()),
             ("in_instance_signature", !in_instance_signature.get()),
+            ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
             ("arm_probe", arm_probe.borrow().is_empty()),
             ("local_asts", local_asts.borrow().is_empty()),

@@ -51,6 +51,7 @@ pub use prims::{
     ArrayCopies, NO_SITE, array_copies, array_copy_natives, array_copy_note, array_copy_sites,
     reset_array_copies,
 };
+pub mod bytes;
 pub mod profile;
 pub mod prune;
 pub mod reuse;

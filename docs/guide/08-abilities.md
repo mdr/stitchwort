@@ -284,6 +284,8 @@ The fact has no name, so a goal lists it as `_: xs.head = Some first`. The spec 
 
 `Fail.context` puts a label in front of a failure's message. Other handlers: `Fail.toOption`, `Fail.orElse` (a default) and `Fail.recover` (a function of the message). `Option.orFail` and `Text.toNatOrFail` are dot-notation forms.
 
+**Closing afterwards.** `Fail.closing acquire release body` runs `body` with what `acquire` gives and then `release` of it, also when `body` fails; the failure then goes on. If the release fails too, the message has both: the body's, `; then closing failed: `, the release's. It sees only `Fail`. The release does not run if a handler for another ability (an `Abort`, an ability of your own) drops the body from outside the call, and it runs twice if a handler outside resumes the body twice, as `Each.collectIn` does; turn other failures into `Fail` inside the body (`Abort.orFail`). For code with no other ability, `Fail.toResultClosing` says what it gives from what its three parts give.
+
 `Fail.require` is `ensure` that keeps the check's result: `require ok msg` fails with `msg` unless `ok`, and gives the lines after it the proof that `ok = True`, for a check the rest of the function needs to prove something, such as a recursive call's decreasing measure. Bind it with `let { proof = positive } := require (rounds != 0) "ran out"`; the proof comes in a `ProofBox`, since an effectful function can't return a proof itself. Where no proof is needed, `ensure` is simpler.
 
 `Abort` is the same without a message, for code where the reason doesn't matter:
@@ -295,6 +297,32 @@ def halfOf (n: Nat): {Abort} Nat :=
   n / 2
 
 test "abort" := Abort.toOption (() => halfOf 6) == Some 3 ∧ Abort.toOption (() => halfOf 7) == None
+```
+
+`Throw` is `Fail` with an error of your own type in place of the message, for a refusal the caller is meant to tell apart: the row says which errors, `{Throw OrderError}`, and a `match` on the error must cover every one. It isn't a default name, so a file that uses it has `import Std (Throw)`. `Throw.throw`, `Throw.ensure` and `orThrow` stop; `Throw.toResult` and `Throw.recover` handle; `Throw.mapError` changes the error's type where one layer calls another, since a row holds `Throw` at one type only; and `Throw.orFail` turns an error nobody will answer into a `Fail`:
+
+<!-- snippet: abilities.sw#throw -->
+```stitchwort
+type OrderError = | OutOfStock (item: Text) | TooMany (asked: Nat)
+
+def reserve (stock: Map Text Nat) (item: Text) (asked: Nat): {Throw OrderError} Nat :=
+  Throw.ensure (asked ≤ 10) (TooMany asked)
+  let onHand := (stock.get item).orThrow (OutOfStock item)
+  if onHand < asked then Throw.throw (OutOfStock item)
+  onHand - asked
+
+def OrderError.status: OrderError → Nat
+  | OutOfStock _ => 409
+  | TooMany _ => 422
+
+def tea: Map Text Nat := Map.fromList [("tea", 3)]
+
+test "reserved" := Throw.toResult (() => reserve tea "tea" 2) == Ok 1
+test "refused, and how" := Throw.toResult (() => reserve tea "cake" 1) == Err (OutOfStock "cake")
+test "each refusal has its status" :=
+  [1, 4, 50].map (asked => Throw.recover (.status) (() => (reserve tea "tea" asked; 200))) == [200, 409, 422]
+test "as a failure, with a message" :=
+  toResult (() => Throw.orFail (error => "status ${error.status}") (() => reserve tea "tea" 50)) == Err "status 422"
 ```
 
 A block of `let x <- e` steps ([chapter 4](04-functions.md#steps-that-may-find-nothing-let-x---e)) may perform abilities too, in a function whose type allows them. Here a missing value is still `None`, but a tie is a failure:
@@ -449,6 +477,132 @@ Errors are in the source's terms. A failure in the lexer reads as it does for `P
 
 The rest of the library (`findAll`, `grid`, `Parse.token` (spaces around a parser), `Parse.between` (a parser inside brackets, `Parse.between "[" "]" Parse.nat`), `Parse.ensure`, the `Parse.Reads` lemmas for proving what a parser accepts, and the `Parse.Follows` lemmas for proving that two runs on related inputs, such as a source and the same source without its comments, give related results, for a parser that never backs up) is described by `stitchwort doc` (for instance `stitchwort doc Parse.findAll`), the [parser library note](../proposals/parser-combinators.md) and `examples/accept/parse-basics.sw`.
 
+## A service without a network
+
+`Http` (`import Std (Http)`) has the values of a service that takes requests and gives responses: `Http.Request`, `Http.Response`, `Http.Status` and `Http.ApiError`. It has no sockets in it. A service is a function from a request to a response, and a route table is whatever function you write; here it is a `match` on the method and the path's segments. A file that uses these names often shortens them: `import Std.Http (ApiError, Request, Response, Status)` and `import Std.Http.Method (Get, Post)`.
+
+A request ends in one of three ways. It returns a response: `Http.ok value` is a 200 with `value` as JSON, for any type that converts to JSON. It refuses, with `Http.refuse status code message`, which throws an `ApiError` (`Throw`, above), so the function's row says `Throw ApiError`. Or it fails in a way nobody planned for, with `Fail`. `request.json T` reads the body as a `T` and refuses with a 400 when it isn't one:
+
+<!-- snippet: service.sw#service -->
+```stitchwort
+def total (numbers: List SafeNat): {Fail} SafeNat :=
+  (SafeNat.ofNat (numbers.map (.toNat) |> .sum)).orFail "the total is too large to send"
+
+def routes (request: Request): {Throw ApiError, Fail} Response := match (request.method, request.path) with
+  | (Post, ["totals"]) => Http.ok (total (request.json (List SafeNat)))
+  | (Get, ["greetings", name]) =>
+    if name.length > 20 then Http.refuse Status.unprocessable "name_too_long" "a name has at most 20 letters"
+    Http.ok "hello, ${name}"
+  | _ => Http.refuse Status.notFound "no_such_route" "nothing here"
+```
+
+`Http.answer routes request` runs one request to its answer, and is what a test calls: it has no `Throw` or `Fail` left in its row, so there is always a response. A refusal becomes its status and a JSON body of `code`, `message` and `details`, the same shape for every refusal. A failure becomes a 500 that doesn't say why; `Http.outcome` gives the reason beside the response, for whoever runs the service to log. `Http.Test.get`, `Http.Test.post` and `Http.Test.postText` build requests, and `response.json T` reads an answer back:
+
+<!-- snippet: service.sw#service-tests -->
+```stitchwort
+test "a total" := (Http.answer routes (Http.Test.post "/totals" ([1, 2, 3]: List SafeNat))).json SafeNat == Ok 6
+test "a greeting" := Http.answer routes (Http.Test.get "/greetings/ada") == Http.ok "hello, ada"
+test "each ending has its status" :=
+  [
+    Http.Test.get "/greetings/ada",
+    Http.Test.get "/greetings/a-name-of-far-too-many-letters",
+    Http.Test.get "/nowhere",
+    Http.Test.postText "/totals" "[1, 2,",
+    Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat)
+  ].map
+    (request => (Http.answer routes request).status.code)
+    == [200, 422, 404, 400, 500]
+test "a refusal's body" :=
+  (Http.answer routes (Http.Test.get "/nowhere")).body.toText
+    == Some "{\"code\":\"no_such_route\",\"message\":\"nothing here\",\"details\":{}}"
+test "a failure's reason is beside the answer, not in it" :=
+  let outcome := Http.outcome routes (Http.Test.post "/totals" ([9007199254740991, 1]: List SafeNat))
+  (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)
+```
+
+A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it.
+
+HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`; however the bytes were cut up on the way makes no difference to it (`Http.Reader.feedFeed`).
+
+`response.toBytes (method := request.method) (close := close)` writes a response; both arguments must be given. The length it writes is counted from the body, a response to `HEAD` gets the length without the body, and a 204 gets neither. `Http.Test.overBytes respond bytes` does all three steps for every request in `bytes`, as a server would on one connection:
+
+<!-- snippet: service.sw#service-bytes -->
+```stitchwort
+test "the same service, through its bytes" :=
+  (Http.Test.overBytes (Http.answer routes) "GET /greetings/ada HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8).toText
+    == Some "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 12\r\n\r\n\"hello, ada\""
+test "a request with two lengths is refused" :=
+  match (Http.read
+      "POST /totals HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nContent-Length: 7\r\n\r\n[1,2]".utf8).fst with
+    | Refused refusal => refusal.status.code == 400
+    | _ => False
+```
+
+Listening on a port is not in the library yet.
+
+## Routes
+
+A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. Shorten the names with `import Std.Http (Hole, Path, Route)`.
+
+A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"`, `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
+
+<!-- snippet: routes.sw#routes -->
+```stitchwort
+type Shelf = new Nat
+
+def Shelf.hole: Hole Shelf := (Hole.nat "shelf").as "Shelf" Shelf (.value)
+
+def Paths.book: Path (Shelf, Nat) := Path.from "shelves" |> .hole Shelf.hole |> .at "books" |> .hole (Hole.nat "place")
+
+def Paths.search: Path (Option Text) := Path.from "books" |> .query (Hole.text "title")
+
+def book (shelf: Shelf) (place: Nat): {Throw ApiError} Text :=
+  if place > 40 then Http.refuse Status.notFound "no_such_book" "a shelf holds 40 books"
+  "book ${place} on shelf ${shelf.value}"
+
+def routes: Http.Routes e := [
+  Route.on Get Paths.book ((shelf, place) => Http.ok (book shelf place)),
+  Route.on Get Paths.search (title => Http.ok "looking for ${title.getOrElse "anything"}"),
+  Route.on Post (Path.from "totals" |> .body (List SafeNat)) (numbers => Http.ok "${numbers.length} numbers"),
+  Route.fixed Get (Path.from "shelves" |> .at "count") (() => Http.ok "12 shelves")
+]
+```
+
+`Http.Routes e` is a list whose handlers may refuse (`Throw ApiError`) and fail; `e` is whatever else they perform, left open here. `routes.respond` is the function `Http.answer` and a server take. Routes are tried in order, and the first whose method and address fit answers. An address no route has is a 404 (`no_such_route`), a segment a hole doesn't read is not that route's address, an address whose routes take other methods is a 405 (`method_not_allowed`, with an `allow` header), and a query or body that doesn't read is a 400 (`bad_query`, `bad_body`). All four are thrown `ApiError`s, so every refusal has the one body. `routes.describe` is the listing, and `path.link` prints an address from the same path that reads it, percent-encoded, so a link can't drift from its route:
+
+<!-- snippet: routes.sw#routes-tests -->
+```stitchwort
+test "a book" := Http.answer routes.respond (Http.Test.get "/shelves/3/books/7") == Http.ok "book 7 on shelf 3"
+test "each ending has its status" :=
+  [
+    Http.Test.get "/books?title=emma",
+    Http.Test.get "/shelves/3/books/70",
+    Http.Test.get "/shelves/three/books/7",
+    Http.Test.get "/totals",
+    Http.Test.postText "/totals" "[1, 2,"
+  ].map
+    (request => (Http.answer routes.respond request).status.code)
+    == [200, 404, 404, 405, 400]
+test "a 405 says what the address takes" :=
+  (Http.answer routes.respond (Http.Test.get "/totals")).headers.get "allow" == Some "POST"
+test "the listing" :=
+  routes.describe
+    == ["GET /shelves/{shelf: Shelf}/books/{place: Nat}", "GET /books ?title: Text", "POST /totals body: JSON",
+      "GET /shelves/count"]
+test "links come from the same paths" :=
+  [Paths.book.link (Shelf 3, 7), Paths.search.link (Some "war & peace")]
+    == ["/shelves/3/books/7", "/books?title=war%20%26%20peace"]
+```
+
+`routes.respond` compiles only if every route can answer: it asks for a proof that `Http.Routes.hidden routes = []`, which the compiler finds by computing. A route is hidden when an earlier one of the same method takes every address it takes, as `/users/me` is after `/users/{user: Text}`; `/shelves/count` after `/shelves/{shelf: Shelf}` would be fine, since `count` isn't a number. The error where the list is served says only that the proof can't exist. Stating it as a theorem gives a message that names the hidden route and the one hiding it:
+
+<!-- snippet: routes.sw#routes-hidden -->
+```stitchwort
+theorem nothingHidden: Http.Routes.hidden (routes: Http.Routes e) = [] := byComputing
+```
+
+`routes.under "admin"` puts a list's routes under a first segment, and `[..publicRoutes, ..adminRoutes.under "admin"]` joins lists.
+
 ## `IO` and `main`
 
 `IO`'s main operations are `IO.print` (writes a line), `IO.readLine()` (the next line, or `None` at the end of the input) and `IO.readAll()` (the rest of the input). `IO.readAllLines()` is the input as a list of lines. `IO.args()` gives the program's arguments (those after `--` in `stitchwort run Main.main -- a b`), `IO.randomSeed()` a fresh number each run, `IO.printError` writes a line on standard error (for a warning that shouldn't mix with the output; `IO.simulate` drops it), and a few lower-level operations (`write`, `console`, `keysMode`, `readBytes`) are for programs that drive a terminal ([syntax.md, IO](../syntax.md#io)).
@@ -484,6 +638,82 @@ error: expected a whole number, got 'x'
 A handler still can't go around partial code, so `Fail.toResult` can't catch a failure from inside `sumLines`: only `main` can leave it unhandled.
 
 To test code that performs `IO`, handle it: `IO.simulate` runs a computation against a list of input lines and returns what it printed ([chapter 9](09-testing.md)).
+
+### The clock and the environment
+
+The time and the program's environment variables are abilities of their own, `Clock` and `Env`, so a function's row says that it reads them, and a test decides what they say. `Clock.now ()` gives an `Instant` (read it with `toSeconds`, `toMillis` or `toMicros`), and `Env.get name` an `Option Text`, with `Env.getOr name fallback` for a default. `main` puts the real ones on with `Clock.real` and `Env.real`; a test uses `Clock.fixed` (or `Clock.ticking`, which moves on at each reading) and `Env.fixed`:
+
+<!-- snippet: clock.sw -->
+```stitchwort
+-- Chapter 8: the clock and the environment, real in `main` and fixed in a test.
+import Std (Clock, Env, IO, Instant)
+
+def greeting (): {Clock, Env} Text :=
+  "Hello, ${Env.getOr "USER" "stranger"}, ${(Clock.now ()).toSeconds} seconds into 1970"
+
+test "greets by name, at a known time" :=
+  Clock.fixed (Instant.ofSeconds 90) (() => Env.fixed [("USER", "Ada")] greeting) == "Hello, Ada, 90 seconds into 1970"
+
+def main(): {IO} () := Clock.real (() => Env.real (() => IO.print (greeting ())))
+```
+
+In the playground there is no environment, so every variable reads as not set.
+
+`Clock.now` is the time of day, which the machine's owner can set, so it may jump either way. To measure how long something took, or whether a time limit has passed, take two readings of `Clock.elapsed ()`, a `Duration` that only goes forward. `Clock.pause (Duration.ofMillis 200)` waits. Under `Clock.fixed` and `Clock.ticking` a pause returns at once and moves `elapsed` on by its length, so a test of code that waits takes no time. The playground can't wait: there `Clock.pause` stops the run with "this runner can't perform `clock.pause`".
+
+### The network
+
+`Net` is the ability for listening on a port and talking to whoever calls. `Net.listen (interface, port)` starts listening (`Net.Interface.Loopback` for this machine only, `Everywhere` for every address; port 0 lets the system choose, and the answer says which), `Net.accept listener` waits for the next caller and gives a `Socket`, `Net.receive (socket, limit)` gives the bytes that have arrived, `Net.send (socket, pieces, limit)` sends a list of `Bytes`, and `Net.close` and `Net.stopListening` give things back. Each of the first four answers a `Result` whose error is a `Net.Error`.
+
+A `receive` answers `Arrived bytes` with whatever has come so far, at most 64 KiB, and never waits for a whole message; `Closed` when the caller has hung up; and `TimedOut` when nothing came within the limit. Both `receive` and `send` take a `Duration` (`Duration.ofSeconds 5`, `ofMillis`, `ofMicros`), so one caller who goes quiet can't hold up a server. A program may have 1,024 listeners and sockets open at once, and any it leaves open are closed when it ends. A socket that has been closed is `Stale` in every operation.
+
+`Net.close` hangs up at once. If the caller has sent bytes the program hasn't received, that can cost the caller the answer just sent, so a server that answers and hangs up calls `Net.finish socket` first: it says no more will be sent, the caller sees the end of the answer, and the program goes on receiving until `Closed` (or a time limit), then closes.
+
+`main` puts the real network on with `Net.real`; a test uses `Net.scripted`, which takes what each caller says, in order, and gives back what each one heard, so the loop is tested with no socket and no waiting. A scripted caller with nothing left to say is silent, and when no caller is left `accept` answers `Stopping`, which ends the loop:
+
+<!-- snippet: net.sw -->
+```stitchwort
+-- Chapter 8: an echo server, on the real network in `main` and against scripted callers in a test.
+import Std (Bytes, Duration, IO, Listener, Net, Socket)
+import Std.Net.Received (Arrived)
+import Std.Net.Step (HangsUp, Says)
+
+-- Sends back what arrives, for at most `turns` pieces, then hangs up.
+def echo (socket: Socket): (turns: Nat) → {Net} ()
+  | 0 => Net.close socket
+  | Succ turns =>
+    match Net.receive (socket, Duration.ofSeconds 5) with
+      | Ok (Arrived bytes) =>
+        match Net.send (socket, [bytes], Duration.ofSeconds 5) with
+          | Ok _ => echo socket turns
+          | Err _ => Net.close socket
+      | _ => Net.close socket
+
+-- One caller at a time, for `callers` of them, or until `accept` fails.
+def serve (listener: Listener): (callers: Nat) → {Net} ()
+  | 0 => Net.stopListening listener
+  | Succ callers =>
+    match Net.accept listener with
+      | Ok socket =>
+        echo socket 100
+        serve listener callers
+      | Err _ => Net.stopListening listener
+
+test "each caller hears what it said, and is hung up on" :=
+  let callers :=
+    (Net.scripted [[Says "hello".utf8, Says " there".utf8, HangsUp], [Says "quiet after this".utf8]] (() =>
+      serve (Listener.fromNumber 0) 5)).snd
+  callers.map (.heard) == ["hello there", "quiet after this"] && callers.all (caller => !caller.open)
+
+def main(): {IO} () := Net.real (() =>
+  match Net.listen (Net.Interface.Loopback, 0) with
+    | Ok listening =>
+      IO.print "listening on ${listening.port}"
+      serve listening.listener 3
+    | Err _ => IO.print "can't listen")
+```
+
+`Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`". The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
 
 ## Files
 

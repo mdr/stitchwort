@@ -1,0 +1,2 @@
+# expect-error: E-REFL
+# The home's functions stay sealed on a value read from an ordinary record of the home (SW-7679).

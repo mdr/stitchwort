@@ -1,0 +1,6 @@
+namespace Reject
+
+import Std (Http)
+
+-- 100 isn't a finished response's status; the record needs a proof that 200 ≤ 100.
+def early: Http.Status := { code = 100, final = byComputing }

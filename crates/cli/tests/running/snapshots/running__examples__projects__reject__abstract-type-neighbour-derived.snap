@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ abstract-type-neighbour-derived/src/voting.sw:7:3 ]
+   │
+ 7 │   byComputing
+   │   ─────┬─────  
+   │        ╰─────── `(x => x == { voter = Voter.numbered n }) { voter = Voter.numbered n }` and `True` aren't equal
+   │ 
+   │ Note 1: computing the left side gives `(if h: ….value = ….value then { holds = True, sound = e => …, complete = x => byComputing } else { holds = False, sound = e => …, complete = h1 => … }).holds`
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+   │ 
+   │ Note 3: `Voter.numbered` is a function of the abstract type `Voter`. Outside `Counts` it computes only on values with no variables in them
+   │ 
+   │ Note 4: there's no lemma about this yet: add it in `Counts`, stated with `Voter`'s functions only
+───╯

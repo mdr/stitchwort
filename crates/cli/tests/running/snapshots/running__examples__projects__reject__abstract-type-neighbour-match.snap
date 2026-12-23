@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Voter` is abstract: it can't be built by hand outside `Counts`
+   ╭─[ abstract-type-neighbour-match/src/voting.sw:7:16 ]
+   │
+ 7 │   | { opened = Voter n, .. } => n
+   │                ──┬──  
+   │                  ╰──── builds a `Voter` from its representation
+   │ 
+   │ Note 1: outside `Counts`, a `Voter` is made, read and changed with its functions: `Voter.numbered`
+   │ 
+   │ Note 2: if none of them does what you need, a function is missing from `Voter`'s library: add it in `Counts`, stated with `Voter`'s functions only
+───╯

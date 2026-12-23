@@ -990,6 +990,26 @@ theorem Text.lengthNeZeroOfNotEmpty ∀ (text: Text) (filled: text.isEmpty = Fal
     | MkText [], never => cases
     | MkText [first, ..rest], _ => same => cases
 
+--| A character's code is at most U+10FFFF.
+theorem Char.toNatLe ∀ (char: Char): char.toNat ≤ 1114111 := match char with | MkChar code valid => cases
+
+--| [`Char.fromNat`]'s shape with the test a variable, so that it can be
+--| split on.
+def Char.fromTest (answer: Bool) (make: answer = True → Char): Option Char :=
+  if holds: answer = True then Some (make holds) else None
+
+--| [`Char.fromTest`] on a test that holds makes the character.
+theorem Char.fromTestTrue ∀ (answer: Bool) (make: answer = True → Char)
+    (holds: answer = True):
+    Char.fromTest answer make = Some (make holds) :=
+  match answer, make, holds with
+    | True, make, holds => byComputing
+    | False, make, holds => cases
+
+--| The character with a character's code is that character.
+theorem Char.fromNatToNat ∀ (char: Char): Char.fromNat char.toNat = Some char := match char with
+  | MkChar code valid => Char.fromTestTrue (Char.isScalar code) (holds => MkChar code holds) valid
+
 --| An ASCII character is one byte.
 theorem Char.utf8LengthAscii ∀ (char: Char) (ascii: char.toNat < 128): (Char.utf8 char).length = 1 :=
   let leq: char.toNat ≤ 127 := arithmetic

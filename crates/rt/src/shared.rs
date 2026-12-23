@@ -91,14 +91,37 @@ impl Limits {
     /// ceiling touches gigabytes (about 6 GB at 16 million): a test of that
     /// report sets this to run out at a depth that is cheap to reach.
     pub fn from_core(limits: CoreLimits) -> Limits {
-        let lowered = std::env::var("STITCHWORT_NATIVE_FRAMES")
-            .ok()
-            .and_then(|n| n.parse::<usize>().ok());
+        let lowered = Self::frames_asked_for();
         Limits {
             steps: limits.work,
             frames: limits.frames,
             native_frames: lowered.map_or(limits.native_frames, |n| n.min(limits.native_frames)),
             number_words: false,
+        }
+    }
+
+    /// What `STITCHWORT_NATIVE_FRAMES` asks for, if it is set to a number.
+    fn frames_asked_for() -> Option<usize> {
+        std::env::var("STITCHWORT_NATIVE_FRAMES")
+            .ok()
+            .and_then(|n| n.parse::<usize>().ok())
+    }
+
+    /// A built program's limits ([`Limits::for_native`] already applied,
+    /// when it was built) for this run of it: `STITCHWORT_NATIVE_FRAMES=N`
+    /// lowers the depth limit to at most `N` frames, as it does for
+    /// `stitchwort run`, and never raises it, since the stack was sized for
+    /// the limit built in. So a service in a container with little memory
+    /// can be told to stop with `E-RESOURCE`, naming the recursion, before
+    /// the system kills it for the stack it touched.
+    pub fn lowered_for_this_run(self) -> Limits {
+        match Self::frames_asked_for() {
+            Some(asked) => Limits {
+                frames: self.frames.min(asked),
+                native_frames: self.native_frames.min(asked),
+                ..self
+            },
+            None => self,
         }
     }
 

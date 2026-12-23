@@ -8,6 +8,15 @@ the compiler or std changed. The experiments are in
 [deriving-from-shape/](deriving-from-shape/) and check with today's
 compiler.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). In §5.5's code, read
+`request.body` as `Bytes` and `Json.decode request.body` as `request.json
+Booking`; `status: Nat` as http.md's `Status`; a response literal as
+`Http.created value`; `throw` as std's `Throw.throw` (SW-7705).
+
 Labels: **[run]** checked or run today with the release compiler;
 **[read]** from this repository's code or docs; **[web]** from a page
 fetched today (link beside it); **[guess]** an estimate with no measurement

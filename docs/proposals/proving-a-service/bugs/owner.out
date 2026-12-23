@@ -1,0 +1,31 @@
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+     ╭─[ bug-owner.sw:288:19 ]
+     │
+ 288 │       match same: found.owner == user, shown with
+     │                   ─────────┬─────────  
+     │                            ╰─────────── looked for `found.owner == user`
+     │ 
+     │ Note 1: in the goal `parcel.owner = user`
+     │ 
+     │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+─────╯
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits chars✝¹ = [], found = { owner = UserId (MkText chars✝¹), postcode = postcode✝, weight = weight✝, pence = pence✝ } (fallback), owner✝ = UserId (MkText chars✝¹) (fallback), value✝¹ = MkText chars✝¹ (fallback), chars✝ = [head✝, ..tail✝], user = UserId (MkText chars✝) (fallback), value✝ = MkText chars✝ (fallback)
+     ╭─[ bug-owner.sw:290:27 ]
+     │
+ 290 │         | False, shown => cases
+     │                           ──┬──  
+     │                             ╰──── this `cases`
+     │ 
+     │ Note 1: `parcel` is replaced by `found`: an equation `cases` took apart says they are equal
+     │ 
+     │ Note 2: goal: UserId (MkText chars✝¹) = UserId (MkText chars✝)
+     │ 
+     │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+     │ 
+     │ Note 4: it split `found`, `owner✝`, `value✝¹`, `user`, `value✝` as a fallback, though the goal wasn't stuck on them
+     │ 
+     │ Note 5: 3 other cases couldn't be closed either
+     │ 
+     │ Note 6: 1 other case was closed (1 by contradiction)
+─────╯
+1 error: in `Parcels.showsOnlyYourOwn`

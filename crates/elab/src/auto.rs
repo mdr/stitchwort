@@ -116,6 +116,26 @@ pub struct Obligation {
     /// from, when that isn't the code at `span` itself (an interface's
     /// `auto` parameter, `data_auto.rs`).
     pub note: Option<String>,
+    /// Set where it was asked for in the right side of a proposition's `∧`
+    /// or `∨`.
+    pub beside: Option<Rc<Beside>>,
+}
+
+/// The `∧` or `∨` of propositions whose right side asked for an automatic
+/// argument. Its sides are propositions on their own, so the right side is
+/// checked without the left (docs/proposals/named-conditions.md).
+#[derive(Clone)]
+pub struct Beside {
+    /// The left side.
+    pub left: Value,
+    /// `∧`, not `∨`.
+    pub and: bool,
+    /// Whether it is the condition of an `if h: …`.
+    pub named: bool,
+    /// For a `Bool` test `!(…)` on the left of `&&` or `||`, which tells
+    /// the right side nothing: its outcome there, `left = True` or `left =
+    /// False`.
+    pub negated: Option<Value>,
 }
 
 impl Elaborator {
@@ -182,6 +202,7 @@ impl Elaborator {
                         ob.span,
                     );
                     cx.auto_call = ob.call.clone();
+                    cx.auto_beside = ob.beside.clone();
                     match interfaces::attempt(&mut cx, &ob, interface, &arg)? {
                         Attempt::Solved => progress = true,
                         Attempt::Wait(why) => {
@@ -196,6 +217,7 @@ impl Elaborator {
                 let mut cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
                 cx.set_written_scope(ob.written, ob.scope);
                 cx.auto_call = ob.call.clone();
+                cx.auto_beside = ob.beside.clone();
                 let placeholder = cx.eval(&ob.meta)?;
                 if !matches!(
                     force(&cx.g(), placeholder.clone())?,
@@ -287,6 +309,7 @@ impl Elaborator {
                     tree: ob.tree,
                     call: ob.call.clone(),
                     note: ob.note.clone(),
+                    beside: ob.beside.clone(),
                 }
             };
             let (goal, span) = (ob.goal.clone(), ob.span);
@@ -299,6 +322,7 @@ impl Elaborator {
             );
             cx.set_written_scope(ob.written.clone(), ob.scope.clone());
             cx.auto_call = ob.call.clone();
+            cx.auto_beside = ob.beside.clone();
             let placeholder = cx.eval(&meta)?;
             if !matches!(
                 force(&cx.g(), placeholder.clone())?,
@@ -363,6 +387,7 @@ impl Elaborator {
             let mut cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
             cx.set_written_scope(ob.written, ob.scope);
             cx.auto_call = ob.call.clone();
+            cx.auto_beside = ob.beside.clone();
             let mut unsolved = interfaces::has_unsolved(&cx, &ob.goal)?;
             if !unsolved {
                 for ty in cx.types.iter() {
@@ -438,12 +463,24 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
     if let Some(decision) = decide_listed_membership(cx, &written, depth)? {
         return from_yes(cx, &written, decision);
     }
-    let decision = decide(cx, &goal, depth)?;
+    let decision = match decide(cx, &goal, depth) {
+        Ok(decision) => decision,
+        // No decision for a call of a sealed `def … : Prop` of an abstract
+        // type's home, which computes to an equation only inside it.
+        Err(e) if !crate::undo::fatal(&e) => match closed_sealed(cx, &goal, &written)? {
+            Some(settled) => return settled,
+            None => return Err(e),
+        },
+        Err(e) => return Err(e),
+    };
     let shown = cx.show(&goal);
     match verdict(cx, &decision)? {
         Some(true) => from_yes(cx, &goal, decision),
-        Some(false) => Err(false_goal(cx, &goal, &written)?),
+        Some(false) => Err(false_goal(cx, &goal, &written, None)?),
         _ => {
+            if let Some(settled) = closed_sealed(cx, &goal, &written)? {
+                return settled;
+            }
             // A goal decided false as written is still left to the steps
             // below: a contradiction among the facts in scope proves it.
             let false_as_written = match decide_as_written(cx, &goal, depth)? {
@@ -480,7 +517,7 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 return Ok(proof);
             }
             if false_as_written {
-                return Err(false_goal(cx, &goal, &written)?);
+                return Err(false_goal(cx, &goal, &written, None)?);
             }
             match by_parts(cx, &goal, depth)? {
                 Parts::Proved(proof) => return Ok(proof),
@@ -500,20 +537,31 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                     .auto_equation_failed
                     .borrow()
                     .contains_key(&cx.span);
-            let mut error = cx
-                .error(
-                    "E-AUTO-STUCK",
-                    format!("can't decide `{shown}` here"),
+            let how = match depth {
+                0 => how_to_write(cx, &goal)?,
+                _ => None,
+            };
+            let error = cx.error(
+                "E-AUTO-STUCK",
+                format!("can't decide `{shown}` here"),
+                match &how {
+                    Some((label, _)) => label.as_str(),
                     // Not "it depends on run-time values": `most + 1 ≠ 0` before
                     // `Nat.decAddSuccNotZero` holds for every `most`, but
                     // didn't compute (games/rogue/NOTES.md §2).
-                    "it involves values that aren't known here, and computing it doesn't settle it",
-                )
-                .with_generic_note(if named_match_tried {
+                    None => {
+                        "it involves values that aren't known here, and computing it doesn't settle it"
+                    }
+                },
+            );
+            let mut error = match how {
+                Some((_, note)) => error.with_note(note),
+                None => error.with_generic_note(if named_match_tried {
                     "establish it first, with `if h: … then … else …`"
                 } else {
                     "establish it first, with `if h: … then … else …` or `match h: … with`"
-                });
+                }),
+            };
             if let Some(field) = for_field {
                 error = error.with_note(format!(
                     "it is for the proof field `{field}`, which was left out"
@@ -783,7 +831,12 @@ fn congruence(
 
 /// `E-AUTO-FALSE` for `goal`, decided false; `written` is the goal before it
 /// was forced, for the message.
-fn false_goal(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Diagnostic> {
+fn false_goal(
+    cx: &mut Ctx,
+    goal: &Value,
+    written: &Value,
+    computed: Option<(&Term, &Term)>,
+) -> Result<Diagnostic> {
     let message = match not_in_list(cx, goal)? {
         Some(message) => message,
         None => format!("`{}` is false", cx.show_as_written(written)),
@@ -793,11 +846,82 @@ fn false_goal(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Diagnostic>
         Some(Wanted::Field(field)) => format!("{message}, so `{field}` can't be filled"),
         None => message,
     };
-    Ok(cx.error(
+    let mut error = cx.error(
         "E-AUTO-FALSE",
         message,
         "this needs a proof that can't exist",
-    ))
+    );
+    // What each side of an equation computed to, where that isn't what is
+    // written: `problem "2026-13-01"` is `Some "the month is 01 to 12"`.
+    // Not for a `Bool` test, `(1 <= xs.length) = True`: "is false" says it.
+    let (bool, _) = builtin_ctor(cx, Builtin::True)?;
+    let test = match goal {
+        Value::Eq(ty, _, _) => {
+            matches!(force(&cx.g(), (**ty).clone())?, Value::Data(d, _) if d == bool)
+        }
+        _ => false,
+    };
+    if let (Value::Eq(_, a, b), false) = (goal, test) {
+        let sides = match computed {
+            Some((ca, cb)) => [(a, cx.show_term(ca)), (b, cx.show_term(cb))],
+            None => [(a, computed_side(cx, a)?), (b, computed_side(cx, b)?)],
+        };
+        for (side, computed) in sides {
+            let as_written = cx.show_as_written(side);
+            if computed != as_written {
+                error = error.with_note(format!(
+                    "`{}` is `{}`",
+                    crate::shown::cut_to(&as_written, COMPUTED_SHOWN),
+                    crate::shown::cut_to(&computed, COMPUTED_SHOWN)
+                ));
+            }
+        }
+    }
+    // A sealed proposition that computed to a false equation.
+    if let (Some((a, b)), false) = (computed, matches!(goal, Value::Eq(..))) {
+        let computed = format!("{} = {}", cx.show_term(a), cx.show_term(b));
+        error = error.with_note(format!(
+            "`{}` is `{}`",
+            crate::shown::cut_to(&cx.show_as_written(written), COMPUTED_SHOWN),
+            crate::shown::cut_to(&computed, COMPUTED_SHOWN)
+        ));
+    }
+    Ok(error)
+}
+
+/// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if
+/// that is small (a text made by `"${n} days"` reads as the text), and
+/// otherwise the top of it.
+fn computed_side(cx: &Ctx, side: &Value) -> Result<String> {
+    /// The most nodes of a normal form that are read back to show it.
+    const NODES: u64 = 4000;
+    let normal = stitchwort_core::value::quote_at_most(&cx.g(), cx.level(), side, NODES)?;
+    Ok(match normal {
+        Some(normal) => cx.show_term(&normal),
+        None => cx.show_unfolded(side),
+    })
+}
+
+/// The most characters of a side, and of what it computed to, that
+/// `E-AUTO-FALSE`'s note shows.
+const COMPUTED_SHOWN: usize = 120;
+
+/// `goal`, stuck on a definition sealed in an abstract type's home, settled
+/// as `byComputing` settles it outside the home (docs/proposals/
+/// abstract-types.md §6a rule 3): a closed goal that computes, with the
+/// sealed definitions unfolded, to an equation of first-order data. Equal
+/// sides give the proof, a helper theorem that unfolds them, which the
+/// kernel checks; different ones the goal's `E-AUTO-FALSE`. `None` for any
+/// other goal, one with a variable in it above all, which stays stuck.
+fn closed_sealed(cx: &mut Ctx, goal: &Value, written: &Value) -> Result<Option<Result<Term>>> {
+    use crate::abstract_types::ClosedSealed;
+    Ok(match crate::abstract_types::closed_sealed_goal(cx, goal)? {
+        None => None,
+        Some(ClosedSealed::Same(set)) => Some(crate::lift::draft_unfolding(cx, goal, set)),
+        Some(ClosedSealed::Differ(a, b)) => {
+            Some(Err(false_goal(cx, goal, written, Some((&a, &b)))?))
+        }
+    })
 }
 
 /// `byComputing` for an equation whose two sides are the same term, as
@@ -1280,8 +1404,126 @@ struct Taking {
     failed: Vec<(crate::reading::Pending, String)>,
 }
 
+/// `p`, if `ty` is `¬p`.
+fn refuted(cx: &Ctx, ty: &Value) -> Result<Option<Value>> {
+    let g = cx.g();
+    let Value::Pi(_, Icit::Explicit, dom, cod, _) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let void = builtin_data(cx, Builtin::Void)?;
+    let result = force(&g, cod.apply(&g, cx.fresh_var(&dom))?)?;
+    Ok(match result {
+        Value::Data(d, _) if d == void => Some((*dom).clone()),
+        _ => None,
+    })
+}
+
+/// The sides of `ty`, if it is `¬(p ∨ q)`.
+fn refuted_disjunction(cx: &Ctx, ty: &Value) -> Result<Option<[Value; 2]>> {
+    let Some(p) = refuted(cx, ty)? else {
+        return Ok(None);
+    };
+    let g = cx.g();
+    Ok(match force(&g, p)? {
+        Value::Data(d, args) if g.env.registry().is_data(Builtin::Or, d) && args.len() == 2 => {
+            Some([args[0].clone(), args[1].clone()])
+        }
+        _ => None,
+    })
+}
+
+/// Whether `goal` is proved once `assumption` is a fact in scope. Nothing
+/// it does is kept.
+fn settled_with(cx: &mut Ctx, goal: &Value, assumption: Value) -> Result<bool> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let beside = cx.auto_beside.take();
+    let mark = cx.mark();
+    cx.bind("_", assumption);
+    // Not at depth 0, where a stuck goal would ask this again.
+    let found = prove(cx, goal, LEVEL);
+    cx.reset(mark);
+    cx.auto_beside = beside;
+    snapshot.restore(cx);
+    match found {
+        Ok(_) => Ok(true),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(false),
+    }
+}
+
+/// For a stuck `goal` that a fact the user thought was in scope would
+/// settle, the label and the note of `E-AUTO-STUCK` that say what to write
+/// instead (docs/proposals/named-conditions.md §5.3):
+///
+/// - in the right side of a named condition's `&&` or `||`, or of a
+///   statement's `∧`, where the left side (for `||`, its being false)
+///   would settle it: each side is a proposition on its own;
+/// - in the right side of `!(p) || …` or `!(p) && …`, where the test's
+///   outcome would settle it: a negated test is a `Bool`, which tells the
+///   right side nothing (SW-7691).
+fn how_to_write(cx: &mut Ctx, goal: &Value) -> Result<Option<(String, String)>> {
+    let Some(beside) = cx.auto_beside.clone() else {
+        return Ok(None);
+    };
+    if let Some(outcome) = &beside.negated {
+        if !settled_with(cx, goal, outcome.clone())? {
+            return Ok(None);
+        }
+        let label = "the left side would settle it, but a negated test is a `Bool`, which tells \
+                     the right side nothing";
+        let note = "write the left side as the opposite test, such as `a >= b` for `!(a < b)`";
+        return Ok(Some((label.to_string(), note.to_string())));
+    }
+    if beside.named || beside.and {
+        let assumption = match beside.and {
+            true => beside.left.clone(),
+            false => {
+                let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
+                stitchwort_core::value::apply(&cx.g(), not, beside.left.clone())?
+            }
+        };
+        if settled_with(cx, goal, assumption)? {
+            let left = cx.show(&beside.left);
+            let (symbol, would) = match beside.and {
+                true => ("∧", format!("the left side, `{left}`, would settle it")),
+                false => (
+                    "∨",
+                    format!("knowing that the left side, `{left}`, is false would settle it"),
+                ),
+            };
+            let label = match beside.named {
+                true => format!(
+                    "{would}, but each side of a named condition is a proposition on its own"
+                ),
+                false => {
+                    format!("{would}, but each side of `{symbol}` is a proposition on its own")
+                }
+            };
+            let note = match (beside.named, beside.and) {
+                (true, true) => format!(
+                    "leave out the name (`if {left} && …`: the right side then knows the left, \
+                     and so does the `then` branch), or nest: `if h: {left} then (if k: … then … \
+                     else …) else …`"
+                ),
+                (true, false) => format!(
+                    "leave out the name (`if {left} || …`: the right side then knows that the \
+                     left is false), or test one side at a time: `if h: {left} then … else if k: \
+                     … then … else …`"
+                ),
+                (false, _) => {
+                    format!("state it as two hypotheses, `(h: {left}) (k: …)`, or as `{left} → …`")
+                }
+            };
+            return Ok(Some((label, note)));
+        }
+    }
+    Ok(None)
+}
+
 /// Adds to `taking.parts` those of `proof: ty`: if `ty` is a conjunction
-/// `p ∧ q`, `And.left proof: p` and `And.right proof: q`; if it is a record
+/// `p ∧ q`, `And.left proof: p` and `And.right proof: q`; if it is `¬(p ∨
+/// q)`, `¬p` and `¬q` (`held => proof (Inl held)`, and `Inr`), so that the
+/// `else` branch of `if p || q` knows each; if it is a record
 /// of proofs, its fields ([`crate::facts::record_field_proofs`]); if it is a test
 /// fact with a reading, `proof` read as it; each followed by its own.
 /// `read` says whether a reading was used on the way to `proof`.
@@ -1300,7 +1542,11 @@ fn take_apart(
         }
         _ => None,
     };
-    let fields = if conjunction.is_none() {
+    let neither = match conjunction {
+        None => refuted_disjunction(cx, ty)?,
+        Some(_) => None,
+    };
+    let fields = if conjunction.is_none() && neither.is_none() {
         crate::facts::record_field_proofs(cx, &proof, ty)?
     } else {
         None
@@ -1308,6 +1554,7 @@ fn take_apart(
     if depth > MAX_PART_DEPTH {
         // Only a part with something left to take apart is a cut.
         taking.cut = conjunction.is_some()
+            || neither.is_some()
             || fields.as_ref().is_some_and(|f| !f.is_empty())
             || crate::reading::test_fact(cx, ty)?.is_some();
         return Ok(());
@@ -1334,6 +1581,28 @@ fn take_apart(
             let part = Term::app(head, proof.clone());
             taking.parts.push((part.clone(), part_ty.clone(), read));
             take_apart(cx, part, part_ty, depth + 1, read, taking)?;
+        }
+        return Ok(());
+    }
+    if let Some(sides) = neither {
+        let or = builtin_data(cx, Builtin::Or)?;
+        let not = cx.eval(&Term::Def(builtin_def(cx, Builtin::Not)?))?;
+        for (c, side) in sides.into_iter().enumerate() {
+            // `x => proof (Inl x)`; a `proof` made here, a lambda, takes
+            // its argument by substitution, so that no redex is left for
+            // the kernel to type.
+            let held = Term::Ctor(or, c, vec![Rc::new(Term::Var(0))]);
+            let body = match proof.strip_loc() {
+                Term::Lam(_, Icit::Explicit, body, _) => {
+                    body.shift(&g, 1, 1)?.instantiate(&g, &held)?
+                }
+                _ => Term::app(proof.shift(&g, 1, 0)?, held),
+            };
+            let unknown = stitchwort_core::ProofMark::Unknown;
+            let part = Term::Lam("held".into(), Icit::Explicit, Rc::new(body), unknown);
+            let part_ty = stitchwort_core::value::apply(&g, not.clone(), side)?;
+            taking.parts.push((part.clone(), part_ty.clone(), read));
+            take_apart(cx, part, &part_ty, depth + 1, read, taking)?;
         }
         return Ok(());
     }

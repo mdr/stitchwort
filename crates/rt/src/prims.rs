@@ -24,7 +24,7 @@ use stitchwort_core::native::Native;
 use stitchwort_core::partial::Primitive;
 
 use crate::ir::{HoleOp, PrimOp, Shapes};
-use crate::natives::{ArrayNative, FloatPrim, IntNative, TextNative};
+use crate::natives::{ArrayNative, BytesNative, FloatPrim, IntNative, TextNative};
 use crate::text::Text;
 use crate::value::{Delay, Fields, Value};
 
@@ -545,6 +545,7 @@ pub fn eval(s: &Shapes, op: PrimOp, args: &[&Value]) -> Value {
             eval_owned(s, op, args.iter().map(|v| (*v).clone()), NO_SITE)
         }
         PrimOp::Array(a) => array(s, op, a, args),
+        PrimOp::Bytes(b) => bytes(s, op, b, args),
         PrimOp::Effect(op) => {
             unreachable!("the machine runs the effect runtime's {op:?} on its frames")
         }
@@ -848,6 +849,182 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             Value::text(Text::join(parts.iter().copied(), None))
         }
         TextFold => bad(op, args[0]),
+    }
+}
+
+// ----------------------------------------------------------------- bytes
+
+/// A `Bytes`'s piece of its buffer.
+pub fn bytes_of(v: &Value) -> &crate::bytes::Bytes {
+    match v {
+        Value::Bytes(b) => b,
+        other => panic!("internal error: expected a `Bytes`, got {other:?}"),
+    }
+}
+
+/// A `Byte`: its number, which is under 256 ([`bytes_build_cost`] refused
+/// the list otherwise).
+fn byte_of(op: PrimOp, v: &Value) -> u8 {
+    match v {
+        Value::Nat(n) if *n < 256 => *n as u8,
+        other => bad(op, other),
+    }
+}
+
+/// Why a `Bytes` native can't build its result ([`bytes_build_cost`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BytesRefused {
+    /// The result would be longer than a `Bytes` can hold
+    /// ([`crate::bytes::MAX_LEN`]): the run is out of resources, whatever
+    /// its step limit.
+    TooLong,
+    /// A `Byte` in the list isn't a number under 256. Its record's proof
+    /// says it is, so that proof relies on an open goal (`?`) whose
+    /// statement is false: the run stops as it does at any place only such
+    /// a proof reaches (D3820), where the reference evaluator, which has no
+    /// buffer to fill, goes on with the number.
+    UnprovedByte,
+}
+
+/// The steps a native that builds a `Bytes` (`Bytes.append`,
+/// `Bytes.concat`, `Text.utf8`, and the constructor) is charged beyond its
+/// own, as [`text_build_cost`] charges the text builders: with `by_size` a
+/// step per eight bytes of a result joined from pieces. Or why it can't
+/// build it. Asked before the buffer is made, so [`bytes`] is only run on
+/// arguments this accepts.
+pub fn bytes_build_cost(
+    s: &Shapes,
+    op: PrimOp,
+    args: &[&Value],
+    by_size: bool,
+) -> Result<u64, BytesRefused> {
+    let PrimOp::Bytes(b) = op else { return Ok(0) };
+    let too_long = |len: u64| len > crate::bytes::MAX_LEN as u64;
+    let len = match b {
+        BytesNative::FromList => {
+            let mut len = 0u64;
+            for item in items(s, args[0]) {
+                if !matches!(item, Value::Nat(n) if *n < 256) {
+                    return Err(BytesRefused::UnprovedByte);
+                }
+                len += 1;
+            }
+            // Making the list was charged a step a cell.
+            return if too_long(len) {
+                Err(BytesRefused::TooLong)
+            } else {
+                Ok(0)
+            };
+        }
+        BytesNative::Append => bytes_of(args[0]).len() as u64 + bytes_of(args[1]).len() as u64,
+        BytesNative::Concat => items(s, args[0])
+            .map(|piece| bytes_of(piece).len() as u64)
+            .fold(0, u64::saturating_add),
+        BytesNative::Utf8 => text_of(args[0]).utf8_len() as u64,
+        _ => return Ok(0),
+    };
+    if too_long(len) {
+        Err(BytesRefused::TooLong)
+    } else if by_size {
+        Ok(len.div_ceil(8))
+    } else {
+        Ok(0)
+    }
+}
+
+/// A `Bytes` native: what the definition it replaces computes on the list
+/// of bytes (std/Bytes/Bytes.sw).
+fn bytes(s: &Shapes, op: PrimOp, b: BytesNative, args: &[&Value]) -> Value {
+    use crate::bytes::Bytes;
+    match b {
+        BytesNative::FromList => {
+            let buffer: Vec<u8> = items(s, args[0]).map(|v| byte_of(op, v)).collect();
+            Value::bytes(Bytes::whole(buffer))
+        }
+        BytesNative::ToList => list(
+            s,
+            bytes_of(args[0])
+                .as_slice()
+                .iter()
+                .map(|b| Value::Nat(u64::from(*b)))
+                .collect(),
+        ),
+        BytesNative::Length => Value::Nat(bytes_of(args[0]).len() as u64),
+        BytesNative::Get => match bytes_of(args[0]).get(position(args[1])) {
+            Some(b) => some(s, Value::Nat(u64::from(b))),
+            None => Value::Tag(s.none),
+        },
+        // The first `count` bytes, or all of them.
+        BytesNative::Take => {
+            let b = bytes_of(args[0]);
+            let n = position(args[1]);
+            if n >= b.len() {
+                args[0].clone()
+            } else {
+                Value::bytes(b.prefix(n))
+            }
+        }
+        // The bytes after the first `count`, or none.
+        BytesNative::Drop => match position(args[1]) {
+            0 => args[0].clone(),
+            n => Value::bytes(bytes_of(args[0]).skip(n)),
+        },
+        // `Bytes.slice bytes from to`, which is `(bytes.drop from).take (to
+        // - from)`: the start stops at the end, and the length at what is
+        // left.
+        BytesNative::Slice => {
+            let b = bytes_of(args[0]);
+            let (from, to) = (position(args[1]), position(args[2]));
+            let start = from.min(b.len());
+            let end = start + to.saturating_sub(from).min(b.len() - start);
+            Value::bytes(b.slice(start, end))
+        }
+        BytesNative::Uncons => {
+            let b = bytes_of(args[0]);
+            match b.get(0) {
+                None => Value::Tag(s.none),
+                Some(first) => some(
+                    s,
+                    cells::pair(s, Value::Nat(u64::from(first)), Value::bytes(b.skip(1))),
+                ),
+            }
+        }
+        BytesNative::Append => {
+            let (a, b) = (bytes_of(args[0]), bytes_of(args[1]));
+            if a.is_empty() {
+                return args[1].clone();
+            }
+            if b.is_empty() {
+                return args[0].clone();
+            }
+            Value::bytes(Bytes::concat([a, b].into_iter()))
+        }
+        BytesNative::Concat => {
+            let pieces: smallvec::SmallVec<[&Bytes; 8]> = items(s, args[0]).map(bytes_of).collect();
+            Value::bytes(Bytes::concat(pieces.iter().copied()))
+        }
+        BytesNative::StartsWith => boolean(
+            s,
+            bytes_of(args[0])
+                .as_slice()
+                .starts_with(bytes_of(args[1]).as_slice()),
+        ),
+        BytesNative::Find => {
+            match bytes_of(args[0]).find(position(args[1]), bytes_of(args[2]).as_slice()) {
+                Some(at) => some(s, Value::Nat(at as u64)),
+                None => Value::Tag(s.none),
+            }
+        }
+        BytesNative::DecEq => decision(s, bytes_of(args[0]) == bytes_of(args[1])),
+        // `Text.utf8 text`: an ASCII buffer's bytes are its UTF-8 already.
+        BytesNative::Utf8 => Value::bytes(Bytes::from(text_of(args[0]).to_str().as_bytes())),
+        // `Bytes.toText bytes`: Rust's check is the strict one the
+        // definition makes (RFC 3629: shortest forms only, no surrogates,
+        // nothing above U+10FFFF).
+        BytesNative::ToText => match std::str::from_utf8(bytes_of(args[0]).as_slice()) {
+            Ok(text) => some(s, Value::text(Text::from(text))),
+            Err(_) => Value::Tag(s.none),
+        },
     }
 }
 
@@ -1567,6 +1744,13 @@ mod text_chars_tests {
             random_seed: 0,
             args: 0,
             print_error: 0,
+            host: 0,
+            wire_absent: 0,
+            wire_number: 0,
+            wire_words: 0,
+            wire_items: 0,
+            wire_bytes: 0,
+            bytes_buffered: 0,
             console_record: 0,
             stop: 0,
             files: FileShapes::NONE,

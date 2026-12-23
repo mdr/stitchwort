@@ -1,0 +1,18 @@
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits world.parcels = [], weight = { grams = grams✝¹, ok = ok✝ } (fallback), (List.decEq Std.Char.decEq chars✝¹ ['R', 'O', 'C', 'K', 'A', 'L', 'L']).holds = True, booking = { postcode = MkText chars✝¹, grams = grams✝ } (fallback), postcode✝ = MkText chars✝¹ (fallback), user = UserId (MkText chars✝) (fallback), value✝ = MkText chars✝ (fallback)
+     ╭─[ bug-half-done.sw:352:36 ]
+     │
+ 352 │                 | return weight => cases
+     │                                    ──┬──  
+     │                                      ╰──── this `cases`
+     │ 
+     │ Note 1: goal: [{ owner = UserId (MkText chars✝), postcode = MkText chars✝¹, weight = { grams = grams✝¹, ok = ok✝ }, pence = 0 }] = []
+     │ 
+     │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+     │ 
+     │ Note 3: it split `weight`, `booking`, `postcode✝`, `user`, `value✝` as a fallback, though the goal wasn't stuck on them
+     │ 
+     │ Note 4: 1 other case couldn't be closed either
+     │ 
+     │ Note 5: 1 other case was closed (1 by `arithmetic`)
+─────╯
+1 error: in `Parcels.refusedBookingStoresNothing`

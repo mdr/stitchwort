@@ -44,6 +44,7 @@ use stitchwort_core::ResourceError;
 
 use crate::effect::EffectCounts;
 use crate::files;
+use crate::host::table::{HostState, MAX_DEPTH, Wire};
 use crate::host::{NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, write_text};
 use crate::ir::{Ability, MainRow, Program, Shapes};
 use crate::machine::Machine;
@@ -658,6 +659,8 @@ struct Runner<'t, E> {
     marks: Vec<usize>,
     limits: Limits,
     lines: usize,
+    /// What `IO.host`'s operations keep between calls.
+    host: HostState,
     counts: RouteCounts,
     /// What `IO.console` and `IO.keysMode` do.
     terminal: Box<dyn Terminal + 't>,
@@ -700,6 +703,7 @@ impl<'t, E: Executor> Runner<'t, E> {
             marks: Vec::new(),
             limits,
             lines: 0,
+            host: HostState::default(),
             counts: RouteCounts::default(),
             terminal,
             waiting: None,
@@ -1263,9 +1267,93 @@ impl<'t, E: Executor> Runner<'t, E> {
             self.terminal.keys_mode(false, output)?;
             crate::host::print_error(output, &crate::prims::text_of(&field()).to_str())?;
             Value::Tag(s.unit)
+        } else if tag == s.host {
+            // The argument is a pair of the name and the wire.
+            let Value::Data(_, call) = field() else {
+                // Not the value: an argument may be a secret.
+                panic!("internal error: `host` of something that isn't a pair")
+            };
+            let name = crate::prims::text_of(&call[0]).to_str();
+            let Some(argument) = wire_of(&s, &call[1], MAX_DEPTH) else {
+                return Err(RunError::WireTooDeep);
+            };
+            // As before a read: what the program printed before it waits
+            // ("listening on 8080") is seen while it waits.
+            if crate::host::table::waits(&name) {
+                output.flush().map_err(RunError::Write)?;
+            }
+            match crate::host::table::perform(&mut self.host, &name, argument) {
+                Some(answer) => wire_value(&s, answer),
+                None => {
+                    return Err(RunError::NoHostOperation {
+                        name: name.into_owned(),
+                    });
+                }
+            }
         } else {
             panic!("internal error: an unknown `IO` operation {io:?}")
         })
+    }
+}
+
+/// A `Host.Wire` value as plain data, or `None` if its `Items` nest more
+/// than `room` deep. A checked program's is always one of the five
+/// constructors.
+fn wire_of(s: &Shapes, value: &Value, room: usize) -> Option<Wire> {
+    Some(match value {
+        Value::Data(tag, fields) if *tag == s.wire_number => match &fields[0] {
+            Value::Int(n) => Wire::Number((*n).into()),
+            Value::BigInt(n) => Wire::Number((**n).clone()),
+            _ => Wire::Absent,
+        },
+        Value::Data(tag, fields) if *tag == s.wire_words => {
+            Wire::Words(crate::prims::text_of(&fields[0]).to_string())
+        }
+        Value::Data(tag, fields) if *tag == s.wire_items => Wire::Items(
+            crate::prims::items(s, &fields[0])
+                .map(|item| wire_of(s, item, room.checked_sub(1)?))
+                .collect::<Option<_>>()?,
+        ),
+        Value::Data(tag, fields) if *tag == s.wire_bytes => match &fields[0] {
+            Value::Bytes(bytes) => Wire::Bytes(bytes.as_slice().to_vec()),
+            // A `Bytes` that is its list (`Shapes::bytes_buffered`), each
+            // byte its number.
+            listed => Wire::Bytes(
+                crate::prims::items(s, listed)
+                    .map(|byte| match byte {
+                        Value::Nat(n) => *n as u8,
+                        _ => 0,
+                    })
+                    .collect(),
+            ),
+        },
+        _ => Wire::Absent,
+    })
+}
+
+/// Plain data as a `Host.Wire` value. An answer nests no deeper than the
+/// operation that made it chose to.
+fn wire_value(s: &Shapes, wire: Wire) -> Value {
+    match wire {
+        Wire::Absent => Value::Tag(s.wire_absent),
+        Wire::Number(n) => cells::wire_number(s, Value::int(n)),
+        Wire::Words(text) => cells::wire_words(s, Value::text(Text::from(text))),
+        Wire::Items(items) => {
+            let items = items.into_iter().map(|item| wire_value(s, item)).collect();
+            cells::wire_items(s, crate::prims::list(s, items))
+        }
+        // An answer longer than a `Bytes` can hold is cut to what one can:
+        // no operation gives one, and a run mustn't end in a panic here.
+        Wire::Bytes(mut bytes) => {
+            bytes.truncate(crate::bytes::MAX_LEN);
+            let bytes = if s.bytes_buffered == 1 {
+                Value::bytes(crate::bytes::Bytes::whole(bytes))
+            } else {
+                let numbers = bytes.into_iter().map(|b| Value::Nat(u64::from(b)));
+                crate::prims::list(s, numbers.collect())
+            };
+            cells::wire_bytes(s, bytes)
+        }
     }
 }
 
