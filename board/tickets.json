@@ -1,5 +1,5 @@
 {
-  "next": 7683,
+  "next": 7684,
   "tickets": [
     {
       "id": 47,
@@ -72394,7 +72394,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).",
+      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72581,6 +72581,20 @@
       ],
       "epic": "microservice",
       "body": "Found by SW-7671.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7683,
+      "title": "A new type in a std library file can't derive Ord: internal error, as library files get no generated T.ext",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7670, which made Instant a record instead. A two-line guard in crates/elab/src/derive_ord.rs, as new_types.rs has for Add, gives it a record's order; passed to SW-7679's lane.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
