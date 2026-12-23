@@ -1215,6 +1215,11 @@ test "Http.Reader: the same under small limits" := (List.range 200 300).all (n =
     (Http.Wire.Tests.generated n)
     (Http.Wire.Tests.roll n)
     (limits := { requestLine = 30, headers = 50, headerLines = 3, body = 10 }))
+-- The pins count, of the 200 cases, those whose last answer is a refusal
+-- and those that end part-way through a request; the other 63 end with a
+-- whole request. They move when the generator or the reader's rules do:
+-- every `http://h/x` case is refused (its host isn't `Host`'s), and so is
+-- a path that damage leaves with an empty segment.
 test "Http.Reader: the generated requests are a mix of whole, refused and unfinished" :=
   let last := (List.range 0 200).map (n =>
     ((Http.Wire.Tests.readAll (Http.Wire.Tests.generated n)).reverse.head.getOr "more").take 7)
