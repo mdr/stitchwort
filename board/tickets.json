@@ -72027,7 +72027,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.\n\n23 Dec 17:30: more shapes from SW-7616's review (finding 1, with one-line reproducers in docs/reviews/SW-7616-review.md): rewrite repeatedly [h] with a closed rule and goal has reads of its own that the fix didn't reach; a left side one unfolding step away; an existential's witness left open. All as before the fix. rewrite repeatedly is the one to do first: it needs no decision.",
+      "body": "Left by SW-7616; writing the argument out (rewrite h n) works. The general answer is a memory limit for a check (D3754, docs/proposals/memory-limit.md, deferred by Matt on 27 Nov 2026): these are real programs for it, as is the Mac running out of memory on 23 Dec (SW-7631). A limit on one number's size would refuse programs that finish today with numbers under 8 GB, so it is Matt's decision.\n\n23 Dec 17:30: more shapes from SW-7616's review (finding 1, with one-line reproducers in docs/reviews/SW-7616-review.md): rewrite repeatedly [h] with a closed rule and goal has reads of its own that the fix didn't reach; a left side one unfolding step away; an existential's witness left open. All as before the fix. rewrite repeatedly is the one to do first: it needs no decision.\n\n23 Dec 18:25: rewrite repeatedly is done in SW-7651. Also left, for the memory limit or a search that computes the goal a layer at a time: p98 and p99 (a left side one unfolding step away), rewrite repeatedly with a second copy hidden in the computed form, and with no rule that fits and a huge goal left. A looping rewrite repeatedly on a huge call can run over a minute (500 steps, each to the word limit).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72093,13 +72093,13 @@
     {
       "id": 7651,
       "title": "rewrite repeatedly runs out of memory on a goal stating a huge computation",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.",
+      "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.\n\n23 Dec 18:25: built, Opus, 34 min (est. 25): rewrite repeatedly [h] on a huge call finishes in 1 to 3 s at about 200 MB; 25 forced probes and 8 at the real limit give identical terms. Two shapes left (p98, p99): a copy of the left side only in what the goal computes to needs a search a layer at a time. Short Fable review started.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
