@@ -949,7 +949,7 @@ fn enter(
     let mut solved = kernel::reread(&g, level, &parts.concat())?.into_iter();
     let mut take = |n: usize| solved.by_ref().take(n).collect::<Vec<_>>();
     let (params, indices, result) = (take(params.len()), take(indices.len()), take(result.len()));
-    let parts = [&cx.env[..], &cx.types, &[goal]].concat();
+    let parts = [&cx.env[..], &cx.types_to_refine(), &[goal]].concat();
     let mut written = kernel::reread_kept(&g, level, &parts)?.into_iter();
     let env: Vec<Value> = written.by_ref().take(cx.env.len()).collect();
     let types: Vec<Value> = written.by_ref().take(cx.types.len()).collect();
@@ -976,6 +976,7 @@ fn enter(
     env.extend_from_slice(&scope.env[base..]);
     let mut types: Vec<Value> = done.by_ref().take(base).collect();
     types.extend_from_slice(&scope.types[base..]);
+    cx.put_back_unrefined(&mut types);
     let goal = done.next().expect("the goal");
     cx.set_values(env, types);
     Ok(Entered::Solved(goal))
