@@ -25,11 +25,25 @@ import Http.Reading (More, Complete, Refused)
 --| always ended it (status 143 for SIGTERM), whatever a client is doing.
 --| Connections waiting that were never accepted are refused.
 --|
+--| A slow client doesn't cost the service its clean end. Once asked to
+--| stop, a request still arriving has a quarter of `stopTime` more to
+--| finish arriving, however much of `requestTime` it had left: then it is
+--| answered 408 like any late request, and a connection that has sent
+--| nothing is closed. The loop looks for the stop every quarter of
+--| `stopTime` while it reads, so half is gone at most before the answer
+--| is written. What can still run past the limit is a handler, or a
+--| client who takes the answer slower than `stopTime` allows
+--| (`sendTime` is longer).
+--|
 --| After an answer the connection is closed in stages (RFC 9112 §9.6): the
 --| server says it will send no more, reads and drops what the client is
 --| still sending, for a second or 256 KiB at most, and only then closes.
 --| Closed at once with the client's bytes unread, the connection would be
---| reset, and the client could lose the answer before reading it.
+--| reset, and the client could lose the answer before reading it. A client
+--| that goes on sending past those limits is reset all the same, and on
+--| macOS and the BSDs a reset throws away what the client hasn't read
+--| yet: one that sends for over a second after its answer and reads late
+--| loses the answer there.
 --|
 --| It prints one line when it is listening, and one for each 500 with the
 --| reason, which the client is never sent. Nothing else. The path in that
@@ -46,8 +60,16 @@ type Http.Serve.Settings = {
   retryPause: Duration := Duration.ofMillis 100,
   drainTime: Duration := Duration.ofSeconds 1,
   drainBytes: Nat := 262144,
-  stopTime: Duration := Duration.ofSeconds 8 -- once asked to stop, how long the request in hand has before the program is ended anyway
+  stopTime: Duration := Duration.ofSeconds 8 -- once asked to stop, how long the request in hand has before the program is ended anyway; a request still arriving gets a quarter of it
 }
+
+--| A quarter of `settings.stopTime`, in microseconds: how often the loop
+--| looks for a stop while it reads a request, and how much longer the
+--| request has to arrive once one is seen. Two quarters at most go by
+--| before the answer, which leaves the other two for writing it and
+--| closing. Never under 10 ms, so a `stopTime` of nothing doesn't make
+--| reading a busy loop.
+def Http.Serve.stopShare (settings: Http.Serve.Settings): Nat := Nat.max (settings.stopTime.toMicros / 4) 10000
 
 --| What the loop asks of whoever runs it, besides `Net`: how long the
 --| program has run, a pause, and somewhere to print a line. They are
@@ -104,8 +126,14 @@ def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (
 --| One request read from `socket` and answered, or given up on. `reader`
 --| holds what has arrived; `deadline` is when, by `host.elapsed` in
 --| microseconds, the whole request must have. Bytes after the first request are never looked at.
+--|
+--| `stopping` says the program was already seen to be asked to stop, and
+--| `deadline` brought forward for it: the first time [`Net.askedToStop`]
+--| says so, the deadline becomes [`Http.Serve.stopShare`] from then, if
+--| that is sooner. Until then no `receive` waits longer than that share,
+--| so a stop is seen while a client is silent.
 def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings)
-    (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (deadline: Nat) (reader: Http.Reader):
+    (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (deadline: Nat) (stopping: Bool) (reader: Http.Reader):
     {Net, Partial | r} () :=
   let late: () → {Net, Partial | r} () := () =>
     if reader.isIdle then ()
@@ -123,12 +151,19 @@ def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings
     | Refused refusal => Http.Serve.write host settings socket Http.Method.Get refusal.toResponse
     | More =>
       let now := (host.elapsed ()).toMicros
-      if deadline ≤ now then late ()
+      let share := Http.Serve.stopShare settings
+      let asked := if stopping then True else Net.askedToStop ()
+      let due := if asked ∧ ¬stopping then Nat.min deadline (now + share) else deadline
+      if due ≤ now then late ()
       else
-        match Net.receive (socket, Duration.ofMicros (deadline - now)) with
+        let left := due - now
+        let wait := if asked then left else Nat.min left share
+        match Net.receive (socket, Duration.ofMicros wait) with
           | Ok (Net.Received.Arrived bytes) =>
-            Http.Serve.converse host settings respond socket deadline (reader.feed bytes)
-          | Ok Net.Received.TimedOut => late ()
+            Http.Serve.converse host settings respond socket due asked (reader.feed bytes)
+          | Ok Net.Received.TimedOut =>
+            -- A wait cut short to look for a stop isn't the request's time running out.
+            if wait == left then late () else Http.Serve.converse host settings respond socket due asked reader
           | Ok Net.Received.Closed => ()
           | Err _ => ()
 
@@ -140,7 +175,7 @@ def Http.Serve.connection (host: Http.Serve.Host r) (settings: Http.Serve.Settin
   let deadline := (host.elapsed ()).toMicros + settings.requestTime.toMicros
   let _ := Fail.toResult (() =>
     Fail.closing (() => socket) Net.close (held =>
-      Http.Serve.converse host settings respond held deadline (Http.Reader.start (limits := settings.limits))))
+      Http.Serve.converse host settings respond held deadline False (Http.Reader.start (limits := settings.limits))))
   ()
 
 --| Connections, one after another, until the listener is told to stop.
@@ -172,21 +207,28 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
       host.say "listening on ${Http.Serve.address reach}:${listening.port}"
       Http.Serve.loop host settings respond listening.listener
 
---| Serves `routes` on `port` until the program is stopped:
---| `def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes`.
---| A list in which a route can never answer doesn't compile
---| ([`Http.Routes.hidden`]). It listens on this machine only unless
---| `reach` is `Net.Interface.Everywhere`, which a container needs.
+--| Serves `respond` on `port` until the program is stopped: the server of
+--| [`Http.serve`], for a service written as a function from a request to
+--| its response. Use it when the handlers perform an ability of the
+--| program's own: the ability goes on `respond`'s arrow, and is handled
+--| round the server.
 --|
---| Whatever the routes' handlers perform besides refusing and failing
---| (`e`) is for the caller to handle: round the whole server, or inside
---| each handler.
+--| ```
+--| def respond (request: Http.Request): {Throw Http.ApiError, Fail, Log} Http.Response :=
+--|   Http.Routes.respond [...] request
+--|
+--| def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
+--| ```
+--|
+--| For routes whose handlers only refuse and fail, [`Http.serve`] takes
+--| the list itself. It listens on this machine only unless `reach` is
+--| `Net.Interface.Everywhere`, which a container needs.
 --|
 --| It returns when the program is asked to stop (SIGTERM or SIGINT), once
 --| the request in hand is answered: it asks for a clean stop
---| ([`Net.stopCleanly`]) within `settings.stopTime`.
-def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
-    [auto reachable: Http.Routes.hidden routes = []]
+--| ([`Net.stopCleanly`]) within `settings.stopTime`, and a request still
+--| arriving then is given a quarter of that to finish before its 408.
+def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
   Net.stopCleanly settings.stopTime
@@ -200,7 +242,26 @@ def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
       reach
       port
       settings
-      (request => Http.outcome (Http.Routes.respondUnchecked routes) request))
+      (request => Http.outcome respond request))
+
+--| Serves `routes` on `port` until the program is stopped:
+--| `def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes`.
+--| A list in which a route can never answer doesn't compile
+--| ([`Http.Routes.hidden`]). It listens on this machine only unless
+--| `reach` is `Net.Interface.Everywhere`, which a container needs.
+--|
+--| Whatever the routes' handlers perform besides refusing and failing
+--| (`e`) is for the caller to handle, round the whole server. When they
+--| perform an ability of the program's own, write the service as a
+--| function and serve it with [`Http.serveWith`], which this calls.
+--|
+--| It returns when the program is asked to stop (SIGTERM or SIGINT), once
+--| the request in hand is answered ([`Http.serveWith`]).
+def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
+    [auto reachable: Http.Routes.hidden routes = []]
+    (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
+    {IO, Fail, Partial | e} () :=
+  Http.serveWith (port := port) (Http.Routes.respondUnchecked routes) (reach := reach) (settings := settings)
 
 -- Tests, against scripted callers: no network.
 
@@ -397,3 +458,27 @@ test "Http.serve: a caller who sends for ever after the answer is left at the by
     [Net.Step.Says Http.Tests.Serve.hello.utf8]
   ]
   (run.heard, run.open, run.unsaid) == ([Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [36, 0])
+test "Http.serve: asked to stop while a request trickles in without end, it answers 408 a quarter of the stop time on and ends" :=
+  let trickle := Http.Tests.Serve.slowly (Duration.ofMillis 100) (List.replicate 400 (Net.Step.Says "n".utf8))
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says "GET /zo".utf8, ..trickle], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (stopAfter := Some 1)
+  (run.ended, Http.Tests.Serve.statuses run, run.open, run.millis)
+    == (Ok (), ["HTTP/1.1 408 Request Timeout"], [False], 3000)
+test "Http.serve: asked to stop, a caller silent part-way gets its 408 in 2 seconds, not 30, and one who sent nothing is closed" :=
+  let unasked := Http.Tests.Serve.run [[Net.Step.Says "GET /hel".utf8]]
+  let partWay := Http.Tests.Serve.run [[Net.Step.Says "GET /hel".utf8]] (stopAfter := Some 1)
+  let nothing := Http.Tests.Serve.run [[]] (stopAfter := Some 1)
+  (Http.Tests.Serve.statuses unasked, unasked.millis) == (["HTTP/1.1 408 Request Timeout"], 31000)
+    ∧ (partWay.ended, Http.Tests.Serve.statuses partWay, partWay.millis)
+      == (Ok (), ["HTTP/1.1 408 Request Timeout"], 3000)
+    ∧ (nothing.ended, nothing.heard, nothing.open, nothing.millis) == (Ok (), [""], [False], 2000)
+test "Http.serve: a HEAD of a Get route has its status, its headers and its body's length, and no body" :=
+  let over := (request: Text) =>
+    (Http.Test.overBytes Http.Tests.heads.answer
+      "${request} HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n".utf8).toTextLossy
+  -- The handler names the method it saw, so the two bodies differ by a letter.
+  let head := (length: Text) =>
+    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncache-control: no-store\r\ncontent-length: ${length}\r\nconnection: close\r\n\r\n"
+  over "HEAD /parcels/7" == head "18" ∧ over "GET /parcels/7" == head "17" ++ "\"parcel 7 by GET\""

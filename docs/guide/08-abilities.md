@@ -391,7 +391,7 @@ A choice always backs up: when one alternative fails, the next starts from the s
 
 ### Lex, then parse
 
-A grammar with operators and brackets is easier in two passes: a lexer reads the characters into tokens, and a parser reads the tokens. Both are written with the same combinators. A lexer is a `{Parse Char}` parser whose value is a token wrapped in `Parse.located`, which keeps where the token was read (`offset` and `length`, in characters); a token parser is a `{Parse (Parse.Located Token)}` parser, and `Parse.tokens` runs the two one after the other:
+A grammar with operators and brackets is easier in two passes: a lexer reads the characters into tokens, and a parser reads the tokens. Both are written with the same combinators. A lexer is a `{Parse Char}` parser that gives the tokens, each a `Parse.Located Token`, which keeps where the token was read (`offset` and `length`, in characters). `Parse.lexer blanks token` makes one from a parser of what separates tokens and a parser of one token: it reads the blanks before the first token, between tokens and after the last one. A token parser is a `{Parse (Parse.Located Token)}` parser, and `Parse.tokens` runs the two one after the other:
 
 <!-- snippet: abilities.sw#lex-parse -->
 ```stitchwort
@@ -409,25 +409,22 @@ type Expr =
   | Add (left: Expr) (right: Expr)
   | Mul (left: Expr) (right: Expr)
 
-def lexToken(): {Parse Char} Parse.Located Token :=
-  Parse.spaces()
-  Parse.located (() =>
-    Parse.oneOf [
-      () => Num nat(),
-      () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
-      () =>
-        char '+'
-        Plus,
-      () =>
-        char '*'
-        Times,
-      () =>
-        char '('
-        Open,
-      () =>
-        char ')'
-        Close
-    ])
+def token(): {Parse Char} Token := Parse.oneOf [
+  () => Num nat(),
+  () => Name (Parse.takeWhile1 "a name" Char.isAsciiLetter),
+  () =>
+    char '+'
+    Plus,
+  () =>
+    char '*'
+    Times,
+  () =>
+    char '('
+    Open,
+  () =>
+    char ')'
+    Close
+]
 
 def operandOf (token: Parse.Located Token): Option Expr :=
   token
@@ -457,10 +454,11 @@ def expression(): {Parse (Parse.Located Token)} Expr := Parse.recursive (self =>
     symbol "'+'" Plus
     (left right => Add left right)))
 
-def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.many lexToken) expression
+def parseExpression (input: Text): {Fail} Expr := Parse.tokens input (() => Parse.lexer Parse.spaces token) expression
 
 test "lex, then parse" :=
   toResult (() => parseExpression "1 + 2 * (x + 3)") == Ok (Add (Lit 1) (Mul (Lit 2) (Add (Var "x") (Lit 3))))
+test "spaces around the tokens" := toResult (() => parseExpression " 1 + 2 ") == Ok (Add (Lit 1) (Lit 2))
 test "a bad token" :=
   toResult (() => parseExpression "1 + * 2") == Err "line 1, column 5: expected an operand or '(', got '*'"
 test "the end of the input" :=
@@ -468,10 +466,10 @@ test "the end of the input" :=
     == Err "line 1, column 7: expected '*', '+' or ')', got the end of the input"
 test "a character no token starts with" :=
   toResult (() => parseExpression "1 + ?")
-    == Err "line 1, column 5: expected a number, a name, '+', '*', '(' or ')', got '?'"
+    == Err "line 1, column 5: expected a number, a name, '+', '*', '(', ')' or the end of the line, got '?'"
 ```
 
-`Parse.one what select` reads the next token if `select` gives a value for it and fails with "expected `what`" if not, so `operandOf` says which tokens are operands and what an operand means. `Parse.span1` is the same for a run of tokens that pass a test (`takeWhile1` for any items). A selector is a named function, with the token's type written, because a record pattern in a lambda (`match some | { value = Num value, .. } => …`) needs to know the type it matches where the lambda is checked, and that type is only known from the parser's signature once the call is done. The rest is as for characters: `oneOf`, `many`, `chainLeft` and `recursive` work on tokens, and so do the `Parse.Reads` and `Parse.Runs` lemmas. A recursive rule that passes something down, such as the layout a nested part is read at, is `Parse.recursiveWith (self argument => …) first`, with `self` taking the argument. A lexer in which every character belongs to some token (spaces and comments included) is `Parse.locatedToEnd lexeme`, where `lexeme` reads one token from the characters left: it keeps no handler per token, so it is about a third faster than `many` of `located` (a lexeme that fails then fails the whole lex). A lexer with something to give besides its tokens, such as the comments after the last one, returns a pair and goes through `Parse.tokensWith`, whose parser takes the second part. `Parse.lastRead start Parse.mark()` is the last item read since `start`.
+`Parse.one what select` reads the next token if `select` gives a value for it and fails with "expected `what`" if not, so `operandOf` says which tokens are operands and what an operand means. `Parse.span1` is the same for a run of tokens that pass a test (`takeWhile1` for any items). A selector is a named function, with the token's type written, because a record pattern in a lambda (`match some | { value = Num value, .. } => …`) needs to know the type it matches where the lambda is checked, and that type is only known from the parser's signature once the call is done. The rest is as for characters: `oneOf`, `many`, `chainLeft` and `recursive` work on tokens, and so do the `Parse.Reads` and `Parse.Runs` lemmas. A recursive rule that passes something down, such as the layout a nested part is read at, is `Parse.recursiveWith (self argument => …) first`, with `self` taking the argument. A lexer written by hand wraps each token in `Parse.located`, and has to read the blanks after the last token as well as those before each one: `Parse.many` of "spaces, then a token" stops before the spaces that end `"1 + 2 "`, and the parse fails there. A lexer in which every character belongs to some token (spaces and comments included) is `Parse.locatedToEnd lexeme`, where `lexeme` reads one token from the characters left: it keeps no handler per token, so it is about a third faster than `many` of `located` (a lexeme that fails then fails the whole lex). A lexer with something to give besides its tokens, such as the comments after the last one, returns a pair and goes through `Parse.tokensWith`, whose parser takes the second part. `Parse.lastRead start Parse.mark()` is the last item read since `start`.
 
 Errors are in the source's terms. A failure in the lexer reads as it does for `Parse.all`. A failure in the token parser names the line and column of the token it stopped at, what it expected, and the token as it was written (`got '*'`), or "got the end of the input" when it ran out; `Parse.tokens` works these out from each token's `offset` and `length`, so a token needs no `Show`. To keep the failure itself and map it your own way, run `Parse.run tokens parser`: its `offset` counts tokens.
 
@@ -542,7 +540,7 @@ Listening on a port is `Http.serve`, after the routes below.
 
 ## Routes
 
-A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. Shorten the names with `import Std.Http (Hole, Path, Route)`.
+A `match` is a route table that can only be run. `Http.Routes` is one that can also be read: a list of routes, each a method, a path and a handler. From the list the library answers 405 with the methods an address does take, prints the service's listing, and checks that no route hides another. A `Get` route answers `HEAD` too: the handler runs as for a `GET` (the request it sees says `Head`), and the server sends the same status and headers, with the body's length and no body. A route written for `Head` at the same address is used instead, wherever it is in the list, and a 405's `allow` names `HEAD` beside `GET`. Shorten the names with `import Std.Http (Hole, Path, Route)`.
 
 A path is built with pipes. `Path.from "shelves"` starts one, `.at` adds a fixed segment, `.hole` a segment read as a value, `.query` a query parameter that may be absent, and `.body T` the request's JSON body, last. The path's type says what its holes hold, in order: `Path Nat`, `Path (Shelf, Nat)`. A `Hole` says how a segment is read and printed: `Hole.nat "place"`, `Hole.text "title"`, and for a type of your own `.as` (a wrapper) or `.refine` (only some values). `Route.on method path handler` gives the handler exactly what the path holds, so a second hole is a pair; a path with no holes takes `Route.fixed` and a handler of `()`. A handler that wants the request itself asks for it with `|> .request` on the route's path, and gets it as one more value.
 
@@ -724,7 +722,7 @@ def main(): {IO} () := Net.real (() =>
 
 `Net.scriptedWith` does the same with failures: a `listen` or `send` that answers an error, or `accept`s that fail before a caller gets through, or (`stopAfter`) the program asked to stop while it serves a caller. No time passes in either, so a silent caller times out at every `receive`. A loop that keeps a limit on a whole request, by reading `Clock.elapsed`, is tested with `Net.scriptedTimed` inside `Clock.fixed`: there each `receive` moves the clock on by as long as it waited, and a caller's `Waits length` step is a silence of that length, so a caller who says a byte every two seconds runs into a three-second limit.
 
-A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. `Http.serve` does this itself. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`". The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
+A signal that ends a program ends it at once. A server that calls `Net.stopCleanly (within := Duration.ofSeconds 8)` first is asked instead: from the first SIGTERM or Ctrl-C every `accept` answers `Err Stopping`, so a loop that leaves on `Stopping`, as `serve` above does, finishes the caller it has and returns. If the program is still running when the time is up, or a second signal comes, it is ended as before. A loop in the middle of a conversation asks `Net.askedToStop ()`, which answers at once. `Http.serve` does all this itself: once asked, a request still arriving gets a quarter of the stop time to finish, then a 408, so a slow client doesn't keep the service from ending with status 0. `stitchwort run`, `--native` and a built executable have sockets, on Linux and macOS; under `--js` and in the playground a program that reaches `Net.listen` stops with "this runner can't perform `net.listen`". The loops above count their turns so that the test can call them; a server that runs until it is stopped is `Partial` ([chapter 7](07-recursion.md)).
 
 ## Files
 

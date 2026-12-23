@@ -119,6 +119,11 @@ value (host-abilities.md §0, point 2).
 
 ## 3. Stopping a waiting `accept`
 
+Added with SW-7758: `Net.askedToStop ()` (host operation `stop.asked`, a
+zero-time poll of the same pipe) says whether the stop has been asked,
+for a loop that is reading a request and won't reach `accept` soon.
+`Http.serve` uses it to bring a slow request's deadline forward.
+
 running-a-service.md §8 left open whether another thread can wake a
 blocked `accept`. With `poll` the question goes away: `HostState` owns a
 pipe that `accept` polls beside the listener. Stage C's `stop.heed` gives

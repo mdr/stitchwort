@@ -1618,16 +1618,17 @@ impl Elaborator {
                     at = inner;
                 }
                 // A library function `f x y`: its declaration's written
-                // result type, as for a method below. A definition of
-                // the module itself is `module.rs`'s to read.
+                // result type, as for a method below. That includes a
+                // function of the library file being checked, which the
+                // index read the same way when it worked out the file's
+                // edges: the two must agree on what a `let p <- e` needs
+                // (`Construct::Bind`). A program's own definition is in
+                // no library file, and is `module.rs`'s to read.
                 Receiver::Call(name, applied) => {
-                    let Resolved::Found {
-                        global, rest, key, ..
-                    } = self.resolve(&name.text)
-                    else {
+                    let Resolved::Found { rest, key, .. } = self.resolve(&name.text) else {
                         return None;
                     };
-                    if !rest.is_empty() || matches!(global, Global::Unchecked(_)) {
+                    if !rest.is_empty() {
                         return None;
                     }
                     let file = &index.files[index.owner(key)?];
