@@ -24,7 +24,10 @@
 //!   copy is called from a body that isn't a copy, or from a copy so called;
 //!   and where the copy does borrow more. The inference itself is run with a
 //!   copy of every candidate, and those not wanted are dropped, until none
-//!   is. The two kinds of copy share one cap ([`crate::reuse`]).
+//!   is. Capped as reuse's copies are ([`crate::reuse`]), but apart from them
+//!   and after, so a program that reaches both caps grows by a quarter and then
+//!   by a quarter of that, 56% in all. One cap for both would leave a program
+//!   with many reuse copies none that lend.
 //! - **Not copied:** a copy that takes a reuse token. A function that has
 //!   such copies can have a lending one too.
 //! - **Which calls.** Not decided here. A copy is an exact clone, which nothing in
@@ -118,17 +121,7 @@ fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
             (!lends.is_empty()).then_some((g as u32, lends))
         })
         .collect();
-    // What the reuse copies have used of the caps.
-    let mut reused = (0, 0);
-    for global in &program.globals {
-        if let (Reuse::Copy { .. }, GlobalKind::Function { body, .. }) =
-            (&global.reuse, &global.kind)
-        {
-            reused = (reused.0 + 1, reused.1 + size(&body.expr));
-        }
-    }
-    let written = program_size(program) - reused.1;
-    let budget = (written * MAX_GROWTH / 100).max(MIN_GROWTH);
+    let budget = (program_size(program) * MAX_GROWTH / 100).max(MIN_GROWTH);
     loop {
         let before = chosen.len();
         let copies: HashMap<u32, Lender> = (chosen.iter().zip(n as u32..))
@@ -157,8 +150,8 @@ fn plan(program: &Program) -> Vec<(u32, Vec<u32>)> {
         if chosen.len() < before {
             continue;
         }
-        let mut added = reused.1;
-        let fit = (chosen.iter().take(MAX_COPIES.saturating_sub(reused.0)))
+        let mut added = 0;
+        let fit = (chosen.iter().take(MAX_COPIES))
             .take_while(|(g, _)| {
                 if let GlobalKind::Function { body, .. } = &program.globals[*g as usize].kind {
                     added += size(&body.expr);
