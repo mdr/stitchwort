@@ -137,6 +137,21 @@ def main(): {IO} () :=
   IO.print "129 deep comes back as ${shape (IO.host ("wire.echo", nest 129))}"
 "#;
 
+/// The clock that only goes forward, across a real wait.
+const PAUSE: &str = r#"import Std (Clock, Duration, IO)
+
+def main(): {IO} () := Clock.real (() =>
+  let before := Clock.elapsed ()
+  Clock.pause (Duration.ofMillis 60)
+  let between := Clock.elapsed ()
+  Clock.pause (Duration.ofMicros 0)
+  let after := Clock.elapsed ()
+  let took := between.toMicros - before.toMicros
+  IO.print (if took >= 60000 && took < 60000000 then "a pause of 60 ms took that, and under a minute" else "a pause of 60 ms took ${took} µs")
+  IO.print (if before.toMicros <= between.toMicros && between.toMicros <= after.toMicros then "never back" else "the clock went back"))
+"#;
+const PAUSE_SAYS: &str = "a pause of 60 ms took that, and under a minute\nnever back\n";
+
 /// Sets the variables [`CLOCK_AND_ENV`] reads: one with text, and one whose
 /// value isn't Unicode (a lone 0xFF between letters).
 fn with_variables(command: &mut Command) {
@@ -196,6 +211,7 @@ fn check(how: &str, run: impl Fn(&str) -> Output) {
     for (name, says) in [
         ("wire-bytes.sw", WIRE_BYTES_SAYS),
         ("many-bytes.sw", MANY_BYTES_SAYS),
+        ("pause.sw", PAUSE_SAYS),
     ] {
         let ran = run(name);
         assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
@@ -231,6 +247,7 @@ fn sources(name: &str) -> std::path::PathBuf {
         ("echo.sw", ECHO),
         ("wire-bytes.sw", WIRE_BYTES),
         ("many-bytes.sw", MANY_BYTES),
+        ("pause.sw", PAUSE),
         ("unknown.sw", UNKNOWN),
         ("deep.sw", DEEP),
     ] {
