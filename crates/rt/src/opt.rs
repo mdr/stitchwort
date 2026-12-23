@@ -405,6 +405,7 @@ impl Cx {
                 })
                 .collect(),
             params: p.globals.iter().map(|g| g.kind.params()).collect(),
+            unread: vec![Vec::new(); n],
             types,
             true_: p.shapes.true_,
             false_: p.shapes.false_,
@@ -464,6 +465,9 @@ struct Cx {
     aliases: Vec<Option<GlobalId>>,
     natives: Vec<Option<PrimOp>>,
     params: Vec<u32>,
+    /// Each simplified function's parameters that its body doesn't read;
+    /// empty for one not simplified yet.
+    unread: Vec<Vec<bool>>,
     types: Types,
     true_: u32,
     false_: u32,
@@ -815,8 +819,17 @@ impl Cx {
         self.globals[i].kind = kind;
     }
 
-    /// Notes whether function `i`, of body `body`, is worth inlining.
+    /// Notes whether function `i`, of body `body`, is worth inlining, and
+    /// which of its parameters it doesn't read.
     fn note_function(&mut self, i: usize, params: u32, body: &Expr) {
+        self.unread[i] = vec![true; params as usize];
+        crate::trmc::each(body, &mut |e| {
+            if let Expr::Local(s) = e
+                && let Some(unread) = self.unread[i].get_mut(*s as usize)
+            {
+                *unread = false;
+            }
+        });
         let n = size(body);
         if n <= CONTEXT_SIZE && !self.recursive(body, i) {
             if n <= INLINE_SIZE {
@@ -927,6 +940,7 @@ impl Cx {
         self.aliases.push(None);
         self.natives.push(None);
         self.params.push(params);
+        self.unread.push(Vec::new());
         id
     }
 
@@ -1798,6 +1812,13 @@ impl Simp<'_> {
                 Box::new(move |s| s.let_with(slot, *b, simp_body));
             return self.let_with(inner, *v, rest);
         }
+        // A function holding a record built there, likewise.
+        if self.holds_record(&value) {
+            let mut lets = Vec::new();
+            let value = self.records_out(value, &mut lets);
+            lets.reverse();
+            return self.with_lets(lets, |s| s.let_with(slot, value, simp_body));
+        }
         // `let r = C(…, closure, …); body` is `let f = closure; let r =
         // C(…, f, …); body`: the same functions built, in the same order,
         // but `r` is now known to be `C` of trivial fields, so a match on
@@ -2511,6 +2532,9 @@ impl Simp<'_> {
             debug_assert_eq!(context.params as usize, args.len());
             return self.instantiate(&context.body, args, None, &[]);
         }
+        if let Some(at) = args.iter().position(|a| self.holds_record(a)) {
+            return self.call_with_records(g, args, at);
+        }
         match self.specialise(g, &args) {
             // A copy for a character list literal, simplified as it was
             // made, may be small enough to inline: unrolled over the
@@ -2534,9 +2558,117 @@ impl Simp<'_> {
                 debug_assert_eq!(*params as usize, rest.len());
                 self.instantiate(body, rest, None, &[])
             }
+            Some(Expr::Call(h, args)) => {
+                // The copy may take a known dictionary as an open value,
+                // where the function it's for captured it (`step f` at the
+                // order of pairs): copied again for that.
+                if h != g
+                    && self.cx.open_copies.contains_key(&(h.0 as usize))
+                    && args.iter().any(|a| self.known_record(a))
+                    && let Some(Expr::Call(h, args)) = self.specialise(h, &args)
+                {
+                    let args = self.without_unread(h, args);
+                    return Expr::Call(h, args);
+                }
+                let args = self.without_unread(h, args);
+                Expr::Call(h, args)
+            }
             Some(call) => call,
-            None => Expr::Call(g, args),
+            None => {
+                let args = self.without_unread(g, args);
+                Expr::Call(g, args)
+            }
         }
+    }
+
+    /// Whether `e` is a variable bound to a record of functions, such as a
+    /// dictionary built from others.
+    fn known_record(&self, e: &Expr) -> bool {
+        matches!(e, Expr::Local(s) if matches!(self.env.get(s), Some(Known::Ctor(..))))
+            && matches!(self.shape(e, &mut Vec::new(), 0), Some(Expr::Ctor(..)))
+    }
+
+    /// Whether `e`, under its `let`s, is a record with a function among its
+    /// fields, as an instance dictionary is.
+    fn makes_dictionary(&self, e: &Expr) -> bool {
+        match e {
+            Expr::Let(_, _, b) => self.makes_dictionary(b),
+            Expr::Ctor(_, _, a) => {
+                makes_record(e)
+                    && a.iter()
+                        .any(|x| function_value(x) || self.known_function(x).is_some())
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `e` is a function holding such a record, built there.
+    fn holds_record(&self, e: &Expr) -> bool {
+        matches!(e, Expr::Closure(_, held) | Expr::PartialApp(_, held)
+            if held.iter().any(|x| self.makes_dictionary(x)))
+    }
+
+    /// A call of `g` whose argument `at` is a function holding a record
+    /// built there (`foldLeft first (step f)`, `step` given the order of
+    /// pairs): the record bound by a `let` first, so that it is known.
+    fn call_with_records(&mut self, g: GlobalId, mut args: Vec<Expr>, at: usize) -> Expr {
+        let mut lets = Vec::new();
+        args[at] = self.records_out(std::mem::replace(&mut args[at], Expr::Erased), &mut lets);
+        lets.reverse();
+        self.with_lets(lets, |s| s.call(g, args))
+    }
+
+    /// Function value `f` with the records it holds that are built there
+    /// ([`Simp::makes_dictionary`]) read from variables, added to `lets`.
+    fn records_out(&mut self, f: Expr, lets: &mut Vec<(Slot, Expr)>) -> Expr {
+        let mut out = |s: &mut Self, held: Vec<Expr>| {
+            (held.into_iter())
+                .map(|x| {
+                    if !s.makes_dictionary(&x) {
+                        return x;
+                    }
+                    let n = s.fresh();
+                    lets.push((n, x));
+                    Expr::Local(n)
+                })
+                .collect()
+        };
+        match f {
+            Expr::Closure(l, held) => Expr::Closure(l, out(self, held)),
+            Expr::PartialApp(h, held) => Expr::PartialApp(h, out(self, held)),
+            f => f,
+        }
+    }
+
+    /// `lets` (the first last) around what `body` makes.
+    fn with_lets(
+        &mut self,
+        mut lets: Vec<(Slot, Expr)>,
+        body: impl FnOnce(&mut Self) -> Expr,
+    ) -> Expr {
+        match lets.pop() {
+            None => body(self),
+            Some((n, v)) => {
+                let rest: Box<dyn FnOnce(&mut Self) -> Expr + '_> =
+                    Box::new(move |s| s.with_lets(lets, body));
+                self.let_with(n, v, rest)
+            }
+        }
+    }
+
+    /// `args` of a call of `g` with `Erased` for those it doesn't read, as
+    /// [`crate::dead_params`] does for the whole program at the end. A
+    /// `match` lifted to a function of its own takes every variable in
+    /// scope, so in a copy for a closure it would be given that closure,
+    /// built each round for nothing to read, and the copy be refused
+    /// ([`Cost`]).
+    fn without_unread(&self, g: GlobalId, mut args: Vec<Expr>) -> Vec<Expr> {
+        for (arg, unread) in args.iter_mut().zip(&self.cx.unread[g.0 as usize]) {
+            if *unread {
+                *arg = Expr::Erased;
+            }
+        }
+        args
     }
 
     /// Whether a function whose body is a match of type `t` with `arms` on
@@ -3022,7 +3154,8 @@ impl Simp<'_> {
             // only under Lean's rule, holes or not: a record built from
             // functions alone (`%mk(Nat.compare, Nat.toText)`) used other
             // than taken apart would be built again in the copy.
-            let plain = holes.is_empty() && self.known_argument(&shape).is_some();
+            let closed = holes.is_empty();
+            let plain = closed && self.known_argument(&shape).is_some();
             // In a twin, a known function only passed on to calls isn't
             // worth a copy: the callee is a twin too, and the copy loses
             // what `reuse` gave the original (Day 3 of 2024's `findAll`
@@ -3053,6 +3186,10 @@ impl Simp<'_> {
                     )
                     && (recursive
                         || passed_on(analysed, slot)
+                        // A record of functions with nothing open is the
+                        // same at every call, as a dictionary constant is.
+                        || (closed && used_here(analysed, slot))
+                        || (self.put_in_here(&shape) && used_here(analysed, slot))
                         || (self.cx.twins && looked_up(analysed, slot))))
             {
                 continue;
@@ -3076,6 +3213,25 @@ impl Simp<'_> {
             return self.copy_for(g, args, &known);
         }
         None
+    }
+
+    /// Whether the function being simplified is a copy for `shape`, a
+    /// closure or partial application, among others: a loop copied for the
+    /// function its step applies. The loop would build it every round to
+    /// pass to a step that isn't copied for it too, and be refused.
+    fn put_in_here(&self, shape: &Expr) -> bool {
+        let Some(copy) = self.global.and_then(|g| self.cx.open_copies.get(&g)) else {
+            return false;
+        };
+        let mut own = Own::default();
+        for (_, known) in &copy.known {
+            own.add(known);
+        }
+        match shape {
+            Expr::Closure(l, _) => own.lambdas.contains(&l.0),
+            Expr::PartialApp(h, _) => own.heads.contains(&h.0),
+            _ => false,
+        }
     }
 
     /// [`Simp::specialise`] for the `known` arguments of `args`, each with
@@ -3227,6 +3383,7 @@ impl Simp<'_> {
                 self.cx.aliases.push(None);
                 self.cx.natives.push(None);
                 self.cx.params.push(kept + open);
+                self.cx.unread.push(Vec::new());
                 self.cx.copies.insert(key, id);
                 let mut chains: Vec<TypeId> = Vec::new();
                 for (_, f, _) in known {
@@ -3490,11 +3647,19 @@ impl Simp<'_> {
         count
     }
 
-    /// Adds to `cost` what the functions in `shape` cost when applied: its
-    /// lambdas' bodies.
+    /// Adds to `cost` what the functions in `shape` cost when applied: the
+    /// bodies of its lambdas and of the functions partly applied.
     fn shape_cost(&self, shape: &Expr, cost: &mut Cost) {
-        if let Expr::Closure(l, _) = shape {
-            cost.add(cost_of(&self.cx.lambdas[l.0 as usize].body.expr));
+        match shape {
+            Expr::Closure(l, _) => {
+                cost.add(cost_of(&self.cx.lambdas[l.0 as usize].body.expr));
+            }
+            Expr::PartialApp(h, _) => {
+                if let GlobalKind::Function { body, .. } = &self.cx.globals[h.0 as usize].kind {
+                    cost.add(cost_of(&body.expr));
+                }
+            }
+            _ => {}
         }
         for x in children(shape) {
             self.shape_cost(x, cost);
@@ -3571,6 +3736,7 @@ impl Simp<'_> {
         self.cx.aliases.push(None);
         self.cx.natives.push(None);
         self.cx.params.push(params + captures);
+        self.cx.unread.push(Vec::new());
         self.cx.lifted.insert(l.0, id);
         Some(id)
     }
@@ -4577,6 +4743,10 @@ fn only_applied(
             Expr::Closure(_, caps) => caps.iter().all(|c| is_p(c) || go(c)),
             _ => go(x),
         }),
+        // Held by a partial application, wherever it goes: if that isn't
+        // copied for in turn, the copy builds the shape itself and is
+        // refused ([`Cost`]).
+        Expr::PartialApp(_, held) => held.iter().all(|x| is_p(x) || go(x)),
         Expr::Closure(l, caps) => {
             let inside = r.inside(names, caps);
             caps.iter().all(|c| is_p(c) || go(c))
@@ -4730,18 +4900,15 @@ fn looked_up(e: &Expr, p: Slot) -> bool {
     }
 }
 
-/// Whether `e` passes parameter `p` to a call, as an argument or captured
-/// by a closure that is one.
+/// Whether `e` passes parameter `p` to a call, as an argument or held by a
+/// closure or partial application that is one, bound by a `let` or not
+/// (`foldLeft first (step f)` binds the function where `first` is built).
 fn passed_on(e: &Expr, p: Slot) -> bool {
     let is_p = |x: &Expr| matches!(x, Expr::Local(s) if *s == p);
+    let holds = |x: &Expr| matches!(x, Expr::Closure(_, held) | Expr::PartialApp(_, held) if held.iter().any(is_p));
     match e {
-        Expr::Call(_, a)
-            if a.iter().any(|x| {
-                is_p(x) || matches!(x, Expr::Closure(_, caps) if caps.iter().any(is_p))
-            }) =>
-        {
-            true
-        }
+        Expr::Call(_, a) if a.iter().any(|x| is_p(x) || holds(x)) => true,
+        Expr::Let(s, v, b) if holds(v) && passed_on(b, *s) => true,
         _ => children(e).any(|x| passed_on(x, p)),
     }
 }

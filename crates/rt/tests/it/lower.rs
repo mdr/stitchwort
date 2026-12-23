@@ -976,6 +976,119 @@ fn a_closure_passed_to_a_copyable_helper_is_copied_for_throughout() {
     assert!(!big.contains("apply") && !big.contains('λ'), "{big}");
 }
 
+/// The functions of `ir` whose name starts with one of `names`, each
+/// checked to apply no function value and build none, and to read no
+/// method from a dictionary.
+fn assert_direct(ir: &str, names: &[&str]) {
+    let mut found = 0;
+    for f in ir.split("\nfn ") {
+        let f = f.split("\nconst ").next().expect("a function");
+        let f = f.split("\nentry").next().expect("a function");
+        if names.iter().any(|n| f.starts_with(n)) {
+            found += 1;
+            for no in ["apply", "λ", "pap ", "(record)"] {
+                assert!(!f.contains(no), "`{no}` in {f}");
+            }
+        }
+    }
+    assert!(found > 0, "none of {names:?} in {ir}");
+}
+
+/// The definitions of a fold that keeps the entry whose key `f` gives is
+/// smallest, with that key, so that `f` is called once an entry; `step` is
+/// the body of its step, which reads `f`, `best`, `key` and `value`.
+fn smallest(step: &str) -> String {
+    format!(
+        "def step [auto bOrd: Ord b] (f: k → v → b) (best: ((k, v), b)) (key: k) (value: v): ((k, v), b) :=\n\
+         {step}\n\
+         def smallest [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) := match m.min with\n\
+         \x20 | None => None\n\
+         \x20 | Some (key, value) => Some (m.foldLeft ((key, value), f key value) (step f)).fst\n\
+         def keyOf (found: Option (Nat, Nat)): Nat := match found with\n\
+         \x20 | None => 0\n\
+         \x20 | Some (key, _) => key\n\
+         def table (k: Nat): Map Nat Nat := [(k, 3), (k + 1, 2), (k + 2, 9)].toMap"
+    )
+}
+
+/// [`with_k`] with `Map` imported too.
+fn with_map(defs: &str, body: &str) -> String {
+    with_k(defs, body).replacen("Text, List)", "Text, List, Map)", 1)
+}
+
+/// The two natural ways to write that step: a `let` before a `match` on the
+/// comparison, and one before a `match` on the accumulator. The second
+/// `match` is a function of its own.
+const STEPS: [&str; 2] = [
+    "\x20 let score := f key value\n\
+     \x20 match Ord.compare best.snd score with\n\
+     \x20   | Greater => ((key, value), score)\n\
+     \x20   | _ => best",
+    "\x20 let score := f key value\n\
+     \x20 match best with\n\
+     \x20   | (_, old) => match Ord.compare old score with\n\
+     \x20     | Greater => ((key, value), score)\n\
+     \x20     | _ => best",
+];
+
+/// A fold step with a `let` before its `match` is copied for the function
+/// and the order it is given, though the function using them binds the
+/// partial application by a `let`, its `match` is a function of its own
+/// given variables it doesn't read, and its order is a record built from
+/// others (SW-7513).
+#[test]
+fn a_fold_step_with_a_let_before_its_match_is_copied_for_its_function_and_order() {
+    for step in STEPS {
+        for key in ["value * k + key", "(value * k, key + k)"] {
+            let ir = ir_pruned(&with_map(
+                &smallest(step),
+                &format!("keyOf (smallest (table k) (key value => {key}))"),
+            ));
+            assert_direct(
+                &ir,
+                &["Std.Map.Tree.foldLeft", "Main.step", "Main.smallest"],
+            );
+        }
+    }
+}
+
+/// So too where the step is partly applied where the order of its keys, a
+/// record built from others, is known only there: the record is bound
+/// first, and the loop copied for it (SW-7513).
+#[test]
+fn a_step_partly_applied_to_a_built_order_is_copied_for_it() {
+    for step in STEPS {
+        let ir = ir_pruned(&with_map(
+            &smallest(step),
+            "((table k).foldLeft ((0, 0), (k * 9, 0)) (step (key value => (value * k, key + k)))).fst.fst",
+        ));
+        assert_direct(&ir, &["Std.Map.Tree.foldLeft", "Main.step"]);
+    }
+}
+
+/// A step whose accumulator is the best entry so far, in an `Option`,
+/// applies `f` itself, twice, rather than passing it on; the loop copied for
+/// `f` still copies the step for it (SW-7512).
+#[test]
+fn a_step_applying_its_function_itself_is_copied_with_its_loop() {
+    for key in ["value * k + key", "(value * k, key + k)"] {
+        let ir = ir_pruned(&with_map(
+            "def step [auto bOrd: Ord b] (f: k → v → b) (best: Option (k, v)) (key: k) (value: v): Option (k, v) :=\n\
+             \x20 match best with\n\
+             \x20   | None => Some (key, value)\n\
+             \x20   | Some (bestKey, bestValue) => match Ord.compare (f bestKey bestValue) (f key value) with\n\
+             \x20     | Greater => Some (key, value)\n\
+             \x20     | _ => best\n\
+             def smallest [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=\n\
+             \x20 m.foldLeft None (step f)",
+            &format!(
+                "match smallest ([(k, 3), (k + 1, 2)].toMap) (key value => {key}) with | None => 0 | Some (key, _) => key"
+            ),
+        ));
+        assert_direct(&ir, &["Std.Map.Tree.foldLeft", "Main.step"]);
+    }
+}
+
 /// A copy for a closure that would build it on every round is refused, and
 /// the copy for the known function beside it is still made, as it was
 /// before closures were copied for: its comparisons are direct.
