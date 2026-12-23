@@ -71849,7 +71849,7 @@
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.\n\n23 Dec 18:03: the request-pipeline paper (section 4, question 3) recommends a Secret type that prints *** and has no JSON form, over a mark on every printed type; for the first-milestone talk.",
+      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.\n\n23 Dec 18:03: the request-pipeline paper (section 4, question 3) recommends a Secret type that prints *** and has no JSON form, over a mark on every printed type; for the first-milestone talk.\n\n23 Dec 19:35: D4182 (is a Secret type that prints as *** enough, or should only marked types print?): Matt, chat: \"Don't worry about this for now. Put it on the backlog.\"",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
