@@ -198,7 +198,8 @@ in [../proposals/README.md](../proposals/README.md).
 - **Tried first, dropped:** a copy that borrows all it can. The loop's key, a number just made, counted as handed
   over, so no call could lend.
 - **2025 day 9** has nothing left to gain here: SW-7508 kept the reuse copy that separates its owner.
-- **Compile cost:** 2020 day 21 from nothing +0.3% instructions, all cached +2.3%; its executable +1.4%.
+- **Compile cost,** everything cached: 2020 day 21 +1.3% instructions, the self-hosted formatter +4.7% (57.2 to
+  59.9 G; +14.8% before the inference stopped scanning unchanged bodies again). Executables +1.4% and +2.6%.
 
 ### SW-7508: an emptied cell goes to what rebuilds it, and fewer reuse copies; core ten 3.0% fewer cycles, rbmap 4.2%, 2024 day 6 10% (23 Dec 2026)
 

@@ -854,7 +854,9 @@ have the same least step and frame limits and output with the copies and with th
 step limits and 16 frame limits each, native code stops where the machine does and frees every
 cell; and the two make the same allocation trace.
 
-Compiling 2020 day 21 (13 copies) from nothing takes 0.3% more instructions, and again with
-everything cached 2.3% more: the program is compiled to bytecode twice, once to plan. The executable
-is 1.4% larger.
+Compiling again with everything cached takes 1.3% more instructions for 2020 day 21 and 4.7% more for the
+self-hosted formatter (57.2 to 59.9 G): the program is compiled to bytecode twice, once to plan. It was
+14.8% before the inference stopped scanning bodies again when nothing they read had changed; its answers
+are the same (flags, reasons and rewritten bytecode compared over the formatter and two AoC days). From
+nothing, before that mend, +0.3% and +3.2%. The executables are 1.4% and 2.6% larger.
 

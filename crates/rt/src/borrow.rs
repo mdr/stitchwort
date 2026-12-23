@@ -837,6 +837,32 @@ pub fn infer(
     let group = strong_groups(&edges, &live);
     let mut order: Vec<usize> = (0..n).filter(|g| live[*g]).collect();
     order.sort_by_key(|g| group[*g]);
+    // The bodies that call each function, and those to scan again: a scan
+    // reads the body's own flags and refused calls and its callees' flags,
+    // so while none of these change it would find only what it found.
+    let mut callers: Vec<Vec<u32>> = vec![Vec::new(); n];
+    for (g, called) in edges.iter().enumerate() {
+        for t in called {
+            callers[*t as usize].push(g as u32);
+        }
+    }
+    for (k, code) in others.iter().enumerate() {
+        for i in &code.instrs {
+            if let Instr::Call { g: t, .. } | Instr::TailCall { g: t, .. } = i {
+                let copy = copies.get(t).map(|to| to.copy);
+                for t in [Some(*t), copy].into_iter().flatten() {
+                    callers[t as usize].push((n + k) as u32);
+                }
+            }
+        }
+    }
+    let mut stale = vec![true; n + others.len()];
+    let flipped = |stale: &mut Vec<bool>, t: usize| {
+        stale[t] = true;
+        for c in &callers[t] {
+            stale[*c as usize] = true;
+        }
+    };
     let mut marks = Vec::new();
     loop {
         let mut outer = false;
@@ -849,6 +875,9 @@ pub fn infer(
             loop {
                 let mut changed = false;
                 for &g in &order[i..j] {
+                    if !std::mem::take(&mut stale[g]) {
+                        continue;
+                    }
                     let f = funcs[g].as_ref().expect("live");
                     marks.clear();
                     let entry = entry_state(f.code, &at.borrowed[g]);
@@ -886,8 +915,12 @@ pub fn infer(
                     }
                     for m in marks.drain(..) {
                         if let Mark::Refuse(pc) = m {
-                            changed |= refused.insert((g as u32, pc));
+                            if refused.insert((g as u32, pc)) {
+                                stale[g] = true;
+                                changed = true;
+                            }
                         } else if let Some(t) = at.mark(g, m) {
+                            flipped(&mut stale, t);
                             changed = true;
                             if t != g && group[t] != group[g] {
                                 outer = true;
@@ -902,6 +935,9 @@ pub fn infer(
             i = j;
         }
         for (k, code) in others.iter().enumerate() {
+            if !std::mem::take(&mut stale[n + k]) {
+                continue;
+            }
             marks.clear();
             let entry = entry_state(code, &[]);
             let me = (n + k) as u32;
@@ -932,10 +968,14 @@ pub fn infer(
             }
             for m in marks.drain(..) {
                 if let Mark::Refuse(pc) = m {
-                    outer |= refused.insert((me, pc));
+                    if refused.insert((me, pc)) {
+                        stale[n + k] = true;
+                        outer = true;
+                    }
                 } else if matches!(m, Mark::Callee(..) | Mark::Fed(..))
-                    && at.mark(usize::MAX, m).is_some()
+                    && let Some(t) = at.mark(usize::MAX, m)
                 {
+                    flipped(&mut stale, t);
                     outer = true;
                 }
             }
