@@ -1,5 +1,5 @@
 {
-  "next": 7637,
+  "next": 7639,
   "tickets": [
     {
       "id": 47,
@@ -71861,13 +71861,41 @@
     {
       "id": 7636,
       "title": "Numbers in JSON: how functional languages handle values other systems can't read exactly (research paper, D4176)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:design"
       ],
-      "body": "Matt, 23 Dec 2026, on D4176: \"this is a tricky question. Maybe this alone deserves a Fable research lane to see how FP languages of various types handle it (including Lean, Unison, Haskell libs etc)\". Started 23 Dec 15:48 on Fable, expected 25 min. Goes with docs/proposals/deriving-from-shape.md (SW-3382).",
+      "body": "Matt, 23 Dec 2026, on D4176: \"this is a tricky question. Maybe this alone deserves a Fable research lane to see how FP languages of various types handle it (including Lean, Unison, Haskell libs etc)\". Started 23 Dec 15:48 on Fable, expected 25 min. Goes with docs/proposals/deriving-from-shape.md (SW-3382).\n\n23 Dec 16:00: paper done and merged. Model result: Fable, worked, 9 + 2 min (est. 25 + 12); the first pass had skipped Unison. Recommends that the type decides: a bare Nat or Int in a marked type is an error offering SafeNat, @[json.text] or @[json.digits]. D4176 rewritten on the page. Orchestrator's call: Float stays out of the first version (needs a finite-float type and a proof; adding it later breaks nothing).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7637,
+      "title": "Text.toNat is slow on long input: 80,000 digits took about 7 s in a probe",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "Found by SW-7636; the probe also built the text by appending, so measure it alone. Matters before Std.Json reads untrusted numbers.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7638,
+      "title": "SafeNat: checked arithmetic (SafeNat.add giving an Option) and SafeNat.ofBounded n (h: n <= k) for a number with a smaller proved bound",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From docs/proposals/json-numbers.md; takes much of the friction out of SafeNat in JSON types.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
