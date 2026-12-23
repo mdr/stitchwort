@@ -181,6 +181,19 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7588: `Nat.bitLength` splits long numbers (23 Dec 2026)
+
+- **Why.** It halved `n` once per bit and kept every half alive; `log2`,
+  `ceilLog2` and `nextPowerOfTwo` rest on it.
+- **What.** Above 64 bits it splits `n` at 2^64, 2^128, ... (the loop
+  `Float.Model.bitLength` had, now in Nat/BitLength.sw). `Nat.and` takes its
+  low bit from `m % 2 * (n % 2)`, not `m * n % 2`. Theorem statements are kept.
+- **Measured** (native, Speedwell, instructions less the same run without the
+  call): `log2 (2^100000)` 1,630 M and 755 MB peak to 3.5 M and 2.3 MB;
+  10^6 bits 6 M and 4 MB (before: not run). `Nat.and n n` at 20,000 bits:
+  705 M and 192 MB to 631 M and 107 MB (totals, still a halving a bit).
+  Machine steps for `log2` of 1, 7, 255, 10^6 and 2^63: unchanged.
+
 ### SW-7567: the derived `Show` of a type held in lists of itself is linear in a list's length (23 Dec 2026)
 
 - **Why.** `T.%m1%items` (`derive_show.rs`), left over from SW-7523, appended
