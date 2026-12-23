@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/statement-and-right-side-needs-left.sw:7:65 ]
+   │
+ 7 │ theorem inRange ∀ (xs: List Nat) (i x: Nat) (h: i < xs.length ∧ xs.getLt i = x): i < xs.length := h.left
+   │                                                                 ───────┬──────  
+   │                                                                        ╰──────── the left side, `i < xs.length`, would settle it, but each side of `∧` is a proposition on its own
+   │ 
+   │ Note: state it as two hypotheses, `(h: i < xs.length) (k: …)`, or as `i < xs.length → …`
+───╯

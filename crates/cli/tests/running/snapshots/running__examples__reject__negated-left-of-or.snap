@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/negated-left-of-or.sw:7:68 ]
+   │
+ 7 │ def negated (xs: List Nat) (i x: Nat): Bool := !(i < xs.length) || xs.getLt i == x
+   │                                                                    ───────┬───────  
+   │                                                                           ╰───────── the left side would settle it, but a negated test is a `Bool`, which tells the right side nothing
+   │ 
+   │ Note: write the left side as the opposite test, such as `a >= b` for `!(a < b)`
+───╯
