@@ -1,5 +1,5 @@
 {
-  "next": 7616,
+  "next": 7617,
   "tickets": [
     {
       "id": 47,
@@ -71248,13 +71248,13 @@
     {
       "id": 7595,
       "title": "check hangs on a power by squaring with a literal amount of fuel: fastPow 40 3 e",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Reproducer docs/reviews/SW-7589-probes/hang.sw: check hadn't finished after 25 s, build after two minutes, with the time multiplying big numbers under the elaborator. It looks as if the literal 40 is unfolded with the base squared each time, towards 3^(2^40). fastPow e 3 e builds at once. Should be bounded: leave the call as written, or stop with the usual limit message.\n\n23 Dec 13:38: started on Fable, est. 30 min.",
+      "body": "Reproducer docs/reviews/SW-7589-probes/hang.sw: check hadn't finished after 25 s, build after two minutes, with the time multiplying big numbers under the elaborator. It looks as if the literal 40 is unfolded with the base squared each time, towards 3^(2^40). fastPow e 3 e builds at once. Should be bounded: leave the call as written, or stop with the usual limit message.\n\n23 Dec 13:38: started on Fable, est. 30 min.\n\n23 Dec 13:53: built by Fable, 15 min (est. 30): d4718854ac on lane/SW-7595. hang.sw checks in 2.3 s, builds in 2.6 s; no kernel change. To do: orchestrator's diff review, merge, verifier (hash_stability, dead_branch_big_number::, unify::tests::, scan_tests::, undo::tests::, tools/fmt check, wasm). The lane didn't run its test without the fix, only the same source on the old compiler (killed at 30 s).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71545,6 +71545,20 @@
       ],
       "epic": "performance",
       "body": "From SW-7580; it was 29 MB before that change, and far slower.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7616,
+      "title": "Unfolding in zonk_in and the proof-search attempts bound steps but not big-number work, so other programs could still hang check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-7595. Same shape as the hang fixed there (crates/elab/src/unify/zonk.rs, about line 424; ATTEMPT in search.rs and closing.rs; side_limits; the omega attempts). A bound could refuse a program that checks slowly today, which is Matt's to decide (D3688). Needs a real program that hangs first.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
