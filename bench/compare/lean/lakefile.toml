@@ -76,3 +76,7 @@ root = "Compare.Collatz"
 [[lean_exe]]
 name = "fannkuch"
 root = "Compare.Fannkuch"
+
+[[lean_exe]]
+name = "n_body"
+root = "Compare.NBody"

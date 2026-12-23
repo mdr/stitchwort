@@ -206,3 +206,10 @@ set = "general"
 style = "P/P"
 args = ["10"]
 stitchwort = "bench/compare/fannkuch/main.sw"
+
+# Benchmarks Game n-body, 2,000,000 steps.
+[n-body]
+set = "general"
+style = "P/P"
+args = ["2000000"]
+stitchwort = "bench/compare/n-body/main.sw"
