@@ -71137,11 +71137,14 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "From the SW-7557 review. A native that reads the bit length would make it one step; the definition stays for proofs. Check Nat.size, isPowerOfTwo and other std functions defined through repeated halving.\n\n23 Dec 12:42: brief in docs/reviews/SW-7589-big-numbers.md: split bitLength at 2^64, 2^128 and so on in plain Stitchwort, statements unchanged, no native; also Nat.and's low bit. Kernel untouched. Orchestrator's call: do it.",
+      "body": "From the SW-7557 review. A native that reads the bit length would make it one step; the definition stays for proofs. Check Nat.size, isPowerOfTwo and other std functions defined through repeated halving.\n\n23 Dec 12:42: brief in docs/reviews/SW-7589-big-numbers.md: split bitLength at 2^64, 2^128 and so on in plain Stitchwort, statements unchanged, no native; also Nat.and's low bit. Kernel untouched. Orchestrator's call: do it.\n\n23 Dec 13:12: merged, verifier running. log2 at 10^6 bits: about 6 M instructions above the baseline, 4 MB. Accepted: checking Float/Model.sw alone costs 1 s more when std itself is checked.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
-        "d72839a8b8"
+        "d72839a8b8",
+        "ab99bad807",
+        "bb2dfbf7bc",
+        "5f85486836"
       ]
     },
     {
