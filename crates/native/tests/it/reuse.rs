@@ -543,3 +543,71 @@ def main(): {IO} () :=
     });
     same_trace(source);
 }
+
+/// Two cells held at once, with two calls that can fill one each: each call
+/// is given its own, and nothing is made new after the first turn's. A cell
+/// already passed on that was offered again would hide the other: its
+/// register is empty by then, so nothing breaks, but the second call would
+/// make a new cell (SW-7508's review).
+#[test]
+fn a_cell_passed_on_is_not_offered_again() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Pair =
+  | MkPair (a: Nat) (b: Nat) (extra: Nat)
+
+type Both =
+  | MkBoth (first: Pair) (second: Pair)
+
+def slide: Nat → Nat → Nat → Pair
+  | Zero, a, b => MkPair b (a + 1) 0
+  | Succ n, a, b => slide n a b
+
+def turn: Nat → Pair → Pair → Both
+  | Zero, p, q => MkBoth p q
+  | Succ n, MkPair a b x, MkPair c d y => turn n (slide (n % 2) a c) (slide (n % 3) b d)
+
+def main(): {IO} () :=
+  let n := IO.args().length
+  match turn 50 (MkPair n 2 0) (MkPair n 4 0) with
+    | MkBoth (MkPair a b x) (MkPair c d y) => IO.print "${a} ${b} ${c} ${d}"
+"#;
+    let (out, fresh, reused) = cells_and_copies(source, 3, &[("Main.slide", true)]);
+    assert_eq!(out, "28 25 27 26\n");
+    // The two that `main` makes.
+    assert_eq!((fresh, reused), (2, 100));
+    same_trace(source);
+}
+
+/// A cell taken apart inside a branch is gone after it, so what comes later
+/// doesn't keep it from the branch's own call; and what comes later still
+/// has the cell taken apart before the branch (SW-7508's review).
+#[test]
+fn a_cell_of_a_branch_is_used_in_the_branch() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Pair =
+  | MkPair (a: Nat) (b: Nat) (extra: Nat)
+
+def slide: Nat → Nat → Nat → Pair
+  | Zero, a, b => MkPair b (a + 1) 0
+  | Succ n, a, b => slide n a b
+
+def total: Pair → Nat
+  | MkPair a b x => a + b
+
+def turn: Nat → Pair → Pair → Nat
+  | Zero, p, q => total p + total q
+  | Succ n, MkPair a b x, q =>
+    let next := (match q with | MkPair c d y => slide (n % 2) (c % 100) d)
+    turn n next (slide (n % 3) b a)
+
+def main(): {IO} () :=
+  let n := IO.args().length
+  IO.print "${turn 50 (MkPair n 2 0) (MkPair n 4 0)}"
+"#;
+    let (out, fresh, reused) = cells_and_copies(source, 3, &[("Main.slide", true)]);
+    assert_eq!(out, "106\n");
+    assert_eq!((fresh, reused), (2, 100));
+    same_trace(source);
+}
