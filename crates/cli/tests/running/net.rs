@@ -219,6 +219,12 @@ impl Server {
         );
     }
 
+    /// The service has said that it stopped, and then as [`Server::ended`].
+    fn stopped(mut self, how: &str) {
+        assert_eq!(self.line(how), "stopped", "{how}");
+        self.ended(how);
+    }
+
     /// Sends the program SIGTERM, as `docker stop` and `kill` do.
     fn ask_to_stop(&self) {
         use nix::sys::signal::{Signal, kill};
@@ -489,12 +495,13 @@ fn the_first_service_answers_in_native_code() {
 /// How long the service of [`stopping_sources`] has to stop cleanly.
 const STOP_TIME: Duration = Duration::from_secs(3);
 
-/// The guide's service again, with [`STOP_TIME`] in place of 8 seconds.
+/// The guide's service again, with [`STOP_TIME`] in place of 8 seconds,
+/// and a route whose answer is larger than a connection holds unread.
 fn stopping_sources(name: &str) -> std::path::PathBuf {
     let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let quick = quotes.replace(
         "Http.serve (port := 8080) routes",
-        "Http.serve (port := 0) routes (settings := { stopTime = Std.Duration.ofSeconds 3 })",
+        "Http.serve (port := 0) [Route.fixed Get (Path.from \"big\") (() => Http.ok (Text.repeat \"x\" 8000000)), ..routes] (settings := { stopTime = Std.Duration.ofSeconds 3 })",
     );
     assert_ne!(quotes, quick, "the service's `main` has changed");
     let dir = work_dir(name);
@@ -503,6 +510,7 @@ fn stopping_sources(name: &str) -> std::path::PathBuf {
 }
 
 const ZONE: &str = "GET /zones/3 HTTP/1.1\r\nHost: a\r\n\r\n";
+const BIG: &str = "GET /big HTTP/1.1\r\nHost: a\r\n\r\n";
 const ZONE_ANSWER: &str = r#"{"name":"Offshore","pencePer100g":15}"#;
 
 /// A clean stop (docs/proposals/running-a-service.md §3.2), with a real
@@ -517,7 +525,7 @@ fn stopping(how: &str, start: Start) {
     assert!(asked(&server, ZONE).ends_with(ZONE_ANSWER), "{how}");
     let since = std::time::Instant::now();
     server.ask_to_stop();
-    server.ended(how);
+    server.stopped(how);
     assert!(since.elapsed() < soon, "{how}: idle, {:?}", since.elapsed());
 
     // In the middle of a request that arrives slowly: the request is
@@ -537,7 +545,7 @@ fn stopping(how: &str, start: Start) {
         answer.starts_with("HTTP/1.1 200 OK\r\n") && answer.ends_with(ZONE_ANSWER),
         "{how}: {answer}"
     );
-    server.ended(how);
+    server.stopped(how);
     assert!(
         since.elapsed() < soon,
         "{how}: mid-request, {:?}",
@@ -568,7 +576,7 @@ fn stopping(how: &str, start: Start) {
             std::thread::sleep(Duration::from_millis(50));
         }
     });
-    server.ended(how);
+    server.stopped(how);
     assert!(
         since.elapsed() < soon,
         "{how}: draining, {:?}",
@@ -595,7 +603,7 @@ fn stopping(how: &str, start: Start) {
     std::thread::sleep(Duration::from_millis(200));
     let since = std::time::Instant::now();
     server.ask_to_stop();
-    server.ended(how);
+    server.stopped(how);
     assert!(
         since.elapsed() < STOP_TIME,
         "{how}: trickling, {:?}",
@@ -607,6 +615,27 @@ fn stopping(how: &str, start: Start) {
         "{how}: {answer}"
     );
     trickle.join().expect("the caller's trickle");
+
+    // A caller who asks for a large answer and never reads it: asked to
+    // stop while the request is still arriving, the service gives the
+    // answer what is left of half the limit, not its ten seconds, leaves
+    // the caller and ends well.
+    let server = begin();
+    let (first, rest) = BIG.split_at(10);
+    let mut caller = server.call();
+    caller.write_all(first.as_bytes()).expect("write");
+    std::thread::sleep(Duration::from_millis(200));
+    let since = std::time::Instant::now();
+    server.ask_to_stop();
+    std::thread::sleep(Duration::from_millis(300));
+    caller.write_all(rest.as_bytes()).expect("write");
+    server.stopped(how);
+    assert!(
+        since.elapsed() < STOP_TIME,
+        "{how}: not taking the answer, {:?}",
+        since.elapsed()
+    );
+    drop(caller);
 
     // Asked twice: the second ends it at once, request in hand or not.
     let server = begin();
