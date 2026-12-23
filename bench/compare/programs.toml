@@ -199,3 +199,10 @@ set = "general"
 style = "P/P"
 args = ["3000000"]
 stitchwort = "bench/compare/collatz/main.sw"
+
+# Benchmarks Game fannkuch-redux at n = 10.
+[fannkuch]
+set = "general"
+style = "P/P"
+args = ["10"]
+stitchwort = "bench/compare/fannkuch/main.sw"
