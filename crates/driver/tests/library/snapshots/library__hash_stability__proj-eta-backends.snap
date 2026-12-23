@@ -1,6 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 Main.pairFst bacfe0f778bfadae0bb903a6c4812fe52a0713da2c0df9669dd4687907a04bc3
 Main.pairSnd 68c0bea27da711d1d7b97030f264f90a3e0b0688a2b451361366664e1851880a
@@ -20,4 +20,4 @@ Main.ringEnvNats fd549433fabc2813a14d2564e6a84e7cac39b49b826af37d55f63871fd5a948
 Main.omegaEnvNats 1c83c9b7448b8ac343def5facd9d4b69cec33c277d9a5f58ea2a008f4e95ae47
 Main.ringNats 0c31c64e74dd08dcb89135df10e78a34594cccb639ce6406adba7b6e9a951d5a
 Main.omegaNats 8e2b2d01bfef9c7f4c771ae07a98e4085d39537fea5b010c510ff89fc6dcdd76
-Main.main c2d95d1547c6571c7cf5a8d0fe8f30d77a2202a5daeb20591f658cc982dbed72
+Main.main 7b80ca70256d0ee22b2f8c7696e7fe33997c7f117bdde5b42f97e17b2aa22af6

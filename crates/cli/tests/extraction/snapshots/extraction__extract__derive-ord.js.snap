@@ -1107,30 +1107,29 @@ const $Std$dShow$darg = (v0) => $Std$dShow$dargOf(v0, $Std$dText$dtoList(v0));
 const $Std$dShow$ditemsAfter = (v1, v2) => {
   switch (v2.tag) {
     case "Nil": {
-      return "";
+      return { tag: "Cons", head: { tag: "MkChar", code: 93n }, tail: { tag: "Nil" } };
     }
     case "Cons": {
       const v3 = v2.head;
       const v4 = v2.tail;
-      return $Std$dText$dappend(", ", $Std$dText$dappend((v1)(v3), $Std$dShow$ditemsAfter(v1, v4)));
+      return { tag: "Cons", head: { tag: "MkChar", code: 44n }, tail: { tag: "Cons", head: { tag: "MkChar", code: 32n }, tail: $Std$dList$dappend($Std$dText$dtoList((v1)(v3)), $Std$dShow$ditemsAfter(v1, v4)) } };
     }
   }
   throw new Error("unreachable");
 };
-const $Std$dShow$ditems = (v1, v2) => {
+const $Std$dShow$dlist = (v1, v2) => {
   switch (v2.tag) {
     case "Nil": {
-      return "";
+      return "[]";
     }
     case "Cons": {
       const v3 = v2.head;
       const v4 = v2.tail;
-      return $Std$dText$dappend((v1)(v3), $Std$dShow$ditemsAfter(v1, v4));
+      return textOfChars({ tag: "Cons", head: { tag: "MkChar", code: 91n }, tail: $Std$dList$dappend($Std$dText$dtoList((v1)(v3)), $Std$dShow$ditemsAfter(v1, v4)) });
     }
   }
   throw new Error("unreachable");
 };
-const $Std$dShow$dlist = (v1, v2) => $Std$dText$dappend("[", $Std$dText$dappend($Std$dShow$ditems(v1, v2), "]"));
 const $Std$dNat$dinstShow = $Std$dShow$dfromText($Std$dNat$dtoText);
 const $Std$dText$dinstShow = { toText: $Std$dText$dtoText, toSource: $Std$dShow$dquoteText };
 const $Std$dList$dinstShow = (v1) => $Std$dShow$dfromText(((v2) => $Std$dShow$dlist(((v3) => $Std$dShow$d$gtoSource(v1)(v3)), v2)));

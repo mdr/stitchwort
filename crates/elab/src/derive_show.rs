@@ -18,7 +18,7 @@
 //! A nested type gets a function for each container it's in, defined
 //! together with `T.%show`, as for `DecEq` (`derive.rs`): `T.%m1%show`,
 //! which prints the container as its own instance does: a list `[x, y]`
-//! (with `T.%m1%items` for the elements after the first, as `Show.items`),
+//! (with `T.%m1%items` for the elements after the first),
 //! a pair `(x, y)`, an option `None` or `Some x` (bracketed by `Show.arg`),
 //! and another type as its derived `Show` prints it.
 //!
@@ -452,7 +452,7 @@ impl Elaborator {
             let mut equations = Vec::new();
             if !root && Some(matched) == list {
                 // As `List`'s own: `[x, y]`, the elements after the first
-                // by `T.%m1%items` (`Show.items`).
+                // by `T.%m1%items`.
                 let items = n(&format!("{prefix}items"));
                 let (nil, cons) = (pattern(0), pattern(1));
                 equations.push(equation(&name, nil.clone(), text("[]")));

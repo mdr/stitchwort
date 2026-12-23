@@ -1,6 +1,5 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-assertion_line: 455
 expression: lines
 ---
 data Main.Ask 6f29d6b7221485e8134fc7fa34a866b53fe7ee32a9f623283af3dd1bf7456723
@@ -45,4 +44,4 @@ Main.test "performing argument" fe6c2bb82f05b87a54fb3570de046525a2a2668b66071c69
 Main.test "performing argument fails" f06abff51e64b89c96bed68b9298b190de91a36bdaeb3fb73054f138f1c53226
 Main.test "two arguments" 494753e87c60fa75996c4c17bd045e836254e30b30aa76f801fa3f47c0768efe
 Main.test "unused argument" 48f1c43e6562631b32863f1768d5f756988efdcd14c09727a2b7a8369c173ae1
-Main.main c9cbfea209e3f5b8f3097e2093b1ab8476ff36d893ee30ab52bab39264d0ded3
+Main.main 8371a93e775e17c2f560ced0053eb0fa19bc9a3eeaa117962b5193dd503735e4
