@@ -208,7 +208,15 @@ pub struct Inputs<'g> {
     tiers: RefCell<HashMap<(usize, usize), Tier>>,
     /// The most values of one type and size enumerated.
     tier_cap: usize,
+    /// Numbers a random number is sometimes drawn from: the ones the
+    /// program and the statement compare against, and one either side of
+    /// each ([`Inputs::with_constants`]).
+    constants: Vec<BigUint>,
 }
+
+/// One random number in this many is one of the statement's constants,
+/// where it has any.
+const CONSTANT_ODDS: u64 = 3;
 
 impl<'g> Inputs<'g> {
     pub fn new(g: &'g Ev<'g>, tier_cap: usize) -> Self {
@@ -218,7 +226,25 @@ impl<'g> Inputs<'g> {
             keys: HashMap::default(),
             tiers: RefCell::new(HashMap::default()),
             tier_cap,
+            constants: Vec::new(),
         }
+    }
+
+    /// These inputs, with `constants` among the random numbers: a tariff's
+    /// bands are at 1,000 and 20,000, far above any size a random number
+    /// grows to, and the edges of its bands are where it goes wrong.
+    pub fn with_constants(mut self, constants: Vec<BigUint>) -> Self {
+        self.constants = constants;
+        self
+    }
+
+    /// A random number ([`random_nat`]), or one of the constants. With no
+    /// constants, the same draws as `random_nat` alone.
+    fn random_number(&self, size: usize, top: bool, rng: &mut Rng) -> BigUint {
+        if !self.constants.is_empty() && rng.one_in(CONSTANT_ODDS) {
+            return self.constants[rng.upto(self.constants.len() - 1)].clone();
+        }
+        random_nat(size, top, rng)
     }
 
     /// The plan for closed type `ty`, if it has inputs.
@@ -746,9 +772,9 @@ impl<'g> Inputs<'g> {
         }
         match &self.plans[plan] {
             Plan::Pending | Plan::Failed => None,
-            Plan::Nat => Some(number(random_nat(size, depth == 0, rng))),
+            Plan::Nat => Some(number(self.random_number(size, depth == 0, rng))),
             Plan::Int { int } => {
-                let magnitude = random_nat(size, depth == 0, rng);
+                let magnitude = self.random_number(size, depth == 0, rng);
                 Some(if rng.one_in(2) || magnitude == BigUint::from(0u32) {
                     Term::ctor(*int, 0, vec![number(magnitude)])
                 } else {
