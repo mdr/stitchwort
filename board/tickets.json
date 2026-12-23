@@ -28991,7 +28991,7 @@
     {
       "id": 5111,
       "title": "A capitalised name after let (let T: Nat → Type := match …) is read as a constructor pattern and gives E-UNKNOWN-NAME for T; the error should say so",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29001,10 +29001,13 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "SW-5107 finding (29 Nov 2026), seen on the release binary while probing body-level matches.\n\n23 Dec 08:34: Sonnet lane with SW-6429, SW-5774 and SW-5427, expected 35 min.",
+      "body": "SW-5107 finding (29 Nov 2026), seen on the release binary while probing body-level matches.\n\n23 Dec 08:34: Sonnet lane with SW-6429, SW-5774 and SW-5427, expected 35 min.\n\n23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Model result: Sonnet, worked, 35 min for four (est. 35); one scan-test rule missed.",
       "created": "2026-11-29",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b5a3489d8f",
+        "4d17220dc6"
+      ]
     },
     {
       "id": 5112,
@@ -34852,7 +34855,7 @@
     {
       "id": 5427,
       "title": "E-TERMINATION's underline of a recursive call stops before the call's own closing brackets: shiftedInW (MkW (Sup (n => kids (n + 1)))) underlines up to (n + 1) and misses ')))'",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34861,10 +34864,13 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.",
+      "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.\n\n23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Model result: Sonnet, worked, 35 min for four (est. 35); one scan-test rule missed.",
       "created": "2026-12-01",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "461e9f572b",
+        "f0da672677"
+      ]
     },
     {
       "id": 5428,
@@ -38315,7 +38321,7 @@
     {
       "id": 5615,
       "title": "calc: a byComputing step after a ≤ step fails with E-CANNOT-INFER until given its type ((byComputing: A = B)); the same as a first step works",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -38323,7 +38329,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5612 (Opus), 2 Dec 2026.",
+      "body": "From SW-5612 (Opus), 2 Dec 2026.\n\n23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Model result: Sonnet, worked, 20 min for two of three (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-23",
       "commits": [
@@ -40654,15 +40660,17 @@
     {
       "id": 5774,
       "title": "x ∈ xs ⊆ ys is a bare E-PARSE; make it E-COMPARISON-CHAIN; add a hint for ¬ xs ⊆ ys like !x in xs",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek/Sonnet, 20 min.",
+      "body": "From SW-5735 review (docs/reviews/SW-5735-review.md). DeepSeek/Sonnet, 20 min.\n\n23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Model result: Sonnet, worked, 35 min for four (est. 35); one scan-test rule missed.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1fbab3d16b"
+      ]
     },
     {
       "id": 5775,
@@ -50771,7 +50779,7 @@
     {
       "id": 6429,
       "title": "E-NOT-A-RECORD for 'a => {e} a': a computation type written on its own after => is read as a record literal ('this has type Type → Type, which isn't a record'); say what was meant or accept it (found by SW-6428's probes)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -50779,10 +50787,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Model result: Sonnet, worked, 35 min for four (est. 35); one scan-test rule missed.",
       "created": "2026-12-10",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "af5f4ae64f"
+      ]
     },
     {
       "id": 6430,
@@ -59908,7 +59918,7 @@
     {
       "id": 6948,
       "title": "[Sonnet] E-ABILITY for an effectful lambda passed to a pure-arrow parameter (rs.traverse (r => checked r), checked: {Fail} Nat) should say the parameter is a plain function and suggest map, or putting the effect in the monad; passed_not_allowed (effects.rs) only handles computation arguments (SW-6937 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -59916,11 +59926,12 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "",
+      "body": "23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Model result: Sonnet, worked, 20 min for two of three (est. 40).",
       "created": "2026-12-14",
       "updated": "2026-12-23",
       "commits": [
-        "fbed9d3656"
+        "fbed9d3656",
+        "4d17220dc6"
       ]
     },
     {
@@ -69894,14 +69905,14 @@
     {
       "id": 7512,
       "title": "[Opus] A fold step that matches Some entry and returns best rebuilds the Some for every element it keeps",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\n23 Dec 04:28: cause disproved by the lane: returning the matched cell made four of six probes slower; the 43% comes from applying f as an unspecialised closure, SW-7513's cause.\n\n23 Dec 06:13: cause disproved (the rebuilt Some refills the cell just emptied; returning the matched value ran 0.5% to 13% more instructions); its slowdown is mended by SW-7513, with which it closes.\n\n23 Dec 06:57: waits with SW-7513.",
+      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\n23 Dec 04:28: cause disproved by the lane: returning the matched cell made four of six probes slower; the 43% comes from applying f as an unspecialised closure, SW-7513's cause.\n\n23 Dec 06:13: cause disproved (the rebuilt Some refills the cell just emptied; returning the matched value ran 0.5% to 13% more instructions); its slowdown is mended by SW-7513, with which it closes.\n\n23 Dec 06:57: waits with SW-7513.\n\n23 Dec 09:36: done by SW-7513: steps rebuilding some are taken apart too.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69909,17 +69920,33 @@
     {
       "id": 7513,
       "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\n23 Dec 06:13: built on top of SW-7500, which mends only the let before a match. Cycles against SW-7500 alone, quiet window: accumulator of three -27% (pair keys -62%), Option of the best so far -41% (-60%), a step partly applied to a built order -76%. No step more in 167 programs; core ten within 1%. Opus review started, to report by 06:55.\n\n23 Dec 06:57: review says not yet (docs/reviews/SW-7513-review.md, 16f563ae04 on lane/SW-7513). A fold ordered by a pair uses two of foldLeft's 64 allowed copies though one is kept, so with 35 or more such folds a later plain fold loses its copy: 12,578 to 20,840 steps, +44% cycles. Likely mend: don't count the first copy when the second replaces it. Also: a constant read as an unread argument is dropped though it is computed when first read. Results right in 420 programs. Not checked: core ten in a quiet window with SW-7508, planted faults, growth and memory of the formatter's build. Next: back to a lane, then a second look. The reviewer's programs are in the scratchpad's review-7513.\n\n23 Dec 07:42: back to its lane for the review's findings, expected 35 min.\n\n23 Dec 08:36: round 2 done (af1e89e69e): natural fold steps -27% to -76% cycles, least/greatest by a key -80%, core ten level, no program of 590 with more steps. Guards left_out and copying have no test. Second look by the same Opus reviewer. Took 53 min (est. 35).\n\n23 Dec 09:11: second look: merge. left_out is needed (crash at eight nested loops without it; test c033fea9b4). Small fix first: only_builds is exponential on a chain of constants sharing their parts.",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.\n\n23 Dec 06:13: built on top of SW-7500, which mends only the let before a match. Cycles against SW-7500 alone, quiet window: accumulator of three -27% (pair keys -62%), Option of the best so far -41% (-60%), a step partly applied to a built order -76%. No step more in 167 programs; core ten within 1%. Opus review started, to report by 06:55.\n\n23 Dec 06:57: review says not yet (docs/reviews/SW-7513-review.md, 16f563ae04 on lane/SW-7513). A fold ordered by a pair uses two of foldLeft's 64 allowed copies though one is kept, so with 35 or more such folds a later plain fold loses its copy: 12,578 to 20,840 steps, +44% cycles. Likely mend: don't count the first copy when the second replaces it. Also: a constant read as an unread argument is dropped though it is computed when first read. Results right in 420 programs. Not checked: core ten in a quiet window with SW-7508, planted faults, growth and memory of the formatter's build. Next: back to a lane, then a second look. The reviewer's programs are in the scratchpad's review-7513.\n\n23 Dec 07:42: back to its lane for the review's findings, expected 35 min.\n\n23 Dec 08:36: round 2 done (af1e89e69e): natural fold steps -27% to -76% cycles, least/greatest by a key -80%, core ten level, no program of 590 with more steps. Guards left_out and copying have no test. Second look by the same Opus reviewer. Took 53 min (est. 35).\n\n23 Dec 09:11: second look: merge. left_out is needed (crash at eight nested loops without it; test c033fea9b4). Small fix first: only_builds is exponential on a chain of constants sharing their parts.\n\n23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Opus, three rounds; closes SW-7512.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "0b2e236117",
+        "4a9f697d63",
+        "c033fea9b4",
+        "fe73a7fdb3",
+        "f80dfbce7c",
+        "759ab56c7e",
+        "adc8eb87d8",
+        "16f563ae04",
+        "69298c3525",
+        "bdc6b4f475",
+        "6cb4d13560",
+        "3eef4be46c",
+        "894f48c440",
+        "0276c2a623",
+        "fd8e3c5566"
+      ]
     },
     {
       "id": 7514,
@@ -69982,17 +70009,31 @@
     {
       "id": 7518,
       "title": "[Opus] Borrowing: one caller that hands its own reference stops every caller from lending theirs (2025 day 9: 15%)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).\n\n23 Dec 06:41: built as lending copies: callers that lend call f[lend], owners keep the code they had. The review's lookup loop -14.2% cycles (back to its level before SW-7508), const-fold -2.1%, core ten -0.3%, 2021 day 15 +1.1% at the same instructions, formatter's cached build +4.7% instructions. Opus review started, to report by 07:40. Model result: Opus, worked (review pending), 53 min (est. 60).\n\n23 Dec 07:33: review says not yet (docs/reviews/SW-7518-review.md on lane/SW-7518): memory-safe and right everywhere, but a value marked Shared may be the last holder and is lent anyway, so an array changed in place on main is copied every step (20,000 steps over 100,000 entries: 0.011 to about 29 G cycles). Fix the reviewer tried: owned(st) in hands_over; the lookup loop keeps -37% instructions; core ten not measured with it. Core ten without it: -0.01% cycles. So the gain is the lookup loop (-14.5%) and const-fold (-2.0%). Next: the fix, the ignored test turned on, f[lend] and [reuse] out of messages, core ten again, second look.\n\n23 Dec 07:42: back to its lane for the review's finding 1, expected 35 min. The names in messages go to SW-7529.\n\n23 Dec 08:34: mended (4f06473216, 4a8eaa3047): lookup loop -13.4% cycles, core ten -0.26% (about the noise), const-fold -2.0%; formatter cached build +3.8% instructions, executable +2.3%. Second look by the same Opus reviewer. Round took 51 min (est. 35).\n\n23 Dec 08:40: second look: don't merge. The original no longer owns an array only a copy's caller hands over: 118 G against 0.045 G instructions on four programs. Last round: flags inferred without copies first, so the rule holds by construction; dropped if the gains go. Expected 35 min, stop at 50.\n\n23 Dec 09:05: last round done in 25 min (12d534ab66): flags inferred without copies first; the four programs are back at main's cost, lookup loop -14.2% cycles, const-fold -1.8%, core ten -0.11% (noise), formatter cached compile +3.1%. Last short look by the reviewer.\n\n23 Dec 09:09: last look: merge; the rule holds by construction, six tests fail without it. Merges with SW-7513.",
+      "body": "From SW-7508: the day's gain from reuse copies is really this: the copy separates one caller of Map's lookup from the rest. A borrowing copy of a function, or deciding per caller, would give it to all.\n\n23 Dec 05:22: SW-7508's review shows it on a plain program: a hot loop of tree lookups beside one cold caller that owns the tree, +16.3% cycles and +58% instructions once find has no reuse copy.\n\n23 Dec 05:47: Opus lane started, expected 60 min, stop at 07:00 with what it has. The program that shows it is the review's p5b.sw (p5_lend.sw has the cold caller inlined).\n\n23 Dec 06:41: built as lending copies: callers that lend call f[lend], owners keep the code they had. The review's lookup loop -14.2% cycles (back to its level before SW-7508), const-fold -2.1%, core ten -0.3%, 2021 day 15 +1.1% at the same instructions, formatter's cached build +4.7% instructions. Opus review started, to report by 07:40. Model result: Opus, worked (review pending), 53 min (est. 60).\n\n23 Dec 07:33: review says not yet (docs/reviews/SW-7518-review.md on lane/SW-7518): memory-safe and right everywhere, but a value marked Shared may be the last holder and is lent anyway, so an array changed in place on main is copied every step (20,000 steps over 100,000 entries: 0.011 to about 29 G cycles). Fix the reviewer tried: owned(st) in hands_over; the lookup loop keeps -37% instructions; core ten not measured with it. Core ten without it: -0.01% cycles. So the gain is the lookup loop (-14.5%) and const-fold (-2.0%). Next: the fix, the ignored test turned on, f[lend] and [reuse] out of messages, core ten again, second look.\n\n23 Dec 07:42: back to its lane for the review's finding 1, expected 35 min. The names in messages go to SW-7529.\n\n23 Dec 08:34: mended (4f06473216, 4a8eaa3047): lookup loop -13.4% cycles, core ten -0.26% (about the noise), const-fold -2.0%; formatter cached build +3.8% instructions, executable +2.3%. Second look by the same Opus reviewer. Round took 51 min (est. 35).\n\n23 Dec 08:40: second look: don't merge. The original no longer owns an array only a copy's caller hands over: 118 G against 0.045 G instructions on four programs. Last round: flags inferred without copies first, so the rule holds by construction; dropped if the gains go. Expected 35 min, stop at 50.\n\n23 Dec 09:05: last round done in 25 min (12d534ab66): flags inferred without copies first; the four programs are back at main's cost, lookup loop -14.2% cycles, const-fold -1.8%, core ten -0.11% (noise), formatter cached compile +3.1%. Last short look by the reviewer.\n\n23 Dec 09:09: last look: merge; the rule holds by construction, six tests fail without it. Merges with SW-7513.\n\n23 Dec 09:36: merged and verified (221 tests over the batch, tools/fmt check, wasm, five AoC days with the same answers). Opus, three rounds, each fault found by review.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "b40468e0bf",
+        "5f3bce1e44",
+        "10d89a19ab",
+        "12d534ab66",
+        "f3eef6e798",
+        "b73edce4de",
+        "4a8eaa3047",
+        "4f06473216",
+        "91683408e1",
+        "cd7b1971d8",
+        "bfe5ec01ae",
+        "1f246f5426",
+        "099017b154"
+      ]
     },
     {
       "id": 7519,
