@@ -1,0 +1,5 @@
+namespace Reject
+
+import Std (Http)
+
+def forged: Http.Header := Http.Header.of "x-user" "ada\r\nset-cookie: admin=1"

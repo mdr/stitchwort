@@ -1,0 +1,6 @@
+namespace Reject
+
+import Std (Http)
+
+-- A header record built by hand needs the proof that its text is fine; none exists for a line end.
+def forged: Http.Header := { name = "x-user", value = "ada\r\nset-cookie: admin=1", clean = byComputing }

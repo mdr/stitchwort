@@ -1,0 +1,233 @@
+clte	REFUSED 400 (both Content-Length and Transfer-Encoding) rest=108
+tecl	REFUSED 400 (both Content-Length and Transfer-Encoding) rest=80
+te-plain	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+te-upper	OK POST path[] query[] headers[host=<a>;transfer-encoding=<CHUNKED>] body(3)<abc> rest=0
+te-nospace	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+te-tab	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+te-trailing-blank	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+te-xchunked	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=70
+te-space-colon	REFUSED 400 (a header's name is followed at once by a colon) rest=70
+te-tab-colon	REFUSED 400 (a header's name is followed at once by a colon) rest=70
+te-vt	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=70
+te-ff-after	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=70
+te-nul	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=70
+te-cr-inside	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=70
+te-lead-blank-line	REFUSED 400 (a header line starts with the header's name) rest=70
+te-fold	REFUSED 400 (a header line starts with the header's name) rest=76
+te-fold-value	REFUSED 400 (a header line starts with the header's name) rest=71
+te-name-nl	REFUSED 400 (a header's name is followed at once by a colon) rest=71
+te-list-identity	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=79
+te-identity-first	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=79
+te-gzip-chunked	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=75
+te-comma	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=70
+te-comma-first	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=70
+te-kelvin	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=71
+te-nbsp	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=71
+te-quoted	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=71
+te-param	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=73
+te-two-lines	REFUSED 400 (more than one Transfer-Encoding) rest=97
+te-two-differ	REFUSED 400 (more than one Transfer-Encoding) rest=91
+te-underscore	OK POST path[] query[] headers[host=<a>;transfer_encoding=<chunked>] body(0)<> rest=13
+te-latin1	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=70
+te-empty	REFUSED 501 (the only Transfer-Encoding read is chunked) rest=61
+te-http10	REFUSED 400 (an HTTP/1.0 request has no Transfer-Encoding) rest=61
+cl0-get-with-body	OK GET path[] query[] headers[host=<a>;content-length=<5>] body(5)<abcde> rest=28
+no-length-post-then-bytes	OK POST path[] query[] headers[host=<a>] body(0)<> rest=5
+cl-plain	OK POST path[] query[] headers[host=<a>;content-length=<3>] body(3)<abc> rest=1
+cl-nospace	OK POST path[] query[] headers[host=<a>;content-length=<3>] body(3)<abc> rest=1
+cl-blanks	OK POST path[] query[] headers[host=<a>;content-length=<3>] body(3)<abc> rest=1
+cl-leading-zero	OK POST path[] query[] headers[host=<a>;content-length=<03>] body(3)<abc> rest=1
+cl-19-digits	OK POST path[] query[] headers[host=<a>;content-length=<0000000000000000003>] body(3)<abc> rest=1
+cl-20-digits	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=70
+cl-plus	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=52
+cl-minus	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=52
+cl-list-same	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=54
+cl-list-nospace	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+cl-list-differ	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=54
+cl-two-same	OK POST path[] query[] headers[host=<a>;content-length=<3>;content-length=<3>] body(3)<abc> rest=1
+cl-two-same-case	OK POST path[] query[] headers[host=<a>;content-length=<3>;content-length=<3>] body(3)<abc> rest=1
+cl-two-differ	REFUSED 400 (two Content-Lengths that differ) rest=70
+cl-two-03	REFUSED 400 (two Content-Lengths that differ) rest=71
+cl-hex	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+cl-decimal-point	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+cl-exp	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+cl-inner-space	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+cl-vt	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=52
+cl-arabic-digit	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=52
+cl-fullwidth-digit	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+cl-empty	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=49
+cl-space-colon	REFUSED 400 (a header's name is followed at once by a colon) rest=52
+cl-underscore	OK POST path[] query[] headers[host=<a>;content_length=<3>] body(0)<> rest=4
+cl-huge	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=73
+cl-over-limit	REFUSED 413 (the body is over 1048576 bytes) rest=57
+cl-fold	REFUSED 400 (a header line starts with the header's name) rest=53
+cl-semicolon	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=52
+cl-quoted	REFUSED 400 (Content-Length is 1 to 19 digits and nothing else) rest=53
+chunk-plain	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+chunk-upper-hex	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(10)<0123456789> rest=0
+chunk-leading-zeros	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+chunk-9-digits	REFUSED 413 (a chunk is over 8 hexadecimal digits long) rest=77
+chunk-ext	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=73
+chunk-ext-bare	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-ext-on-last	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=71
+chunk-space	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-tab	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-lead-space	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-0x	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=71
+chunk-plus	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-minus	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-size-lf	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=68
+chunk-size-crcr	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-size-cr-only	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=68
+chunk-data-lf	REFUSED 400 (a chunk's bytes are followed by a line end) rest=68
+chunk-data-no-end	REFUSED 400 (a chunk's bytes are followed by a line end) rest=67
+chunk-data-long	REFUSED 400 (a chunk's bytes are followed by a line end) rest=70
+chunk-data-short-crlf-inside	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=68
+chunk-last-lf	MORE rest=67
+chunk-last-crlf-lf	MORE rest=68
+chunk-trailer	REFUSED 400 (the last chunk is followed by a line end: trailers aren't read) rest=75
+chunk-trailer-cl	REFUSED 400 (the last chunk is followed by a line end: trailers aren't read) rest=88
+chunk-overflow-16	REFUSED 413 (a chunk is over 8 hexadecimal digits long) rest=85
+chunk-ffffffff	REFUSED 413 (the body is over the limit) rest=69
+chunk-empty-size	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=68
+chunk-only-last	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(0)<> rest=0
+chunk-last-00	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=0
+chunk-nul	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=70
+chunk-then-next	OK POST path[] query[] headers[host=<a>;transfer-encoding=<chunked>] body(3)<abc> rest=28
+chunk-fullwidth	REFUSED 400 (a chunk's size is hexadecimal digits and then a line end) rest=71
+lf-request-line	REFUSED 400 (a line ends with a bare line feed) rest=26
+lf-everywhere	REFUSED 400 (a line ends with a bare line feed) rest=24
+lf-header	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=32
+lf-final	MORE rest=26
+lf-final-then-request	REFUSED 400 (a header line starts with the header's name) rest=54
+cr-in-request-line	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=29
+cr-in-value	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=35
+cr-end-value	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=34
+crcrlf-request-line	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=28
+cr-only-lines	MORE rest=24
+fold-space	REFUSED 400 (a header line starts with the header's name) rest=37
+fold-tab	REFUSED 400 (a header line starts with the header's name) rest=37
+fold-first	REFUSED 400 (a header line starts with the header's name) rest=28
+lead-crlf	OK GET path[] query[] headers[host=<a>] body(0)<> rest=0
+lead-crlf-x2	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=31
+lead-lf	REFUSED 400 (a line ends with a bare line feed) rest=28
+lead-space	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=28
+two-spaces	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=28
+tab-separators	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=27
+trailing-space	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=28
+vt-in-line	REFUSED 400 (the target is visible ASCII with no fragment) rest=28
+space-in-target	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=30
+four-parts	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=36
+http09	REFUSED 400 (the request line is a method, a target and a version, one space between) rest=18
+version-12	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=27
+version-2	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=27
+version-pad	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=28
+version-110	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=28
+version-lower	REFUSED 400 (the request line ends with the version) rest=27
+method-lower	OK get path[] query[] headers[host=<a>] body(0)<> rest=0
+method-odd	OK G!#$%&'*+-.^_`|~ path[] query[] headers[host=<a>] body(0)<> rest=0
+method-colon	REFUSED 400 (the method isn't a token) rest=28
+method-connect	OK CONNECT path[<x>] query[] headers[host=<a>] body(0)<> rest=0
+method-connect-authority	REFUSED 400 (the target starts with a slash) rest=35
+options-star	REFUSED 400 (the target starts with a slash) rest=31
+method-head-lower	OK head path[] query[] headers[host=<a>] body(0)<> rest=0
+name-nul	REFUSED 400 (a header's name is followed at once by a colon) rest=34
+value-nul	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=35
+name-empty	REFUSED 400 (a header line starts with the header's name) rest=32
+no-colon	REFUSED 400 (a header's name is followed at once by a colon) rest=31
+name-paren	REFUSED 400 (a header's name is followed at once by a colon) rest=34
+name-utf8	REFUSED 400 (a header's name is followed at once by a colon) rest=35
+value-latin1	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=36
+value-utf8	OK GET path[] query[] headers[host=<a>;x=<café >] body(0)<> rest=0
+value-tab-inside	OK GET path[] query[] headers[host=<a>;x=<b	c>] body(0)<> rest=0
+value-del	REFUSED 400 (a header's value has a control byte, a bare line end or bytes that aren't UTF-8) rest=35
+value-empty	OK GET path[] query[] headers[host=<a>;x=<>] body(0)<> rest=0
+repeat-header	OK GET path[] query[] headers[host=<a>;authorization=<one>;authorization=<two>;x-forwarded-for=<evil>;x-forwarded-for=<real>] body(0)<> rest=0
+no-host	REFUSED 400 (exactly one Host header) rest=18
+no-host-10	REFUSED 400 (exactly one Host header) rest=18
+two-hosts-same	REFUSED 400 (exactly one Host header) rest=36
+host-empty	OK GET path[] query[] headers[host=<>] body(0)<> rest=0
+host-list	OK GET path[] query[] headers[host=<a, b>] body(0)<> rest=0
+host-odd	OK GET path[] query[] headers[host=<a/../b @c>] body(0)<> rest=0
+connection-close	OK GET path[] query[] headers[host=<a>;connection=<close>] body(0)<> CLOSE rest=0
+connection-names-cl	OK POST path[] query[] headers[host=<a>;connection=<Content-Length>;content-length=<3>] body(3)<abc> rest=0
+connection-10-keepalive	OK GET path[] query[] headers[host=<a>;connection=<keep-alive>] body(0)<> CLOSE rest=0
+expect	REFUSED 417 (Expect isn't supported) rest=72
+upgrade-h2c	OK GET path[] query[] headers[host=<a>;connection=<Upgrade, HTTP2-Settings>;upgrade=<h2c>;http2-settings=<AAMAAABkAAQAAP__>] body(0)<> rest=0
+h2-preface	REFUSED 505 (only HTTP/1.1 and HTTP/1.0 are read) rest=24
+t-abs-other-host	OK GET path[<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-query-in-authority	OK GET path[<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-query-in-authority-2	OK GET path[<admin>,<delete>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-userinfo	OK GET path[<x>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-case	OK GET path[<x>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-no-path	OK GET path[] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-no-path-query	OK GET path[] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-empty-authority	OK GET path[<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-ftp	REFUSED 400 (the target starts with a slash) rest=35
+t-abs-one-slash	REFUSED 400 (the target starts with a slash) rest=35
+t-abs-backslash	OK GET path[<c>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-nested	OK GET path[<http:>,<b>,<c>] query[] headers[host=<a>] body(0)<> rest=0
+t-abs-at-path	OK GET path[<c>] query[] headers[host=<a>] body(0)<> rest=0
+t-authority	REFUSED 400 (the target starts with a slash) rest=31
+t-star	REFUSED 400 (the target starts with a slash) rest=27
+t-no-slash	REFUSED 400 (the target starts with a slash) rest=31
+t-query-only	REFUSED 400 (the target starts with a slash) rest=30
+t-enc-slash	OK GET path[<a/b>,<c>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-slash-lower	OK GET path[<a/b>] query[] headers[host=<a>] body(0)<> rest=0
+t-double-enc	OK GET path[<a%2Fb>] query[] headers[host=<a>] body(0)<> rest=0
+t-triple-enc	OK GET path[<a%252Fb>] query[] headers[host=<a>] body(0)<> rest=0
+t-dots	OK GET path[<a>,<..>,<b>,<.>,<c>] query[] headers[host=<a>] body(0)<> rest=0
+t-dots-enc	OK GET path[<a>,<..>,<b>,<.>] query[] headers[host=<a>] body(0)<> rest=0
+t-dots-enc-slash	OK GET path[<public>,<../admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-dots-leading	OK GET path[<..>,<..>,<etc>,<passwd>] query[] headers[host=<a>] body(0)<> rest=0
+t-dots-semi	OK GET path[<public>,<..;>,<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-empty-lead	OK GET path[<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-empty-many	OK GET path[<admin>,<x>] query[] headers[host=<a>] body(0)<> rest=0
+t-trailing-slash	OK GET path[<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-letter	OK GET path[<admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-letter-upper-hex	OK GET path[<ADMIN>] query[] headers[host=<a>] body(0)<> rest=0
+t-case	OK GET path[<ADMIN>] query[] headers[host=<a>] body(0)<> rest=0
+t-matrix	OK GET path[<admin;x=1>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-question	OK GET path[<admin?x=1>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-hash	OK GET path[<admin#x>] query[] headers[host=<a>] body(0)<> rest=0
+t-hash	REFUSED 400 (the target is visible ASCII with no fragment) rest=34
+t-backslash	OK GET path[<a\b\..\c>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-backslash	OK GET path[<a\..\b>] query[] headers[host=<a>] body(0)<> rest=0
+t-nul	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=35
+t-nul-mid	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=35
+t-lf	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=32
+t-cr	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=32
+t-tab	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=32
+t-del	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=32
+t-enc-space	OK GET path[<a b>] query[] headers[host=<a>] body(0)<> rest=0
+t-space-end	OK GET path[<admin >] query[] headers[host=<a>] body(0)<> rest=0
+t-c1-control	OK GET path[<ab>] query[] headers[host=<a>] body(0)<> rest=0
+t-raw-ff	REFUSED 400 (the target is visible ASCII with no fragment) rest=30
+t-raw-utf8	REFUSED 400 (the target is visible ASCII with no fragment) rest=32
+t-enc-utf8	OK GET path[<café>] query[] headers[host=<a>] body(0)<> rest=0
+t-enc-latin1	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=33
+t-overlong-slash-2	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=35
+t-overlong-slash-3	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=38
+t-overlong-dot	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=41
+t-overlong-nul	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=34
+t-surrogate	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=37
+t-above-max	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=40
+t-cut-short	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=34
+t-fullwidth-slash	OK GET path[<a／b>] query[] headers[host=<a>] body(0)<> rest=0
+t-rtl-override	OK GET path[<a‮b>] query[] headers[host=<a>] body(0)<> rest=0
+t-bom	OK GET path[<﻿admin>] query[] headers[host=<a>] body(0)<> rest=0
+t-bad-escape-1	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=29
+t-bad-escape-2	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=30
+t-bad-escape-g	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=31
+t-bad-escape-u	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=34
+t-plus	OK GET path[<a+b>] query[<x>=<a+b>] headers[host=<a>] body(0)<> rest=0
+t-query-empty	OK GET path[<a>] query[] headers[host=<a>] body(0)<> rest=0
+t-query-two-marks	OK GET path[<a>] query[<b?c>=<d>] headers[host=<a>] body(0)<> rest=0
+t-query-repeat	OK GET path[<a>] query[<x>=<1>&<x>=<2>&<X>=<3>] headers[host=<a>] body(0)<> rest=0
+t-query-odd	OK GET path[<a>] query[<x>=<&>&<>=<v>&<k>=<>&<k2>=<>&<a>=<b=c>] headers[host=<a>] body(0)<> rest=0
+t-query-semicolon	OK GET path[<a>] query[<x>=<1;y=2>] headers[host=<a>] body(0)<> rest=0
+t-query-enc-name	OK GET path[<a>] query[<x>=<1>&<x>=<2>] headers[host=<a>] body(0)<> rest=0
+t-query-nul	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=34
+t-query-slashes	OK GET path[<a>] query[</b//c/../d>=<>] headers[host=<a>] body(0)<> rest=0
+t-query-bad-utf8	REFUSED 400 (the target has a bad escape, a control character or bytes that aren't UTF-8) rest=34
+END 232 cases, 0 failing

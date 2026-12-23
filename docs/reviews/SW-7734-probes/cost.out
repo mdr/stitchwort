@@ -1,0 +1,37 @@
+length-once 1: 48 bytes at once: complete, 0 segments, 0 pairs, 2 headers, body 1 | peak 197 MB, wall 0.8s
+length-once 1048576: 1048629 bytes at once: complete, 0 segments, 0 pairs, 2 headers, body 1048576 | peak 126 MB, wall 0.5s
+length-bytewise 4000: 4050 pieces, 4049 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 4000, 0 bytes left | peak 192 MB, wall 0.5s
+length-bytewise 8000: 8050 pieces, 8049 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 8000, 0 bytes left | peak 192 MB, wall 0.5s
+length-bytewise 16000: 16051 pieces, 16050 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 16000, 0 bytes left | peak 208 MB, wall 0.6s
+length-bytewise 250000: 250052 pieces, 250051 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 250000, 0 bytes left | peak 279 MB, wall 4.4s
+length-bytewise 500000: 500052 pieces, 500051 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 500000, 0 bytes left | peak 301 MB, wall 9.4s
+length-bytewise 1000000: 1000053 pieces, 1000052 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 1000000, 0 bytes left | peak 363 MB, wall 31.0s
+chunks-once 25000: 150061 bytes at once: complete, 0 segments, 0 pairs, 2 headers, body 25000 | peak 127 MB, wall 0.4s
+chunks-once 50000: 300061 bytes at once: complete, 0 segments, 0 pairs, 2 headers, body 50000 | peak 192 MB, wall 0.5s
+chunks-once 100000: 600061 bytes at once: complete, 0 segments, 0 pairs, 2 headers, body 100000 | peak 197 MB, wall 0.6s
+chunks-once 170000: 1020061 bytes at once: complete, 0 segments, 0 pairs, 2 headers, body 170000 | peak 185 MB, wall 0.5s
+chunks-each 2000: 2011 pieces, 2010 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 2000, 0 bytes left | peak 196 MB, wall 0.9s
+chunks-each 4000: 4011 pieces, 4010 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 4000, 0 bytes left | peak 196 MB, wall 2.7s
+chunks-each 8000: 8011 pieces, 8010 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 8000, 0 bytes left | peak 204 MB, wall 9.3s
+chunks-each 16000: 16011 pieces, 16010 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 16000, 0 bytes left | peak 214 MB, wall 55.4s
+chunks-bytewise 1000: 6061 pieces, 6060 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 1000, 0 bytes left | peak 199 MB, wall 2.1s
+chunks-bytewise 2000: 12061 pieces, 12060 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 2000, 0 bytes left | peak 208 MB, wall 6.7s
+chunks-bytewise 4000: 24061 pieces, 24060 times more, last: complete, 0 segments, 0 pairs, 2 headers, body 4000, 0 bytes left | peak 221 MB, wall 28.5s
+bighead-bytewise 250: 39949 pieces, 39948 times more, last: complete, 1 segments, 0 pairs, 100 headers, body 250, 0 bytes left | peak 247 MB, wall 2.1s
+bighead-bytewise 500: 40199 pieces, 40198 times more, last: complete, 1 segments, 0 pairs, 100 headers, body 500, 0 bytes left | peak 243 MB, wall 2.8s
+bighead-bytewise 1000: 40700 pieces, 40699 times more, last: complete, 1 segments, 0 pairs, 100 headers, body 1000, 0 bytes left | peak 245 MB, wall 4.0s
+segments 1: 28 bytes read 200 times: complete, 1 segments, 0 pairs, 1 headers, body 0 | peak 191 MB, wall 0.8s
+segments 2000: 4026 bytes read 200 times: complete, 2000 segments, 0 pairs, 1 headers, body 0 | peak 208 MB, wall 1.0s
+segments 4000: 8026 bytes read 200 times: complete, 4000 segments, 0 pairs, 1 headers, body 0 | peak 229 MB, wall 1.3s
+escapes 1300: 3927 bytes read 200 times: complete, 1 segments, 0 pairs, 1 headers, body 0 | peak 233 MB, wall 0.9s
+escapes 2700: 8127 bytes read 200 times: complete, 1 segments, 0 pairs, 1 headers, body 0 | peak 244 MB, wall 0.7s
+pairs 2000: 4028 bytes read 200 times: complete, 0 segments, 2000 pairs, 1 headers, body 0 | peak 194 MB, wall 0.9s
+pairs 4000: 8028 bytes read 200 times: complete, 0 segments, 4000 pairs, 1 headers, body 0 | peak 198 MB, wall 1.6s
+headers 49: 15952 bytes read 200 times: complete, 0 segments, 0 pairs, 50 headers, body 0 | peak 236 MB, wall 0.7s
+headers 98: 31877 bytes read 200 times: complete, 0 segments, 0 pairs, 99 headers, body 0 | peak 240 MB, wall 1.0s
+header-lines 99: 423 bytes read 200 times: complete, 0 segments, 0 pairs, 100 headers, body 0 | peak 191 MB, wall 0.7s
+header-lines 200: 827 bytes read 200 times: refused 431 | peak 190 MB, wall 0.7s
+no-line-end 4000: 4000 pieces, 4000 times more, last: more, 4000 bytes left | peak 187 MB, wall 0.6s
+no-line-end 8193: 8193 pieces, 8192 times more, last: refused 501, 8193 bytes left | peak 188 MB, wall 0.6s
+no-blank-line 2700: 2703 pieces, 2703 times more, last: more, 16216 bytes left | peak 186 MB, wall 0.6s
+no-blank-line 5500: 5503 pieces, 5463 times more, last: refused 431, 33016 bytes left | peak 188 MB, wall 0.8s
