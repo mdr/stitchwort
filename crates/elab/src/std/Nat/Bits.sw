@@ -496,17 +496,25 @@ theorem Nat.oddProduct ∀ (m n: Nat): (m * n % 2 == 1) = (m % 2 == 1 ∧ n % 2 
 theorem Nat.oddEither ∀ (m n: Nat): ((m % 2 + n % 2 + m % 2 * (n % 2)) % 2 == 1) = (m % 2 == 1 ∨ n % 2 == 1) :=
   Nat.oddEitherBits (m % 2) (n % 2) (Nat.modLess m 2 (Nat.succNotZero 1)) (Nat.modLess n 2 (Nat.succNotZero 1))
 
+theorem Nat.bitTimesBit ∀ (m n: Nat) (small: m < 2) (alsoSmall: n < 2): m * n = m * n % 2 := match m, n with
+  | Zero | Succ Zero, Zero | Succ Zero => byComputing
+
+--| The lowest bit of a product is the product of the lowest bits.
+theorem Nat.mulLowBits ∀ (m n: Nat): m % 2 * (n % 2) = m * n % 2 :=
+  rewrite Eq.flipped (Nat.modMulMod m n 2), Eq.flipped (Nat.mulModMod (m % 2) n 2) then
+    Nat.bitTimesBit (m % 2) (n % 2) (Nat.modLess m 2 (Nat.succNotZero 1)) (Nat.modLess n 2 (Nat.succNotZero 1))
+
 --| The bitwise and: each bit of `Nat.and m n` is set when both `m` and `n`
 --| have it set ([`Nat.testBitAnd`]).
 def Nat.and (m n: Nat): Nat
     decreasing m + n
 :=
-  if m + n ≤ 0 then 0 else m * n % 2 + Nat.and (m / 2) (n / 2) * 2
+  if m + n ≤ 0 then 0 else m % 2 * (n % 2) + Nat.and (m / 2) (n / 2) * 2
 
 theorem Nat.andZero ∀ (m n: Nat) (none: m + n ≤ 0): Nat.and m n = 0 := rewrite Nat.and.unfold m n, none
 
 theorem Nat.andSome ∀ (m n: Nat) (some: 0 < m + n): Nat.and m n = m * n % 2 + Nat.and (m / 2) (n / 2) * 2 :=
-  rewrite Nat.and.unfold m n, some.leqFalse
+  rewrite Nat.and.unfold m n, some.leqFalse, Nat.mulLowBits m n
 
 theorem Nat.andMod ∀ (m n: Nat): Nat.and m n % 2 = m * n % 2 := match some: Nat.leq (m + n) 0 with
   | False =>
