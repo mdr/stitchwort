@@ -17,6 +17,9 @@ mod tail_shapes;
 #[path = "../../../native/tests/it/small_numbers.rs"]
 mod small_numbers;
 
+#[path = "../../../native/tests/it/inline_numbers.rs"]
+mod inline_numbers;
+
 /// Whether there's a clang to test with; if not, says the test is skipped.
 fn have_clang() -> bool {
     let found = Command::new("clang")
@@ -154,6 +157,18 @@ fn optimized_arithmetic_agrees_at_the_edges_of_a_word() {
     let (source, expected) = small_numbers::small_numbers();
     let ran = same_as_cranelift(&work_dir("optimize-edges"), "edges", &source, &[]);
     assert_eq!((ran.0, ran.1.trim_end()), (Some(0), expected.trim_end()));
+}
+
+/// `Float`s, whose operations clang could join or reorder, and `Int`s, to
+/// the bit.
+#[test]
+fn optimized_inline_numbers_agree_to_the_bit() {
+    if !have_clang() {
+        return;
+    }
+    let (source, expected) = inline_numbers::inline_numbers();
+    let ran = same_as_cranelift(&work_dir("optimize-inline"), "inline", &source, &[]);
+    assert_eq!((ran.0, ran.1.trim_end()), (Some(0), expected.as_str()));
 }
 
 /// Large bodies are divided into parts that tail-call each other: here every

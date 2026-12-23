@@ -156,6 +156,15 @@ fn floats_agree() {
     same_trace(FLOATS);
 }
 
+/// Arithmetic and comparisons done inline, to the bit, against answers worked
+/// out apart from both.
+#[test]
+fn inline_numbers_agree_to_the_bit() {
+    let (source, expected) = crate::inline_numbers::inline_numbers();
+    assert_eq!(agrees(&source).trim_end(), expected);
+    same_trace(&source);
+}
+
 #[test]
 fn texts_agree() {
     let text = agrees(TEXTS);
