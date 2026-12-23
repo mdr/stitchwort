@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-UNUSED-ABILITY] Hint: `Fail` is declared but never performed
+   ╭─[ reject/ability-in-lambda-for-plain-function.sw:6:24 ]
+   │
+ 6 │ def checked (n: Nat): {Fail} Nat := n
+   │                        ──┬─  
+   │                          ╰─── nothing here performs `Fail`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[E-ABILITY] Error: this lambda may perform `Fail`, but its parameter is a plain function, which can't use an ability
+   ╭─[ reject/ability-in-lambda-for-plain-function.sw:9:70 ]
+   │
+ 9 │ def traversed (ns: List Nat): {Fail} (List Nat) := ns.traverse (n => checked n)
+   │                                                                      ────┬────  
+   │                                                                          ╰────── this is inside a lambda for a plain function, so it can't perform `Fail`
+   │ 
+   │ Note: use `map` instead of `traverse`: `List.map`'s function may use the caller's abilities, `Fail` among them
+───╯
+[E-ABILITY] Error: this lambda may perform `Fail`, but its parameter is a plain function, which can't use an ability
+    ╭─[ reject/ability-in-lambda-for-plain-function.sw:13:49 ]
+    │
+ 13 │ def doubled (n: Nat): {Fail} Nat := twice (m => checked m) n
+    │                                                 ────┬────  
+    │                                                     ╰────── this is inside a lambda for a plain function, so it can't perform `Fail`
+    │ 
+    │ Note: adding `Fail` to the enclosing function's type doesn't help: call the ability outside the lambda, or pass the lambda to a parameter whose type has a row (`a → {Fail | e} b`)
+────╯
+[E-ABILITY] Error: this lambda may perform `Fail`, but its parameter is a plain function, which can't use an ability
+    ╭─[ reject/ability-in-lambda-for-plain-function.sw:16:84 ]
+    │
+ 16 │ def optional (ns: List Nat): {Fail} (Option (List Nat)) := ns.traverse (n => some (checked n))
+    │                                                                                    ────┬────  
+    │                                                                                        ╰────── this is inside a lambda for a plain function, so it can't perform `Fail`
+    │ 
+    │ Note: adding `Fail` to the enclosing function's type doesn't help: call the ability outside the lambda, or pass the lambda to a parameter whose type has a row (`a → {Fail | e} b`)
+────╯

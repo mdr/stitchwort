@@ -1167,6 +1167,135 @@ fn passed_not_allowed(
     )))
 }
 
+/// [`not_allowed`]'s error `e` for a lambda written as an argument of the
+/// call `expr`, whose parameter is a function with no abilities
+/// (`rs.traverse (r => checked r)`): the lambda can't use an ability, whatever
+/// the enclosing function may do, so advice to add it to that type is wrong
+/// (SW-6948). Any other error is returned as it is.
+fn lambda_not_allowed(
+    cx: &mut Ctx,
+    e: Diagnostic,
+    expr: &Expr,
+    row: &Row,
+    t: &Value,
+) -> Result<Diagnostic> {
+    let Some(name) = e
+        .message
+        .strip_prefix(NOT_ALLOWED.0)
+        .and_then(|m| m.strip_suffix(NOT_ALLOWED.1))
+        .map(str::to_string)
+    else {
+        return Ok(e);
+    };
+    let Some(span) = e.primary_span() else {
+        return Ok(e);
+    };
+    let mut args: Vec<&Expr> = Vec::new();
+    let mut head = expr;
+    while let Expr::App(f, a) = head {
+        args.push(a);
+        head = f;
+    }
+    args.reverse();
+    let inside = |arg: &&Expr| {
+        let mut lambda = arg_value(arg);
+        while let Expr::Bracketed(inner, _) = lambda {
+            lambda = inner;
+        }
+        let a = lambda.span();
+        matches!(lambda, Expr::Lam(..) | Expr::TypedLam(..))
+            && a.file == span.file
+            && a.start <= span.start
+            && span.end <= a.end
+    };
+    let Some(i) = args.iter().position(inside) else {
+        return Ok(e);
+    };
+    let param_types = call_param_types(cx, head, &args, 0)?.unwrap_or_default();
+    let Some(Some(param)) = param_types.get(i) else {
+        return Ok(e);
+    };
+    if !is_plain_function(cx, param)? {
+        return Ok(e);
+    }
+    let map_works = list_traverse_as_map(cx, head, &args, row, t)?;
+    let d = Diagnostic::ability(format!(
+        "this lambda may perform `{name}`, but its parameter is a plain function, \
+         which can't use an ability"
+    ))
+    .with_label(
+        span,
+        format!("this is inside a lambda for a plain function, so it can't perform `{name}`"),
+    );
+    Ok(d.with_note(if map_works {
+        format!(
+            "use `map` instead of `traverse`: `List.map`'s function may use the caller's \
+             abilities, `{name}` among them"
+        )
+    } else {
+        format!(
+            "adding `{name}` to the enclosing function's type doesn't help: call the \
+             ability outside the lambda, or pass the lambda to a parameter whose type has \
+             a row (`a → {{{name} | e}} b`)"
+        )
+    }))
+}
+
+/// Whether `ty` is a function type none of whose stages is a computation.
+fn is_plain_function(cx: &Ctx, ty: &Value) -> Result<bool> {
+    let g = cx.g();
+    let mut level = cx.level();
+    let mut ty = force(&g, ty.clone())?;
+    if !matches!(ty, Value::Pi(..)) {
+        return Ok(false);
+    }
+    while let Value::Pi(_, _, dom, cod, _) = ty {
+        ty = force(&g, cod.apply(&g, cx.var_at(level, &dom))?)?;
+        level += 1;
+        if comp_parts_at(cx, level, &ty)?.is_some() || is_comp_type(cx, &ty)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether the call `head args…` is `xs.traverse …` on a list, and checks
+/// with `map` in `traverse`'s place.
+fn list_traverse_as_map(
+    cx: &mut Ctx,
+    head: &Expr,
+    args: &[&Expr],
+    row: &Row,
+    t: &Value,
+) -> Result<bool> {
+    let Expr::Field(recv, field, _) = head else {
+        return Ok(false);
+    };
+    let Some((f, _)) = crate::dot::target_place(cx, recv, field)? else {
+        return Ok(false);
+    };
+    if cx.e.relative_to_root(cx.g().def(f).name()) != "List.traverse" {
+        return Ok(false);
+    }
+    let map = AstName {
+        text: "map".into(),
+        span: field.span,
+    };
+    let call = args
+        .iter()
+        .fold(Expr::Field(recv.clone(), map, NodeId::fresh()), |f, a| {
+            Expr::App(Box::new(f), Box::new((*a).clone()))
+        });
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let checked = comp_check_in_unhinted(cx, &call, row, t, false);
+    snapshot.restore(cx);
+    match checked {
+        Ok(_) => Ok(true),
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => Ok(false),
+    }
+}
+
 /// A row as written: `{A, B}`, `{A | e}`, `{e}`, `{}`, with each ability's
 /// arguments: `{Parse Char, Console}`.
 fn show_row(cx: &Ctx, row: &Row) -> String {
@@ -3615,7 +3744,11 @@ fn comp_check_in(
     as_written: bool,
 ) -> Result<Term> {
     cx.in_computation(|cx| {
-        let term = comp_check_in_unhinted(cx, expr, row, t, as_written)?;
+        let term = match comp_check_in_unhinted(cx, expr, row, t, as_written) {
+            Ok(term) => term,
+            Err(e) if e.code != "E-ABILITY" || crate::undo::fatal(&e) => return Err(e),
+            Err(e) => return Err(lambda_not_allowed(cx, e, expr, row, t)?),
+        };
         if matches!(expr, Expr::Match { .. }) {
             crate::lint_fact_hints::note_fact_hints(cx, expr, |cx, rewritten| {
                 comp_check_in_unhinted(cx, rewritten, row, t, as_written)
