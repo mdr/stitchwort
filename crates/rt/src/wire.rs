@@ -324,6 +324,8 @@ shapes!(
     wire_number,
     wire_words,
     wire_items,
+    wire_bytes,
+    bytes_buffered,
 );
 
 // ------------------------------------------------------------------ writing

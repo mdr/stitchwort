@@ -181,13 +181,20 @@ pub struct Shapes {
     pub args: u32,
     pub print_error: u32,
     /// `IO`'s `%host (name, wire)`, and `Host.Wire`'s `Absent` (no
-    /// fields), `Number value`, `Words text`, `Items items`: what
-    /// [`crate::host::table`] is called through.
+    /// fields), `Number value`, `Words text`, `Items items`, `Bytes bytes`:
+    /// what [`crate::host::table`] is called through.
     pub host: u32,
     pub wire_absent: u32,
     pub wire_number: u32,
     pub wire_words: u32,
     pub wire_items: u32,
+    pub wire_bytes: u32,
+    /// 1 if a `Bytes` is a piece of a buffer in this program
+    /// (`Value::Bytes`), 0 if it is its list of numbers, as when the
+    /// library's `Bytes` isn't the declaration the buffer was written for
+    /// ([`crate::natives::BYTES_DATA_HASH`]): which of the two the runner
+    /// reads and builds for a `Host.Wire`'s `Bytes`.
+    pub bytes_buffered: u32,
     /// `Console`'s one constructor, `IO.console`'s reply: four fields.
     pub console_record: u32,
     /// `Fail`'s `%stop msg`, if `Fail`'s library file has loaded;

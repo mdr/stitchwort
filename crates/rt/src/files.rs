@@ -518,6 +518,7 @@ mod tests {
         for wrong in [
             Wire::Absent,
             number(1),
+            Wire::Bytes(b"b.txt".to_vec()),
             Wire::Items(vec![]),
             Wire::Items(vec![at("b.txt")]),
             Wire::Items(vec![at("b.txt"), number(1)]),

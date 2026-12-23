@@ -908,6 +908,11 @@ impl Session {
                     return Err(RunError::WireTooDeep);
                 };
                 trace(Event::Host(name.clone()));
+                // As before a read: what the program printed before it
+                // waits is seen while it waits.
+                if table::waits(&name) {
+                    output.flush().map_err(RunError::Write)?;
+                }
                 match table::perform(host, &name, argument) {
                     Some(answer) => s.wire_value(answer),
                     None => return Err(RunError::NoHostOperation { name }),
@@ -918,7 +923,7 @@ impl Session {
     }
 
     /// A `Host.Wire` value as plain data, or `None` if its `Items` nest
-    /// more than `room` deep. A checked program's is always one of the four
+    /// more than `room` deep. A checked program's is always one of the five
     /// constructors.
     fn wire_of(
         &self,
@@ -958,6 +963,23 @@ impl Session {
                 list = expand_step(g, force(g, cell[1].clone())?);
             }
             Wire::Items(items)
+        } else if c == s.wire_bytes {
+            // `{ toList = bytes }`, each byte `{ value, small }`.
+            let Value::Ctor(_, _, record) = force(g, fields[0].clone())? else {
+                return Ok(Some(Wire::Absent));
+            };
+            let mut bytes = Vec::new();
+            let mut list = expand_step(g, force(g, record[0].clone())?);
+            while let Value::Ctor(_, 1, cell) = list {
+                let Value::Ctor(_, _, byte) = force(g, cell[0].clone())? else {
+                    return Ok(Some(Wire::Absent));
+                };
+                // A checked program's byte is under 256.
+                let value = native::as_nat(g, &byte[0])?.and_then(|n| u8::try_from(n).ok());
+                bytes.push(value.unwrap_or(0));
+                list = expand_step(g, force(g, cell[1].clone())?);
+            }
+            Wire::Bytes(bytes)
         } else {
             Wire::Absent
         }))
@@ -995,6 +1017,11 @@ struct Shapes {
     wire_number: usize,
     wire_words: usize,
     wire_items: usize,
+    wire_bytes: usize,
+    /// `Bytes`, a record of a list of `Byte`s, each a record of a number
+    /// and the proof that it is under 256.
+    bytes: DataId,
+    byte: DataId,
     int: DataId,
     of_nat: usize,
     neg_succ: usize,
@@ -1036,6 +1063,9 @@ impl Shapes {
             wire_number: ctor(Builtin::WireNumber),
             wire_words: ctor(Builtin::WireWords),
             wire_items: ctor(Builtin::WireItems),
+            wire_bytes: ctor(Builtin::WireBytes),
+            bytes: data(Builtin::Bytes),
+            byte: data(Builtin::Byte),
             int: data(Builtin::Int),
             of_nat: ctor(Builtin::OfNat),
             neg_succ: ctor(Builtin::NegSucc),
@@ -1086,6 +1116,16 @@ impl Shapes {
                     list = Value::Ctor(self.list, 1, [self.wire_value(item), list].into());
                 }
                 (self.wire_items, list)
+            }
+            Wire::Bytes(bytes) => {
+                let mut list = Value::Ctor(self.list, 0, Vec::new().into());
+                for byte in bytes.into_iter().rev() {
+                    // `small` is a proof that computes, as a character's is.
+                    let value = native::nat_value(byte.into());
+                    let byte = Value::Ctor(self.byte, 0, [value, Value::Refl].into());
+                    list = Value::Ctor(self.list, 1, [byte, list].into());
+                }
+                (self.wire_bytes, Value::Ctor(self.bytes, 0, [list].into()))
             }
         };
         Value::Ctor(self.wire, c, [field].into())
