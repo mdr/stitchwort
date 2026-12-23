@@ -1,5 +1,5 @@
 {
-  "next": 7631,
+  "next": 7632,
   "tickets": [
     {
       "id": 47,
@@ -70483,16 +70483,21 @@
     {
       "id": 7547,
       "title": "Native and the machine run both sides of a named condition: if h: a ∧ b computes b even when a is false (JavaScript, and if a ∧ b without the name, skip it), so adding h: can make a program slow or never finish",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\n23 Dec 14:34: built, Opus, 32 min (est. 30); lists and pairs under = also stop at the first difference. Fable review started (est. 30 min).\n\n23 Dec 14:50: Fable review: merge. No wrong answer, nothing stopped checking (tools/fmt, three AoC days, probes at the limits). Small text and test fixes with the builder; the slowdown on 8 or more parts is the next ticket.\n\n23 Dec 14:56: three review fixes in (7 min), merged, verifier running.\n\n23 Dec 15:14: verifier: everything passes except search_bench::every_conclusion_finds_its_theorem, killed after 332 s as the Mac ran out of memory (15:12). Not pushed; finding out whether this change causes it.",
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.\n\n23 Dec 14:01: started, Opus, est. 30 min.\n\n23 Dec 14:34: built, Opus, 32 min (est. 30); lists and pairs under = also stop at the first difference. Fable review started (est. 30 min).\n\n23 Dec 14:50: Fable review: merge. No wrong answer, nothing stopped checking (tools/fmt, three AoC days, probes at the limits). Small text and test fixes with the builder; the slowdown on 8 or more parts is the next ticket.\n\n23 Dec 14:56: three review fixes in (7 min), merged, verifier running.\n\n23 Dec 15:14: verifier: everything passes except search_bench::every_conclusion_finds_its_theorem, killed after 332 s as the Mac ran out of memory (15:12). Not pushed; finding out whether this change causes it.\n\n23 Dec 15:16: the memory failure is not this change: the same test blows up without it (SW-7584's tree). Everything else passed: 261 named tests, hashes, reject, soundness and goal examples, tools/fmt, wasm. Model result: Opus, worked, 32 + 7 min (est. 30 + 10); Fable review: merge.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "be5709b1c9",
+        "a943106dcb",
+        "7177899135",
+        "246fe4f714"
+      ]
     },
     {
       "id": 7548,
@@ -71776,6 +71781,20 @@
         "kind:improvement"
       ],
       "body": "Findings from SW-7584. Functions are @[noReceiver] with the tree last. The get and insert lemmas need Within bounds, awkward for a bare tree. () has no Ord instance, so a type with a Map.Tree Value () field gets no derived Ord.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7631,
+      "title": "Searching the library for x = x uses all of the computer's memory: search_bench::every_conclusion_finds_its_theorem took the Mac down (3.5 GB in 2 s, still growing)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Found by SW-7547's verifier on 23 Dec, 15:12; present before that change. The first query is Std.byComputing, whose conclusion x = x is unified with both sides of every equation in std. A sample shows unify::solve::rename_in copying a value whose native arithmetic runs as it goes. Suspect: a theorem over huge numbers from today's SW-7588 (Nat.bitLength tables of powers), not checked. Find which candidate, bound the work as search bounds the rest (its budget should catch this), and check that stitchwort search from the command line can't do it. ALWAYS run it under a memory limit: scratchpad capped-ns.sh, SEARCH_BENCH_TRACE=1 names the query.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
