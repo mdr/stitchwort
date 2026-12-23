@@ -69402,14 +69402,14 @@
     {
       "id": 7484,
       "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.",
+      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.\n\nReview fixes done (23 Dec 2026): findings 1 to 4 of docs/reviews/SW-7484-review.md. Copies with 9 to 16 parameters show no edge in cycles, so no bound was added.",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": [
