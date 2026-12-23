@@ -316,28 +316,17 @@ theorem Map.findToList ∀ (m: Map k v [ord := o]) (p: k → v → Bool):
     Map.find m p = List.find (Map.toList m) (e => p e.fst e.snd) :=
   Map.indRaw [p := m' => Map.find m' p = List.find (Map.toList m') (e => p e.fst e.snd)] (r => Map.Raw.findToList p r) m
 
---| One step of `Map.maxBy`: the new entry if its key is larger than the best's so far.
-def Map.Spec.maxByStep [auto bOrd: Ord b] (f: k → v → b) (best: Option (k, v)) (key: k) (value: v): Option (k, v) :=
-  match best with
-    | None => Some (key, value)
-    | Some (bestKey, bestValue) =>
-      match Ord.compare (f bestKey bestValue) (f key value) with
-        | Less => Some (key, value)
-        | _ => best
+--| One step of `Map.maxBy`: the next entry takes the best's place if its key is
+--| larger. The entry itself is the accumulator, so keeping it builds nothing.
+def Map.Spec.maxByStep [auto bOrd: Ord b] (f: k → v → b) (best: (k, v)) (key: k) (value: v): (k, v) :=
+  match Ord.compare (f best.fst best.snd) (f key value) with
+    | Less => (key, value)
+    | _ => best
 
---| One step of `Map.minBy`: the new entry if its key is smaller than the best's so far.
-def Map.Spec.minByStep [auto bOrd: Ord b] (f: k → v → b) (best: Option (k, v)) (key: k) (value: v): Option (k, v) :=
-  match best with
-    | None => Some (key, value)
-    | Some (bestKey, bestValue) =>
-      match Ord.compare (f bestKey bestValue) (f key value) with
-        | Greater => Some (key, value)
-        | _ => best
-
---| Folding `maxByStep` from an entry is `List.maxBy`'s fold from it.
+--| Folding `maxByStep` is folding `List.maxByStep` over the entries.
 theorem Map.Spec.maxByStepFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)) (first: (k, v)):
-    Map.Spec.foldLeft (Map.Spec.maxByStep f) (Some first) entries
-      = Some (List.foldLeft entries first (best y => List.maxByStep (e => f e.fst e.snd) best y)) :=
+    Map.Spec.foldLeft (Map.Spec.maxByStep f) first entries
+      = List.foldLeft entries first (best y => List.maxByStep (e => f e.fst e.snd) best y) :=
   match entries with
     | [] => byComputing
     | [(key, value), ..rest] =>
@@ -348,10 +337,24 @@ theorem Map.Spec.maxByStepFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entrie
             | Equal => Map.Spec.maxByStepFold f rest (bestKey, bestValue)
             | Greater => Map.Spec.maxByStepFold f rest (bestKey, bestValue)
 
---| Folding `minByStep` from an entry is `List.minBy`'s fold from it.
+--| Folding `maxByStep` over the entries from the first of them is `List.maxBy`;
+--| meeting the first again changes nothing.
+theorem Map.Spec.maxByFromHead ∀ [auto bOrd: Ord b] (f: k → v → b) (key: k) (value: v) (rest: List (k, v)):
+    Some (Map.Spec.foldLeft (Map.Spec.maxByStep f) (key, value) [(key, value), ..rest])
+      = List.maxBy [(key, value), ..rest] (e => f e.fst e.snd) :=
+  rewrite Ord.compareSelf (f key value), Map.Spec.maxByStepFold f rest (key, value)
+
+--| One step of `Map.minBy`: the next entry takes the best's place if its key is
+--| smaller. The entry itself is the accumulator, so keeping it builds nothing.
+def Map.Spec.minByStep [auto bOrd: Ord b] (f: k → v → b) (best: (k, v)) (key: k) (value: v): (k, v) :=
+  match Ord.compare (f best.fst best.snd) (f key value) with
+    | Greater => (key, value)
+    | _ => best
+
+--| Folding `minByStep` is folding `List.minByStep` over the entries.
 theorem Map.Spec.minByStepFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)) (first: (k, v)):
-    Map.Spec.foldLeft (Map.Spec.minByStep f) (Some first) entries
-      = Some (List.foldLeft entries first (best y => List.minByStep (e => f e.fst e.snd) best y)) :=
+    Map.Spec.foldLeft (Map.Spec.minByStep f) first entries
+      = List.foldLeft entries first (best y => List.minByStep (e => f e.fst e.snd) best y) :=
   match entries with
     | [] => byComputing
     | [(key, value), ..rest] =>
@@ -362,24 +365,20 @@ theorem Map.Spec.minByStepFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entrie
             | Equal => Map.Spec.minByStepFold f rest (bestKey, bestValue)
             | Greater => Map.Spec.minByStepFold f rest (key, value)
 
-theorem Map.Spec.maxByFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)):
-    Map.Spec.foldLeft (Map.Spec.maxByStep f) None entries = List.maxBy entries (e => f e.fst e.snd) :=
-  match entries with
-    | [] => byComputing
-    | [(key, value), ..rest] => Map.Spec.maxByStepFold f rest (key, value)
-
-theorem Map.Spec.minByFold ∀ [auto bOrd: Ord b] (f: k → v → b) (entries: List (k, v)):
-    Map.Spec.foldLeft (Map.Spec.minByStep f) None entries = List.minBy entries (e => f e.fst e.snd) :=
-  match entries with
-    | [] => byComputing
-    | [(key, value), ..rest] => Map.Spec.minByStepFold f rest (key, value)
+--| Folding `minByStep` over the entries from the first of them is `List.minBy`;
+--| meeting the first again changes nothing.
+theorem Map.Spec.minByFromHead ∀ [auto bOrd: Ord b] (f: k → v → b) (key: k) (value: v) (rest: List (k, v)):
+    Some (Map.Spec.foldLeft (Map.Spec.minByStep f) (key, value) [(key, value), ..rest])
+      = List.minBy [(key, value), ..rest] (e => f e.fst e.snd) :=
+  rewrite Ord.compareSelf (f key value), Map.Spec.minByStepFold f rest (key, value)
 
 --| The entry with the largest key `f` gives, or `None` for an empty map:
 --| `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxBy (key value => Text.length value)`
 --| is `Some (2, "bb")`. Where keys are largest, the entry with the smallest
 --| key wins, the first in key order, as for [`List.maxBy`] ([`Map.maxByToList`]).
-def Map.maxBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=
-  m.foldLeft None (Map.Spec.maxByStep f)
+def Map.maxBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) := match m.min with
+  | None => None
+  | Some first => Some (m.foldLeft first (Map.Spec.maxByStep f))
 
 --| The key of the entry with the largest key `f` gives, or `None` for an empty
 --| map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxKeyBy (key value => Text.length value)`
@@ -391,8 +390,9 @@ def Map.maxKeyBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): 
 --| `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].minBy (key value => Text.length value)`
 --| is `Some (1, "a")`. Where keys are smallest, the entry with the smallest
 --| key wins, the first in key order, as for [`List.minBy`] ([`Map.minByToList`]).
-def Map.minBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=
-  m.foldLeft None (Map.Spec.minByStep f)
+def Map.minBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) := match m.min with
+  | None => None
+  | Some first => Some (m.foldLeft first (Map.Spec.minByStep f))
 
 --| The key of the entry with the smallest key `f` gives, or `None` for an
 --| empty map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].minKeyBy (key value => Text.length value)`
@@ -687,7 +687,12 @@ theorem Map.maxByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k →
     m.maxBy f = m.toList.maxBy (e => f e.fst e.snd) :=
   Map.indRaw
     [p := m' => m'.maxBy f = m'.toList.maxBy (e => f e.fst e.snd)]
-    (r => Eq.trans (Map.Raw.foldLeftToList (Map.Spec.maxByStep f) None r) (Map.Spec.maxByFold f r.toList))
+    (r =>
+      match c: Map.Raw.toList r with
+        | [] => rewrite Map.Raw.minToList r, c
+        | [(key, value), ..rest] =>
+          rewrite Map.Raw.minToList r, c, Map.Raw.foldLeftToList (Map.Spec.maxByStep f) (key, value) r, c then
+            Map.Spec.maxByFromHead f key value rest)
     m
 
 --| `maxKeyBy` is the key of `maxBy`'s entry.
@@ -701,7 +706,12 @@ theorem Map.minByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k →
     m.minBy f = m.toList.minBy (e => f e.fst e.snd) :=
   Map.indRaw
     [p := m' => m'.minBy f = m'.toList.minBy (e => f e.fst e.snd)]
-    (r => Eq.trans (Map.Raw.foldLeftToList (Map.Spec.minByStep f) None r) (Map.Spec.minByFold f r.toList))
+    (r =>
+      match c: Map.Raw.toList r with
+        | [] => rewrite Map.Raw.minToList r, c
+        | [(key, value), ..rest] =>
+          rewrite Map.Raw.minToList r, c, Map.Raw.foldLeftToList (Map.Spec.minByStep f) (key, value) r, c then
+            Map.Spec.minByFromHead f key value rest)
     m
 
 --| `minKeyBy` is the key of `minBy`'s entry.
