@@ -209,6 +209,7 @@ pub const ARITHMETIC_REDUNDANT: &str = "L-ARITHMETIC-REDUNDANT";
 pub const BOOL_FALSE_PROP: &str = "L-BOOL-FALSE-PROP";
 pub const SUM_BY: &str = "L-SUM-BY";
 pub const PRODUCT_BY: &str = "L-PRODUCT-BY";
+pub const FLAT_MAP: &str = "L-FLAT-MAP";
 pub const NON_EMPTY_METHOD: &str = "L-NON-EMPTY-METHOD";
 pub const GET_OR: &str = "L-GET-OR";
 pub const LET_ELSE: &str = "L-LET-ELSE";
@@ -824,6 +825,19 @@ pub const LINTS: &[Lint] = &[
         doc: "`xs.map f |> .product`, `(xs.map f).product` and `xs |> .map f |> .product`, on \
               a list or a `NonEmptyList`, with `map` and `product` the library's, is \
               `xs.productBy f`: one pass, no intermediate list. Not a `map` with more \
+              arguments, nor one whose result is named and used elsewhere; not in a \
+              definition only theorems, `Prop` definitions and tests use",
+    },
+    Lint {
+        name: "flat-map",
+        code: FLAT_MAP,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.flatMap`"),
+        doc: "`xs.map f |> .concat`, `(xs.map f).concat` and `xs |> .map f |> .concat`, on a \
+              list or a `NonEmptyList`, with `map` and `concat` the library's, is \
+              `xs.flatMap f`: one pass, no intermediate list of lists. Not a `map` with more \
               arguments, nor one whose result is named and used elsewhere; not in a \
               definition only theorems, `Prop` definitions and tests use",
     },
@@ -2342,6 +2356,8 @@ impl Elaborator {
             GET_OR => "Map.getOr",
             PRODUCT_BY if on("`NonEmptyList`") => "NonEmptyList.productBy",
             PRODUCT_BY => "List.productBy",
+            FLAT_MAP if on("`NonEmptyList`") => "NonEmptyList.flatMap",
+            FLAT_MAP => "List.flatMap",
             NON_EMPTY_METHOD => NON_EMPTY_METHODS
                 .iter()
                 .find(|(_, _, key)| on(&format!("`{key}`")))
@@ -2959,6 +2975,7 @@ impl Elaborator {
                 }
                 found.extend(self.sum_by(expr, statement));
                 found.extend(self.product_by(expr, statement));
+                found.extend(self.flat_map(expr, statement));
                 found.extend(self.get_or(expr, statement));
                 found.extend(self.non_empty_method(expr));
                 found.extend(self.memo_applied(expr, 0, statement));
@@ -2976,6 +2993,7 @@ impl Elaborator {
                 }
                 found.extend(self.sum_by(expr, statement));
                 found.extend(self.product_by(expr, statement));
+                found.extend(self.flat_map(expr, statement));
                 found.extend(self.get_or(expr, statement));
                 found.extend(self.non_empty_method(expr));
                 found.extend(self.memo_applied(rhs, 1, statement));
@@ -2987,6 +3005,7 @@ impl Elaborator {
                 found.extend(self.non_empty_method(expr));
                 found.extend(self.sum_by(expr, statement));
                 found.extend(self.product_by(expr, statement));
+                found.extend(self.flat_map(expr, statement));
             }
             Expr::List(items, _) => {
                 for item in items {
@@ -3345,6 +3364,42 @@ impl Elaborator {
             }
         })
         .map(|(_, _, non_empty)| product_by_diagnostic(expr.span(), *non_empty))
+    }
+
+    /// `xs.map f |> .concat`, `(xs.map f).concat`, `xs |> .map f |>
+    /// .concat`, `List.concat (xs.map f)` or `xs.map f |> List.concat` with
+    /// `map` and `concat` the library's, of one type: a `List` or a
+    /// `NonEmptyList`. With a `map` that performs abilities it says the same:
+    /// `flatMap` calls `f` on the same elements in the same order, and joining
+    /// performs nothing. `statement` is as for `sum_by`.
+    fn flat_map(&self, expr: &Expr, statement: bool) -> Option<Diagnostic> {
+        if statement {
+            return None;
+        }
+        let SumByCall {
+            sum: concat,
+            map,
+            dotted,
+            map_dotted,
+            ..
+        } = flat_map_parts(expr)?;
+        [
+            ("List.map", "List.concat", false),
+            ("NonEmptyList.map", "NonEmptyList.concat", true),
+        ]
+        .iter()
+        .find(|(m, c, _)| {
+            (if map_dotted {
+                self.field_is_library_def(map.span, m)
+            } else {
+                self.names_library_def(&map.text, m)
+            }) && if dotted {
+                self.field_is_library_def(concat.span, c)
+            } else {
+                self.names_library_def(&concat.text, c)
+            }
+        })
+        .map(|(_, _, non_empty)| flat_map_diagnostic(expr.span(), *non_empty))
     }
 
     /// `m.get key |> .getOrElse fallback`, `(m.get key).getOrElse fallback`
@@ -5633,6 +5688,11 @@ pub fn product_by_parts(expr: &Expr) -> Option<SumByCall<'_>> {
     map_fold_parts(expr, "product")
 }
 
+/// `sum_by_parts` for `concat`: `r.map f` followed by `.concat`.
+pub fn flat_map_parts(expr: &Expr) -> Option<SumByCall<'_>> {
+    map_fold_parts(expr, "concat")
+}
+
 fn map_fold_parts<'a>(expr: &'a Expr, fold: &str) -> Option<SumByCall<'a>> {
     let called = |n: &str| n.rsplit('.').next() == Some(fold);
     let (sum, mid, dotted) = match expr {
@@ -6743,6 +6803,27 @@ fn product_by_diagnostic(span: Span, non_empty: bool) -> Diagnostic {
         "`List.productMap` proves `(xs.map f).product` equal to `xs.productBy f`; the quick fix \
          \"Write `.productBy`\" does it, and `stitchwort lint --fix=product-by` applies it only \
          where the check afterwards is clean",
+    )
+}
+
+fn flat_map_diagnostic(span: Span, non_empty: bool) -> Diagnostic {
+    let on = if non_empty {
+        " on a `NonEmptyList`"
+    } else {
+        ""
+    };
+    Diagnostic::hint(
+        FLAT_MAP,
+        format!(
+            "a `map` straight into a `concat`: write `xs.flatMap f`, one pass with no \
+             intermediate list{on}"
+        ),
+    )
+    .with_label(span, "write `xs.flatMap f`")
+    .with_note(
+        "`List.flatMapEqConcatMap` proves `(xs.map f).concat` equal to `xs.flatMap f`; the \
+         quick fix \"Write `.flatMap`\" does it, and `stitchwort lint --fix=flat-map` applies it \
+         only where the check afterwards is clean",
     )
 }
 

@@ -1,4 +1,4 @@
-//! Hints whose case is efficiency (`L-SUM-BY`, `L-PRODUCT-BY`) stay quiet in a definition
+//! Hints whose case is efficiency (`L-SUM-BY`, `L-PRODUCT-BY`, `L-FLAT-MAP`) stay quiet in a definition
 //! that only theorems, `Prop` definitions and tests use (SW-6839): nothing
 //! runs it, so how long it takes doesn't matter, and the form its proofs
 //! unfold is the one to keep.
@@ -15,7 +15,9 @@ use stitchwort_syntax::ast::{Attribute, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
-use crate::lint::{ALLOW, ALLOW_UNUSED, PRODUCT_BY, SUM_BY, allow_unused, by_name, result_is_prop};
+use crate::lint::{
+    ALLOW, ALLOW_UNUSED, FLAT_MAP, PRODUCT_BY, SUM_BY, allow_unused, by_name, result_is_prop,
+};
 use crate::module::{Ref, free_names_of};
 use crate::project::SourceUnit;
 
@@ -23,14 +25,18 @@ fn last(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
 }
 
-/// Whether `attrs` allows `sum-by` or `product-by`: the hints this pass may
+fn is_efficiency_hint(code: &str) -> bool {
+    matches!(code, SUM_BY | PRODUCT_BY | FLAT_MAP)
+}
+
+/// Whether `attrs` allows one of the efficiency hints: the hints this pass may
 /// drop, whose allows it then has to judge.
 fn allows_an_efficiency_hint(attrs: &[Attribute]) -> bool {
     (attrs.iter()).any(|a| {
         a.name.text == ALLOW
-            && a.arg.as_ref().is_some_and(|(name, _)| {
-                by_name(name).is_some_and(|l| l.code == SUM_BY || l.code == PRODUCT_BY)
-            })
+            && a.arg
+                .as_ref()
+                .is_some_and(|(name, _)| by_name(name).is_some_and(|l| is_efficiency_hint(l.code)))
     })
 }
 
@@ -43,12 +49,10 @@ impl Elaborator {
         diagnostics: &mut Vec<Diagnostic>,
     ) {
         let decls: Vec<&Decl> = files.iter().flat_map(|f| &f.module.decls).collect();
-        // Run for an allow of either hint too: the hint's own diagnostic was
+        // Run for an allow of one of them too: the hint's own diagnostic was
         // what made the allow look used, and this pass is about to drop it
         // (SW-6851).
-        let hinted = diagnostics
-            .iter()
-            .any(|d| d.code == SUM_BY || d.code == PRODUCT_BY);
+        let hinted = diagnostics.iter().any(|d| is_efficiency_hint(d.code));
         let allowed = decls.iter().any(|decl| {
             matches!(decl, Decl::Signature { attrs, .. } if allows_an_efficiency_hint(attrs))
         });
@@ -123,8 +127,7 @@ impl Elaborator {
                     for attr in attrs {
                         if attr.name.text == ALLOW
                             && let Some((allowed, _)) = &attr.arg
-                            && by_name(allowed)
-                                .is_some_and(|l| l.code == SUM_BY || l.code == PRODUCT_BY)
+                            && by_name(allowed).is_some_and(|l| is_efficiency_hint(l.code))
                         {
                             allows.push((allowed.as_str(), attr.span));
                         }
@@ -137,7 +140,7 @@ impl Elaborator {
             }
         }
         diagnostics.retain(|d| {
-            (d.code != SUM_BY && d.code != PRODUCT_BY)
+            !is_efficiency_hint(d.code)
                 || !d.labels.first().is_some_and(|l| {
                     spans.iter().any(|s| {
                         s.file == l.span.file && s.start <= l.span.start && l.span.end <= s.end
