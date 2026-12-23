@@ -479,8 +479,9 @@ fn a_main_may_have_fail_with_partial_and_nothing_else() {
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
         stderr(&output).contains("[E-MAIN-TYPE]")
-            && stderr(&output)
-                .contains("`() -> {IO} ()` or `() -> {IO} ExitStatus`, with any of `Fail`, `Files` and `Partial`"),
+            && stderr(&output).contains(
+                "`() -> {IO} ()` or `() -> {IO} ExitStatus`, with either of `Fail` and `Partial`"
+            ),
         "{}",
         stderr(&output)
     );

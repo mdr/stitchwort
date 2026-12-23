@@ -142,10 +142,33 @@ pub fn generate_program_with(
     }
     let shapes = Shapes::new(g)?;
 
+    let host = g.env.registry().ctor(Builtin::IoHost);
     let used = codegen.set_reach([], &[main], false)?;
     for &id in &used {
         let info = codegen.try_info(id)?;
         let def = g.def(id);
+        // A host operation with no JavaScript beside it (the disk's and the
+        // sockets', so far) would stop the program half way, at its first
+        // call. So a program is refused before it runs if a definition it
+        // reaches calls `IO.host` and holds such an operation's name.
+        if let Some(body) = def.body()
+            && let Some(name) = unperformable(body, host)
+        {
+            return Err(Diagnostic::error(
+                "E-JS-HOST",
+                "this program can't run under `--js` yet",
+            )
+            .with_label(
+                def.span(),
+                format!(
+                    "`{}` calls the host operation `{name}`, which Node has no code for",
+                    def.name()
+                ),
+            )
+            .with_note(
+                "run it without `--js`: `stitchwort run` and built executables read and write files, and listen on sockets",
+            ));
+        }
         if let Some(prim) = g.env.builtins().primitive(id) {
             let runtime = info.mask.iter().filter(|erased| !**erased).count();
             if info.convention != Convention::Erased && runtime != runtime_arity(prim) {
@@ -267,6 +290,30 @@ pub fn generate_program_with(
             .replace("@EXIT_RESOURCE@", &EXIT_RESOURCE.to_string())
             .replace("@EXIT_UNREACHABLE@", &EXIT_UNREACHABLE.to_string()),
     })
+}
+
+/// The name of a host operation without JavaScript that `body` holds as a
+/// text, if `body` also builds `IO.host`'s operation (`host`): the name is
+/// a text at run time, so this is the nearest a look at the code comes to
+/// which operations a program calls.
+fn unperformable(body: &Term, host: Option<(DataId, usize)>) -> Option<&'static str> {
+    let (io, index) = host?;
+    let mut calls = false;
+    let mut found = None;
+    for (term, _) in body.subterms() {
+        match term {
+            Term::Ctor(d, c, _) if *d == io && *c == index => calls = true,
+            Term::Chars(chars) => {
+                let name: String = chars.as_slice().iter().collect();
+                let row = stitchwort_rt::host::table::TABLE
+                    .iter()
+                    .find(|op| op.js.is_none() && op.name == name);
+                found = found.or(row.map(|op| op.name));
+            }
+            _ => {}
+        }
+    }
+    found.filter(|_| calls)
 }
 
 /// The entries of the runner's map of `IO.host`'s operations: each one of

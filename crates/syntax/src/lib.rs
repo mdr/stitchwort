@@ -11,6 +11,7 @@ pub mod env_flag;
 pub mod equivalence;
 mod lexer;
 pub mod lower;
+pub mod marks;
 mod negation;
 mod parser;
 mod source;

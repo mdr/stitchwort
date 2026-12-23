@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-NAME-CLASH] Error: fields `postcode` and `town` of `Parcel` are both "postcode" in `@[json]`'s form
+   ╭─[ reject/json-mark-name-clash.sw:6:57 ]
+   │
+ 6 │ type Parcel = { postcode: Text, @[json.name "postcode"] town: Text }
+   │                 ────┬───                                ──┬─  
+   │                     ╰───────────────────────────────────────── "postcode"
+   │                                                           │   
+   │                                                           ╰─── also "postcode"
+   │ 
+   │ Note: a reader couldn't tell them apart: give one another name with `@[json.name "…"]`
+───╯

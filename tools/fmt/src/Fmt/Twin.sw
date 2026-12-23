@@ -267,4 +267,4 @@ def run (options: Options): {Files, IO} ExitStatus := match options.batch with
       else if options.stage == "tokens" || options.stage == "expr" || options.stage == "tree" then ExitStatus.of 1
       else ExitStatus.of 2
 
-def main(): {Files, IO} ExitStatus := Args.runStatus program options run
+def main(): {IO} ExitStatus := Files.onDisk (() => Args.runStatus program options run)

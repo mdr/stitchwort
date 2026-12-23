@@ -43,7 +43,6 @@ use std::rc::Rc;
 use stitchwort_core::ResourceError;
 
 use crate::effect::EffectCounts;
-use crate::files;
 use crate::host::table::{HostState, MAX_DEPTH, Wire};
 use crate::host::{NoTerminal, RunError, Terminal, read_all, read_bytes, read_line, write_text};
 use crate::ir::{Ability, MainRow, Program, Shapes};
@@ -1196,7 +1195,6 @@ impl<'t, E: Executor> Runner<'t, E> {
                     crate::prims::text_of(&fields[0]).to_string(),
                 ));
             }
-            Ability::Files => return Ok(perform_files(&s, &io)),
             Ability::Io => {}
         }
         let tag = io.tag().expect("an `IO` operation");
@@ -1371,76 +1369,6 @@ fn split_op<'v>(row: MainRow, s: &Shapes, mut op: &'v Value) -> Option<(Ability,
         op = &fields[0];
     }
     None
-}
-
-/// Performs `Files` operation `op` on the real disk: its reply, a `Result`
-/// whose error carries the operation's own path.
-fn perform_files(s: &Shapes, op: &Value) -> Value {
-    let f = &s.files;
-    let Value::Data(tag, fields) = op else {
-        panic!("internal error: a `Files` operation {op:?}")
-    };
-    let tag = *tag;
-    // `write`'s argument is a pair of the path and the text.
-    let (path, text) = if tag == f.write {
-        let Value::Data(_, pair) = &fields[0] else {
-            panic!("internal error: `write` of {:?}", fields[0])
-        };
-        (pair[0].clone(), Some(pair[1].clone()))
-    } else {
-        (fields[0].clone(), None)
-    };
-    let host = {
-        let Value::Data(_, parts) = &path else {
-            panic!("internal error: a `Path` {path:?}")
-        };
-        let names: Vec<String> = crate::prims::items(s, &parts[0])
-            .map(|part| crate::prims::text_of(part).to_string())
-            .collect();
-        let absolute = matches!(parts[1], Value::Tag(t) if t == s.true_);
-        files::host_path(&names, absolute)
-    };
-    let kind = |k: files::Kind| {
-        Value::Tag(match k {
-            files::Kind::File => f.file,
-            files::Kind::Folder => f.folder,
-            files::Kind::Other => f.other,
-        })
-    };
-    let reply = if tag == f.read {
-        files::read(&host).map(|text| Value::text(text.into()))
-    } else if tag == f.write {
-        let text = text.expect("a pair");
-        files::write(&host, &crate::prims::text_of(&text).to_str()).map(|()| Value::Tag(s.unit))
-    } else if tag == f.list {
-        files::list(&host).map(|entries| {
-            let entries = entries
-                .into_iter()
-                .map(|(name, k)| cells::entry(s, Value::text(name.into()), kind(k)))
-                .collect();
-            crate::prims::list(s, entries)
-        })
-    } else if tag == f.info {
-        files::info(&host).map(|(k, size)| cells::file_info(s, kind(k), Value::Nat(size)))
-    } else {
-        panic!("internal error: an unknown `Files` operation {op:?}")
-    };
-    match reply {
-        Ok(value) => cells::ok(s, value),
-        Err(failure) => {
-            let error = match failure {
-                files::Failure::NotFound => cells::path_error(f.not_found, path),
-                files::Failure::NotPermitted => cells::path_error(f.not_permitted, path),
-                files::Failure::NotAFile => cells::path_error(f.not_a_file, path),
-                files::Failure::NotAFolder => cells::path_error(f.not_a_folder, path),
-                files::Failure::NotText => cells::path_error(f.not_text, path),
-                files::Failure::Other(message) => {
-                    cells::other_error(s, path, Value::text(message.into()))
-                }
-            };
-            cells::err(s, error)
-        }
-    }
 }
 
 /// Where an operation went.

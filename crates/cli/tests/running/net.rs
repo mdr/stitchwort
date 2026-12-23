@@ -420,8 +420,9 @@ fn node_has_no_sockets_and_says_so() {
         assert!(!ran.status.success(), "{mode}");
         assert_eq!(text(&ran.stdout), "", "{mode}");
         let said = text(&ran.stderr);
+        // Refused before anything runs, as a program that reads files is.
         assert!(
-            said.contains("this runner can't perform `net.listen`"),
+            said.contains("[E-JS-HOST]") && said.contains("calls the host operation `net."),
             "{mode}: {said}"
         );
     }

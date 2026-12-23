@@ -46,13 +46,13 @@ pub const MAIN_TYPE: &str = "() -> {IO, Fail, Partial} ()";
 /// A program's `main`, ready to run.
 pub struct Main {
     /// `main ()`, as a computation in the row `{IO, Partial}`, with `Fail`
-    /// and `Files` as [`Main::row`] says.
+    /// as [`Main::row`] says.
     term: Term,
     /// Where `main` is defined.
     pub span: Span,
     /// Whether `main`'s own type is `Partial`.
     pub partial: bool,
-    /// The row `term` is in: which of `Fail` and `Files` it has beside `IO`.
+    /// The row `term` is in: whether it has `Fail` beside `IO`.
     pub row: MainRow,
     /// The open goals standing for data it relies on: the `?`s a run of it
     /// stops at if it reaches them (D3777).
@@ -85,8 +85,6 @@ pub enum Event {
     /// `host` of the operation with this name. Its answer isn't kept: it
     /// may be an environment variable's value.
     Host(String),
-    /// A `Files` operation on this path.
-    File(std::path::PathBuf),
     /// A tick: one recursive call.
     Tick,
 }
@@ -130,14 +128,14 @@ impl Main {
 /// row with more abilities is allowed. The library's names are written from
 /// `Std`, which always means the library, whatever the program declares.
 ///
-/// Each is `name ()` in `{IO, Partial}` with some of `Fail` and `Files`
-/// added ([`MainRow::ALL`]), the smallest first, so that a `main` runs in
+/// Each is `name ()` in `{IO, Partial}`, with `Fail` added or not
+/// ([`MainRow::ALL`]), the smallest first, so that a `main` runs in
 /// the smallest row it fits; then the same rows for a `main` returning an
 /// `ExitStatus`. No handler goes around it: the runner performs
 /// `Fail.stop msg` itself, as it performs `IO.print`, and stops with
-/// [`RunError::Failed`] (docs/proposals/partial-stage-2.md §3); it performs
-/// `Files`' operations on the real disk (docs/proposals/file-io-and-text.md
-/// §2). The reference evaluator, `stitchwort-rt` and the JS runner each
+/// [`RunError::Failed`] (docs/proposals/partial-stage-2.md §3). Every other
+/// ability is handled inside `main`: the disk by `Files.onDisk`, into `IO`
+/// (docs/proposals/host-abilities.md §5.3). The reference evaluator, `stitchwort-rt` and the JS runner each
 /// take an operation that reaches the bottom of the run apart by the row
 /// ([`MainRow::layout`]).
 fn main_calls(name: &str) -> Vec<(String, MainRow)> {
@@ -204,15 +202,45 @@ impl Session {
         match self.main_call(index, "main") {
             Ok(main) => Ok(main),
             Err(CallError::Other(d)) => Err(d),
-            Err(CallError::Type { span, ty }) => Err(Diagnostic::error(
-                "E-MAIN-TYPE",
-                "`main` must have type `() -> {IO} ()` or `() -> {IO} ExitStatus`, with any of `Fail`, `Files` and `Partial` added to the row",
-            )
-            .with_label(span, format!("this has type `{ty}`"))
-            .with_note(
-                "for example `() -> {Files, IO, Fail} ()`, or `() -> {IO} ExitStatus` to choose the exit status; a pure `main: () -> ()` is allowed too; other abilities must be handled inside `main`",
-            )),
+            Err(CallError::Type { span, ty }) => {
+                // `Files` was allowed in `main`'s row once, and reads as if
+                // it should be: say what to write now. It is the library's
+                // `Files` if `main` runs in a row with that added.
+                let files = self.fits_with_files("main");
+                let error = Diagnostic::error(
+                    "E-MAIN-TYPE",
+                    "`main` must have type `() -> {IO} ()` or `() -> {IO} ExitStatus`, with either of `Fail` and `Partial` added to the row",
+                )
+                .with_label(span, format!("this has type `{ty}`"));
+                Err(if files {
+                    error.with_note(
+                        "`Files` is handled inside `main`: wrap its body in `Files.onDisk`, as in `def main(): {IO} () := Files.onDisk (() => …)`",
+                    )
+                } else {
+                    error.with_note(
+                        "for example `() -> {IO, Fail} ()`, or `() -> {IO} ExitStatus` to choose the exit status; a pure `main: () -> ()` is allowed too; other abilities must be handled inside `main`",
+                    )
+                })
+            }
         }
+    }
+
+    /// Whether a call of `name` checks in `main`'s largest row with the
+    /// library's `Files` added, returning `()` or an `ExitStatus`: whether
+    /// `Files` is all that keeps it from running. `Std.Files` doesn't
+    /// resolve unless the library's file is loaded, and then no call checks.
+    fn fits_with_files(&mut self, name: &str) -> bool {
+        [
+            format!("((u => {name} ()) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} ()) ()"),
+            format!(
+                "((u => Std.ExitStatus.toNat ({name} ())) : () -> {{Std.Fail, Std.Files, Std.IO, Partial}} Std.Nat) ()"
+            ),
+        ]
+        .iter()
+        .any(|call| {
+            self.parse_internal("<main>", call)
+                .is_ok_and(|expr| self.elab.infer_expr_to_run(&expr).is_ok())
+        })
     }
 
     /// Elaborates a call of the definition `name` at `index` (the first of
@@ -408,7 +436,7 @@ impl Session {
 
     /// Finds the definition a project's `run` names by its full name
     /// (`Day05.main`), and checks that it can be run: a function from `()`
-    /// to `()` with abilities among `IO`, `Fail`, `Files` and `Partial`.
+    /// to `()` with abilities among `IO`, `Fail` and `Partial`.
     pub fn main_named(&mut self, name: &str, project: &str) -> Result<Main, Diagnostic> {
         self.elab.leave_namespace();
         let Some(id) = self.elab.lookup_def(name) else {
@@ -446,7 +474,7 @@ impl Session {
             )
             .with_label(span, "defined here")
             .with_note(
-                "a function to run takes `()` and returns `()`, with abilities among IO, Fail, Files and Partial: for example `() -> {IO} ()`, `() -> {IO, Fail} ()`, `() -> {Files, IO, Fail, Partial} ()` or `() -> ()`",
+                "a function to run takes `()` and returns `()`, with abilities among IO, Fail and Partial: for example `() -> {IO} ()`, `() -> {IO, Fail} ()`, `() -> {IO, Fail, Partial} ()` or `() -> ()`; other abilities are handled inside it, the disk by `Files.onDisk`",
             )),
         }
     }
@@ -804,9 +832,6 @@ impl Session {
             Value::Ctor(d, _, payload) if Some(d) == s.fail => {
                 return Err(RunError::Failed(s.text_to_string(self, &payload[0])?));
             }
-            Value::Ctor(d, c, payload) if s.files.as_ref().is_some_and(|f| f.ops == d) => {
-                return self.perform_files(s, c, &payload[0], trace);
-            }
             Value::Ctor(d, c, payload) if d == s.io && c == s.print_error => {
                 let text = s.text_to_string(self, &payload[0])?;
                 terminal.keys_mode(false, output)?;
@@ -923,7 +948,7 @@ impl Session {
                     None => return Err(RunError::NoHostOperation { name }),
                 }
             }
-            _ => unreachable!("an `IO`, `Fail` or `Files` operation"),
+            _ => unreachable!("an `IO` or `Fail` operation"),
         })
     }
 
@@ -989,94 +1014,6 @@ impl Session {
             Wire::Absent
         }))
     }
-
-    /// Performs `Files`' operation `c` on `arg`, its argument, on the real
-    /// disk ([`stitchwort_rt::files`], which the machine shares): its reply,
-    /// a `Result` whose error carries the operation's own path.
-    fn perform_files(
-        &self,
-        s: &Shapes,
-        c: usize,
-        arg: &Value,
-        trace: &mut dyn FnMut(Event),
-    ) -> Result<Value, RunError> {
-        use stitchwort_rt::files::{self, Failure, Kind};
-        let g = &self.elab.ev();
-        let f = s.files.as_ref().expect("`Files` is loaded");
-        let arg = force(g, arg.clone())?;
-        // `write`'s argument is a pair of the path and the text.
-        let (path, text) = if c == f.write {
-            let Value::Ctor(_, 0, pair) = &arg else {
-                unreachable!("`write` of a pair")
-            };
-            (force(g, pair[0].clone())?, Some(pair[1].clone()))
-        } else {
-            (arg, None)
-        };
-        let host = {
-            let Value::Ctor(_, 0, fields) = &path else {
-                unreachable!("a `Path`")
-            };
-            let mut parts = Vec::new();
-            let mut list = expand_step(g, force(g, fields[0].clone())?);
-            while let Value::Ctor(_, 1, cell) = list {
-                parts.push(s.text_to_string(self, &cell[0])?);
-                list = expand_step(g, force(g, cell[1].clone())?);
-            }
-            let absolute =
-                matches!(force(g, fields[1].clone())?, Value::Ctor(_, b, _) if b == s.true_);
-            files::host_path(&parts, absolute)
-        };
-        trace(Event::File(host.clone()));
-        let kind = |k: Kind| {
-            let c = match k {
-                Kind::File => f.file,
-                Kind::Folder => f.folder,
-                Kind::Other => f.other,
-            };
-            Value::Ctor(f.kind, c, Vec::new().into())
-        };
-        let reply = if c == f.read {
-            files::read(&host).map(|text| s.text(&text))
-        } else if c == f.write {
-            let text = s.text_to_string(self, &text.expect("a pair"))?;
-            files::write(&host, &text).map(|()| s.unit())
-        } else if c == f.list {
-            files::list(&host).map(|entries| {
-                let mut list = Value::Ctor(s.list, 0, Vec::new().into());
-                for (name, k) in entries.into_iter().rev() {
-                    let entry = Value::Ctor(f.entry, 0, [s.text(&name), kind(k)].into());
-                    list = Value::Ctor(s.list, 1, [entry, list].into());
-                }
-                list
-            })
-        } else if c == f.info {
-            files::info(&host).map(|(k, size)| {
-                Value::Ctor(
-                    f.info_record,
-                    0,
-                    [kind(k), native::nat_value(size.into())].into(),
-                )
-            })
-        } else {
-            unreachable!("a `Files` operation")
-        };
-        Ok(match reply {
-            Ok(value) => Value::Ctor(f.result, f.ok, [value].into()),
-            Err(failure) => {
-                let (c, fields): (usize, Vec<Value>) = match failure {
-                    Failure::NotFound => (f.not_found, vec![path]),
-                    Failure::NotPermitted => (f.not_permitted, vec![path]),
-                    Failure::NotAFile => (f.not_a_file, vec![path]),
-                    Failure::NotAFolder => (f.not_a_folder, vec![path]),
-                    Failure::NotText => (f.not_text, vec![path]),
-                    Failure::Other(message) => (f.other_error, vec![path, s.text(&message)]),
-                };
-                let error = Value::Ctor(f.error, c, fields.into());
-                Value::Ctor(f.result, f.err, [error].into())
-            }
-        })
-    }
 }
 
 /// The tick limit for [`Session::simulate`] of a partial `main`.
@@ -1121,40 +1058,11 @@ struct Shapes {
     /// `Fail`, once its library file has loaded: a `main` that may fail
     /// loads it.
     fail: Option<DataId>,
-    /// `Files` and what its replies are built from, once its library file
-    /// has loaded: a `main` that uses files loads it.
-    files: Option<FileShapes>,
     unit: DataId,
     maybe: DataId,
     text: DataId,
     list: DataId,
     char: DataId,
-}
-
-/// `Files`' operations and the data types of its replies, with their
-/// constructors' indexes.
-struct FileShapes {
-    ops: DataId,
-    read: usize,
-    write: usize,
-    list: usize,
-    info: usize,
-    result: DataId,
-    ok: usize,
-    err: usize,
-    kind: DataId,
-    file: usize,
-    folder: usize,
-    other: usize,
-    entry: DataId,
-    info_record: DataId,
-    error: DataId,
-    not_found: usize,
-    not_permitted: usize,
-    not_a_file: usize,
-    not_a_folder: usize,
-    not_text: usize,
-    other_error: usize,
 }
 
 impl Shapes {
@@ -1192,29 +1100,6 @@ impl Shapes {
             of_nat: ctor(Builtin::OfNat),
             neg_succ: ctor(Builtin::NegSucc),
             fail: r.loaded_data(Builtin::Fail),
-            files: r.loaded_data(Builtin::Files).map(|ops| FileShapes {
-                ops,
-                read: ctor(Builtin::FilesRead),
-                write: ctor(Builtin::FilesWrite),
-                list: ctor(Builtin::FilesList),
-                info: ctor(Builtin::FilesInfo),
-                result: data(Builtin::ResultData),
-                ok: ctor(Builtin::ResultOk),
-                err: ctor(Builtin::ResultErr),
-                kind: data(Builtin::FileKind),
-                file: ctor(Builtin::FileKindFile),
-                folder: ctor(Builtin::FileKindFolder),
-                other: ctor(Builtin::FileKindOther),
-                entry: data(Builtin::FileEntry),
-                info_record: data(Builtin::FileInfo),
-                error: data(Builtin::FileError),
-                not_found: ctor(Builtin::FileNotFound),
-                not_permitted: ctor(Builtin::FileNotPermitted),
-                not_a_file: ctor(Builtin::FileNotAFile),
-                not_a_folder: ctor(Builtin::FileNotAFolder),
-                not_text: ctor(Builtin::FileNotText),
-                other_error: ctor(Builtin::FileOtherError),
-            }),
             unit: data(Builtin::UnitType),
             maybe: data(Builtin::Option),
             text: data(Builtin::Text),

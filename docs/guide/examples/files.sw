@@ -9,10 +9,11 @@ import Std.FileError (NotFound)
 -- begin count
 def lineCount (path: Path): {Files} Result Nat FileError := Files.read path |> .map (text => text.lines.length)
 
-def main(): {Files, IO} () := IO.args().forEach (name =>
-  match lineCount name.toPath with
-    | Ok count => IO.print "${name}: ${count} lines"
-    | Err error => IO.printError "${error}")
+def main(): {IO} () := Files.onDisk (() =>
+  IO.args().forEach (name =>
+    match lineCount name.toPath with
+      | Ok count => IO.print "${name}: ${count} lines"
+      | Err error => IO.printError "${error}"))
 -- end count
 
 -- begin tidy

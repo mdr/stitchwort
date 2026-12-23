@@ -17,7 +17,8 @@ instance Json.Tests.Weight.json: Json.Codec Json.Tests.Weight := {
     toData = weight => DCase 0 [Json.digits.described.toData weight.grams],
     fromData = match
       | DCase 0 [grams] => (Json.digits.described.fromData grams).flatMap (grams =>
-        if h: 0 < grams ∧ grams ≤ 30000 then Ok { grams, ok = h } else Err "a Weight needs 0 < grams ∧ grams ≤ 30000")
+        if h: 0 < grams ∧ grams ≤ 30000 then Ok { grams, ok = h }
+        else Described.refuse "a Weight needs 0 < grams ∧ grams ≤ 30000")
       | _ => Described.notA "Weight"
   }
 }
@@ -112,13 +113,13 @@ def Json.Tests.Tree.allToData: (trees: List Json.Tests.Tree) → List Described.
   | [] => []
   | [tree, ..rest] => [tree.toData, ..Json.Tests.Tree.allToData rest]
 
-def Json.Tests.Tree.fromData: (data: Described.Data) → Result Json.Tests.Tree Text
+def Json.Tests.Tree.fromData: (data: Described.Data) → Result Json.Tests.Tree Described.Refusal
   | DCase 0 [weight] => (Json.valueOf weight).map Leaf
   | DCase 1 [label, DList children] =>
     (Json.valueOf label).flatMap (label => (Json.Tests.Tree.allFromData children).map (children => Node label children))
   | _ => Described.notA "Tree"
 
-def Json.Tests.Tree.allFromData: (items: List Described.Data) → Result (List Json.Tests.Tree) Text
+def Json.Tests.Tree.allFromData: (items: List Described.Data) → Result (List Json.Tests.Tree) Described.Refusal
   | [] => Ok []
   | [item, ..rest] =>
     match Json.Tests.Tree.fromData item, Json.Tests.Tree.allFromData rest with
@@ -165,10 +166,10 @@ def Json.Tests.Chain.gapsToData: (gaps: List (Option Json.Tests.Chain)) → List
   | [] => []
   | [gap, ..rest] => [Json.Tests.Chain.optionToData gap, ..Json.Tests.Chain.gapsToData rest]
 
-def Json.Tests.Chain.fromData: (data: Described.Data) → Result Json.Tests.Chain Text
+def Json.Tests.Chain.fromData: (data: Described.Data) → Result Json.Tests.Chain Described.Refusal
   | DCase 0 [valueData, nextData, DList gapsData, maybeData] =>
-    let value: Result SafeNat Text := Json.valueOf valueData
-    let maybe: Result (Option (Option Text)) Text := Json.valueOf maybeData
+    let value: Result SafeNat Described.Refusal := Json.valueOf valueData
+    let maybe: Result (Option (Option Text)) Described.Refusal := Json.valueOf maybeData
     match value, Json.Tests.Chain.optionFromData nextData, Json.Tests.Chain.gapsFromData gapsData, maybe with
       | Ok value, Ok next, Ok gaps, Ok maybe => Ok { value, next, gaps, maybe }
       | Err why, _, _, _ => Err why
@@ -177,12 +178,13 @@ def Json.Tests.Chain.fromData: (data: Described.Data) → Result Json.Tests.Chai
       | _, _, _, Err why => Err why
   | _ => Described.notA "Chain"
 
-def Json.Tests.Chain.optionFromData: (data: Described.Data) → Result (Option Json.Tests.Chain) Text
+def Json.Tests.Chain.optionFromData: (data: Described.Data) → Result (Option Json.Tests.Chain) Described.Refusal
   | DCase 0 [] => Ok None
   | DCase 1 [chainData] => (Json.Tests.Chain.fromData chainData).map Some
   | _ => Described.notA "Option"
 
-def Json.Tests.Chain.gapsFromData: (items: List Described.Data) → Result (List (Option Json.Tests.Chain)) Text
+def Json.Tests.Chain.gapsFromData: (items: List Described.Data)
+      → Result (List (Option Json.Tests.Chain)) Described.Refusal
   | [] => Ok []
   | [item, ..rest] =>
     match Json.Tests.Chain.optionFromData item, Json.Tests.Chain.gapsFromData rest with
@@ -368,6 +370,10 @@ test "Json.Codec: a record that holds itself in options, and an optional field t
       == "gaps[1]: expected an object or null, found 7"
     ∧ Json.Tests.problem Json.Tests.Chain "{\"value\":1,\"gaps\":[],\"next\":{\"value\":2,\"gaps\":[{}]}}"
       == "next.gaps[0]: missing field \"value\""
+
+test "Described.Refusal: a value's own check says where the value is" :=
+  Json.Tests.problem (List Json.Tests.Weight) "[{\"grams\":5},{\"grams\":0}]"
+    == "[1]: a Weight needs 0 < grams ∧ grams ≤ 30000"
 
 test "Json.Codec.via: a type written as another's JSON" :=
   let codec: Json.Codec Json.Tests.Weight := Json.Codec.via [inner := Json.text] (.grams) (grams =>

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `json.text` can't be used on `postcode`: its type is `Text`
+   ╭─[ reject/json-mark-text-on-text.sw:6:19 ]
+   │
+ 6 │ type Parcel = { @[json.text] postcode: Text }
+   │                   ────┬────            ──┬─  
+   │                       ╰────────────────────── says how a number is written
+   │                                          │   
+   │                                          ╰─── not a number it applies to
+   │ 
+   │ Note: `json.text` applies to a field whose type is written `Nat` or `Int` itself
+───╯

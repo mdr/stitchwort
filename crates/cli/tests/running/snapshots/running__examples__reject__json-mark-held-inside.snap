@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Folder` can't be marked `@[json]`: its field `inside` holds `Folder` in a way the mark can't follow
+   ╭─[ reject/json-mark-held-inside.sw:7:37 ]
+   │
+ 6 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+ 7 │ type Folder = { name: Text, inside: List (Text, Folder) }
+   │                                     ─────────┬─────────  
+   │                                              ╰─────────── the type itself, inside another type
+   │ 
+   │ Note: a marked type may hold itself directly, with the same parameters, and in `List` and `Option`; for anything else give `Folder` an instance of `Json.Codec` by hand
+───╯
