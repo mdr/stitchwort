@@ -363,6 +363,8 @@ fn shapes(g: &Ev) -> Result<Shapes> {
         wire_number: ctor(Builtin::WireNumber, cells::WIRE_NUMBER.fields)?,
         wire_words: ctor(Builtin::WireWords, cells::WIRE_WORDS.fields)?,
         wire_items: ctor(Builtin::WireItems, cells::WIRE_ITEMS.fields)?,
+        wire_bytes: ctor(Builtin::WireBytes, cells::WIRE_BYTES.fields)?,
+        bytes_buffered: u32::from(bind_bytes(g).map_err(Diagnostic::from)?.bound),
         stop: match g.env.registry().loaded_data(Builtin::Fail) {
             Some(d) => shape(g, d, 0, 1)?,
             None => u32::MAX,

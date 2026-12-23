@@ -535,6 +535,25 @@ impl State {
         Ok(())
     }
 
+    /// Charges what a `Bytes` native costs ([`prims::bytes_build_cost`]), or
+    /// stops the run where it can't build its result: out of resources for
+    /// one too long, and as unreachable code, in the body `code`, for a
+    /// byte whose bound was never proved.
+    fn charge_bytes(
+        &mut self,
+        cost: std::result::Result<u64, prims::BytesRefused>,
+        code: Option<u32>,
+    ) -> Result<()> {
+        match cost {
+            Ok(cost) => self.charge(cost),
+            Err(prims::BytesRefused::TooLong) => Err(ResourceError::Work),
+            Err(prims::BytesRefused::UnprovedByte) => {
+                self.reached = code;
+                Err(ResourceError::Unreachable)
+            }
+        }
+    }
+
     /// Puts `args` on top of the registers, for `apply`, `enter` or
     /// `effect`: how many.
     fn put_args(&mut self, args: impl IntoIterator<Item = Value>) -> usize {
@@ -775,7 +794,7 @@ impl State {
                             self.limits.number_words,
                         );
                         drop(refs);
-                        if let Err(e) = self.charge(cost) {
+                        if let Err(e) = self.charge_bytes(cost, None) {
                             self.regs.truncate(at);
                             return Err(e);
                         }
@@ -1479,9 +1498,10 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                             o.iter().map(|r| &st.regs[base + *r as usize]).collect();
                         let cost = prims::bytes_build_cost(s, op, &refs, st.limits.number_words);
                         drop(refs);
-                        if cost > 0 {
+                        if cost != Ok(0) {
                             save!();
-                            st.charge(cost)?;
+                            let code = st.frames.last().map(|f| f.code);
+                            st.charge_bytes(cost, code)?;
                         }
                     }
                     if st.limits.number_words {

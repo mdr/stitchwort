@@ -12,4 +12,4 @@ Main.test "the closing line sets the indentation" 55b22d926e8fd2a9a39ceac8f9f694
 Main.test "quotes, escapes and interpolation" 4fe6130f532a8ba229055d3536e9d08aac99c74e93fb0a98110835ecb8179844
 Main.twice fbce0dca2f606ca687c4018f8b79f0c57a1d018b957acab98405052f9a6142c2
 Main.test "interpolation over lines" c7a328218148865cc0d1361f78c3cc0544148aaa89f35679855d32c67728bf39
-Main.main 32a29b2cbf75395412f02849f93aa6b7102e477ddb50cbe23467e72cbeff4c68
+Main.main 86dc1f1e5d1c7ded58b00c1dad0854c6aacbe9a407e73c8d90f0cbad7b959d0f
