@@ -514,3 +514,199 @@ def main(): {IO} () :=
         leaves_nothing("cells of another size", round);
     });
 }
+
+const TOKENS: &str = "import Std (IO, List, Nat)
+
+type Two = | MkTwo (first: List Nat) (second: List Nat)
+
+def swap: Nat → Two → Two
+  | Zero, two => two
+  | Succ n, MkTwo first second => swap n (MkTwo second first)
+
+def renew (fuel: Nat) (two: Two): Two :=
+  match two with
+    | MkTwo _ second => match fuel with
+      | Zero => two
+      | Succ n => renew n (MkTwo second [n])
+
+def deep: Nat → Nat
+  | Zero => 1
+  | Succ n => 2 * deep n
+
+def between: Nat → Two → Two
+  | Zero, two => two
+  | Succ n, MkTwo first second => between n (MkTwo [deep n, ..second] first)
+
+def bothKept: Nat → Two → List Two
+  | Zero, two => [two, two]
+  | Succ n, two => match two with
+    | MkTwo first second => [two, ..bothKept n (MkTwo second first)]
+
+def main(): {IO} () :=
+  let two := swap 3 (between 4 (renew 2 (MkTwo [1] [2])))
+  match swap 1 two with
+    | MkTwo first _ => IO.print \"${first.length} ${(bothKept 2 two).length}\"
+";
+
+/// A constructor takes a token's cell with no test but whether there is one
+/// (`tokens`), so no token may be a cell of another size, or one something
+/// else refers to: a cell kept from a value dropped whole (`renew`), which
+/// a mistake in the runtime could have given more fields, and cells shared
+/// before and while they are rebuilt.
+#[test]
+fn a_token_is_a_cell_of_its_size_nothing_else_has() {
+    use stitchwort_rt::Executor;
+    use stitchwort_rt::code::Instr;
+    use stitchwort_rt::native_abi::NativeExecutor;
+    let _alone = alone();
+    with_stack(STACK, || {
+        let (program, limits) = lowered(TOKENS);
+        let round = || {
+            let image = stitchwort_rt::code::compile(&program);
+            let has = |wanted: fn(&Instr) -> bool| {
+                (image.codes.iter()).any(|c| c.instrs.iter().any(wanted))
+            };
+            assert!(has(|i| matches!(i, Instr::DropReuse { size: 2, .. })));
+            assert!(has(|i| matches!(i, Instr::CtorReuse { .. })));
+            let function = |name: &str| {
+                let found = program.globals.iter().position(|g| g.name.contains(name));
+                u32::try_from(found.unwrap_or_else(|| panic!("no {name}"))).expect("fits")
+            };
+            let functions = ["swap", "renew", "between", "bothKept"].map(function);
+            let islands = compile(&program, image, Options::default()).expect("compiles");
+            let stack = stack_for(limits.frames as u64, islands.max_frame, &islands.widest)
+                .expect("a stack size");
+            let mut executor = NativeExecutor::new(Box::new(islands), limits, stack.min(STACK));
+            let list = |n: u64| Value::data(1, [Value::Nat(n), Value::Tag(0)]);
+            let mut call = |f: u32, n: u64, two: Value| {
+                let f = executor.global(f).expect("a function").expect("a value");
+                let ran = executor.call(f, vec![Value::Nat(n), two]).expect("runs");
+                format!("{ran:?}")
+            };
+            let two = |extra: u64| {
+                let more = (0..extra).map(|_| Value::text(Text::from("one too many")));
+                Value::data_vec(0, [list(1), list(2)].into_iter().chain(more).collect())
+            };
+            // One step and more, so that each cell built is seen in a result.
+            for (f, n) in functions.iter().flat_map(|f| [(*f, 1), (*f, 3)]) {
+                let want = call(f, n, two(0));
+                for extra in [0, 1, 9] {
+                    // `bothKept` shows the cell it was given, extra fields
+                    // and all.
+                    if f == functions[3] && extra > 0 {
+                        continue;
+                    }
+                    let whole = two(extra);
+                    for _ in 0..2 {
+                        assert_eq!(call(f, n, two(extra)), want, "{extra} extra");
+                        assert_eq!(call(f, n, whole.clone()), want, "{extra} extra, shared");
+                    }
+                    assert_eq!(format!("{whole:?}"), format!("{:?}", two(extra)));
+                }
+            }
+        };
+        round();
+        leaves_nothing("tokens", round);
+    });
+}
+
+/// A run stopped by any step or frame limit frees everything it allocated:
+/// `between` calls `deep` after taking its cell apart and before it builds
+/// in it, so some stop there.
+#[test]
+fn a_run_stopped_holding_a_token_frees_everything() {
+    let _alone = alone();
+    with_stack(STACK, || {
+        let (program, limits) = lowered(TOKENS);
+        run(&program, limits).expect("runs");
+        type At = fn(u64, Limits) -> Limits;
+        let steps: At = |n, limits| Limits { steps: n, ..limits };
+        let frames: At = |n, limits| Limits {
+            frames: n as usize,
+            ..limits
+        };
+        for at in [steps, frames] {
+            let mut stopped = 0;
+            while run(&program, at(stopped, limits)).is_err() {
+                leaves_nothing(&format!("stopped at limit {stopped}"), || {
+                    run(&program, at(stopped, limits)).expect_err("stops");
+                });
+                stopped += 1;
+            }
+            assert!(stopped > 3, "{stopped}");
+        }
+    });
+}
+
+/// A `match` on two constructors takes the arm of the value's tag, and a
+/// tag of neither, as a mistake in the runtime could build, stops the
+/// process rather than taking an arm. That run is this test again, in a
+/// process of its own.
+#[test]
+fn a_tag_of_no_constructor_stops_the_process() {
+    use std::os::unix::process::ExitStatusExt;
+    use stitchwort_rt::Executor;
+    use stitchwort_rt::code::Instr;
+    use stitchwort_rt::native_abi::NativeExecutor;
+    const TAG: &str = "STITCHWORT_TEST_TAG_OF_NO_CONSTRUCTOR";
+    let _alone = alone();
+    let source = "import Std (IO, Nat)
+
+type Side = | Left | Right
+
+def pick: Nat → Side → Nat
+  | Zero, Left => 10
+  | Zero, Right => 20
+  | Succ n, side => pick n side
+
+def main(): {IO} () :=
+  IO.print \"${pick 2 Left} ${pick 3 Right}\"
+";
+    let pick = |tag: u32| {
+        let (program, limits) = lowered(source);
+        let image = stitchwort_rt::code::compile(&program);
+        let f = (program.globals.iter())
+            .position(|g| g.name.contains("pick"))
+            .expect("`pick`");
+        let code = &image.codes[image.global_code[f].expect("code") as usize];
+        assert!(
+            code.instrs
+                .iter()
+                .any(|i| matches!(i, Instr::Switch { table, .. }
+                if code.tables[*table as usize].len() == 2)),
+            "no two-way switch"
+        );
+        let islands = compile(&program, image, Options::default()).expect("compiles");
+        let stack = stack_for(limits.frames as u64, islands.max_frame, &islands.widest)
+            .expect("a stack size");
+        let mut executor = NativeExecutor::new(Box::new(islands), limits, stack.min(STACK));
+        let f = executor
+            .global(f as u32)
+            .expect("a function")
+            .expect("a value");
+        let ran = executor.call(f, vec![Value::Nat(1), Value::Tag(tag)]);
+        format!("{:?}", ran.expect("runs"))
+    };
+    if let Ok(tag) = std::env::var(TAG) {
+        let tag = tag.parse().expect("a tag");
+        println!("took an arm: {}", with_stack(STACK, move || pick(tag)));
+        return;
+    }
+    with_stack(STACK, move || {
+        assert_eq!([pick(0), pick(1)], ["Nat(10)", "Nat(20)"]);
+    });
+    for tag in ["2", "7", "4294967295"] {
+        let ran = std::process::Command::new(std::env::current_exe().expect("this test"))
+            .args([
+                "--exact",
+                "a_tag_of_no_constructor_stops_the_process",
+                "--nocapture",
+            ])
+            .env(TAG, tag)
+            .output()
+            .expect("runs");
+        let said = String::from_utf8_lossy(&ran.stdout);
+        assert!(!said.contains("took an arm"), "tag {tag}: {said}");
+        assert!(ran.status.signal().is_some(), "tag {tag}: {:?}", ran.status);
+    }
+}

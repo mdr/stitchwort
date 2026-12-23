@@ -69223,15 +69223,18 @@
     {
       "id": 7473,
       "title": "Generating the equations of a many-armed match computes a huge number in its hypotheses, also with 4 arms, over 14 s on main (SW-7450; may belong to kernel-kept-calls stages 2 and 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "23 Dec 00:28: started on Opus, expected 45 min.",
+      "body": "23 Dec 00:28: started on Opus, expected 45 min.\n\n23 Dec 01:04: merged and verified (40, 61, tools/fmt 150 namespaces uncached, wasm check). The 4-arm shape: over 20 s to about 1 s. Elaborator only. Left: each parameter type is still read back once per arm (about 0.1 s an arm for a huge number, bounded). Model result: Opus, worked, 24 min (est. 45).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1115f2956b",
+        "5bc8d74072"
+      ]
     },
     {
       "id": 7474,
@@ -69307,7 +69310,7 @@
     {
       "id": 7478,
       "title": "[Opus] Native: cheaper Nat number tests, both operands at once; probe on memory-game-plain first, stop under 8% (leaner-native-code.md, stage 3)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -69316,7 +69319,7 @@
       "epic": "performance",
       "body": "",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69399,17 +69402,20 @@
     {
       "id": 7484,
       "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Built (23 Dec 2026, lane/SW-7484): crates/rt/src/loop_records.rs. Final timing, least of 5: memory-game -39.4% instructions on the ordinary build, -47.9% through clang; disk -5.0%, -5.9%; rest of the core ten, const-fold, rbmap 0.0%; 2018 day 6 -6.1%; 2021 day 17 -0.5% (estimated 7 to 21%). Figures and the changes to the design: docs/proposals/loop-records.md section 8, docs/performance/log.md. Needs an Opus review.",
+      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "1ad988669b",
+        "420607f22a"
+      ]
     },
     {
       "id": 7485,
@@ -69491,17 +69497,23 @@
     {
       "id": 7490,
       "title": "[Opus] Native templates, the part that needs no kinds: a two-way switch as compare and branch, reuse tokens trusted, refilled fields not erased first (SW-7477's trial: 4.0% of instructions on average, rbmap 11.5%)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 23:54: built and timed: core ten 1.02x (-2.2% instructions), rbmap 1.05x (-7.7%), through clang 1.01x and 1.00x. Not erasing refilled fields left out (0.1% more, the one risky state). Opus review running. Model result: Opus, worked, 38 min (est. 50).",
+      "body": "22 Dec 23:54: built and timed: core ten 1.02x (-2.2% instructions), rbmap 1.05x (-7.7%), through clang 1.01x and 1.00x. Not erasing refilled fields left out (0.1% more, the one risky state). Opus review running. Model result: Opus, worked, 38 min (est. 50).\n\n23 Dec 01:09: reviewed (docs/reviews/SW-7490-review.md: merge, no path over a live cell, six planted faults caught), merged and verified (88, 163 with clang, wasm check). Lane's figures: core ten 1.02x, rbmap 1.05x, const-fold 1.03x. Model result: Opus, worked, one small fix after review.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "a27ada017c",
+        "13199b8af1",
+        "3828c6f509",
+        "e4e659a149",
+        "dbd8d0543b"
+      ]
     },
     {
       "id": 7491,
@@ -69521,17 +69533,19 @@
     {
       "id": 7492,
       "title": "[Opus] Native: measure 'local kinds' (only what one body's own instructions establish: after a switch arm, a constructor, a literal, a number primitive), with no parameter, result or field kinds (docs/reviews/SW-7477-design-review.md)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 01:04: started on Opus after SW-7490, a measurement first, expected 40 min; line 2% on the core ten or 5% on rbmap.\n\n23 Dec 01:18: measured, not built (orchestrator's call). Only the version that trusts a switch reaches the line (core ten 1.9%, rbmap 5.2%), and a switch on a value that isn't a cell takes an arbitrary arm today, whose field reads would then be unsafe. The two versions without that trust give 1.3%/0.1% and 0.9%/3.2%. Section 9 of docs/proposals/known-kinds.md; probe on lane/SW-7492-probe. Model result: Opus, worked, 15 min (est. 40).",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
-      "commits": []
+      "updated": "2026-12-23",
+      "commits": [
+        "1423449f2b"
+      ]
     },
     {
       "id": 7493,

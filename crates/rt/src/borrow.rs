@@ -439,7 +439,7 @@ fn transfer(code: &Code, instr: &Instr, s: &mut [St], plain: &[bool]) {
                 s[token as usize] = St::Own;
             }
         }
-        Instr::DropReuse { src, token } => {
+        Instr::DropReuse { src, token, .. } => {
             s[src as usize] = St::Empty;
             s[token as usize] = St::Own;
         }
@@ -1183,7 +1183,7 @@ pub fn rewrite<'f>(code: &mut Code, callee: &dyn Fn(u32) -> &'f [bool], plain: &
                 }
                 out.push(instr);
             }
-            Instr::DropReuse { src, token } => {
+            Instr::DropReuse { src, token, .. } => {
                 assert!(!lent(src), "internal error: a lent cell kept for reuse");
                 forget_dst(&mut out, token);
                 out.push(instr);
@@ -1698,7 +1698,7 @@ fn check_one<'f>(
             }
             Ok(())
         }
-        Instr::DropReuse { src, token } => {
+        Instr::DropReuse { src, token, .. } => {
             not_lent(src, "reuse")?;
             dst_free(token)
         }

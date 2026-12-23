@@ -290,6 +290,9 @@ join it.
   Cycles on rbmap fall 11%, and 14% with clang. const-fold's hardly move on the
   ordinary build, and with clang they rise by 3 to 5%, each of the four times it
   was measured; I can't explain that.
+  The switch and the token are built (SW-7490): 2.2% of the core ten, 7.7% of
+  rbmap. The unerased fields were left out, for 0.1% more
+  ([performance log](../performance/log.md)).
   The design is [known-kinds.md](known-kinds.md).
 
 **Stage 3: cheaper number tests.** Cost: medium.

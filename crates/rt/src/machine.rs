@@ -1633,9 +1633,11 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                         }
                     }
                 }
-                Instr::DropReuse { src, token } => {
+                Instr::DropReuse { src, token, size } => {
                     let v = match std::mem::take(&mut reg!(src)) {
-                        Value::Data(tag, mut cell) if unique(&cell.0) => {
+                        Value::Data(tag, mut cell)
+                            if cell.len() == size as usize && unique(&cell.0) =>
+                        {
                             for v in Rc::get_mut(&mut cell.0).expect("unique").iter_mut() {
                                 *v = Value::Erased;
                             }

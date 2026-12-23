@@ -509,8 +509,8 @@ def familyHypothesis (m: Nat) (h: Big {call}) (v: V Nat m): Nat := match v with
 
 /// Many arms, each reading back a hypothesis too large as written, and one
 /// that holds a huge number, which stays the call however many of the first
-/// have been read back computed (SW-7450). Generating the equations of such
-/// a match does compute the number, so the test leaves them out.
+/// have been read back computed (SW-7450). Without its equations, which
+/// read each arm's types back once more, up to a limit of their own.
 #[test]
 fn a_huge_number_is_not_computed_after_many_read_backs_too_large() {
     let tree = dropping_a_huge_tree("Leaf");
@@ -529,6 +529,29 @@ def f (h: Nat -> Big 0 {tree}) (k: Nat -> Big 0 ((tower 7 3) % 7)) (e: E): Nat :
     let vars = [("STITCHWORT_NO_EQUATIONS", "1")];
     let (status, stderr) = run_with(&source, "many-arms", &vars);
     assert!(status.success(), "check failed: {status}: {stderr}");
+}
+
+/// The same two hypotheses, generating the equations: each arm is probed
+/// under a predicate whose type holds every parameter's, so it was too large
+/// to write out and held a huge number to compute, and reading it back at
+/// each split computed the number (SW-7473). A match on an indexed family
+/// reads its context back another way.
+#[test]
+fn a_huge_number_beside_a_huge_term_is_not_computed_for_the_equations() {
+    let tree = dropping_a_huge_tree("Leaf");
+    let hypotheses = format!("(h: Nat -> Big 0 {tree}) (k: Nat -> Big 0 ((tower 7 3) % 7))");
+    let source = format!(
+        "{DROPPING}
+def plain {hypotheses} (v: Bool): Nat := match v with
+  | True => 0
+  | False => 1
+
+def family (m: Nat) {hypotheses} (v: V Nat m): Nat := match v with
+  | N => 0
+  | C x xs => 1
+"
+    );
+    checks_within_30_s(&source, "equations-huge-and-large");
 }
 
 /// A type that holds both a call that drops a costly lambda and a number, so

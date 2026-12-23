@@ -3,7 +3,7 @@
 > **Not to be built as designed** (22 December 2026). The review,
 > [SW-7477-design-review.md](../reviews/SW-7477-design-review.md), found that its safety rests on
 > things nothing checks in a shipped program. The part that needs no kinds is SW-7490; a smaller
-> version, kinds known inside one body only, is measured in SW-7492.
+> version, kinds known inside one body only, was measured in SW-7492 and isn't worth building (§9).
 
 22 December 2026, Opus. A design for stage 2 of
 [leaner-native-code.md](leaner-native-code.md), for review; nothing is built.
@@ -158,3 +158,38 @@ risk. B adds 2.6 points (4.2 with clang), and 6 (12 with clang) on tree code,
 less rule 1's tests, for a change that can break memory safety if we get it
 wrong. Build A now, and B after a review of this note? [rec: yes to both; if B
 is only wanted for the ordinary build, it is a closer call]
+
+## 9. Kinds known inside one body (SW-7492, 23 December 2026)
+
+Measured as the review asked, and **stopped**: what can be had without new trust
+saves too little. A body used only what its own instructions show (a switch, a
+constructor built there, a literal, a number primitive), with every parameter,
+result, field and array element unknown. Instructions saved on top of SW-7490,
+the least of two to four runs, every output right [measured, on
+`lane/SW-7492-probe`]:
+
+| | trust the switch | after a field is read | switch tests | declared kinds (§2) | clang: trust | clang: read | clang: tests | clang: declared |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| core ten | 1.9% | 1.3% | 0.9% | 2.5% | 1.6% | 1.0% | 0.5% | 2.4% |
+| rbmap | 5.2% | 0.1% | 3.2% | 8.1% | 7.7% | -0.5% | 1.9% | 12.8% |
+| const-fold | 2.3% | 2.2% | 2.2% | 3.8% | 2.8% | 2.8% | 2.8% | 5.8% |
+
+The line was 2% on the core ten or 5% on rbmap, on the ordinary build.
+
+- **Trust the switch**: in a switch's arm, the value is that constructor's cell
+  or plain tag. This just passes on rbmap, but it isn't free of new trust, as
+  the review took it to be. A switch on a value that isn't a constructor
+  isn't undefined today: it reads the upper half of the first word, which for
+  other values is padding, and takes some arm or traps, touching no memory.
+  Given the number 5, a match on a tree that reads no field ran its `Node` arm
+  and returned [measured]. Memory is at risk only once an arm reads a field.
+  With the switch trusted, an arm that only copies or drops the value would
+  count a reference that isn't there, or miss one that is.
+- **After a field is read**: a value is a cell once an instruction has read a
+  field of it, which needs one today too. No new trust.
+- **Switch tests**: that, and a two-way switch compares the value's kind as well
+  as its constructor, and traps on any other. No new trust, for one more
+  instruction a switch.
+
+Time in cycles isn't given: the runs shared the machine. Not tried: the test in
+switches of three or more arms, which use a jump table.

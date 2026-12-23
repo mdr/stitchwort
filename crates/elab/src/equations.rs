@@ -3230,7 +3230,7 @@ impl Elaborator {
         };
         let result = (|| -> Result<Option<()>> {
             let mut cx = Ctx::new(self, span);
-            cx.bind_hidden("%P".into(), pred_ty.clone());
+            cx.bind_first_unrefined("%P".into(), pred_ty.clone());
             for (i, b) in d.binders.iter().enumerate() {
                 let ty = eval(&cx.g(), &cx.env[1..], &b.ty)?;
                 if let Some(value) = &d.special[i] {
@@ -7082,7 +7082,7 @@ impl Elaborator {
         let saved_root = self.decl.leaf_log.borrow_mut().enter_root(root);
         let result = (|| -> Result<Option<()>> {
             let mut cx = Ctx::new(self, root);
-            cx.bind_hidden("%P".into(), pred_ty.clone());
+            cx.bind_first_unrefined("%P".into(), pred_ty.clone());
             for (i, b) in d.binders.iter().enumerate() {
                 let ty = eval(&cx.g(), &cx.env[1..], &b.ty)?;
                 if let Some(value) = &d.special[i] {

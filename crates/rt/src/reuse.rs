@@ -44,10 +44,12 @@
 //!    move ([`crate::code::MOVE`]); or dropped with its frame. So nothing
 //!    else ever refers to the cell, and it's never a closure's capture or a
 //!    resumption's.
-//! 3. `CtorReuse` checks again at run time that the token is a cell of the
-//!    right size with a count of 1, and otherwise builds a new cell. A
-//!    mistake in which calls are given tokens (a copy that never builds, a
-//!    token of the wrong size) costs an allocation, not an answer.
+//! 3. The machine's `CtorReuse` checks again at run time that the token is a
+//!    cell of the right size with a count of 1, and otherwise builds a new
+//!    cell. Native code checks this when it compiles instead, where it can
+//!    follow the token from where it was made (`tokens` in
+//!    `stitchwort-native`), and otherwise as the machine does; it refuses to
+//!    compile a call of a copy that isn't given a token of its size.
 //! 4. Steps and frames don't change: a call of a copy enters one frame where
 //!    the call of the original did, and the pass runs after every inlining
 //!    decision. A token not used is freed when its frame ends, so at most
