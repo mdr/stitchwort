@@ -50,7 +50,7 @@
 //! Set `STITCHWORT_REWRITE_METRICS` to print, per `rewrite`, how much the
 //! search did (candidates visited, conversions, evaluation steps).
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -1337,6 +1337,19 @@ pub(super) struct Repeated<'a> {
     pub(super) written_only: bool,
     /// The goal, forced and read back, when the caller has it already.
     pub(super) computed: Option<&'a Term>,
+    /// Set where that read-back is too much big-number work to do unless a
+    /// search needs it: where the one that does leaves it for the others.
+    pub(super) unread: Option<&'a OnceCell<Term>>,
+}
+
+/// What the search as written gives for a rule with no unknowns in a goal
+/// with none ([`closed_as_written`]).
+enum AsWritten {
+    Found(Vec<Step>),
+    /// The left side isn't there as written, or a copy of it is hidden.
+    Absent,
+    /// It couldn't say, or has nothing to look for.
+    Unsettled,
 }
 
 /// [`rewrite_once`] for a hypothesis that is an equation (`same: x = y`,
@@ -1381,7 +1394,10 @@ fn hypothesis_as_written(
             }
         }
     }
-    closed_as_written(cx, rule, place, goal, remaining, stats)
+    match closed_as_written(cx, rule, place, goal, true, remaining, stats)? {
+        AsWritten::Found(steps) => Ok(Some(steps)),
+        AsWritten::Absent | AsWritten::Unsettled => Ok(None),
+    }
 }
 
 /// [`hypothesis_as_written`] for any rule, where reading the goal or the left
@@ -1389,12 +1405,15 @@ fn hypothesis_as_written(
 /// (`Nat.bitLengthWhen False n + 1`, whose call heads for 2^(2^64), SW-7616):
 /// for a rule with no unknowns of its own, in a goal with none, the usual
 /// path too keeps what the search as written finds, whatever those reads
-/// give. `None` for any other rule.
+/// give. `None` for any other rule. `written_only` is
+/// [`Repeated::written_only`], where a left side that isn't there as written
+/// is the usual path's `E-REWRITE-NOTHING`.
 fn huge_as_written(
     cx: &mut Ctx,
     rule: &RewriteRule,
     place: Place,
     goal: &Value,
+    written_only: bool,
     remaining: &mut u64,
     stats: &mut Stats,
 ) -> Result<Option<Vec<Step>>> {
@@ -1410,23 +1429,36 @@ fn huge_as_written(
     // [`rewrite_once`].
     let closed = closed && !computing_arm_equation(cx, rule, &equation)?;
     snapshot.restore(cx);
-    match closed {
-        true => closed_as_written(cx, rule, place, goal, remaining, stats),
-        false => Ok(None),
+    if !closed {
+        return Ok(None);
+    }
+    match closed_as_written(cx, rule, place, goal, !written_only, remaining, stats)? {
+        AsWritten::Found(steps) => Ok(Some(steps)),
+        AsWritten::Absent if written_only => Err(not_as_written()),
+        AsWritten::Absent | AsWritten::Unsettled => Ok(None),
     }
 }
 
+/// `E-REWRITE-NOTHING` for a rule looked for only as written.
+fn not_as_written() -> Diagnostic {
+    Diagnostic::error(
+        "E-REWRITE-NOTHING",
+        "the rule's left side isn't in the goal as written",
+    )
+}
+
 /// The rewrite by `rule`, which has no unknowns, in a goal with none, where
-/// the search as written keeps its result; `None` otherwise, with everything
-/// undone ([`hypothesis_as_written`]).
+/// the search as written keeps its result; otherwise everything is undone
+/// ([`hypothesis_as_written`]). `on_path` as for [`as_written::first`].
 fn closed_as_written(
     cx: &mut Ctx,
     rule: &RewriteRule,
     place: Place,
     goal: &Value,
+    on_path: bool,
     remaining: &mut u64,
     stats: &mut Stats,
-) -> Result<Option<Vec<Step>>> {
+) -> Result<AsWritten> {
     let snapshot = Snapshot::take(cx);
     let budget = *remaining;
     // A side too large to read back unfolded (`settles: settle x k 3000 =
@@ -1435,6 +1467,7 @@ fn closed_as_written(
     let ran_out_in = cx.g().machine.budget.take_ran_out_in();
     cx.g().machine.budget.set_ran_out_in(ran_out_in);
     let mut found = Stats::default();
+    let mut absent = false;
     let outcome = (|| -> Result<Option<Step>> {
         let equation = elaborate_rule(cx, rule, place)?;
         let lhs_term = match cx.within_words(|| cx.quote_unfolded(&equation.lhs))? {
@@ -1446,18 +1479,22 @@ fn closed_as_written(
         if lhs_term.is_some_and(|t| key(&t, 0).is_none() || equation.open(&t)) {
             return Ok(None);
         }
-        match as_written::first(cx, rule, place, &equation, goal, None, remaining, true)? {
+        match as_written::first(cx, rule, place, &equation, goal, None, remaining, on_path)? {
             as_written::First::Kept(replaced) => {
                 found = replaced.stats;
                 Ok(replaced.step)
             }
-            _ => Ok(None),
+            as_written::First::Not { settled } => {
+                absent = settled;
+                Ok(None)
+            }
+            as_written::First::RanOut => Ok(None),
         }
     })();
     match outcome {
         Ok(Some(step)) => {
             stats.add(&found);
-            Ok(Some(vec![step]))
+            Ok(AsWritten::Found(vec![step]))
         }
         Err(e) if fatal(&e) && !crate::undo::recoverable(cx, &e) => Err(e),
         failed => {
@@ -1469,7 +1506,10 @@ fn closed_as_written(
             }
             snapshot.restore(cx);
             *remaining = budget;
-            Ok(None)
+            Ok(match absent {
+                true => AsWritten::Absent,
+                false => AsWritten::Unsettled,
+            })
         }
     }
 }
@@ -1503,20 +1543,31 @@ fn rewrite_once(
     }
     let g = cx.g();
     let goal_value = force(&g, goal.clone())?;
-    let read_back = match repeated.and_then(|r| r.computed) {
-        Some(term) => Ok(term.clone()),
-        None => match cx.within_words(|| cx.quote_unfolded(&goal_value)) {
-            Ok(Some(term)) => Ok(term),
-            Ok(None) => {
-                if repeated.is_none()
-                    && let Some(steps) = huge_as_written(cx, rule, place, goal, remaining, stats)?
-                {
-                    return Ok(steps);
-                }
-                cx.quote_unfolded(&goal_value)
+    let unread = repeated.and_then(|r| r.unread);
+    let known = match repeated.and_then(|r| r.computed) {
+        Some(term) => Some(term),
+        None => unread.and_then(OnceCell::get),
+    };
+    let within_words = match (known, unread) {
+        (Some(term), _) => Ok(Some(term.clone())),
+        (None, Some(_)) => Ok(None),
+        (None, None) => cx.within_words(|| cx.quote_unfolded(&goal_value)),
+    };
+    let read_back = match within_words {
+        Ok(Some(term)) => Ok(term),
+        Ok(None) => {
+            let written_only = repeated.is_some_and(|r| r.written_only);
+            let found = huge_as_written(cx, rule, place, goal, written_only, remaining, stats)?;
+            if let Some(steps) = found {
+                return Ok(steps);
             }
-            Err(e) => Err(e),
-        },
+            let read = cx.quote_unfolded(&goal_value);
+            if let (Some(unread), Ok(term)) = (unread, &read) {
+                let _ = unread.set(term.clone());
+            }
+            read
+        }
+        Err(e) => Err(e),
     };
     let mut goal_term = match read_back {
         Ok(term) => term,
@@ -1602,7 +1653,7 @@ fn rewrite_once(
         // goal (`size [] + n`).
         let arm_computes = computing_arm_equation(cx, rule, &equation)?;
         let first = if arm_computes {
-            as_written::First::Not
+            as_written::First::Not { settled: false }
         } else {
             as_written::first(
                 cx,
@@ -1617,12 +1668,7 @@ fn rewrite_once(
         };
         match first {
             as_written::First::Kept(replaced) => (*replaced, true),
-            _ if written_only => {
-                return Err(Diagnostic::error(
-                    "E-REWRITE-NOTHING",
-                    "the rule's left side isn't in the goal as written",
-                ));
-            }
+            _ if written_only => return Err(not_as_written()),
             first => {
                 let before = Snapshot::take(cx);
                 let replaced = match replace_solving_instances(
@@ -3546,6 +3592,16 @@ pub(crate) fn key(term: &Term, under: usize) -> Option<Key> {
         Term::Case(..) | Term::NumCase(..) => Key::Other("case"),
         Term::App(..) | Term::Loc(..) => unreachable!("stripped above"),
     })
+}
+
+/// The [`key`] of a forced value read back unfolded, where its head is a
+/// stuck call: known without the read, which computes its arguments.
+fn forced_key(value: &Value) -> Option<Key> {
+    let Value::Neutral(Head::Def(id), spine) = value else {
+        return None;
+    };
+    let applied = spine.iter().all(|e| matches!(e, Elim::App(..)));
+    applied.then(|| Key::Def(*id, spine.len()))
 }
 
 /// Whether `term`, under `under` binders of the goal, mentions one of them.
