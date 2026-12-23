@@ -70797,7 +70797,7 @@
     {
       "id": 7567,
       "title": "Printing a value whose type is held in lists of itself (a tree with a list of children) is quadratic: 20,000 elements take 4.5 s, 40,000 take 17 s",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
