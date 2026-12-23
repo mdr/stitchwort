@@ -842,13 +842,18 @@ pub fn value_for_goal(
         let read = within_shown_work(g, || {
             crate::value::quote_shown_computed_at_most(g, names.len(), value, SHOWN_NODES)
         });
+        // Where computing gives no answer, whether the value is too large,
+        // costs too much or recurses too deeply, the calls are written as
+        // calls, which computes nothing. The read is on a budget of its own,
+        // as the one that failed may have ended the running operation.
         let t = match read.map(Option::flatten) {
             Ok(Some(t)) => t,
-            Ok(None) => match quote_as_written_shown(g, names.len(), value) {
+            _ => match g.machine.budget.aside(Limits::default(), || {
+                quote_as_written_shown(g, names.len(), value)
+            }) {
                 Ok(t) => t,
                 Err(_) => return "…".into(),
             },
-            Err(_) => return "…".into(),
         };
         term_within(
             g,
