@@ -82,3 +82,12 @@ fn by_decision_finds_the_last_of_a_thousand() {
         format!("theorem found: 1000 ∈ [{list}] := byDecision")
     });
 }
+
+/// Joined with another condition, a membership is still decided with its
+/// list as a variable, not as the equations it computes to (SW-5160).
+#[test]
+fn a_membership_beside_another_condition_grows_with_the_list() {
+    grows_with_the_list(|list, n| {
+        format!("def f{n} (x: Nat): Nat := if h: x ∈ [{list}] ∧ x ≠ 3 then 1 else 0")
+    });
+}

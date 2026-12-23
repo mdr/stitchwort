@@ -49,7 +49,7 @@ Main.square 43b8108fa02638c48747db882d83a257fe1bcc2d33b2d3314fa353d353de8fe9
 Main.test "floor and ceil of a decimal" 11389fb6748752d4a79f1b2dcade34bc626c6a1077e1c128c53b2a779d098afc
 Main.test "trunc of a decimal" 0f2b1c8d65c0674afd2af15b65d43b85101ef00245319513c4171545e752d7ac
 Main.test "round of a decimal, a half going up" e8b1804cecf11f212b7e25c7c8c3ab9709cffa175d2dcf2ffee7d086f7fe58b4
-Main.test "round agrees with Float.round on the same numbers" 7e9cf8bb223f95e597b2d8658d711bee0c4a55ae2ae8911e4d0fbefbdc0a20c1
+Main.test "round agrees with Float.round on the same numbers" 849727341b4aa33da392167ee65cd457d4686bd409ccb57d815cfac50bedda97
 Main.test "abs and sign of a decimal" f0c3d2308f1fe1f9f60710e0f7605494c53f44b0727dba0accdc22adbdd685e9
 Main.test "ofText" 65e403da289b007bbf2158edef5c1402d3ecb8790ad24109d9e204a16b4a4b1d
 Main.test "ofText reads back toText" aa34c172da328bfb735340b7f4319574881ecc08d71c7bc85cdbbb04f51ae052

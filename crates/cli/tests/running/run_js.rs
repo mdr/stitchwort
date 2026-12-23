@@ -1181,3 +1181,54 @@ fn a_main_returning_an_exit_status_exits_with_it() {
         assert_eq!(js.status.code(), Some(code));
     }
 }
+
+/// In JavaScript, `if h: a ∧ b` runs `b` only if `a` is true, and `a ∨ b`
+/// only if `a` is false, whatever `b`'s operands are bound to while it is
+/// decided (SW-5160). Native code and the machine work out both sides of a
+/// condition that is named (`Decidable.and`), and skip only in `if a ∧ b`.
+///
+/// `deep k` recurses `k` deep, so running it for the `k` given would run
+/// out of stack.
+#[test]
+fn the_right_side_of_a_condition_is_skipped() {
+    let named = "def deep (k: Nat): Nat := match k with
+  | 0 => 3
+  | Succ m => deep m + 1 - 1
+
+def onParameter (n k: Nat): Nat := if h: n = 1 ∧ deep k = 3 then 1 else 0
+
+def usedOften (n k: Nat): Nat := if h: n = deep 2 ∧ deep k ∈ [1, 2, 3] then 1 else 0
+
+def onLet (n k: Nat): Nat :=
+  let m := k + n
+  if h: n = 1 ∧ deep m ∈ [1, 2, 3] then 1 else 0
+
+def nested (n k: Nat): Nat :=
+  let m := k + n
+  if h: (n = 0 ∨ deep m ∈ [1, 2, 3]) ∧ ¬(n = 1 ∧ deep m = 3) then 1 else 0
+
+def main(): {IO} () :=
+  let n := IO.readAll().length
+  let k := 1000000000
+  IO.print \"${onParameter n k} ${usedOften n k} ${onLet n k} ${nested n k}\"
+";
+    let path = source_file("skips-named.sw", named);
+    let skipped = run(&path, true, b"");
+    assert!(skipped.status.success(), "{}", text(&skipped.stderr));
+    assert_eq!(text(&skipped.stdout), "0 0 0 1\n");
+    // Not skipped, it does run out.
+    let needed = run(&path, true, b"1");
+    assert!(!needed.status.success(), "{}", text(&needed.stdout));
+
+    let unnamed = "def countDown (k: Nat): Nat := match k with
+  | 0 => 3
+  | Succ m => countDown m
+
+def main(): {IO} () :=
+  let n := IO.readAll().length
+  if n = 1 ∧ countDown 1000000000000000 = 3 then IO.print \"both\" else IO.print \"skipped\"
+";
+    let path = source_file("skips-unnamed.sw", unnamed);
+    let output = same_both_ways(&path, b"", true);
+    assert_eq!(text(&output.stdout), "skipped\n");
+}
