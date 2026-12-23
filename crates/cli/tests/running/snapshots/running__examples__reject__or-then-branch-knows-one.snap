@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-STUCK] Error: can't decide `i < xs.length` here
+   ╭─[ reject/or-then-branch-knows-one.sw:9:80 ]
+   │
+ 9 │ def named (xs: List Nat) (i x: Nat): Nat := if h: i < xs.length || x == 3 then xs.getLt i else 0
+   │                                                                                ─────┬────  
+   │                                                                                     ╰────── it involves values that aren't known here, and computing it doesn't settle it
+   │ 
+   │ Note: establish it first, with `if h: … then … else …` or `match h: … with`
+───╯
