@@ -215,6 +215,52 @@ in [../proposals/README.md](../proposals/README.md).
   mend.
 - **Compile cost:** the whole self-hosted formatter, everything else cached, 55.3 to 58.0 G
   instructions (+4.8%); 2021 day 15 slightly less than before.
+### SW-7500: a copy isn't refused for the functions it applies; dijkstra 7.3% fewer instructions, 8.6% fewer cycles (23 Dec 2026)
+
+- **Why.** `Graph.searchCells`, a `decreasing` definition, runs its step with
+  a closure that calls it again; a `match` in the step is a function of its
+  own, given the closure too (0.48 G of dijkstra's 7.85 G, SW-7485).
+- **Cause.** The optimiser (`Simp::copy_for`) already made the copies that
+  remove the closure, and refused them: a copy might not apply more functions
+  than its original does as written. But a copy shows the applies of what it
+  has inlined (`graph.edges`, in `searchCells`'s step), and the original makes
+  those too, a call further away: 3 against 0.
+- **What.** A copy is still refused if it builds more functions than its
+  original; its applies no longer count. And where a loop is unrolled over a
+  list written out, the copy for the list's end is inlined, so that unrolling
+  takes no more calls than the loop did.
+- **Tried first, and not kept.** Simplifying the original before comparing.
+  It sped dijkstra up as much, but the review's loop of two matches went from
+  117 to 179 steps ([review](../reviews/SW-7500-review.md)): the loop became
+  four functions, and the copy of the last for a known function was refused,
+  having inlined the other three and so their applies (2 against 1). Counting
+  static calls with the applies gave 179 too.
+- **Steps, frames, cells** (measured on the machine, 918 programs, most of
+  them generated `decreasing` loops and mutual groups): steps rose in none and
+  fell in 471, 11.5% on average over the 918; frames rose in none. One program
+  allocates 150 cells for 147: it makes the same 221, and reuses three fewer
+  in place. The review's loop takes 106 steps.
+- **Speed** (measured, builds of `task build:base`, a quiet window, 5
+  alternating runs, median cycles).
+
+  | | cycles, G | change | instructions |
+  |---|---:|---:|---:|
+  | pidigits | 3.490 / 3.486 | -0.1% | +0.00% |
+  | binary-trees | 2.749 / 2.748 | -0.0% | -0.00% |
+  | memory-game | 3.602 / 3.669 | +1.8% | -0.01% |
+  | dijkstra | 1.404 / 1.282 | -8.6% | -7.31% |
+  | octopus | 1.235 / 1.254 | +1.5% | +0.00% |
+  | disk | 5.676 / 5.684 | +0.1% | -0.04% |
+  | expressions | 6.173 / 6.163 | -0.2% | -0.01% |
+  | scan | 2.649 / 2.650 | +0.0% | -0.42% |
+  | matcher | 3.156 / 3.151 | -0.1% | -0.00% |
+  | bridge | 3.808 / 3.815 | +0.2% | +0.00% |
+  | const-fold | 2.870 / 2.872 | +0.1% | -0.00% |
+  | rbmap | 3.810 / 3.809 | -0.0% | +0.00% |
+
+  octopus's optimised listing is the same before and after, so its 1.5% is
+  noise. memory-game differs only in its parser's list helpers; timed again,
+  18 runs each, main took 3.625 G, main again 3.613 and this 3.604.
 
 ### SW-7501: small results without a cell: measured, not to be built; the reuse copies cost the core ten 3% (23 Dec 2026)
 
