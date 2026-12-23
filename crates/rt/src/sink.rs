@@ -18,6 +18,10 @@
 //!   head of each arm that does, and on down from there. If every arm reads
 //!   `x`, it stays: moving it would only copy code. Never into a lambda,
 //!   which may run many times.
+//! - **Not out of an emptied cell.** A constructor in a `match` arm that took
+//!   apart a cell of as many fields, with no branch between, stays: it fills
+//!   that cell ([`crate::code`], "Moves and reuse"), which is cheaper than
+//!   carrying the cell to a later arm, or freeing it there.
 //! - **Nothing is held longer.** What `v` captures was held from the outer
 //!   `let` on, so no array gains a second holder; in the arms that don't
 //!   read `x` it loses one.
@@ -34,33 +38,64 @@
 //! when it is first read, though, and that may now be later or never: an open
 //! goal among `v`'s parts stops only a run that reaches the arm.
 
-use crate::ir::{Arm, Expr, GlobalKind, Program, Slot};
+use crate::ir::{Arm, Expr, GlobalKind, MatchKind, Program, Slot, TypeInfo};
 use crate::opt::{MAX_NESTING, children_mut, nesting, reads, trivial};
 
 pub fn apply(program: &mut Program) {
+    let types = &program.types;
     for global in &mut program.globals {
         if let GlobalKind::Function { body, .. } = &mut global.kind {
-            within(&mut body.expr);
+            within(&mut body.expr, types);
         }
     }
     for lambda in &mut program.lambdas {
-        within(&mut lambda.body.expr);
+        within(&mut lambda.body.expr, types);
     }
 }
 
-fn within(e: &mut Expr) {
+/// [`walk`], unless `e` is nested too deeply to recurse into.
+fn within(e: &mut Expr, types: &[TypeInfo]) {
     if nesting(e) <= MAX_NESTING {
-        walk(e);
+        walk(e, 0, types);
     }
 }
 
 /// Inner `let`s first: once `y = [x]` is in its arm, `x` may follow.
-fn walk(e: &mut Expr) {
-    for child in children_mut(e) {
-        walk(child);
+/// `emptied` is how many fields the cell has that the arm `e` is in took
+/// apart, 0 if `e` is in none.
+fn walk(e: &mut Expr, emptied: usize, types: &[TypeInfo]) {
+    match e {
+        Expr::Match(x, kind, arms) => {
+            walk(x, emptied, types);
+            for arm in arms {
+                let emptied = match kind {
+                    MatchKind::Data(t) => types[t.0 as usize].ctors[arm.ctor as usize].fields.len(),
+                    _ => 0,
+                };
+                walk(&mut arm.body, emptied, types);
+            }
+        }
+        Expr::If(c, t, f) => {
+            walk(c, emptied, types);
+            walk(t, 0, types);
+            walk(f, 0, types);
+        }
+        Expr::NumSwitch(x, arms, d) => {
+            walk(x, emptied, types);
+            for (_, body) in arms {
+                walk(body, 0, types);
+            }
+            walk(d, 0, types);
+        }
+        _ => {
+            for child in children_mut(e) {
+                walk(child, emptied, types);
+            }
+        }
     }
     if let Expr::Let(x, value, body) = e
         && allocates(value)
+        && !matches!(&**value, Expr::Ctor(_, _, parts) if parts.len() == emptied)
         && let Some(arms) = arms_to_sink_to(body, *x)
     {
         for arm in arms {
@@ -130,8 +165,8 @@ fn part(e: &Expr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{Body, Global, GlobalId, Lambda, LambdaId, Lit, MatchKind, Reuse, TypeId};
-    use stitchwort_core::DefId;
+    use crate::ir::{Body, CtorInfo, Global, GlobalId, Lambda, LambdaId, Lit, Reuse, TypeId};
+    use stitchwort_core::{DataId, DefId};
 
     const X: Slot = 5;
 
@@ -162,6 +197,22 @@ mod tests {
         Expr::NumSwitch(Box::new(Expr::Local(2)), arms, Box::new(d))
     }
 
+    /// A type of a constructor without fields and one with two.
+    fn option() -> TypeInfo {
+        let ctor = |name: &str, fields: usize| CtorInfo {
+            name: name.into(),
+            fields: vec!["field".into(); fields],
+            #[cfg(feature = "value-census")]
+            enum_fields: vec![false; fields],
+        };
+        TypeInfo {
+            data: DataId(0),
+            name: "Option".into(),
+            record: false,
+            ctors: vec![ctor("c0", 0), ctor("c1", 2)],
+        }
+    }
+
     /// `match p | c0 => first | c1 s7 => second`, `p` a parameter.
     fn matching(scrutinee: Expr, first: Expr, second: Expr) -> Expr {
         let arm = |ctor, fields, body| Arm { ctor, fields, body };
@@ -171,7 +222,7 @@ mod tests {
 
     fn becomes(before: Expr, after: Expr) {
         let mut e = before;
-        within(&mut e);
+        within(&mut e, &[option()]);
         assert_eq!(format!("{e:#?}"), format!("{after:#?}"));
     }
 
@@ -232,6 +283,26 @@ mod tests {
         // The match itself reads it.
         unchanged(bound(matching(x(), other(), read())));
         unchanged(bound(matching(call(vec![x()]), other(), read())));
+    }
+
+    #[test]
+    fn a_constructor_that_can_fill_the_emptied_cell_stays() {
+        let of = |parts: usize, body| {
+            let value = Expr::Ctor(TypeId(0), 1, vec![Expr::Local(0); parts]);
+            Expr::Let(X, Box::new(value), Box::new(body))
+        };
+        let branch = |arm| iff(Expr::Local(7), arm, other());
+        let arm = |body| matching(Expr::Local(1), other(), body);
+        // As a call's argument, too: nothing decides whether it is built.
+        unchanged(arm(of(2, branch(x()))));
+        unchanged(arm(call(vec![of(2, branch(x()))])));
+        // Another size, another kind of value, or a branch between.
+        becomes(arm(of(3, branch(x()))), arm(branch(of(3, x()))));
+        becomes(arm(bound(branch(x()))), arm(branch(bound(x()))));
+        becomes(
+            arm(branch(of(2, branch(x())))),
+            arm(branch(branch(of(2, x())))),
+        );
     }
 
     #[test]
