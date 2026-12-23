@@ -92,3 +92,11 @@ root = "Compare.Unionfind"
 [[lean_exe]]
 name = "nqueens"
 root = "Compare.Nqueens"
+
+[[lean_exe]]
+name = "k_nucleotide"
+root = "Compare.KNucleotide"
+
+[[lean_exe]]
+name = "k_nucleotide_hash"
+root = "Compare.KNucleotideHash"

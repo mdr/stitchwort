@@ -245,3 +245,21 @@ set = "general"
 style = "E/P"
 args = ["12"]
 stitchwort = "bench/compare/nqueens/main.sw"
+
+# Benchmarks Game k-nucleotide over 1,000,000 generated bases: std's `Map`
+# against `Std.TreeMap`, both balanced trees.
+[k-nucleotide]
+set = "general"
+style = "L/L"
+args = ["1000000"]
+stitchwort = "bench/compare/k-nucleotide/main.sw"
+
+# The same program of ours against a Lean one on `Std.HashMap`, what a Lean
+# programmer would likely count with. The structures differ in kind, so this is
+# a second row, to be left out of the means (the harness has no key for that
+# yet).
+[k-nucleotide-hash]
+set = "general"
+style = "L/L"
+args = ["1000000"]
+stitchwort = "bench/compare/k-nucleotide/main.sw"
