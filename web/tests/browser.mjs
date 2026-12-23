@@ -814,6 +814,86 @@ test("the results pane says what it is waiting for while a day loads, and the te
   assert.equal(await waiting(), null);
 }, { ms: 240000 });
 
+// What the Example dropdown says, or "" when it names nothing.
+const dropdown = (page) => page.ev(`document.getElementById("example").selectedOptions[0]?.textContent ?? ""`);
+const pickNow = (page, id) => page.ev(`(() => { const p = document.getElementById("example"); p.value = ${JSON.stringify(id)};
+  p.dispatchEvent(new Event("change")); })()`);
+// The id of a 2026 day's entry, once the project's days are listed.
+const listedDay = (page, day) => page.until(`[...document.querySelectorAll("#example option")].find((o) => o.textContent === "2026 / Day ${day}")?.value`, 30000, `the entry for day ${day}`);
+
+test("while a day link loads, the dropdown names the day and the pane keeps its waiting notice", async (page) => {
+  // The archive and the day's check cache are held back for the whole test.
+  const hold = `localStorage.setItem("stitchwort.view", "check");
+  const realFetch = window.fetch.bind(window);
+  window.__asked = [];
+  window.fetch = (url, ...more) => {
+    const name = new URL(String(url), location.href).pathname.split("/").pop();
+    window.__asked.push(name);
+    return /^project\\.bundle$|\\.cache\\.gz$/.test(name) ? new Promise(() => {}) : realFetch(url, ...more);
+  };`;
+  await page.open({ patch: hold, hash: "#aoc/2026/day01" });
+  await page.until(`window.__asked?.includes("project.bundle")`, 30000, "the archive to be asked for");
+  await listedDay(page, 1);
+  assert.equal(await dropdown(page), "2026 / Day 1", "the dropdown names what was asked for");
+  await page.until(`window.editor?.stats.ready !== null`, 60000, "the server ready");
+  // Changing tabs draws the pane again, which mustn't check the day's file as a program on its own.
+  await page.tab("tests");
+  await page.tab("check");
+  await sleep(3000);
+  assert.equal(await page.ev(`!!document.querySelector("#output > .waiting")`), true, await page.output());
+  assert.match(await page.status(), /Loading the project/);
+}, { ms: 120000 });
+
+test("a day that fails to load leaves the dropdown naming what the editor shows", async (page) => {
+  const fail = `const realFetch = window.fetch.bind(window);
+  window.fetch = (url, ...more) => /\\/pkg\\/projects\\/aoc\\/(?!manifest)/.test(new URL(String(url), location.href).pathname)
+    ? Promise.reject(new TypeError("offline")) : realFetch(url, ...more);`;
+  await page.open({ patch: fail });
+  await page.untilChecked();
+  const before = await sourceText(page);
+  await pickNow(page, await listedDay(page, 1));
+  await page.untilStatus("The project didn’t load", 60000);
+  assert.equal(await sourceText(page), before);
+  assert.equal(await dropdown(page), "Proofs about lists");
+}, { ms: 120000 });
+
+test("changing tabs while a day loads keeps the waiting notice", async (page) => {
+  // The day's files never arrive.
+  const hold = `const realFetch = window.fetch.bind(window);
+  window.fetch = (url, ...more) => /\\/pkg\\/projects\\/aoc\\/(?!manifest)/.test(new URL(String(url), location.href).pathname)
+    ? new Promise(() => {}) : realFetch(url, ...more);`;
+  await page.open({ patch: hold });
+  await page.untilChecked();
+  await pickNow(page, await listedDay(page, 1));
+  for (const view of ["check", "eval", "js", "tests"]) {
+    await page.tab(view);
+    await sleep(500);
+    assert.equal(await page.ev(`!!document.querySelector("#output > .waiting")`), true, `${view}: ${await page.output()}`);
+  }
+}, { ms: 120000 });
+
+test("picking an entry while a day link is still being looked up keeps the pick", async (page) => {
+  // The AoC manifest is held back until `__release()`.
+  const hold = `const realFetch = window.fetch.bind(window);
+  const gate = new Promise((ok) => { window.__release = ok; });
+  window.fetch = (url, ...more) => {
+    if (!/\\/projects\\/aoc\\/manifest\\.json$/.test(new URL(String(url), location.href).pathname)) return realFetch(url, ...more);
+    window.__held = true;
+    return gate.then(() => realFetch(url, ...more));
+  };`;
+  await page.open({ patch: hold, hash: "#aoc/2026/day01" });
+  await page.until(`window.__held`, 30000, "the manifest to be asked for");
+  assert.equal(await dropdown(page), "", "nothing is named before the link's entry is known");
+  await pickNow(page, "ex-division");
+  await page.untilChecked();
+  const text = await sourceText(page);
+  await page.ev(`window.__release()`);
+  await listedDay(page, 1);
+  await sleep(1000);
+  assert.equal(await sourceText(page), text, "the pick stays in the editor");
+  assert.equal(await dropdown(page), "Safe division");
+}, { ms: 120000 });
+
 test("opening another project while a day's own file is on show early doesn't save one project's text as the other's edit", async (page) => {
   // Each project's archive is held back until its `__release`.
   const hold = `const realFetch = window.fetch.bind(window);

@@ -943,6 +943,21 @@ export def area: Shape -> Nat
     picker.append(option);
   }
 
+  // What the Example dropdown names: the entry being loaded, else the one whose
+  // text the editor shows, else nothing. Apart from the person's own pick,
+  // everything that changes it comes through here.
+  let shownEntry = null, askedEntry = null;
+  function nameEntry() {
+    const id = askedEntry ?? shownEntry;
+    if (id === null) picker.selectedIndex = -1;
+    else picker.value = id;
+  }
+  /** An entry is being loaded; null: it failed. */
+  function asksForEntry(id) { askedEntry = id; nameEntry(); }
+  /** The editor shows entry `id` (null: a text the dropdown has no name for), and nothing else is on its way. */
+  function showsEntry(id) { askedEntry = null; shownEntry = id; nameEntry(); }
+  nameEntry();
+
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const store = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
   const forget = (key) => { try { localStorage.removeItem(key); } catch {} };
@@ -1072,7 +1087,7 @@ export def area: Shape -> Nat
     return {
       get shown() { return output.firstChild === box; },
       /** Puts the notice in the pane, in place of what is there. */
-      show(text) {
+      show(text = step) {
         step = text;
         write();
         if (!this.shown || output.childNodes.length > 1) output.replaceChildren(box);
@@ -2496,7 +2511,7 @@ export def area: Shape -> Nat
    * Left alone if the editor's text has changed since the load began (it
    * was `unedited`), or something else was opened meanwhile (`overtaken`).
    */
-  async function previewFile(name, path, unedited, overtaken) {
+  async function previewFile(name, path, entry, unedited, overtaken) {
     try {
       let text = null;
       try { text = JSON.parse(stored(fileKey(path, name))).text; } catch {}
@@ -2510,6 +2525,8 @@ export def area: Shape -> Nat
       if (overtaken() || project || source.value !== unedited) return;
       preview = { name, path, text };
       source.open({ uri: `file:///playground/${name}/${path}`, path, text });
+      // The load goes on, so this is still what is asked for too.
+      shownEntry = entry;
       loading.reading();
     } finally {
       sighted();
@@ -2521,6 +2538,7 @@ export def area: Shape -> Nat
     // Whoever overtook this load owns `loadingProject` and the editor now.
     const overtaken = () => mine !== loads;
     loadingProject = true;
+    asksForEntry(`${name}:${index}`);
     // What the pane holds is another program's.
     waiting.subject("the day");
     waiting.show("Opening…");
@@ -2536,6 +2554,8 @@ export def area: Shape -> Nat
       return loadExample("ex-lists");
     }
     const day = manifest.days[Math.min(index, manifest.days.length - 1)];
+    const entry = `${name}:${manifest.days.indexOf(day)}`;
+    asksForEntry(entry);
     const open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
     waiting.subject(dayName(day));
     if (waiting.shown) waiting.show(`Opening ${dayName(day)}…`);
@@ -2543,7 +2563,7 @@ export def area: Shape -> Nat
     // it is asked for alone, ahead of everything else, and the project's
     // archive and the day's check cache start once it is on show, so they
     // don't share the line with it.
-    const first = !project && !bundlePromises.has(name) ? previewFile(name, open, unedited, overtaken) : Promise.resolve().then(sighted);
+    const first = !project && !bundlePromises.has(name) ? previewFile(name, open, entry, unedited, overtaken) : Promise.resolve().then(sighted);
     // The cache must be in the server before the first check of the day, so
     // `project` is set (and the server given the files) only once both the
     // files and the cache are here.
@@ -2554,6 +2574,7 @@ export def area: Shape -> Nat
     } catch (e) {
       if (overtaken()) return;
       loadingProject = false;
+      asksForEntry(null);
       setStatus("The project didn’t load", "bad");
       output.replaceChildren(el("p", {}, `The bundled project couldn’t be fetched: ${e.message}`));
       return;
@@ -2563,6 +2584,7 @@ export def area: Shape -> Nat
     } catch (e) {
       if (overtaken()) return;
       loadingProject = false;
+      asksForEntry(null);
       throw e;
     }
     if (overtaken()) return;
@@ -2585,7 +2607,7 @@ export def area: Shape -> Nat
     if (early ? source.value !== early.text : unedited === "" && source.value !== "") project.texts.set(project.open, source.value);
     focusDay(initialTabs());
     const id = `${name}:${project.day}`;
-    picker.value = id;
+    showsEntry(id);
     filebar.hidden = false;
     store("stitchwort.example", id);
     showEntryLink(id);
@@ -2833,9 +2855,9 @@ export def area: Shape -> Nat
     project = null;
     filebar.hidden = true;
     setRunHint();
-    picker.selectedIndex = -1;
     sharedOpen = true;
     showText(text);
+    showsEntry(null);
     evalImports = [];
     evalInput = "";
     setRunInput("");
@@ -2861,7 +2883,7 @@ export def area: Shape -> Nat
   async function share() {
     let link;
     if (project) {
-      const hash = hashFor(picker.value);
+      const hash = hashFor(shownEntry);
       if (!hash) return notify("Nothing to share here");
       link = `${location.origin}${location.pathname}#${hash}`;
     } else {
@@ -2877,7 +2899,10 @@ export def area: Shape -> Nat
   document.getElementById("share").addEventListener("click", share);
 
   async function openSharedHash(hash) {
+    const before = loads;
     const text = await unpackText(hash);
+    // Something else was opened meanwhile: that is what the person wants.
+    if (loads !== before) return;
     if (text !== null) return openShared(text);
     await loadExample("ex-lists");
     notify("That shared link is damaged; showing the default example");
@@ -2885,7 +2910,10 @@ export def area: Shape -> Nat
 
   /** Opens the entry a fragment names, or the default one with a notice. */
   async function openFromHash(hash) {
+    const before = loads;
     const id = await idForHash(hash);
+    // Something else was opened meanwhile: that is what the person wants.
+    if (loads !== before) return;
     if (id === null) {
       await loadExample("ex-lists");
       linkNotice.textContent = "No such link; showing the default example";
@@ -2908,7 +2936,8 @@ export def area: Shape -> Nat
       groups.get(label).append(el("option", { value: `${manifest.name}:${i}` }, dayName(day)));
     });
     picker.append(...groups.values());
-    if (project?.name === manifest.name) picker.value = `${manifest.name}:${project.day}`;
+    // Adding options can move the selection.
+    nameEntry();
   }
 
   document.addEventListener("click", (e) => { if (!fileMenu.contains(e.target)) fileMenu.open = false; });
@@ -2943,8 +2972,8 @@ export def area: Shape -> Nat
     banner.hidden = true;
     setRunHint();
     const ex = document.getElementById(id) || examples[0];
-    picker.value = ex.id;
     showText(ex.textContent.replace(/^\n/, ""));
+    showsEntry(ex.id);
     evalImports = [];
     evalInput = { "ex-lists": "reverse [1, 2, 3]", "ex-division": "safeDiv 9 0",
                   "ex-tests": "double 21", "ex-js": "applyDiscount 8 25",
@@ -3126,11 +3155,15 @@ export def area: Shape -> Nat
     if (view === "run") {
       output.replaceChildren(...runPanel);
       runStale.hidden = ranSource === null || ranSource === src;
-    } else if (waiting.shown || loadingProject || !loading.over) {
+    } else if (loadingProject) {
+      waiting.show();
+    } else if (waiting.shown || !loading.over) {
       // During a load the check is a long way off, and what is in the pane
       // may be another tab's (Run's controls).
       waiting.show("Checking…");
     }
+    // What there is to check is not what was asked for; the load ends by rendering.
+    if (loadingProject) return;
     if (project) {
       // Which files the day is made of (parsing only), for the tabs.
       const outline = await ask(requestFor("outline"));
@@ -3915,7 +3948,7 @@ export def area: Shape -> Nat
     // The menu names no entry for it: a label that isn't one of the choices.
     let label = picker.querySelector('option[value=""]');
     if (!label) picker.append(label = el("option", { value: "", hidden: true }, "From the guide"));
-    picker.value = "";
+    showsEntry("");
     evalImports = [];
     evalInput = "";
     setRunInput("");
@@ -3964,7 +3997,7 @@ export def area: Shape -> Nat
     // A link opens as choosing that entry does, except that the saved draft
     // of a built-in example is kept if it is the one last open.
     if (startHash.startsWith("s/")) openSharedHash(startHash);
-    else openFromHash(startHash).then(() => { if (picker.value === chosen && !projectOfId(chosen)) restoreDraft(); });
+    else openFromHash(startHash).then(() => { if (shownEntry === chosen && askedEntry === null && !projectOfId(chosen)) restoreDraft(); });
   } else {
     // The editor is set up behind the guide, which a `#guide` link opens
     // (the example's own link would take its place in the address bar).
@@ -3986,7 +4019,8 @@ export def area: Shape -> Nat
     if (!hash) return;
     if (hash.startsWith("s/")) { openSharedHash(hash); return; }
     const id = await idForHash(hash);
-    if (id !== null && id === picker.value) {
+    const open = askedEntry === null && id === shownEntry && (!projectOfId(id) || project?.name === projectOfId(id));
+    if (id !== null && open) {
       // The entry is open already; a line part still moves the caret to it.
       const link = lineLinkOf(hash);
       if (link && projectOfId(id)) showLinkedLine(id, link.path, link.line);
