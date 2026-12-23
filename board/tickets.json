@@ -1,5 +1,5 @@
 {
-  "next": 7740,
+  "next": 7742,
   "tickets": [
     {
       "id": 47,
@@ -73041,7 +73041,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 6; one connection at a time at first. With a soak of a few million requests.\n\nRead by the orchestrator (6ce4b9bcd1): the loop is right, 12 of 12 tests and quotes-today's 6 rerun and pass. Two fixes under way: the 500 line prints the path percent-encoded; a staged close after each answer (Net.finish, asked of SW-7709) so a client with bytes still unread gets its answer. Orchestrator's calls: it listens on this machine only unless told otherwise; the clock and printing are given as functions. Waits for SW-7709 to merge; prelude hashes recorded then.",
+      "body": "docs/proposals/first-service.md step 6; one connection at a time at first. With a soak of a few million requests.\n\nRead by the orchestrator (6ce4b9bcd1): the loop is right, 12 of 12 tests and quotes-today's 6 rerun and pass. Two fixes under way: the 500 line prints the path percent-encoded; a staged close after each answer (Net.finish, asked of SW-7709) so a client with bytes still unread gets its answer. Orchestrator's calls: it listens on this machine only unless told otherwise; the clock and printing are given as functions. Waits for SW-7709 to merge; prelude hashes recorded then.\n\nBoth fixes in (74cc41c0c2): the staged close after every answer, by Net.finish and at most one second or 256 KiB, and the encoded path in the 500 line. 16 tests. Waits for SW-7709.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73332,8 +73332,8 @@
     {
       "id": 7730,
       "title": "A hypothesis rewritten with 'rewrite … at h then' can't be matched on: E-MATCH-MOTIVE",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug"
@@ -73346,8 +73346,8 @@
     {
       "id": 7731,
       "title": "A text prefix pattern is opaque to proofs: a match on stripPrefix doesn't find it",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
@@ -73475,6 +73475,37 @@
       ],
       "epic": "microservice",
       "body": "From docs/reviews/SW-7734-http-reader.md, W2 to W8 and its question 2. Orchestrator's calls, following D4179 (strict): a target host that differs from Host is 400; a repeated authorization, content-type, cookie or other single-valued header is 400. The spelling of paths (//admin, /admin/, /%61dmin) waits for D4185.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7740,
+      "title": "cases builds an ill-typed term (E-TYPE-MISMATCH) on a helper with {Throw Refusal} under State.run and Throw.toResult",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7728: `expected Effect.PlusRes …, but this has type Nat`, on the first theorem; the second, by match reify, works.\n\n```\nimport Std (List, Option, Result, State, Text, Throw)\n\ntype Refusal = | NoToken | UnknownToken\n\ndef caller (headers: List (Text, Text)): {Throw Refusal} Text :=\n  let Some (\"Bearer \" ++ token) := headers.lookup \"authorization\" else Throw.throw NoToken\n  if token == \"s3cret\" then \"ada\" else Throw.throw UnknownToken\n\ndef visit (count: Nat) (headers: List (Text, Text)): (Nat, Result Text Refusal) :=\n  State.run count (() =>\n    Throw.toResult (() =>\n      let name := caller headers\n      State.modify (n => n + 1)\n      \"hello ${name}\"))\n\ntheorem refusedVisitsDontCount ∀ (count: Nat) (headers: List (Text, Text)) (refusal: Refusal)\n    (refused: (visit count headers).snd = Err refusal):\n    (visit count headers).fst = count :=\n  cases\n\ntheorem refusedVisitsDontCountBySplit ∀ (count: Nat) (headers: List (Text, Text)) (refusal: Refusal)\n    (refused: (visit count headers).snd = Err refusal):\n    (visit count headers).fst = count :=\n  match reify (() => caller headers) with\n    | return name => cases\n    | Throw.raise thrown, _ => byComputing\n```\n",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7741,
+      "title": "The formatter keeps match reify t with on a long theorem line, where it reads poorly",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From SW-7728: Throw.isItsResult and Fail.isItsResult. A change to both formatters.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
