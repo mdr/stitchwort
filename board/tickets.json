@@ -1,5 +1,5 @@
 {
-  "next": 7580,
+  "next": 7584,
   "tickets": [
     {
       "id": 47,
@@ -29918,7 +29918,7 @@
     {
       "id": 5160,
       "title": "if h: on zeros 50000 = [] stops with E-RESOURCE 'recursed more deeply than allowed' from a guarded walk before deciding; a 50,000-element list should be decidable; find the walk (SW-5127 probe)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29926,7 +29926,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.\n\n23 Dec 10:28: built by Opus (46 min, est. 35). Looking inside ∧ alone would have made JavaScript run a right side it skips, so skippable operands are put in place or bound as () => operand. Opus review started.\n\n23 Dec 11:05: Opus review (37 min): merge after fixes. An operand whose type depends on an earlier one gives E-INTERNAL (on main too without ∧), the gain is lost when the right side has a call on a variable, and one proof main accepts is refused. Back with the lane, expected 35 min. SW-7539 is sound.\n\n23 Dec 11:50: review's findings 1 to 4 fixed (44 min, est. 35), nothing main accepts is refused (398 random conditions, 173 probes); merged with SW-7539, being verified.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.\n\n23 Dec 10:28: built by Opus (46 min, est. 35). Looking inside ∧ alone would have made JavaScript run a right side it skips, so skippable operands are put in place or bound as () => operand. Opus review started.\n\n23 Dec 11:05: Opus review (37 min): merge after fixes. An operand whose type depends on an earlier one gives E-INTERNAL (on main too without ∧), the gain is lost when the right side has a call on a variable, and one proof main accepts is refused. Back with the lane, expected 35 min. SW-7539 is sound.\n\n23 Dec 11:50: review's findings 1 to 4 fixed (44 min, est. 35), nothing main accepts is refused (398 random conditions, 173 probes); merged with SW-7539, being verified.\n\n23 Dec 11:56: verified: 25 + 4 tests, conditions/cases/match examples, tools/fmt check, wasm. Model result: Opus, needed fixes after an Opus review (four), 44 min for the fixes (est. 35).",
       "created": "2026-11-29",
       "updated": "2026-12-23",
       "commits": [
@@ -70357,7 +70357,7 @@
     {
       "id": 7539,
       "title": "byDecision (and auto) on membership in a long literal list: 999 ∈ [0, …, 999] fails with 'a value was too large to write out', 0.4 s at 400 elements; SW-6572's membership shortcut seems missed",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -70444,17 +70444,19 @@
     {
       "id": 7545,
       "title": "Design note: State beside Fail compiled to a loop: Fail.stop can never be resumed, so it can leave as an early return (docs/reviews/SW-7542-slow-state-loops.md, fix 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "20,594 instructions a step (measured); ceiling about 215 (measured on one ability with all three operations). Narrower than option B, which D3918 left until a real program needs it. After SW-7542. Building it is Matt's decision.\n\n23 Dec 11:25: unionfind (State with Fail, bench/compare/unionfind) takes 65 times Lean's cycles and its plain twin 1.7: about 38 times is the abilities' cost. The strongest case for this note.",
+      "body": "20,594 instructions a step (measured); ceiling about 215 (measured on one ability with all three operations). Narrower than option B, which D3918 left until a real program needs it. After SW-7542. Building it is Matt's decision.\n\n23 Dec 11:25: unionfind (State with Fail, bench/compare/unionfind) takes 65 times Lean's cycles and its plain twin 1.7: about 38 times is the abilities' cost. The strongest case for this note.\n\n23 Dec 11:56: written in 11 min (est. 45), merged; D4161 on the decisions page asks whether to build stages 1 to 3. Orchestrator's calls: Partial before IO and two states; no paper on Each for now. Model result: Fable, worked.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e935d883c2"
+      ]
     },
     {
       "id": 7546,
@@ -70466,7 +70468,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.\n\n23 Dec 11:12: SW-7552 measured State with Partial at about 27,000 instructions a step, also with SW-7542: any open-ended loop with state pays it. Worth more than its place in the backlog; include it in SW-7545's design note.",
+      "body": "Measured in docs/reviews/SW-7542-slow-state-loops.md. Fix 3 there helps only abilities that can never be resumed.\n\n23 Dec 11:12: SW-7552 measured State with Partial at about 27,000 instructions a step, also with SW-7542: any open-ended loop with state pays it. Worth more than its place in the backlog; include it in SW-7545's design note.\n\n23 Dec 11:56: Partial is SW-7582; IO and two states are stages 4 and 5 of docs/proposals/open-row-handlers.md, to be measured first.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70979,6 +70981,66 @@
         "kind:bug"
       ],
       "body": "From SW-5160's review fixes; main refused it before too. Two shapes: … ∨ b = 7, and a < b ∧ b ∈ [3, a, 8] ∨ 5 = b.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7580,
+      "title": "State with Fail compiled to plain code (open-row handlers, stage 1): union-find 105.7 G instructions to about 2.7 G",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/open-row-handlers.md §8 is the brief. Waits for D4161 and for SW-7542 to land. Map first: if marking the row needs a change to std core's Effect, stop.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7581,
+      "title": "Fail.toResult inside State code compiled to a match (open-row handlers, stage 2)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7582,
+      "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7583,
+      "title": "Code with IO in its row costs 746 instructions a step against 183 for the same loop without it, with no handler in sight: diagnose",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Finding 1 of docs/proposals/open-row-handlers.md (open-row-handlers/io-plain.sw). Every program's top level is such code; every step builds a bind. A diagnosis like SW-7542's: perhaps one missed pattern.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
