@@ -222,11 +222,27 @@ in [../proposals/README.md](../proposals/README.md).
   | the same, keys in pairs | 6.220 | 6.219 | 2.487 | -60% |
   | step partly applied to a built order | 7.331 | 7.360 | 1.733 | -76% |
 
-  Steps on the machine never higher, against main and against SW-7500, on 68
-  programs (the comparison set, its twins and small folds) and 100 random ones.
-  `const-fold`, `rbmap` and the core programs are no more than 1% slower
-  (`expressions-specialised` and `scan-specialised` were not timed). `spectral-norm` reads +1.9% (as it did in an earlier window) on the same
-  instructions and the same optimised code.
+  Those are against the main of that night. Again on the final code, against
+  main with SW-7500 and SW-7508, in one window of three runs (median): the
+  accumulator of three -27%, with pairs -61%; the `Option` -41% and -60%; the
+  built order -76%; the least and the greatest by a key in one fold -80%. The
+  core ten, `const-fold`, `rbmap`, `spectral-norm` and the twins are within 1%,
+  or read up to 2% either way on unchanged instructions (`memory-game`,
+  `mg-m2`, `mapops`, `expressions-plain`, `scan-plain`).
+- **A loop may have 64 copies, and these must not use up its places.** The
+  first version did: a fold ordered by a pair is copied for its function, then
+  again for the order, and both counted, so past 31 such folds a later loop
+  lost the copy it had (12,578 to 20,840 steps, found in review). The first
+  copy now gives its place and size back when the second replaces it, and
+  copies for an order built there are counted apart, up to 64 more. With 5 to
+  70 folds, of one kind and mixed, a later loop keeps its copy (1,000 elements,
+  50,000 times, after 35 folds: 9% fewer cycles than main).
+- **Steps and frames** at the least limit under which a program finishes, on
+  the machine: none higher than main in 590 generated programs, most with
+  steps given arguments that compute; results equal, no leaks. This is a
+  measurement, not a guarantee: the limits on copies and their size are still
+  there, and a program that meets them can lose a copy it had.
+
 ### 23 Dec 2026: the core ten against Lean, before and after one night (SW-7482)
 
 A measurement. Speedwell, one quiet window (06:58 to 07:03), ordinary builds and
