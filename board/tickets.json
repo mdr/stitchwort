@@ -69846,8 +69846,8 @@
     },
     {
       "id": 7511,
-      "title": "[DeepSeek] A flag file for quiet timing windows: dev/quiet on|off|check, which lanes check before a build, test or timing run",
-      "status": "backlog",
+      "title": "A flag file for quiet timing windows: dev/quiet on|off|check, which lanes check before a build, test or timing run",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
