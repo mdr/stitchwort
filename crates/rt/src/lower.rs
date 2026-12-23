@@ -33,8 +33,8 @@ use crate::ir::{
     MainRow, MatchKind, PrimOp, Program, Reuse, Shapes, Slot, TypeId, TypeInfo,
 };
 use crate::natives::{
-    ArrayNative, FinNative, FloatPrim, IntNative, Representation, TextNative, bind_array,
-    fin_natives,
+    ArrayNative, BytesNative, FinNative, FloatPrim, IntNative, Representation, TextNative,
+    bind_array, bind_bytes, fin_natives,
 };
 use crate::opt::{Types, optimize};
 use crate::specialise::{self, RowConstant, Specialiser, Variant};
@@ -474,6 +474,11 @@ struct Lowerer<'g> {
     /// Its operations with native implementations: all of them, or the
     /// program is refused ([`crate::natives::ArrayBinding::refusal`]).
     array_natives: HashMap<DefId, ArrayNative>,
+    /// The library's `Bytes`, if it is loaded and is the declaration the
+    /// buffer was written for: a `Bytes` is then a piece of a buffer.
+    bytes: Option<DataId>,
+    /// Its operations with native implementations that apply.
+    bytes_natives: HashMap<DefId, BytesNative>,
     shapes: Vec<OnceCell<DefShape>>,
     if_then_else: Option<DefId>,
     to_bool: Option<DefId>,
@@ -543,12 +548,18 @@ impl<'g> Lowerer<'g> {
             Some((d, natives)) => (Some(d), natives),
             None => (None, HashMap::default()),
         };
+        let (bytes, bytes_natives) = match bind_bytes(g).map_err(Diagnostic::from)?.applies() {
+            Some((d, natives)) => (Some(d), natives),
+            None => (None, HashMap::default()),
+        };
         Ok(Lowerer {
             g,
             repr,
             fin_natives: fin_natives(g).map_err(Diagnostic::from)?,
             array,
             array_natives,
+            bytes,
+            bytes_natives,
             shapes: g.env.defs().iter().map(|_| OnceCell::new()).collect(),
             if_then_else: g.env.registry().def(Builtin::IfThenElse),
             to_bool: g.env.registry().def(Builtin::Holds),
@@ -627,6 +638,9 @@ impl<'g> Lowerer<'g> {
         }
         if let Some(op) = self.array_natives.get(&id) {
             return Some(PrimOp::Array(*op));
+        }
+        if let Some(op) = self.bytes_natives.get(&id) {
+            return Some(PrimOp::Bytes(*op));
         }
         if let Some(op) = self.effect.as_ref().and_then(|e| e.native(id)) {
             return Some(PrimOp::Effect(op));
@@ -1483,6 +1497,16 @@ impl<'g> Lowerer<'g> {
                 vec![self.expr(&args[field])?],
             ));
         }
+        if Some(d) == self.bytes {
+            // `{ toList = bytes }`: a buffer of the list's bytes.
+            let field = data
+                .unboxed_field()
+                .expect("a `Bytes` is a record of one field");
+            return Ok(Expr::Prim(
+                PrimOp::Bytes(BytesNative::FromList),
+                vec![self.expr(&args[field])?],
+            ));
+        }
         if Some(d) == self.repr.float {
             // `{ bits = b, valid = _ }`: a literal if `b` is a number,
             // otherwise the double made from the bits.
@@ -1597,6 +1621,7 @@ impl<'g> Lowerer<'g> {
         if let Some(field) = data.unboxed_field()
             && Some(d) != self.repr.float
             && Some(d) != self.array
+            && Some(d) != self.bytes
         {
             // A record stored as its one run-time field (D866): the field is
             // the value matched, so its level stands for the scrutinee's own
@@ -1623,9 +1648,14 @@ impl<'g> Lowerer<'g> {
             return out;
         }
         let scrutinee = self.var(ix);
-        if Some(d) == self.array {
-            // Matching an array's record gives its list, built from the
-            // buffer only if the branch reads it.
+        if Some(d) == self.array || Some(d) == self.bytes {
+            let to_list = if Some(d) == self.array {
+                PrimOp::Array(ArrayNative::ToList)
+            } else {
+                PrimOp::Bytes(BytesNative::ToList)
+            };
+            // Matching an array's record (or a `Bytes`'s) gives its list,
+            // built from the buffer only if the branch reads it.
             let Some(branch) = branches.first() else {
                 return Ok(Expr::Unreachable);
             };
@@ -1643,10 +1673,7 @@ impl<'g> Lowerer<'g> {
             return Ok(if used {
                 Expr::Let(
                     slot,
-                    Box::new(Expr::Prim(
-                        PrimOp::Array(ArrayNative::ToList),
-                        vec![scrutinee],
-                    )),
+                    Box::new(Expr::Prim(to_list, vec![scrutinee])),
                     Box::new(body),
                 )
             } else {

@@ -14,7 +14,7 @@ use stitchwort_core::partial::Primitive;
 
 use crate::effect::EffectOp;
 use crate::ir::{FileShapes, HoleOp, PrimOp, Shapes};
-use crate::natives::{ArrayNative, FloatPrim, IntNative, TextNative};
+use crate::natives::{ArrayNative, BytesNative, FloatPrim, IntNative, TextNative};
 
 /// A hash of this crate's sources (`build.rs`): bytes are read only by a
 /// runtime built from the same code as the writer.
@@ -432,6 +432,15 @@ impl Writer {
             }
             PrimOp::Tick => self.u8(11),
             PrimOp::DirectEntry => self.u8(12),
+            PrimOp::Bytes(op) => {
+                self.u8(13);
+                self.uint(
+                    BytesNative::ALL
+                        .iter()
+                        .position(|o| *o == op)
+                        .expect("listed") as u64,
+                );
+            }
         }
     }
 }
@@ -545,6 +554,7 @@ impl<'a> Reader<'a> {
             10 => PrimOp::Array(self.variant(&ArrayNative::ALL, "array operation")?),
             11 => PrimOp::Tick,
             12 => PrimOp::DirectEntry,
+            13 => PrimOp::Bytes(self.variant(&BytesNative::ALL, "bytes operation")?),
             t => return bad(format!("no native operation tagged {t}")),
         })
     }

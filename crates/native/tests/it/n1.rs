@@ -810,3 +810,51 @@ fn bodies_count_their_entries_when_asked() {
         }
     });
 }
+
+/// A `Bytes` is a counted buffer that native code copies and drops without
+/// the runtime's help (its `Rc` is where a text's is), so the counts are
+/// native code's to keep: pieces cut in a loop outlive the buffer they were
+/// cut from (its last use is the call that cuts them), pieces of a joined
+/// copy are dropped while others are kept, and at the end every buffer has
+/// been freed. The output is the machine's.
+#[test]
+fn bytes_pieces_outlive_their_buffer_and_every_buffer_is_freed() {
+    let source = r#"import Std (Bytes, IO, List, Nat, Option, Text)
+
+def pieces (bytes: Bytes): (count: Nat) → List Bytes
+  | 0 => []
+  | Succ count => [bytes.slice count (count + 40), ..pieces (bytes.drop 1) count]
+
+def firsts (pieces: List Bytes): List Nat :=
+  pieces.map (piece => match piece.uncons with
+    | Some (first, rest) => first.value + rest.length
+    | None => 0)
+
+def main(): {IO} () :=
+  let kept := pieces (Bytes.fromNats (List.map (0 ..< 2000) (i => i * 7))) 60
+  let joined := Bytes.concat kept
+  let again := pieces (Bytes.append joined joined) 30
+  IO.print "${List.sum (firsts kept)} ${joined.length} ${List.sum (firsts again)}"
+  IO.print "${(joined.slice 3 9).toNats} ${(kept.map (.length)).take 3}"
+  let text := "héllo €𝄞".utf8
+  IO.print "${(text.slice 1 3).toText} ${(text.slice 1 2).toText} ${text.find 2 "llo".utf8}"
+"#;
+    let before = stitchwort_rt::bytes::live_buffers();
+    let held = stitchwort_rt::bytes::Bytes::from(&b"counted"[..]);
+    assert_eq!(
+        stitchwort_rt::bytes::live_buffers(),
+        before + 1,
+        "a live buffer is counted"
+    );
+    drop(held);
+    let out = agrees(source);
+    assert_eq!(
+        out,
+        "11760 2400 4290\n[178, 185, 192, 199, 206, 213] [40, 40, 40]\nSome \"é\" None Some 3\n"
+    );
+    assert_eq!(
+        stitchwort_rt::bytes::live_buffers(),
+        before,
+        "native code and the machine freed every buffer"
+    );
+}

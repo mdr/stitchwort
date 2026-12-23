@@ -544,6 +544,32 @@ match state with
 
 Here the pair is gone once it is matched, so `pop` holds the only reference. (Returning `(array, total)` in the `None` arm would use `array` again after `pop` and copy, which is why that arm starts afresh.) `stitchwort run --machine --profile` says `array copies: none` for this form, where the `state.fst.pop` form copies every turn. `check` may still warn here, since the step is a callback and the function calling it could keep what it passes; the run is the measure.
 
+### Bytes
+
+A `Bytes` is a run of bytes: what a file or a network connection holds before anyone has decided it is text. Reach for it when a program reads a format byte by byte, or builds one to send. A `Byte` is a number from 0 to 255 (`byte.value`), and `import Std (Bytes)` brings both.
+
+Bytes come from text with `"…".utf8`, which always works, and go back with `bytes.toText`, which is an `Option`: `None` unless the bytes are well-formed UTF-8, so the caller decides what bad input means (`bytes.toTextLossy` puts U+FFFD where a byte fits no character, for a log line). There is no byte literal: write the text and take its `utf8`.
+
+<!-- snippet: library.sw#bytes -->
+```stitchwort
+--| The line up to its line end, and what follows it.
+def firstLine (input: Bytes): Option (Bytes, Bytes) := match input.find 0 "\r\n".utf8 with
+  | Some at => Some (input.take at, input.drop (at + 2))
+  | None => None
+
+def request: Bytes := "GET /parcels HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8
+
+test "a piece of the bytes, as text" :=
+  Option.map (firstLine request) (found => found.fst.toText) == Some (Some "GET /parcels HTTP/1.1")
+test "span cuts where a test stops passing" := (request.span (byte => byte.value != 32)).fst == "GET".utf8
+test "text to bytes and back" := "né".utf8.toNats == [110, 195, 169] ∧ "né".utf8.toText == Some "né"
+test "half a character is not text" := ("né".utf8.take 2).toText == None
+test "concat joins the pieces once" :=
+  Bytes.concat ["HTTP/1.1 ".utf8, "200".utf8, " OK\r\n".utf8] == "HTTP/1.1 200 OK\r\n".utf8
+```
+
+To a proof a `Bytes` is its list of bytes, `bytes.toList`, and each operation is defined on that list, so the list lemmas apply; `Bytes.utf8RoundTrip` says a text's UTF-8 reads back as the text. When a program runs (native code, `--machine` and the playground) it is a piece of a shared buffer: `length`, `get`, `take`, `drop`, `slice`, `splitAt` and `uncons` take one step, and a piece shares the buffer it was cut from, so cutting a megabyte into lines copies nothing. (A piece keeps its buffer alive, except that one of at most 32 bytes from a buffer of 1,024 or more is copied.) To build a long result, make the list of its pieces and call `Bytes.concat`, which copies each byte once; `Bytes.append` in a loop copies everything so far each time. `++` joins texts and lists only: write `Bytes.append a b`. Under `--js` a `Bytes` is its list, and the operations run as they are defined.
+
 ### NonEmptyList
 
 Many lists can't be empty: the people in a group, the numbers on a line. A `NonEmptyList a` is a record of a first element and the rest, `{ head = 3, tail = [9, 4] }`, written `[3, 9, 4]` where the type says it is a `NonEmptyList`, so the functions that need a first element can't fail. `maximum`, `minimum`, `maxBy`, `minBy`, `last` and `reduce` (a fold that starts from the first element) return the value itself where `List`'s return an `Option`, and `map`, `zip`, `sort`, `reverse` and `append` return a `NonEmptyList` again. `xs.toList` goes back to a `List`, but the common queries are there already, as methods (`find`, `findMap`, `findIndex`, `count`, `any`, `all`, `contains`, `partition`, `takeWhile`, `filter`, `take`, `drop` and the rest): `robots.find reachesAnother`, not `robots.toList.find reachesAnother` (the hint `non-empty-method` suggests it, and each has a lemma such as `NonEmptyList.findToList` saying it is the `List` one on `toList`). Those that may leave nothing (`filter`, `takeWhile`, `partition`, `take`) return `List`s. To go forward, `xs.toNonEmpty` takes a list the compiler can see isn't empty (a proof `xs ≠ []`, found by `auto`), and `xs.nonEmpty` gives an `Option (NonEmptyList a)`. In a pattern, `[first, ..rest]` takes one apart (`rest` is a `List`) and covers every value, so a match needs no `[]` arm; `[]` itself is an error where a `NonEmptyList` is expected. Where nothing says the type, brackets make a `List`. `++` is for `List` and `Text`, so the joins are `append`, `appendList` and `prependList`, or brackets: `[..rings, inner]` is a `NonEmptyList` where one is expected, and `[..group, 0]` a `List` elsewhere. The library returns one wherever a list can't be empty: the parsers `Parse.many1`, `sepBy1`, `lines`, `sections`, `section` and `grid`, each group of `List.splitBy` and of `Map.groupBy`, and `Nat.digits`. Write `.toList` where a plain list is wanted.

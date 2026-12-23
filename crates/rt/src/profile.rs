@@ -453,6 +453,7 @@ fn arg_identity(value: &Value) -> (u8, u64) {
         Value::Fun(f) => (10, pointer(Rc::as_ptr(f).cast())),
         Value::Delay(d) => (11, pointer(Rc::as_ptr(d).cast())),
         Value::Array(a) => (12, pointer(Rc::as_ptr(a).cast())),
+        Value::Bytes(b) => (13, pointer(b.buffer_address().cast())),
     }
 }
 

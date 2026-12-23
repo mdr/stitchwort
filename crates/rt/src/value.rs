@@ -7,7 +7,8 @@
 //! - A constructor without runtime fields (`Nil`, `True`, `None`) is just
 //!   its tag: no allocation. One with fields is its tag and one
 //!   reference-counted array of them.
-//! - Text is a piece of a shared buffer of characters ([`crate::text`]).
+//! - Text is a piece of a shared buffer of characters ([`crate::text`]), and
+//!   a `Bytes` a piece of a shared buffer of bytes ([`crate::bytes`]).
 //! - An `Array` (std/Array/Array.sw) is a reference-counted buffer of its
 //!   elements, which a consuming native changes in place when it holds the
 //!   only reference ([`crate::prims`]).
@@ -57,6 +58,8 @@ pub enum Value {
     Delay(Rc<Delay>),
     /// An `Array`: its elements, in order.
     Array(Rc<ArrayItems>),
+    /// A `Bytes` (std/Bytes/Bytes.sw): a piece of a shared buffer.
+    Bytes(crate::bytes::Bytes),
 }
 
 /// A constructor's runtime fields.
@@ -368,6 +371,13 @@ impl Value {
     pub fn text(text: Text) -> Value {
         crate::value_census::text(text.buffer_bytes());
         Value::Text(text)
+    }
+
+    /// A run of bytes. The census counts it with the texts, whose shape
+    /// (a counted buffer, a start and a length) it has.
+    pub fn bytes(bytes: crate::bytes::Bytes) -> Value {
+        crate::value_census::text(bytes.len());
+        Value::Bytes(bytes)
     }
 
     /// An array of these elements.
