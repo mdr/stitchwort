@@ -71042,14 +71042,14 @@
     {
       "id": 7581,
       "title": "Fail.toResult inside State code compiled to a match (open-row handlers, stage 2)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.",
+      "body": "docs/proposals/open-row-handlers.md §2.2. After SW-7580; waits for D4161.\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 14:17: include the tests SW-7580's review asks for (an ability with final and resuming operations, a parametric answer type, a late state that would itself fail, the depth message on each route) and a comment at all_final on what empty means.\n\n23 Dec 14:44: started on Fable, expected 45 min (the design guessed 60 on Opus), stop at 68.\n\n23 Dec 15:40: built on Fable, about 60 min (est. 45). A handler of another ability that only catches (std's Fail.toResult, or a program's own) inside a state's code is a match on the direct code's result, the state kept as at the failure. One catch around the loop 15,658 to 253 instructions a step (by hand 215); a catch each step 16,226 to 453 (by hand 394); bench/compare's 34 programs have the same optimised code. Not built: toResult alone with no state handler around (needs a convention without a state). For Matt or the orchestrator: a non-tail recursion under a catch inside a state now has the ordinary depth limit (3 million deep finished on the machine, now E-RESOURCE), as stages before gave it without the catch; and twins about double on a program with many handlers (more of SW-7623). Random programs with catches: 120 of 120 the same on five routes, 180 more running at the time of this note. Compilers: scratchpad/lane-7581/build/base-57e701cd11 (before), base-919cadd20b (after).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
