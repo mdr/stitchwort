@@ -71089,13 +71089,13 @@
     {
       "id": 7584,
       "title": "A type that holds a Map of itself (an interpreter's closure with its environment) is refused, and the error never mentions Map.Tree, which works",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-7584",
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-7556. Map and Map.Raw give E-POSITIVITY, whose help suggests an id table or paired types. Say Map.Tree in the error's help and in the guide, with an example; Map.Tree lacks insert and empty (the benchmark used insertWith and Tip): add them with their lemmas if std has none. Repro: type Value = | Closure (env: Map Text Value).",
+      "body": "From SW-7556. Map and Map.Raw give E-POSITIVITY, whose help suggests an id table or paired types. Say Map.Tree in the error's help and in the guide, with an example; Map.Tree lacks insert and empty (the benchmark used insertWith and Tip): add them with their lemmas if std has none. Repro: type Value = | Closure (env: Map Text Value).\n\nDone on lane/SW-7584 (b9ba5cdf5b): E-POSITIVITY names Map.Tree and shows the field, for Map and Map.Raw values; added Map.Tree.empty, insert and their lemmas; guide, syntax.md, two examples. Set of itself is E-INSTANCE-NONE (no Ord yet), not E-POSITIVITY: left as it is. Not run: search_bench (orchestrator's instruction: run every_conclusion_finds_its_theorem and every_left_side_finds_its_theorem under a memory limit after merging).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
