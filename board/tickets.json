@@ -1,5 +1,5 @@
 {
-  "next": 7742,
+  "next": 7745,
   "tickets": [
     {
       "id": 47,
@@ -72748,17 +72748,20 @@
     {
       "id": 7692,
       "title": "@[json] on a type writes its Json.Codec, with @[json.name], @[json.tag], @[json.text] and @[json.digits]",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/deriving-from-shape.md stage 2, over SW-7668's library; section 9 there says how stage 1 was built. D4169-D4171, D4175, D4176.",
+      "body": "docs/proposals/deriving-from-shape.md stage 2, over SW-7668's library; section 9 there says how stage 1 was built. D4169-D4171, D4175, D4176.\n\nBuilt: records, unions, new types, parameters, defaults, optional and proof fields, recursion through List and Option, the four options, refusals with a path. A fresh Fable review is running. Not built: marks declared by libraries (SW-7742), types that hold each other.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "c6f604cdbb",
+        "4c0f686430"
+      ]
     },
     {
       "id": 7693,
@@ -73302,17 +73305,20 @@
     {
       "id": 7728,
       "title": "Proving through handlers, stages 1 and 2: cases offers 'match reify' on a stuck helper and stops advising a change to the program; the guide shows it; Throw.isItsResult and Fail.isItsResult in std",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/proving-through-handlers.md, recommendation 1 and 2.",
+      "body": "docs/proposals/proving-through-handlers.md, recommendation 1 and 2.\n\nMerged f844fd9f87. Model result: Fable, worked, 40 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "a9ae8ee856",
+        "409091656f"
+      ]
     },
     {
       "id": 7729,
@@ -73506,6 +73512,54 @@
         "impact:low"
       ],
       "body": "From SW-7728: Throw.isItsResult and Fail.isItsResult. A change to both formatters.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7742,
+      "title": "How a library declares a mark of its own (D4171, D4175): design, after @[json]",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "marks.rs has one row, JSON's, read when a file is lowered, before any library loads. Decided: libraries declare their own marks. Open: how it is written, when a library's marks are known, and whether generation moves to the elaborator, where proof fields could be told by their sort (SW-7692's second question).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7743,
+      "title": "Marks: types that hold each other, recursion through a pair or a Map, and a data field whose type mentions an earlier field",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7692: each is refused with E-MARK-FIELD today.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7744,
+      "title": "E-MARK-FIELD takes the missing type's name from the text of E-INSTANCE-NONE; and a generated group that fails repeats one summary line",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7692.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
