@@ -188,8 +188,10 @@ pub fn write_held_output_soon() {
 
 impl Write for ProgramOutput {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        Self::late_error()?;
+        // The lock first: the output thread holds it until it has stored the
+        // error of a write it is making.
         let mut buffer = Self::pending();
+        Self::late_error()?;
         if buffer.len() + bytes.len() > PENDING_LIMIT {
             Self::drain(&mut buffer)?;
         }
@@ -206,8 +208,9 @@ impl Write for ProgramOutput {
     }
 
     fn flush(&mut self) -> io::Result<()> {
+        let mut buffer = Self::pending();
         Self::late_error()?;
-        Self::drain(&mut Self::pending())
+        Self::drain(&mut buffer)
     }
 }
 
