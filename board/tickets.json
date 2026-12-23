@@ -1,5 +1,5 @@
 {
-  "next": 7579,
+  "next": 7580,
   "tickets": [
     {
       "id": 47,
@@ -29926,10 +29926,15 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.\n\n23 Dec 10:28: built by Opus (46 min, est. 35). Looking inside ∧ alone would have made JavaScript run a right side it skips, so skippable operands are put in place or bound as () => operand. Opus review started.\n\n23 Dec 11:05: Opus review (37 min): merge after fixes. An operand whose type depends on an earlier one gives E-INTERNAL (on main too without ∧), the gain is lost when the right side has a call on a variable, and one proof main accepts is refused. Back with the lane, expected 35 min. SW-7539 is sound.",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.\n\n23 Dec 08:51: Sonnet lane with SW-5615 and SW-6948, expected 40 min; starts when the load is below 15.\n\n23 Dec 09:18: not fixed (Sonnet, 12 of its 20 min): `= []` alone checks now; what fails is `if h: zeros 50000 = [] ∧ 1 = 1`. The walk is rename_in (crates/elab/src/unify/solve.rs), which reads back the whole evaluated list to fill Decidable.and's proposition. Probably needs the proposition stored as written; that moves some hashes, which doesn't count against it (D2303). Opus, design first. Probe: triage's z.sw.\n\n23 Dec 09:31: Opus paper: the cause and the fix to build, expected 20 min.\n\n23 Dec 09:41: Opus paper done in 10 min: bind::shape doesn't look inside ∧, ∨, ↔, so a compound condition is decided on its computed form. x ∈ [1000 literals] ∧ x ≠ 3 takes 8.9 s against 0.08 s. Build: Opus lane with SW-7539, expected 35 min.\n\n23 Dec 10:28: built by Opus (46 min, est. 35). Looking inside ∧ alone would have made JavaScript run a right side it skips, so skippable operands are put in place or bound as () => operand. Opus review started.\n\n23 Dec 11:05: Opus review (37 min): merge after fixes. An operand whose type depends on an earlier one gives E-INTERNAL (on main too without ∧), the gain is lost when the right side has a call on a variable, and one proof main accepts is refused. Back with the lane, expected 35 min. SW-7539 is sound.\n\n23 Dec 11:50: review's findings 1 to 4 fixed (44 min, est. 35), nothing main accepts is refused (398 random conditions, 173 probes); merged with SW-7539, being verified.",
       "created": "2026-11-29",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "9f14fac927",
+        "621b206deb",
+        "1ebeb6d7b8",
+        "9c7ad91907"
+      ]
     },
     {
       "id": 5161,
@@ -70475,7 +70480,7 @@
       "labels": [
         "kind:bug"
       ],
-      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.",
+      "body": "Found by SW-5160's lane: 14 probes with a run-time left side and a right side that never finishes. Cause: Decidable.and takes both decisions as strict arguments, as its std doc says; Decidable.andThen already exists for this. Existing behaviour on main.\n\n23 Dec 11:50: SW-5160 merged, can start once verified.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70960,6 +70965,20 @@
       ],
       "epic": "performance",
       "body": "From SW-7554. A stream is infinite, so a filter may never give a value: a filterMap with fuel, or a skipping fold. Language and library design: bring to Matt with SW-7577 if it goes ahead.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7579,
+      "title": "cases on a membership joined with another equation is refused (E-MATCH-MOTIVE): x ∈ [3, a] ∨ b = 7",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "From SW-5160's review fixes; main refused it before too. Two shapes: … ∨ b = 7, and a < b ∧ b ∈ [3, a, 8] ∨ 5 = b.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
