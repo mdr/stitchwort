@@ -37770,7 +37770,7 @@
     {
       "id": 5583,
       "title": "A release binary reading an older std at run time panics ('the prelude doesn't declare what the compiler needs: Function.compose') instead of a clear error naming the mismatch",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37778,7 +37778,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5578, 2 Dec 2026.",
+      "body": "From SW-5578, 2 Dec 2026.\n\nSonnet lane: on today's main it was no longer a panic but '[E-INTERNAL] the prelude doesn't declare what the compiler needs'. Now E-STD-BROKEN naming the directory, how it was chosen and what to do. Test: std_dir::a_std_from_another_version_says_where_it_was_read_and_what_to_do.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
       "commits": []
@@ -38385,7 +38385,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.\n\nSonnet lane: not reproduced (23 Dec, release binary of main). Tried in aoc/: eval of 1 + 1 twice over on Day01/02/03/05 of 2026, three 2025 days that import Aoc.Common, every file of 2026 Day01's Proofs/Spec/Tests, each Aoc.Common file and Day01 of 2018-2024; again after 'check Aoc.Year2026.Day01' had written the cache; --no-project-cache with full names (own namespace, sibling day, Aoc.Common, List, Std.List). No 'no namespace' error at any point; unloaded namespaces give E-UNKNOWN-NAME. Left in doing: needs the failing command, or close.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
       "commits": []
@@ -69280,14 +69280,14 @@
     {
       "id": 7475,
       "title": "Ctrl-C during a build leaves its temporary folder, with and without --optimize (SW-7469 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "23 Dec 09:37: Sonnet lane with SW-5583 and SW-5618, expected 35 min.",
+      "body": "23 Dec 09:37: Sonnet lane with SW-5583 and SW-5618, expected 35 min.\n\nSonnet lane: fixed. build catches the signals, ends cc/clang, removes its folders and a half-written executable (crates/host/src/interrupt.rs). A SIGKILLed build still leaves stitchwort-build-PID-* / stitchwort-clang-PID-* in TMPDIR; left to the system's temp cleaning. Tests: build::an_interrupted_build_leaves_nothing_behind, optimize::an_interrupted_optimized_build_leaves_nothing_behind.",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
