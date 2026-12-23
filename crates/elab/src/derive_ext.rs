@@ -9,7 +9,7 @@
 //!
 //! Two records are equal when their data fields are: there's a hypothesis
 //! `x.f = y.f` for each data field `f`, and the proof fields are left out,
-//! as any two proofs of the same equation are equal: conversion treats two
+//! as any two proofs of the same proposition are equal: conversion treats two
 //! proofs as equal (rule I, docs/core.md "Proof irrelevance"), so
 //! `Refl`/`J` carrying a field's proof along needs no equation between
 //! proofs. The proof is the one derived `==` uses (`derive::fields_equal`): each data field's
@@ -22,12 +22,11 @@
 //!
 //! - data that doesn't depend on earlier fields (any type, functions too),
 //!   or
-//! - a proof of an equation `l = r` in a type with a `DecEq` instance that
-//!   doesn't mention the record or a type parameter, depending on the
-//!   parameters and earlier data fields only.
+//! - a proof of any proposition (D4187), depending on the parameters and
+//!   earlier data fields only.
 //!
-//! Any other proof field has no such proof (`Or` has two different proofs
-//! of one fact), a data field of computation type has no `x.f = y.f` (an
+//! A proof field whose type mentions an earlier proof field isn't handled
+//! yet, a data field of computation type has no `x.f = y.f` (an
 //! operand of `=` is run in place), and a data field whose type mentions an
 //! earlier field has no `x.f = y.f` to state. Then nothing is generated, nor for the library's
 //! own records (its index lists names from source; `Std.Mod` has its own).
