@@ -270,3 +270,82 @@ def main(): {{IO}} () :=
         });
     }
 }
+
+/// Two matches before a `decreasing` call, and a known function passed
+/// along: `walk`, its step and the matches are one loop, copied for the
+/// function, with every call direct. The limit is the steps it took when
+/// this was written (117 before SW-7500); a copy refused for the applies it takes over from the
+/// functions it inlines leaves the function passed round and applied, at
+/// 179 (SW-7500).
+#[test]
+fn two_matches_before_a_decreasing_call_are_one_loop() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Cave = { after: Nat → List (Nat, Nat), weigh: Nat → Nat → Nat }
+
+def Cave.near (cave: Cave) (i: Nat): List (Nat, Nat) := cave.after i
+
+def relax: (cave: Cave) → (f: Nat → Nat) → (edges: List (Nat, Nat)) → (cost total: Nat) → (Nat, Nat)
+  | cave, f, [], cost, total => (f cost % 1009, total)
+  | cave, f, [(i, w), ..rest], cost, total =>
+    relax cave f rest ((cost + cave.weigh w i) % 997) ((total + f w) % 991)
+
+def walk (cave: Cave) (f: Nat → Nat) (cost total n: Nat): Nat
+    decreasing n
+:=
+  match n with
+    | Zero => cost
+    | Succ k =>
+      match relax cave f (cave.near k) cost total with
+        | (a, b) =>
+          match relax cave f (cave.near k) cost total with
+            | (c, d) => walk cave f (a % 1000) (f d % 1000) k [decreasing := arithmetic]
+
+def main(): {IO} () :=
+  let a := List.length IO.args() + 2
+  let cave: Cave := { after = i => [(i, a), (i + 4, 2)], weigh = x y => if y % 2 == 0 then y * a else x }
+  IO.print "${walk cave (x => x + 2) 3 a (a + 6)}"
+"#;
+    assert_eq!(agrees(source), "115\n");
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        let (steps, _) = every_limit_agrees(&program, limits);
+        assert!(steps <= 106, "{steps} steps\n{program}");
+    });
+}
+
+/// A `decreasing` loop over a list written out in it: the list is never
+/// built, and going along it takes no more steps than when it was (28), as
+/// the copy for its end is inlined (SW-7500).
+#[test]
+fn a_list_written_out_in_a_decreasing_loop_costs_no_step_more() {
+    let source = r#"import Std (IO, List, Nat)
+
+type Cave = { after: Nat → List (Nat, Nat), weigh: Nat → Nat → Nat }
+
+def Cave.near (cave: Cave) (i: Nat): List (Nat, Nat) := cave.after i
+
+def relax: (f: Nat → Nat) → (edges: List (Nat, Nat)) → (cost total: Nat) → (Nat, Nat)
+  | f, [], cost, total => (f cost % 1009, total)
+  | f, [(i, w), ..rest], cost, total => match relax (x => x) rest (3 % 997) total with
+    | (a, b) => (a + w, (b + i * i) % 1000)
+
+def walk (cave: Cave) (f: Nat → Nat) (cost total n: Nat): Nat
+    decreasing n
+:=
+  match n with
+    | Zero => total
+    | Succ k => match relax f (cave.near k) cost total with
+      | (a, b) => walk cave f (if f total % 2 == 0 then b else (k + total) % 50) (cave.weigh 6 a) k [decreasing := arithmetic]
+
+def main(): {IO} () :=
+  let a := List.length IO.args() + 2
+  IO.print "${walk { after = i => [(i, a), (i + 2, 2)], weigh = x y => x + y } (x => x - 8) 5 (a + 2) (a + 6)}"
+"#;
+    assert_eq!(agrees(source), "13\n");
+    with_stack(STACK, move || {
+        let (program, limits) = lowered(source);
+        let (steps, _) = every_limit_agrees(&program, limits);
+        assert!(steps <= 28, "{steps} steps\n{program}");
+    });
+}

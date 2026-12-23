@@ -433,7 +433,6 @@ impl Cx {
             lifted: HashMap::default(),
             open_copies: HashMap::default(),
             early: HashSet::default(),
-            simplified: HashSet::default(),
             worse: HashSet::default(),
             nested: 0,
             twins: twins.is_some(),
@@ -510,8 +509,6 @@ struct Cx {
     open_copies: HashMap<usize, Rc<OpenCopy>>,
     /// Globals simplified as they were made, which the drain skips.
     early: HashSet<usize>,
-    /// The functions whose bodies this run has simplified.
-    simplified: HashSet<usize>,
     /// Copies left unused because they cost more than the original
     /// ([`Simp::specialise`]).
     worse: HashSet<usize>,
@@ -803,7 +800,6 @@ impl Cx {
             native => native,
         };
         self.globals[i].kind = kind;
-        self.simplified.insert(i);
         self.busy = None;
     }
 
@@ -2520,12 +2516,16 @@ impl Simp<'_> {
             // made, may be small enough to inline: unrolled over the
             // literal, it ends in a copy that returns its count
             // (`lengthOnto` of `chars"mul("` is 4), and each copy before
-            // it is one step. (Not every copy: one for a literal list of
+            // it is one step. So may the last copy for any other chain,
+            // which builds none of it: the first element's code is often
+            // inlined where the list is known, so an unrolled loop that
+            // called its last copy would take a step more than the loop
+            // (SW-7500). (Not every copy: one for a literal list of
             // constructors that inlined the next would build more than
             // the original does, and be refused as worse.)
             Some(Expr::Call(h, rest))
                 if h != g
-                    && args.iter().any(|a| self.short_chars(a))
+                    && (args.iter().any(|a| self.short_chars(a)) || self.ends_chain(h))
                     && Some(h.0 as usize) != self.global
                     && self.fuel > 0
                     && self.depth < DEPTH
@@ -2541,6 +2541,30 @@ impl Simp<'_> {
             Some(call) => call,
             None => Expr::Call(g, args),
         }
+    }
+
+    /// Whether function `h` is a copy for the end of a chain of
+    /// constructors ([`Simp::spine`]), such as the empty list, that builds
+    /// no function and none of the chain.
+    fn ends_chain(&self, h: GlobalId) -> bool {
+        let h = h.0 as usize;
+        let Some(chains) = self.cx.unrolled.get(&h) else {
+            return false;
+        };
+        let at_end = (self.cx.chains_of.get(&h))
+            .is_some_and(|lengths| lengths.iter().all(|(_, cells)| *cells == 1));
+        if !at_end {
+            return false;
+        }
+        let GlobalKind::Function { body, .. } = &self.cx.globals[h].kind else {
+            return false;
+        };
+        let mut links = false;
+        crate::trmc::each(&body.expr, &mut |e| {
+            links |= matches!(e, Expr::Ctor(t, _, fields)
+                if !fields.is_empty() && chains.contains(t));
+        });
+        !links && builds(&body.expr) == 0
     }
 
     /// Whether a function whose body is a match of type `t` with `arms` on
@@ -2890,9 +2914,9 @@ impl Simp<'_> {
     /// meeting in the cache: a copy of either calls the other's copy for
     /// the same shapes, which calls the first back. Copies are bounded by
     /// size ([`Cx::budget`], [`COPIES_PER_FUNCTION`]).
-    /// One for an argument of these kinds that would cost more when run
-    /// than the original ([`Cost`]), or that builds the functions or
-    /// records it was given ([`Own`]), is left unused, as is one too deep
+    /// One for an argument of these kinds that builds more functions than
+    /// the original ([`builds`]), or builds the functions or records it was
+    /// given ([`Own`]), is left unused, as is one too deep
     /// in copies of copies to be checked ([`EARLY_DEPTH`]); the call then
     /// gets the copy for its known functions and dictionaries alone, as
     /// before these kinds were copied for, so no call costs more steps
@@ -3082,15 +3106,6 @@ impl Simp<'_> {
         None
     }
 
-    /// Whether the copy `id`, given `own`, costs at most `limit`.
-    fn within(&self, id: GlobalId, own: &Own, limit: Limit) -> bool {
-        let GlobalKind::Function { body, .. } = &self.cx.globals[id.0 as usize].kind else {
-            return true;
-        };
-        cost_of(&body.expr).within(limit.cost)
-            && own.builds(&self.cx.lambdas, &body.expr) <= limit.own
-    }
-
     /// [`Simp::specialise`] for the `known` arguments of `args`, each with
     /// its position, shape and open values.
     fn copy_for(
@@ -3135,9 +3150,8 @@ impl Simp<'_> {
             Some(id) if self.cx.worse.contains(&(id.0 as usize)) => return None,
             Some(id) => *id,
             None => {
-                // What the copy may cost at most when it runs: what the
-                // original allocates and applies, and what the functions
-                // put in it do.
+                // How many functions the copy may build at most: as many as
+                // the original and the functions put in it do.
                 let plain = recursive
                     && open == 0
                     && known
@@ -3148,13 +3162,13 @@ impl Simp<'_> {
                 if !plain && self.cx.nested >= EARLY_DEPTH {
                     return None;
                 }
-                let mut shapes = Cost::default();
+                let mut limit = builds(&body.expr);
                 let mut own = Own::default();
                 for (_, shape, _) in known {
-                    self.shape_cost(shape, &mut shapes);
+                    limit += self.shape_builds(shape);
                     own.add(shape);
                 }
-                let mut limit = Limit::of(&body.expr, shapes, &own, &self.cx.lambdas);
+                let own_before = own.builds(&self.cx.lambdas, &body.expr);
                 let origin = self.cx.origin.get(&i).copied().unwrap_or(i);
                 let made = self.cx.copies_of.get(&origin).copied().unwrap_or(0);
                 let cost = size(&body.expr);
@@ -3283,39 +3297,33 @@ impl Simp<'_> {
                     self.cx.nested -= 1;
                     self.cx.busy = busy;
                     self.cx.early.insert(id.0 as usize);
-                    // A copy that builds more closures or applies more
-                    // functions than the original did, with what it was
-                    // given, is left unused: where a function put in it
-                    // is captured by a lambda that then isn't applied
-                    // where it's made, say, the lambda becomes a closure
-                    // holding values the original used once, so they're
-                    // shared and copied when updated (2021 day 15's
-                    // search ran for minutes).
+                    // A copy that builds more closures than the original
+                    // did, with what it was given, is left unused: where a
+                    // function put in it is captured by a lambda that then
+                    // isn't applied where it's made, say, the lambda
+                    // becomes a closure holding values the original used
+                    // once, so they're shared and copied when updated (2021
+                    // day 15's search ran for minutes).
+                    // Its applies aren't counted: where the original calls
+                    // a function that the copy has inlined, the copy shows
+                    // applies the original makes too, a call further away.
+                    // Refusing it for them costs steps: a `decreasing`
+                    // definition's step keeps calling back through a
+                    // closure, or a loop through several functions keeps
+                    // passing on a function it is known to be given
+                    // (SW-7500).
                     // Copies for known functions and dictionaries alone
                     // (`map scramble xs`) are made as they always were.
                     // Nor may it build the functions or records it was
                     // given (more often than the original did): one built
                     // per round would pass the count above whenever the
                     // functions' own bodies build something.
-                    if !plain && !self.within(id, &own, limit) {
-                        // The copy is simplified and the original may not
-                        // be yet: a `decreasing` definition comes before its
-                        // step, whose applies are still in the functions it
-                        // calls. Then the copy is held to what the original
-                        // costs once it is simplified too.
-                        if !self.cx.twins && !self.cx.simplified.contains(&i) {
-                            let busy = self.cx.busy;
-                            self.cx.nested += 1;
-                            self.cx.global(i);
-                            self.cx.nested -= 1;
-                            self.cx.busy = busy;
-                            self.cx.early.insert(i);
-                            if let GlobalKind::Function { body, .. } = &self.cx.globals[i].kind {
-                                limit = Limit::of(&body.expr, shapes, &own, &self.cx.lambdas);
-                            }
-                        }
-                    }
-                    if !plain && !self.within(id, &own, limit) {
+                    if !plain
+                        && let GlobalKind::Function { body, .. } =
+                            &self.cx.globals[id.0 as usize].kind
+                        && (builds(&body.expr) > limit
+                            || own.builds(&self.cx.lambdas, &body.expr) > own_before)
+                    {
                         self.cx.worse.insert(id.0 as usize);
                         return None;
                     }
@@ -3516,15 +3524,13 @@ impl Simp<'_> {
         count
     }
 
-    /// Adds to `cost` what the functions in `shape` cost when applied: its
-    /// lambdas' bodies.
-    fn shape_cost(&self, shape: &Expr, cost: &mut Cost) {
-        if let Expr::Closure(l, _) = shape {
-            cost.add(cost_of(&self.cx.lambdas[l.0 as usize].body.expr));
-        }
-        for x in children(shape) {
-            self.shape_cost(x, cost);
-        }
+    /// How many functions the lambdas in `shape` build when applied.
+    fn shape_builds(&self, shape: &Expr) -> usize {
+        let here = match shape {
+            Expr::Closure(l, _) => builds(&self.cx.lambdas[l.0 as usize].body.expr),
+            _ => 0,
+        };
+        here + children(shape).map(|x| self.shape_builds(x)).sum::<usize>()
     }
 
     /// A call of copy `g` that takes open values ([`Cx::open_copies`]),
@@ -3711,12 +3717,12 @@ impl Simp<'_> {
                 // a copy made for them.
                 Some(Known::Nested(f)) => {
                     let f = f.clone();
-                    let given: usize = args.iter().map(|a| cost_of(a).builds).sum();
+                    let given: usize = args.iter().map(builds).sum();
                     // A try given up costs no fuel, so whatever the body
                     // inlines after it, it inlines as it did without it.
                     let fuel = self.fuel;
                     let out = self.apply(f, args.clone());
-                    if cost_of(&out).builds <= given {
+                    if builds(&out) <= given {
                         out
                     } else {
                         self.fuel = fuel;
@@ -4621,26 +4627,6 @@ fn only_applied(
     }
 }
 
-/// How many closures and partial applications an expression builds, and
-/// how many applies of function values it makes, counted where they're
-/// written.
-#[derive(Clone, Copy, Default)]
-struct Cost {
-    builds: usize,
-    applies: usize,
-}
-
-impl Cost {
-    fn add(&mut self, other: Cost) {
-        self.builds += other.builds;
-        self.applies += other.applies;
-    }
-
-    fn within(self, limit: Cost) -> bool {
-        self.builds <= limit.builds && self.applies <= limit.applies
-    }
-}
-
 /// The lambdas, partial applications' heads and records in a copy's
 /// shapes, whose builds a copy may not add to ([`Simp::specialise`]): one
 /// built on every round, from what the original was given built once,
@@ -4701,39 +4687,18 @@ impl Own {
     }
 }
 
-/// The most a copy may cost: what the original `body` does and what the
-/// functions put in it do (`shapes`), and how many of those functions and
-/// records the original builds itself.
-#[derive(Clone, Copy)]
-struct Limit {
-    cost: Cost,
-    own: usize,
-}
-
-impl Limit {
-    fn of(body: &Expr, shapes: Cost, own: &Own, lambdas: &[Lambda]) -> Limit {
-        let mut cost = cost_of(body);
-        cost.add(shapes);
-        Limit {
-            cost,
-            own: own.builds(lambdas, body),
-        }
-    }
-}
-
-/// The [`Cost`] of `e`.
-fn cost_of(e: &Expr) -> Cost {
-    let mut cost = Cost::default();
+/// How many closures and partial applications `e` builds, counted where
+/// they're written.
+fn builds(e: &Expr) -> usize {
+    let mut count = 0;
     let mut todo = vec![e];
     while let Some(e) = todo.pop() {
-        match e {
-            Expr::Closure(..) | Expr::PartialApp(..) => cost.builds += 1,
-            Expr::Apply(..) => cost.applies += 1,
-            _ => {}
+        if matches!(e, Expr::Closure(..) | Expr::PartialApp(..)) {
+            count += 1;
         }
         todo.extend(children(e));
     }
-    cost
+    count
 }
 
 /// Whether `e` applies parameter `p`, takes it apart or passes it on

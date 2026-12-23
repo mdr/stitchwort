@@ -978,10 +978,9 @@ fn a_closure_passed_to_a_copyable_helper_is_copied_for_throughout() {
 
 /// A `decreasing` definition whose `match` before a recursive call is a
 /// function of its own is a loop of direct calls: its step and that function
-/// are copied for the closure that calls it again. The step reads a function
-/// out of a record in what it calls, so its copy, simplified, applies more
-/// than the step does as written; it is held to the step simplified
-/// (SW-7500).
+/// are copied for the closure that calls it again. The step's copy applies
+/// more than the step does as written, having inlined what reads a function
+/// out of a record; it is used all the same (SW-7500).
 #[test]
 fn a_match_before_a_decreasing_call_calls_back_directly() {
     let ir = ir_pruned(&with_k(
