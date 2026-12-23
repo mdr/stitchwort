@@ -8,6 +8,12 @@ D4171, D4173 to D4176, D4178 and D4179. How a route is written is with Matt
 as D4183; this paper writes routes the way routing.md recommends (pipes) and
 nothing else below depends on that.
 
+**Step 4 is built** (SW-7708, 23 Dec 2026): `Http.read`, `Http.Reader`,
+`Http.Limits`, `Response.toBytes` and `Http.Test.overBytes` are in std
+(`Http/Wire.sw`). Beyond §3's row it reads chunked bodies (without
+extensions or trailers), since http.md §2.3's chunk rows needed it;
+`Expect` is refused with 417.
+
 **Since** (23 Dec 2026): the build order of §3 is tickets SW-7705 to
 SW-7710, and `Throw` (step 1) is in std. For the first version the
 orchestrator takes §7's three recommendations (one error body, a line when

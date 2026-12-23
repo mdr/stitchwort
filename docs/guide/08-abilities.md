@@ -520,7 +520,25 @@ test "a failure's reason is beside the answer, not in it" :=
   (outcome.failure, outcome.response == Http.Response.failed) == (Some "the total is too large to send", True)
 ```
 
-A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it. Reading requests from a network and writing responses to it are not in the library yet.
+A header is set with `response.withHeader "cache-control" "no-store"`, checked when compiled: a name or value that could start a new line doesn't compile, and text made at run time goes through `Http.Header.parse`, which gives `None` for it.
+
+HTTP itself is in the library as bytes in and bytes out, still with no network. `Http.read bytes` gives a pair: what the bytes hold, and the bytes after it. What they hold is `More` (not a whole request yet), `Complete request close` (a request, and whether the connection closes after its answer) or `Refused refusal` (a status and a reason). The reader is strict: where two programs could disagree about where a request ends (a length given twice, a length beside `Transfer-Encoding`, a line that ends without a carriage return, a folded header, no `Host`) it refuses the request instead of choosing a reading. The path arrives cut at its slashes and then percent-decoded, so `%2F` is a slash inside one segment. `Http.Limits` sets the sizes allowed, 1 MiB of body unless you say otherwise: `Http.read bytes (limits := { body = 4096 })`. A connection's reader is a value, `Http.Reader.start`, that is fed with `reader.feed bytes` and asked with `reader.next`; however the bytes were cut up on the way makes no difference to it (`Http.Reader.feedFeed`).
+
+`response.toBytes` writes a response. The length it writes is counted from the body, a response to `HEAD` (`toBytes (method := request.method)`) gets the length without the body, and a 204 gets neither. `Http.Test.overBytes respond bytes` does all three steps for every request in `bytes`, as a server would on one connection:
+
+<!-- snippet: service.sw#service-bytes -->
+```stitchwort
+test "the same service, through its bytes" :=
+  (Http.Test.overBytes (Http.answer routes) "GET /greetings/ada HTTP/1.1\r\nHost: example.com\r\n\r\n".utf8).toText
+    == Some "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 12\r\n\r\n\"hello, ada\""
+test "a request with two lengths is refused" :=
+  match (Http.read
+      "POST /totals HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\nContent-Length: 7\r\n\r\n[1,2]".utf8).fst with
+    | Refused refusal => refusal.status.code == 400
+    | _ => False
+```
+
+Listening on a port is not in the library yet.
 
 ## `IO` and `main`
 
