@@ -1,0 +1,47 @@
+namespace Printer
+
+import Std (Byte, Bytes, Http, Text, List)
+
+def unhexOnto (done: List Byte): (bytes: List Byte) → List Byte
+  | [high, low, ..rest] =>
+    match (high.hexDigit, low.hexDigit) with
+      | (Some h, Some l) => unhexOnto [Byte.wrap (h * 16 + l), ..done] rest
+      | _ => done.reverse
+  | _ => done.reverse
+
+def unhex (text: Text): Bytes := Bytes.fromList (unhexOnto [] text.utf8.toList)
+
+def text (hex: Text): Text := (unhex hex).toText.getOr "not-utf8"
+
+def hex (bytes: Bytes): Text :=
+  let digit := (value: Nat) => ("0123456789abcdef".toList.get value).getOrElse '0'
+  Text.fromList (bytes.toList.flatMap (byte => [digit (byte.value / 16), digit (byte.value % 16)]))
+
+-- Headers a program could only build as records, with their proofs: the three framing names.
+def lies: List Http.Header := [
+  { name = "content-length", value = "999", clean = byComputing },
+  { name = "transfer-encoding", value = "chunked", clean = byComputing },
+  { name = "connection", value = "keep-alive", clean = byComputing }
+]
+
+-- A line: code, method, close (0 or 1), lie (0 or 1), headers as nameHex=valueHex joined by commas, body hex.
+def answer (line: Text): Text := match (line.split '\t').toList with
+  | [code, method, close, lie, headers, body] =>
+    let status := (code.toNat.flatMap Http.Status.parse).getOr Http.Status.ok
+    let own := (headers.split ',').toList.filterMap (pair =>
+      match pair.splitOnce "=" with
+        | Some (name, value) => Http.Header.parse (text name) (text value)
+        | None => None)
+    let response: Http.Response :=
+      { status, headers = { entries = (if lie == "1" then lies else []) ++ own }, body = unhex body }
+    let asked := if method == "OTHER:HEAD" then Http.Method.Other "HEAD" else Http.Method.parse method
+    hex (response.toBytes (method := asked) (close := close == "1"))
+  | _ => "bad line"
+
+def loop (): {IO, Partial} () := match IO.readLine () with
+  | None => ()
+  | Some line =>
+    IO.print (answer line)
+    loop ()
+
+def main(): {IO, Partial} () := loop ()

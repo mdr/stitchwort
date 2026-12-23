@@ -1,0 +1,6 @@
+exit 0 peak 184 MB after 0s
+brackets 1000000: body 1000000 bytes, JSON refused
+exit 0 peak 300 MB after 1s
+text 1000000: body 1000002 bytes, JSON read
+exit 0 peak 226 MB after 1s
+accents 500000: body 1000002 bytes, JSON read

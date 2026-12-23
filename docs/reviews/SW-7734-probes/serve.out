@@ -1,0 +1,29 @@
+good-good	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"
+bad-then-good	HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 103\r\nconnection: close\r\n\r\n{"code":"unreadable_request","message":"a header's name is followed at once by a colon","details":null}
+good-bad-good	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 80\r\nconnection: close\r\n\r\n{"code":"unreadable_request","message":"exactly one Host header","details":null}
+clte-then-good	HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 98\r\nconnection: close\r\n\r\n{"code":"unreadable_request","message":"both Content-Length and Transfer-Encoding","details":null}
+close-then-good	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\nconnection: close\r\n\r\n"GET c 0"
+http10-then-good	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\nconnection: close\r\n\r\n"GET c 0"
+head-then-good	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\nHTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"
+head-lower	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"head h 0"
+post-nolength-body-is-next	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\n\r\n"POST  0"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 16\r\n\r\n"GET smuggled 0"
+get-cl-body-not-next	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET g 35"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"
+refused-head	HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 80\r\nconnection: close\r\n\r\n{"code":"unreadable_request","message":"exactly one Host header","details":null}
+crlf-between	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\n\r\n"POST  3"HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"
+crlf-x2-between	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 9\r\n\r\n"POST  3"HTTP/1.1 400 Bad Request\r\ncontent-type: application/json\r\ncontent-length: 128\r\nconnection: close\r\n\r\n{"code":"unreadable_request","message":"the request line is a method, a target and a version, one space between","details":null}
+partial-tail	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 10\r\n\r\n"GET ok 0"
+spelling /admin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling //admin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling /admin/	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling ///admin//	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling /%61dmin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling /%61%64%6D%69%6E	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling http://other.example/admin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling http://public.example?/admin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET admin 0"
+spelling /./admin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 15\r\n\r\n"GET ./admin 0"
+spelling /x/../admin	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 18\r\n\r\n"GET x/../admin 0"
+spelling /admin;a=b	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 17\r\n\r\n"GET admin;a=b 0"
+spelling /ADMIN	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 13\r\n\r\n"GET ADMIN 0"
+spelling /admin%2F	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 14\r\n\r\n"GET admin/ 0"
+spelling /admin%20	HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 14\r\n\r\n"GET admin  0"
+END 28 cases, 0 failing
