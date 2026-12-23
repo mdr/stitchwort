@@ -24,9 +24,6 @@
 --| `"HTTP/1.1".utf8`.
 -- docs/proposals/http.md §1.
 
---| A number from 0 to 255: `Byte.wrap 65`. At run time it is the number.
-type Byte = { value: Nat, small: value < 256 }
-
 --| `Some` of the number as a byte, if it is under 256.
 def Byte.ofNat (n: Nat): Option Byte := if h: n < 256 then Some { value = n, small = h } else None
 
@@ -34,50 +31,12 @@ def Byte.ofNat (n: Nat): Option Byte := if h: n < 256 then Some { value = n, sma
 --| it is under 256 ([`Byte.valueWrap`]).
 def Byte.wrap (n: Nat): Byte := { value = n % 256, small = Nat.modLt n 256 }
 
---| Bytes with the same value are equal: their `small` proofs are too, being
---| proofs that a `Bool` is `True` ([`Bool.uniqueEq`]).
-theorem Byte.mkExt ∀ (a b: Nat)
-    (p: a < 256)
-    (e: a = b)
-    (q: b < 256):
-    ({ value = a, small = p }: Byte) = { value = b, small = q } :=
-  let ext :=
-    J
-      (b' e' => ∀ (q': b' < 256) => ({ value = a, small = p }: Byte) = { value = b', small = q' })
-      (q' =>
-        J
-          (r e'' => ({ value = a, small = p }: Byte) = { value = a, small = r })
-          byComputing
-          (Bool.uniqueEq (Nat.leq (Succ a) 256) True p q'))
-      e
-  ext q
-
---| Bytes with the same value are equal.
-theorem Byte.ext ∀ (x y: Byte) (e: x.value = y.value): x = y := match x, y with
-  | { value = a, small = p }, { value = b, small = q } => Byte.mkExt a b p e q
-
 --| Wrapping a number under 256 keeps it.
 theorem Byte.valueWrap ∀ (n: Nat) (small: n < 256): (Byte.wrap n).value = n := Nat.modSmall n 256 small
 
 --| A byte is what its value wraps to.
 theorem Byte.wrapValue ∀ (byte: Byte): Byte.wrap byte.value = byte :=
   Byte.ext (Byte.wrap byte.value) byte (Byte.valueWrap byte.value byte.small)
-
---| `==` on bytes: they're equal exactly when their values are.
-instance Byte.instDecEq: DecEq Byte := {
-  decide = x y =>
-    if h: x.value = y.value then Decidable.yes (Byte.ext x y h) else Decidable.no (e => h (Eq.cong (.value) e))
-}
-
---| Bytes in order of their values.
-instance Byte.instOrd: Ord Byte := Ord.byKey (.value) Byte.ext
-
---| As the expression that builds it: `Byte.wrap 65`.
-instance Byte.instShow: Show Byte := Show.fromText (byte => "Byte.wrap ${byte.value}")
-
---| A run of bytes. To proofs it is the list of them, and every operation is
---| defined on that list; at run time it is a piece of a shared buffer.
-type Bytes = { toList: List Byte }
 
 -- Building
 
@@ -90,9 +49,6 @@ def Bytes.fromNats (numbers: List Nat): Bytes := { toList = numbers.map Byte.wra
 
 --| The bytes as numbers, in order. O(n).
 def Bytes.toNats (bytes: Bytes): List Nat := bytes.toList.map (.value)
-
---| A `Bytes` lists its bytes in order: its `toList` field.
-instance Bytes.instToList: ToList Bytes Byte := { toList = Bytes.toList }
 
 --| No bytes.
 def Bytes.empty: Bytes := { toList = [] }
@@ -172,24 +128,6 @@ def Bytes.countWhile (bytes: Bytes) (passes: Byte → Bool) (from: Nat): (fuel: 
 --| `line.span isTokenByte`. Neither piece is copied when run.
 def Bytes.span (bytes: Bytes) (passes: Byte → Bool): (Bytes, Bytes) :=
   bytes.splitAt (Bytes.countWhile bytes passes 0 bytes.length)
-
--- Equality and printing
-
---| `Bytes` with the same list are the same.
-theorem Bytes.toListInjective ∀ (a b: Bytes) (h: a.toList = b.toList): a = b := match a, b with
-  | { toList = xs }, { toList = ys } => Eq.cong (zs => ({ toList = zs }: Bytes)) h
-
---| Decides whether two runs of bytes are equal, byte by byte.
-def Bytes.decEq (a b: Bytes): Decidable (a = b) :=
-  if h: a.toList = b.toList then Decidable.yes (Bytes.toListInjective a b h)
-  else Decidable.no (e => h (Eq.cong (.toList) e))
-
---| `==` on bytes: they're equal exactly when their lists are.
-instance Bytes.instDecEq: DecEq Bytes := { decide = Bytes.decEq }
-
---| As the expression that builds it: `Bytes.fromNats [13, 10]`.
-instance Bytes.instShow: Show Bytes :=
-  Show.fromText (bytes => Text.append "Bytes.fromNats " (Show.list (n => Nat.toText n) bytes.toNats))
 
 -- Text
 
