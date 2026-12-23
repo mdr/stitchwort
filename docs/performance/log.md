@@ -242,6 +242,14 @@ in [../proposals/README.md](../proposals/README.md).
   catch; a function value applied under the handler that isn't known where
   it is applied; and a handler straight inside `IO.print` in `main`
   (SW-7642).
+- **Ordinary loops it misses too** (the review's findings; instructions a
+  step, and what a small change to the program brings): a `forEach` or `map`
+  callback that uses a variable of the loop, 38,615 (392 with a literal
+  there); a loop whose result is dropped for a constant, `(let _ := spin 0 n;
+  ())`, 16,738 (151); a program's own wrapper around `State.run` for any row,
+  16,679 (151); a clause that resumes with a computed answer, `k (m + st) s`,
+  15,177 (106 with a `let` for it); one computation given to two handlers.
+  A loop left on the runner is up to 3.6% slower than before.
 - **Checked.** 200 random programs with recursion at `{Partial}`
   (`gen4.py`) print on the machine, JavaScript, native and native
   `--optimize` what the compiler before prints with handler removal off;
