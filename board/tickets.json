@@ -1,5 +1,5 @@
 {
-  "next": 7649,
+  "next": 7661,
   "tickets": [
     {
       "id": 47,
@@ -70732,7 +70732,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.",
+      "body": "Three lanes lost 10 to 15 minutes each on 23 Dec (SW-7538, SW-7542, SW-7551): runs already started, or that don't check the booking, kept the machine busy until the booking gave up. A waiting booking should stop new runs from starting (dev/quiet wait already asks), last longer, and say what it is waiting for.\n",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71069,14 +71069,14 @@
     {
       "id": 7582,
       "title": "State with Partial compiled to plain code (open-row handlers, stage 3)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.",
+      "body": "docs/proposals/open-row-handlers.md §2.3. After SW-7581; waits for D4161. Then stop and measure before stages 4 (IO) and 5 (two states).\n\n23 Dec 11:57: D4161: yes, built generally (see SW-7580's note): test with a user's own abilities too.\n\n23 Dec 11:57: interp (bench/compare/interp) evaluates at {Fail, Partial}: add it to the measurements.\n\n23 Dec 13:24: build on Fable (Matt: Fable for the more complicated builds this week, about half and half with Opus); Opus reviews.\n\n23 Dec 16:39: started on Fable, from main with SW-7581 and SW-7627; expected 60 min, stop at 90. Opus reviews.\n\n23 Dec 17:50: built, Fable, 70 min (est. 60): 194 instructions a step (16,232 before, 184 predicted); a catch each step 523 (29,783). 200 random programs agree on four routes; the 34 bench/compare programs' code is unchanged, interp included (a catch with no state handler isn't covered). Larger than the design said: a handler around partial code has a different form. Depth: a recursion that isn't a tail call holds real frames, so the machine stops past 2 million deep where it would have taken hours; accepted by the orchestrator as the same trade as D4112. Opus review started.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71360,7 +71360,7 @@
       "labels": [
         "kind:docs"
       ],
-      "body": "Matt, 23 Dec 2026: \"Let's discuss a new direction after we finish our current round of perf work - I'd like to see how Stitchwort might be used to write a microservice. So accepting HTTP/JSON REST requests, doing some processing, maybe making a DB call or HTTP client call, and returning a response, logging, auth etc. We might need to do a fair amount of foundational work to support a microservice framework. Have a Fable paper lane ponder this at a high-level - what might we have to build, where might we start, what are some good strict typed FP frameworks we might imitate etc\". Goes to docs/proposals/microservices.md. Nothing is built before he has discussed it.\n\n23 Dec 13:02: paper and a running sample merged (docs/proposals/microservices.md). Waits for the discussion with Matt after the perf round: five questions in its section 7. The sizes are guesses and probably high (our estimates ran about 3 times over). Model result: Fable, worked, 10 min (est. 40).\n\n23 Dec 13:08: Matt's usual shape is a controller (routes, verbs, status codes, JSON) over a service that knows nothing of HTTP, structured error bodies, and throwing an error that the framework maps to a status. Built as docs/proposals/microservices/layered.sw: checks and runs today with a user-declared Throw e.\n\n23 Dec 13:09: D4163 (error type per service or one for the app) parked by Matt: \"I think there's a lot of foundational work to do, but I think it's useful to have our 'straw man' target architecture to refer back to\". layered.sw is that target.",
+      "body": "Matt, 23 Dec 2026: \"Let's discuss a new direction after we finish our current round of perf work - I'd like to see how Stitchwort might be used to write a microservice. So accepting HTTP/JSON REST requests, doing some processing, maybe making a DB call or HTTP client call, and returning a response, logging, auth etc. We might need to do a fair amount of foundational work to support a microservice framework. Have a Fable paper lane ponder this at a high-level - what might we have to build, where might we start, what are some good strict typed FP frameworks we might imitate etc\". Goes to docs/proposals/microservices.md. Nothing is built before he has discussed it.\n\n23 Dec 13:02: paper and a running sample merged (docs/proposals/microservices.md). Waits for the discussion with Matt after the perf round: five questions in its section 7. The sizes are guesses and probably high (our estimates ran about 3 times over). Model result: Fable, worked, 10 min (est. 40).\n\n23 Dec 13:08: Matt's usual shape is a controller (routes, verbs, status codes, JSON) over a service that knows nothing of HTTP, structured error bodies, and throwing an error that the framework maps to a status. Built as docs/proposals/microservices/layered.sw: checks and runs today with a user-declared Throw e.\n\n23 Dec 13:09: D4163 (error type per service or one for the app) parked by Matt: \"I think there's a lot of foundational work to do, but I think it's useful to have our 'straw man' target architecture to refer back to\". layered.sw is that target.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 17:58: Matt: \"I don't know if we should put any emphasis on runaway computation just yet, typically a real microservice is IO bound\". Design for waiting; step budgets per request come later. The concurrency paper's order (parking, then workers) stands.\n\n23 Dec 17:58: correction by the orchestrator: \"the concurrency paper's order (parking, then workers) stands\" in the note above was mine, not Matt's. Matt has decided only the build order (HTTP/JSON in, computation, out first; database and HTTP client later, designed for now) and that runaway computation gets no emphasis yet. No concurrency model or order is decided.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
@@ -71608,7 +71608,7 @@
       "labels": [
         "kind:docs"
       ],
-      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.\n\n23 Dec 14:17: paper done, 11 sample tests pass. Parking a request: about 1,500 instructions and 1 KB; 100,000 waiting fit in 100 MB; an operation costs about 7,000 instructions per handler it passes. Its three questions are kept for when a build is considered (defaults: a branch of Task.both gets a copy of the handlers around it; cancelled work is dropped; parking before workers, which is sequencing and the orchestrator's). Model result: Fable, worked, 13 min (est. 25).",
+      "body": "D4172, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/concurrency.md, with an experiment on parking a request and resuming it. From docs/proposals/microservices.md 4.2 and 6.3, and host-abilities.md 4.4 to 4.6.\n\n23 Dec 14:17: paper done, 11 sample tests pass. Parking a request: about 1,500 instructions and 1 KB; 100,000 waiting fit in 100 MB; an operation costs about 7,000 instructions per handler it passes. Its three questions are kept for when a build is considered (defaults: a branch of Task.both gets a copy of the handlers around it; cancelled work is dropped; parking before workers, which is sequencing and the orchestrator's). Model result: Fable, worked, 13 min (est. 25).\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 17:58: Matt: \"I don't know if we should put any emphasis on runaway computation just yet, typically a real microservice is IO bound\". Design for waiting; step budgets per request come later. The concurrency paper's order (parking, then workers) stands.\n\n23 Dec 17:58: correction by the orchestrator: \"the concurrency paper's order (parking, then workers) stands\" in the note above was mine, not Matt's. Matt has decided only the build order (HTTP/JSON in, computation, out first; database and HTTP client later, designed for now) and that runaway computation gets no emphasis yet. No concurrency model or order is decided.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71825,7 +71825,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.",
+      "body": "D4173, Matt, 23 Dec 2026: yes. docs/proposals/host-abilities.md. def main(): {IO} ExitStatus := Files.onDisk (() => run ...). After the IO.host stage; the paper guesses 4 to 6 h. Two programs change: tools/fmt and one guide example. {IO} then means anything at all; {Files} still promises only files; the pretend disk for tests stays.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: what Net should gain, from docs/proposals/http.md: receive with a deadline and a three-way answer, send taking pieces, and (its question 3) await. IO.readBytes gives List Nat, 74 MB held for a 1 MB input: it should give Bytes once that exists.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71839,7 +71839,7 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.",
+      "body": "Found while revising docs/proposals/deriving-from-shape.md (5.1): JSON will need a mark (D4170), printing doesn't, unless the type writes its own Show. A language question for Matt when the logging part of the microservice work comes up.\n\n23 Dec 18:03: the request-pipeline paper (section 4, question 3) recommends a Secret type that prints *** and has no JSON form, over a mark on every printed type; for the first-milestone talk.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -71992,14 +71992,14 @@
     {
       "id": 7644,
       "title": "Nests of 20 or more small helpers run up to 2.7x slower since SW-7627 (Option chain of 20: 0.244 G against 0.092 G; 48 unless calls: 0.353 against 0.148)",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.\n\n23 Dec 17:08: started with SW-7627's builder (Opus): we caused it today, so it is fixed before the round's measurement. Expected 35 min, stop at 52.\n\n23 Dec 17:46: built, Opus, 37 min (est. 35). Cause: a function over 128 registers or 512 instructions keeps them in a heap block allocated and freed on each turn. 48 unless calls 0.090 G (0.148 before SW-7627, 0.352 on main), the 48-part condition 2.9 G (20.0). Nests of 400 stay as on main, over the compile budget. Costs build time: 100 unless calls 0.09 to 1.15 s. Fable review started: it changes the stack bounds.",
+      "body": "F2 of docs/reviews/SW-7627-review.md; probes in docs/reviews/SW-7627-probes/shapes.py. main has the same jump, a little later (20 to 24 steps against 16 to 20). Two suspects, neither confirmed: the loop's slots grow with the nest (24 against 9 at 24 unless calls), and the Option chain keeps about twice as many Some cells. Likely the same cause as SW-7641's 48-part condition: profile first.\n\n23 Dec 17:08: started with SW-7627's builder (Opus): we caused it today, so it is fixed before the round's measurement. Expected 35 min, stop at 52.\n\n23 Dec 17:46: built, Opus, 37 min (est. 35). Cause: a function over 128 registers or 512 instructions keeps them in a heap block allocated and freed on each turn. 48 unless calls 0.090 G (0.148 before SW-7627, 0.352 on main), the 48-part condition 2.9 G (20.0). Nests of 400 stay as on main, over the compile budget. Costs build time: 100 unless calls 0.09 to 1.15 s. Fable review started: it changes the stack bounds.\n\n23 Dec 18:01: Fable review: merge after fixes. The stack argument holds and 100 random programs agree, but a table of 700 calculated elements builds in over 2.5 GB (391 MB on main), and --optimize makes recursion shallower. Back with the builder; expected 25 min, stop at 38. If the memory can't be bounded without losing the gain, it waits and the round is measured without it.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72056,6 +72056,181 @@
         "kind:cleanup"
       ],
       "body": "From SW-7616's lane, by reading; no program runs away through them yet, and probes of arithmetic, match, a Vec index and a direct hypothesis stayed at 133 MB. check/transport.rs 51, 83, 96, 123; matching.rs 1774, 1792, 1826, 3292, 3390, 3416, 3581, 4326; matching/as_written.rs 260, 313, 783; matching/untouched.rs 64; cases.rs 660, 4484, 5302; abstract_types.rs 731; unify/calls.rs 673, solve.rs 197, rules.rs 584, mod.rs 425, zonk.rs 424; check/compare.rs 1267; omega/quote.rs 689, 721; rewrite/as_written.rs (hidden_copy_in's capped reads); rewrite/under.rs 341; rewrite/repeatedly.rs 1893, 1911.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7649,
+      "title": "A recursive call inside a catch at {State, Partial} keeps the slow path",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7582 (its test's within): the request isn't seen through that catch's map; probably how the catch's signature map composes with the request rule.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7650,
+      "title": "Ticking twins skip the optimiser: 194 instructions against 184 by hand, 523 against about 460 with a catch each step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7582: needs an optimiser mode that never drops or moves a let of a tick or a call; drop_unread and T::applied stand in for it now. Stages 4 and 5 of docs/proposals/open-row-handlers.md were estimated without reading how Delay is lowered: read that first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7651,
+      "title": "rewrite repeatedly runs out of memory on a goal stating a huge computation",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Split from SW-7646: rewrite repeatedly [h] with a closed rule and goal has reads of its own that SW-7616 didn't bound; so does a rule whose left side is one unfolding step away. Reproducers p97 to p99 in docs/reviews/SW-7616-review.md. Started 23 Dec 17:50 with SW-7616's builder (Opus); expected 25 min, stop at 38.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7652,
+      "title": "HTTP for a Stitchwort service, from bytes to a route: the bytes type, reading and writing requests, limits, routes, testing without a network (paper)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/http.md, with a sample that parses real requests. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 18:09: paper merged; 31 sample tests pass and the refused sample is refused (run by the orchestrator). A hand-written, resumable reader; std's Parse is only 1.5 times slower on a request's head, so speed isn't the reason; JSON at about 17 MB/s over lists of bytes is the figure to improve. Its four questions (section 12) wait for the first-milestone talk. Not verified: some RFC rules marked guess, and web facts came through summaries. Model result: Fable, worked, 15 min (est. 25).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "c15f635939"
+      ]
+    },
+    {
+      "id": 7653,
+      "title": "What wraps every request: logging with a request id, sign-in, errors to status codes, configuration and secrets, each as an effect (paper)",
+      "status": "review",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "D4177, Matt, 23 Dec 2026: yes. Fable paper, docs/proposals/request-pipeline.md, built on docs/proposals/microservices/layered.sw; comes back to D4163 (one error type or one per service), which Matt parked. Started 23 Dec 17:53; expected 25 min, stop at 40.\n\n23 Dec 17:54: Scope, Matt, 23 Dec 2026: \"I think in our microservice approach, we should defer DB access and HTTP client stuff until later, let's presume that we're HTTP/JSON in -> computation -> HTTP/JSON out\".\n\n23 Dec 17:55: Matt, on that scope: \"we're just ordering this work later, not skipping it. We still need to build it later, and build with it in mind.\" The database and HTTP client stay in the target (layered.sw); designs must have their place for them.\n\n23 Dec 17:58: Matt: \"I don't know if we should put any emphasis on runaway computation just yet, typically a real microservice is IO bound\". Design for waiting; step budgets per request come later. The concurrency paper's order (parking, then workers) stands.\n\n23 Dec 17:58: correction by the orchestrator: \"the concurrency paper's order (parking, then workers) stands\" in the note above was mine, not Matt's. Matt has decided only the build order (HTTP/JSON in, computation, out first; database and HTTP client later, designed for now) and that runaway computation gets no emphasis yet. No concurrency model or order is decided.\n\n23 Dec 18:03: paper merged, 11 sample tests pass (run by the orchestrator). A request id, access line, errors, sign-in and settings each as a handler, in one order the framework applies; three wrong orders shown by tests; five nested handlers cost 43,000 instructions a request. Its three questions (section 9) wait for the first-milestone talk; D4163 isn't asked again. Model result: Fable, worked, 9 min (est. 25).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "a8da55d6c0"
+      ]
+    },
+    {
+      "id": 7654,
+      "title": "docs/testing.md: STITCHWORT_NATIVE_FRAMES is read at build and fixes the executable's ceiling, but the table lists it under run",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "Found by SW-7644's review.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7655,
+      "title": "arithmetic doesn't use a record's proof field until it is named (let ok := weight.ok), and shows a counterexample the type rules out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7653: a Weight with a proved bound; the model printed is one a Weight can't have.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7656,
+      "title": "Guide: how to write a wrapper that both uses an ability and passes it through (E-DUPLICATE until the abilities are listed on both sides)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "body": "Found by SW-7653: signedIn in docs/proposals/request-pipeline/pipeline.sw needed Log and Throw ApiError on both sides.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7657,
+      "title": "A new type's .value is always public, so a program can't make an opaque type such as Secret",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "body": "Found by SW-7653. Check first what private fields and namespaces offer today.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7658,
+      "title": "Handlers nested over operations that resume (IO, logging, two states) compiled to plain code: open-row handlers, stages 4 and 5",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "docs/proposals/open-row-handlers.md §2.4 and §2.5. Not part of the round that ends with SW-7582: decide after the measurement, on whether something needs it. Test case: docs/proposals/request-pipeline/cost.sw, a request's wrapping: five nested handlers cost 43,000 instructions against 155 for the bare function. SW-7642 (State.run straight inside IO.print) is the same shape. Read how Delay is lowered before estimating (SW-7650).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7659,
+      "title": "Parse.run can't tell input that ended from input that is wrong, and can't resume",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7652 (docs/proposals/http.md section 13); a flag on Parse.Failure would fix the first.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7660,
+      "title": "L-SHADOW fires on parser code that threads rest through nested matches (10 times in docs/proposals/http/reader.sw, L-LET-ELSE 4 times): look at the hint or the idiom",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Found by SW-7652.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
