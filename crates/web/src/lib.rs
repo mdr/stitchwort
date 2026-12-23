@@ -693,7 +693,7 @@ extern "C" {
 /// the host operation `clock.now` the time from `Date.now`: the standard
 /// library has no entropy source and no clock on this target.
 #[cfg(target_arch = "wasm32")]
-fn use_browser_entropy() {
+fn use_browser_host() {
     // A whole number of milliseconds, far below 2^53; the source is in
     // microseconds.
     stitchwort_rt::host::table::set_clock_source(|| (date_now() as u64).saturating_mul(1000));
@@ -705,7 +705,7 @@ fn use_browser_entropy() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn use_browser_entropy() {}
+fn use_browser_host() {}
 
 /// [`run_in`] for a `main` that's already found.
 fn run_main_in(
@@ -716,7 +716,7 @@ fn run_main_in(
     max_past_end: usize,
     print: &mut dyn FnMut(&[u8]),
 ) -> Ran {
-    use_browser_entropy();
+    use_browser_host();
     let mut output = Capped {
         print,
         written: 0,

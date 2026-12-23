@@ -41,7 +41,7 @@ ability Clock where
   now: () → {Clock} Instant -- the time now
 
 --| Runs `prog` on the host's clock, the time of day as the machine has it,
---| as finely as the host tells it (a browser, to the millisecond). That
+--| as finely as the host tells it (JavaScript, to the millisecond). That
 --| clock can be set, so a later reading may be earlier; under
 --| [`IO.simulate`] every reading is the start of 1970.
 def Clock.real (prog: () → {Clock, IO | e} a): {IO | e} a :=

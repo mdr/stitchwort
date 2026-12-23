@@ -55,6 +55,9 @@ pub enum RunError {
     /// The program asked for the host operation `name` (`IO.host`), which
     /// this runner doesn't have.
     NoHostOperation { name: String },
+    /// The program gave a host operation (`IO.host`) an argument whose
+    /// `Items` nest more than [`table::MAX_DEPTH`] deep.
+    WireTooDeep,
 }
 
 impl fmt::Display for RunError {
@@ -75,6 +78,11 @@ impl fmt::Display for RunError {
             RunError::Failed(msg) => write!(f, "{msg}"),
             RunError::Exit(code) => write!(f, "exit status {code}"),
             RunError::NoHostOperation { name } => write!(f, "this runner can't perform `{name}`"),
+            RunError::WireTooDeep => write!(
+                f,
+                "a host operation's argument nests more than {} deep",
+                table::MAX_DEPTH
+            ),
             RunError::Unreachable { at } => match at.as_deref().and_then(goal_of) {
                 Some(_) if let Some(message) = at.as_deref().and_then(|a| split_goal_name(a).1) => {
                     write!(f, "{message}")

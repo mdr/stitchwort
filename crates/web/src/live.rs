@@ -18,7 +18,7 @@ use stitchwort_rt::host::{ConsoleInfo, Terminal};
 use stitchwort_rt::{Advanced, LimitScope, LiveLimits, LiveRun};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use super::{OutputSink, failure, json_string, rendered, use_browser_entropy};
+use super::{OutputSink, failure, json_string, rendered, use_browser_host};
 
 /// The size of the page's terminal grid, as `IO.console` reports it (and as
 /// `Terminal.simulate` assumes).
@@ -110,7 +110,7 @@ pub fn start_live(source: &str) -> Result<LiveSession, String> {
 
 /// [`start_live`] for a loaded session and its `main`.
 pub(crate) fn live_from(session: Session, main: Main) -> Result<LiveSession, String> {
-    use_browser_entropy();
+    use_browser_host();
     let program = session
         .lower_fast(&main)
         .map_err(|error| failure(&rendered(&session, &[error.diagnostic(main.span)])))?;

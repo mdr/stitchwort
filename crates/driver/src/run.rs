@@ -896,7 +896,9 @@ impl Session {
                     unreachable!("`host` of a pair")
                 };
                 let name = s.text_to_string(self, &call[0])?;
-                let argument = self.wire_of(s, &call[1])?;
+                let Some(argument) = self.wire_of(s, &call[1], table::MAX_DEPTH)? else {
+                    return Err(RunError::WireTooDeep);
+                };
                 trace(Event::Host(name.clone()));
                 match table::perform(host, &name, argument) {
                     Some(answer) => s.wire_value(answer),
@@ -907,19 +909,25 @@ impl Session {
         })
     }
 
-    /// A `Host.Wire` value as plain data. A checked program's is always one
-    /// of the four constructors.
-    fn wire_of(&self, s: &Shapes, value: &Value) -> Result<Wire, ResourceError> {
+    /// A `Host.Wire` value as plain data, or `None` if its `Items` nest
+    /// more than `room` deep. A checked program's is always one of the four
+    /// constructors.
+    fn wire_of(
+        &self,
+        s: &Shapes,
+        value: &Value,
+        room: usize,
+    ) -> Result<Option<Wire>, ResourceError> {
         let g = &self.elab.ev();
         let Value::Ctor(d, c, fields) = force(g, value.clone())? else {
-            return Ok(Wire::Absent);
+            return Ok(Some(Wire::Absent));
         };
-        Ok(if d != s.wire {
+        Ok(Some(if d != s.wire {
             Wire::Absent
         } else if c == s.wire_number {
             // `OfNat n` is `n`, and `NegSucc n` is `-n - 1`.
             let Value::Ctor(_, sign, n) = force(g, fields[0].clone())? else {
-                return Ok(Wire::Absent);
+                return Ok(Some(Wire::Absent));
             };
             match native::as_nat(g, &n[0])? {
                 Some(n) if sign == s.neg_succ => Wire::Number(-BigInt::from(n) - 1),
@@ -929,16 +937,22 @@ impl Session {
         } else if c == s.wire_words {
             Wire::Words(s.text_to_string(self, &fields[0])?)
         } else if c == s.wire_items {
+            let Some(room) = room.checked_sub(1) else {
+                return Ok(None);
+            };
             let mut items = Vec::new();
             let mut list = expand_step(g, force(g, fields[0].clone())?);
             while let Value::Ctor(_, 1, cell) = list {
-                items.push(self.wire_of(s, &cell[0])?);
+                let Some(item) = self.wire_of(s, &cell[0], room)? else {
+                    return Ok(None);
+                };
+                items.push(item);
                 list = expand_step(g, force(g, cell[1].clone())?);
             }
             Wire::Items(items)
         } else {
             Wire::Absent
-        })
+        }))
     }
 
     /// Performs `Files`' operation `c` on `arg`, its argument, on the real

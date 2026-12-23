@@ -21,7 +21,8 @@ type Console = {
 --| list is `Items`, and a choice is `Items [Number tag, …]`. A library's
 --| wrapper builds the argument and takes the answer apart with a `match`
 --| that has a last arm, so an answer of the wrong shape becomes the
---| wrapper's own error or default.
+--| wrapper's own error or default. In an argument, `Items` may nest 128
+--| deep; a deeper one stops the run.
 -- (docs/proposals/host-abilities.md §4.1)
 -- A registry built-in, so the runners can read and build it.
 type Host.Wire =

@@ -3,7 +3,7 @@
 --| real environment on with [`Env.real`], and a test puts on a list,
 --| [`Env.fixed`].
 --|
---|   def port (): {Env} Nat := ((Env.get "PORT").andThen .toNat).getOr 8080
+--|   def port (): {Env} Nat := ((Env.get "PORT").flatMap .toNat).getOr 8080
 --|
 --|   test "the port can be set" := Env.fixed [("PORT", "9000")] port == 9000
 --|
@@ -14,10 +14,11 @@
 ability Env where
   get: Text → {Env} Option Text -- the variable's value, or None if it isn't set
 
---| Runs `prog` on the environment the program was started with. A variable
---| whose value isn't valid Unicode reads as not set, and so does every
---| variable where there is no environment: in a browser, and under
---| [`IO.simulate`].
+--| Runs `prog` on the environment the program was started with. Each part
+--| of a value that isn't valid Unicode reads as U+FFFD, the replacement
+--| character (how many for one bad run of bytes is the host's choice, so
+--| don't count them). Where there is no environment, every variable reads
+--| as not set: in a browser, and under [`IO.simulate`].
 def Env.real (prog: () → {Env, IO | e} a): {IO | e} a :=
   handle prog() with
     | return result => result

@@ -210,6 +210,10 @@ pub fn generate_program_with(
     js.push_str(
         &RUNNER
             .replace("@HOST_OPERATIONS@", &host_operations())
+            .replace(
+                "@WIRE_DEPTH@",
+                &stitchwort_rt::host::table::MAX_DEPTH.to_string(),
+            )
             .replace("@EXIT_IO@", &EXIT_IO.to_string())
             .replace("@EXIT_FAIL@", &EXIT_FAIL.to_string())
             .replace("@EXIT_STATUS@", &EXIT_STATUS.to_string())
@@ -721,18 +725,22 @@ import { execFileSync as __execFileSync } from "node:child_process";
   // object, so that a name such as "constructor" finds nothing.
   const HOST = new Map([
 @HOST_OPERATIONS@  ]);
-  // A `Host.Wire` as plain data, and back. An answer that is none of the
-  // four is `Absent`.
-  const fromWire = (wire) => {
+  // A `Host.Wire` as plain data, and back. `Items` may nest `room` deep,
+  // as on the other runners. An answer that is none of the four is
+  // `Absent`.
+  const fromWire = (wire, room) => {
     switch (wire.tag) {
       case SHAPE.wireNumber:
         return wire[SHAPE.wireValue];
       case SHAPE.wireWords:
         return wire[SHAPE.wireText];
       case SHAPE.wireItems: {
+        if (room === 0) {
+          throw new IoError("a host operation's argument nests more than @WIRE_DEPTH@ deep");
+        }
         const items = [];
         for (let l = wire[SHAPE.wireList]; l.tag === SHAPE.cons; l = l[SHAPE.tail]) {
-          items.push(fromWire(l[SHAPE.head]));
+          items.push(fromWire(l[SHAPE.head], room - 1));
         }
         return items;
       }
@@ -847,7 +855,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
         const name = call[SHAPE.pairFirst];
         const operation = HOST.get(name);
         if (operation === undefined) throw new IoError(`this runner can't perform \`${name}\``);
-        return toWire(operation(fromWire(call[SHAPE.pairSecond])));
+        return toWire(operation(fromWire(call[SHAPE.pairSecond], @WIRE_DEPTH@)));
       }
       default:
         throw new Error("internal error: an unknown `IO` operation");

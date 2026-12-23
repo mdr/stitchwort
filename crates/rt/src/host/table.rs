@@ -26,6 +26,12 @@ pub enum Wire {
     Items(Vec<Wire>),
 }
 
+/// How deeply `Items` may nest in an argument. Reading and building a
+/// [`Wire`] recurse on nesting, and no operation needs more than a few
+/// levels, so every runner refuses a deeper one with the same message
+/// ([`crate::host::RunError::WireTooDeep`]).
+pub const MAX_DEPTH: usize = 128;
+
 /// What host operations keep between calls, one per running program. Empty
 /// until an operation needs some (open connections, by number).
 #[derive(Debug, Default)]
@@ -36,9 +42,6 @@ pub struct Operation {
     /// Dotted, starting with a word that is ours (`clock.`, `env.`), so a
     /// later source of operations can't collide.
     pub name: &'static str,
-    /// Whether it always answers at once. Only such an operation could be
-    /// performed without leaving the running code.
-    pub never_waits: bool,
     pub native: fn(&mut HostState, Wire) -> Wire,
     /// For the JavaScript runner: a function from the argument to the
     /// answer, with `null` for `Absent`, a `bigint`, a string, or an array
@@ -52,15 +55,14 @@ pub const TABLE: &[Operation] = &[
     // Microseconds since the start of 1970, as finely as the host tells it.
     Operation {
         name: "clock.now",
-        never_waits: true,
         native: |_, _| Wire::Number(unix_micros().into()),
         js: Some("() => BigInt(Date.now()) * 1000n"),
     },
-    // The value is never put in a message. One that isn't Unicode is
-    // `Absent`, as a variable that isn't set is: a `Text` can't hold it.
+    // The value is never put in a message. Each part of one that isn't
+    // Unicode reads as U+FFFD, which is what Node has already done to
+    // `process.env`: the one rule every runner can keep.
     Operation {
         name: "env.get",
-        never_waits: true,
         native: |_, name| match name {
             Wire::Words(name) => variable(&name).map_or(Wire::Absent, Wire::Words),
             _ => Wire::Absent,
@@ -74,7 +76,6 @@ pub const TABLE: &[Operation] = &[
     // nothing but return its argument.
     Operation {
         name: "wire.echo",
-        never_waits: true,
         native: |_, wire| wire,
         js: Some("(wire) => wire"),
     },
@@ -118,14 +119,15 @@ fn unix_micros() -> u64 {
     }
 }
 
-/// The environment variable `name`, if it is set and Unicode. A name no
+/// The environment variable `name`, if it is set, with U+FFFD for each
+/// part of it that isn't Unicode. A name no
 /// variable can have (empty, or with `=` or a NUL) isn't set, and in a
 /// browser none is: there is no environment there.
 fn variable(name: &str) -> Option<String> {
     if cfg!(target_arch = "wasm32") || name.is_empty() || name.contains(['=', '\0']) {
         return None;
     }
-    std::env::var_os(name)?.into_string().ok()
+    Some(std::env::var_os(name)?.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
@@ -203,6 +205,17 @@ mod tests {
                 "{argument:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_depth_limit_is_what_the_library_s_doc_says() {
+        let io =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std/core/IO.sw");
+        let doc = std::fs::read_to_string(io).expect("read IO.sw");
+        assert!(
+            doc.contains(&format!("may nest {MAX_DEPTH}\n--| deep"))
+                || doc.contains(&format!("may nest {MAX_DEPTH} deep"))
+        );
     }
 
     #[test]

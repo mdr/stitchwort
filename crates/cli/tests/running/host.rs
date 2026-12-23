@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-use super::build::{CACHE, have_cc, run_with_input, stitchwort_with_env, text, work_dir};
+use super::build::{CACHE, have_cc, run_with_input, runtime_library, text, work_dir};
 
 /// The real clock and environment, read through their abilities.
 const CLOCK_AND_ENV: &str = r#"import Std (Clock, Env, IO)
@@ -16,10 +16,11 @@ def main(): {IO} () := Clock.real (() => Env.real (() =>
   IO.print (if now.toSeconds > 1600000000 then "the clock reads a time after 2020" else "the clock reads ${now.toMicros}")
   IO.print "set: ${Env.getOr "STITCHWORT_HOST_TEST" "nothing"}"
   IO.print "not set: ${Env.getOr "STITCHWORT_HOST_TEST_NOT_SET" "nothing"}"
-  IO.print "no such name: ${Env.getOr "A=B" "nothing"}"))
+  IO.print "no such name: ${Env.getOr "A=B" "nothing"}"
+  IO.print "not Unicode: ${Env.getOr "STITCHWORT_HOST_TEST_BAD" "nothing"}"))
 "#;
 
-const CLOCK_AND_ENV_SAYS: &str = "the clock reads a time after 2020\nset: a värde = 1\nnot set: nothing\nno such name: nothing\n";
+const CLOCK_AND_ENV_SAYS: &str = "the clock reads a time after 2020\nset: a värde = 1\nnot set: nothing\nno such name: nothing\nnot Unicode: ab\u{fffd}cd\n";
 
 /// Sends each shape of `Host.Wire` to the host and prints what comes back.
 const ECHO: &str = r#"import Std (Host, IO, List)
@@ -69,35 +70,71 @@ def main(): {IO} () :=
   IO.print "after ${answer.asNat}"
 "#;
 
-/// The variable [`CLOCK_AND_ENV`] reads, and no other of its names.
-const ENV: &[(&str, &str)] = &[("STITCHWORT_HOST_TEST", "a värde = 1")];
+/// Sends `Items` nested as deep as is allowed, then one deeper.
+const DEEP: &str = r#"import Std (Host, IO)
 
-/// `stitchwort run FLAGS NAME` in `dir`, with [`ENV`] set.
+def nest: (depth: Nat) → Host.Wire
+  | Zero => Host.Wire.Absent
+  | Succ less => Host.Wire.Items [nest less]
+
+def shape: (wire: Host.Wire) → Text
+  | Host.Wire.Items _ => "items"
+  | _ => "something else"
+
+def main(): {IO} () :=
+  IO.print "128 deep comes back as ${shape (IO.host ("wire.echo", nest 128))}"
+  IO.print "129 deep comes back as ${shape (IO.host ("wire.echo", nest 129))}"
+"#;
+
+/// Sets the variables [`CLOCK_AND_ENV`] reads: one with text, and one whose
+/// value isn't Unicode (a lone 0xFF between letters).
+fn with_variables(command: &mut Command) {
+    use std::os::unix::ffi::OsStrExt;
+    command.env("STITCHWORT_HOST_TEST", "a värde = 1").env(
+        "STITCHWORT_HOST_TEST_BAD",
+        std::ffi::OsStr::from_bytes(b"ab\xffcd"),
+    );
+}
+
+/// `stitchwort ARGS` in `dir`, linking with the test build's library.
+fn stitchwort(dir: &Path, args: &[&str]) -> Command {
+    let (subcommand, flags) = args.split_first().expect("a subcommand");
+    let mut command = crate::common::cli_with(subcommand, flags);
+    command
+        .current_dir(dir)
+        .env("STITCHWORT_RUNTIME", runtime_library());
+    command
+}
+
+/// `stitchwort run FLAGS NAME` in `dir`, with the variables set.
 fn run(dir: &Path, flags: &[&str], name: &str) -> Output {
     let mut args = vec!["run"];
     args.extend_from_slice(flags);
     args.extend_from_slice(&["--cache-dir", CACHE, name]);
-    stitchwort_with_env(dir, &args, b"", ENV)
+    let mut command = stitchwort(dir, &args);
+    with_variables(&mut command);
+    run_with_input(command, b"")
 }
 
-/// Builds `name` in `dir` with `flags` and runs the executable, with
-/// [`ENV`] set.
+/// Builds `name` in `dir` with `flags` and runs the executable, with the
+/// variables set.
 fn build_and_run(dir: &Path, flags: &[&str], name: &str) -> Output {
     let mut args = vec!["build", name];
     args.extend_from_slice(flags);
     args.extend_from_slice(&["--cache-dir", CACHE, "-o", "program"]);
-    let built = stitchwort_with_env(dir, &args, b"", &[]);
+    let built = run_with_input(stitchwort(dir, &args), b"");
     assert!(
         built.status.success(),
         "build {flags:?}: {}",
         text(&built.stderr)
     );
     let mut command = Command::new(dir.join("program"));
-    command.current_dir(dir).envs(ENV.iter().copied());
+    command.current_dir(dir);
+    with_variables(&mut command);
     run_with_input(command, b"")
 }
 
-/// What each of the three programs does, given a way to run one.
+/// What each of the four programs does, given a way to run one.
 fn check(how: &str, run: impl Fn(&str) -> Output) {
     let ran = run("host.sw");
     assert!(ran.status.success(), "{how}: {}", text(&ran.stderr));
@@ -116,6 +153,16 @@ fn check(how: &str, run: impl Fn(&str) -> Output) {
     );
     assert!(!said.contains("värde"), "{how}: {said}");
     assert!(!ran.status.success(), "{how}");
+    // Nesting as deep as is allowed crosses; one deeper is refused in the
+    // same words everywhere.
+    let ran = run("deep.sw");
+    assert_eq!(text(&ran.stdout), "128 deep comes back as items\n", "{how}");
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("a host operation's argument nests more than 128 deep"),
+        "{how}: {said}"
+    );
+    assert!(!ran.status.success(), "{how}");
 }
 
 fn sources(name: &str) -> std::path::PathBuf {
@@ -124,6 +171,7 @@ fn sources(name: &str) -> std::path::PathBuf {
         ("host.sw", CLOCK_AND_ENV),
         ("echo.sw", ECHO),
         ("unknown.sw", UNKNOWN),
+        ("deep.sw", DEEP),
     ] {
         std::fs::write(dir.join(file), source).expect("write the source");
     }
