@@ -657,3 +657,51 @@ test "components of links" := links.components.map .toList == [[1, 2, 3], [4, 5]
 ```
 
 The library also has `Fin n` (positions below `n`), `Mod n` (wrap-around arithmetic), `Float`, `Each` (search, [chapter 8](08-abilities.md)), `Parse` (parsing text into your own types, also chapter 8) and `Nat.partitionPoint` (binary search for where a test starts failing, as Rust's `partition_point`).
+
+### JSON
+
+`Std.Json` reads and writes JSON. `Json.parse text` gives a `Json` value (`JNull`, `JBool`, `JNumber`, `JText`, `JList`, `JObject`) or a `Json.Error` with the line and column, and `json.toText` writes one. Programs rarely touch `Json` values, though: mark a type `@[json]` and `Json.encodeText value` and `Json.decodeText text` convert it, with no conversion code to write or keep in step with the type.
+
+<!-- snippet: json.sw -->
+```stitchwort
+import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+
+@[json]
+type Weight = { grams: SafeNat, ok: 0 < grams.value ∧ grams.value ≤ 30000 }
+
+@[json]
+type Parcel = {
+  @[json.name "post_code"] postcode: Text,
+  weight: Weight,
+  fragile: Bool := False,
+  note: Option Text
+}
+
+@[json, json.tag "kind"]
+type Event =
+  | @[json.name "booked"] Booked (parcel: Parcel)
+  | Collected (depot: Text)
+  | Counted (@[json.text] parcels: Nat)
+
+def read (body: Text): Result Event Json.Error := Json.decodeText body
+
+test "written" :=
+  Json.encodeText (Collected "Lairg") == "{\"kind\":\"Collected\",\"depot\":\"Lairg\"}"
+    ∧ Json.encodeText (Counted 18446744073709551616) == "{\"kind\":\"Counted\",\"parcels\":\"18446744073709551616\"}"
+
+test "read, with the default and the proof found again" :=
+  (read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}}").map Json.encodeText
+    == Ok "{\"kind\":\"booked\",\"parcel\":{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250},\"fragile\":false}}"
+
+test "what is wrong, and where" :=
+  ((read "{\"kind\":\"booked\",\"parcel\":{\"post_code\":7,\"weight\":{\"grams\":250}}}").map Json.encodeText).mapError
+    (.message)
+    == Err "parcel.post_code: expected text, found 7"
+
+test "the form, to pin in a test" :=
+  Json.outline Parcel == "{post_code: Text, weight: {grams: SafeNat}, fragile?: Bool, note?: Text}"
+```
+
+A record is an object with a key per field, and a type with constructors an object whose `tag` key says which constructor it is. `@[json.name "…"]` gives a field or a constructor another name in JSON, and `@[json.tag "…"]` the tag's key. An `Option` field is left out when it is `None`, a field with a default may be missing, and keys the type doesn't know are skipped, so a service can add a field without breaking its readers. `Weight`'s proof field isn't written: reading a weight checks `0 < grams.value ∧ grams.value ≤ 30000` again and refuses a value that fails it, so a `Parcel` read from the network is as trustworthy as one built in the program. A decode error says where: `error.message` is `parcel.post_code: expected text, found 7`. `Json.outline Parcel` is the type's JSON form as text, to pin in a test so a change to what the service speaks shows up in review.
+
+Only marked types convert. A field whose type isn't marked (and has no `Json.Codec` written by hand) is an error at the field, `E-MARK-FIELD`, which names the type. A plain `Nat` or `Int` is refused too, because it can be any size and most JSON readers keep numbers as floats, exact only up to 2^53: use `SafeNat` or `SafeInt`, which stay inside that, or say how the field is written, `@[json.text]` (as `"18446744073709551616"`) or `@[json.digits]` (as a number with every digit). The full rules are in `docs/syntax.md`, "Attributes".

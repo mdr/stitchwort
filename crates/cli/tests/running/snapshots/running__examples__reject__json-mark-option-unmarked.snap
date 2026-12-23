@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK] Error: `json.name` means nothing here: `Parcel` isn't marked `@[json]`
+   ╭─[ reject/json-mark-option-unmarked.sw:6:19 ]
+   │
+ 6 │ type Parcel = { @[json.name "post_code"] postcode: Text }
+   │      ───┬──       ──────────┬──────────  
+   │         ╰──────────────────────────────── not marked `@[json]`
+   │                             │            
+   │                             ╰──────────── says how the type's form is written
+   │ 
+   │ Note: write `@[json]` before `type Parcel`, or remove `json.name`
+───╯

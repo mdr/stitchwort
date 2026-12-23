@@ -1,0 +1,124 @@
+-- `@[json]` on a type gives it its `Json.Codec`, written from the declaration
+-- (docs/syntax.md, "Marks"), and four attributes say how parts of it are
+-- written: `json.name`, `json.tag`, `json.text` and `json.digits`.
+
+import Std (Bool, Int, Json, List, Nat, Option, Result, SafeNat, Text, byDecision)
+import Std.Json.Error (Mismatch)
+import Std.Json.Step (AtIndex, AtKey)
+
+-- A proof field isn't written. Reading checks it again.
+@[json]
+type Weight = { grams: SafeNat, ok: 0 < grams.value ∧ grams.value ≤ 30000 }
+
+-- A field's own key, a default for a missing field, and an optional field.
+@[json]
+type Parcel = {
+  @[json.name "post_code"] postcode: Text,
+  weight: Weight,
+  fragile: Bool := False,
+  note: Option Text
+}
+
+def Parcel.small: Parcel := { postcode = "IV27 4AA", weight = { grams = 250, ok = byDecision }, note = None }
+
+test "a record, out" :=
+  Json.encodeText Parcel.small == "{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250},\"fragile\":false}"
+
+test "a record, back: the proof is found again" :=
+  (Json.decodeText "{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}}": Result Parcel Json.Error).map (parcel =>
+    (parcel.weight.grams, parcel.fragile, parcel.note))
+    == Ok (250, False, None)
+
+test "a value that fails a proof field's fact is refused, with the fact" :=
+  let read: Result Parcel Json.Error := Json.decodeText "{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":0}}"
+  (read.map Json.encodeText).mapError .message == Err "weight: `Weight` needs 0 < grams.value ∧ grams.value ≤ 30000"
+
+@[json]
+type Batch = { parcels: List Parcel }
+
+test "the refusal says where: the path to the record whose fact fails" :=
+  let read: Result Batch Json.Error :=
+    Json.decodeText
+        "{\"parcels\":[{\"post_code\":\"IV27 4AA\",\"weight\":{\"grams\":250}},{\"post_code\":\"EH1 1AA\",\"weight\":{\"grams\":0}}]}"
+  (read.map Json.encodeText).mapError .message
+    == Err "parcels[1].weight: `Weight` needs 0 < grams.value ∧ grams.value ≤ 30000"
+
+test "the outline" := Json.outline Parcel == "{post_code: Text, weight: {grams: SafeNat}, fragile?: Bool, note?: Text}"
+
+-- A union: the key that says which constructor, and a constructor's own tag.
+@[json, json.tag "kind"]
+type Event =
+  | @[json.name "booked"] Booked (parcel: Parcel)
+  | @[json.name "collected"] Collected (@[json.name "at"] depot: Text)
+  | Lost
+
+test "a union, out and back" :=
+  Json.encodeText (Collected "Lairg") == "{\"kind\":\"collected\",\"at\":\"Lairg\"}"
+    ∧ Json.encodeText Lost == "{\"kind\":\"Lost\"}"
+    ∧ (Json.decodeText "{\"at\":\"Lairg\",\"kind\":\"collected\"}": Result Event Json.Error).map Json.encodeText
+      == Ok "{\"kind\":\"collected\",\"at\":\"Lairg\"}"
+
+-- A plain `Nat` or `Int` can be any size, so its field says how it is written.
+@[json]
+type Ledger = {
+  @[json.text] total: Nat,
+  @[json.digits] entries: Nat,
+  @[json.text] balance: Int
+}
+
+test "numbers of any size" :=
+  Json.encodeText ({ total = 1180591620717411303424, entries = 1180591620717411303424, balance = -5 }: Ledger)
+    == "{\"total\":\"1180591620717411303424\",\"entries\":1180591620717411303424,\"balance\":\"-5\"}"
+    ∧ (Json.decodeText "{\"total\":\"7\",\"entries\":8,\"balance\":\"-9\"}": Result Ledger Json.Error).map (ledger =>
+      (ledger.total, ledger.entries, ledger.balance))
+      == Ok (7, 8, -9)
+
+-- A new type is written as its contents.
+@[json]
+type ParcelId = new SafeNat
+
+-- A type with a parameter converts when the parameter's type does.
+@[json]
+type Page (a: Type) = { items: List a, next: Option ParcelId }
+
+test "a page of ids" :=
+  Json.encodeText ({ items = [ParcelId 1, ParcelId 2], next = Some (ParcelId 3) }: Page ParcelId)
+    == "{\"items\":[1,2],\"next\":3}"
+    ∧ Json.outline (Page Text) == "{items: [Text], next?: SafeNat}"
+
+-- A marked type may be declared below the types that hold it.
+@[json]
+type Basket = { lines: List Line }
+
+@[json]
+type Line = { item: Text, count: SafeNat }
+
+test "a type declared below its use" :=
+  Json.encodeText ({ lines = [{ item = "tea", count = 2 }] }: Basket) == "{\"lines\":[{\"item\":\"tea\",\"count\":2}]}"
+
+-- A type that holds itself, directly and in lists and options.
+@[json]
+type Tree =
+  | Leaf (value: SafeNat)
+  | Node (label: Text) (children: List Tree) (spare: Option Tree)
+
+def Tree.sample: Tree := Node "root" [Leaf 1, Node "inner" [Leaf 2] None] (Some (Leaf 3))
+
+test "a tree, out and back" :=
+  Json.encodeText Tree.sample
+    == "{\"tag\":\"Node\",\"label\":\"root\",\"children\":[{\"tag\":\"Leaf\",\"value\":1},{\"tag\":\"Node\",\"label\":\"inner\",\"children\":[{\"tag\":\"Leaf\",\"value\":2}]}],\"spare\":{\"tag\":\"Leaf\",\"value\":3}}"
+    ∧ (Json.decodeText (Json.encodeText Tree.sample): Result Tree Json.Error).map Json.encodeText
+      == Ok (Json.encodeText Tree.sample)
+
+-- A record that holds itself.
+@[json]
+type Folder = { name: Text, inside: List Folder }
+
+test "a folder" :=
+  Json.encodeText ({ name = "a", inside = [{ name = "b", inside = [] }] }: Folder)
+    == "{\"name\":\"a\",\"inside\":[{\"name\":\"b\",\"inside\":[]}]}"
+
+test "the path to what is wrong, through the marks" :=
+  (Json.decodeText "{\"tag\":\"Node\",\"label\":\"root\",\"children\":[{\"tag\":\"Leaf\",\"value\":\"one\"}]}": Result
+      Tree Json.Error)
+    == Err (Mismatch [AtKey "children", AtIndex 0, AtKey "value"] "expected a whole number, found \"one\"")

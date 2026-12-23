@@ -449,10 +449,12 @@ pub struct FailedDecl {
 impl FailedDecl {
     /// `Namespace.name`, the name audit and the summary give it.
     pub fn full_name(&self) -> String {
+        // What a mark generated is shown as the type it is written on.
+        let name = stitchwort_syntax::marks::shown_name(&self.name);
         if self.namespace.is_empty() {
-            self.name.clone()
+            name.to_string()
         } else {
-            format!("{}.{}", self.namespace, self.name)
+            format!("{}.{name}", self.namespace)
         }
     }
 }
@@ -4043,6 +4045,7 @@ impl Elaborator {
                     _ => None,
                 })
                 .collect();
+            let d = crate::attributes::mark_field_error(&def_name.text, d);
             crate::arrow_bind::last_line_note(d, &bodies)
         })
     }
