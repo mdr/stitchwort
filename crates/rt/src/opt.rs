@@ -1109,7 +1109,7 @@ pub(crate) fn size(e: &Expr) -> usize {
 }
 
 /// Whether `e` refers to global `g` (calls it, or makes a function of it).
-pub(crate) fn calls(e: &Expr, g: usize) -> bool {
+fn calls(e: &Expr, g: usize) -> bool {
     let any = |a: &[Expr]| a.iter().any(|x| calls(x, g));
     match e {
         Expr::Global(h) => h.0 as usize == g,

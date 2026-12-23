@@ -2059,6 +2059,36 @@ def joined (parents: Array Nat) (a b: Nat): Bool := match root parents 9 a, root
 
 def main(): {IO} () := IO.print "${joined (Array.fromList [0, 0, 1, 3]) 2 3}"
 "#;
+    let ir = ir_of(source);
+    let lookups = ir.matches("%ArrayGet").count();
+    assert!(lookups <= 6, "{lookups} lookups:\n{ir}");
+}
+
+/// Searches that call each other are a loop too: inlining each matcher into
+/// the next makes trees of copies, for five of them 1.6 times slower.
+#[test]
+fn searches_that_call_each_other_are_not_unfolded() {
+    let states = 5;
+    let mut source = "import Std (Array, IO, List, Nat)\n\n".to_string();
+    for k in 0..states {
+        let [a, b, c] = [k + 1, k + 2, 2 * k + 1].map(|next| next % states);
+        source += &format!(
+            "def s{k} (a: Array Nat): Nat → Nat → Nat\n  | Zero, _ => 0\n  \
+             | Succ fuel, i => match a.get i with\n    | None => i\n    \
+             | Some c =>\n      if c == 0 then s{a} a fuel (i + 1) + c\n      \
+             else if c == 1 then s{b} a fuel (i + 1) + 1\n      \
+             else s{c} a fuel (i + 1) + i\n\n"
+        );
+    }
+    source += "def main(): {IO} () := IO.print \"${s0 (Array.tabulate 9 (i => i % 3)) 9 0}\"\n";
+    let ir = ir_of(&source);
+    let lookups = ir.matches("%ArrayGet").count();
+    // Three calls a state, and the first.
+    assert!(lookups <= 3 * states + 1, "{lookups} lookups:\n{ir}");
+}
+
+/// The IR of `main` in `source`, as text.
+fn ir_of(source: &str) -> String {
     with_stack(STACK, || {
         let mut session = Session::for_stack(STACK);
         session
@@ -2072,8 +2102,6 @@ def main(): {IO} () := IO.print "${joined (Array.fromList [0, 0, 1, 3]) 2 3}"
             main.row,
         )
         .expect("lowers");
-        let ir = program.to_string();
-        let lookups = ir.matches("%ArrayGet").count();
-        assert!(lookups <= 6, "{lookups} lookups:\n{ir}");
-    });
+        program.to_string()
+    })
 }

@@ -447,3 +447,41 @@ fn a_tuple_pattern_accumulator_changes_in_place() {
     assert_eq!(out, "[5, 0, 7] 2");
     assert_eq!(copies, ArrayCopies::default());
 }
+
+/// A helper that matches the `get` it is passed is inlined where it's called
+/// (`stitchwort_rt::array_matches`): another argument that fails still fails
+/// first, whether the helper reads it or not, and one that doesn't is still
+/// evaluated once.
+#[test]
+fn a_helper_given_an_element_beside_an_argument_that_fails() {
+    let run = |wanted: &str| {
+        let source = format!(
+            r#"import Std (Array, Fail, IO, List, Nat, Option)
+
+def positive (n: Nat): {{Fail, IO}} Nat :=
+  IO.print "asked ${{n}}"
+  if n == 0 then Fail.fail "zero" else n
+
+def both (array: Array Nat) (i n: Nat): {{Fail, IO}} Nat :=
+  let sum := plus (array.get i) (positive n) + 1
+  sum + first (array.get (i + 1)) (positive (n - 1))
+
+def plus (found: Option Nat) (other: Nat): Nat := match found with
+  | Some x => x + other
+  | None => other
+
+def first (found: Option Nat) (other: Nat): Nat := match found with
+  | Some x => x
+  | None => 100
+
+def main(): {{Fail, IO}} () := IO.print "${{both (Array.fromList [10, 20]) {wanted}}}"
+"#
+        );
+        crate::differential::both_ways(&source, b"")
+    };
+    let failed = Err("zero".to_string());
+    assert_eq!(run("0 2"), ("asked 2\nasked 1\n33\n".into(), Ok(())));
+    assert_eq!(run("1 2"), ("asked 2\nasked 1\n123\n".into(), Ok(())));
+    assert_eq!(run("0 0"), ("asked 0\n".into(), failed.clone()));
+    assert_eq!(run("0 1"), ("asked 1\nasked 0\n".into(), failed));
+}

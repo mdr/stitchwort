@@ -22,9 +22,10 @@
 //!   that isn't a definition's whole body: a call that passes a `get` for a
 //!   parameter the function only matches is replaced by its body, if small.
 //!   (The optimiser inlines most such calls, but not one of a function that
-//!   comes after its caller.) That is a step and a frame less. A search that
-//!   passes its own next `get` to itself is a loop and is left as it is, with
-//!   its `Option`s: unfolded, it would only be longer.
+//!   comes after its caller.) That is a step and a frame less. A function
+//!   that can come back to itself, by its own calls or others', is left as it
+//!   is, with its `Option`s: inlined, a loop is unfolded and gets longer, and
+//!   functions that call each other become trees of copies.
 //! - **Steps.** `%ArrayInside` is not a comparison of numbers: `Limits::
 //!   number_words` charges those for a big index, and `%ArrayGet` never was.
 //!
@@ -35,8 +36,9 @@ use crate::direct::is_twin;
 use crate::ir::{Body, Expr, Global, GlobalId, GlobalKind, MatchKind, PrimOp, Program, Slot};
 use crate::natives::ArrayNative;
 use crate::opt::{
-    CONTEXT_SIZE, applied, arithmetic, calls, children, children_mut, reads, renamed, size, trivial,
+    CONTEXT_SIZE, applied, arithmetic, children, children_mut, reads, renamed, size, trivial,
 };
+use crate::trmc::Graph;
 
 /// The most `let`s copied into both branches of a match.
 const BETWEEN: usize = 4;
@@ -48,30 +50,37 @@ const GET: PrimOp = PrimOp::Array(ArrayNative::Get);
 
 pub fn apply(program: &mut Program) {
     let some = program.shapes.some;
+    let recursive = Graph::new(program).recursive();
     for i in 0..program.globals.len() {
         let partial = is_twin(&program.globals[i].name);
-        // Taken out while it changes: a call of itself isn't inlined.
+        // Taken out while it changes, so that the others can be read.
         let mut kind = std::mem::replace(
             &mut program.globals[i].kind,
             GlobalKind::Native(PrimOp::Tick),
         );
         if let GlobalKind::Function { body, .. } | GlobalKind::Constant { body } = &mut kind {
-            within(body, some, &program.globals, partial);
+            within(body, some, &program.globals, &recursive, partial);
         }
         program.globals[i].kind = kind;
     }
     for lambda in &mut program.lambdas {
-        within(&mut lambda.body, some, &program.globals, false);
+        within(&mut lambda.body, some, &program.globals, &recursive, false);
     }
-    within(&mut program.entry, some, &program.globals, false);
+    within(
+        &mut program.entry,
+        some,
+        &program.globals,
+        &recursive,
+        false,
+    );
 }
 
-fn within(body: &mut Body, some: u32, globals: &[Global], partial: bool) {
+fn within(body: &mut Body, some: u32, globals: &[Global], recursive: &[bool], partial: bool) {
     let mut cx = Cx {
         globals,
+        recursive,
         partial,
         fuel: FUEL,
-        inlined: Vec::new(),
         next: body.frame,
         some,
     };
@@ -81,13 +90,12 @@ fn within(body: &mut Body, some: u32, globals: &[Global], partial: bool) {
 
 struct Cx<'a> {
     globals: &'a [Global],
+    /// Which of them can come back to themselves.
+    recursive: &'a [bool],
     /// Whether this body may run forever, and so may one inlined into it.
     partial: bool,
     /// How many more calls may be inlined.
     fuel: u32,
-    /// The functions whose inlined code is being changed, which isn't given
-    /// a second copy of theirs: two matchers may call each other.
-    inlined: Vec<GlobalId>,
     /// The next fresh slot.
     next: Slot,
     /// `Some`'s tag.
@@ -101,14 +109,12 @@ impl<'a> Cx<'a> {
     }
 
     fn walk(&mut self, e: &mut Expr) {
-        let depth = self.inlined.len();
         if let Expr::Call(g, args) = e
             && self.fuel > 0
             && args.iter().any(is_get)
             && let Some(body) = self.matcher(*g, args)
         {
             self.fuel -= 1;
-            self.inlined.push(*g);
             let mut lets = Vec::new();
             let args = std::mem::take(args)
                 .into_iter()
@@ -143,10 +149,9 @@ impl<'a> Cx<'a> {
         for child in children_mut(e) {
             self.walk(child);
         }
-        self.inlined.truncate(depth);
     }
 
-    /// The body of function `g`, if it is small, isn't a loop, and only
+    /// The body of function `g`, if it is small, isn't recursive, and only
     /// matches a parameter that `args` gives a `get`.
     fn matcher(&self, g: GlobalId, args: &[Expr]) -> Option<&'a Expr> {
         let global = &self.globals[g.0 as usize];
@@ -154,8 +159,7 @@ impl<'a> Cx<'a> {
             return None;
         };
         let fits = (self.partial || !is_twin(&global.name))
-            && !self.inlined.contains(&g)
-            && !calls(&body.expr, g.0 as usize)
+            && !self.recursive[g.0 as usize]
             && size(&body.expr) <= CONTEXT_SIZE
             && (0..)
                 .zip(args)
