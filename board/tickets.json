@@ -73389,17 +73389,19 @@
     {
       "id": 7734,
       "title": "Hostile review of the HTTP reader and printer",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "Of SW-7708.",
+      "body": "Of SW-7708.\n\nMerged. Framing held in 232 hand-written requests and 41,500 generated ones; eight findings, reproduced in part by the orchestrator. Model result: Fable, worked, 18 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "dbcd8b4131"
+      ]
     },
     {
       "id": 7735,
