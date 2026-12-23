@@ -122,3 +122,47 @@ test "the path to what is wrong, through the marks" :=
   (Json.decodeText "{\"tag\":\"Node\",\"label\":\"root\",\"children\":[{\"tag\":\"Leaf\",\"value\":\"one\"}]}": Result
       Tree Json.Error)
     == Err (Mismatch [AtKey "children", AtIndex 0, AtKey "value"] "expected a whole number, found \"one\"")
+
+-- A field with a default: a missing key means the default, so `None` is
+-- written `null`. Where the value could itself be `null`, the field is
+-- written as an option outside a record, `null` or `[x]`.
+@[json]
+type Defaults = {
+  note: Option Text := Some "none given",
+  nested: Option (Option Text) := Some None,
+  free: Option Json := Some Json.JNull,
+  plain: Option Text
+}
+
+def Defaults.parts (defaults: Defaults): (Option Text, Option (Option Text), Option Json, Option Text) :=
+  (defaults.note, defaults.nested, defaults.free, defaults.plain)
+
+def Defaults.comesBack (defaults: Defaults): Bool :=
+  (Json.decodeText (Json.encodeText defaults): Result Defaults Json.Error).map .parts == Ok defaults.parts
+
+test "a None beside a default is written, as null" :=
+  Json.encodeText ({ note = None, nested = None, free = None, plain = None }: Defaults)
+    == "{\"note\":null,\"nested\":null,\"free\":null}"
+    ∧ Json.encodeText ({ plain = None }: Defaults) == "{\"note\":\"none given\",\"nested\":[null],\"free\":[null]}"
+    ∧ Json.encodeText
+      ({ note = Some "x", nested = Some (Some "y"), free = Some (Json.JBool True), plain = Some "z" }: Defaults)
+      == "{\"note\":\"x\",\"nested\":[\"y\"],\"free\":[true],\"plain\":\"z\"}"
+
+test "fields with defaults come back as they were" :=
+  Defaults.comesBack { note = None, nested = None, free = None, plain = None }
+    ∧ Defaults.comesBack { plain = None }
+    ∧ Defaults.comesBack { note = Some "x", nested = Some None, free = Some Json.JNull, plain = Some "z" }
+    ∧ Defaults.comesBack { note = Some "x", nested = Some (Some "y"), free = Some (Json.JBool True), plain = None }
+
+test "missing keys are the defaults" :=
+  (Json.decodeText "{}": Result Defaults Json.Error).map .parts
+    == Ok (Some "none given", Some None, Some Json.JNull, None)
+
+-- A parameter that isn't a type, and a fact about it.
+@[json]
+type Bounded (max: Nat) = { value: SafeNat, ok: value.value ≤ max }
+
+test "a bound as a parameter" :=
+  (Json.decodeText "{\"value\":4}": Result (Bounded 5) Json.Error).map Json.encodeText == Ok "{\"value\":4}"
+    ∧ (Json.decodeText "{\"value\":6}": Result (Bounded 5) Json.Error).map Json.encodeText
+      == Err (Mismatch [] "`Bounded` needs value.value ≤ max")
