@@ -47,7 +47,7 @@ measured on a stand-in I wrote. **[read]** is from the code or its IR.
 | `map`, a print that never happens | 3,589 | 681 | A, C, D | 1 and 2; not tried by hand |
 | `foldLeft`, `forEach`, printing every step | 9,027, 6,518 | | B, D | 4 |
 | `{IO, Partial}`, no operation | 3,441 | 181 (`{Partial}`) | E: the partial pass declines the row | 3: 181 **[twin]** |
-| `{IO, Partial}`, a print that never happens, every thousandth | 6,072, 6,150 | 181 | E | 3: 185, 256 **[hand]** |
+| `{IO, Partial}`, a print that never happens, every thousandth | 6,072, 6,150 | 181 | E | 3: 185 (estimated), 256 **[hand]** |
 | `{IO, Partial}`, printing every step | 10,546 | | B, E | 3: 300 to 600 **[estimated]** |
 | `{IO, Partial}`, not a tail call | 6,926 | 606 | E | 3: 606 **[twin]** |
 
