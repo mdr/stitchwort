@@ -222,6 +222,58 @@ def main(): {IO} () := IO.print "${List.replicate 4000 2}"
     assert_eq!(out, format!("[{}]\n", vec!["2"; 4000].join(", ")));
 }
 
+/// `Nat.log2` of a long number takes steps for each doubling of its length,
+/// not for each bit (SW-7588): halving a 131,072-bit number would take
+/// hundreds of thousands.
+#[test]
+fn the_logarithm_of_a_long_number_takes_few_steps() {
+    let source = r#"
+import Std (IO, List, Nat, Text)
+
+def squared: (times: Nat) → (n: Nat) → Nat
+  | Zero, n => n
+  | Succ times, n => squared times (n * n)
+
+def main(): {IO} () := IO.print "${Nat.log2 (squared 17 2)}"
+"#;
+    let (out, result) = on_the_machine(
+        source,
+        Limits {
+            steps: 2_000,
+            frames: 10_000,
+            native_frames: 10_000,
+            number_words: false,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(out, "131072\n");
+}
+
+/// The `Show` derived for a type held in lists of itself prints such a list
+/// in steps in proportion to its text too (SW-7567).
+#[test]
+fn a_derived_show_of_many_children_takes_linear_steps() {
+    let source = r#"
+import Std (IO, List, Nat, Text)
+
+type Tree = | Node (label: Nat) (children: List Tree)
+
+def main(): {IO} () := IO.print "${Tree.Node 1 (List.replicate 4000 (Tree.Node 2 []))}"
+"#;
+    let (out, result) = on_the_machine(
+        source,
+        Limits {
+            steps: 500_000,
+            frames: 10_000,
+            native_frames: 10_000,
+            number_words: true,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    let children = vec!["Node 2 []"; 4000].join(", ");
+    assert_eq!(out, format!("Node 1 [{children}]\n"));
+}
+
 /// A loop in tail position runs in constant space, however long.
 #[test]
 fn tail_calls_dont_grow_the_stack() {

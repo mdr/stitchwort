@@ -2759,19 +2759,29 @@ fn with_proofs_taken(
     span: stitchwort_syntax::Span,
 ) -> Result<Option<Bound>> {
     // Each `byComputing` known by its term first, as before SW-7011, so
-    // that what checked that way keeps its helper; then by its place.
-    for by_place in [false, true] {
+    // that what checked that way keeps its helper; then by its place. Then
+    // both again with the decisions' proofs carried as well: a condition that
+    // joins `x ∈ [3, …]` with `x = 3` has, about one test, a lemma to take out
+    // (`List.memContains`) and a decision's own proofs to carry.
+    let mut no_places = false;
+    for (carry, by_place) in [(false, false), (false, true), (true, false), (true, true)] {
+        if by_place && no_places {
+            continue;
+        }
         let taken = proofs_to_take(&cx.g(), today, base, by_place)?;
         if taken.is_empty() {
             return Ok(None);
         }
         let before = crate::undo::Snapshot::take(cx);
-        crate::trace::match_pass(match by_place {
-            false => "proofs taken out, by term",
-            true => "proofs taken out, by place",
+        crate::trace::match_pass(match (carry, by_place) {
+            (false, false) => "proofs taken out, by term",
+            (false, true) => "proofs taken out, by place",
+            (true, false) => "proofs taken out, by term, decision's proofs carried",
+            (true, true) => "proofs taken out, by place, decision's proofs carried",
         });
         let bound = crate::undo::attempt(cx, |cx| {
-            let bound = bind_generalised_with(cx, exprs, today, None, base, None, &taken)?;
+            let transport = carry.then(|| Transport::new(cx)).transpose()?;
+            let bound = bind_generalised_with(cx, exprs, today, None, base, transport, &taken)?;
             let checks = motive_checks_now(cx, base, &bound.extra, &bound.motive, span)?;
             Ok(checks.then_some(bound))
         })?
@@ -2780,8 +2790,8 @@ fn with_proofs_taken(
             return Ok(bound);
         }
         before.restore(cx);
-        if !taken.iter().any(|p| matches!(p.at.strip_loc(), Term::Refl)) {
-            break;
+        if !by_place && !taken.iter().any(|p| matches!(p.at.strip_loc(), Term::Refl)) {
+            no_places = true;
         }
     }
     Ok(None)

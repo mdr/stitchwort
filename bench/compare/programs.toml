@@ -312,3 +312,97 @@ set = "general"
 style = "L/L"
 args = ["1000000"]
 stitchwort = "bench/compare/k-nucleotide/main.sw"
+
+# A generated log of 300,000 lines split, totalled per key and level, and
+# printed as a 2,000-line report with its 64-bit FNV-1a hash (on `Nat` both
+# sides): std's `Map` against `Std.TreeMap`.
+[logsum]
+set = "general"
+style = "L/L"
+args = ["300000"]
+stitchwort = "bench/compare/logsum/main.sw"
+
+# `map`, `filter`, `zip`, a fold, a sort with a comparator and 50 composed
+# closures over 2,000,000 numbers, each library's own functions.
+[pipeline]
+set = "general"
+style = "L/L"
+args = ["2000000"]
+stitchwort = "bench/compare/pipeline/main.sw"
+
+# The same program of ours against a Lean one on arrays throughout, what a Lean
+# programmer would likely write for this many numbers. Lists against arrays
+# differ in kind, so this is a second row, which its `-array` name keeps out of
+# the means.
+[pipeline-array]
+set = "general"
+style = "L/L"
+args = ["2000000"]
+stitchwort = "bench/compare/pipeline/main.sw"
+
+# 20,000,000 records, one in ten invalid, each checked by code that fails three
+# calls down, caught per record: `Fail` against `Except`.
+[validate]
+set = "general"
+style = "E/E"
+args = ["20000000"]
+stitchwort = "bench/compare/validate/main.sw"
+
+# validate with `Result` passed up by hand, against validate's Lean program, so a
+# mixed pair: what `Fail` costs.
+[validate-plain]
+set = "general"
+style = "P/E"
+lean = "Compare.Validate"
+args = ["20000000"]
+stitchwort = "bench/compare/validate-plain/main.sw"
+
+# The first 50,000,000 values of a generator, mapped, filtered and summed:
+# `Std.Stream` against `Std`'s iterators, both libraries' lazy sequences. The
+# weakest pair. Both hold no values and compute one at a time, but ours has no
+# `filter` (a stream is infinite), so the choosing is inside the fold, and
+# Lean's iterators are inlined into a loop by their library's design where ours
+# builds a cell for each value.
+[stream-take]
+set = "general"
+style = "L/L"
+args = ["50000000"]
+stitchwort = "bench/compare/stream-take/main.sw"
+
+# 400000! by a product tree and the sum of its digits: large multiplications,
+# divisions and remainders. Both sides split the number at powers of ten and
+# print only the small parts, since Lean's `toString` is quadratic there.
+[bigfact]
+set = "general"
+style = "P/P"
+args = ["400000"]
+stitchwort = "bench/compare/bigfact/main.sw"
+
+# Fast exponentiation and polynomial multiplication over a `Semiring`
+# interface at `Int`, integers modulo a prime and 2 by 2 matrices, and a sort
+# of 100 records a round by their derived `Ord`; 6000 rounds.
+[generic]
+set = "general"
+style = "P/P"
+args = ["6000"]
+stitchwort = "bench/compare/generic/main.sw"
+
+# 2024 day 22, both parts, on 1500 generated buyers (input.txt: the first 1500
+# Park-Miller draws from seed 42, each modulo 2^24); the repository has no real
+# input for this day.
+[buyers]
+set = "general"
+style = "L/L"
+input = "bench/compare/buyers/input.txt"
+stitchwort = "Aoc.Year2024.Day22.main"
+
+# A lexer, parser and evaluator for a small language with closures, lists and
+# environments in a balanced tree, running two programs: naive fib 27 with a
+# sieve of the primes below 10000, and one that ends in an unbound name.
+# `Std.Parse` and `Fail` against `Std.Internal.Parsec` and `Except`.
+[interp]
+set = "general"
+style = "E/E"
+args = ["27"]
+input = "bench/compare/interp/input.txt"
+stitchwort = "bench/compare/interp/main.sw"

@@ -182,8 +182,9 @@ and `matcher` is `P/P` although ours looks rules up in a `Map` and Lean's in a
 original ten, `wide` is the programs added to catch over-fitting to them
 (SW-2450, docs/reviews/SW-2450-benchmark-breadth.md), and `general` is the
 second comparison set (docs/proposals/lean-benchmarks.md §4). A **twin** is a
-program named another plus `-plain`, `-mechanical`, `-specialised` or `-hash`
-(the same program of ours against a Lean one on a hash map); it is in none of the means below, except where the like-for-like mean takes it.
+program named another plus `-plain`, `-mechanical`, `-specialised`, `-hash`
+or `-array` (the same program of ours against a Lean one on a hash map, or on
+arrays where ours uses lists); it is in none of the means below, except where the like-for-like mean takes it.
 
 After the tables, `compare.py` (and `cycles.py`) prints:
 
@@ -207,6 +208,8 @@ mean is the one `history.toml` records; a run that times the wide set adds
 1. A folder `bench/compare/<name>/` with `expected.txt` (the answer, byte for
    byte; for a generated input, all languages must agree before it is
    committed) and `main.py` (Python, natural structures, same algorithm).
+   The `general` set needs no Python port: `bigfact`, `generic` and `buyers`
+   have none, so those runners show SKIP.
 2. An entry in `programs.toml`: `set` (`general` for the second comparison
    set, `wide` for anything else beyond the original ten; default `core`),
    `style` (required, "Styles" above), `stitchwort` (an `aoc/` function such as

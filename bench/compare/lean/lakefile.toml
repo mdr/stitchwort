@@ -100,3 +100,39 @@ root = "Compare.KNucleotide"
 [[lean_exe]]
 name = "k_nucleotide_hash"
 root = "Compare.KNucleotideHash"
+
+[[lean_exe]]
+name = "logsum"
+root = "Compare.Logsum"
+
+[[lean_exe]]
+name = "pipeline"
+root = "Compare.Pipeline"
+
+[[lean_exe]]
+name = "pipeline_array"
+root = "Compare.PipelineArray"
+
+[[lean_exe]]
+name = "validate"
+root = "Compare.Validate"
+
+[[lean_exe]]
+name = "stream_take"
+root = "Compare.StreamTake"
+
+[[lean_exe]]
+name = "bigfact"
+root = "Compare.Bigfact"
+
+[[lean_exe]]
+name = "generic"
+root = "Compare.Generic"
+
+[[lean_exe]]
+name = "buyers"
+root = "Compare.Buyers"
+
+[[lean_exe]]
+name = "interp"
+root = "Compare.Interp"

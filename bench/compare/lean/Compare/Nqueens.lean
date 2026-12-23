@@ -13,14 +13,14 @@ def safe (column : Nat) : Nat → List Nat → Bool
     column != queen && column + distance != queen && queen + distance != column
       && safe column (distance + 1) rest
 
-def place (size : Nat) : Nat → List Nat → List (List Nat)
+def place (columns : List Nat) : Nat → List Nat → List (List Nat)
   | 0, placed => [placed]
   | rows + 1, placed =>
-    (List.range size).flatMap fun column =>
-      if safe column 1 placed then place size rows (column :: placed) else []
+    columns.flatMap fun column =>
+      if safe column 1 placed then place columns rows (column :: placed) else []
 
 def main (args : List String) : IO Unit := do
   let size := match args with
     | [text] => text.toNat!
     | _ => 12
-  IO.println s!"{(place size size []).length}"
+  IO.println s!"{(place (List.range size) size []).length}"

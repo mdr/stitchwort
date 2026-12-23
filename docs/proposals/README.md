@@ -187,6 +187,7 @@ status line now says the wrong thing; the details are in
 | [effectful-map.md](effectful-map.md) | Two experiments with an effect-polymorphic `List.map` | parked: neither kept; superseded by effect-polymorphism.md | SW-396 |
 | [effect-polymorphic-list.md](effect-polymorphic-list.md) | The other list functions, effect-polymorphic like `map` | built, lane 1 (`cd8863d99`); lanes 2-3 (D1242, D1243) have no tickets | SW-553 |
 | [effect-runtime.md](effect-runtime.md) | A linear-time, stack-safe runtime for effectful code | built, 4a-4f: `crates/rt/src/run.rs`; option B open | SW-396, SW-551; open SW-555 |
+| [open-row-handlers.md](open-row-handlers.md) | Handler removal for a handler beside other abilities: `State` with `Fail` (an operation never resumed is an early return), then catches, `Partial`, a pause into the runtime for `IO`, and nested handlers; union-find 105.7 G to 2.7 G by hand | design, with probes; waiting for decisions | SW-7545 |
 | [effect-runtime-review.md](effect-runtime-review.md) | Self-review of effect-runtime.md for an outside reviewer | record | (D1162) |
 | [effect-runtime-external-review.md](effect-runtime-external-review.md) | External review of the above | record | (D1162) |
 | [effect-rows-external-review.md](effect-rows-external-review.md) | External review of effect-polymorphism's row design | record | (D1142) |

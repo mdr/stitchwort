@@ -1,0 +1,2 @@
+[196418, 1229, 5736396]
+error: line 20, column 26: unbound name 'offset'

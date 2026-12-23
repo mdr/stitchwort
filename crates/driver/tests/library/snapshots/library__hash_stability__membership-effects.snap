@@ -1,12 +1,12 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
-expression: "lines(session, d, f)"
+expression: lines
 ---
 data Main.Log 81059c4c5dcce55d38b91d239bd3d30e0cf21e8686fe7ecd2e6d51d19ebdfe22
 Main.shifted 4719c813e3a1226cb2cebd1a7b6bf37b4db70951b8287faf9274909008d73a04
 Main.notShifted 167e9d6aac40b5b59f6f63dc737c688b8938566ab20a8fe1a27ace2d8bf8bc83
 Main.allShifted 5332e10c7286fba3402029fb6d238d328ee0aa2e4f6f63bfe72e765cb515849d
-Main.joinByKey 762e6eb90d0df04d92e32212c9920053425e55127bd8d93feffcfe768e14bce6
+Main.joinByKey 6c97ffc8e496a18920b00d4af103f643723d0cc2fa1f8a308303f9aad3e17023
 Main.belowLength 7ef71acef7cab24760c2ed3b75bce95ba6926b62b3d333b5fcbf643da9f9aad8
 Main.notBelowLength 0e1c90dcba5fde5198074b1613c485ef3fb5f174d5f64b9d7c58bc76a206419b
 Main.otherThanLength 3dc6be4ce0b9aba8a8104c706a45fa03c0694dfe0a14540fb28253fd837e9ce0
@@ -20,7 +20,7 @@ Main.loudNotMember a5a6ab6ceae5f3abbc0d5652d744573e34826e420c4c5ef7b29136d6c2fcf
 Main.test "in a map, in a filter" 41b49ab48f0560e32f2f7a4e6ef5744fa954df8c549f3d2d68852dcd1a74c5d9
 Main.test "not in a map, in a filter" 9d097bd55984af4fa7309d1d48ecf03c041849e1f0a82a490f4083f72bb437d3
 Main.test "in a map, in all" 69d7762ad76cae46b5eeadaefd8839f965d29dd0c227533fd0fe05d4bd09c7a2
-Main.test "join by key" cf3e13891dee07ddf87aad632b06b298b757f764787664ca3d42396e53db6792
+Main.test "join by key" 997911082af1c01dd1172fad8215cd64083030ef3bc2781644c11035bd7d491a
 Main.test "comparison" 9fd6255c3e93ffab63d559a52f88089856374c4b6756485f9765e0b316ec4076
 Main.test "not a comparison" a18642bae9fe21bf4b4e0f4bae69fb3913f62eee84741ffb32a9fbc3d2b68c06
 Main.test "not equal" 501c0f7d704acddc7f9f13b02256694f2cf60f90b64089b8b62b8cf6ff068b38

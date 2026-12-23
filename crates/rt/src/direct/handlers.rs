@@ -9,10 +9,12 @@
 //! apply h(s0)
 //! ```
 //!
-//! (fusion's state handler, `Parse.runFrom`'s shape), with `ret` and
-//! `dispatch` lambdas that capture nothing. It is identified by its two
-//! lambdas, so every inlined copy of one library handler shares one
-//! convention and one set of twins.
+//! (fusion's state handler, for one written for a closed row, as
+//! `Parse.runFrom` is) or the same with `%EffectFoldState(ret, dispatch, c)`
+//! for `h` (one written for any row, as `State.run` is, used at the empty
+//! row), with `ret` and `dispatch` lambdas that capture nothing. It is
+//! identified by its two lambdas, so every inlined copy of one library
+//! handler shares one convention and one set of twins.
 //!
 //! **The result of direct code.** `T(c, s)` computes `Direct_C(c, s)`: run
 //! `c` under the handler from state `s`, giving `Done(v, s′)` (it returned
@@ -72,12 +74,19 @@
 //! `STITCHWORT_DIRECT_SIZES` set writes each twin's size to standard error
 //! ([`report_sizes`]). `STITCHWORT_DIRECT_RESIDUALS` set writes, for each
 //! twin with a residual fold, what the folds run (`T::describe`), to find
-//! what the pass doesn't reach.
+//! what the pass doesn't reach, and a line for each handler it left to the
+//! runtime, with the reason ([`declined`]).
 //!
 //! **The allowance** (§4). Twins may add at most the program's own size, or
 //! [`TWIN_ALLOWANCE`] nodes, whichever is more, counted as the size of the
 //! originals asked for; past it a call is a residual fold and
 //! `run --machine --profile` says how many were refused ([`stats`]).
+//!
+//! **Loops not worth it** ([`losing`]). A loop that starts a residual fold
+//! on each round pays for a new handler every time, where one fold around
+//! the whole loop makes one. So a twin that calls itself, directly or
+//! through others, is not made if the twins on that cycle start more
+//! residual folds than they answer operations in place.
 //!
 //! **Direct entries** (§2.6), on unless `STITCHWORT_DIRECT_ENTRY=0`
 //! ([`entries_enabled`]): a function value applied under the handler is
@@ -114,7 +123,7 @@
 use std::rc::Rc;
 
 use stitchwort_core::DefId;
-use stitchwort_core::collections::HashMap;
+use stitchwort_core::collections::{HashMap, HashSet};
 
 use super::{MAX_DEPTH, rename, with_lets};
 use crate::effect::EffectOp;
@@ -366,6 +375,11 @@ struct Twins {
     /// The table of direct entries for a convention and an arity: its
     /// constant and its index ([`entry`]); `None` if no lambda qualifies.
     tables: HashMap<(usize, u32), Option<Table>>,
+    /// Twins found not worth making ([`losing`]): a call of one is a
+    /// residual fold, and no table lists it.
+    skip: HashSet<(Of, usize)>,
+    /// What `STITCHWORT_DIRECT_RESIDUALS` writes, once the pass is done.
+    report: Vec<String>,
 }
 
 /// A table of direct entries: its constant, and its index by lambda.
@@ -551,6 +565,11 @@ pub(super) fn apply(
     let (Some(comp), Some(plus)) = (comp, plus) else {
         return None;
     };
+    if residuals_reported() {
+        for line in declined(program, plus) {
+            eprintln!("{line}");
+        }
+    }
     // The conventions, from the handle sites.
     let mut pairs: Vec<(LambdaId, LambdaId)> = Vec::new();
     super::walk_all(program, |e| {
@@ -577,16 +596,6 @@ pub(super) fn apply(
     }
     // The handle sites, rewritten.
     let n = program.globals.len();
-    let mut twins = Twins {
-        ids: HashMap::default(),
-        todo: Vec::new(),
-        next: n as u32,
-        spent: 0,
-        allowance: allowance(program),
-        refused: 0,
-        pending: Vec::new(),
-        tables: HashMap::default(),
-    };
     let cx = Cx {
         program,
         comp,
@@ -597,41 +606,46 @@ pub(super) fn apply(
         fun_values,
         as_values,
     };
-    let mut places = vec![Place::Entry];
-    places.extend((0..program.globals.len()).map(Place::Global));
-    places.extend((0..program.lambdas.len()).map(Place::Lambda));
-    let mut rewritten: Vec<(Place, Body)> = Vec::new();
-    for place in places {
-        let body = match place {
-            Place::Entry => &program.entry,
-            Place::Lambda(l) => &program.lambdas[l].body,
-            Place::Global(g) => match &program.globals[g].kind {
-                GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => body,
-                GlobalKind::Native(_) => continue,
-            },
-        };
-        if let Some(body) = rewrite_sites(&cx, &mut twins, body) {
-            rewritten.push((place, body));
+    // Refusing a twin can leave a loop that called it not worth it either,
+    // so the translation is done again until no more are refused.
+    let mut skip: HashSet<(Of, usize)> = HashSet::default();
+    let mut rounds = 1;
+    let round = loop {
+        let round = translate(&cx, n, skip.clone());
+        let lost = losing(&round.calls, &round.work);
+        let before = skip.len();
+        skip.extend(
+            (round.twins.ids.iter())
+                .filter(|(_, id)| lost.get(id.0 as usize - n).copied().unwrap_or(false))
+                .map(|(key, _)| key.clone()),
+        );
+        if skip.len() == before || rounds == MAX_ROUNDS {
+            break round;
         }
-    }
-    // The twins they call, and those calls.
-    let mut made: Vec<Option<Global>> = Vec::new();
-    let mut partial: Vec<bool> = Vec::new();
-    while let Some((of, conv, id)) = twins.todo.pop() {
-        let (twin, hard) = match of {
-            Of::Fun(g, consts) => make_twin(&cx, &mut twins, g, &consts, conv),
-            Of::Lambda(l, consts) => make_lambda_twin(&cx, &mut twins, l, &consts, conv),
-        };
-        let at = (id.0 as usize) - n;
-        if made.len() <= at {
-            made.resize_with(at + 1, || None);
-            partial.resize(at + 1, false);
-        }
-        made[at] = Some(twin);
-        partial[at] = hard;
+        rounds += 1;
+    };
+    let Round {
+        mut twins,
+        mut rewritten,
+        with_sites,
+        mut made,
+        calls,
+        work,
+    } = round;
+    for line in &twins.report {
+        eprintln!("{line}");
     }
     let pending = std::mem::take(&mut twins.pending);
-    let tables = finish_tables(n, &made, &partial, pending);
+    let tables = finish_tables(n, &calls, &work, pending);
+    for (at, new) in with_sites {
+        if let Some(Global {
+            kind: GlobalKind::Function { body, .. },
+            ..
+        }) = &mut made[at]
+        {
+            *body = new;
+        }
+    }
     let mut sizes = Vec::new();
     for (id, fields, index) in tables {
         let at = (id.0 as usize) - n;
@@ -698,6 +712,165 @@ pub(super) fn apply(
         left: twins.allowance.saturating_sub(twins.spent),
         step,
     })
+}
+
+/// One translation of the whole program ([`translate`]).
+struct Round {
+    twins: Twins,
+    /// The program's bodies that hold handle sites, rewritten.
+    rewritten: Vec<(Place, Body)>,
+    /// The twins' bodies that hold handle sites, rewritten, by twin.
+    with_sites: Vec<(usize, Body)>,
+    made: Vec<Option<Global>>,
+    /// By twin, the twins it calls, and what it does.
+    calls: Vec<Vec<usize>>,
+    work: Vec<Work>,
+}
+
+/// What a twin's body does under its own handler.
+#[derive(Clone, Copy, Default)]
+struct Work {
+    /// Residual folds it starts, not counting direct entries' fallbacks.
+    folds: u32,
+    /// Operations it answers in place.
+    answered: u32,
+}
+
+/// The most times the program is translated again without the twins that
+/// [`losing`] finds; any twins left after it are correct, only slower.
+const MAX_ROUNDS: usize = 8;
+
+/// Rewrites the handle sites of `cx`'s program and makes the twins they
+/// need, except `skip`'s. Twin `i` is global `n + i`.
+fn translate(cx: &Cx, n: usize, skip: HashSet<(Of, usize)>) -> Round {
+    let program = cx.program;
+    let mut twins = Twins {
+        ids: HashMap::default(),
+        todo: Vec::new(),
+        next: n as u32,
+        spent: 0,
+        allowance: allowance(program),
+        refused: 0,
+        pending: Vec::new(),
+        tables: HashMap::default(),
+        skip,
+        report: Vec::new(),
+    };
+    let mut places = vec![Place::Entry];
+    places.extend((0..program.globals.len()).map(Place::Global));
+    places.extend((0..program.lambdas.len()).map(Place::Lambda));
+    let mut rewritten: Vec<(Place, Body)> = Vec::new();
+    for place in places {
+        let body = match place {
+            Place::Entry => &program.entry,
+            Place::Lambda(l) => &program.lambdas[l].body,
+            Place::Global(g) => match &program.globals[g].kind {
+                GlobalKind::Function { body, .. } | GlobalKind::Constant { body } => body,
+                GlobalKind::Native(_) => continue,
+            },
+        };
+        if let Some(body) = rewrite_sites(cx, &mut twins, body) {
+            rewritten.push((place, body));
+        }
+    }
+    // The twins they call, and those calls. A twin is made from its
+    // original's own body, so the handle sites in it (a handler run inside
+    // a computation handled here) are rewritten too. Those bodies are kept
+    // apart until the tables are done: whether a twin is wholly direct is
+    // about its own handler, not one it runs inside.
+    let mut with_sites: Vec<(usize, Body)> = Vec::new();
+    let mut made: Vec<Option<Global>> = Vec::new();
+    let mut work: Vec<Work> = Vec::new();
+    while let Some((of, conv, id)) = twins.todo.pop() {
+        let (twin, does) = match of {
+            Of::Fun(g, consts) => make_twin(cx, &mut twins, g, &consts, conv),
+            Of::Lambda(l, consts) => make_lambda_twin(cx, &mut twins, l, &consts, conv),
+        };
+        let at = (id.0 as usize) - n;
+        if made.len() <= at {
+            made.resize_with(at + 1, || None);
+            work.resize(at + 1, Work::default());
+        }
+        if let GlobalKind::Function { body, .. } = &twin.kind
+            && let Some(body) = rewrite_sites(cx, &mut twins, body)
+        {
+            with_sites.push((at, body));
+        }
+        made[at] = Some(twin);
+        work[at] = does;
+    }
+    let calls = calls_of(n, &made);
+    Round {
+        twins,
+        rewritten,
+        with_sites,
+        made,
+        calls,
+        work,
+    }
+}
+
+/// The twins of loops that direct code makes slower: by cycle of calls,
+/// all of them if together they start more residual folds than they answer
+/// operations in place. Starting a fold costs about what an operation
+/// answered in place saves (2,900 and 3,300 instructions, measured).
+fn losing(calls: &[Vec<usize>], work: &[Work]) -> Vec<bool> {
+    let mut callers: Vec<Vec<usize>> = vec![Vec::new(); calls.len()];
+    for (i, called) in calls.iter().enumerate() {
+        for &j in called {
+            callers[j].push(i);
+        }
+    }
+    let reached = |edges: &[Vec<usize>], from: usize| {
+        let mut seen = vec![false; edges.len()];
+        let mut stack = edges[from].clone();
+        while let Some(i) = stack.pop() {
+            if !std::mem::replace(&mut seen[i], true) {
+                stack.extend(&edges[i]);
+            }
+        }
+        seen
+    };
+    let mut out = vec![false; calls.len()];
+    let mut done = vec![false; calls.len()];
+    for i in 0..work.len() {
+        if work[i].folds == 0 || done[i] {
+            continue;
+        }
+        let (to, from) = (reached(calls, i), reached(&callers, i));
+        let cycle: Vec<usize> = (0..work.len()).filter(|&j| to[j] && from[j]).collect();
+        let folds: u32 = cycle.iter().map(|&j| work[j].folds).sum();
+        let answered: u32 = cycle.iter().map(|&j| work[j].answered).sum();
+        for &j in &cycle {
+            done[j] = true;
+            out[j] = folds > answered;
+        }
+    }
+    out
+}
+
+/// By twin, the twins it calls: `made[i]` is global `n + i`.
+fn calls_of(n: usize, made: &[Option<Global>]) -> Vec<Vec<usize>> {
+    (made.iter())
+        .map(|twin| {
+            let mut out = Vec::new();
+            if let Some(Global {
+                kind: GlobalKind::Function { body, .. },
+                ..
+            }) = twin
+            {
+                super::walk_expr(&body.expr, |e| {
+                    if let Expr::Call(g, _) = e
+                        && let Some(i) = (g.0 as usize).checked_sub(n)
+                        && i < made.len()
+                    {
+                        out.push(i);
+                    }
+                });
+            }
+            out
+        })
+        .collect()
 }
 
 /// Writes each twin's size in IR nodes to standard error, with whether
@@ -811,40 +984,20 @@ fn empty_unused_twins(program: &mut Program, n: usize) {
 /// wholly direct if it has no residual fold of its own and every twin it
 /// calls is wholly direct: the greatest such set, found by iterating from
 /// "all without a residual fold". A lookup's fallback doesn't count, as it
-/// runs only for a function value with no entry. `made[i]` is twin
-/// `n + i`.
+/// runs only for a function value with no entry. Twin `i`, global `n + i`,
+/// calls the twins `calls[i]`.
 fn finish_tables(
     n: usize,
-    made: &[Option<Global>],
-    partial: &[bool],
+    calls: &[Vec<usize>],
+    work: &[Work],
     pending: Vec<(GlobalId, Vec<(Key, GlobalId)>)>,
 ) -> Vec<(GlobalId, Vec<Expr>, Rc<str>)> {
-    let callees: Vec<Vec<usize>> = (made.iter())
-        .map(|twin| {
-            let mut out = Vec::new();
-            if let Some(Global {
-                kind: GlobalKind::Function { body, .. },
-                ..
-            }) = twin
-            {
-                super::walk_expr(&body.expr, |e| {
-                    if let Expr::Call(g, _) = e
-                        && let Some(i) = (g.0 as usize).checked_sub(n)
-                        && i < partial.len()
-                    {
-                        out.push(i);
-                    }
-                });
-            }
-            out
-        })
-        .collect();
-    let mut direct: Vec<bool> = partial.iter().map(|p| !p).collect();
+    let mut direct: Vec<bool> = work.iter().map(|w| w.folds == 0).collect();
     let mut changed = true;
     while changed {
         changed = false;
         for i in 0..direct.len() {
-            if direct[i] && callees[i].iter().any(|&j| !direct[j]) {
+            if direct[i] && calls[i].iter().any(|&j| !direct[j]) {
                 direct[i] = false;
                 changed = true;
             }
@@ -891,42 +1044,150 @@ fn set_index(e: &mut Expr, id: GlobalId, index: &Rc<str>) {
     }
 }
 
+/// A state handler's fold at the closed row, in either of the forms
+/// lowering gives it: its return clause, dispatch and computation.
+///
+/// The forms are interchangeable where the fold is applied to a state.
+/// Both run `ret(v, s)` at the end and a clause with the same operation,
+/// `jump` and state, and take what either returns as the result
+/// (`crate::effect`'s state loop; fusion strips the `Done` that `Comp`'s
+/// clauses wrap theirs in). They differ in what `k` returns, `Done` of the
+/// state's function or the function itself, and a convention's clauses
+/// never mention `k` ([`classify`]).
+fn state_fold(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::Prim(PrimOp::Effect(EffectOp::FoldState), a) => Some(a),
+        Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) => match &a[..] {
+            [Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), a)] => Some(a),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A [`state_fold`] applied to its initial state where it is made: the
+/// fold's arguments and that state.
+fn applied_fold(e: &Expr) -> Option<(&[Expr], &Expr)> {
+    let (fold, args) = match e {
+        Expr::Let(x, v, b) => match &**b {
+            Expr::Apply(f, args)
+                if matches!(**f, Expr::Local(y) if y == *x)
+                    && !args.iter().any(|a| mentions(a, *x)) =>
+            {
+                (state_fold(v)?, args)
+            }
+            _ => return None,
+        },
+        Expr::Apply(f, args) => (state_fold(f)?, args),
+        _ => return None,
+    };
+    match &args[..] {
+        [s0] => Some((fold, s0)),
+        _ => None,
+    }
+}
+
 /// A handle site: its return clause, dispatch, computation and initial
 /// state.
 fn site(e: &Expr) -> Option<(LambdaId, LambdaId, &Expr, &Expr)> {
-    fn fold(f: &Expr) -> Option<(LambdaId, LambdaId, &Expr)> {
-        let Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) = f else {
-            return None;
-        };
-        let [Expr::Prim(PrimOp::Effect(EffectOp::FoldStateComp), a)] = &a[..] else {
-            return None;
-        };
-        let [Expr::Closure(ret, rc), Expr::Closure(dispatch, dc), c] = &a[..] else {
-            return None;
-        };
-        (rc.is_empty() && dc.is_empty()).then_some((*ret, *dispatch, c))
-    }
-    match e {
-        Expr::Let(x, v, b) => {
-            let (ret, dispatch, c) = fold(v)?;
-            let Expr::Apply(f, args) = &**b else {
-                return None;
+    let (fold, s0) = applied_fold(e)?;
+    let [Expr::Closure(ret, rc), Expr::Closure(dispatch, dc), c] = fold else {
+        return None;
+    };
+    (rc.is_empty() && dc.is_empty()).then_some((*ret, *dispatch, c, s0))
+}
+
+/// The handlers in `program` that stay with the runtime, a line each with
+/// the reason, for `STITCHWORT_DIRECT_RESIDUALS`.
+pub fn declined(program: &Program, plus: TypeId) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut body = |name: &str, body: &Expr| {
+        let mut applied: Vec<*const Expr> = Vec::new();
+        let mut pure: Vec<*const Expr> = Vec::new();
+        super::walk_expr(body, |e| {
+            applied.extend(applied_fold(e).map(|(fold, _)| fold.as_ptr()));
+            if let Expr::Prim(PrimOp::Effect(EffectOp::RunPure), a) = e
+                && let [Expr::Prim(PrimOp::Effect(_), a)] = &a[..]
+            {
+                pure.push(a.as_ptr());
+            }
+        });
+        super::walk_expr(body, |e| {
+            let Expr::Prim(PrimOp::Effect(op), a) = e else {
+                return;
             };
-            let [s0] = &args[..] else {
-                return None;
+            let why = match op {
+                EffectOp::FoldState | EffectOp::FoldStateComp => {
+                    if applied.contains(&a.as_ptr()) {
+                        refusal(program, plus, a)
+                    } else {
+                        Some("it isn't applied to its first state where it is made")
+                    }
+                }
+                EffectOp::Fold => Some(not_a_loop(program, &a[0])),
+                EffectOp::FoldIn | EffectOp::FoldForwarding
+                    if pure.contains(&a.as_ptr())
+                        || matches!(&a[0], Expr::Ctor(_, row, _) if *row == program.shapes.row_empty) =>
+                {
+                    Some(not_a_loop(program, &a[1]))
+                }
+                EffectOp::FoldLazy | EffectOp::FoldIn | EffectOp::FoldForwarding => {
+                    Some("its row may hold other abilities")
+                }
+                EffectOp::Bind | EffectOp::Translate | EffectOp::RunPure => None,
             };
-            (matches!(**f, Expr::Local(y) if y == *x) && !mentions(s0, *x))
-                .then_some((ret, dispatch, c, s0))
+            if let Some(why) = why {
+                out.push(format!("handler left in {name}: {why}"));
+            }
+        });
+    };
+    for g in &program.globals {
+        if let GlobalKind::Function { body: b, .. } | GlobalKind::Constant { body: b } = &g.kind {
+            body(&g.name, &b.expr);
         }
-        Expr::Apply(f, args) => {
-            let (ret, dispatch, c) = fold(f)?;
-            let [s0] = &args[..] else {
-                return None;
-            };
-            Some((ret, dispatch, c, s0))
-        }
-        _ => None,
     }
+    for (i, l) in program.lambdas.iter().enumerate() {
+        let owner = l.origin.as_ref().map_or("", |(_, name)| name);
+        body(&format!("{owner}.λ{i}"), &l.body.expr);
+    }
+    body("the entry", &program.entry.expr);
+    out
+}
+
+/// Why a handler at the closed row, with return clause `ret`, wasn't
+/// lowered to a state loop.
+fn not_a_loop(program: &Program, ret: &Expr) -> &'static str {
+    let Expr::Closure(l, _) = ret else {
+        return "it has no state";
+    };
+    let lambda = &program.lambdas[l.0 as usize];
+    let mut result = &lambda.body.expr;
+    loop {
+        match result {
+            Expr::Let(_, _, b) => result = b,
+            // The clause of a computation's carrier wraps its function.
+            Expr::Ctor(_, tag, f) if *tag == program.shapes.done && f.len() == 1 => result = &f[0],
+            _ => break,
+        }
+    }
+    if lambda.params > 1 || matches!(result, Expr::Closure(..)) {
+        "no clause of it resumes last"
+    } else {
+        "it has no state"
+    }
+}
+
+/// Why a state fold applied to a state (its arguments, `fold`) isn't a
+/// convention; `None` if it is one.
+fn refusal(program: &Program, plus: TypeId, fold: &[Expr]) -> Option<&'static str> {
+    let [Expr::Closure(ret, rc), Expr::Closure(dispatch, dc), _] = fold else {
+        return Some("its clauses aren't in view");
+    };
+    if !rc.is_empty() || !dc.is_empty() {
+        return Some("a clause uses a variable from outside the handler");
+    }
+    (!qualifies(program, plus, *ret, *dispatch))
+        .then_some("a clause doesn't resume last on every path, or never")
 }
 
 /// Whether a handler is a convention: lambdas of the expected shape, and
@@ -983,15 +1244,15 @@ fn clauses_of<'e>(
     Some(())
 }
 
-/// The same clauses, to change in place; `rest` replaces the closed row's
-/// end too.
+/// The same clauses, to change in place. The closed row's end becomes
+/// unreachable: no operation reaches it, and it is the one arm that uses
+/// `k`, whose result differs between a handler's two forms ([`state_fold`]).
 fn clauses_of_mut(
     e: &mut Expr,
     op: Slot,
     plus: TypeId,
     left: u32,
     clause: &mut dyn FnMut(&mut Expr),
-    rest: bool,
 ) {
     let Expr::Match(x, MatchKind::Data(t), arms) = e else {
         return;
@@ -1011,8 +1272,8 @@ fn clauses_of_mut(
             && matches!(&arm.body, Expr::Match(y, MatchKind::Data(t), _)
                 if *t == plus && matches!(**y, Expr::Local(s) if s == f))
         {
-            clauses_of_mut(&mut arm.body, f, plus, left, clause, rest);
-        } else if rest {
+            clauses_of_mut(&mut arm.body, f, plus, left, clause);
+        } else {
             arm.body = Expr::Unreachable;
         }
     }
@@ -1324,31 +1585,17 @@ fn convention(
     });
     let mut residual_body = original.body.expr.clone();
     let frame = original.body.frame;
-    clauses_of_mut(
-        &mut residual_body,
-        OP,
-        plus,
-        left,
-        &mut |c| {
-            if classify(c) == Some(Kind::Abort) {
-                *c = Expr::Ctor(step, RAISED, vec![Expr::Local(OP), Expr::Local(STATE)]);
-            }
-        },
-        false,
-    );
+    clauses_of_mut(&mut residual_body, OP, plus, left, &mut |c| {
+        if classify(c) == Some(Kind::Abort) {
+            *c = Expr::Ctor(step, RAISED, vec![Expr::Local(OP), Expr::Local(STATE)]);
+        }
+    });
     let mut aborts = original.body.expr.clone();
-    clauses_of_mut(
-        &mut aborts,
-        OP,
-        plus,
-        left,
-        &mut |c| {
-            if classify(c) != Some(Kind::Abort) {
-                *c = Expr::Unreachable;
-            }
-        },
-        true,
-    );
+    clauses_of_mut(&mut aborts, OP, plus, left, &mut |c| {
+        if classify(c) != Some(Kind::Abort) {
+            *c = Expr::Unreachable;
+        }
+    });
     let residual_ret = LambdaId(program.lambdas.len() as u32);
     program.lambdas.push(crate::ir::Lambda {
         params: 2,
@@ -1452,7 +1699,7 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         conv: 0,
         next: body.frame,
         known: HashMap::default(),
-        hard: Default::default(),
+        work: Default::default(),
         why: Default::default(),
         consts: HashMap::default(),
         size: 0,
@@ -1467,9 +1714,10 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
             // enclosing body: a site in a large function is as free to
             // inline as one in a small one.
             t.size = size(c);
+            // The walk goes on into the new code, which holds a copy of
+            // each lambda it inlined, with the handle sites in it.
             if let Some(new) = t.site(c, s0) {
                 *e = new;
-                continue;
             }
         }
         children_mut(e, &mut stack);
@@ -1525,16 +1773,16 @@ impl Cx<'_> {
 }
 
 /// Function `g`'s twin for convention `conv`: its parameters and then the
-/// state; its body `T` of `g`'s. With it, whether the body has a residual
-/// fold of its own. Its calls pass constructors `consts` for those
-/// parameters, so the body is translated knowing them.
+/// state; its body `T` of `g`'s. With it, what the body does. Its calls
+/// pass constructors `consts` for those parameters, so the body is
+/// translated knowing them.
 fn make_twin(
     cx: &Cx,
     twins: &mut Twins,
     g: GlobalId,
     consts: &[(Slot, TypeId, u32)],
     conv: usize,
-) -> (Global, bool) {
+) -> (Global, Work) {
     let original = &cx.program.globals[g.0 as usize];
     let GlobalKind::Function { params, body } = &original.kind else {
         unreachable!("twins are made of functions only")
@@ -1546,7 +1794,7 @@ fn make_twin(
         conv,
         next: body.frame + 1,
         known: HashMap::default(),
-        hard: Default::default(),
+        work: Default::default(),
         why: Default::default(),
         consts: (consts.iter())
             .map(|(x, ty, tag)| (*x, (*ty, *tag)))
@@ -1575,7 +1823,7 @@ fn make_twin(
         },
         reuse: Reuse::None,
     };
-    (global, t.hard.get() > 0)
+    (global, t.work.get())
 }
 
 /// What sets a twin apart from the other twins of its function or lambda,
@@ -1617,7 +1865,7 @@ fn const_names(cx: &Cx, consts: &[(Slot, TypeId, u32)], conv: usize) -> String {
 
 /// Lambda `l`'s twin for convention `conv`, its direct entry: its captures,
 /// then its parameters, then the state; its body `T` of the lambda's. With
-/// it, whether the body has a residual fold of its own. Its calls pass
+/// it, what the body does. Its calls pass
 /// constructors `consts` for those captures.
 fn make_lambda_twin(
     cx: &Cx,
@@ -1625,7 +1873,7 @@ fn make_lambda_twin(
     l: LambdaId,
     consts: &[(Slot, TypeId, u32)],
     conv: usize,
-) -> (Global, bool) {
+) -> (Global, Work) {
     let lambda = &cx.program.lambdas[l.0 as usize];
     let (caps, p) = (lambda.captures, lambda.params);
     let state = caps + p;
@@ -1635,7 +1883,7 @@ fn make_lambda_twin(
         conv,
         next: state + 1 + lambda.body.frame,
         known: HashMap::default(),
-        hard: Default::default(),
+        work: Default::default(),
         why: Default::default(),
         consts: (consts.iter())
             .map(|(x, ty, tag)| (*x, (*ty, *tag)))
@@ -1680,7 +1928,7 @@ fn make_lambda_twin(
         },
         reuse: Reuse::None,
     };
-    (global, t.hard.get() > 0)
+    (global, t.work.get())
 }
 
 /// Whether `STITCHWORT_DIRECT_RESIDUALS` is set: each twin's residual folds
@@ -1705,9 +1953,9 @@ struct T<'a, 'b> {
     /// Slots bound to a closure literal or a computation that `T` reads
     /// through where the slot is applied or run.
     known: HashMap<Slot, Expr>,
-    /// How many residual folds the body has, not counting direct entries'
-    /// fallbacks: a twin with any is partial, and is no closure's entry.
-    hard: std::cell::Cell<u32>,
+    /// What the body does so far. A twin with a residual fold is partial,
+    /// and is no closure's entry.
+    work: std::cell::Cell<Work>,
     /// What each residual fold runs, for `STITCHWORT_DIRECT_RESIDUALS`.
     why: std::cell::RefCell<Vec<String>>,
     /// Slots known to hold a constructor without fields: its type and tag.
@@ -1739,15 +1987,57 @@ impl T<'_, '_> {
         }
     }
 
+    /// `e` with slots of its own for the variables it binds: for code moved
+    /// into the scope of variables it wasn't in, one of which may have a
+    /// slot `e` binds. (The lowerer numbers slots by depth,
+    /// so the first `let` inside a slot's value has that very slot.)
+    fn fresh_binders(&mut self, e: &Expr) -> Expr {
+        let mut bound: HashMap<Slot, Slot> = HashMap::default();
+        super::walk_expr(e, |e| match e {
+            Expr::Let(x, _, _) => {
+                bound.entry(*x).or_insert_with(|| self.fresh());
+            }
+            Expr::Match(_, _, arms) => {
+                for (_, x) in arms.iter().flat_map(|a| &a.fields) {
+                    bound.entry(*x).or_insert_with(|| self.fresh());
+                }
+            }
+            _ => {}
+        });
+        let mut out = e.clone();
+        if bound.is_empty() {
+            return out;
+        }
+        // A slot bound in `e` isn't read from outside it: it would be bound
+        // again while in scope.
+        let moved = |x: &mut Slot| *x = bound.get(x).copied().unwrap_or(*x);
+        let mut stack = vec![&mut out];
+        while let Some(e) = stack.pop() {
+            match e {
+                Expr::Local(x) | Expr::Let(x, _, _) => moved(x),
+                Expr::Match(_, _, arms) => {
+                    (arms.iter_mut().flat_map(|a| &mut a.fields)).for_each(|(_, x)| moved(x));
+                }
+                _ => {}
+            }
+            children_mut(e, &mut stack);
+        }
+        out
+    }
+
+    /// The value a slot is known to hold, to be read in its place.
+    fn known(&mut self, x: Slot) -> Option<Expr> {
+        let value = self.known.get(&x).cloned()?;
+        Some(self.fresh_binders(&value))
+    }
+
     /// `f` as a closure literal, if it is one or a slot known to hold one.
-    fn closure(&self, f: &Expr) -> Option<Expr> {
+    fn closure(&mut self, f: &Expr) -> Option<Expr> {
         match f {
             Expr::Closure(..) => Some(f.clone()),
-            Expr::Local(x) => self
-                .known
-                .get(x)
-                .filter(|v| matches!(v, Expr::Closure(..)))
-                .cloned(),
+            Expr::Local(x) if matches!(self.known.get(x), Some(Expr::Closure(..))) => {
+                self.known(*x)
+            }
             _ => None,
         }
     }
@@ -1831,18 +2121,21 @@ impl T<'_, '_> {
         }
     }
 
-    /// Writes this body's residual folds to standard error
+    /// Notes this body's residual folds, for standard error
     /// (`STITCHWORT_DIRECT_RESIDUALS`).
-    fn report(&self, name: &str) {
-        let why = self.why.borrow();
+    fn report(&mut self, name: &str) {
+        let why = self.why.get_mut();
         if !why.is_empty() {
-            eprintln!("residual in {name}: {}", why.join("; "));
+            let line = format!("residual in {name}: {}", why.join("; "));
+            self.twins.report.push(line);
         }
     }
 
     /// The residual fold: `c` run by today's runtime from state `s`.
     fn residual(&self, c: &Expr, s: Slot) -> Expr {
-        self.hard.set(self.hard.get() + 1);
+        let mut work = self.work.get();
+        work.folds += 1;
+        self.work.set(work);
         if residuals_reported() {
             self.why.borrow_mut().push(self.describe(c));
         }
@@ -2054,10 +2347,7 @@ impl T<'_, '_> {
                 }
                 body
             }
-            Expr::Local(x) if self.known.contains_key(x) => {
-                let known = self.known[x].clone();
-                self.comp(&known, s, depth)
-            }
+            Expr::Local(x) if let Some(known) = self.known(*x) => self.comp(&known, s, depth),
             // A constant computation the optimiser lifted out
             // (`bumpBy.%match1 = Done(UnitValue)`): its body reads no slot,
             // and the IR is pure, so it is read in place, if building it
@@ -2169,6 +2459,8 @@ impl T<'_, '_> {
         if matches!(k, Expr::DoneK) {
             return self.comp(first, s, depth);
         }
+        // It moves into the scope of what `first` binds.
+        let k = &self.fresh_binders(k);
         let head = self.comp(first, s, depth);
         let s1 = self.fresh();
         let known = self.closure(k);
@@ -2258,6 +2550,7 @@ impl T<'_, '_> {
                 vec![op.clone(), Expr::Local(s)],
             )),
             Kind::Tail => {
+                self.work.get_mut().answered += 1;
                 self.size += size(e);
                 let base = self.frame(d.frame.max(4));
                 let body = rename(e, &|x| Some(base + x), &[], 0)?;
@@ -2462,6 +2755,9 @@ impl T<'_, '_> {
         if let Some(id) = self.twins.ids.get(&(of.clone(), self.conv)) {
             return Some(*id);
         }
+        if self.twins.skip.contains(&(of.clone(), self.conv)) {
+            return None;
+        }
         let cost = match &of {
             Of::Fun(g, _) => match &self.cx.program.globals[g.0 as usize].kind {
                 GlobalKind::Function { body, .. } => size(&body.expr),
@@ -2515,6 +2811,15 @@ impl T<'_, '_> {
                 _ => false,
             })
             .take(MAX_TABLE - lambdas.len())
+            .collect();
+        // A twin not worth making has a residual fold or calls one that
+        // does, so it wouldn't be listed; `None` below is the allowance's.
+        let skip = |of: &Of| self.twins.skip.contains(&(of.clone(), self.conv));
+        let lambdas: Vec<LambdaId> = (lambdas.into_iter())
+            .filter(|l| !skip(&Of::Lambda(*l, Rc::from([]))))
+            .collect();
+        let functions: Vec<GlobalId> = (functions.into_iter())
+            .filter(|g| !skip(&Of::Fun(*g, Rc::from([]))))
             .collect();
         let mut entries = Vec::new();
         for l in lambdas {

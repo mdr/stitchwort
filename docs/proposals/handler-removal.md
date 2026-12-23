@@ -178,7 +178,9 @@ and one set of twins.
   doesn't, with answer `r`.
 
 A handler **qualifies** as a convention if it is at the closed row (the
-fold is under `%EffectRunPure`), and every clause is Tail or Abort on
+fold is `%EffectFoldStateComp` under `%EffectRunPure`, for a handler
+written for a closed row, or `%EffectFoldState`, for one written for any
+row, such as `State.run`, and used at the empty one: SW-7542), and every clause is Tail or Abort on
 fusion's and the classifier's reading. `runFrom` does. A handler with a
 General clause doesn't qualify, and keeps today's path whole (§3).
 

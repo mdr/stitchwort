@@ -1403,8 +1403,8 @@ pub(super) fn check_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result
 pub(super) enum Special {
     /// The expression, checked.
     Done(Term),
-    /// The expected type, forced: a plain value is expected, for
-    /// [`check_value`].
+    /// The expected type, forced (but a membership may be left as written):
+    /// a plain value is expected, for [`check_value`].
     Value(Value),
 }
 
@@ -1468,6 +1468,17 @@ pub(super) fn check_special(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Resu
         return Ok(Special::Done(term));
     }
     name_unknown_type(cx, expr, named)?;
+    // `byDecision` for a membership in a written list: its `p` is solved
+    // with the membership, which `auto` decides far faster than the chain of
+    // equations it computes to (`auto.rs`, `decide_listed_membership`).
+    if let Expr::Var(name) = expr
+        && !name.text.starts_with(char::is_uppercase)
+        && let written @ Value::Call(id, ..) =
+            stitchwort_core::value::force_solved(&g, named.clone())?
+        && g.env.registry().is_def(Builtin::ListMem, id)
+    {
+        return Ok(Special::Value(written));
+    }
     Ok(Special::Value(expected))
 }
 
