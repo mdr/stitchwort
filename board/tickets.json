@@ -69322,16 +69322,16 @@
     {
       "id": 7479,
       "title": "Array.replicate clones every element, 21 instructions each (SW-7470)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec: Value::repeated; replicate 20M elements 1,133M -> 852M (plain), 3,116M -> 2,716M (shared cell) instructions. Unit test value::tests::repeated_counts_each_copy_once. See docs/performance/log.md.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69425,16 +69425,16 @@
     {
       "id": 7486,
       "title": "[Sonnet] List.toMap on pairs already in key order takes 1,800 instructions a pair (SW-7482)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "22 Dec 23:54: started with SW-7479, expected 45 min.",
+      "body": "22 Dec 23:54: started with SW-7479, expected 45 min.\n\n23 Dec: toMap probe 447M -> 296M instructions above building the list (1,790 -> 1,180 a pair): buildFuel writes out joinBuilt and makes one-key nodes directly. Derived Ord is not the cost (about 5% of samples). dijkstra 9.32 -> 9.15 G, memory-game 12.86 -> 12.44 G (both changes). See docs/performance/log.md.\nModel result: Sonnet, worked, 12 min (est. 45, both tickets).",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
