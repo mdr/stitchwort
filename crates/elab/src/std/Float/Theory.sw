@@ -563,13 +563,13 @@ theorem Float.Theory.pow2Pow ∀ (k: Nat): Float.Model.pow2 k = Nat.pow 2 k := m
 --| `b` is the number of binary digits of a positive `n`: `n < 2^b <= 2n`.
 def Float.Theory.IsBitLength (n b: Nat): Prop := (n < Nat.pow 2 b) ∧ (Nat.pow 2 b ≤ n + n)
 
-theorem Float.Theory.bitLengthSlowZero ∀ (fuel: Nat): Float.Model.bitLengthSlow fuel 0 = 0 := match fuel with
+theorem Float.Theory.bitLengthSlowZero ∀ (fuel: Nat): Nat.bitLengthFuel fuel 0 = 0 := match fuel with
   | Zero | Succ _ => byComputing
 
 theorem Float.Theory.bitLengthSlowSpec ∀ (fuel n: Nat)
     (pos: 0 < n)
     (h: n < Nat.pow 2 fuel):
-    Float.Theory.IsBitLength n (Float.Model.bitLengthSlow fuel n) :=
+    Float.Theory.IsBitLength n (Nat.bitLengthFuel fuel n) :=
   match fuel with
     | Zero => arithmetic
     | Succ fuel =>
@@ -581,7 +581,7 @@ theorem Float.Theory.bitLengthSlowSpec ∀ (fuel n: Nat)
           | True => rewrite z.read, Float.Theory.bitLengthSlowZero fuel then Both arithmetic arithmetic
           | False =>
             let ne: Nat.divFuel n n 2 ≠ 0 := Nat.equalFalse (Nat.divFuel n n 2) 0 z
-            let ih: Float.Theory.IsBitLength (Nat.divFuel n n 2) (Float.Model.bitLengthSlow fuel (Nat.divFuel n n 2)) :=
+            let ih: Float.Theory.IsBitLength (Nat.divFuel n n 2) (Nat.bitLengthFuel fuel (Nat.divFuel n n 2)) :=
               Float.Theory.bitLengthSlowSpec fuel (Nat.divFuel n n 2) arithmetic arithmetic
             Both (arithmetic [ih.left]) (arithmetic [ih.right])
 
@@ -591,34 +591,24 @@ def Float.Theory.powersFit: (powers: List Nat) → (width: Nat) → Bool
   | [], _ => True
   | [p, ..rest], width => Nat.equal p (Float.Model.pow2 width) ∧ Float.Theory.powersFit rest (Nat.divFuel width width 2)
 
+--| `powersFit`, with `Nat.pow` for `pow2`: the form [`Nat.bitLengthByEq`] takes.
+theorem Float.Theory.powersFitNat ∀ (powers: List Nat) (width: Nat)
+    (fit: Float.Theory.powersFit powers width = True):
+    Nat.powersFit powers width = True :=
+  match powers with
+    | [] => byComputing
+    | [p, ..rest] =>
+      let Both powFit restFit := fit
+      let isPower: p = Nat.pow 2 width := Eq.trans powFit.read (Float.Theory.pow2Pow width)
+      Both isPower (Float.Theory.powersFitNat rest (width / 2) restFit)
+
 theorem Float.Theory.bitLengthBySpec ∀ (powers: List Nat) (width n: Nat)
     (fit: Float.Theory.powersFit powers width = True)
     (pos: 0 < n):
-    Float.Theory.IsBitLength n (Float.Model.bitLengthBy powers width n) :=
-  match powers with
-    | [] => Float.Theory.bitLengthSlowSpec n n pos (Nat.ltPowTwo n)
-    | [p, ..rest] =>
-      let Both powFit restFit := fit
-      let pe: p = Nat.pow 2 width := Eq.trans powFit.read (Float.Theory.pow2Pow width)
-      let ppos: 0 < p := rewrite pe then Nat.powSuccPos 1 width
-      match z: Nat.equal (Nat.divFuel n n p) 0 with
-        | True => Float.Theory.bitLengthBySpec rest (Nat.divFuel width width 2) n restFit pos
-        | False =>
-          let ne: Nat.divFuel n n p ≠ 0 := Nat.equalFalse (Nat.divFuel n n p) 0 z
-          let low: Nat.divFuel n n p * p ≤ n := Nat.divFuelLe n n p
-          let high: n < Succ (Nat.divFuel n n p) * p := Nat.divFuelBound n n p (Nat.nonzeroOfPos p ppos) (Nat.leRefl n)
-          let ih: Float.Theory.IsBitLength
-            (Nat.divFuel n n p)
-            (Float.Model.bitLengthBy rest (Nat.divFuel width width 2) (Nat.divFuel n n p)) :=
-            Float.Theory.bitLengthBySpec rest (Nat.divFuel width width 2) (Nat.divFuel n n p) restFit arithmetic
-          let b: Nat := Float.Model.bitLengthBy rest (Nat.divFuel width width 2) (Nat.divFuel n n p)
-          let up: Succ (Nat.divFuel n n p) * p ≤ Nat.pow 2 b * p :=
-            Nat.leMulRight (Succ (Nat.divFuel n n p)) (Nat.pow 2 b) p ih.left
-          let down: Nat.pow 2 b * p ≤ (Nat.divFuel n n p + Nat.divFuel n n p) * p :=
-            Nat.leMulRight (Nat.pow 2 b) (Nat.divFuel n n p + Nat.divFuel n n p) p ih.right
-          let split: (Nat.divFuel n n p + Nat.divFuel n n p) * p = Nat.divFuel n n p * p + Nat.divFuel n n p * p :=
-            Nat.mulDistribRight (Nat.divFuel n n p) (Nat.divFuel n n p) p
-          rewrite Nat.powAdd 2 width b, <- pe then Both arithmetic arithmetic
+    Float.Theory.IsBitLength n (Nat.bitLengthBy powers width n) :=
+  rewrite Nat.bitLengthByEq powers width n (Float.Theory.powersFitNat powers width fit),
+      <- Nat.bitLengthFuelEq n n (Nat.ltPowTwo n) then
+    Float.Theory.bitLengthSlowSpec n n pos (Nat.ltPowTwo n)
 
 --| `bitLength` gives the number of binary digits.
 theorem Float.Theory.bitLengthSpec ∀ (n: Nat) (pos: 0 < n): Float.Theory.IsBitLength n (Float.Model.bitLength n) :=
