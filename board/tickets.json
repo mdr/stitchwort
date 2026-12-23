@@ -1,5 +1,5 @@
 {
-  "next": 7695,
+  "next": 7697,
   "tickets": [
     {
       "id": 47,
@@ -72551,17 +72551,19 @@
     {
       "id": 7680,
       "title": "Paper: running a service: one executable, a container, starting, stopping without dropping requests, health, settings, crashes",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "What an operator needs from the first service and what the runtime must provide.",
+      "body": "What an operator needs from the first service and what the runtime must provide.\n\n23 Dec 19:55: samples rerun by the orchestrator, and findings 1 and 2 reproduced: a built program's 'started' line is neither shown while it runs nor written when SIGTERM ends it. Held for Matt until a service is near running: is the first place it runs a Linux container? [rec: yes]. Model result: Fable, worked, 13 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "c6bc0d22c0"
+      ]
     },
     {
       "id": 7681,
@@ -72767,6 +72769,36 @@
       ],
       "epic": "microservice",
       "body": "Found by SW-7668. Every service would write this.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7695,
+      "title": "A built program holds its output until it reads input or ends, and loses it when a signal ends it; it also ignores the stack and step limits' settings",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/running-a-service.md, findings 1 to 4; reproducer docs/proposals/running-a-service/failing.sw and signals.py. stitchwort run keeps the line.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7696,
+      "title": "A graceful stop: finish the request in hand when asked to stop (stop.heed, stop.asked, net.accept answers stopping)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/running-a-service.md stage C; after connections and Service.loop exist (host-abilities.md stages 3 and 4).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
