@@ -302,7 +302,32 @@ test "what a request logs" :=
   Log.toList (() => Http.answer respond (Http.Test.get "/zones/2")) == (["asked for zone 2"], Http.ok "zone 2")
 ```
 
-The routes are written inside a function from a request to a response, and `Log` goes on that function's arrow beside the two abilities every service has: `Throw ApiError` for refusals and `Fail`. `Http.Routes.respond routes request` finds the route and runs its handler. A test handles `Log` round `Http.answer`, here by collecting the lines, so it can check what a request logged as well as what it was answered. A `main` does the same round `Http.serve`, with a handler that prints. The example is [examples/logging-service.sw](examples/logging-service.sw).
+The routes are written inside a function from a request to a response, and `Log` goes on that function's arrow beside the two abilities every service has: `Throw ApiError` for refusals and `Fail`. `Http.Routes.respond routes request` finds the route and runs its handler. A test handles `Log` round `Http.answer`, here by collecting the lines, so it can check what a request logged as well as what it was answered.
+
+`main` handles `Log` too, round the server, with a handler that prints:
+
+<!-- snippet: logging-service.sw#main -->
+```stitchwort
+--| Runs a computation, printing each line it logs.
+def Log.print (prog: () → {Log, IO | e} r): {IO | e} r :=
+  handle prog() with
+    | return x => x
+    | Log.log line, k =>
+      IO.print line
+      k ()
+
+def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
+```
+
+`Http.serveWith respond` is the server of `Http.serve` for a service written as a function, which is the form to use when handlers perform an ability of your own; `Http.serve routes` is for a plain list. The example is [examples/logging-service.sw](examples/logging-service.sw):
+
+```sh
+$ stitchwort run logging-service.sw
+listening on 127.0.0.1:8080
+asked for zone 2
+```
+
+The second line appeared when another terminal ran `curl localhost:8080/zones/2`, which was answered `"zone 2"`.
 
 ## One thing proved
 
@@ -343,4 +368,5 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
 - One connection at a time. A slow request holds up the next.
 - No keep-alive: each connection carries one request, then closes.
 - No sign-in and no logging built in: the server prints a line when it starts and one for each 500, and anything more is an ability of your own, as above.
+- A handler can't call `IO.print` itself: the server performs `IO`, and a row holds an ability once, so it is refused (`E-DUPLICATE`). Give the handler an ability of your own and handle it round the server, as the logging service does.
 - No TLS: put it behind a proxy that has it.

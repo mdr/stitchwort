@@ -1,5 +1,5 @@
 -- Chapter 12: a service whose handlers perform an ability of their own.
-import Std (Fail, Http, List, Nat, Text, Throw)
+import Std (Fail, Http, IO, List, Nat, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Response, Route)
 import Std.Http.Method (Get)
 
@@ -31,3 +31,15 @@ def respond (request: Http.Request): {Throw ApiError, Fail, Log} Response :=
 test "what a request logs" :=
   Log.toList (() => Http.answer respond (Http.Test.get "/zones/2")) == (["asked for zone 2"], Http.ok "zone 2")
 -- end respond
+
+-- begin main
+--| Runs a computation, printing each line it logs.
+def Log.print (prog: () → {Log, IO | e} r): {IO | e} r :=
+  handle prog() with
+    | return x => x
+    | Log.log line, k =>
+      IO.print line
+      k ()
+
+def main(): {IO, Fail, Partial} () := Log.print (() => Http.serveWith respond)
+-- end main
