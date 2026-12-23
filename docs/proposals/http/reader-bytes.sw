@@ -41,9 +41,6 @@ def isTokenByte (byte: Byte): Bool := isTokenNat byte.value
 
 def lowerNat (b: Nat): Nat := if 65 ≤ b ∧ b ≤ 90 then b + 32 else b
 
---| The bytes with ASCII capitals in lower case: a new buffer.
-def lowered (bytes: Bytes): Bytes := Bytes.fromNats (bytes.toNats.map lowerNat)
-
 def crlf: Bytes := "\r\n".utf8
 
 def blankLine: Bytes := "\r\n\r\n".utf8
@@ -61,21 +58,11 @@ def headEnd (limit: Nat) (bytes: Bytes): Scan := match (bytes.take (limit + 4)).
   | Some at => Found (at + 4)
   | None => if limit < bytes.length then TooLong else Short
 
-def isBlank (byte: Byte): Bool := byte.value == 32 ∨ byte.value == 9
-
---| The bytes without the blanks at their end.
-def dropBlanksAtEnd (bytes: Bytes): (fuel: Nat) → Bytes
-  | 0 => bytes
-  | Succ fuel =>
-    match bytes.get (bytes.length - 1) with
-      | Some last => if isBlank last then dropBlanksAtEnd (bytes.take (bytes.length - 1)) fuel else bytes
-      | None => bytes
-
 --| A field's value up to its CRLF, without the blanks round it. A bare CR
 --| or LF, or another control byte, is no value (RFC 9112 §2.2, §5.5).
 def fieldValue (bytes: Bytes): Option (Bytes, Bytes) :=
   let (value, rest) := bytes.span (byte => byte.value == 9 ∨ (32 ≤ byte.value ∧ byte.value ≠ 127))
-  if rest.startsWith crlf then Some (dropBlanksAtEnd value value.length, rest.drop 2) else None
+  if rest.startsWith crlf then Some (value.dropEndWhile Byte.isBlank, rest.drop 2) else None
 
 --| The header lines up to the blank one. A line that starts with a blank
 --| (obsolete folding), or has a blank before its colon, has no name where
@@ -89,8 +76,8 @@ def fields (fuel: Nat) (acc: List (Bytes, Bytes)) (bytes: Bytes): Read (List (By
         let (name, rest) := bytes.span isTokenByte
         if name.isEmpty then Bad 400 "a header line needs a name"
         else if rest.startsWith ":".utf8 then
-          match fieldValue (rest.drop 1 |> .span isBlank).snd with
-            | Some (value, rest) => fields fuel [(lowered name, value), ..acc] rest
+          match fieldValue (rest.drop 1 |> .dropWhile Byte.isBlank) with
+            | Some (value, rest) => fields fuel [(name.toAsciiLower, value), ..acc] rest
             | None => Bad 400 "a header's value has a control byte or a bare line end"
         else Bad 400 "a header's name is followed at once by a colon"
 
@@ -119,14 +106,19 @@ def transferEncoding: Bytes := "transfer-encoding".utf8
 
 def chunked: Bytes := "chunked".utf8
 
+--| The decimal number `value`'s digits and then these bytes write, if they
+--| are all digits. It stops because each step's rest is shorter
+--| (`Bytes.unconsLength`): no fuel.
 @[tailrec]
-def decimal (value: Nat) (bytes: Bytes) (fuel: Nat): Option Nat := match fuel with
-  | 0 => Some value
-  | Succ fuel =>
-    match bytes.uncons with
-      | Some (byte, rest) =>
-        if 48 ≤ byte.value ∧ byte.value ≤ 57 then decimal (value * 10 + (byte.value - 48)) rest fuel else None
-      | None => Some value
+def decimal (value: Nat) (bytes: Bytes): Option Nat
+    decreasing bytes.length
+:=
+  match found: bytes.uncons with
+    | Some (byte, rest) =>
+      if 48 ≤ byte.value ∧ byte.value ≤ 57 then
+        decimal (value * 10 + (byte.value - 48)) rest [decreasing := Bytes.unconsLength bytes byte rest found]
+      else None
+    | None => Some value
 
 type Framing =
   | Length (bytes: Nat)
@@ -141,13 +133,13 @@ def framing (headers: List (Bytes, Bytes)): Framing :=
   let encodings := headers.filter (header => header.fst == transferEncoding) |> .map (.snd)
   match (lengths, encodings) with
     | ([], []) => Length 0
-    | ([], [encoding]) => if lowered encoding == chunked then Chunked else BadFraming 501 "only chunked is read"
+    | ([], [encoding]) => if encoding.toAsciiLower == chunked then Chunked else BadFraming 501 "only chunked is read"
     | ([], _) => BadFraming 400 "more than one Transfer-Encoding"
     | ([length, ..others], []) =>
       if others.all (== length) then
         if length.isEmpty then BadFraming 400 "an empty Content-Length"
         else
-          match decimal 0 length length.length with
+          match decimal 0 length with
             | Some n => Length n
             | None => BadFraming 400 "Content-Length isn't a number"
       else BadFraming 400 "two Content-Lengths that differ"
@@ -163,16 +155,19 @@ def hexValue (b: Nat): Option Nat :=
   else if 65 ≤ b ∧ b ≤ 70 then Some (b - 55)
   else None
 
+--| The hexadecimal digits at the front: their value after `value`'s, how
+--| many there were after `digits`, and the bytes after them.
 @[tailrec]
-def hex (value digits: Nat) (bytes: Bytes) (fuel: Nat): (Nat, Nat, Bytes) := match fuel with
-  | 0 => (value, digits, bytes)
-  | Succ fuel =>
-    match bytes.uncons with
-      | Some (byte, rest) =>
-        match hexValue byte.value with
-          | Some digit => hex (value * 16 + digit) (digits + 1) rest fuel
-          | None => (value, digits, bytes)
-      | None => (value, digits, bytes)
+def hex (value digits: Nat) (bytes: Bytes): (Nat, Nat, Bytes)
+    decreasing bytes.length
+:=
+  match found: bytes.uncons with
+    | Some (byte, rest) =>
+      match hexValue byte.value with
+        | Some digit =>
+          hex (value * 16 + digit) (digits + 1) rest [decreasing := Bytes.unconsLength bytes byte rest found]
+        | None => (value, digits, bytes)
+    | None => (value, digits, bytes)
 
 --| Whether these are the first bytes of a line end, with more to come.
 def startsLineEnd (bytes: Bytes): Bool := bytes == "\r".utf8
@@ -183,7 +178,7 @@ def startsLineEnd (bytes: Bytes): Bool := bytes == "\r".utf8
 def chunks (fuel left: Nat) (acc: List Bytes) (bytes: Bytes): Read Bytes := match fuel with
   | 0 => Bad 400 "too many chunks"
   | Succ fuel =>
-    let (size, digits, rest) := hex 0 0 bytes bytes.length
+    let (size, digits, rest) := hex 0 0 bytes
     if rest.isEmpty then More
     else if digits == 0 then Bad 400 "a chunk needs a size"
     else if size == 0 ∧ rest.startsWith blankLine then Done (Bytes.concat acc.reverse) (rest.drop 4)
