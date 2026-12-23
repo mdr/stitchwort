@@ -27,6 +27,27 @@
 //! one ([`maps`]); a twin is made for a function and a view, and what it
 //! raises is named as the handler's own row has it.
 //!
+//! **A catch inside** (SW-7581; docs/proposals/open-row-handlers.md §2.2).
+//! An inner handler of another ability none of whose clauses resumes, and
+//! which passes every other operation on (`Fail.toResult` inside `State`
+//! code, or a program's own), doesn't change what the convention's handler
+//! sees: its operations go by, and one of the catch's own ends the code
+//! under it there, since no clause continues it. So the code under it is
+//! direct code that may also raise the catch's operations, and the catch is
+//! a match on its result ([`T::caught`]). The state in a `Raised` is the
+//! state at that operation, and the catch's clause goes on from it: the
+//! convention's handler is outside the catch, so the state is kept. Whether
+//! an operation never resumes is read from the catch's clauses here (none
+//! mentions its `k`), not from the operation's type.
+//!
+//! Code under catches is of a row with their abilities before the
+//! handler's, so it too has a [`View`]: under `n` catches an operation is
+//! `L` of the innermost catch's, or `R` of one of the row around it, and a
+//! `Raised` names it so. Each catch takes its `L`s and passes on the rest
+//! with the `R` taken off, so what reaches the convention's handle site is
+//! named as its own row has it. A residual fold under catches uses a
+//! dispatch that raises their operations ([`caught_dispatch`]).
+//!
 //! **The result of direct code.** `T(c, s)` computes `Direct_C(c, s)`: run
 //! `c` under the handler from state `s`, giving `Done(v, s′)` (it returned
 //! `v`) or `Raised(o, s′)` (it performed `o`, whose clause never resumes;
@@ -57,6 +78,7 @@
 //! | `let`, `match`, `if`, `switch` | the same, `T` in the body or arms |
 //! | `translate m c`, under a handler whose row holds other abilities | `T(c, s)` in the view through `m`, if `m` only renames operations |
 //! | `handle c with inner`, `inner` transparent (§2.8: every clause forwards its operation unchanged, or never resumes and catches one that is Abort here) | `match T(c, s) { Done(v, s₁) => T(inner's return clause on v, s₁); Raised(o, s₁) => T(inner's clause for o, s₁), or the same `Raised` if it forwards o }` |
+//! | `handle c with inner`, `inner` a catch of another ability (below) | `match T′(c, s) { Done(v, s₁) => T(inner's return clause on v, s₁); Raised(L o, s₁) => T(inner's clause for o, s₁); Raised(R o, s₁) => Raised(o, s₁) }`, `T′` in the view under the catch |
 //! | anything else (`apply g(…)` of an unknown function, a variable, another handler) | the residual fold |
 //!
 //! When `T(c₁, s)` is a chain of `let`s ending in a `Done` or a `Raised`
@@ -356,13 +378,30 @@ struct View {
     /// How `c`'s operations are renamed to the handler's.
     rules: Vec<Rule>,
     /// The signature maps that do it, the innermost first, for a residual
-    /// fold.
+    /// fold. Not used under a catch, where [`View::dispatch`] renames.
     maps: Vec<Rc<Expr>>,
+    /// The catching handlers between the computation and the convention's,
+    /// the outermost first, each by its ability's type ([`T::caught`]). The
+    /// computation's row is then the handler's with those abilities put
+    /// before it, the innermost first: an operation is `L` of the innermost
+    /// catch's, or `R` of one of the row around that catch. `rules` rename
+    /// to that row, and a `Raised` under the catches names its operation
+    /// so; each catch takes its own and strips the `R` from the rest.
+    catches: Vec<TypeId>,
+    /// Under a catch, the residual fold's dispatch: the handler's, with
+    /// the renaming done first and each catch's operations raised
+    /// ([`caught_dispatch`]).
+    dispatch: Option<LambdaId>,
 }
 
 /// The most views in a program; a computation that needs one more is a
 /// residual fold.
 const MAX_VIEWS: usize = 256;
+
+/// The most catches a view may be under. A function that catches around a
+/// call of itself would otherwise ask for a view, and twins, per level; past
+/// this the catch is a residual fold.
+const MAX_CATCHES: usize = 3;
 
 /// The types and shapes the rules match on.
 struct Cx<'a> {
@@ -416,6 +455,9 @@ struct Twins {
     skip: HashSet<(Of, usize)>,
     /// What `STITCHWORT_DIRECT_RESIDUALS` writes, once the pass is done.
     report: Vec<String>,
+    /// The lambdas made for views ([`View::dispatch`]), to follow the
+    /// program's own: kept from one translation to the next, like the views.
+    lambdas: Vec<crate::ir::Lambda>,
 }
 
 /// A table of direct entries: its constant, and its index by lambda.
@@ -650,11 +692,14 @@ pub(super) fn apply(
             convention,
             rules: maps::identity(),
             maps: Vec::new(),
+            catches: Vec::new(),
+            dispatch: None,
         })
         .collect();
+    let mut lambdas = Vec::new();
     let mut rounds = 1;
     let round = loop {
-        let round = translate(&cx, n, views, skip.clone());
+        let mut round = translate(&cx, n, views, lambdas, skip.clone());
         let lost = losing(&round.calls, &round.work);
         let before = skip.len();
         skip.extend(
@@ -666,6 +711,7 @@ pub(super) fn apply(
             break round;
         }
         views = round.twins.views;
+        lambdas = std::mem::take(&mut round.twins.lambdas);
         rounds += 1;
     };
     let Round {
@@ -747,6 +793,7 @@ pub(super) fn apply(
         made.into_iter()
             .map(|t| t.expect("every twin asked for is made")),
     );
+    program.lambdas.append(&mut twins.lambdas);
     empty_unused_twins(program, n);
     program
         .globals
@@ -786,7 +833,13 @@ const MAX_ROUNDS: usize = 8;
 
 /// Rewrites the handle sites of `cx`'s program and makes the twins they
 /// need, except `skip`'s. Twin `i` is global `n + i`.
-fn translate(cx: &Cx, n: usize, views: Vec<View>, skip: HashSet<(Of, usize)>) -> Round {
+fn translate(
+    cx: &Cx,
+    n: usize,
+    views: Vec<View>,
+    lambdas: Vec<crate::ir::Lambda>,
+    skip: HashSet<(Of, usize)>,
+) -> Round {
     let program = cx.program;
     let mut twins = Twins {
         views,
@@ -800,6 +853,7 @@ fn translate(cx: &Cx, n: usize, views: Vec<View>, skip: HashSet<(Of, usize)>) ->
         tables: HashMap::default(),
         skip,
         report: Vec::new(),
+        lambdas,
     };
     let mut places = vec![Place::Entry];
     places.extend((0..program.globals.len()).map(Place::Global));
@@ -1702,6 +1756,210 @@ fn convention(
     }
 }
 
+/// Whether the `let`s of `e`, or what they end in, hold a handler's fold
+/// that runs slot `x` as its computation.
+fn handled_below(e: &Expr, x: Slot) -> bool {
+    let runs = |e: &Expr| {
+        let mut e = e;
+        while let Expr::Let(_, _, b) = e {
+            e = b;
+        }
+        matches!(e, Expr::Prim(PrimOp::Effect(
+            EffectOp::FoldIn | EffectOp::FoldLazy | EffectOp::FoldForwarding), a)
+            if matches!(a.last(), Some(Expr::Local(y)) if *y == x))
+    };
+    let mut e = e;
+    while let Expr::Let(_, v, b) = e {
+        if runs(v) {
+            return true;
+        }
+        e = b;
+    }
+    runs(e)
+}
+
+/// How a fold whose skipped clauses are `table`
+/// ([`crate::effect::Forwards`]) renames the other abilities' operations as
+/// it passes them on: the rules after the table's `|`. `None` if its
+/// generated forward isn't one the runtime skips.
+fn forward_rules(table: &str) -> Option<Vec<Rule>> {
+    let (_, rules) = table.split_once('|')?;
+    let side =
+        |digits: &str| -> Option<Vec<u32>> { digits.chars().map(|c| c.to_digit(2)).collect() };
+    let mut out = Vec::new();
+    for rule in rules.split(';').filter(|r| !r.is_empty()) {
+        let (from, to) = rule.split_once(':')?;
+        out.push(Rule {
+            from: side(from)?,
+            to: side(to)?,
+        });
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// Whether `rest`, what a handler's dispatch does with operation `o` of the
+/// other abilities, only performs it again and resumes with its answer:
+/// `bind(Call(o, done-k), k)` or `Call(o, k)`, with `k` as it is or as a
+/// lambda that only applies it. That is the forward the elaborator
+/// generates for a handler written for any row around its own ability.
+fn passes_on<'e>(program: &Program, comp: TypeId, rest: &'e Expr, o: Slot, k: Slot) -> bool {
+    let mut bound: HashMap<Slot, &'e Expr> = HashMap::default();
+    let mut e = rest;
+    while let Expr::Let(x, v, b) = e {
+        if *x == o || *x == k {
+            return false;
+        }
+        bound.insert(*x, v);
+        e = b;
+    }
+    let read = |e: &'e Expr| -> &'e Expr {
+        match e {
+            Expr::Local(x) => bound.get(x).copied().unwrap_or(e),
+            _ => e,
+        }
+    };
+    let resumes = |e: &'e Expr| match read(e) {
+        Expr::Local(x) => *x == k,
+        Expr::Closure(l, caps) => {
+            let lambda = &program.lambdas[l.0 as usize];
+            lambda.params == 1
+                && matches!(&lambda.body.expr, Expr::Apply(f, args)
+                    if matches!(&args[..], [Expr::Local(0)])
+                        && matches!(**f, Expr::Captured(i)
+                            if matches!(caps.get(i as usize), Some(Expr::Local(x)) if *x == k)))
+        }
+        _ => false,
+    };
+    // `Call(o, next)`, as it is or bound by a `let`.
+    let performed = |e: &'e Expr| -> Option<&'e Expr> {
+        match read(e) {
+            Expr::Ctor(t, tag, f) if *t == comp && *tag == program.shapes.call => match &f[..] {
+                [Expr::Local(x), next] if *x == o => Some(next),
+                _ => None,
+            },
+            _ => None,
+        }
+    };
+    match e {
+        Expr::Prim(PrimOp::Effect(EffectOp::Bind), a) if a.len() == 2 => {
+            performed(&a[0]).is_some_and(|next| matches!(next, Expr::DoneK)) && resumes(&a[1])
+        }
+        _ => performed(e).is_some_and(resumes),
+    }
+}
+
+/// The residual fold's dispatch for a view of `conv` under `catches`
+/// catches ([`View::catches`]), whose computations name operations as
+/// `rules` rename them: `conv`'s residual dispatch for the handler's own
+/// operations, and `Raised` for a catch's, each `Raised` naming the
+/// operation as renamed. `None` if the code can't be moved.
+fn caught_dispatch(
+    cx: &Cx,
+    conv: &Convention,
+    rules: &[Rule],
+    catches: usize,
+) -> Option<crate::ir::Lambda> {
+    let program = cx.program;
+    let (plus, left, right) = (cx.plus, program.shapes.left, program.shapes.right);
+    let original = &program.lambdas[conv.dispatch.0 as usize].body;
+    let mut next = original.frame.max(4);
+    let mut fresh = || {
+        next += 1;
+        next - 1
+    };
+    let renamed = fresh();
+    let all: Vec<&Rule> = rules.iter().collect();
+    let renaming = renaming(plus, [left, right], &all, 0, OP, &mut fresh)?;
+    // The operation with each catch's `R` taken off, the outermost first.
+    let inner: Vec<Slot> = (0..catches).map(|_| fresh()).collect();
+    let own = *inner.last()?;
+    let raised = || {
+        Expr::Ctor(
+            cx.step,
+            RAISED,
+            vec![Expr::Local(renamed), Expr::Local(STATE)],
+        )
+    };
+    let moved = |x: Slot| Some(if x == OP { own } else { x });
+    let mut body = rename(&original.expr, &moved, &[], 0)?;
+    clauses_of_mut(&mut body, own, plus, left, &mut |c| {
+        if classify(c) == Some(Kind::Abort) {
+            *c = raised();
+        }
+    });
+    for (i, slot) in inner.iter().enumerate().rev() {
+        let outer = if i == 0 { renamed } else { inner[i - 1] };
+        let mut arms = vec![
+            Arm {
+                ctor: left,
+                fields: vec![],
+                body: raised(),
+            },
+            Arm {
+                ctor: right,
+                fields: vec![(0, *slot)],
+                body,
+            },
+        ];
+        arms.sort_by_key(|a| a.ctor);
+        body = Expr::Match(Box::new(Expr::Local(outer)), MatchKind::Data(plus), arms);
+    }
+    Some(crate::ir::Lambda {
+        params: 4,
+        captures: 0,
+        body: Body {
+            frame: next,
+            expr: Expr::Let(renamed, Box::new(renaming), Box::new(body)),
+        },
+        dispatch: true,
+        origin: None,
+    })
+}
+
+/// The operation in slot `x`, which has had `depth` wraps taken off, renamed
+/// as `rules` say (those whose `from` starts with the wraps taken off).
+/// `None` if they aren't disjoint.
+fn renaming(
+    plus: TypeId,
+    sides: [u32; 2],
+    rules: &[&Rule],
+    depth: usize,
+    x: Slot,
+    fresh: &mut dyn FnMut() -> Slot,
+) -> Option<Expr> {
+    match rules {
+        [] => return Some(Expr::Unreachable),
+        [rule] if rule.from.len() == depth => {
+            return Some(
+                (rule.to.iter().rev())
+                    .fold(Expr::Local(x), |o, side| Expr::Ctor(plus, *side, vec![o])),
+            );
+        }
+        _ => {}
+    }
+    if rules.iter().any(|r| r.from.len() <= depth) {
+        return None;
+    }
+    let mut arms = Vec::new();
+    for side in sides {
+        let under: Vec<&Rule> = (rules.iter().copied())
+            .filter(|r| r.from[depth] == side)
+            .collect();
+        let inner = fresh();
+        arms.push(Arm {
+            ctor: side,
+            fields: vec![(0, inner)],
+            body: renaming(plus, sides, &under, depth + 1, inner, fresh)?,
+        });
+    }
+    arms.sort_by_key(|a| a.ctor);
+    Some(Expr::Match(
+        Box::new(Expr::Local(x)),
+        MatchKind::Data(plus),
+        arms,
+    ))
+}
+
 /// A dispatch body (`op` its operation's slot) for a row of one ability:
 /// the ability's type and its clauses' arms. `None` for a row of more, or
 /// a body of another shape.
@@ -1778,8 +2036,9 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
         consts: HashMap::default(),
         size: 0,
     };
-    let mut stack: Vec<&mut Expr> = vec![&mut expr];
-    while let Some(e) = stack.pop() {
+    let mut stack: Vec<(&mut Expr, Option<Rc<Scope>>)> = vec![(&mut expr, None)];
+    let mut children = Vec::new();
+    while let Some((e, scope)) = stack.pop() {
         if let Some((ret, dispatch, c, s0)) = site(e)
             && let Some(conv) = cx.convention(ret, dispatch)
         {
@@ -1788,19 +2047,134 @@ fn rewrite_sites(cx: &Cx, twins: &mut Twins, body: &Body) -> Option<Body> {
             // enclosing body: a site in a large function is as free to
             // inline as one in a small one.
             t.size = size(c);
+            let bound = bound_outside(&scope, c);
             // The walk goes on into the new code, which holds a copy of
             // each lambda it inlined, with the handle sites in it.
-            if let Some(new) = t.site(c, s0) {
+            if let Some(new) = t.site(c, s0, bound) {
                 *e = new;
             }
         }
-        children_mut(e, &mut stack);
+        match e {
+            Expr::Let(x, v, b) => {
+                // A computation or closure read once may be read where a
+                // handle site runs it, as one bound inside the site is
+                // ([`T::comp`]).
+                let read_once = |b: &Expr| {
+                    let mut reads = 0;
+                    super::walk_expr(b, |e| {
+                        reads += usize::from(matches!(e, Expr::Local(y) if y == x))
+                    });
+                    reads == 1
+                };
+                let value = (t.movable(v) && read_once(b)).then(|| (**v).clone());
+                let inner = Rc::new(Scope {
+                    slot: *x,
+                    value,
+                    parent: scope.clone(),
+                });
+                stack.push((v, scope));
+                stack.push((b, Some(inner)));
+            }
+            Expr::Match(x, _, arms) => {
+                stack.push((x, scope.clone()));
+                for arm in arms {
+                    let inner = arm.fields.iter().fold(scope.clone(), |parent, (_, slot)| {
+                        Some(Rc::new(Scope {
+                            slot: *slot,
+                            value: None,
+                            parent,
+                        }))
+                    });
+                    stack.push((&mut arm.body, inner));
+                }
+            }
+            _ => {
+                children_mut(e, &mut children);
+                stack.extend(children.drain(..).map(|e| (e, scope.clone())));
+            }
+        }
     }
     t.report("a handle site's body");
     Some(Body {
         frame: t.next,
         expr,
     })
+}
+
+/// A variable in scope at a point of a body, the innermost first: its slot,
+/// and its value if it is bound by a `let` to a closure or a computation
+/// that its scope reads once.
+struct Scope {
+    slot: Slot,
+    value: Option<Expr>,
+    parent: Option<Rc<Scope>>,
+}
+
+/// The variables in `scope` that computation `c` reads and whose value
+/// could as well be computed where `c` is: each with that value. The value's
+/// own variables must mean there what they meant at its `let`, so none of
+/// them is bound again in between.
+fn bound_outside(scope: &Option<Rc<Scope>>, c: &Expr) -> Vec<(Slot, Expr)> {
+    let mut out = Vec::new();
+    // The slots bound between a variable and `c`.
+    let mut inside: HashSet<Slot> = HashSet::default();
+    let mut node = scope;
+    while let Some(n) = node {
+        if !inside.contains(&n.slot)
+            && let Some(value) = &n.value
+            && mentions(c, n.slot)
+            && free(value)
+                .is_some_and(|free| free.iter().all(|y| *y != n.slot && !inside.contains(y)))
+        {
+            out.push((n.slot, value.clone()));
+        }
+        inside.insert(n.slot);
+        node = &n.parent;
+    }
+    out
+}
+
+/// The variables `e` reads from outside it. `None` if it nests too deeply
+/// to say.
+fn free(e: &Expr) -> Option<HashSet<Slot>> {
+    fn go(e: &Expr, bound: &mut Vec<Slot>, out: &mut HashSet<Slot>, depth: usize) -> Option<()> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let depth = depth + 1;
+        match e {
+            Expr::Local(x) => {
+                if !bound.contains(x) {
+                    out.insert(*x);
+                }
+            }
+            Expr::Let(x, v, b) => {
+                go(v, bound, out, depth)?;
+                bound.push(*x);
+                go(b, bound, out, depth)?;
+                bound.pop();
+            }
+            Expr::Match(x, _, arms) => {
+                go(x, bound, out, depth)?;
+                for arm in arms {
+                    bound.extend(arm.fields.iter().map(|(_, slot)| *slot));
+                    go(&arm.body, bound, out, depth)?;
+                    bound.truncate(bound.len() - arm.fields.len());
+                }
+            }
+            _ => {
+                let mut children = Vec::new();
+                super::push_children(e, &mut children);
+                for child in children {
+                    go(child, bound, out, depth)?;
+                }
+            }
+        }
+        Some(())
+    }
+    let mut out = HashSet::default();
+    go(e, &mut Vec::new(), &mut out, 0)?;
+    Some(out)
 }
 
 fn children_mut<'e>(e: &'e mut Expr, stack: &mut Vec<&'e mut Expr>) {
@@ -2130,12 +2504,47 @@ impl T<'_, '_> {
             // A function value applied, giving a computation: the IR is
             // pure, so it may run where it's read (`List.find`'s test).
             Expr::Apply(f, args) => plain(f) && args.iter().all(plain),
+            // A call likewise. If it gives something else, its one use
+            // isn't in a computation's place, and it stays where it is.
+            // Its arguments may be anything a `bind`'s may (a list
+            // literal the optimiser hasn't lifted out yet).
+            Expr::Call(..) => true,
             Expr::Ctor(t, _, _) => *t == self.cx.comp,
-            Expr::Prim(PrimOp::Effect(EffectOp::Bind), _) => true,
+            // A computation moved into another row may be the one a catch
+            // runs, whose row has the catch's ability too.
+            Expr::Prim(PrimOp::Effect(EffectOp::Bind | EffectOp::Translate), _) => true,
             // `Fail.ensure`, inlined and moved into the row: `let c = if …;
             // Translate(m, c)`. (Only here, as in `T::view_under`.)
-            _ => self.conv().others && self.gives_a_computation(v),
+            // A handler's fold whose result is a computation, with the
+            // clauses bound before it: a catch ([`T::caught`]).
+            _ if self.folds(v) => true,
+            _ => self.open() && self.gives_a_computation(v),
         }
+    }
+
+    /// Whether `v` is a handler's fold that gives a computation, after any
+    /// `let`s: at a row known to hold something, or of a carrier that is
+    /// always one.
+    fn folds(&self, v: &Expr) -> bool {
+        let mut e = v;
+        while let Expr::Let(_, _, b) = e {
+            e = b;
+        }
+        match e {
+            Expr::Prim(PrimOp::Effect(EffectOp::FoldLazy), _) => true,
+            Expr::Prim(PrimOp::Effect(EffectOp::FoldIn), a) => self.at_a_row(&a[0]),
+            Expr::Prim(PrimOp::Effect(EffectOp::FoldForwarding), a) => {
+                matches!(a[0], Expr::Erased) || self.at_a_row(&a[0])
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether `row`, a fold's row, is known to hold an ability: the fold's
+    /// result is then a computation.
+    fn at_a_row(&self, row: &Expr) -> bool {
+        self.constant(row)
+            .is_some_and(|(_, row)| row != self.cx.program.shapes.row_empty)
     }
 
     /// Whether a result of `v` is positively a computation.
@@ -2205,23 +2614,67 @@ impl T<'_, '_> {
     /// Only under a handler whose row holds other abilities, to leave what
     /// the others compile to as it was: the rule is as true for them.
     fn view_under(&mut self, m: &Expr) -> Option<usize> {
-        if !self.conv().others || !maps::closed(m) {
+        if !self.open() || !maps::closed(m) {
             return None;
         }
         let rules = maps::rules(self.cx.program, self.cx.plus, m)?;
         let here = &self.twins.views[self.conv];
         let rules = maps::compose(&rules, &here.rules);
-        let convention = here.convention;
-        let found =
-            (self.twins.views.iter()).position(|v| v.convention == convention && v.rules == rules);
+        let maps = [&[Rc::new(m.clone())][..], &here.maps[..]].concat();
+        let catches = here.catches.clone();
+        self.view(rules, maps, catches)
+    }
+
+    /// The view of a computation under a catch of `ability`'s operations in
+    /// this one, made if new ([`View::catches`]). The catch passes the
+    /// other operations on renamed as `passed` says.
+    fn view_caught(&mut self, ability: TypeId, passed: &[Rule]) -> Option<usize> {
+        let shapes = self.cx.program.shapes;
+        let here = &self.twins.views[self.conv];
+        if here.catches.len() >= MAX_CATCHES {
+            return None;
+        }
+        let outside = maps::compose(passed, &here.rules);
+        let rules = maps::under_catch(&outside, shapes.left, shapes.right);
+        let catches = [&here.catches[..], &[ability]].concat();
+        self.view(rules, Vec::new(), catches)
+    }
+
+    /// Whether code under this view may be of a row with more abilities
+    /// than the handler's own: the handler's row holds others, or a catch
+    /// is between.
+    fn open(&self) -> bool {
+        self.conv().others || !self.twins.views[self.conv].catches.is_empty()
+    }
+
+    /// This view's convention seen through `rules` under `catches`, made if
+    /// new. `None` if there are too many, or its dispatch can't be made.
+    fn view(
+        &mut self,
+        rules: Vec<Rule>,
+        maps: Vec<Rc<Expr>>,
+        catches: Vec<TypeId>,
+    ) -> Option<usize> {
+        let convention = self.twins.views[self.conv].convention;
+        let found = (self.twins.views.iter())
+            .position(|v| v.convention == convention && v.rules == rules && v.catches == catches);
         if found.is_some() || self.twins.views.len() >= MAX_VIEWS {
             return found;
         }
-        let maps = [&[Rc::new(m.clone())][..], &here.maps[..]].concat();
+        let dispatch = if catches.is_empty() {
+            None
+        } else {
+            let lambda = caught_dispatch(self.cx, self.conv(), &rules, catches.len())?;
+            let id = self.cx.program.lambdas.len() + self.twins.lambdas.len();
+            self.twins.lambdas.push(lambda);
+            Some(LambdaId(id as u32))
+        };
         self.twins.views.push(View {
             convention,
             rules,
             maps,
+            catches,
+            dispatch,
         });
         Some(self.twins.views.len() - 1)
     }
@@ -2269,12 +2722,19 @@ impl T<'_, '_> {
     /// direct entry's fallback, run only for a function value with no entry.
     fn fold(&self, c: &Expr, s: Slot) -> Expr {
         let conv = self.conv();
-        let c = maps::translated(&self.twins.views[self.conv].maps, c.clone());
+        let view = &self.twins.views[self.conv];
+        let (dispatch, c) = match view.dispatch {
+            Some(dispatch) => (dispatch, c.clone()),
+            None => (
+                conv.residual_dispatch,
+                maps::translated(&view.maps, c.clone()),
+            ),
+        };
         let fold = Expr::Prim(
             PrimOp::Effect(EffectOp::FoldStateComp),
             vec![
                 Expr::Closure(conv.residual_ret, vec![]),
-                Expr::Closure(conv.residual_dispatch, vec![]),
+                Expr::Closure(dispatch, vec![]),
                 c,
             ],
         );
@@ -2287,13 +2747,17 @@ impl T<'_, '_> {
     /// A handle site: `let s = s0`, then a match on `T(c, s)` that runs the
     /// return clause or the raised operation's clause. `None` leaves the
     /// site as it is.
-    fn site(&mut self, c: &Expr, s0: &Expr) -> Option<Expr> {
+    ///
+    /// `bound` are variables `c` reads from outside it, each with a value
+    /// that may be read in its place ([`bound_outside`]).
+    fn site(&mut self, c: &Expr, s0: &Expr, bound: Vec<(Slot, Expr)>) -> Option<Expr> {
         // What an earlier site in the same body learned is about its own
         // slots: the lowerer reuses slot numbers across sibling scopes, so
         // a slot that site bound may be a variable this one reads from
         // outside `c`, which `T` never sees bound.
         self.known.clear();
         self.consts.clear();
+        self.known.extend(bound);
         let conv = self.conv();
         let (ret, dispatch) = (conv.ret, conv.dispatch);
         let program = self.cx.program;
@@ -2429,7 +2893,29 @@ impl T<'_, '_> {
                 }
             }
             Expr::Prim(PrimOp::Effect(EffectOp::FoldForwarding), a) if a.len() == 5 => {
-                match self.forwarding(&a[1], &a[2], &a[3], &a[4], s, depth) {
+                let caught = match self.forwarding(&a[1], &a[2], &a[3], &a[4], s, depth) {
+                    Some(e) => Some(e),
+                    // Lazy always (no row), or at a row that holds something.
+                    None if matches!(a[0], Expr::Erased) || self.at_a_row(&a[0]) => {
+                        self.caught(&a[1], &a[2], Some(&a[3]), &a[4], s, depth)
+                    }
+                    None => None,
+                };
+                match caught {
+                    Some(e) => e,
+                    None => self.residual(c, s),
+                }
+            }
+            Expr::Prim(PrimOp::Effect(EffectOp::FoldIn), a)
+                if a.len() == 4 && self.at_a_row(&a[0]) =>
+            {
+                match self.caught(&a[1], &a[2], None, &a[3], s, depth) {
+                    Some(e) => e,
+                    None => self.residual(c, s),
+                }
+            }
+            Expr::Prim(PrimOp::Effect(EffectOp::FoldLazy), a) if a.len() == 3 => {
+                match self.caught(&a[0], &a[1], None, &a[2], s, depth) {
                     Some(e) => e,
                     None => self.residual(c, s),
                 }
@@ -2456,6 +2942,15 @@ impl T<'_, '_> {
                     let known = match &**v {
                         Expr::Local(y) => self.known.get(y).cloned(),
                         v if self.movable(v) && self.live_uses(b, *x) == 1 => Some(v.clone()),
+                        // What a handler below runs is a computation, of
+                        // that handler's row: if it is a catch, `T` reads
+                        // it under the catch.
+                        v if self.gives_a_computation(v)
+                            && handled_below(b, *x)
+                            && self.live_uses(b, *x) == 1 =>
+                        {
+                            Some(v.clone())
+                        }
                         _ => None,
                     };
                     match self.constant(v) {
@@ -2660,9 +3155,48 @@ impl T<'_, '_> {
     /// known constructor.
     fn operation(&mut self, op: &Expr, s: Slot) -> Option<Expr> {
         let program = self.cx.program;
-        // As the handler's row has it, which is how a `Raised` carries it.
-        let rules = &self.twins.views[self.conv].rules;
-        let op = &maps::rename_operation(self.cx.plus, rules, op)?;
+        // As the handler's row has it, under the catches' abilities if
+        // there are any, which is how a `Raised` carries it.
+        // An operation the optimiser lifted out as a constant
+        // (`lower.%1 = R(L(%get(UnitValue)))`) is read in place.
+        let op = match op {
+            Expr::Global(g)
+                if let GlobalKind::Constant { body } = &program.globals[g.0 as usize].kind
+                    && body.frame == 0
+                    && only_built(&body.expr) =>
+            {
+                &body.expr
+            }
+            _ => op,
+        };
+        let view = &self.twins.views[self.conv];
+        let raised = maps::rename_operation(self.cx.plus, &view.rules, op)?;
+        let mut op = &raised;
+        for ability in view.catches.iter().rev() {
+            let Expr::Ctor(t, side, inner) = op else {
+                return None;
+            };
+            let [inner] = &inner[..] else {
+                return None;
+            };
+            if *t != self.cx.plus {
+                return None;
+            }
+            if *side == program.shapes.left {
+                // The catch's own: its clause never resumes. Code of
+                // another row (below) has another type here, and is left
+                // to a residual fold in the same way.
+                return match inner {
+                    Expr::Ctor(a, _, _) if a == ability => Some(Expr::Ctor(
+                        self.cx.step,
+                        RAISED,
+                        vec![raised.clone(), Expr::Local(s)],
+                    )),
+                    _ => None,
+                };
+            }
+            op = inner;
+        }
         let d = &program.lambdas[self.conv().dispatch.0 as usize].body;
         let mut known: HashMap<Slot, &Expr> = HashMap::default();
         known.insert(OP, op);
@@ -2698,7 +3232,7 @@ impl T<'_, '_> {
             Kind::Abort => Some(Expr::Ctor(
                 self.cx.step,
                 RAISED,
-                vec![op.clone(), Expr::Local(s)],
+                vec![raised.clone(), Expr::Local(s)],
             )),
             Kind::Tail => {
                 self.work.get_mut().answered += 1;
@@ -2752,7 +3286,8 @@ impl T<'_, '_> {
             return None;
         }
         // In another view the operations it forwards have other names.
-        if !self.twins.views[self.conv].maps.is_empty() {
+        let view = &self.twins.views[self.conv];
+        if !view.maps.is_empty() || !view.catches.is_empty() {
             return None;
         }
         let (ability, aborts) = self.conv().ability.clone()?;
@@ -2807,6 +3342,127 @@ impl T<'_, '_> {
         let first = self.comp(c, s, depth);
         let rest = self.comp(&ret_body, s1, depth);
         let out = self.seq(first, rbase, s1, rest, Some((dbase, s2, handler)));
+        let mut lets: Vec<(Slot, Expr)> = rslots.into_iter().zip(rcaps.iter().cloned()).collect();
+        lets.extend(dslots.into_iter().zip(dcaps.iter().cloned()));
+        Some(with_lets(lets, out))
+    }
+
+    /// `T(handle c with inner, s)` for an inner handler of another ability
+    /// that catches (docs/proposals/open-row-handlers.md §2.2; SW-7581):
+    /// none of its own clauses resumes, and it passes every other operation
+    /// on unchanged ([`passes_on`]), as `Fail.toResult` does inside `State`
+    /// code. Its result must be a computation of the row around it, so that
+    /// its clauses are code `T` reads.
+    ///
+    /// Code under it then meets the convention's handler exactly as code
+    /// around it does, and an operation of the catch's ends it there with
+    /// nothing after it run: `T(c, s)` in the view under the catch
+    /// ([`View::catches`]) gives `Done`, or `Raised` with the state as it
+    /// was at that operation. The handle site is a match on that: `Done`
+    /// runs the inner return clause and a raised operation of the catch's
+    /// its clause, each from that state, since the convention's handler is
+    /// outside the catch; any other raised operation goes on outwards,
+    /// named as the row around the catch has it. `None` if it isn't such a
+    /// handler.
+    ///
+    /// `table` is the fold's [`crate::effect::Forwards`], if it has one. A
+    /// handler written for one row passes the other operations on renamed
+    /// for the row around it; the table then has that renaming, which the
+    /// runtime trusts to skip the forward, and it is read from there.
+    fn caught(
+        &mut self,
+        ret: &Expr,
+        dispatch: &Expr,
+        table: Option<&Expr>,
+        c: &Expr,
+        s: Slot,
+        depth: usize,
+    ) -> Option<Expr> {
+        let program = self.cx.program;
+        let (Some(Expr::Closure(rl, rcaps)), Some(Expr::Closure(dl, dcaps))) =
+            (self.closure(ret), self.closure(dispatch))
+        else {
+            return None;
+        };
+        let (r, d) = (
+            &program.lambdas[rl.0 as usize],
+            &program.lambdas[dl.0 as usize],
+        );
+        if r.params != 1 || r.dispatch || d.params != 2 || !d.dispatch {
+            return None;
+        }
+        let (left, right) = (program.shapes.left, program.shapes.right);
+        // The dispatch's parameters: the operation and `k`.
+        let (operation, k) = (0, 1);
+        let Expr::Match(x, MatchKind::Data(t), arms) = &d.body.expr else {
+            return None;
+        };
+        if *t != self.cx.plus || !matches!(**x, Expr::Local(o) if o == operation) || arms.len() != 2
+        {
+            return None;
+        }
+        let own = arms.iter().find(|a| a.ctor == left)?;
+        let rest = arms.iter().find(|a| a.ctor == right)?;
+        let (&[(0, own_op)], &[(0, rest_op)]) = (&own.fields[..], &rest.fields[..]) else {
+            return None;
+        };
+        let Expr::Match(y, MatchKind::Data(ability), _) = &own.body else {
+            return None;
+        };
+        if !matches!(**y, Expr::Local(o) if o == own_op) || mentions(&own.body, k) {
+            return None;
+        }
+        let renamed = match table {
+            Some(Expr::Lit(Lit::Text(table))) => forward_rules(table),
+            Some(_) => return None,
+            None => None,
+        };
+        let passed = match renamed {
+            Some(rules) => rules,
+            None if passes_on(program, self.cx.comp, &rest.body, rest_op, k) => maps::identity(),
+            None => return None,
+        };
+        let view = self.view_caught(*ability, &passed)?;
+        // The inner lambdas' frames and captures, moved into this one.
+        self.size += size(&r.body.expr) + size(&d.body.expr);
+        let rbase = self.frame(r.body.frame);
+        let rslots: Vec<Slot> = rcaps.iter().map(|_| self.fresh()).collect();
+        let ret_body = rename(&r.body.expr, &|x| Some(rbase + x), &rslots, 0)?;
+        let dbase = self.frame(d.body.frame.max(2));
+        let dslots: Vec<Slot> = dcaps.iter().map(|_| self.fresh()).collect();
+        let mut handler = rename(&d.body.expr, &|x| Some(dbase + x), &dslots, 0)?;
+        let (s1, s2) = (self.fresh(), self.fresh());
+        let Expr::Match(_, _, arms) = &mut handler else {
+            return None;
+        };
+        for arm in arms.iter_mut() {
+            if arm.ctor == left {
+                let Expr::Match(_, _, clauses) = &mut arm.body else {
+                    return None;
+                };
+                for clause in clauses.iter_mut() {
+                    let body = std::mem::replace(&mut clause.body, Expr::Unreachable);
+                    clause.body = self.comp(&body, s2, depth);
+                }
+            } else {
+                arm.body = Expr::Ctor(
+                    self.cx.step,
+                    RAISED,
+                    vec![Expr::Local(dbase + rest_op), Expr::Local(s2)],
+                );
+            }
+        }
+        let outer = std::mem::replace(&mut self.conv, view);
+        let first = self.comp(c, s, depth);
+        self.conv = outer;
+        let rest = self.comp(&ret_body, s1, depth);
+        let out = self.seq(
+            first,
+            rbase,
+            s1,
+            rest,
+            Some((dbase + operation, s2, handler)),
+        );
         let mut lets: Vec<(Slot, Expr)> = rslots.into_iter().zip(rcaps.iter().cloned()).collect();
         lets.extend(dslots.into_iter().zip(dcaps.iter().cloned()));
         Some(with_lets(lets, out))
