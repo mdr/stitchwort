@@ -3010,3 +3010,59 @@ def main(): {{IO}} () :=
         assert!(output.is_empty());
     });
 }
+
+/// A function that catches around a call of itself asks for a view per
+/// level: past the cap the catch is a residual fold under the catches
+/// before it, whose dispatch raises their failures. And functions of a row
+/// in another order than the catch's, held in a list, run under a catch by
+/// direct entry or by that fold.
+#[test]
+fn a_catch_around_its_own_recursion_agrees() {
+    let source = format!(
+        r#"{OWN}
+-- A catch around a call of itself: deeper than the views go.
+def retry: Nat → {{State Nat}} Nat
+  | Zero => State.get ()
+  | Succ m =>
+    State.modify (n => n + 1)
+    match Fail.toResult (() => (Fail.ensure (m % 2 = 0) "odd ${{m}}"; State.modify (n => n + 10); retry m)) with
+      | Ok v => v + 1
+      | Err e => retry m + e.length * 1000
+
+-- Functions of a row in another order, held in a list, under a catch.
+def bumpy (n: Nat): {{Quit, Counter}} Nat :=
+  let seen := Counter.bump n
+  if seen > 20 then Empty.absurd (Quit.quit seen) else seen + 1
+
+def looky (n: Nat): {{Quit, Counter}} Nat :=
+  if n % 5 = 0 then Empty.absurd (Quit.quit (Counter.look () + 500)) else n + Counter.look ()
+
+def through (fs: List (Nat → {{Quit, Counter}} Nat)) (n: Nat): {{Quit, Counter}} Nat := match fs with
+  | [] => n
+  | [f, ..rest] => through rest (f n)
+
+def listed (n: Nat): {{Counter}} Text :=
+  match Quit.caught (() => through [bumpy, looky, bumpy] n) with
+    | Ok v => "ok ${{v}} at ${{Counter.look ()}}"
+    | Err e => "quit ${{e}} at ${{Counter.look ()}}"
+
+
+def main(): {{IO}} () :=
+  IO.print "${{State.run 0 (() => retry 9)}}"
+  IO.print "${{Counter.over 0 (() => [listed 1, listed 2, listed 4, listed 9])}}"
+"#
+    );
+    agrees(
+        &source,
+        "(59, 20064)\n\
+         (73, [\"ok 2 at 3\", \"ok 6 at 14\", \"quit 518 at 18\", \"quit 27 at 73\"])\n",
+        true,
+    );
+    caught_in_place(&source, &["retry", "through"]);
+    // The catch past the cap is a fold in the deepest twin, and only there.
+    with_stack(STACK, move || {
+        let (program, _) = lowered(&mut session(&source), true, true);
+        let folds = |text: String| text.matches("%EffectFoldIn(").count();
+        assert_eq!(folds(program.display_named("*retry*[handled]*")), 1);
+    });
+}
