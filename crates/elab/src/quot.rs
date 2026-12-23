@@ -413,11 +413,16 @@ pub(crate) fn match_note(ty: &Value) -> Option<String> {
 /// says so, and what to write instead. `ctors` is the fields of each
 /// constructor of the `group`, in order, as given to the kernel; `params`
 /// names the group's parameters.
+///
+/// A field that holds the group in a `Map`'s values is told to use `Map.Tree`,
+/// which holds it: `maps` is as for [`map_tree_note`]. So is one that
+/// holds it in a `Map.Raw`'s, which the kernel refuses for its proof fields.
 pub(crate) fn recursive_through_quotient(
     g: &Ev,
     group: &[DataId],
     params: &[Name],
     ctors: &[Vec<(Name, Term, Span)>],
+    maps: Option<(&[DataId], DataId)>,
     refused: &Diagnostic,
 ) -> Option<Diagnostic> {
     if refused.code != "E-POSITIVITY" {
@@ -431,15 +436,20 @@ pub(crate) fn recursive_through_quotient(
                 names.push(x.clone());
                 continue;
             }
+            let tree_note = maps.and_then(|maps| map_tree_note(g, &names, x, ty, group, maps));
             let mut seen = Seen::default();
             // A member in a quotient's relation only (R13) isn't stored in
             // it: the kernel's message is the one for that.
-            let (inner, depth) = ty.subterms().find(|(t, _)| match t.strip_loc() {
+            let quotient = ty.subterms().find(|(t, _)| match t.strip_loc() {
                 Term::Quot(QuotForm::Type, args, _, _) => args
                     .first()
                     .is_some_and(|a| mentions_group(a, group).is_some()),
                 _ => quotient_like(g, t, group, &mut seen) && mentions_group(t, group).is_some(),
-            })?;
+            });
+            let Some((inner, depth)) = quotient else {
+                // Not a quotient: a `Map.Raw`, say, whose own message stands.
+                return tree_note.map(|note| refused.clone().with_note(note));
+            };
             let member = mentions_group(inner, group)?;
             let name = g.data(member).name();
             let direct = matches!(inner.strip_loc(), Term::Quot(QuotForm::Type, ..));
@@ -456,6 +466,12 @@ pub(crate) fn recursive_through_quotient(
             } else {
                 format!("field `{x}` has `{name}` inside a type that is or contains a quotient")
             };
+            let instead = tree_note.unwrap_or_else(|| {
+                "store the nodes in a separate table addressed by ids (a `Map Nat Node` whose \
+                 nodes hold their children's ids), or define a tree and a forest together, \
+                 with the key and the child in separate constructor fields"
+                    .to_string()
+            });
             return Some(
                 Diagnostic::error(
                     "E-POSITIVITY",
@@ -463,15 +479,70 @@ pub(crate) fn recursive_through_quotient(
                 )
                 .with_label(at, label)
                 .with_note("data types can't be recursive through a quotient yet")
-                .with_note(
-                    "store the nodes in a separate table addressed by ids (a `Map Nat Node` whose \
-                     nodes hold their children's ids), or define a tree and a forest together, \
-                     with the key and the child in separate constructor fields",
-                ),
+                .with_note(instead),
             );
         }
     }
     None
+}
+
+/// What to write instead of field `x: ty`, when putting `Map.Tree` for every
+/// `Map` or `Map.Raw` that holds the group in its values leaves no quotient,
+/// `Map.Raw` or function input holding it. `maps` is those of `Map` and
+/// `Map.Raw` that are loaded, and `Map.Tree`.
+fn map_tree_note(
+    g: &Ev,
+    names: &[Name],
+    x: &Name,
+    ty: &Term,
+    group: &[DataId],
+    maps: (&[DataId], DataId),
+) -> Option<String> {
+    let mut replaced = false;
+    let fixed = with_trees(ty, group, maps, &mut replaced);
+    let still_refused = fixed.subterms().any(|(t, _)| match t.strip_loc() {
+        Term::Pi(_, _, input, ..) => mentions_group(input, group).is_some(),
+        Term::Data(d, _) if maps.0.contains(d) => mentions_group(t, group).is_some(),
+        _ => quotient_like(g, t, group, &mut Seen::default()) && mentions_group(t, group).is_some(),
+    });
+    if !replaced || still_refused {
+        return None;
+    }
+    let member = g.data(mentions_group(ty, group)?).name().clone();
+    let field = format!("({x}: {})", pretty::term(g, names, &fixed));
+    Some(format!(
+        "`Map.Tree`, the search tree a `Map` is made of, can hold `{member}`: write the field as \
+         `{field}`, and use `Map.Tree.empty`, `Map.Tree.insert` and `Map.Tree.get` on it"
+    ))
+}
+
+/// `term`, with `Map.Tree k v` for each `Map k v` or `Map.Raw k v` whose `v`
+/// mentions the group, looking through data types' arguments and function
+/// results.
+fn with_trees(
+    term: &Term,
+    group: &[DataId],
+    maps: (&[DataId], DataId),
+    replaced: &mut bool,
+) -> Term {
+    let (holders, tree) = maps;
+    let mut go = |t: &Term| Rc::new(with_trees(t, group, maps, replaced));
+    match term.strip_loc() {
+        Term::Data(d, args)
+            if holders.contains(d)
+                && args.len() > 1
+                && mentions_group(&args[1], group).is_some() =>
+        {
+            let args = vec![go(&args[0]), go(&args[1])];
+            *replaced = true;
+            Term::Data(tree, args)
+        }
+        Term::Data(d, args) => Term::Data(*d, args.iter().map(|a| go(a)).collect()),
+        Term::Pi(x, icit, input, output, mark) => {
+            Term::Pi(x.clone(), *icit, input.clone(), go(output), *mark)
+        }
+        t => t.clone(),
+    }
 }
 
 /// The data types and definitions being looked into, so a type that

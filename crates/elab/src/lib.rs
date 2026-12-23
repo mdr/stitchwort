@@ -3338,7 +3338,17 @@ impl Elaborator {
                 .iter()
                 .map(|(x, _)| x.clone())
                 .collect();
-            let d = quot::recursive_through_quotient(&self.ev(), &ids, &params, &fields, &d)
+            // `Map` isn't loaded in a program that only reaches `Map.Raw`.
+            let data = |key| match self.scope.get(key) {
+                Some((Global::Data(d), _)) => Some(d),
+                _ => None,
+            };
+            let holders: Vec<_> = ["Std.Map", "Std.Map.Raw"]
+                .into_iter()
+                .filter_map(data)
+                .collect();
+            let maps = data("Std.Map.Tree").map(|tree| (holders.as_slice(), tree));
+            let d = quot::recursive_through_quotient(&self.ev(), &ids, &params, &fields, maps, &d)
                 .unwrap_or(d);
             self.fail_data_names(members);
             return vec![(members[0].0, d)];

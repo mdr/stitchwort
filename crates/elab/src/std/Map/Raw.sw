@@ -104,6 +104,13 @@ def Map.Tree.balance (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v): Ma
 
 -- Operations on trees
 
+--| The tree with no entries.
+--|
+--| `Map.Tree` is the search tree a `Map` is made of. Unlike a `Map`, it can be a field of the type of its own
+--| values, as an interpreter's closure holds its environment (`Closure (env: Map.Tree Text Value)`). Two trees
+--| with the same entries can have different shapes, which `==` tells apart.
+def Map.Tree.empty: Map.Tree k v := Tip
+
 --| `value` at `key`; if `key` is there already, `f value old`.
 @[noReceiver]
 def Map.Tree.insertWith [auto ord: Ord k] (f: v → v → v) (key: k) (value: v): (tree: Map.Tree k v) → Map.Tree k v
@@ -113,6 +120,11 @@ def Map.Tree.insertWith [auto ord: Ord k] (f: v → v → v) (key: k) (value: v)
       | Less => Map.Tree.balance (Map.Tree.insertWith f key value l) kk vv r
       | Equal => Bin s l kk (f value vv) r
       | Greater => Map.Tree.balance l kk vv (Map.Tree.insertWith f key value r)
+
+--| `value` at `key`, replacing any value there.
+@[noReceiver]
+def Map.Tree.insert [auto ord: Ord k] (key: k) (value: v) (tree: Map.Tree k v): Map.Tree k v :=
+  Map.Tree.insertWith (new old => new) key value tree
 
 --| `Some` of the tree with `value` at `key`, or `None` when `key` is there already, in one walk down and
 --| back up: the same rebalancing as [`Map.Tree.insertWith`] on the way back, and nothing built when the key is
@@ -1433,6 +1445,51 @@ theorem Map.Tree.getInsertWithOther ∀ [auto ord: Ord k] (f: v → v → v) (ke
                   (Map.Tree.lessOfGreater ord key kk e)
                   be
                   wr
+
+--| [`Map.Tree.insert`] keeps the keys within their bounds.
+theorem Map.Tree.insertWithin ∀ [auto ord: Ord k] (key: k) (value: v) (lo hi: Option k) (t: Map.Tree k v)
+    (ab: Map.Tree.Above ord lo key)
+    (be: Map.Tree.Below ord key hi)
+    (w: Map.Tree.Within ord lo hi t):
+    Map.Tree.Within ord lo hi (Map.Tree.insert key value t) :=
+  Map.Tree.insertWithWithin (new old => new) key value lo hi t ab be w
+
+--| [`Map.Tree.insert`] keeps the stored sizes right.
+theorem Map.Tree.insertSized ∀ [auto ord: Ord k] (key: k) (value: v) (t: Map.Tree k v)
+    (st: Map.Tree.Sized t):
+    Map.Tree.Sized (Map.Tree.insert key value t) :=
+  Map.Tree.insertWithSized (new old => new) key value t st
+
+--| [`Map.Tree.insert`] keeps the tree balanced.
+theorem Map.Tree.insertBalanced ∀ [auto ord: Ord k] (key: k) (value: v) (t: Map.Tree k v)
+    (st: Map.Tree.Sized t)
+    (bt: Map.Tree.Balanced t):
+    Map.Tree.Balanced (Map.Tree.insert key value t) :=
+  Map.Tree.insertWithBalanced (new old => new) key value t st bt
+
+--| The empty tree has no value at any key.
+theorem Map.Tree.getEmpty ∀ [auto ord: Ord k] (key: k): Map.Tree.get key (Map.Tree.empty: Map.Tree k v) = None :=
+  byComputing
+
+--| After [`Map.Tree.insert`], the key has the new value.
+theorem Map.Tree.getInsert ∀ [auto ord: Ord k] (key: k) (value: v) (lo hi: Option k) (t: Map.Tree k v)
+    (ab: Map.Tree.Above ord lo key)
+    (be: Map.Tree.Below ord key hi)
+    (w: Map.Tree.Within ord lo hi t):
+    Map.Tree.get key (Map.Tree.insert key value t) = Some value :=
+  Eq.trans
+    (Map.Tree.getInsertWith (new old => new) key value lo hi t ab be w)
+    (match Map.Tree.get key t with | None | Some _ => byComputing)
+
+--| [`Map.Tree.insert`] leaves every other key's value alone.
+theorem Map.Tree.getInsertOther ∀ [auto ord: Ord k] (key: k) (value: v) (other: k)
+    (ne: other ≠ key)
+    (lo hi: Option k) (t: Map.Tree k v)
+    (ab: Map.Tree.Above ord lo key)
+    (be: Map.Tree.Below ord key hi)
+    (w: Map.Tree.Within ord lo hi t):
+    Map.Tree.get other (Map.Tree.insert key value t) = Map.Tree.get other t :=
+  Map.Tree.getInsertWithOther (new old => new) key value other ne lo hi t ab be w
 
 --| `insertNew` is `insertWith` (keeping the new value) when the key is absent, and `None` when it is there.
 --|
