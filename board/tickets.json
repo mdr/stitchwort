@@ -27059,7 +27059,7 @@
     {
       "id": 4998,
       "title": "stitchwort axioms can't name a std definition (Std.Stream.ext: 'there's no definition'), even from a project; resolve library names too (SW-4997 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": "",
       "labels": [
@@ -27069,7 +27069,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "From SW-4997. Reproduce first.\n\nTriage (D3799, 2026-11-29): axioms on a std name. Size S. Evidence: crates/cli/src/main.rs:4248 looks up in the project only; ticket says reproduce first\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw axioms Std.Stream.ext (in a project)` Saw: error: there's no definition `Std.Stream.ext` (same for Std.List.mapMap) Expected: axioms resolves library names Note: Overmind, at 10e6df74a.",
+      "body": "From SW-4997. Reproduce first.\n\nTriage (D3799, 2026-11-29): axioms on a std name. Size S. Evidence: crates/cli/src/main.rs:4248 looks up in the project only; ticket says reproduce first\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw axioms Std.Stream.ext (in a project)` Saw: error: there's no definition `Std.Stream.ext` (same for Std.List.mapMap) Expected: axioms resolves library names Note: Overmind, at 10e6df74a.\n\n23 Dec: fixed in 611161b4c4. A name the program lacks is looked up in the library (full or without Std.), its file loaded; works outside a project when every name is a library one.",
       "created": "2026-11-28",
       "updated": "2026-12-23",
       "commits": []
@@ -39826,14 +39826,14 @@
     {
       "id": 5716,
       "title": "stitchwort doc and hover say 'time O(1), proved' for a bound whose proof relies on another theorem's ?; ask assumption::relied_on",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.\n\n23 Dec 08:08: Sonnet lane with SW-4998 and SW-5822, expected 35 min; starts when the load is below 15.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). F3; cost_bounds.rs:31 scans only the bound's own proof. audit is right. Sonnet, 30 min. Probe f3-bound-relies-on-hole.sw.\n\n23 Dec 08:08: Sonnet lane with SW-4998 and SW-5822, expected 35 min; starts when the load is below 15.\n\n23 Dec: fixed in 13acc145af. time_bounds asks Elaborator::is_unfinished, as audit does. Free with no ? in the session; memoised per finished declaration otherwise.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
@@ -41300,12 +41300,12 @@
     {
       "id": 5822,
       "title": "a.compare b doesn't resolve on a record with a derived Ord (E-UNKNOWN-FIELD), though it does on Int and Nat",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Sonnet, 25 min.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Sonnet, 25 min.\n\n23 Dec: reproduced, not changed: it is a design question. Int and Nat work only because std has Int.compare and Nat.compare in the type's namespace; dot never consults instances (docs/proposals/interfaces.md §5.4, D173 deferred the nearby case). Choice: (a) dot falls back to an interface method the type has an instance for, for every interface (also a.add b, a.show); needs rules for two interfaces with one method name and order against extensions and nickname functions. (b) deriving Ord names T.compare (derived-instance-times.md option B): shifts exact cost counts, needs a clash rule, data types and records only. Lane's recommendation: (a), only where dot would otherwise be E-UNKNOWN-FIELD, ambiguous if two interfaces fit.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
