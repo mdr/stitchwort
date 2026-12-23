@@ -69409,9 +69409,9 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 12:08: also run SW-7568's inline_numbers tests on x86-64: a missing canonical NaN can only show there.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -70812,22 +70812,26 @@
     {
       "id": 7568,
       "title": "Floating-point arithmetic, Int arithmetic and Array.size compiled in line, not as runtime calls: n-body down about 65%, spectral-norm 71% (prototype)",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.",
+      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "9a46043638",
+        "bbc48bfcaa",
+        "77190bbe47"
+      ]
     },
     {
       "id": 7569,
       "title": "Array.swap builds two Options and Array.copy a list: compile both directly; fannkuch down about 68% (measured with the source changed)",
-      "status": "next",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
