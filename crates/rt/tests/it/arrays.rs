@@ -447,3 +447,47 @@ fn a_tuple_pattern_accumulator_changes_in_place() {
     assert_eq!(out, "[5, 0, 7] 2");
     assert_eq!(copies, ArrayCopies::default());
 }
+
+/// A match inside an argument is a function of its own, inlined where it is
+/// given the `get` (`stitchwort_rt::array_matches`): it keeps its other
+/// arguments apart, and what one of them needs still fails or runs as before.
+#[test]
+fn a_lifted_match_beside_an_argument_that_fails() {
+    let source = r#"import Std (Array, Fail, IO, List, Nat, Option)
+
+def positive (n: Nat): {Fail} Nat := if n == 0 then Fail.fail "zero" else n
+
+def slow (n: Nat): {Partial} Nat := if n == 0 then 7 else slow (n - 1)
+
+def climb (array: Array Nat) (extra: Nat): Nat → Array Nat
+  | Zero => array
+  | Succ n => climb (match array.get n with
+    | Some x => array.set 1 (x * 2 + extra)
+    | None => array.push (n * 10 + extra)) (extra + 2) n
+
+def stride (array: Array Nat) (sum i: Nat): Nat → {Partial} Nat
+  | Zero => sum
+  | Succ n =>
+    let more := slow i
+    stride array (match array.get i with
+      | Some x => sum + x * more
+      | None => sum * 2 + more) (i + 1) n
+
+def checked (array: Array Nat) (sum i: Nat): Nat → {Fail} Nat
+  | Zero => sum
+  | Succ n =>
+    let more := positive (3 - i)
+    checked array (match array.get i with
+      | Some x => sum + x * more
+      | None => sum * 2 + more) (i + 1) n
+
+def main(): {Fail, IO, Partial} () :=
+  let array := Array.fromList [10, 20]
+  IO.print "${(climb array 100 4).toList} ${stride array 1 0 3} ${checked array 1 0 3}"
+  IO.print "${checked array 1 0 4}"
+"#;
+    assert_eq!(
+        crate::differential::both_ways(source, b""),
+        ("[10, 126, 130] 429 143\n".into(), Err("zero".into()))
+    );
+}
