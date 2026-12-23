@@ -1,5 +1,5 @@
 {
-  "next": 7499,
+  "next": 7507,
   "tickets": [
     {
       "id": 47,
@@ -69425,17 +69425,21 @@
     {
       "id": 7485,
       "title": "[Opus] Graph.distances: one array of numbers instead of two of Option Nat, 11% of dijkstra (natural-code-fast.md stage C)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:31: started on Opus, expected 60 min.",
+      "body": "23 Dec 01:31: started on Opus, expected 60 min.\n\n23 Dec 02:23: merged and verified (49, 4, three AoC days, wasm check). dijkstra -11.9% instructions, -16.0% cycles, 101 to 74 MB; public statements compared, unchanged. The queue holds numbers too, beyond the title. Model result: Opus, worked, about 30 min of work (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "0e09b05322",
+        "79f3aca2ea",
+        "f194bbcf21"
+      ]
     },
     {
       "id": 7486,
@@ -69523,14 +69527,14 @@
     {
       "id": 7491,
       "title": "[Opus] Optimiser: copy a function that walks a list for the std function feeding it (ceiling 70% of 416 sites); first rerun list-cost.sh and the disk ladder after SW-7490/7477: only if a list still costs over 80 instructions an element (natural-code-fast.md 3a)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 02:06: started on Opus: measure in cycles first, then a design of two pages. Expected 60 min.",
+      "body": "23 Dec 02:06: started on Opus: measure in cycles first, then a design of two pages. Expected 60 min.\n\n23 Dec 02:21: measured and designed, not to be built (orchestrator's call): the form a pass would leave makes disk 2.4% slower in cycles, since a copied walker of a map keeps a stack; 29% of sites left under the bound. docs/proposals/walker-copies.md. Model result: Opus, worked, 15 min (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
@@ -69642,6 +69646,126 @@
       "commits": [
         "76ea7c57f4"
       ]
+    },
+    {
+      "id": 7499,
+      "title": "[Opus] W-ARRAY-COPY fires falsely in a decreasing definition when a call's result goes straight into the recursive call",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "performance",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7500,
+      "title": "[Opus] A match before a decreasing recursive call becomes a separate function called back through a closure; inline it",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7501,
+      "title": "[Opus] Small results returned without a cell: an Option's or pair's fields in registers; measure first",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7491: a loop that takes apart an Option returned by a call loses 2 to 24 cycles a turn, why is not known. No figure yet for how many programs would gain.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7502,
+      "title": "A helper with 13 parameters costs about 60 cycles a turn more than one with 11: find the edge and the cause",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7491, two shapes, 12 not tried. SW-7484 adds parameters to loops.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7503,
+      "title": "[Sonnet] Std: a map search (first or least entry matching) that doesn't build the map's list",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7504,
+      "title": "[Sonnet] Lint: List.concat (xs.map f) should be xs.flatMap f",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "epic": "performance",
+      "body": "From SW-7491: 2021 day 12 -4.3%. Look first at whether an existing hint can take the rule.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7505,
+      "title": "[DeepSeek] Std: move List.sumByLeMem and List.sumByLtMem to List/Sum.sw, Nat.lexLessTrans beside Nat.LexLess",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup"
+      ],
+      "epic": "performance",
+      "body": "From SW-7485; they are in Graph/Search.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7506,
+      "title": "An Ord on a parameterised sum type looked slow as a queue key: profile",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7485, not profiled.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
     }
   ]
 }
