@@ -71144,14 +71144,14 @@
     {
       "id": 7589,
       "title": "Dividing very large numbers is slow: bigfact (splitting 400,000! at powers of ten) takes 6.3 times Lean's cycles",
-      "status": "next",
+      "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "After SW-7557 made both sides split the number; printing instead, ours took 2.0 times the old Lean program. Lean uses GMP. Split the cost first: multiplication, division, remainder at which sizes, and n / p with n % p computed separately. Which algorithm does our big-number library use for division, and does it have a better one (Burnikel-Ziegler, Newton)?\n\n23 Dec 12:42: diagnosed (docs/reviews/SW-7589-big-numbers.md, merged): num-bigint's multiplication stops at Toom-3, and its division rests on it. A prototype (number-theoretic transforms, Newton division; rt only, above 64,000 bits) takes bigfact from 28.4 to 12.0 G instructions (modelled), 7.8 G with one division for n / d and n % d (estimated); Lean 5.1 G. Waits for D4162. Model result: Opus, worked, 19 min (est. 30).",
+      "body": "After SW-7557 made both sides split the number; printing instead, ours took 2.0 times the old Lean program. Lean uses GMP. Split the cost first: multiplication, division, remainder at which sizes, and n / p with n % p computed separately. Which algorithm does our big-number library use for division, and does it have a better one (Burnikel-Ziegler, Newton)?\n\n23 Dec 12:42: diagnosed (docs/reviews/SW-7589-big-numbers.md, merged): num-bigint's multiplication stops at Toom-3, and its division rests on it. A prototype (number-theoretic transforms, Newton division; rt only, above 64,000 bits) takes bigfact from 28.4 to 12.0 G instructions (modelled), 7.8 G with one division for n / d and n % d (estimated); Lean 5.1 G. Waits for D4162. Model result: Opus, worked, 19 min (est. 30).\n\n23 Dec 12:49: D4162 answered by Matt: \"Let's keep huge numbers on the backlog.\" The prototype and briefs stay in docs/reviews/SW-7589-big-numbers.md. GMP compared for him: fastest, and over 3 times faster at 100,000 bits already, but its LGPL terms would reach every program built with Stitchwort, and the browser would need a second library.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
