@@ -1103,9 +1103,46 @@ fn a_built_order_a_step_does_not_read_is_not_built() {
     assert_direct(&ir, &["Std.List.foldLeft", "Main.step", "Main.run"]);
 }
 
+/// A copy that a copy of it replaces at the only call of it doesn't count
+/// against its function's limit: 40 folds ordered by a pair, each copied for
+/// its function and then for the order, leave `List.foldLeft` a copy for a
+/// loop after them (SW-7513).
+#[test]
+fn a_copy_replaced_by_a_copy_of_it_leaves_its_place() {
+    let folds: String = (0..40)
+        .map(|i| {
+            format!(
+                "def once{i} (k: Nat) (xs: List Nat): Nat := (xs.foldLeft (0, (k, k)) (step (p => (p * k % {}, p)))).fst\n",
+                i + 2
+            )
+        })
+        .collect();
+    let calls: Vec<String> = (0..40).map(|i| format!("once{i} k xs")).collect();
+    let ir = ir_pruned(&with_k(
+        &format!(
+            "def step [auto bOrd: Ord b] (f: a → b) (best: (a, b)) (x: a): (a, b) :=\n\
+             \x20 let score := f x\n\
+             \x20 match best with\n\
+             \x20   | (_, old) => match Ord.compare score old with\n\
+             \x20     | Less => (x, score)\n\
+             \x20     | _ => best\n\
+             {folds}\
+             def late (k: Nat) (xs: List Nat): Nat := xs.foldLeft 0 (acc x => (acc * k + x) % 1000003)\n\
+             def all (k: Nat) (xs: List Nat): Nat := late k xs + {}",
+            calls.join(" + ")
+        ),
+        "all k (List.range 0 k)",
+    ));
+    assert_direct(
+        &ir,
+        &["Main.once", "Main.late", "Main.all", "Std.List.foldLeft"],
+    );
+}
+
 /// An argument the function called never reads is left out only where
 /// making it does no more than read and build: a call is still made, so
-/// that a program stops at a step or frame limit where it did (SW-7513).
+/// that a program stops at a step or frame limit where it did, and so is a
+/// constant that takes work to compute (SW-7513).
 #[test]
 fn an_unread_argument_that_computes_is_kept() {
     let ir = ir_pruned(&with_k(
@@ -1115,15 +1152,22 @@ fn an_unread_argument_that_computes_is_kept() {
          def ignore (unused: Nat) (n: Nat): Nat := match n with\n\
          \x20 | Zero => 7\n\
          \x20 | Succ m => ignore m m\n\
+         def table: Nat := slow 300\n\
+         def data: (Nat, Nat) := (3, 4)\n\
+         def skip (unused: a) (n: Nat): Nat := match n with\n\
+         \x20 | Zero => 7\n\
+         \x20 | Succ m => skip (m, n) m\n\
          def total (n: Nat): Nat := match n with\n\
          \x20 | Zero => 0\n\
-         \x20 | Succ m => ignore (slow m) m + total m",
+         \x20 | Succ m => ignore (slow m) m + skip (table, m) m + skip (data, m) m + total m",
         "total k",
     ));
     let total = ir.split("\nfn ").filter(|f| f.starts_with("Main.total"));
     assert!(total.clone().count() > 0, "{ir}");
     assert!(ir.contains("Main.ignore(erased, "), "{ir}");
     assert!(total.clone().any(|f| f.contains("Main.slow(")), "{ir}");
+    assert!(total.clone().any(|f| f.contains("Main.table")), "{ir}");
+    assert!(!total.clone().any(|f| f.contains("Main.data")), "{ir}");
 }
 
 /// So too where the step is partly applied where the order of its keys, a

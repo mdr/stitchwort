@@ -430,6 +430,8 @@ impl Cx {
                 None => COPY_BUDGET.max(program_size),
             },
             copies_of: HashMap::default(),
+            sizes: HashMap::default(),
+            given_back: HashSet::default(),
             origin: HashMap::default(),
             lifted: HashMap::default(),
             open_copies: HashMap::default(),
@@ -501,6 +503,11 @@ struct Cx {
     /// How many copies each function has, by the function copied first
     /// ([`Cx::origin`]).
     copies_of: HashMap<usize, u32>,
+    /// The size each copy took from `budget`.
+    sizes: HashMap<usize, usize>,
+    /// Copies nothing calls, since copies of them took their place, which
+    /// `copies_of` and `budget` don't count ([`Cx::give_back`]).
+    given_back: HashSet<usize>,
     /// The function each copy was made from in the end: a copy of a copy
     /// counts against the first one's [`COPIES_PER_FUNCTION`].
     origin: HashMap<usize, usize>,
@@ -837,6 +844,27 @@ impl Cx {
             } else {
                 self.context[i] = Context::of(params, body).map(Rc::new);
             }
+        }
+    }
+
+    /// Copy `h`, which nothing calls, no longer counts as one of its
+    /// function's copies or against the budget. Each is followed by a copy
+    /// that does count, so there are at most twice as many in all.
+    fn give_back(&mut self, h: usize) {
+        if let (Some(size), Some(origin)) = (self.sizes.get(&h), self.origin.get(&h))
+            && let Some(made) = self.copies_of.get_mut(origin)
+            && self.given_back.insert(h)
+        {
+            *made -= 1;
+            self.budget += size;
+        }
+    }
+
+    /// Copy `h` is called after all, and counts again.
+    fn take_again(&mut self, h: usize) {
+        if self.given_back.remove(&h) {
+            *self.copies_of.entry(self.origin[&h]).or_insert(0) += 1;
+            self.budget = self.budget.saturating_sub(self.sizes[&h]);
         }
     }
 
@@ -1323,17 +1351,6 @@ pub(crate) fn trivial(e: &Expr) -> bool {
         | Expr::DoneK => true,
         Expr::Ctor(_, _, fields) => fields.is_empty(),
         _ => false,
-    }
-}
-
-/// Whether evaluating `e` only reads values and builds functions and
-/// constructors of them, so that a result nothing reads can be left out.
-fn only_builds(e: &Expr) -> bool {
-    match e {
-        Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => {
-            a.iter().all(only_builds)
-        }
-        _ => trivial(e),
     }
 }
 
@@ -2546,6 +2563,7 @@ impl Simp<'_> {
         if let Some(at) = args.iter().position(|a| self.holds_record(a)) {
             return self.call_with_records(g, args, at);
         }
+        let made_before = self.cx.globals.len();
         match self.specialise(g, &args) {
             // A copy for a character list literal, simplified as it was
             // made, may be small enough to inline: unrolled over the
@@ -2576,15 +2594,24 @@ impl Simp<'_> {
             Some(Expr::Call(h, args)) => {
                 // The copy may take a known dictionary as an open value,
                 // where the function it's for captured it (`step f` at the
-                // order of pairs): copied again for that.
+                // order of pairs): copied again for that. Nothing then calls
+                // the first copy, if it was made just now, so it doesn't
+                // count: two counted for each such fold would leave a later
+                // loop without the copy it could have had.
                 if h != g
                     && self.cx.open_copies.contains_key(&(h.0 as usize))
                     && args.iter().any(|a| self.known_record(a))
-                    && let Some(Expr::Call(h, args)) = self.specialise(h, &args)
                 {
-                    let args = self.without_unread(h, args);
-                    return Expr::Call(h, args);
+                    let uncalled = h.0 as usize >= made_before;
+                    if uncalled {
+                        self.cx.give_back(h.0 as usize);
+                    }
+                    if let Some(Expr::Call(h, args)) = self.specialise(h, &args) {
+                        let args = self.without_unread(h, args);
+                        return Expr::Call(h, args);
+                    }
                 }
+                self.cx.take_again(h.0 as usize);
                 let args = self.without_unread(h, args);
                 Expr::Call(h, args)
             }
@@ -2679,11 +2706,11 @@ impl Simp<'_> {
     /// ([`builds`]).
     ///
     /// Only an argument that does no more than read and build
-    /// ([`only_builds`]): any other takes steps, which a limit counts, and
-    /// may not end.
+    /// ([`Simp::only_builds`]): any other takes steps, which a limit counts,
+    /// and may not end.
     fn without_unread(&self, g: GlobalId, mut args: Vec<Expr>) -> Vec<Expr> {
         for (arg, unread) in args.iter_mut().zip(&self.cx.unread[g.0 as usize]) {
-            if *unread && only_builds(arg) {
+            if *unread && self.only_builds(arg) {
                 *arg = Expr::Erased;
             }
         }
@@ -2712,6 +2739,26 @@ impl Simp<'_> {
                 if !fields.is_empty() && chains.contains(t));
         });
         !links && builds(&body.expr) == 0
+    }
+
+    /// Whether evaluating `e` only reads values and builds functions and
+    /// constructors of them, so that a result nothing reads can be left out.
+    /// A constant is computed when it's first read, so only one whose body is
+    /// such a value already counts.
+    fn only_builds(&self, e: &Expr) -> bool {
+        match e {
+            Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => {
+                a.iter().all(|x| self.only_builds(x))
+            }
+            Expr::Global(g) => match &self.cx.globals[g.0 as usize].kind {
+                // `Erased` stands for one being simplified ([`Cx::global`]).
+                GlobalKind::Constant { body } => {
+                    !matches!(body.expr, Expr::Erased) && self.only_builds(&body.expr)
+                }
+                GlobalKind::Function { .. } | GlobalKind::Native(_) => true,
+            },
+            _ => trivial(e),
+        }
     }
 
     /// Whether a function whose body is a match of type `t` with `arms` on
@@ -3473,6 +3520,7 @@ impl Simp<'_> {
                 }
                 self.cx.budget -= cost;
                 self.cx.copies_of.insert(origin, made + 1);
+                self.cx.sizes.insert(id.0 as usize, cost);
                 self.cx.origin.insert(id.0 as usize, origin);
                 // Simplified now, so that a call of it made before the
                 // drain reaches it sees its simplified body: a copy of it
