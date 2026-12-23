@@ -69674,17 +69674,28 @@
     {
       "id": 7500,
       "title": "[Opus] A match before a decreasing recursive call becomes a separate function called back through a closure; inline it",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\n23 Dec 04:28: review: not yet; a decreasing loop with two matches before its call and a known function argument takes 53% more steps, 20% more cycles. Back to the lane, on its own branch lane/SW-7500, to mend the comparison in copy_for.\n\n23 Dec 05:24: reworked: a copy is refused only for the functions it builds, applies no longer count. The review's loop 117 to 106 steps, no rise in 918 programs, dijkstra -8.6% cycles (quiet window), core ten otherwise within 0.2%. Second look started by the first reviewer, expected 20 min: growth and build time weren't measured.\n\n23 Dec 05:56: second look says merge: 560 fresh programs, no rise in steps or frames. One cost: copies use up the copy budget sooner, so in a very large program a later loop can lose its copy (a program built for it, +19% cycles; no real program seen). 2026 day 9 builds with 7% more instructions, fmt and the roguelike the same.",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\n23 Dec 04:28: review: not yet; a decreasing loop with two matches before its call and a known function argument takes 53% more steps, 20% more cycles. Back to the lane, on its own branch lane/SW-7500, to mend the comparison in copy_for.\n\n23 Dec 05:24: reworked: a copy is refused only for the functions it builds, applies no longer count. The review's loop 117 to 106 steps, no rise in 918 programs, dijkstra -8.6% cycles (quiet window), core ten otherwise within 0.2%. Second look started by the first reviewer, expected 20 min: growth and build time weren't measured.\n\n23 Dec 05:56: second look says merge: 560 fresh programs, no rise in steps or frames. One cost: copies use up the copy budget sooner, so in a very large program a later loop can lose its copy (a program built for it, +19% cycles; no real program seen). 2026 day 9 builds with 7% more instructions, fmt and the roguelike the same.\n\n23 Dec 06:10: merged and verified: 95 native and 96 other tests (one snapshot re-recorded, cb509c28ae: the end of an unrolled map is now a constant), four AoC days (2021 d15, 2026 d9, 2020 d15, 2018 d6) same answers at the same speed, wasm. Model result: Opus, needed fixes (its first rule made some loops 20% slower, found in review), 95 min (est. 60).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "ae9f44922a",
+        "9657a8c53a",
+        "e74af678ce",
+        "262f18892b",
+        "eedac336b5",
+        "20c0615140",
+        "420e4d5846",
+        "669bcb4fbc",
+        "cddfe54519",
+        "cb509c28ae"
+      ]
     },
     {
       "id": 7501,
