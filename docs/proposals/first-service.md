@@ -8,6 +8,16 @@ D4171, D4173 to D4176, D4178 and D4179. How a route is written is with Matt
 as D4183; this paper writes routes the way routing.md recommends (pipes) and
 nothing else below depends on that.
 
+**Since** (23 Dec 2026): the build order of §3 is tickets SW-7705 to
+SW-7710, and `Throw` (step 1) is in std. For the first version the
+orchestrator takes §7's three recommendations (one error body, a line when
+listening and one with the reason of a 500, an open handler row) as its own
+choices, easy to change; they are not decisions of Matt's, and whether
+logging and sign-in belong to the framework stays undecided (D4181). The
+edits of §8 are made (SW-7711). One correction from building `Throw`: a row
+holds `Throw` at one error type only, so a layer with its own error type
+converts the layer under it at the call, with `Throw.mapError`.
+
 Labels: **[run]** I ran it today, with tonight's compiler and this branch's
 standard library (samples in [first-service/](first-service/)); **[read]**
 from a paper or this repository, with the place; **[guess]** an estimate or
@@ -415,7 +425,7 @@ list has to be chosen before step 2, and with it whether logging is in.
 
 Not made here.
 
-| Paper | Edit |
+| Paper | Edit (made as a note at each paper's head, SW-7711) |
 |---|---|
 | microservices.md | A note at the top: §0's "a server the host owns", §6.1's milestone B and SQLite first are superseded by D4174 and Matt's build order; §1.1's names (`deriving Json`, `Http.Stop`, `Http.Test.answers`, `Config.fromEnvironment Settings`) by rows 5, 8, 10, 11, 12. `layered.sw` is still the target for the layered shape |
 | http.md | §0 and §4.4: `Http.Stop` → `Throw ApiError`; `[Json a]` → `Json.Codec`; the test calls `Http.answer`; `Http.Config.fromEnvironment` → `port :=`. §4.5: drop the `refused` hook (row 9). §11 stage 2: `Http.answer` and `ApiError` are in it. Say whether `request.json` reads `Content-Type` (§6.3). The body limit against §6.4 |
