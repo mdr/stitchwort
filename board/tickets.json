@@ -1,5 +1,5 @@
 {
-  "next": 7508,
+  "next": 7511,
   "tickets": [
     {
       "id": 47,
@@ -69689,17 +69689,20 @@
     {
       "id": 7501,
       "title": "[Opus] Small results returned without a cell: an Option's or pair's fields in registers; measure first",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7491: a loop that takes apart an Option returned by a call loses 2 to 24 cycles a turn, why is not known. No figure yet for how many programs would gain.",
+      "body": "From SW-7491: a loop that takes apart an Option returned by a call loses 2 to 24 cycles a turn, why is not known. No figure yet for how many programs would gain.\n\n23 Dec 03:14: measured, not to be built: core ten -0.1% cycles by a prototype covering every known function (line 3%). Found instead: the optimiser's reuse copies cost the core ten 3.0% of cycles (section 7 of leaner-native-code.md). Prototype on lane/SW-7501-probe. Model result: Opus, worked, about 35 min of work (est. 50).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "fdd43cb99c",
+        "03fd45b8d0"
+      ]
     },
     {
       "id": 7502,
@@ -69711,7 +69714,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7491, two shapes, 12 not tried. SW-7484 adds parameters to loops.",
+      "body": "From SW-7491, two shapes, 12 not tried. SW-7484 adds parameters to loops.\n\n23 Dec 03:14: explained by SW-7501 and SW-7484: not the parameter count (9 to 16 show no step), but the inliner's size limits: call-3-12 keeps its helper as two calls (206 cycles against 120); CONTEXT_SIZE at 140 instead of 80 brings it to 129. SW-7491's loop is probably INLINE_SIZE, not tested.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69786,6 +69789,51 @@
         "kind:bug"
       ],
       "body": "From SW-7484's review; older than that pass. source_name in crates/rt/src/shared.rs.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7508,
+      "title": "[Opus] Reuse copies only where every path fills the token or passes it on, and a copy jumps to itself with an empty token",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7501 (leaner-native-code.md section 7, options 3 and 1): the reuse copies cost the core ten 3.0% of cycles (bridge 9%, dijkstra 8%), while rbmap and scan-mechanical gain 3% and 2025 day 9 15% from them. Keep the gains, lose the cost.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7509,
+      "title": "The inliner's size limits: a helper with one call site stays a call once past them; look at CONTEXT_SIZE and INLINE_SIZE in cycles",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7501: CONTEXT_SIZE 80 to 140 takes params.py's call-3-12 from 206 to 129 cycles a turn. Watch code size and compile time.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7510,
+      "title": "const-fold is 53% slower at the same instruction count when copies are made only of functions that build the cell themselves: find why",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
