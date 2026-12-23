@@ -302,7 +302,8 @@ type Net.Faults = {
   listen: Option Net.Error, -- every `listen` answers this error
   accept: List Net.Error, -- the first `accept`s answer these, one each, before any caller connects
   send: Option Net.Error, -- every `send` answers this error, and the caller gets nothing
-  stopAfter: Option Nat := None -- the program is asked to stop as this caller connects (counting from 1): `askedToStop` is `True` from then on, later callers never connect, and the next `accept` answers `Stopping`
+  stopAfter: Option Nat := None, -- the program is asked to stop as this caller connects (counting from 1): `askedToStop` is `True` from then on, later callers never connect, and the next `accept` answers `Stopping`
+  stopAt: Option Duration := None -- under [`Net.scriptedTimed`], the program is asked to stop once its clock has run this long, whatever it is doing: `askedToStop` is `True` from then on and every `accept` answers `Stopping`; without a clock it is never asked this way
 }
 
 --| No failures: what [`Net.scripted`] runs with.
@@ -392,9 +393,12 @@ def Net.World.send (world: Net.World) (socket: Socket) (pieces: List Bytes): (Re
           | _ => (Ok (), world.change socket (c => { c | got = c.got ++ pieces }))
 
 --| [`Net.scriptedWith`], with what a wait does: `pause` is performed with
---| the time each `receive` waited. [`Net.scriptedWith`] passes one that
---| does nothing, and [`Net.scriptedTimed`] the clock's.
-def Net.scriptedOn (pause: Duration → {e} ()) (faults: Net.Faults)
+--| the time each `receive` waited, and a `send` that `faults` makes
+--| `TooSlow` its whole limit. [`Net.scriptedWith`] passes one that
+--| does nothing, and [`Net.scriptedTimed`] the clock's. `stopAsked` says
+--| whether the program has been asked to stop by the time it is called
+--| (`faults.stopAt`); `faults.stopAfter` is counted here.
+def Net.scriptedOn (pause: Duration → {e} ()) (stopAsked: () → {e} Bool) (faults: Net.Faults)
     (callers: List (List Net.Step)) (prog: () → {Net | e} a):
     {e} (a, List Net.Caller) :=
   let run: Net.World → {e} (a, List Net.Caller) :=
@@ -407,7 +411,9 @@ def Net.scriptedOn (pause: Duration → {e} ()) (faults: Net.Faults)
             let answer := world.listen ask.snd
             resume answer.fst answer.snd
       | Net.accept listener, resume => world =>
+        let asked := stopAsked ()
         match world.refusals, world.toCome with
+          | _, _ if asked ∧ ¬world.stopped listener => resume (Err Net.Error.Stopping) world
           | [error, ..later], _ => resume (Err error) { world | refusals = later }
           | [], _ if world.stopped listener => resume (Err Net.Error.Stale) world
           | [], [] => resume (Err Net.Error.Stopping) world
@@ -420,13 +426,17 @@ def Net.scriptedOn (pause: Duration → {e} ()) (faults: Net.Faults)
         pause (Duration.ofMicros waited)
         resume answer after
       | Net.send ask, resume => world =>
-        let (socket, pieces, _) := ask
+        let (socket, pieces, limit) := ask
         match faults.send with
+          | Some Net.Error.TooSlow =>
+            pause limit
+            resume (Err Net.Error.TooSlow) world
           | Some error => resume (Err error) world
           | None =>
             let answer := world.send socket pieces
             resume answer.fst answer.snd
-      | Net.askedToStop _, resume => world => resume (faults.asked world.callers.length) world
+      | Net.askedToStop _, resume => world =>
+        resume (if faults.asked world.callers.length then True else stopAsked ()) world
       | Net.finishSending socket, resume => world =>
         resume () (world.change socket (c => if c.open then { c | finishedSending = True } else c))
       | Net.close socket, resume => world =>
@@ -446,7 +456,7 @@ def Net.scriptedOn (pause: Duration → {e} ()) (faults: Net.Faults)
 --| which answers `Stopping`, and the callers after never connect.
 def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net | e} a):
     {e} (a, List Net.Caller) :=
-  Net.scriptedOn (_ => ()) faults callers prog
+  Net.scriptedOn (_ => ()) (() => False) faults callers prog
 
 --| [`Net.scriptedWith`] on the program's clock, for a loop that keeps a
 --| limit on a whole request by reading `Clock.elapsed`: each `receive`
@@ -454,10 +464,21 @@ def Net.scriptedWith (faults: Net.Faults) (callers: List (List Net.Step)) (prog:
 --| its whole limit when it times out and a caller's `Waits` steps
 --| otherwise. Under [`Clock.fixed`] or [`Clock.ticking`] no real time
 --| passes, `elapsed` moves on, and so a caller who is silent, or who says a
---| little every so often, runs the loop to its limit.
+--| little every so often, runs the loop to its limit. A `send` that
+--| `faults` makes `TooSlow` takes its whole limit too. With
+--| `faults.stopAt` the program is asked to stop once `Clock.elapsed`
+--| reaches it: in the middle of a request, if that is where the clock is.
 def Net.scriptedTimed (faults: Net.Faults) (callers: List (List Net.Step)) (prog: () → {Net, Clock | e} a):
     {Clock | e} (a, List Net.Caller) :=
-  Net.scriptedOn (length => Clock.pause length) faults callers prog
+  Net.scriptedOn
+    (length => Clock.pause length)
+    (() =>
+      match faults.stopAt with
+        | Some at => at.toMicros ≤ (Clock.elapsed ()).toMicros
+        | None => False)
+    faults
+    callers
+    prog
 
 --| Runs `prog` against scripted callers, and gives back with its result
 --| what became of each caller who connected. The callers connect in order,
@@ -768,3 +789,30 @@ test "Net.askedToStop: false until the caller of stopAfter connects, and under I
   asked == [False, False, True]
     ∧ (Net.scripted [[]] (() => Net.askedToStop ())).fst == False
     ∧ (IO.simulate [] (() => Net.real (() => Net.askedToStop ()))).snd == False
+test "Net.scriptedTimed: stopAt asks once the clock is there, in the middle of a caller, and accept then answers Stopping" :=
+  let faults: Net.Faults := { listen = None, accept = [], send = None, stopAt = Some (Duration.ofMillis 700) }
+  let asked :=
+    (Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.scriptedTimed faults [[], [Net.Step.HangsUp]] (() =>
+        match Net.accept (Listener.fromNumber 0) with
+          | Err _ => []
+          | Ok socket =>
+            let before := Net.askedToStop ()
+            let _ := Net.receive (socket, Duration.ofMillis 500)
+            let during := Net.askedToStop ()
+            let _ := Net.receive (socket, Duration.ofMillis 500)
+            let after := Net.askedToStop ()
+            let stopping := match Net.accept (Listener.fromNumber 0) with
+              | Err Net.Error.Stopping => True
+              | _ => False
+            [before, during, after, stopping]))).fst
+  asked == [False, False, True, True] ∧ (Net.scriptedWith faults [[]] (() => Net.askedToStop ())).fst == False
+test "Net.scriptedTimed: a send made TooSlow takes its limit on the clock" :=
+  (Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.scriptedTimed { listen = None, accept = [], send = Some Net.Error.TooSlow } [[]] (() =>
+      match Net.accept (Listener.fromNumber 0) with
+        | Err _ => 0
+        | Ok socket =>
+          let _ := Net.send (socket, ["a".utf8], Duration.ofMillis 1500)
+          (Clock.elapsed ()).toMillis))).fst
+    == 1500
