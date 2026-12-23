@@ -1,6 +1,6 @@
 --| A stand-in, to be deleted when the real sockets arrive (SW-7709):
---| `Net`, `Duration` and the scripted callers exactly as
---| docs/proposals/net/net.sw has them, a `Net.real` that can't listen yet,
+--| `Net`, `Duration` and the scripted callers as
+--| docs/proposals/net/net.sw has them, with one more operation, `finish`, a `Net.real` that can't listen yet,
 --| and `Timer`, which stands for the two operations `Clock` is to gain
 --| (`Clock.elapsed` and `Clock.pause`). [`Http.serve`] is written against
 --| these names.
@@ -36,6 +36,7 @@ ability Net where
   receive: (Socket, Duration) → {Net} Result Net.Received Net.Error
   send: (Socket, List Bytes, Duration) → {Net} Result () Net.Error
   close: Socket → {Net} ()
+  finish: Socket → {Net} () -- not in net.sw: nothing more will be sent; receiving still works
   stopListening: Listener → {Net} ()
 
 --| What a scripted caller does next, each time the program receives.
@@ -98,6 +99,7 @@ def Net.scripted (callers: List (List Net.Step)) (prog: () → {Net | e} a): {e}
         resume answer.fst answer.snd
       | Net.close socket, resume => world =>
         resume () (world.change socket (c => { left = c.left, got = c.got, open = False }))
+      | Net.finish _, resume => world => resume () world
       | Net.stopListening _, resume => world => resume () world
   run { toCome = callers, callers = [] }
 
@@ -111,6 +113,7 @@ def Net.real (prog: () → {Net, IO | e} a): {IO | e} a :=
     | Net.receive _, resume => resume (Err Net.Error.Stale)
     | Net.send _, resume => resume (Err Net.Error.Stale)
     | Net.close _, resume => resume ()
+    | Net.finish _, resume => resume ()
     | Net.stopListening _, resume => resume ()
 
 --| Stand-in for what `Clock` is to gain: `elapsed`, how long the program

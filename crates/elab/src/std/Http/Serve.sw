@@ -15,8 +15,16 @@ import Http.Reading (More, Complete, Refused)
 --| forgotten; a handler that fails is a 500. The loop ends only when the
 --| listener is told to stop.
 --|
+--| After an answer the connection is closed in stages (RFC 9112 §9.6): the
+--| server says it will send no more, reads and drops what the client is
+--| still sending, for a second or 256 KiB at most, and only then closes.
+--| Closed at once with the client's bytes unread, the connection would be
+--| reset, and the client could lose the answer before reading it.
+--|
 --| It prints one line when it is listening, and one for each 500 with the
---| reason, which the client is never sent. Nothing else.
+--| reason, which the client is never sent. Nothing else. The path in that
+--| line is percent-encoded again, so nothing a client puts in an address
+--| can look like a line of the service's own.
 -- docs/proposals/first-service.md step 6; the loop is over `Net`
 -- (docs/proposals/net.md) and is tested against `Net.scripted`.
 
@@ -25,7 +33,9 @@ type Http.Serve.Settings = {
   limits: Http.Limits := Http.Limits.default,
   requestTime: Duration := { millis = 30000 },
   sendTime: Duration := { millis = 10000 },
-  retryPause: Duration := { millis = 100 }
+  retryPause: Duration := { millis = 100 },
+  drainTime: Duration := { millis = 1000 },
+  drainBytes: Nat := 262144
 }
 
 --| What the loop asks of whoever runs it, besides `Net`: how long the
@@ -55,13 +65,30 @@ def Http.Serve.address: (reach: Net.Interface) → Text
   | Net.Interface.Loopback => "127.0.0.1"
   | Net.Interface.Everywhere => "0.0.0.0"
 
---| Writes a response and says the connection closes. A caller who has
---| gone, or won't take the bytes, is nothing to act on: the connection is
---| closed next either way.
-def Http.Serve.write (settings: Http.Serve.Settings) (socket: Socket) (method: Http.Method) (response: Http.Response):
-    {Net} () :=
+--| Receives and drops what the caller still sends, until it hangs up or
+--| is gone, the time by `host.elapsed` reaches `deadline`, or `left` bytes
+--| have come.
+def Http.Serve.drain (host: Http.Serve.Host r) (socket: Socket) (deadline left: Nat): {Net, Partial | r} () :=
+  let now := (host.elapsed ()).millis
+  if deadline ≤ now then ()
+  else
+    match Net.receive (socket, { millis = deadline - now }) with
+      | Ok (Net.Received.Arrived bytes) =>
+        if left ≤ bytes.length then () else Http.Serve.drain host socket deadline (left - bytes.length)
+      | _ => ()
+
+--| Writes a response that says the connection closes, then ends the
+--| conversation in stages (RFC 9112 §9.6): no more will be sent
+--| (`Net.finish`), and what the caller still sends is dropped
+--| ([`Http.Serve.drain`]) within `settings.drainTime` and
+--| `settings.drainBytes`. A caller who has gone, or won't take the bytes,
+--| is nothing to act on: the connection is closed next either way.
+def Http.Serve.write (host: Http.Serve.Host r) (settings: Http.Serve.Settings) (socket: Socket)
+    (method: Http.Method) (response: Http.Response):
+    {Net, Partial | r} () :=
   let _ := Net.send (socket, [response.toBytes (method := method) (close := True)], settings.sendTime)
-  ()
+  Net.finish socket
+  Http.Serve.drain host socket ((host.elapsed ()).millis + settings.drainTime.millis) settings.drainBytes
 
 --| One request read from `socket` and answered, or given up on. `reader`
 --| holds what has arrived; `deadline` is when, by `host.elapsed`, the whole
@@ -69,18 +96,20 @@ def Http.Serve.write (settings: Http.Serve.Settings) (socket: Socket) (method: H
 def Http.Serve.converse (host: Http.Serve.Host r) (settings: Http.Serve.Settings)
     (respond: Http.Request → {r} Http.Outcome) (socket: Socket) (deadline: Nat) (reader: Http.Reader):
     {Net, Partial | r} () :=
-  let late := () =>
+  let late: () → {Net, Partial | r} () := () =>
     if reader.buffer.isEmpty then ()
     else
-      Http.Serve.write settings socket Http.Method.Get (Http.Wire.no 408 "the request didn't arrive in time").toResponse
+      Http.Serve.write host settings socket Http.Method.Get
+        (Http.Wire.no 408 "the request didn't arrive in time").toResponse
   match (reader.next).fst with
     | Complete request _ =>
       let outcome := respond request
       match outcome.failure with
-        | Some why => host.say "500 ${request.method.name} /${request.path.joinWith "/"}: ${why}"
+        | Some why =>
+          host.say "500 ${request.method.name} ${Http.Link.text { segments = request.path, query = [] }}: ${why}"
         | None => ()
-      Http.Serve.write settings socket request.method outcome.response
-    | Refused refusal => Http.Serve.write settings socket Http.Method.Get refusal.toResponse
+      Http.Serve.write host settings socket request.method outcome.response
+    | Refused refusal => Http.Serve.write host settings socket Http.Method.Get refusal.toResponse
     | More =>
       let now := (host.elapsed ()).millis
       if deadline ≤ now then late ()
@@ -163,7 +192,7 @@ def Http.serve (port: Nat := 8080) (routes: Http.Routes e)
 def Http.Tests.Serve.respond (request: Http.Request): {Throw Http.ApiError, Fail} Http.Response :=
   match request.path with
     | ["hello"] => Http.Response.ofJson Http.Status.ok (Json.JText "hi")
-    | ["broken"] => Fail.fail "the database is down"
+    | ["broken", .._] => Fail.fail "the database is down"
     | _ => Http.refuse Http.Status.notFound "no_such_route" "nothing here"
 
 --| `Net` with faults a test asks for, over the `Net` outside it: `listen`
@@ -189,6 +218,7 @@ def Http.Tests.Serve.faulty (listen: Option Net.Error) (acceptFailures: Nat)
           | Some error => resume (Err error) left
           | None => resume (Net.send ask) left
       | Net.close socket, resume => left => resume (Net.close socket) left
+      | Net.finish socket, resume => left => resume (Net.finish socket) left
       | Net.stopListening listener, resume => left => resume (Net.stopListening listener) left
   run acceptFailures
 
@@ -200,7 +230,8 @@ type Http.Tests.Serve.Run = {
   lines: List Text,
   millis: Nat,
   heard: List Text,
-  open: List Bool
+  open: List Bool,
+  unsaid: List Nat
 }
 
 --| The server run against `callers`, with the timer moving `tick`
@@ -228,7 +259,8 @@ def Http.Tests.Serve.run (callers: List (List Net.Step)) (tick: Nat := 1) (liste
     lines,
     millis = time.millis,
     heard = after.map (caller => (Bytes.concat caller.got).toTextLossy),
-    open = after.map (.open)
+    open = after.map (.open),
+    unsaid = after.map (.left.length)
   }
 
 def Http.Tests.Serve.hello: Text := "GET /hello HTTP/1.1\r\nHost: a\r\n\r\n"
@@ -317,3 +349,35 @@ test "Http.serve: accept failing for a passing reason is tried again after a pau
 test "Http.serve: a port that can't be listened on is a failure at the start, with nothing printed" :=
   let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]] (listen := Some Net.Error.PortInUse)
   (run.ended, run.lines, run.heard) == (Err "can't listen on port 8080: another program has the port", [], [])
+test "Http.serve: the path in a 500's line is percent-encoded, so it can't look like a second line" :=
+  (Http.Tests.Serve.run [
+    [Net.Step.Says "GET /broken/a:%20down%20500%20GET%20/admin/caf%C3%A9%C2%85 HTTP/1.1\r\nHost: a\r\n\r\n".utf8]
+  ]).lines
+    == ["listening on 127.0.0.1:8080",
+      "500 GET /broken/a%3A%20down%20500%20GET%20/admin/caf%C3%A9%C2%85: the database is down"]
+test "Http.serve: after a refusal, the body still arriving is read and dropped before the close" :=
+  let run := Http.Tests.Serve.run [
+    [
+      Net.Step.Says "POST /hello HTTP/1.1\r\nHost: a\r\nContent-Length: 9999999\r\n\r\naaaa".utf8,
+      Net.Step.Says "bbbb".utf8,
+      Net.Step.Says "cccc".utf8,
+      Net.Step.HangsUp
+    ],
+    [Net.Step.Says Http.Tests.Serve.hello.utf8]
+  ]
+  (Http.Tests.Serve.statuses run, run.unsaid, run.open)
+    == (["HTTP/1.1 413 Content Too Large", "HTTP/1.1 200 OK"], [1, 0], [False, False])
+test "Http.serve: a caller who goes on sending slowly after the answer is left after a second" :=
+  let chatter := List.replicate 50 (Net.Step.Says "x".utf8)
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says Http.Tests.Serve.hello.utf8, ..chatter], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (tick := 300)
+  (run.heard, run.open, run.unsaid) == ([Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [47, 0])
+test "Http.serve: a caller who sends for ever after the answer is left at the byte limit" :=
+  let flood := List.replicate 100 (Net.Step.Says (Text.repeat "x" 4096).utf8)
+  let run :=
+    Http.Tests.Serve.run
+      [[Net.Step.Says Http.Tests.Serve.hello.utf8, ..flood], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
+      (tick := 0)
+  (run.heard, run.open, run.unsaid) == ([Http.Tests.Serve.hi, Http.Tests.Serve.hi], [False, False], [36, 0])
