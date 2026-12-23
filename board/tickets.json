@@ -1,5 +1,5 @@
 {
-  "next": 7511,
+  "next": 7518,
   "tickets": [
     {
       "id": 47,
@@ -69070,9 +69070,9 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 03:50: fixed on lane/SW-7499 (a let in an arm of an if made the result unknown): dijkstra-plain 4 warnings to 0. Closes when that merges.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69659,14 +69659,14 @@
     {
       "id": 7499,
       "title": "[Opus] W-ARRAY-COPY fires falsely in a decreasing definition when a call's result goes straight into the recursive call",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).",
+      "body": "From SW-7485. Working round it costs dijkstra 5% of cycles. Case: def pour1 (walks a list, cells.set) and def measured (cells: Array Nat) (n: Nat): Array Nat decreasing n := match n with | Zero => cells | Succ k => measured (pour1 [k] cells) k [decreasing := arithmetic]. See also SW-7463 (three false warnings on dijkstra-plain).\n\n23 Dec 04:28: review says merge (docs/reviews/SW-7500-review.md on the branch: ten programs, warnings agree with the run-time copies). HELD for Matt, D4154: the analysis also sets what f.time charges, so a theorem that states a cost bound and rests on an uncounted copy is accepted today and would be refused: eachKey with the array as the callback's second parameter, the callback reading the outer array, (probe.time (Array.replicate 1000 0) 4 < 900) = True. Others start to check. Soundness isn't concerned. To merge: 2ee22fc743 and f2b15f305b.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69681,7 +69681,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\n23 Dec 04:28: review: not yet; a decreasing loop with two matches before its call and a known function argument takes 53% more steps, 20% more cycles. Back to the lane, on its own branch lane/SW-7500, to mend the comparison in copy_for.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69722,17 +69722,23 @@
     {
       "id": 7503,
       "title": "[Sonnet] Std: Map.find, findMap, findKey, findValue and minBy walk the tree instead of building the map's list (Set's too)",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.",
+      "body": "From SW-7491: disk natural -10% of cycles when written as Map.foldLeft.\n\n23 Dec 02:51: Map.find is m.toList.find today, so it builds the whole list even if the first entry matches; Map.any already walks the tree. Started on Sonnet, expected 50 min.\n\n23 Dec 03:31: merged and verified (58, tools/fmt 150 namespaces uncached, wasm check); 731 theorems compared, none changed. On 100,000 entries an early match: 49 to 0.25 G instructions. Model result: Sonnet, worked (one example's hash snapshot missed), about 20 min of work (est. 50).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "d9db45894d",
+        "a7d893329a",
+        "067de1fcec",
+        "e7c319067a",
+        "15047a58fb"
+      ]
     },
     {
       "id": 7504,
@@ -69834,6 +69840,110 @@
       ],
       "epic": "performance",
       "body": "From SW-7501, repeated twice. Probably memory order or a store read back too soon; the cause may matter elsewhere.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7511,
+      "title": "A flag file for quiet timing windows: dev/quiet on|off|check, which lanes check before a build, test or timing run",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "On 23 Dec 2026 messages to lanes arrived after a build had started, and a window was called over while its timing still ran. The file holds the lane and the timing process's PID; check exits non-zero while that PID lives; briefs say to run it first.\n\n23 Dec 03:37: merged, 14 tests pass, tried by hand beside a lane that was compiling. Model result: Sonnet, worked, 3 min (est. 20). For Matt: a line in CLAUDE.md for lane agents is proposed in the lane's report (time programs with dev/quiet; check it before raw cargo runs).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "88fa550658"
+      ]
+    },
+    {
+      "id": 7512,
+      "title": "[Opus] A fold step that matches Some entry and returns best rebuilds the Some for every element it keeps",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7503: 43% more instructions in a minBy written that way. Natural code writes it so.\n\n23 Dec 04:28: cause disproved by the lane: returning the matched cell made four of six probes slower; the 43% comes from applying f as an unspecialised closure, SW-7513's cause.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7513,
+      "title": "[Opus] A fold step with a let before its match isn't specialised: the match becomes a function and Ord stays a record",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7514,
+      "title": "[Opus] Report copies written in a decreasing definition's own body; first judge whether the 8 lines it would flag in Aoc.Common.Solver copy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7499: tried and taken out. Lines 639, 735, 738, 740, 748, 753, 763, 785.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7515,
+      "title": "[Sonnet] Graph/Search.sw: remove the workaround for the false copy warning once SW-7499 and SW-7500 are in (dijkstra another 2.3% of cycles)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7516,
+      "title": "A step whose record of functions changes each round keeps its closure: find why",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7500.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7517,
+      "title": "[Sonnet] dev: compare steps, frames, cells and results of two compiler builds over generated programs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "Every optimiser review writes one by hand (SW-7484, SW-7490, SW-7500). Build on dev/fuzz-loop-records.py; the generator of SW-7500's review made 280 programs. Also give dev/quiet ask a queue.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

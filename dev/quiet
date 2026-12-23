@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Book a few quiet minutes on a shared machine, for timing programs (SW-7511).
+
+    dev/quiet ask LANE MINUTES          book the next window
+    dev/quiet run LANE -- COMMAND...    wait for quiet, run COMMAND in the window
+    dev/quiet check                     exit 0 if no window, else 75 and whose
+    dev/quiet wait [MAX-MINUTES]        return when `check` would pass
+    dev/quiet gate                      what the heavy tasks call: wait, saying so
+
+`ask` refuses (exit 75) while another lane's window is booked or open. `run`
+needs the lane's own booking; it waits until no cargo, rustc, nextest,
+stitchwort or build-output process of this user has used much processor for
+20 seconds (giving up after 5 minutes, listing them), runs COMMAND with
+QUIET_WINDOW=1, and closes the window whatever happens. It passes the exit
+code on. It never signals a process: told to stop (Ctrl-C, kill), it waits for
+COMMAND to end, so the window stays closed to others while COMMAND runs.
+
+A window is also closed once its processes are dead, or MINUTES + 5 after it
+was booked (restarted when `run` begins and when the window opens).
+
+QUIET_WINDOW=1 makes `gate` pass, for the window's own tasks. The state is in
+the clone's common git folder, shared by its worktrees.
+"""
+
+import contextlib
+import fcntl
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+BUSY = 75  # EX_TEMPFAIL
+SPARE_MINUTES = 5
+# Percent of one core, summed over the watched processes.
+MUCH_CPU = 20.0
+NAMES = {"cargo", "cargo-nextest", "nextest", "rustc", "clippy-driver", "stitchwort"}
+
+
+def setting(name, default):
+    """A duration or command the tests shorten or replace."""
+    return type(default)(os.environ.get(name, default))
+
+
+def say(line):
+    print(f"quiet: {line}", file=sys.stderr, flush=True)
+
+
+# ------------------------------------------------------------------- the state
+
+
+def state_dir():
+    path = os.environ.get("QUIET_STATE_DIR")
+    if not path:
+        here = os.path.dirname(os.path.abspath(__file__))
+        common = subprocess.run(
+            ["git", "-C", here, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        path = os.path.join(common, "quiet")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)  # signal 0 only asks whether the process exists
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass
+    return True
+
+
+def over(booking):
+    if booking["pids"] and not any(alive(p) for p in booking["pids"]):
+        return True
+    return time.time() - booking["since"] > (booking["minutes"] + SPARE_MINUTES) * 60
+
+
+class Window:
+    """The one booking, readable and writable only inside `locked`."""
+
+    def __init__(self, folder):
+        self.path = os.path.join(folder, "window.json")
+
+    def read(self):
+        """The live booking, or None; a finished one is removed."""
+        try:
+            with open(self.path) as f:
+                booking = json.load(f)
+        except (FileNotFoundError, ValueError):
+            return None
+        if over(booking):
+            self.clear()
+            return None
+        return booking
+
+    def write(self, booking):
+        with open(self.path + ".new", "w") as f:
+            json.dump(booking, f)
+        os.replace(self.path + ".new", self.path)
+
+    def clear(self):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(self.path)
+
+
+@contextlib.contextmanager
+def locked():
+    """Exclusive use of the window. The kernel drops the lock if we die."""
+    folder = state_dir()
+    with open(os.path.join(folder, "lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield Window(folder)
+
+
+def current():
+    with locked() as window:
+        return window.read()
+
+
+def describe(booking):
+    since = time.strftime("%H:%M", time.localtime(booking["since"]))
+    state = "open" if booking["open"] else "booked"
+    return f"lane {booking['lane']} has a window {state} since {since}, expected to last {booking['minutes']:g} min"
+
+
+# ------------------------------------------------------------ is it quiet yet
+
+
+def processes():
+    """[(pid, ppid, cpu percent, command)] of this user's processes."""
+    command = os.environ.get("QUIET_PS")
+    argv = [command] if command else ["ps", "-U", str(os.getuid()), "-o", "pid=,ppid=,pcpu=,command="]
+    out = subprocess.run(argv, capture_output=True, text=True, errors="replace", check=True).stdout
+    found = []
+    for line in out.splitlines():
+        parts = line.split(None, 3)
+        if len(parts) == 4:
+            found.append((int(parts[0]), int(parts[1]), float(parts[2].replace(",", ".")), parts[3]))
+    return found
+
+
+def is_editor_server(command):
+    words = command.split()
+    return len(words) > 1 and os.path.basename(words[0]) == "stitchwort" and words[1] == "lsp"
+
+
+def is_heavy(command):
+    """A tool by name, or anything run from a build folder (a test binary)."""
+    program = command.split(None, 1)[0]
+    return os.path.basename(program) in NAMES or "/target/" in program
+
+
+def watched(table):
+    """The heavy processes and their descendants (linkers, test children),
+    but for editors' language servers and ourselves."""
+    children = {}
+    for row in table:
+        children.setdefault(row[1], []).append(row)
+    found, seen = [], set()
+    todo = [(row, False) for row in table]
+    while todo:
+        (pid, _, cpu, command), inherited = todo.pop()
+        heavy = inherited or is_heavy(command)
+        if pid == os.getpid() or is_editor_server(command) or pid in seen or not heavy:
+            continue
+        seen.add(pid)
+        found.append((pid, cpu, command))
+        todo.extend((child, True) for child in children.get(pid, []))
+    return found
+
+
+def wait_for_quiet():
+    """None once quiet for long enough, else the processes still busy."""
+    needed = setting("QUIET_SECONDS", 20.0)
+    give_up = setting("QUIET_GIVE_UP", 300.0)
+    poll = setting("QUIET_POLL", 2.0)
+    start = time.monotonic()
+    calm_since = None
+    last_busy = []
+    while True:
+        running = watched(processes())
+        now = time.monotonic()
+        if sum(cpu for _, cpu, _ in running) < MUCH_CPU:
+            calm_since = now if calm_since is None else calm_since
+            if now - calm_since >= needed:
+                return None
+        else:
+            calm_since = None
+            last_busy = running
+        if now - start >= give_up:
+            return last_busy
+        time.sleep(poll)
+
+
+# ------------------------------------------------------------------- the verbs
+
+
+def ask(lane, minutes):
+    with locked() as window:
+        held = window.read()
+        # A lane may book again, unless it is already running in its window.
+        if held and (held["lane"] != lane or held["pids"]):
+            say(f"refused: {describe(held)}")
+            return BUSY
+        window.write({"lane": lane, "minutes": minutes, "since": time.time(), "pids": [], "open": False})
+    say(f"booked {minutes:g} min for lane {lane}; now `dev/quiet run {lane} -- COMMAND`")
+    return 0
+
+
+def check():
+    held = current()
+    if held:
+        print(f"quiet window: {describe(held)}")
+        return BUSY
+    return 0
+
+
+def wait(max_minutes=None):
+    deadline = None if max_minutes is None else time.monotonic() + max_minutes * 60
+    while True:
+        held = current()
+        if not held:
+            return 0
+        if deadline is not None and time.monotonic() >= deadline:
+            say(f"gave up waiting: {describe(held)}")
+            return BUSY
+        time.sleep(setting("QUIET_POLL", 2.0))
+
+
+def gate():
+    if os.environ.get("QUIET_WINDOW") not in (None, "", "0"):
+        return 0
+    held = current()
+    if held:
+        say(f"waiting: {describe(held)}")
+        wait()
+        say("window over, carrying on")
+    return 0
+
+
+class Stopped(BaseException):
+    def __init__(self, sig):
+        self.sig = sig
+
+
+def run(lane, command):
+    with locked() as window:
+        booking = window.read()
+        if not booking:
+            say(f"no booking: `dev/quiet ask {lane} MINUTES` first")
+            return BUSY
+        if booking["lane"] != lane or booking["pids"]:
+            say(f"refused: {describe(booking)}")
+            return BUSY
+        booking.update(pids=[os.getpid()], since=time.time())
+        window.write(booking)
+
+    def still_ours(window):
+        held = window.read()
+        return held is not None and os.getpid() in held["pids"]
+
+    child = None
+    stopped = []
+
+    def stop(sig, _frame):
+        stopped.append(sig)
+        if child is None:
+            raise Stopped(sig)
+        say("told to stop: the window closes when the command ends")
+
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, stop)
+        say("waiting for the machine to be quiet")
+        busy = wait_for_quiet()
+        if busy is not None:
+            say("gave up: the machine did not go quiet. Running:")
+            for pid, cpu, line in sorted(busy, key=lambda p: -p[1]):
+                say(f"  {cpu:5.1f}%  pid {pid}  {line[:200]}")
+            return BUSY
+        with locked() as window:
+            if not still_ours(window):
+                say("the booking ran out while waiting: ask again")
+                return BUSY
+            booking.update(open=True, since=time.time())
+            window.write(booking)
+            try:
+                child = subprocess.Popen(command, env=dict(os.environ, QUIET_WINDOW="1"))
+            except OSError as error:
+                say(f"cannot run {command[0]}: {error.strerror}")
+                return 127
+            # The window outlives us while the command does, if we are killed
+            # outright.
+            booking["pids"].append(child.pid)
+            window.write(booking)
+        say(f"window open for lane {lane}")
+        code = child.wait()
+        with locked() as window:
+            # Not `read`, which would count our own live window as expired.
+            if time.time() - booking["since"] > (booking["minutes"] + SPARE_MINUTES) * 60:
+                say("WARNING: the command outran the window, so others may have started: distrust the timing")
+        if stopped:
+            return 128 + stopped[0]
+        return 128 - code if code < 0 else code
+    except Stopped as s:
+        return 128 + s.sig
+    finally:
+        with locked() as window:
+            # By process id: an expired window may now be another lane's.
+            try:
+                with open(window.path) as f:
+                    if os.getpid() in json.load(f)["pids"]:
+                        window.clear()
+            except (FileNotFoundError, ValueError):
+                pass
+
+
+def main(argv):
+    usage = "usage: dev/quiet ask LANE MINUTES | run LANE -- COMMAND... | check | wait [MAX-MINUTES] | gate"
+    match argv:
+        case ["ask", lane, minutes]:
+            try:
+                number = float(minutes)
+            except ValueError:
+                number = 0
+            if not 0 < number <= 60:
+                say("MINUTES is a number above 0, at most 60")
+                return 2
+            return ask(lane, number)
+        case ["run", lane, "--", *command] if command:
+            return run(lane, command)
+        case ["check"]:
+            return check()
+        case ["wait"]:
+            return wait()
+        case ["wait", minutes]:
+            return wait(float(minutes))
+        case ["gate"]:
+            return gate()
+        case ["-h" | "--help"]:
+            print(__doc__)
+            return 0
+    print(usage, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)
