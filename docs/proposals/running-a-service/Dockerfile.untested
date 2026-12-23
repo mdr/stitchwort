@@ -1,0 +1,11 @@
+# The smallest image for a built service, for ../running-a-service.md.
+# NOT RUN: written on 23 Dec 2026 without starting a container. It assumes
+# `stitchwort build` was run on Linux of the image's architecture, where the
+# executable is static (docs/proposals/standalone-executables.md, "Static
+# Linux executables as built"), so the image needs nothing else: no shell, no
+# libc. An HTTPS client would later need CA certificates beside it.
+FROM scratch
+COPY parcels /parcels
+# The exec form: the program is process 1 and gets the runtime's SIGTERM
+# itself. With the shell form, a shell would get it and not pass it on.
+ENTRYPOINT ["/parcels"]
