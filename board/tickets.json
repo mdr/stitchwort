@@ -1,5 +1,5 @@
 {
-  "next": 7566,
+  "next": 7567,
   "tickets": [
     {
       "id": 47,
@@ -70393,14 +70393,14 @@
     {
       "id": 7542,
       "title": "A State operation in a tight loop costs about 3,550 instructions with --optimize (41 times Lean's StateM), and 20,670 a step with Fail beside it (265 times): find out why handler removal misses it",
-      "status": "review",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.",
+      "body": "Measured by SW-7538 (docs/proposals/lean-benchmarks.md §3.1), cycles, least of 3 in a quiet window. Reproducer: docs/reviews/SW-7538-probes/loop.sw, modes plain, state, checked. The plain loop is 1.75 times Lean. The cost per step is the same at every size.\n\n23 Dec 09:54: Opus paper diagnosis started, expected 25 min.\n\n23 Dec 10:04: Opus diagnosis done in 9 min (est. 25): site in crates/rt/src/direct/handlers.rs accepts RunPure(FoldStateComp) but not the bare FoldState that State.run becomes at a closed row. 3,534 instructions a step against 179 with a closed handler (measured). Building fixes 1 and 4 now: Opus, expected 30 min.\n\n23 Dec 10:55: built by Opus (50 min, est. 35). State.modify 3,496 to 175 instructions a step, get/put 6,145 to 180, an array state changed in place 307,708 to 258. Slower: Fail.toResult once a step +31%, partial applications +38%. Opus review started, asked for a rule that avoids those two.\n\n23 Dec 11:26: Opus review (31 min, est. 35), docs/reviews/SW-7542-review.md on the lane: merge after fixes. No wrong answers in 212 random programs; some ordinary programs stop compiling (a let that binds its slot again), a handler inside State.exec no longer removed; a rule avoids most of the slower shapes. Back with the builder at 11:26, est. 35 min.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -70752,6 +70752,21 @@
       ],
       "epic": "performance",
       "body": "From SW-7553, bench/compare/unionfind-plain at 400,000 nodes. Unexplained: perhaps the Result and tuple returned per find.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7566,
+      "title": "Handler removal: a partly applied function passed or stored (forEach over partial applications, a record holding add k) gets slower with SW-7542: 9,430 to 13,095 and 3,741 to 6,440 instructions a step",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From the SW-7542 review, finding 3. Direct entries for partial applications, est. 30 lines, not tried. An entry must check how many arguments are held, or it could call a twin with one argument too many.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
