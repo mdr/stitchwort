@@ -1,6 +1,7 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
 import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+import Json.Tests.Tree (Leaf, Node)
 
 -- Tests of `Json.fits`, the condition of the round trip (`Json.toDataOfData`,
 -- `Json.decodeEncode`): the shapes it turns away are ones whose JSON is not
@@ -85,3 +86,46 @@ theorem Json.Tests.parcelDecodeEncode ∀ (parcel: Json.Tests.Parcel): Json.deco
   match parcel with
     | { weight = { value, fits }, note = None, fragile } | { weight = { value, fits }, note = Some _, fragile } =>
       Json.decodeEncode parcel (rewrite fits) (rewrite SafeNat.ofNatFits value fits)
+
+--| A tree's data fits its shape, inside any shapes: by induction on the
+--| tree, its children inside the tree's own shape, where the reference to
+--| `Tree` stands for that shape again.
+theorem Json.Tests.treeFits ∀ (scope: Described.Scope) (tree: Json.Tests.Tree):
+    Json.fits scope (Json.shapeOf Json.Tests.Tree) tree.toData :=
+  match tree with
+    | Leaf { value, fits } => rewrite fits
+    | Node label children => rewrite Json.Tests.treesFit (scope.inside (Json.shapeOf Json.Tests.Tree)) children
+
+--| [`Json.Tests.treeFits`] for a tree's children.
+theorem Json.Tests.treesFit ∀ (scope: Described.Scope) (trees: List Json.Tests.Tree):
+    Json.fitsItems scope (Json.shapeOf Json.Tests.Tree) (Json.Tests.Tree.allToData trees) :=
+  match trees with
+    | [] => byComputing
+    | [tree, ..rest] => rewrite Json.Tests.treeFits scope tree then Json.Tests.treesFit scope rest
+
+--| A tree is read back from its data.
+theorem Json.Tests.treeBack ∀ (tree: Json.Tests.Tree): Json.Tests.Tree.fromData tree.toData = Ok tree := match tree with
+  | Leaf weight => rewrite SafeNat.ofNatOfValue weight
+  | Node label children => rewrite Json.Tests.treesBack children
+
+--| [`Json.Tests.treeBack`] for a tree's children.
+theorem Json.Tests.treesBack ∀ (trees: List Json.Tests.Tree):
+    Json.Tests.Tree.allFromData (Json.Tests.Tree.allToData trees) = Ok trees :=
+  match trees with
+    | [] => byComputing
+    | [tree, ..rest] => rewrite Json.Tests.treeBack tree, Json.Tests.treesBack rest
+
+--| The codec of a type that holds itself is faithful: what a mark on the
+--| type would have to prove for it.
+theorem Json.Tests.treeFaithful: Json.Faithful Json.Tests.Tree Json.Tests.Tree.json :=
+  { whole = byComputing, fits = Json.Tests.treeFits, back = Json.Tests.treeBack }
+
+--| A `Tree` of any size is read back from its JSON.
+theorem Json.Tests.treeDecodeEncode ∀ (tree: Json.Tests.Tree): Json.decode (Json.encode tree) = Ok tree :=
+  Json.Tests.treeFaithful.decodeEncode tree
+
+--| A list of optional trees is read back from its JSON: the library's
+--| lemmas for lists and options, over the tree's.
+theorem Json.Tests.treesDecodeEncode ∀ (trees: List (Option Json.Tests.Tree)):
+    Json.decode (Json.encode trees) = Ok trees :=
+  (Json.faithfulList (Json.faithfulOption Json.Tests.treeFaithful)).decodeEncode trees
