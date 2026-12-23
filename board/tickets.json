@@ -37770,7 +37770,7 @@
     {
       "id": 5583,
       "title": "A release binary reading an older std at run time panics ('the prelude doesn't declare what the compiler needs: Function.compose') instead of a clear error naming the mismatch",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -37778,7 +37778,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5578, 2 Dec 2026.",
+      "body": "From SW-5578, 2 Dec 2026.\n\n23 Dec 10:39: merged and verified. Model result: Sonnet, worked, part of SW-7475's lane.",
       "created": "2026-12-02",
       "updated": "2026-12-23",
       "commits": [
@@ -69286,14 +69286,14 @@
     {
       "id": 7475,
       "title": "Ctrl-C during a build leaves its temporary folder, with and without --optimize (SW-7469 review)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "23 Dec 09:37: Sonnet lane with SW-5583 and SW-5618, expected 35 min.",
+      "body": "23 Dec 09:37: Sonnet lane with SW-5583 and SW-5618, expected 35 min.\n\n23 Dec 10:39: merged and verified (202 tests, wasm). Model result: Sonnet, needed fixes (caught signals it was started ignoring; found in review), 18 min + 6 (est. 35 for three).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": [
