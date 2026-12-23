@@ -40410,12 +40410,12 @@
     {
       "id": 5756,
       "title": "A piped clause lambda in a proof (b |> match | True => … | False => …) fails with a message naming the other arm's type; say a piped match doesn't refine the goal",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.\n\n23 Dec 09:24: Sonnet lane with SW-5973 and SW-7504, expected 35 min.",
+      "body": "From SW-5745 (docs/proposals/method-match.md). F1; method-match part 2 removes the case. Sonnet, 20 min.\n\n23 Dec 09:24: Sonnet lane with SW-5973 and SW-7504, expected 35 min.\n\nLane (Sonnet, 23 Dec): 3238e49f37. A failing pipe into a clause lambda, against a proposition, where `match value with` checks, gets a note naming that form. method-match part 2 would remove the case.",
       "created": "2026-12-03",
       "updated": "2026-12-23",
       "commits": []
@@ -43452,12 +43452,12 @@
     {
       "id": 5973,
       "title": "Cost.ofLe with a two-parameter function takes the arguments as a tuple (args => … args.fst args.snd); writing weight xs => … gives a type mismatch with no hint at the tuple",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From SW-5956 (Opus). Sonnet, 20 min.",
+      "body": "From SW-5956 (Opus). Sonnet, 20 min.\n\nLane (Sonnet, 23 Dec): f25041a092. Two notes: a bound written as a function in `∈ O (…)` (any arity) says to write the number; a lambda with too many parameters against a tuple function says `(weight, xs) => …` or args.fst/args.snd.",
       "created": "2026-12-04",
       "updated": "2026-12-23",
       "commits": []
@@ -69766,14 +69766,14 @@
     {
       "id": 7504,
       "title": "[Sonnet] Lint: List.concat (xs.map f) should be xs.flatMap f",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement"
       ],
       "epic": "performance",
-      "body": "From SW-7491: 2021 day 12 -4.3%. Look first at whether an existing hint can take the rule.",
+      "body": "From SW-7491: 2021 day 12 -4.3%. Look first at whether an existing hint can take the rule.\n\nLane (Sonnet, 23 Dec): 1d77d907cf. New hint L-FLAT-MAP (flat-map), as product-by. No firing in std, tools/fmt or games/rogue; one in aoc: Year2024/Day19/Spec/Spec.sw:18 (laid), not edited.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
