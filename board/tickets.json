@@ -1,5 +1,5 @@
 {
-  "next": 7594,
+  "next": 7595,
   "tickets": [
     {
       "id": 47,
@@ -69409,7 +69409,7 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "23 Dec 12:08: also run SW-7568's inline_numbers tests on x86-64: a missing canonical NaN can only show there.",
+      "body": "23 Dec 12:08: also run SW-7568's inline_numbers tests on x86-64: a missing canonical NaN can only show there.\n\n23 Dec 12:31: for SW-7568 on x86-64: read the result of s6::inline_numbers_agree_to_the_bit in the quick tier, and run optimize::optimized_inline_numbers_agree_to_the_bit once by name (the quick tier has no optimize:: tests).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
@@ -70808,17 +70808,19 @@
     {
       "id": 7567,
       "title": "Printing a value whose type is held in lists of itself (a tree with a list of children) is quadratic: 20,000 elements take 4.5 s, 40,000 take 17 s",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug"
       ],
       "epic": "performance",
-      "body": "Left over from SW-7523, which fixed Show.list. The derived Show's own items function (T.%m1%items, crates/elab/src/derive_show.rs) still appends texts. The same fix should do: build characters, make one text at the end. Test by steps on the machine, as a_long_list_shows_in_linear_steps does.",
+      "body": "Left over from SW-7523, which fixed Show.list. The derived Show's own items function (T.%m1%items, crates/elab/src/derive_show.rs) still appends texts. The same fix should do: build characters, make one text at the end. Test by steps on the machine, as a_long_list_shows_in_linear_steps does.\n\n23 Dec 12:28: merged, verifier running. Deep chains stay quadratic, one-child lists nested 4,000 deep 1.14 to 2.48 s.\n\n23 Dec 12:37: verifier passed: 139 + 4 tests, tools/fmt check of 150 namespaces, wasm. Model result: Sonnet, worked, 24 min (est. 30).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "224b422ebe"
+      ]
     },
     {
       "id": 7568,
@@ -70830,13 +70832,14 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).\n\n23 Dec 12:13: against a fair Lean program spectral-norm is level (1.02x), not 0.20x: Lean's old one converted Nat to Float through big-number code (SW-7557). The performance log's 'Times Lean' cell needs a line.",
+      "body": "Brief 1 in docs/reviews/SW-7559-floats-and-arrays.md §6.\n\n23 Dec 12:08: built in 34 min (est. 40): n-body -77% cycles (15.1 to 3.5 times Lean), spectral-norm -76% (0.20 of Lean), the core ten unchanged. Opus review started. x86-64 untested until Overmind is back (SW-7481).\n\n23 Dec 12:13: against a fair Lean program spectral-norm is level (1.02x), not 0.20x: Lean's old one converted Nat to Float through big-number code (SW-7557). The performance log's 'Times Lean' cell needs a line.\n\n23 Dec 12:31: Opus review: merge, no faults; 200 random programs agree on the machine and both native builds; x86-64 checked by reading and by C under Rosetta only.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": [
         "9a46043638",
         "bbc48bfcaa",
-        "77190bbe47"
+        "77190bbe47",
+        "f6a02e03c4"
       ]
     },
     {
@@ -71207,6 +71210,20 @@
       ],
       "epic": "performance",
       "body": "Fixes 3 and 4 of docs/reviews/SW-7583-io-code.md: a direct copy entered only when no handler is pending, {IO, Partial} first (2 to 3 h), then total {IO}. Needs a short design. Wait for a program that needs it, such as a line filter. Also there: calling a loop at {IO} from a main at {IO, Fail} adds 3,333 instructions to every operation.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7594,
+      "title": "Printing a deeply nested value takes quadratic time in its depth: 4,000 levels take 1 to 2.5 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "body": "From SW-7567, measured: Link (Link ..) 1.14 s and Node [Node [..]] 2.48 s at 4,000 deep, about four times less at 2,000. Each level copies its child's text. A Show that adds characters onto the front of a rest (as Haskell's showsPrec) would be linear in depth and width, but changes how Show is defined: a design for Matt, not a quick fix.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
