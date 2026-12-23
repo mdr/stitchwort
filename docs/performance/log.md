@@ -181,6 +181,36 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 23 Dec 2026
 
+### SW-7523: showing a list takes time linear in its text, not quadratic (23 Dec 2026)
+
+- **Why.** Two generated programs stopped at the depth limit on the machine
+  and seemed to run without end natively. Neither recurses without end: each
+  builds a list of 3,263,442 numbers (`o(n + 1) = o(n) * (o(n) + 1)` outcomes
+  of a `fork`, five levels deep) and shows it. `Show.itemsAfter` recursed once
+  per element, past the machine's 2 million calls but within native code's 16
+  million; then, on the way back, `", " ++ (f x ++ rest)` copied the text of
+  all the elements after each one.
+- **What** (`std/core/Show.sw`): `itemsAfter` gives characters, each element's
+  put in front of the rest without copying it, and `Show.list` makes one text
+  of them at the end. `Show.items` had no other caller and is gone.
+- **Measured** (Speedwell, `run --native`, one compiler with the old and the
+  new library, user time, warm cache, load not controlled):
+
+| shown | before | after |
+|---|---|---|
+| 2,000,000 lists of 1 | 0.42 s | 0.67 s |
+| 400,000 lists of 5 | 0.50 s | 0.53 s |
+| 40,000 lists of 50 | 1.77 s | 0.50 s |
+| 2,000 lists of 1,000 | over 20 s | 0.60 s |
+| one list of 20,000 | 2.65 s | 0.07 s |
+| one list of 3,263,442 | over 10 s (stopped) | 0.67 s |
+
+- **Accepted:** a list of one element costs about 0.13 µs more. The
+  executables of dijkstra, expressions and memory-game are the same bytes.
+- **Left:** the `Show` derived for a type held in lists of itself
+  (`T.%m1%items`, `derive_show.rs`) still appends texts, so is quadratic:
+  4.5 s for 20,000 elements, 17 s for 40,000.
+
 ### SW-7513, SW-7512: more ways to write a fold step are copied for its function and order; 27% to 76% fewer cycles on those (23 Dec 2026)
 
 - **Why.** SW-7503's searches of a map were dear when the step was written the

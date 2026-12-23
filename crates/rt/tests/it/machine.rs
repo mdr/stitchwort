@@ -198,6 +198,30 @@ def main(): {IO} () := IO.print (Nat.toText (square 20 2 % 1000))
     );
 }
 
+/// Showing a list takes steps in proportion to its text (SW-7523): with
+/// `number_words`, `a ++ b` costs a step per eight characters it copies, so
+/// 4,000 elements would take about 6 million if each element's text were
+/// appended to the text of the elements after it.
+#[test]
+fn a_long_list_shows_in_linear_steps() {
+    let source = r#"
+import Std (IO, List, Nat, Text)
+
+def main(): {IO} () := IO.print "${List.replicate 4000 2}"
+"#;
+    let (out, result) = on_the_machine(
+        source,
+        Limits {
+            steps: 100_000,
+            frames: 10_000,
+            native_frames: 10_000,
+            number_words: true,
+        },
+    );
+    assert_eq!(result, Ok(()));
+    assert_eq!(out, format!("[{}]\n", vec!["2"; 4000].join(", ")));
+}
+
 /// A loop in tail position runs in constant space, however long.
 #[test]
 fn tail_calls_dont_grow_the_stack() {

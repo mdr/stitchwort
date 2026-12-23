@@ -3,6 +3,11 @@ source: crates/rt/tests/it/lower.rs
 expression: "ir(r#\"\nimport Std (Fin, Nat, Text, Vec)\n\ntype Tower: Nat → Type =\n  | Ground: Tower 0\n  | Floor (label: Nat) (below: Tower n): Tower (Succ n)\n\ndef height: Tower n → Nat\n  | Ground => 0\n  | Floor [n := k] _ _ => Succ k\n\ndef main(): {IO} () :=\n  let v: Vec Nat 2 := Vec.map (VCons 1 (VCons 2 VNil)) (x => x + 1)\n  IO.print \"${Fin.toNat (FSucc FZero: Fin 3)} ${height (Floor 1 Ground)} ${Vec.toList v}\"\n\"#)"
 ---
 native Std.Nat.add = %Nat.add/2
+fn Std.List.append(v0, v1) {4 slots} =
+  let v2 = %HoleNew()
+  let v3 = Std.List.append[cells](v0, v1, v2, 0)
+  %HoleTake(v2)
+native Std.Text.toList = %TextToList/1
 native Std.Text.append = %TextAppend/2
 native Std.Nat.toText = %NatToText/1
 native Std.Effect.lift = %Effect.lift/1
@@ -25,35 +30,26 @@ fn Std.Show.toSource(v0) {2 slots} =
 fn Std.Show.fromText(v0) {1 slots} = %mk(v0, v0)
 fn Std.Show.itemsAfter(v0, v1) {4 slots} =
   match v1: List {
-    Nil => ""
-    Cons(head: v2, tail: v3) => %TextAppend(", ", %TextAppend(apply v0(v2), Std.Show.itemsAfter(v0, v3)))
-  }
-fn Std.Show.items(v0, v1) {4 slots} =
-  match v1: List {
-    Nil => ""
-    Cons(head: v2, tail: v3) => %TextAppend(apply v0(v2), Std.Show.itemsAfter(v0, v3))
+    Nil => Std.Show.itemsAfter.%25
+    Cons(head: v2, tail: v3) => Cons(Std.Show.itemsAfter.%26, Cons(Std.Show.itemsAfter.%27, Std.List.append(%TextToList(apply v0(v2)), Std.Show.itemsAfter(v0, v3))))
   }
 fn Std.Show.list(v0, v1) {4 slots} =
-  %TextAppend("[", %TextAppend({
-    match v1: List {
-      Nil => ""
-      Cons(head: v2, tail: v3) => %TextAppend(apply v0(v2), Std.Show.itemsAfter(v0, v3))
-    }
-  }, "]"))
+  match v1: List {
+    Nil => "[]"
+    Cons(head: v2, tail: v3) => %TextFromList(Cons(Std.Show.list.%28, Std.List.append(%TextToList(apply v0(v2)), Std.Show.itemsAfter(v0, v3))))
+  }
 const Std.Nat.instShow {0 slots} = %mk(Std.Nat.toText, Std.Nat.toText)
 fn Std.List.instShow(v0) {2 slots} =
   let v1 = λ1[c0 = v0](v0) {4 slots} =>
-    %TextAppend("[", %TextAppend({
-      match v0: List {
-        Nil => ""
-        Cons(head: v1, tail: v2) =>
-          %TextAppend(apply {
-            match c0: Show (record) {
-              %mk(toSource: v3) => v3
-            }
-          }(v1), Std.Show.itemsAfter[4](v2, c0))
-      }
-    }, "]"))
+    match v0: List {
+      Nil => "[]"
+      Cons(head: v1, tail: v2) =>
+        %TextFromList(Cons(Std.Show.list.%28, Std.List.append(%TextToList(apply {
+          match c0: Show (record) {
+            %mk(toSource: v3) => v3
+          }
+        }(v1)), Std.Show.itemsAfter[4](v2, c0))))
+    }
   %mk(v1, v1)
 fn Std.Fin.toNat(v0, v1) {2 slots} = v1
 fn Std.Vec.map[empty](v0, v1, v2) {5 slots} =
@@ -75,31 +71,41 @@ fn Main.main(v0) {5 slots} =
   let v1 = Std.Vec.map[empty][0](erased)
   let v2 = %TextAppend(%NatToText(1), %TextAppend(" ", %TextAppend(%NatToText(1), %TextAppend(" ", {
     let v2 = Std.Vec.toList(2, v1)
-    %TextAppend("[", %TextAppend({
-      match v2: List {
-        Nil => ""
-        Cons(head: v3, tail: v4) => %TextAppend(%NatToText(v3), Std.Show.itemsAfter[3](v4))
-      }
-    }, "]"))
+    match v2: List {
+      Nil => "[]"
+      Cons(head: v3, tail: v4) => %TextFromList(Cons(Std.Show.list.%28, Std.List.append(%TextToList(%NatToText(v3)), Std.Show.itemsAfter[3](v4))))
+    }
   }))))
   Call(L(%print(v2)), done-k)
 fn Std.Vec.map[empty][0](v0) {1 slots} = VCons(2, Std.Vec.map[empty][1](erased))
-fn Std.Vec.map[empty][1](v0) {1 slots} = Std.Vec.map[empty][1].%24
+fn Std.Vec.map[empty][1](v0) {1 slots} = Std.Vec.map[empty][1].%29
 fn Std.Vec.map[empty][2](v0) {1 slots} = VNil
 fn Std.Show.itemsAfter[3](v0) {3 slots} =
   match v0: List {
-    Nil => ""
-    Cons(head: v1, tail: v2) => %TextAppend(", ", %TextAppend(%NatToText(v1), Std.Show.itemsAfter[3](v2)))
+    Nil => Std.Show.itemsAfter.%25
+    Cons(head: v1, tail: v2) => Cons(Std.Show.itemsAfter.%26, Cons(Std.Show.itemsAfter.%27, Std.List.append(%TextToList(%NatToText(v1)), Std.Show.itemsAfter[3](v2))))
   }
 fn Std.Show.itemsAfter[4](v0, v1) {5 slots} =
   match v0: List {
-    Nil => ""
+    Nil => Std.Show.itemsAfter.%25
     Cons(head: v2, tail: v3) =>
       match v1: Show (record) {
-        %mk(toSource: v4) => %TextAppend(", ", %TextAppend(apply v4(v2), Std.Show.itemsAfter[4](v3, v1)))
+        %mk(toSource: v4) => Cons(Std.Show.itemsAfter.%26, Cons(Std.Show.itemsAfter.%27, Std.List.append(%TextToList(apply v4(v2)), Std.Show.itemsAfter[4](v3, v1))))
       }
   }
-const Std.Vec.map[empty][1].%24 {0 slots} = VCons(3, VNil)
+const Std.Show.itemsAfter.%25 {0 slots} = Cons(MkChar(93), Nil)
+const Std.Show.itemsAfter.%26 {0 slots} = MkChar(44)
+const Std.Show.itemsAfter.%27 {0 slots} = MkChar(32)
+const Std.Show.list.%28 {0 slots} = MkChar(91)
+const Std.Vec.map[empty][1].%29 {0 slots} = VCons(3, VNil)
+fn Std.List.append[cells](v0, v1, v2, v3) {8 slots} =
+  match v0: List {
+    Nil => %HoleFill(v2, v3, v1)
+    Cons(head: v4, tail: v5) =>
+      let v6 = Cons(v4, erased)
+      let v7 = %HoleFill(v2, v3, v6)
+      Std.List.append[cells](v5, v1, v6, 1)
+  }
 fn Std.Vec.map[empty][cells](v0, v1, v2, v3, v4) {10 slots} =
   match v1: Vec {
     VNil => %HoleFill(v3, v4, VNil)

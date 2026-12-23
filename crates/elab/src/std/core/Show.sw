@@ -96,18 +96,16 @@ def Show.argOf (text: Text): (chars: List Char) → Text
 --| A constructor's argument as it is shown after the constructor: bracketed when it has spaces and isn't one piece.
 def Show.arg (text: Text): Text := Show.argOf text (Text.toList text)
 
---| The elements through `f`, each after `, `.
-def Show.itemsAfter (f: a → Text): (xs: List a) → Text
-  | [] => ""
-  | [x, ..xs] => Text.append ", " (Text.append (f x) (Show.itemsAfter f xs))
+--| The characters of the elements through `f`, each after `, `, then the closing `]`.
+--| Characters, not a text: appending to the text of the rest would copy that rest at every element.
+def Show.itemsAfter (f: a → Text): (xs: List a) → List Char
+  | [] => [']']
+  | [x, ..xs] => [',', ' ', ..List.append (Text.toList (f x)) (Show.itemsAfter f xs)]
 
---| The elements through `f`, separated by `, `.
-def Show.items (f: a → Text): (xs: List a) → Text
-  | [] => ""
-  | [x, ..xs] => Text.append (f x) (Show.itemsAfter f xs)
-
---| `[1, 2, 3]`, the elements through `f`.
-def Show.list (f: a → Text) (xs: List a): Text := Text.append "[" (Text.append (Show.items f xs) "]")
+--| `[1, 2, 3]`, the elements through `f`, in time linear in the text's length.
+def Show.list (f: a → Text): (xs: List a) → Text
+  | [] => "[]"
+  | [x, ..xs] => MkText ['[', ..List.append (Text.toList (f x)) (Show.itemsAfter f xs)]
 
 --| An option as source text, the value shown by `f`: `None`, or `Some 3`.
 @[noReceiver]
