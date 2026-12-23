@@ -66,7 +66,7 @@ parking second). Workers alone can't ask two services at once or stop a
 request that has run out of time; parking does both, costs little, and is
 what the tests need. Workers then add cores without changing any program.
 
-**Three rules do the rest**, and each is a choice (§7):
+**Three rules do the rest**, and each is a choice (§9):
 
 1. A branch of `Task.both` gets its own copy of everything the request
    had set up: its error handlers, its settings. A failure in one branch
