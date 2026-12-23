@@ -1,5 +1,5 @@
 {
-  "next": 7495,
+  "next": 7499,
   "tickets": [
     {
       "id": 47,
@@ -69317,7 +69317,7 @@
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 01:19: started on Opus, expected 60 min, the first 20 a trial (stop under 8% on memory-game-plain).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": []
@@ -69402,14 +69402,14 @@
     {
       "id": 7484,
       "title": "[Opus] Optimiser: a loop's record carried as its fields (natural-code-fast.md stage A; leaner-native-code.md stage 4): first count the loops in every AoC day that rebuild a cell of the type they take apart, then build if common",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.",
+      "body": "23 Dec 01:04: count and design on main; 15 of 89 AoC days, memory-game 36%, disk 5.2% by hand edit. Orchestrator's call: build the smallest version, stop if memory-game gains under 20%. The throwaway count is branch lane/SW-7484-count.\n\n23 Dec 01:30: built in 42 min (est. 75). Least of 5: memory-game -39.4% instructions, -13.7% cycles; disk -5.0%, -2.6%; the rest unchanged. Opus review started, expected 40 min.",
       "created": "2026-12-22",
       "updated": "2026-12-23",
       "commits": [
@@ -69420,16 +69420,16 @@
     {
       "id": 7485,
       "title": "[Opus] Graph.distances: one array of numbers instead of two of Option Nat, 11% of dijkstra (natural-code-fast.md stage C)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 01:31: started on Opus, expected 60 min.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69576,6 +69576,65 @@
       "commits": [
         "a7b7a2a416"
       ]
+    },
+    {
+      "id": 7495,
+      "title": "Loop records: loops that aren't tail calls, about 19% by hand on one, if the extra frame can be avoided",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7484's report. The first version refuses a self call that isn't a tail call, since the first turn would add a frame.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7496,
+      "title": "Loop records: records inside records carried as fields too (2021 day 17)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7484's report: its two inner records are still built every turn, so it gains 0.5% where 7 to 21% was estimated.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7497,
+      "title": "Optimiser: check whether inlining a helper loses its borrowed parameters",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "Inlining past into 2021 day 17's loop cost 14% of instructions (measured, SW-7484); lost borrowing is the suspected cause, not confirmed. If so, other inlining may pay it too.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7498,
+      "title": "Clippy: useless_format at crates/native/tests/it/handler_direct.rs:1373",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "chore"
+      ],
+      "body": "Seen by SW-7483 and SW-7484.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
     }
   ]
 }
