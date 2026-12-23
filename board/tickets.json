@@ -69537,7 +69537,9 @@
       "body": "23 Dec 02:06: started on Opus: measure in cycles first, then a design of two pages. Expected 60 min.\n\n23 Dec 02:21: measured and designed, not to be built (orchestrator's call): the form a pass would leave makes disk 2.4% slower in cycles, since a copied walker of a map keeps a stack; 29% of sites left under the bound. docs/proposals/walker-copies.md. Model result: Opus, worked, 15 min (est. 60).",
       "created": "2026-12-22",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "9459646e10"
+      ]
     },
     {
       "id": 7492,
