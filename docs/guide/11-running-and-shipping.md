@@ -104,6 +104,13 @@ and profile it alone with `stitchwort run --profile Aoc.Year2020.Day01.runPart1 
 
 `stitchwort build FILE` (or a project folder, or a function's full name) writes an executable that runs `main` and needs neither `stitchwort` nor the source. It links with the system's C compiler (`$CC`, or `cc`). `-o` names the executable. Like `run`, it compiles `main` and everything it reaches to native code, so the executable carries no machine; if some of it can't be compiled, `build` writes the machine's executable instead and says so once on standard error. `--native` fails in that case instead (it never falls back to anything else), and `--machine` asks for the machine's executable.
 
+A built program can be left running, as a service is:
+
+- **Its output can be read as a log.** What it prints reaches standard output within a few hundredths of a second, also while it goes on computing or waits, and to a pipe or a file as well as a terminal. (`stitchwort run` holds output until 8 KiB have gathered, the program reads input, or it ends.) Keys mode is the exception: there a frame is shown whole at the next read.
+- **A signal loses nothing.** SIGTERM (what `docker stop` and `kill` send), Ctrl-C and a hang-up end the program at once, with everything it printed written first; a shell sees status 143, 130 or 129. If standard output is a pipe that is full and nobody reads, the program still ends within about half a second, without the output that didn't fit.
+- **Its limits are fixed when it is built**, so it stops at the same point on every run. The depth of recursion is as for `run` (above). The step limit is 10 billion calls in one stretch of code that must end, and a stretch is over at each `IO` operation and each turn of a `Partial` recursion: a loop that runs for ever through `Partial`, as a service's does, never meets it, under `build` or `run`.
+- **`STITCHWORT_NATIVE_FRAMES=N`**, set when the program runs, lowers its depth limit to `N` pending calls (it can't raise it; the machine's executable ignores it). The default of 16 million can touch several GB of stack before it is reached, so where memory is limited, in a container say, the system may kill the program first, with no message. With a lower ceiling the program stops with `E-RESOURCE` and names the recursion.
+
 ### Making it faster with clang
 
 `stitchwort build --optimize FILE` makes the executable's machine code with [clang](https://clang.llvm.org) instead of Cranelift. The program runs faster and the build takes longer, so it is for an executable you will run a lot:

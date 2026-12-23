@@ -24,12 +24,13 @@
 //! `main` refers to neither way itself, so the linker keeps only the one
 //! the object names: an executable built with `--native` has no machine in
 //! it. Either way it runs with the Unix terminal, standard input locked and
-//! a `BufWriter` on standard output, and reports errors as `stitchwort run`
+//! `stitchwort run`'s buffer on standard output, written out within moments
+//! of a print ([`with_terminal`]), and reports errors as `stitchwort run`
 //! does, without the excerpt of `main`'s source, which the binary doesn't
 //! have (§2.4), with `run`'s exit statuses: 0, 1 for an unhandled `Fail`, 2
 //! for a runtime error.
 
-use std::io::{self, BufWriter, Write};
+use std::io::{self, Write};
 
 use stitchwort_rt::host::RunError;
 use stitchwort_rt::native_aot::Manifest;
@@ -119,6 +120,7 @@ pub unsafe fn run_native(manifest: &'static Manifest) -> i32 {
                 return EXIT_ERROR;
             }
         };
+        let limits = limits.lowered_for_this_run();
         with_terminal(|input, output, terminal| {
             // `on_stack` runs this on a thread with a stack of `stack` bytes;
             // the runtime checks that against the thread's real stack.
@@ -134,17 +136,35 @@ pub unsafe fn run_native(manifest: &'static Manifest) -> i32 {
     })
 }
 
+/// Standard output as the program writes to it. On Unix it is the buffer
+/// the signal thread can write out when a signal ends the run, as
+/// `stitchwort run`'s is.
+#[cfg(unix)]
+type Output = stitchwort_host::terminal::ProgramOutput;
+#[cfg(not(unix))]
+type Output = io::BufWriter<io::StdoutLock<'static>>;
+
 /// Runs `run` with standard input, a buffered standard output and the
 /// terminal, then reports how it ended. Returns the exit status.
+///
+/// On Unix what the program prints is written within moments, not only
+/// when the buffer fills (`write_held_output_soon`): a built program may be
+/// a service whose output is its log, read while it computes or waits.
 fn with_terminal(
     run: impl FnOnce(
         &mut io::StdinLock<'static>,
-        &mut BufWriter<io::StdoutLock<'static>>,
+        &mut Output,
         &mut dyn stitchwort_rt::host::Terminal,
     ) -> Result<(), RunError>,
 ) -> i32 {
     let mut input = io::stdin().lock();
-    let mut output = BufWriter::new(io::stdout().lock());
+    #[cfg(unix)]
+    let mut output = {
+        stitchwort_host::terminal::write_held_output_soon();
+        stitchwort_host::terminal::ProgramOutput
+    };
+    #[cfg(not(unix))]
+    let mut output = io::BufWriter::new(io::stdout().lock());
     #[cfg(unix)]
     let (mut terminal, restore) = (
         stitchwort_host::terminal::UnixTerminal,

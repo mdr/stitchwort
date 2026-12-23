@@ -376,6 +376,8 @@ One row for each name the code reads from the environment (SW-7355): a quoted `"
 
 How to read the value column: a *switch* is off when unset, empty, `0` or `false` and on for anything else (`stitchwort_core::env_flag`, SW-4838); *set* means any value, even empty, turns it on; *on unless `0`* is the reverse; a *path*, *name* or *count* is read as that. The longer explanations are in the sections linked from the last column and are not repeated here. A name in the "Affects" column such as `check` means every command that checks; `tests` means the test code itself reads it, not the compiler.
 
+**What a built program reads.** An executable made by `stitchwort build` reads `STITCHWORT_NATIVE_FRAMES` when it runs (native code only, and only to lower its limit), and the counting switches of a runtime built with a counting feature (`STITCHWORT_CALL_COUNTS`, for one). Its step and frame limits are read by `build` and built in (`STITCHWORT_WORK_LIMIT`, `STITCHWORT_NATIVE_FRAMES`): setting `STITCHWORT_WORK_LIMIT` for the executable does nothing. "built programs" in the "Affects" column marks a variable read when the executable runs; the other rows haven't been checked one by one (SW-7695).
+
 | Name | What it does | Value | Affects | See |
 |---|---|---|---|---|
 | `STITCHWORT_ALLOC_N` | Size of the allocation test in `crates/rt/tests/effect_alloc.rs`. | count | tests | |
@@ -452,7 +454,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_MEM_REPORT` | `1` makes `dev/memguard` report the peak. | `1` | tiers | [Memory](#memory) |
 | `STITCHWORT_NATIVE_DUMP` | Dumps the native code generator's output. | switch | `run`, `build` | |
 | `STITCHWORT_NATIVE_FINGERPRINT` | Not set by hand: `build.rs` fingerprints the native crate's source into the binary; part of the keys of kept machine code. | build-time | `run`, `build`, `test` | |
-| `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. | count | `run` | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_NATIVE_FRAMES` | Frame ceiling for native programs, so a test can run out cheaply. It only lowers the ceiling. Set for `build`, it is built into the executable; set when a built native program runs, it lowers that program's limit further (SW-7695). | count | `run`, `build`, built programs | [Measuring a probe](#measuring-a-probe) |
 | `STITCHWORT_NATIVE_PARTS` | Compiles every body in parts of this many instructions, so tests exercise large-body code. | count | `run` | |
 | `STITCHWORT_NATIVE_PC_MAP` | A file the native test writes its pc map to. | path | tests | |
 | `STITCHWORT_NATIVE_PUSHES` | Leaves the register saves as Cranelift writes them, a chain of pushes, instead of moving the stack pointer once (arm64, `crates/native/src/prologue.rs`): to compare speed, or to rule the rewrite out of a bug. | switch | `run`, `build`, `test --native` | |
@@ -508,7 +510,7 @@ How to read the value column: a *switch* is off when unset, empty, `0` or `false
 | `STITCHWORT_UNTIMED_COUNTEREXAMPLES` | `1` searches for counterexamples without a time limit (the workspace's tests set it in `.cargo/config.toml`). | `1` | `test` | |
 | `STITCHWORT_VALUE_CENSUS` | Writes the value census, in builds that count, to this file when the run ends. Needs a build with `stitchwort-rt/value-census`: the CLI with `cargo build --release -p stitchwort-cli --features stitchwort-rt/value-census`, or native executables against a runtime library built with `cargo build --release -p stitchwort-standalone --features value-census`. | path | `run` | |
 | `STITCHWORT_WALK_TRACE` | `1` prints what the `walk` tactic tried and dropped at each node. | switch | `check` | |
-| `STITCHWORT_WORK_LIMIT` | Replaces the 10 billion step limit of a declaration, so an `E-RESOURCE` is reached quickly. | count | `check` | [Measuring a probe](#measuring-a-probe) |
+| `STITCHWORT_WORK_LIMIT` | Replaces the 10 billion step limit of a declaration, so an `E-RESOURCE` is reached quickly. It is also the step limit of a run, and of a program built while it is set; a built program doesn't read it when it runs. | count | `check`, `run`, `build` | [Measuring a probe](#measuring-a-probe) |
 
 ### Debugging environment variables
 
