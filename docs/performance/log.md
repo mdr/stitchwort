@@ -211,8 +211,9 @@ in [../proposals/README.md](../proposals/README.md).
 - **The core ten's code doesn't change:** none of them calls `Array.get`, and
   their IR is the same text. Instructions are within 0.2% but for expressions,
   +0.4%, whose cycles are +2.4% in the same window (5.40 to 5.53 G): only the
-  runtime library it links differs, and why that costs it wasn't found. In the other sets fannkuch, n-body (only by its copy, not in
-  its loop) and unionfind (-0.6%) do.
+  runtime library it links differs, and why that costs it wasn't found. In the
+  general set, the code of fannkuch, unionfind (-0.6% of instructions) and
+  n-body (one lookup, before its loop) changes.
 - **Steps.** The same, but for one fewer, and a frame, where a matcher is
   inlined.
 - **Tried and wrong at first:** inlining a matcher that calls itself with its
