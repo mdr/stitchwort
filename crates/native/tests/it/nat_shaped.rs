@@ -86,7 +86,9 @@ fn nat_shaped_types_agree_on_every_runner() {
         });
         // A constant of closed data (`Main.digits`, the shared lists and
         // characters) is built on its first use without a step or frame,
-        // as in place (SW-7442: 254 to 242).
-        assert_eq!((steps, frames), (242, 11));
+        // as in place (SW-7442: 254 to 242). Showing a list joins characters,
+        // not texts, a step for each, so that a long one takes linear time
+        // (SW-7523: 242 to 294).
+        assert_eq!((steps, frames), (294, 11));
     });
 }
