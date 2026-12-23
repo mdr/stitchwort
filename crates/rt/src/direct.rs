@@ -124,7 +124,7 @@ pub fn apply(program: &mut Program, facts: &Facts) {
         return;
     }
     if handlers::handlers_enabled()
-        && let Some(made) = handlers::apply(program, facts.comp, facts.plus)
+        && let Some(made) = handlers::apply(program, facts.comp, facts.plus, facts.rec)
     {
         if let Some(types) = facts.optimize
             && handlers::optimise_enabled()
