@@ -657,6 +657,15 @@ All in [host-abilities/](host-abilities/), release compiler of 23 December.
   already says what to do.
 - **A source folder outside the project** is refused (§4.10).
 
+### The same program behind `curl`
+
+[host-abilities/serve.py](host-abilities/serve.py) is the sidecar with a real
+socket: it owns the HTTP connection, the JSON on the wire, SQLite in a file
+and the clock, and answers one request at a time on localhost; `sidecar.sw`
+is the same executable as above. Booking, reading back, a refused weight and
+a missing token gave 201, 200, 422 and 401 with the structured bodies, a read
+in about 1 ms **[run]**.
+
 ## 8. What I couldn't verify
 
 - Web claims marked **[web, summary]** rest on a search summary, not the page.
