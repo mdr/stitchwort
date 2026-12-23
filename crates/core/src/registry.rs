@@ -619,6 +619,15 @@ builtins! {
     RandomSeed = "%randomSeed": Ctor(Builtin::Io),
     Args = "%args": Ctor(Builtin::Io),
     PrintError = "%printError": Ctor(Builtin::Io),
+    // The one operation through which the library reaches the rest of the
+    // host, and the plain data it carries
+    // (docs/proposals/host-abilities.md §4.1)
+    IoHost = "%host": Ctor(Builtin::Io),
+    Wire = "Host.Wire": Data,
+    WireAbsent = "Absent": Ctor(Builtin::Wire),
+    WireNumber = "Number": Ctor(Builtin::Wire),
+    WireWords = "Words": Ctor(Builtin::Wire),
+    WireItems = "Items": Ctor(Builtin::Wire),
     Simulate = "IO.simulate": Def => "[e] [%div.e] [a] input prog",
     // `Fail` (std/Fail/Fail.sw): a `main` may leave it unhandled, and the
     // runners perform `stop` themselves, as they perform `print`

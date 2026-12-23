@@ -9,6 +9,19 @@ more reifiable than a match expression" (D4178), and HTTP is read strictly
 this paper treats that as one candidate among four and compares 21 routing
 libraries to choose.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). A route's handler
+carries a row: `Http.Routes e` is `List (Route (Request → {e} Response))`,
+where the samples have `Request → Response`. `Routes.respond`'s own answers
+(400 for a body or query that doesn't read, 404, 405) become thrown
+`ApiError`s, so every refusal has one body. Two findings for whoever builds
+D4183's answer (first-service.md §2): every route begins `Path.root |>`, which
+`Path.at "quotes"` could replace; and each handler is handed a `Request` that
+most don't use, so a handler should get it only when it asks.
+
 Labels: **[run]** I ran it today (samples and their tests in
 [routing/](routing/)); **[web]** from a primary page (official docs, source,
 README) read on 23 December 2026 through agents that summarise pages, linked

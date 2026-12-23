@@ -1,5 +1,5 @@
 {
-  "next": 7714,
+  "next": 7722,
   "tickets": [
     {
       "id": 47,
@@ -71829,8 +71829,8 @@
     {
       "id": 7632,
       "title": "Files leaves main's type: Files.onDisk turns it into IO, as every other framework ability is (D4173)",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement"
@@ -72376,14 +72376,14 @@
     {
       "id": 7669,
       "title": "Bytes: a standard library type for bytes, one shared buffer at run time, UTF-8 both ways",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/http.md section 1, stage 1.",
+      "body": "docs/proposals/http.md section 1, stage 1.\n\n23 Dec 20:13: built; text to bytes and back proved to give the same text, for every text. A fresh Fable review is running. The paper's stop rule fired: reading a request's head costs about 690 instructions a byte, against 100 allowed and 269 for lists; reading a 1 MB body got six times cheaper. The orchestrator's ruling: go on, since a typical head is still about 350,000 instructions, well under a millisecond, and performance work is closed; the cost is filed.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72391,17 +72391,21 @@
     {
       "id": 7670,
       "title": "IO.host: one door to the host, with Clock and Env in std (real, fake, laws)",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.\n\n23 Dec 19:58: built and tested on every runner (machine, reference, Node, built, native, --optimize); a fresh Fable review is running. Then merge.\n\n23 Dec 20:04: Fable review (review-7670): nothing unsound; two fixes before merging (a variable that isn't Unicode on Node; an example in Env's doc) and a depth limit on nested values, sent back to the lane. The orchestrator's call: bad bytes read as U+FFFD on every runner.",
+      "body": "docs/proposals/host-abilities.md stage 1 (D4166, D4168, D4174).\n\n23 Dec 19:45: written on every runner, std's own tests for Clock and Env pass (8), nothing else run yet: my 2,500 MB cap was too low to rebuild the elaborator; raised to 6,000 and resumed. Orchestrator's calls: an empty environment in the playground, IO.host reachable outside std for now.\n\n23 Dec 19:58: built and tested on every runner (machine, reference, Node, built, native, --optimize); a fresh Fable review is running. Then merge.\n\n23 Dec 20:04: Fable review (review-7670): nothing unsound; two fixes before merging (a variable that isn't Unicode on Node; an example in Env's doc) and a depth limit on nested values, sent back to the lane. The orchestrator's call: bad bytes read as U+FFFD on every runner.\n\n23 Dec 20:15: the review's fixes are in and read by the orchestrator; host tests pass on every runner. Merges once the running batch check is done.\n\n23 Dec 20:25: merged; checked with the next batch. Model result: Fable, needed fixes (two small, from its review), 62 min (est. 100).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "58b6c0c5c7",
+        "38432945af",
+        "4609c9df25"
+      ]
     },
     {
       "id": 7671,
@@ -72536,7 +72540,7 @@
     {
       "id": 7679,
       "title": "An abstract type breaks every ordinary type and ability declared after it in its namespace: E-INTERNAL deriving == failed",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -72783,7 +72787,7 @@
     {
       "id": 7695,
       "title": "A built program holds its output until it reads input or ends, and loses it when a signal ends it; it also ignores the stack and step limits' settings",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -72904,17 +72908,19 @@
     {
       "id": 7703,
       "title": "Paper: what proving buys a service: the properties worth stating about a small one, and what each costs",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs"
       ],
       "epic": "microservice",
-      "body": "",
+      "body": "23 Dec 20:25: paper in. Of eight bugs put back in the two sample services, a proof alone caught two, both security: another customer's parcel shown, a route added without sign-in; the counterexample search found five with no proof. 69 lines of statement and proof for eleven properties. The orchestrator's call: theorems about in-memory fakes first, not about laws of handlers. Model result: Fable, worked, 19 min (est. 45).",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "e710b4a483"
+      ]
     },
     {
       "id": 7704,
@@ -72933,6 +72939,23 @@
     {
       "id": 7705,
       "title": "Throw e in std: a typed failure, throw, and handlers to Result and Fail",
+      "status": "review",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/first-service.md step 1. Several papers assume it.\n\n23 Dec 20:19: read by the orchestrator, statement by statement; 14 tests pass; eleven laws. A row holds one Throw: a layer converts with Throw.mapError. Merges with the next batch. Model result: Fable, worked, 8 min with SW-7711 (est. 35).",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": [
+        "6cf10247f7"
+      ]
+    },
+    {
+      "id": 7706,
+      "title": "HTTP values: Request, Response, Status, Headers, ApiError, Http.answer, and requests for tests",
       "status": "doing",
       "agent": "Fable",
       "where": "",
@@ -72940,22 +72963,7 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 1. Several papers assume it.",
-      "created": "2026-12-23",
-      "updated": "2026-12-23",
-      "commits": []
-    },
-    {
-      "id": 7706,
-      "title": "HTTP values: Request, Response, Status, Headers, ApiError, Http.answer, and requests for tests",
-      "status": "next",
-      "agent": "",
-      "where": "",
-      "labels": [
-        "kind:feature"
-      ],
-      "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 2; after Throw and Bytes (SW-7669). http.md for the types, with first-service.md's table where they differ.",
+      "body": "docs/proposals/first-service.md step 2; after Throw and Bytes (SW-7669). http.md for the types, with first-service.md's table where they differ.\n\n23 Dec 20:19: started on Throw and Bytes together (Bytes is still in review). The orchestrator's calls, easy to change: Content-Type isn't looked at on the way in, a body may be 1 MB.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -72993,14 +73001,14 @@
     {
       "id": 7709,
       "title": "Listening sockets: listen, accept, receive with a time limit, send, close, as host operations, with a scripted Net",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.",
+      "body": "docs/proposals/first-service.md step 5; host-abilities.md stage 3, with receive as in http.md section 10. After IO.host (SW-7670) and Bytes (SW-7669). Trusted code: a fresh review.\n\n23 Dec 20:12: the design first (docs/proposals/net.md), while IO.host and Bytes land; then built by the same lane.\n\n23 Dec 20:18: design in (docs/proposals/net.md, 3c67d528a1): waiting is always a poll, so time limits, a stop and many connections later need no rewrite; a handle is a number behind an opaque type; the interface must be said. The orchestrator accepts it. Next step 1, Bytes in Wire, on SW-7669 and SW-7670 together.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -73023,7 +73031,7 @@
     {
       "id": 7711,
       "title": "Edit the microservice papers so that they agree",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -73033,7 +73041,9 @@
       "body": "docs/proposals/first-service.md section 8 lists the edits.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
-      "commits": []
+      "commits": [
+        "8259283670"
+      ]
     },
     {
       "id": 7712,
@@ -73059,6 +73069,123 @@
         "kind:feature"
       ],
       "body": "Found by SW-7679: today it takes a four-line if h: …",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7714,
+      "title": "std and messages: DecEq.byKey, the message for matching an abstract new type, and naming the variable in E-AUTO-STUCK",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "A small bundle: SW-7713, SW-7712, SW-7698.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7715,
+      "title": "A turn of a loop around a native that compiled code doesn't inline costs about 460 instructions (Text.slice, Bytes.get), against 99 for Array.get",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "microservice",
+      "body": "Measured by SW-7669. It decides the cost of reading an HTTP request's head. Performance is closed (Matt, 23 December): not before he asks. Also: a loop over a native that returns an Option peaks at about 83 MB.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7716,
+      "title": "++ on Bytes, and number literals as Byte patterns",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-7669: ++ is wired to Text and List, so it is Bytes.append a b; a Byte is matched through byte.value.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7717,
+      "title": "std: move Char.fromNatToNat, Char.toNatLe, Nat.div64Div64 and Nat.div4096Div64 beside their types, and Bytes.map",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7669, now in Bytes/Utf8.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7718,
+      "title": "The counterexample search through handlers, and trying the program's own constants",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/proving-a-service.md section 6: it is 'not applicable' to a theorem about code under handlers, so a failed ownership proof can't say which user saw whose parcel; and it tries numbers up to 40, so a tariff with bands in the thousands defeats it.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7719,
+      "title": "cases on a function that uses if h: gives E-MATCH-MOTIVE, or E-TYPE-MISMATCH 'expected True = True'",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "body": "Reproducer docs/proposals/proving-a-service/stuck/cases-dependent-if.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7720,
+      "title": "Paper: prove a fact about a helper that uses abilities once, and use it under any handlers",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/proving-a-service.md finding 1: 'a request authenticate turns away changes nothing' can't be proved; the goal is 1,600 characters of foldComp. Reproducer stuck/unknown-caller.sw.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7721,
+      "title": "std lemmas a service's proofs wanted: the sum of List.replicate, a share fits in the sum, SafeNat.ofNat's value; and a JSON codec's round trip",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature"
+      ],
+      "epic": "microservice",
+      "body": "docs/proposals/proving-a-service.md section 5.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

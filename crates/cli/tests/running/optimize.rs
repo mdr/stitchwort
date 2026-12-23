@@ -24,7 +24,7 @@ mod inline_numbers;
 mod array_matches;
 
 /// Whether there's a clang to test with; if not, says the test is skipped.
-fn have_clang() -> bool {
+pub(super) fn have_clang() -> bool {
     let found = Command::new("clang")
         .arg("--version")
         .stdout(Stdio::null())

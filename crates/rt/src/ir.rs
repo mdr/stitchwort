@@ -212,6 +212,14 @@ pub struct Shapes {
     pub random_seed: u32,
     pub args: u32,
     pub print_error: u32,
+    /// `IO`'s `%host (name, wire)`, and `Host.Wire`'s `Absent` (no
+    /// fields), `Number value`, `Words text`, `Items items`: what
+    /// [`crate::host::table`] is called through.
+    pub host: u32,
+    pub wire_absent: u32,
+    pub wire_number: u32,
+    pub wire_words: u32,
+    pub wire_items: u32,
     /// `Console`'s one constructor, `IO.console`'s reply: four fields.
     pub console_record: u32,
     /// `Fail`'s `%stop msg`, if `Fail`'s library file has loaded;

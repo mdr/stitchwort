@@ -321,7 +321,12 @@ shapes!(
     args,
     print_error,
     console_record,
-    stop;
+    stop,
+    host,
+    wire_absent,
+    wire_number,
+    wire_words,
+    wire_items;
     read,
     write,
     list,

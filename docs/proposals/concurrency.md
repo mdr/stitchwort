@@ -8,6 +8,21 @@ paper (D4172). The target is
 built; the experiments in [concurrency/](concurrency/) check and pass their
 tests with today's compiler.
 
+**Read with [first-service.md](first-service.md)** (SW-7711, 23 Dec 2026),
+which set the service papers side by side. Where they differed, the first
+version takes one spelling; these are the orchestrator's choices for the first
+version, easy to change, and not decisions of Matt's. Whether logging and
+sign-in belong to the framework is undecided (D4181). In §0 and §2.1, `main`
+is `{IO, Fail, Partial}`, not `{IO}`: the loop doesn't end and a port in use
+has to stop it. `Http.serve`'s handler row is open, `{Throw ApiError, Fail |
+e}`, so `Task` would be one more ability in it and not part of a fixed list. A
+handler's row has no `Partial` (parking-experiment.md's limit), and the first
+version keeps it that way. On §7.3: the first server reads with blocking host
+calls under a time limit, one connection at a time; `IO.start`, `IO.next` and
+`IO.abandon`, or http.md's `Net.await`, replace the loop when this paper's
+question is decided, and no service changes, since handlers never touch a
+socket.
+
 Each fact is marked: **[run]** measured or run for this paper, **[read]**
 read in this repo, **[web]** looked up (sources in §9), **[guess]** an
 estimate.
