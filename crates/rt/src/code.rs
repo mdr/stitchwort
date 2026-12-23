@@ -195,10 +195,12 @@ pub enum Instr {
         token: Reg,
     },
     /// Drops `src`'s value (not read again), keeping its cell as a reuse
-    /// token in `token` if it's a uniquely owned constructor cell.
+    /// token in `token` if it's a uniquely owned constructor cell of `size`
+    /// fields; otherwise `token` is left empty.
     DropReuse {
         src: Reg,
         token: Reg,
+        size: u32,
     },
     /// Jumps to `zero` if the `Nat` is zero.
     NatCase {
@@ -1418,7 +1420,11 @@ impl<'a> Compiler<'a> {
                         < self.wanted(body, n) =>
                 {
                     let token = self.temp();
-                    self.emit(Instr::DropReuse { src: s, token });
+                    self.emit(Instr::DropReuse {
+                        src: s,
+                        token,
+                        size: u32::try_from(n).expect("fits"),
+                    });
                     self.tokens.push(Token {
                         size: n,
                         reg: token,

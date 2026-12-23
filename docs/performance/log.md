@@ -181,6 +181,81 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 22 Dec 2026
 
+### SW-7490: a two-way match is two compares, and a known reuse token isn't tested again; core ten 2.2% fewer instructions, rbmap 7.7% (22 Dec 2026)
+
+- **Why.** SW-7477's trial found that much of what known kinds would save needs
+  no kinds ([leaner-native-code.md](../proposals/leaner-native-code.md), stage
+  2): a match on two constructors went through a jump table, and a constructor
+  built in a kept cell tested the cell's tag, size and count again.
+- **What.** Both are in the IR, so both back ends get them. A match on two
+  constructors compares with the first tag, then the second; any other tag
+  still traps, as the table's default did. `crates/native/src/tokens.rs`
+  follows each reuse token from where it is made along every path, and where
+  nothing else reads or writes it the constructor tests only whether there is
+  one. `DropReuse` now carries the size wanted and keeps no cell of another
+  size, and a call of a copy that isn't given a token of its size doesn't
+  compile. The compare of a cell's size before a match takes it apart
+  (SW-7476) stays: it is what makes a token's size known.
+- **Measured** (Speedwell, `dev/compare-compilers`, least of 5, alternating,
+  load 4 falling to 1.7; both compilers by `task build:base`, base
+  ac474eca82). memory-game on the ordinary build is the least of 12: five runs
+  gave 5% more cycles, which twelve didn't. Clang is `build --optimize`, both
+  sides.
+
+  | | instructions, G | change | times faster | clang: instructions, G | clang: change | clang: times faster |
+  |---|---:|---:|---:|---:|---:|---:|
+  | pidigits | 13.34 / 13.34 | 0.0% | 1.00 | 13.33 / 13.33 | 0.0% | 1.00 |
+  | binary-trees | 21.00 / 20.17 | -3.9% | 1.04 | 14.60 / 14.60 | 0.0% | 1.00 |
+  | memory-game | 12.83 / 12.83 | 0.0% | 1.00 | 9.66 / 9.66 | 0.0% | 1.01 |
+  | dijkstra | 9.32 / 9.08 | -2.7% | 1.02 | 6.96 / 6.85 | -1.6% | 1.02 |
+  | octopus | 8.40 / 8.29 | -1.3% | 1.02 | 5.84 / 5.80 | -0.6% | 1.01 |
+  | disk | 27.24 / 26.25 | -3.7% | 1.02 | 21.65 / 21.39 | -1.2% | 1.01 |
+  | expressions | 28.05 / 27.38 | -2.4% | 1.03 | 24.18 / 23.80 | -1.5% | 1.02 |
+  | scan | 14.79 / 14.35 | -3.0% | 1.01 | 12.29 / 12.13 | -1.3% | 1.01 |
+  | matcher | 19.19 / 18.62 | -3.0% | 1.03 | 12.76 / 12.53 | -1.8% | 1.02 |
+  | bridge | 18.80 / 18.40 | -2.1% | 1.00 | 14.95 / 14.74 | -1.4% | 1.00 |
+  | **core ten** | | **-2.2%** | **1.02** | | **-0.9%** | **1.01** |
+  | const-fold | 16.33 / 15.74 | -3.6% | 1.03 | 12.18 / 11.81 | -3.0% | 1.02 |
+  | rbmap | 22.88 / 21.11 | -7.7% | 1.05 | 15.32 / 14.94 | -2.5% | 1.00 |
+  | mapops | 8.39 / 7.99 | -4.7% | 1.04 | 5.80 / 5.58 | -3.8% | 0.99 |
+
+  Times faster is in cycles; through clang, rbmap and mapops save
+  instructions but no measurable time. Peak memory is level or up to 2% lower.
+- **Each alone**, instructions, one run each:
+
+  | | two compares | known token | clang: two compares | clang: known token |
+  |---|---:|---:|---:|---:|
+  | rbmap | -2.8% | -4.7% | +0.5% | -2.1% |
+  | const-fold | +0.1% | -3.5% | +0.3% | -2.9% |
+  | binary-trees | -4.0% | 0.0% | 0.0% | +0.1% |
+  | matcher | -2.4% | -0.3% | -0.1% | -0.8% |
+  | disk | -2.1% | -1.5% | +0.2% | -1.6% |
+  | dijkstra | -1.3% | -1.3% | -0.1% | -1.3% |
+  | bridge | -1.0% | -1.4% | -0.1% | -1.5% |
+  | scan | -1.1% | -2.1% | +0.4% | -1.7% |
+  | expressions | -0.6% | -1.8% | -0.1% | -1.7% |
+  | octopus | -0.4% | -0.6% | +0.5% | -0.5% |
+
+  Single runs move by up to about 0.5%, so the two compares do nothing
+  measurable through clang.
+- **Less than the trial's 2.9% on the core ten**, for two reasons: its switch
+  left out the test for a tag of neither constructor, which stays here, and it
+  included the change below.
+- **Left out: not erasing the fields of a cell about to be refilled.** Built
+  and measured: alone 0.2% on the core ten, 0.8% on const-fold (1.5% through
+  clang); on top of the other two 0.1% on the core ten and under 1% everywhere.
+  Between the match and the constructor the cell would still hold fields moved
+  elsewhere, so every exit there (a step or frame limit, a callee's error)
+  must erase them before the cell is dropped. Not worth it for that.
+- **Clang and const-fold.** The trial's rise in cycles there came with known
+  kinds, not with these: 2.33 G at the base, 2.31 with both (least of four).
+- **Tests.** `tokens.rs`: a token read, written, of another size, on one path
+  only, and calls of copies. `crates/native/tests/cell_cache.rs`: cells given
+  too many fields and shared cells, kept both ways; every step and frame limit,
+  some between a cell's unpacking and its refilling; a tag of neither
+  constructor, in a process of its own. Planted faults caught: that tag taking
+  an arm, the arms swapped, a cell of another size kept, a shared cell kept by
+  either instruction.
 ### SW-7486, SW-7479: `toMap` of 250,000 pairs in key order 1,790 -> 1,180 instructions a pair; `Array.replicate` 14 to 20 instructions less an element (23 Dec 2026)
 
 - **Status:** kept (Sonnet lane). Results, errors and steps charged by
