@@ -1,5 +1,5 @@
 {
-  "next": 7514,
+  "next": 7517,
   "tickets": [
     {
       "id": 47,
@@ -69070,9 +69070,9 @@
       "where": "",
       "labels": [],
       "epic": "performance",
-      "body": "",
+      "body": "23 Dec 03:50: fixed on lane/SW-7499 (a let in an arm of an if made the result unknown): dijkstra-plain 4 warnings to 0. Closes when that merges.",
       "created": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-23",
       "commits": []
     },
     {
@@ -69659,7 +69659,7 @@
     {
       "id": 7499,
       "title": "[Opus] W-ARRAY-COPY fires falsely in a decreasing definition when a call's result goes straight into the recursive call",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -69674,14 +69674,14 @@
     {
       "id": 7500,
       "title": "[Opus] A match before a decreasing recursive call becomes a separate function called back through a closure; inline it",
-      "status": "doing",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
         "kind:perf"
       ],
       "epic": "performance",
-      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.",
+      "body": "From SW-7485: about 0.48 G of dijkstra's 7.85 G instructions.\n\n23 Dec 03:50: built (copy_for in opt.rs), dijkstra -7.3% instructions, -8.2% cycles in a quiet window. Opus review started, expected 35 min.\n\nReworked after the review (docs/reviews/SW-7500-review.md), on lane/SW-7500: a copy is refused only for the functions it builds, not for those it applies, and no original is simplified early. The review's loop takes 106 steps (117 on main, 179 before); steps rose in none of 918 programs and fell in 471; dijkstra -8.6% cycles, -7.3% instructions. Holds with SW-7513's change to shape_cost as well.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []
@@ -69886,6 +69886,50 @@
       ],
       "epic": "performance",
       "body": "From SW-7503: 37.9 G against 16.7 G. Also when the accumulator's type names the key's type. Perhaps mended in part by SW-7500.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7514,
+      "title": "[Opus] Report copies written in a decreasing definition's own body; first judge whether the 8 lines it would flag in Aoc.Common.Solver copy",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement"
+      ],
+      "body": "From SW-7499: tried and taken out. Lines 639, 735, 738, 740, 748, 753, 763, 785.",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7515,
+      "title": "[Sonnet] Graph/Search.sw: remove the workaround for the false copy warning once SW-7499 and SW-7500 are in (dijkstra another 2.3% of cycles)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "",
+      "created": "2026-12-23",
+      "updated": "2026-12-23",
+      "commits": []
+    },
+    {
+      "id": 7516,
+      "title": "A step whose record of functions changes each round keeps its closure: find why",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf"
+      ],
+      "epic": "performance",
+      "body": "From SW-7500.",
       "created": "2026-12-23",
       "updated": "2026-12-23",
       "commits": []

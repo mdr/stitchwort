@@ -1159,6 +1159,39 @@ fn a_step_applying_its_function_itself_is_copied_with_its_loop() {
     }
 }
 
+/// A `decreasing` definition whose `match` before a recursive call is a
+/// function of its own is a loop of direct calls: its step and that function
+/// are copied for the closure that calls it again. The step's copy applies
+/// more than the step does as written, having inlined what reads a function
+/// out of a record; it is used all the same (SW-7500).
+#[test]
+fn a_match_before_a_decreasing_call_calls_back_directly() {
+    let ir = ir_pruned(&with_k(
+        "type Cave = { after: Nat → List (Nat, Nat) }\n\
+         def Cave.near (cave: Cave) (i: Nat): List (Nat, Nat) := cave.after i\n\
+         def relax: (edges: List (Nat, Nat)) → (cost total: Nat) → (Nat, Nat)\n\
+         \x20 | [], cost, total => (cost, total)\n\
+         \x20 | [(i, weight), ..rest], cost, total => relax rest (cost + i) (total + weight * cost)\n\
+         def walk (cave: Cave) (cost total n: Nat): Nat\n\
+         \x20   decreasing n\n\
+         :=\n\
+         \x20 match n with\n\
+         \x20   | Zero => total\n\
+         \x20   | Succ k =>\n\
+         \x20     if total % 7 == 3 then walk cave (cost + total * 5) (total + k) k [decreasing := arithmetic]\n\
+         \x20     else\n\
+         \x20       match relax (cave.near k) cost total with\n\
+         \x20         | (nearer, more) => walk cave (nearer % 1000) (more % 1000) k [decreasing := arithmetic]",
+        "walk { after = i => [(i, k), (i + 1, 2)] } 1 2 (k + 300)",
+    ));
+    let walks: Vec<&str> = (ir.split("\nfn ").filter(|f| f.starts_with("Main.walk"))).collect();
+    assert!(walks.len() >= 2, "{ir}");
+    for walk in walks {
+        let walk = walk.split("\nentry").next().expect("a function");
+        assert!(!walk.contains("apply") && !walk.contains('λ'), "{walk}");
+    }
+}
+
 /// A copy for a closure that would build it on every round is refused, and
 /// the copy for the known function beside it is still made, as it was
 /// before closures were copied for: its comparisons are direct.
