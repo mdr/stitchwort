@@ -328,12 +328,13 @@ to get.
    `let … else`. Where the stuck term is inside an effectful helper with a
    closed row, the advice should be `match reify`. (Stage 1.) Reproduce:
    `check.sh`, `stuck-unknown-caller`.
-2. **A hypothesis rewritten with `rewrite … at h then` can't be matched
-   on** beside a term it now mentions: `E-MATCH-MOTIVE`, "one scrutinee of
-   this `match` is part of another"
-   ([stuck/rewritten-hypothesis.sw](proving-through-handlers/stuck/rewritten-hypothesis.sw)).
-   It is why the booking theorem uses `match reify`, which refines
-   hypotheses itself, and not the two laws.
+2. **A hypothesis rewritten with `rewrite … at h then` couldn't be matched
+   on** beside a term it now mentions: `E-MATCH-MOTIVE`. It can since
+   SW-7730: a `match` that only carries the hypothesis along (its pattern
+   is `_` or its own name) refines it in each alternative
+   ([stuck/rewritten-hypothesis.sw](proving-through-handlers/stuck/rewritten-hypothesis.sw),
+   which now stops only at its `?`). It was why the booking theorem uses
+   `match reify`, which refines hypotheses itself, and not the two laws.
 3. **A text pattern is opaque to proofs.** `"Bearer " ++ token` compiles
    to a test of `header.chars`, seven characters deep; a `match` on
    `header.stripPrefix "Bearer "` doesn't find it, and nothing says the two
