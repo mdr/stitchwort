@@ -12,6 +12,8 @@
 --| proved in one walk, as a conjunction, or apart and joined by
 --| [`Parse.givesBoth`]:
 --|
+--|   -- … the program's own `pair` and `Small`, and its lemmas `givesA` and `givesB`
+--|
 --|   theorem givesPair: Parse.Gives Parse.Invariant.any pair Small :=
 --|     Parse.givesThen givesA (x xSmall =>
 --|       Parse.givesThen givesB (y ySmall => Parse.givesDone (Both xSmall ySmall)))

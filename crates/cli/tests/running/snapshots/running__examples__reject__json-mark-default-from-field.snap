@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MARK-FIELD] Error: `Span` can't be marked `@[json]`: the default of its field `end` is worked out from `start`
+   ╭─[ reject/json-mark-default-from-field.sw:7:47 ]
+   │
+ 6 │ @[json]
+   │   ──┬─  
+   │     ╰─── marked here
+ 7 │ type Span = { start: SafeNat, end: SafeNat := start }
+   │                                               ──┬──  
+   │                                                 ╰──── a default that needs another field
+   │ 
+   │ Note: a field's default is part of the type's form, which is the same for every value: a reader is told it without having a value. Give `end` a default that stands alone, or none
+───╯

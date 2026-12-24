@@ -2,7 +2,7 @@
 -- (docs/syntax.md, "Marks"), and four attributes say how parts of it are
 -- written: `json.name`, `json.tag`, `json.text` and `json.digits`.
 
-import Std (Bool, Int, Json, List, Nat, Option, Result, SafeNat, Text, byDecision)
+import Std (Bool, DecEq, Decidable, Eq, Int, Json, List, Nat, Option, Result, SafeNat, Text, byDecision)
 import Std.Json.Error (Mismatch)
 import Std.Json.Step (AtIndex, AtKey)
 
@@ -166,3 +166,39 @@ test "a bound as a parameter" :=
   (Json.decodeText "{\"value\":4}": Result (Bounded 5) Json.Error).map Json.encodeText == Ok "{\"value\":4}"
     ∧ (Json.decodeText "{\"value\":6}": Result (Bounded 5) Json.Error).map Json.encodeText
       == Err (Mismatch [] "`Bounded` needs value.value ≤ max")
+
+-- A fact decided by an instance the file declares further down.
+@[json]
+type Stripes = { first: Colour, second: Colour, differ: first ≠ second }
+
+@[json]
+type Colour = | Red | Green
+
+def Colour.isRed: Colour → Bool
+  | Red => True
+  | Green => False
+
+def Colour.decide (x y: Colour): Decidable (x = y) := match x, y with
+  | Red, Red => Decidable.yes byComputing
+  | Green, Green => Decidable.yes byComputing
+  | Red, Green => Decidable.no (equal => Bool.falseNotTrue (Eq.cong (colour => not colour.isRed) equal))
+  | Green, Red => Decidable.no (equal => Bool.falseNotTrue (Eq.cong Colour.isRed equal))
+
+instance Colour.instDecEq: DecEq Colour := { decide = Colour.decide }
+
+test "a fact decided by an instance declared below the type" :=
+  (Json.decodeText "{\"first\":{\"tag\":\"Red\"},\"second\":{\"tag\":\"Green\"}}": Result Stripes Json.Error).map
+      Json.encodeText
+    == Ok "{\"first\":{\"tag\":\"Red\"},\"second\":{\"tag\":\"Green\"}}"
+    ∧ (Json.decodeText "{\"first\":{\"tag\":\"Red\"},\"second\":{\"tag\":\"Red\"}}": Result Stripes Json.Error).map
+        Json.encodeText
+      == Err (Mismatch [] "`Stripes` needs first ≠ second")
+
+-- A field with the name of one of the type's parameters.
+@[json]
+type Box (value: Type) = { value: value, count: SafeNat }
+
+test "a field named as a parameter" :=
+  Json.encodeText ({ value = "a", count = 1 }: Box Text) == "{\"value\":\"a\",\"count\":1}"
+    ∧ (Json.decodeText "{\"value\":\"a\",\"count\":1}": Result (Box Text) Json.Error).map Json.encodeText
+      == Ok "{\"value\":\"a\",\"count\":1}"

@@ -64,7 +64,7 @@ Greeted 2 people
 | `stitchwort fmt FILE…` | Formats files in place, in the house style. `--check` only lists the files that would change. A folder is searched recursively, but hidden folders and symlinked folders are skipped. |
 | `stitchwort axioms FILE NAME...` | Lists the axioms a theorem or definition depends on ([chapter 10](10-proofs.md)). |
 | `stitchwort audit FILE` | Checks that the file's theorems can be trusted: no axiom beyond those allowed, nothing unfinished, and hypotheses some input satisfies ([syntax.md](../syntax.md#auditing-theorems-stitchwort-audit)). |
-| `stitchwort search QUERY` | Searches the library's and the project's theorems and definitions by the shape of their type; `--at FILE:LINE` lists what closes a `?` there ([syntax.md](../syntax.md#lemma-search-stitchwort-search)). |
+| `stitchwort search QUERY` | Searches the library's and the project's theorems and definitions by the shape of their type; `--at FILE:LINE` lists what closes a `?` there. The first search in a folder checks the whole library, which takes a minute or more; it says so, and later ones take seconds ([syntax.md](../syntax.md#lemma-search-stitchwort-search)). |
 | `stitchwort doc NAME` | What a declaration does: its header, doc comment, examples and theorems about it ([syntax.md](../syntax.md#doc-comments)). |
 | `stitchwort eval FILE EXPR` | Evaluates an expression in the context of a file. |
 | `stitchwort repl [FILE]` | An interactive session. |

@@ -395,3 +395,20 @@ test "Json.outline: a type's JSON form on one line" :=
       "{parcel: {weight: SafeNat, note?: Text, fragile?: Bool}, others: [{weight: SafeNat, note?: Text, fragile?: Bool}], limit: {grams: Nat}}",
       "Dot | Circle {radius: SafeNat} | Polygon {points: [SafeInt], closed: Bool}",
       "Leaf {weight: SafeNat} | Node {label: Text, children: [Tree]}", "{Text: [Json?]}", "\"Nat\""]
+
+test "Json: a number in quotes is read whatever its length, past what the text reader takes of bare digits" :=
+  let long := "9".repeat (Json.maxDigits + 1)
+  Json.toNat Described.Written.Quoted (JText long) == Ok (Described.Data.DNat (Nat.pow 10 (Json.maxDigits + 1) - 1))
+    ∧ Json.toInt Described.Written.Quoted (JText ("-" ++ long))
+      == Ok (Described.Data.DInt (Nat.pow 10 (Json.maxDigits + 1) - 1).toInt.neg)
+    ∧ (Json.parse long).isErr
+
+test "Json.Error.message: a direction mark in the text that was read is written out" :=
+  [(Json.parse "{\"a\u{202e}b\":1,\"a\u{202e}b\":2}").mapError (.message), (Json.parse "\u{202e}").mapError (.message)]
+    == [
+      Err "line 1, column 10: the key \"a\\u{202e}b\" a second time",
+      Err "line 1, column 1: expected a value, found '\\u{202e}'"
+    ]
+    ∧ (Json.toNat Described.Written.Bounded (JText "x\u{2066}y")).mapError (.message)
+      == Err "expected a whole number, found \"x\\u{2066}y\""
+    ∧ Json.parse "\"x\u{202e}y\"" == Ok (JText "x\u{202e}y")

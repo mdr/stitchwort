@@ -102,3 +102,25 @@ theorem List.distinctPerm ∀ [auto eq: DecEq a] (xs ys: List a)
     (distinct: List.Distinct ys):
     List.Distinct xs :=
   rewrite <- List.mapId xs then List.distinctMapPerm xs (x => x) ys same (rewrite List.mapId ys then distinct)
+
+--| Looking up a key other than the first entry's looks in the rest.
+theorem List.lookupConsOther ∀ [auto eq: DecEq k] (first key: k) (value: v) (rest: List (k, v))
+    (differs: (first == key) = False):
+    [(first, value), ..rest].lookup key = rest.lookup key :=
+  match e: first == key with | False => byComputing
+
+--| Looking up the first entry's key finds its value.
+theorem List.lookupConsSame ∀ [auto eq: DecEq k] (key: k) (value: v) (rest: List (k, v)):
+    [(key, value), ..rest].lookup key = Some value :=
+  rewrite DecEq.refl key
+
+--| Looking a key up in two lists joined, where the first has no such key,
+--| is looking it up in the second.
+theorem List.lookupAppendNone ∀ [auto eq: DecEq k] (xs ys: List (k, v)) (key: k)
+    (none: xs.lookup key = None):
+    (xs ++ ys).lookup key = ys.lookup key :=
+  match xs with
+    | [] => byComputing
+    | [(first, value), ..rest] =>
+      match e: first == key with
+        | False => List.lookupAppendNone rest ys key none

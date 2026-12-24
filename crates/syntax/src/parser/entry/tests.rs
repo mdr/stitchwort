@@ -21,7 +21,7 @@ fn lowered_with_marks(
         lexed.bars,
         groups,
     );
-    let module = lowered_module(&tree, text, file, DEFAULT_STACK, &mut errors);
+    let module = lowered_module(&tree, text, file, DEFAULT_STACK, &mut errors, true);
     (module, errors)
 }
 
