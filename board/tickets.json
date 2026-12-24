@@ -1,5 +1,5 @@
 {
-  "next": 7985,
+  "next": 7986,
   "tickets": [
     {
       "id": 47,
@@ -74993,7 +74993,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.",
+      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.\n\nSince SW-7964 it matters more: the guide's quotes service only listens, and its audit now lists net.connect, because Net.real has an arm for it. Settle with the HTTP client's design (SW-7738).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77202,7 +77202,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.",
+      "body": "docs/proposals/postgres.md section 9; docs/reviews/SW-7860-postgres-session-probe.md, 'What is needed first'. The HTTP client needs the first two as well.\n\nBuilt on Overmind with SW-7865 (lane/SW-7964, f2740779f7); host code being reviewed here. Model result: Fable, worked, 42 min (est. 75). Orchestrator's calls: names kept; NoSuchName also covers a resolver that can't be asked; the audit listing net.connect for a service that only listens is accepted for now (SW-7826).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77527,6 +77527,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Review of SW-7945, F2 and F3: if k == 0 then () else State.put { p | n = k, ok = arithmetic } fails when p is unannotated and checks when annotated. Say in docs/syntax.md, or mend.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7985,
+      "title": "Small findings of Net.connect: Socket has no ==; no test of a stop signal during a connect that hangs; asking a program to stop doesn't end a connect early",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7964.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
