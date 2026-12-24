@@ -4294,6 +4294,18 @@ impl Elaborator {
                 )
                 .with_label(name.span, "used here")
                 .with_note("a data type's parameters can only use declarations that are finished"),
+                Phase::Fields if let Some(note) = self.constructor_hides_type_note(&name.text) => {
+                    Diagnostic::error(
+                        "E-MUTUAL-CONSTRUCTOR",
+                        format!(
+                            "`{}` is a constructor here, so it can't be used as a type in \
+                             the constructors of `{owner}`",
+                            name.text
+                        ),
+                    )
+                    .with_label(name.span, "used here")
+                    .with_note(note)
+                }
                 Phase::Fields if item == current => Diagnostic::error(
                     "E-MUTUAL-CONSTRUCTOR",
                     format!(

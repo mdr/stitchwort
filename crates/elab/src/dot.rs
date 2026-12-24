@@ -340,6 +340,69 @@ fn namespace(cx: &Ctx, h: TyHead) -> String {
     }
 }
 
+/// A note for a mismatch at a method called on a constructor,
+/// `NoSuchTool.refuse`, where the method performs an ability. What a call
+/// performs is read before elaborating it, from its receiver's type, which
+/// isn't read off a constructor: the call is left as the computation
+/// itself. `None` for any other expression.
+pub(crate) fn constructor_receiver_note(
+    cx: &Ctx,
+    expr: &Expr,
+    e: &Diagnostic,
+) -> Result<Option<String>> {
+    // Not a mismatch of something inside the call, an argument of it.
+    if e.code != "E-TYPE-MISMATCH" || e.labels.first().is_none_or(|l| l.span != expr.span()) {
+        return Ok(None);
+    }
+    let mut head = expr;
+    let mut explicit = 0;
+    while let Expr::App(f, _) = head {
+        head = f;
+        explicit += 1;
+    }
+    // `C.m` is one name as written, and `(C).m` a field of `C`.
+    let (constructor, field) = match head {
+        Expr::Var(name) => match name.text.rsplit_once('.') {
+            Some((constructor, field)) => (constructor.to_string(), field),
+            None => return Ok(None),
+        },
+        Expr::Field(recv, field, _) => {
+            let mut recv = &**recv;
+            while let Expr::Bracketed(inner, _) = recv {
+                recv = inner;
+            }
+            match dotted(recv) {
+                Some((constructor, _)) => (constructor, &*field.text),
+                None => return Ok(None),
+            }
+        }
+        _ => return Ok(None),
+    };
+    if cx.lookup(&constructor).is_some() || cx.local(&constructor)?.is_some() {
+        return Ok(None);
+    }
+    let Some((Global::Ctor(d, _), _)) = cx.e.named(&constructor) else {
+        return Ok(None);
+    };
+    let owner = TyHead::Data(*d);
+    let method = format!("{}.{field}", namespace(cx, owner));
+    let Some((Global::Def(f), _)) = cx.e.named(&method) else {
+        return Ok(None);
+    };
+    let f = *f;
+    if receiver_place(cx, &params(&cx.g(), f), owner)?.is_none()
+        || !crate::effects::def_performs_after(cx, f, explicit + 1)?
+    {
+        return Ok(None);
+    }
+    let method = method.trim_start_matches("Std.");
+    let rest = if explicit > 0 { " …" } else { "" };
+    Ok(Some(format!(
+        "`{field}` performs an ability, and with the constructor before the dot it isn't run: \
+         write `{method} {constructor}{rest}`"
+    )))
+}
+
 /// How to show the receiver in messages.
 fn shown(recv: &Expr) -> String {
     match recv {
