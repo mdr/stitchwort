@@ -14,6 +14,10 @@ this branch's library; the files are in [sql-ability/](sql-ability/) and
 `check.sh` there re-runs them. **[read]** from this repository. **[guess]**
 nothing run behind it.
 
+**Built** (SW-7999): the ability is in the library as written here
+(`Sql/Ability.sw`, `examples/accept/sql-service.sw`), except that `Sql.Order`
+is `Sql.Way` there, the joins having taken the name.
+
 In the probes the ability is called `Db`, and `Db.rows query` and `Db.save
 write` stand for `query.fetch` and `write.save`: a program can't add to the
 library's `Sql` namespace. This paper writes the names the library would have.

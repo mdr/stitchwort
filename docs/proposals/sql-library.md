@@ -404,3 +404,28 @@ Every result type has `read: List Sql.Cell → Result row Sql.Unread`, as
   step's are `Sql.Expr` (`column.expr`) and `Sql.Choice` (`Sql.choose`).
   `Sql.Choice` and `Sql.Shape` are close cousins (values in order, made
   into a record, read back); one could be built on the other.
+
+## Step 3: the `Sql` ability (SW-7999)
+
+Built as [sql-ability.md](sql-ability.md) writes it: `Sql/Ability.sw` and
+`Sql/AbilityLaws.sw`, with the parcel service as
+`examples/accept/sql-service.sw` (handlers, routes, eight tests with no
+database, and the theorems about the handlers and the whole service).
+
+| Name | Meaning |
+|---|---|
+| `ability Sql (db: Type)` | The operations `ask`, `write` and `mark`, which are the library's own. |
+| `query.fetch` | On a `Sql.Query`, `Sql.Ordered`, `Sql.From` (a join), `Sql.Rows` (chosen columns, a total, `any`), `Sql.Sorted` and `Sql.Groups`: its rows, in `{Sql db, Fail}`. |
+| `write.save` | All of the write or none: `Result () Sql.Clash`, in `{Sql db}`. |
+| `Sql.transaction body` | The body's reads and writes as one; a throw or a failure takes back what it saved. The body's row is closed: `{Sql db, Fail, Throw r}`. |
+| `Sql.Reading db a` | A read as a value: its statement, its meaning on the model, how a database's answer is read. `query.reading` for each query type; `reading.fetch`. |
+| `Sql.onModel start way prog` | Answers from a `db` value: `(the state left, the result)`. |
+| `Sql.Way` | `Kept` or `Reversed`: which way round the model answers what a database doesn't order. The paper calls it `Sql.Order`, a name the joins had taken. |
+| `Sql.recording prog` | Passes everything on and lists what was sent. |
+
+Laws: `Sql.fetchOnModel`, `Sql.saveOnModel` (a read is its meaning, a
+write its `apply`), and for each query type `fetchAllowed` (whichever
+way the model answers is an answer a database may give).
+
+Not here yet: the handler over a PostgreSQL connection, and SQL text as
+a `Reading`.
