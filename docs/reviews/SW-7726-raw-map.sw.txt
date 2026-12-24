@@ -1,0 +1,10 @@
+import Std (List, Nat, Text, Map)
+
+def up: Map.Raw Nat Text := Map.Raw.insert 4 "d" (Map.Raw.insert 3 "c" (Map.Raw.insert 2 "b" (Map.Raw.insert 1 "a" Map.Raw.empty)))
+def down: Map.Raw Nat Text := Map.Raw.insert 1 "a" (Map.Raw.insert 2 "b" (Map.Raw.insert 3 "c" (Map.Raw.insert 4 "d" Map.Raw.empty)))
+
+def main(): {IO} () :=
+  IO.print "same entries: ${up.toList == down.toList}"
+  IO.print "as maps: ${Map.ofRaw up == Map.ofRaw down}"
+  IO.print "as raws: ${up == down}"
+  IO.print "raw order: ${up < down && True} ${down < up && True}"
