@@ -2,10 +2,10 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CASES] Error: `cases` couldn't close the case it reached by the splits header = Some value✝, caller (Some value✝) = Call (L (Throw.raise UnknownToken)) rest✝, o✝¹ = L (Throw.raise UnknownToken), o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
-    ╭─[ reject/cases-splits-helper-call.sw:20:3 ]
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits caller tries = Call (L (Throw.raise UnknownToken)) rest✝, o✝¹ = L (Throw.raise UnknownToken), o✝ = Throw.raise UnknownToken (fallback), x✝ = UnknownToken (fallback)
+    ╭─[ reject/cases-splits-helper-call.sw:18:3 ]
     │
- 20 │   cases
+ 18 │   cases
     │   ──┬──  
     │     ╰──── this `cases`
     │ 
@@ -15,9 +15,9 @@ expression: output
     │ 
     │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
     │ 
-    │ Note 4: `cases` took the computation `caller (Some value✝)` apart as data, into `Done` and `Call`; to split on what the call did, write `match reify (() => caller …) with`, on the call as your statement has it (this case has it as `caller (Some value✝)`), then `| return result => …` and a clause for each operation of its row, written as a handler's, and use `cases` in the clauses; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
+    │ Note 4: `cases` took the computation `caller tries` apart as data, into `Done` and `Call`; to split on what the call did, write `match reify (() => caller tries) with`, then `| return result => …` and a clause for each operation of its row, written as a handler's, and use `cases` in the clauses; in each clause every such call in the goal is what it did, under whatever handlers. It splits on the first thing the call does (docs/syntax.md, "Proofs about effectful code")
     │ 
     │ Note 5: it split `o✝`, `x✝` as a fallback, though the goal wasn't stuck on them
     │ 
-    │ Note 6: 4 other cases were closed (2 by computation, 2 by contradiction)
+    │ Note 6: 3 other cases were closed (1 by computation, 2 by contradiction)
 ────╯
