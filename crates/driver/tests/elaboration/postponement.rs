@@ -592,3 +592,49 @@ fn a_lifted_let_lambda_folds_like_the_annotated_one() {
         assert_eq!(later, annotated, "{shape}");
     }
 }
+
+/// A `let`'s variable in a check that waited (a comparison with a literal
+/// whose type wasn't known yet) is still the variable in the program, so
+/// its value is computed once. The waiting operand's term is written with
+/// each `let`'s variable as its value, and zonking folds the values back:
+/// `weights`' first, whole with its annotation, so that `grams`' value,
+/// which uses `weights`, is found too (SW-8087). In `filtered` a copy
+/// would run once for each element.
+#[test]
+fn a_let_s_value_is_written_once_where_a_check_waited() {
+    let source = "import Std (Nat, List, Bool)
+
+def bounded [k: Nat] (n: Nat) (b: n ≤ k): Nat := n
+
+def asBool: Bool :=
+  let weights := [600, 600]
+  let grams := weights.sum
+  grams == 1200
+
+def inCall: Bool :=
+  let weights := [600, 600]
+  let grams := weights.sum
+  if light: grams ≤ 30000 then bounded grams light == 1200 else False
+
+def asCondition: Nat :=
+  let weights := [600, 600]
+  let grams := weights.sum
+  if grams == 1200 then 1 else 0
+
+def both: Bool :=
+  let weights := [600, 600]
+  let grams := weights.sum
+  grams ≤ 1200 && grams != 7
+
+def filtered: List Nat :=
+  let weights := [600, 600]
+  let grams := weights.sum
+  [1, 2].filter (n => n < grams)
+";
+    for name in ["asBool", "inCall", "asCondition", "both", "filtered"] {
+        let sums = (mentions(source, name).iter())
+            .filter(|called| called.ends_with("List.sum"))
+            .count();
+        assert_eq!(sums, 1, "`{name}` writes `weights.sum` {sums} times");
+    }
+}
