@@ -33,7 +33,11 @@
 //! one `field` for each data field, of type `F`: its description comes
 //! from its type's instance, found there, so a type without one is an
 //! error at that field (`E-MARK-FIELD`, which the elaborator gives before
-//! generating). A proof field has no data, and `from` decides it again.
+//! generating). A field whose attribute says how the numbers inside its type
+//! are written (`@[json.digits] counts: List Nat`) takes their codecs too,
+//! `[auto %json%number%Nat: Std.Json.Codec Nat]`, so that its instance is
+//! found with them, and is used with those the attribute chooses. A proof
+//! field has no data, and `from` decides it again.
 //! Where a field holds `T a` itself, in lists and options, it gets no
 //! `field`: `to` and `from` call themselves, through functions for each
 //! list (`T.%json%items1`, `T.%json%read1`, `T.%json%from1`) and option
@@ -75,6 +79,19 @@ pub struct Mark {
     /// Field attributes that choose a named codec for a field of a type
     /// that has no instance: the attribute, the field's type, the codec.
     pub codecs: &'static [(&'static str, &'static str, &'static str)],
+    /// What the keys of a map in the format need.
+    pub key: KeyForm,
+}
+
+/// The interface that writes a map's keys as text, for a message that shows
+/// how to write an instance of it.
+#[derive(Debug)]
+pub struct KeyForm {
+    pub interface: &'static str,
+    /// Its field that writes a key.
+    pub to: &'static str,
+    /// Its field that reads one back, which may refuse.
+    pub from: &'static str,
 }
 
 /// Every mark. The standard library's JSON is the only one so far.
@@ -90,6 +107,11 @@ pub const MARKS: &[Mark] = &[Mark {
         ("json.digits", "Nat", "Std.Json.digits"),
         ("json.digits", "Int", "Std.Json.intDigits"),
     ],
+    key: KeyForm {
+        interface: "Std.Json.Key",
+        to: "toText",
+        from: "fromText",
+    },
 }];
 
 impl Mark {
@@ -107,6 +129,24 @@ impl Mark {
     /// Whether `name` is one of the mark's attributes that choose a codec.
     pub fn chooses_codec(&self, name: &str) -> bool {
         self.codecs.iter().any(|(a, ..)| *a == name)
+    }
+
+    /// The types a codec can be chosen for, each once.
+    pub fn numbers(&self) -> Vec<&'static str> {
+        let mut types = Vec::new();
+        for (_, ty, _) in self.codecs {
+            if !types.contains(ty) {
+                types.push(*ty);
+            }
+        }
+        types
+    }
+
+    /// The codec the attribute named `attribute` chooses for each type.
+    fn chosen(&self, attribute: &str) -> impl Iterator<Item = (&'static str, &'static str)> {
+        (self.codecs.iter())
+            .filter(move |(a, ..)| *a == attribute)
+            .map(|(_, ty, codec)| (*ty, *codec))
     }
 
     /// The generated instance's name for the type called `ty`.
@@ -136,7 +176,7 @@ impl Mark {
     }
 
     /// The interface as a message names it.
-    fn interface_shown(&self) -> &'static str {
+    pub fn interface_shown(&self) -> &'static str {
         (self.interface.strip_prefix("Std.")).unwrap_or(self.interface)
     }
 
@@ -215,6 +255,9 @@ pub struct Member<'a> {
 pub enum FieldKind {
     Proof,
     Data,
+    /// Data of a type the mark's attributes choose a codec for, named as in
+    /// [`Mark::codecs`].
+    Number(&'static str),
     /// Data, with a type of the group somewhere in its type.
     Holds(Held),
 }
@@ -1017,45 +1060,22 @@ impl<'a> Gen<'a> {
             .attrs
             .iter()
             .find(|a| self.mark.chooses_codec(&a.name.text));
-        let codec = chosen.and_then(|a| {
-            let Expr::Var(ty) = &field.ty else {
-                return None;
-            };
-            let ty = ty.text.strip_prefix("Std.").unwrap_or(&ty.text);
-            let found = self
-                .mark
-                .codecs
-                .iter()
-                .find(|(x, t, _)| *x == a.name.text && *t == ty);
-            found.map(|(.., codec)| *codec)
-        });
-        if let (Some(a), None) = (chosen, codec) {
-            let types: Vec<String> = self
-                .mark
-                .codecs
-                .iter()
-                .filter(|(x, ..)| *x == a.name.text)
-                .map(|(_, t, _)| format!("`{t}`"))
-                .collect();
-            return Err(Box::new(
-                Diagnostic::error(
-                    "E-MARK-FIELD",
-                    format!(
-                        "`{}` can't be used on `{}`: its type is `{}`",
-                        a.name.text,
-                        field.name.text,
-                        self.written(ty_span)
-                    ),
-                )
-                .with_label(a.span, "says how a number is written")
-                .with_label(ty_span, "not a number it applies to")
-                .with_note(format!(
-                    "`{}` applies to a field whose type is written {} itself",
-                    a.name.text,
-                    types.join(" or ")
-                )),
-            ));
-        }
+        let codec = match (chosen, field_kind) {
+            (Some(a), FieldKind::Number(ty)) => (self.mark.chosen(&a.name.text))
+                .find(|(t, _)| t == ty)
+                .map(|(_, codec)| codec),
+            _ => None,
+        };
+        // The numbers inside the field's type, whose codecs it is given.
+        let inside: Vec<(Name, &str, &str)> = match (chosen, codec) {
+            (Some(a), None) => (self.mark.chosen(&a.name.text))
+                .map(|(ty, codec)| {
+                    let name = self.n(&format!("%{}%number%{ty}", self.mark.name));
+                    (name, ty, codec)
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
         let described = match codec {
             Some(codec) => self.field(self.var(codec), "described"),
             None => Expr::Var(Name {
@@ -1070,6 +1090,17 @@ impl<'a> Gen<'a> {
             format!("{prefix}field%{}%{}", ctor.name.text, field.name.text)
         };
         let ty = self.call("Std.Described", vec![field.ty.clone()]);
+        let ty = inside.iter().rev().fold(ty, |cod, (name, number, _)| {
+            let number = self.var(&format!("Std.{number}"));
+            Expr::Pi {
+                name: name.clone(),
+                implicit: true,
+                auto: true,
+                dom: Box::new(self.call(self.mark.interface, vec![number])),
+                cod: Box::new(cod),
+                span: self.span,
+            }
+        });
         let name = self.signature(Part::Field, &name, ty);
         // At the field's type, so an error in it points there.
         let at = |decl: &mut Decl| {
@@ -1082,7 +1113,12 @@ impl<'a> Gen<'a> {
         let (_, signature, equations) = self.definitions.last_mut().expect("just made");
         at(signature);
         equations.iter_mut().for_each(at);
-        Ok(Kind::Data(self.at_params(Expr::Var(name))))
+        let given =
+            (inside.into_iter()).fold(self.at_params(Expr::Var(name)), |f, (x, _, codec)| {
+                let arg = Expr::NamedArg(x, Box::new(self.var(codec)), self.span, Bracket::Square);
+                Expr::App(Box::new(f), Box::new(arg))
+            });
+        Ok(Kind::Data(given))
     }
 
     /// The error for `field`, which holds the type `held` of the group

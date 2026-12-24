@@ -2743,6 +2743,53 @@ pub(crate) fn findable(cx: &mut Ctx, goal: &Value) -> Result<Option<Diagnostic>>
     Ok(why)
 }
 
+/// What the instance of `interface` for `ty`'s head asks for, each an
+/// interface and the type it must have an instance for: `Json.Codec (Map k
+/// v)` asks for `Json.Key k` and `Json.Codec v`. `None` where no instance is
+/// for that head, where it can't be used yet, or where what it asks for
+/// isn't settled by `ty` alone.
+pub(crate) fn prerequisites(
+    cx: &Ctx,
+    interface: DataId,
+    ty: &Value,
+) -> Result<Option<Vec<(DataId, Value)>>> {
+    let g = cx.g();
+    if is_type_former(&g.data(interface).params()[0].1) {
+        return Ok(None);
+    }
+    let Value::Data(head, args) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let Some(info) = cx.e.tables.instances.get(&(interface, head)) else {
+        return Ok(None);
+    };
+    if !info.valid {
+        return Ok(None);
+    }
+    let (def, params) = (info.def, info.params.clone());
+    let mut asked = Vec::new();
+    let mut ty = g.def(def).ty_value().clone();
+    for p in &params {
+        let Value::Pi(_, _, dom, cod, _) = force(&g, ty)? else {
+            unreachable!("an instance's parameters")
+        };
+        let arg = match p {
+            InstanceParam::Head(k) => args[*k].clone(),
+            InstanceParam::Determined => return Ok(None),
+            InstanceParam::Prerequisite => {
+                let Value::Data(wanted, of) = force(&g, (*dom).clone())? else {
+                    unreachable!("a prerequisite's type is an interface")
+                };
+                asked.push((wanted, of[0].clone()));
+                // No type here depends on which dictionary is found.
+                stitchwort_core::value::unused()
+            }
+        };
+        ty = cod.apply(&g, arg)?;
+    }
+    Ok(Some(asked))
+}
+
 impl Elaborator {
     /// Finds now the instances still to be found whose type has no unknowns
     /// left, so the answer can't depend on when they're found: for a

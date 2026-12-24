@@ -4516,9 +4516,23 @@ impl Elaborator {
         near.sort_unstable();
         if let Some(m) = near.first() {
             d = d.with_note(format!("did you mean `{m}`?"));
+        } else if let Some(m) = reserved_near(&item.text) {
+            d = d.with_note(format!(
+                "did you mean `{m}`? It is part of the language and needs no import"
+            ));
         }
         d
     }
+}
+
+/// The name with a built-in meaning that `written` is a misspelling of, if
+/// it is one: such a name is in no namespace, so a search of one misses it.
+pub(crate) fn reserved_near(written: &str) -> Option<&'static str> {
+    (crate::RESERVED.iter())
+        .map(|name| (edit_distance(name, written), *name))
+        .filter(|(distance, _)| *distance > 0 && near_miss(*distance, written))
+        .min()
+        .map(|(_, name)| name)
 }
 
 /// Printed terms name declarations as the module being checked would write

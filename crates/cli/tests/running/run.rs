@@ -146,6 +146,26 @@ fn the_example_prints_what_simulate_records() {
 
 /// `STITCHWORT_DUMP_IR=<name>` prints that definition's lowered IR to standard
 /// error before the run, and only that definition's (SW-6630).
+/// Arguments for the program without the `--` before them (SW-7678).
+#[test]
+fn arguments_without_the_dashes_are_told_where_they_go() {
+    let refused = |arguments: &[&str]| {
+        let output = common::cli("run").args(arguments).output();
+        let output = output.expect("start stitchwort");
+        assert_eq!(output.status.code(), Some(2), "{output:?}");
+        stderr(&output).to_string()
+    };
+    let tip = "the program's own arguments go after `--`: `stitchwort run sum.sw -- 3 4`";
+    let said = refused(&["sum.sw", "3", "4"]);
+    assert!(said.contains("unexpected argument '3'"), "{said}");
+    assert!(said.contains(tip), "{said}");
+    let said = refused(&["--js", "sum.sw", "3", "4", "--strict"]);
+    assert!(said.contains(tip), "{said}");
+    // An option may be one of `run`'s, misspelt.
+    let said = refused(&["sum.sw", "--strct"]);
+    assert!(!said.contains("the program's own arguments"), "{said}");
+}
+
 #[test]
 fn dump_ir_prints_the_named_definition() {
     let path = source_file(

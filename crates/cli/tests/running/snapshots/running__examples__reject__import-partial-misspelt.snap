@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: `Std` has no `Partail`
+   ╭─[ reject/import-partial-misspelt.sw:3:17 ]
+   │
+ 3 │ import Std (IO, Partail)
+   │                 ───┬───  
+   │                    ╰───── `Std` has no `Partail`
+   │ 
+   │ Note: did you mean `Partial`? It is part of the language and needs no import
+───╯
+[E-ABILITY] Error: `Partail` isn't an ability
+   ╭─[ reject/import-partial-misspelt.sw:5:13 ]
+   │
+ 5 │ def main(): {IO, Partail} () := IO.print "hello"
+   │             ────────┬───────  
+   │                     ╰───────── rows list abilities, declared with `ability`
+   │ 
+   │ Note: did you mean `Partial`?
+───╯

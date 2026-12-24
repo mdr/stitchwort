@@ -19,14 +19,14 @@
 
 use std::rc::Rc;
 
-use crate::marks::{self, FieldKind, Held, Marked, Member};
+use crate::marks::{self, FieldKind, Held, Mark, Marked, Member};
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Decl};
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
-use crate::attributes::{FieldProblem, mark_field_error, mark_proof_error};
+use crate::attributes::{FieldProblem, mark_field_error, mark_no_number, mark_proof_error};
 use crate::check::Ctx;
 use crate::module::{Status, failed_name};
 use crate::{Elaborator, Generated, Global, Result, interfaces};
@@ -113,7 +113,7 @@ impl Elaborator {
         let members: Vec<Member> = (group.iter())
             .map(|(p, d)| Member {
                 marked: &p.marked,
-                fields: self.field_kinds(*d, &types),
+                fields: self.field_kinds(*d, p.marked.mark, &types),
             })
             .collect();
         let generated = match marks::generate(&members) {
@@ -123,7 +123,7 @@ impl Elaborator {
         let mut errors = Vec::new();
         for (m, (p, d)) in group.iter().enumerate() {
             self.unit.module.item = Some(p.index);
-            match self.mark_field_errors(*d, &p.marked, &types) {
+            match self.mark_field_errors(*d, &members[m]) {
                 Ok(found) => errors.extend(found.into_iter().map(|e| (m, e))),
                 Err(e) => errors.push((m, e)),
             }
@@ -173,9 +173,26 @@ impl Elaborator {
         found
     }
 
-    /// What each field of each constructor of `d` is, for `group`, the
-    /// marked types that hold each other, `d` among them.
-    fn field_kinds(&self, d: DataId, group: &[DataId]) -> Vec<Vec<FieldKind>> {
+    /// The types `mark`'s attributes choose a codec for, by name.
+    fn mark_numbers(&self, mark: &Mark) -> Vec<(&'static str, DataId)> {
+        (mark.numbers().into_iter())
+            .filter_map(|name| match self.scope.get(&format!("Std.{name}")) {
+                Some((Global::Data(d), _)) => Some((name, d)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// What each field of each constructor of `d`, marked with `mark`, is,
+    /// for `group`, the marked types that hold each other, `d` among them.
+    fn field_kinds(&self, d: DataId, mark: &Mark, group: &[DataId]) -> Vec<Vec<FieldKind>> {
+        let numbers = self.mark_numbers(mark);
+        let number = |ty: &Term| {
+            let Term::Data(d, _) = ty.strip_loc() else {
+                return None;
+            };
+            numbers.iter().find(|(_, n)| n == d).map(|(name, _)| *name)
+        };
         let data = self.kernel.data(d);
         let params = data.params().len();
         (data.ctors().iter())
@@ -186,6 +203,8 @@ impl Elaborator {
                             FieldKind::Proof
                         } else if crate::derive::mentions_group(ty, group) {
                             FieldKind::Holds(self.held(ty, params, params + k, group))
+                        } else if let Some(name) = number(ty) {
+                            FieldKind::Number(name)
                         } else {
                             FieldKind::Data
                         }
@@ -284,14 +303,10 @@ impl Elaborator {
 
     /// An error for each field of the marked type `d` that can't convert:
     /// a data field whose type has no instance of the mark's interface, or
-    /// whose type depends on another field. `group` is the marked types that
-    /// hold each other, `d` among them.
-    fn mark_field_errors(
-        &mut self,
-        d: DataId,
-        marked: &Marked,
-        group: &[DataId],
-    ) -> Result<Vec<Diagnostic>> {
+    /// whose type depends on another field, or one that says how numbers are
+    /// written with none in its type to write.
+    fn mark_field_errors(&mut self, d: DataId, member: &Member) -> Result<Vec<Diagnostic>> {
+        let marked = member.marked;
         let Decl::Data { ctors: written, .. } = &marked.decl else {
             unreachable!("a mark is on a data type")
         };
@@ -341,15 +356,22 @@ impl Elaborator {
                         );
                         continue;
                     }
-                    // A field that names its codec asks for no instance,
-                    // and one that holds a type of the group calls the
+                    // A number that names its codec asks for no instance,
+                    // and a field that holds a type of the group calls the
                     // functions being made.
-                    if (field.attrs.iter()).any(|a| mark.chooses_codec(&a.name.text))
-                        || crate::derive::mentions_group(ty, group)
-                    {
-                        continue;
+                    let chosen = (field.attrs.iter()).find(|a| mark.chooses_codec(&a.name.text));
+                    match &member.fields[c][k] {
+                        FieldKind::Number(_) if chosen.is_some() => continue,
+                        FieldKind::Holds(_) => continue,
+                        _ => {}
                     }
-                    asks.push((what, field.ty.span(), k, ty.clone()));
+                    asks.push((
+                        what,
+                        field.ty.span(),
+                        k,
+                        ty.clone(),
+                        chosen.map(|a| &a.name),
+                    ));
                 }
             }
         }
@@ -371,7 +393,9 @@ impl Elaborator {
                 );
             }
         }
-        for (what, span, k, ty) in asks {
+        // The fields that say how their numbers are written.
+        let mut written = Vec::new();
+        for (what, span, k, ty, chosen) in asks {
             // No earlier field is mentioned (above), so none has a value.
             let env: Vec<Value> = (cx.env[..params.len()].iter().cloned())
                 .chain((0..k).map(|_| unused()))
@@ -380,73 +404,203 @@ impl Elaborator {
                 let g = cx.g();
                 force(&g, eval(&g, &env, &ty)?)?
             };
-            let Some(wanted) = without_instance(&mut cx, interface, &value, true)? else {
+            let field = AskedField { what, span, value };
+            let Some(chosen) = chosen else {
+                errors.extend(field.error(&mut cx, marked, interface, &refused)?);
                 continue;
             };
-            // Its mark has an error, which is reported at the mark: this field
-            // fails for it without another.
-            if let Value::Data(held, _) = &wanted
-                && let Some((_, name)) = refused.iter().find(|(d, _)| d == held)
-            {
-                errors.push(failed_name(name));
-                continue;
+            // Asked without the numbers' codecs: a type that converts already
+            // leaves the attribute nothing to say.
+            let goal = Value::Data(interface, vec![field.value.clone()].into());
+            if interfaces::findable(&mut cx, &goal)?.is_none() {
+                let ty = cx.show(&field.value);
+                errors.push(mark_no_number(mark, chosen, &field.what, &ty, span));
+            } else {
+                written.push(field);
             }
-            let problem = match &wanted {
-                Value::Pi(..) => FieldProblem::Function,
-                Value::Data(held, args) => {
-                    let library = cx.e.data_key(*held).starts_with("Std.");
-                    if library {
-                        FieldProblem::Library
-                    } else if cx.e.has_written_instance(*held, interface) {
-                        FieldProblem::Waits
-                    } else if args.iter().next().is_none() {
-                        FieldProblem::Unmarked
-                    } else {
-                        FieldProblem::Other
-                    }
-                }
-                _ => FieldProblem::Other,
-            };
-            let wanted = cx.show(&wanted);
-            errors.push(mark_field_error(
-                mark, ty_name, &what, &wanted, span, problem,
-            ));
+        }
+        let numbers = cx.e.mark_numbers(mark);
+        for (name, number) in numbers {
+            let number = Value::Data(number, Vec::new().into());
+            cx.bind_hidden(
+                format!("%number%{name}").as_str().into(),
+                Value::Data(interface, vec![number].into()),
+            );
+        }
+        for field in written {
+            errors.extend(field.error(&mut cx, marked, interface, &refused)?);
         }
         Ok(errors)
     }
 }
 
-/// The type that stops `value` having an instance of `interface`, if it has
-/// none: the first of the types it is applied to that has none itself,
-/// and so on inwards, or `value` when all of them have. So `List Colour`
-/// answers `Colour`, the type to mark.
+/// A data field of a marked type, to be asked for its codec.
+struct AskedField {
+    /// The field as a message names it.
+    what: String,
+    /// Its type, and where that is written.
+    span: Span,
+    value: Value,
+}
+
+impl AskedField {
+    /// The error for the field of `marked` if its type has no instance of
+    /// `interface`, the mark's, in `cx`. `refused` is the types whose own
+    /// mark has an error.
+    fn error(
+        &self,
+        cx: &mut Ctx,
+        marked: &Marked,
+        interface: DataId,
+        refused: &[(DataId, ast::Name)],
+    ) -> Result<Option<Diagnostic>> {
+        let mark = marked.mark;
+        let Some((missing, wanted)) =
+            without_instance(cx, interface, interface, &self.value, true)?
+        else {
+            return Ok(None);
+        };
+        // Its mark has an error, which is reported at the mark: this field
+        // fails for it without another.
+        if missing == interface
+            && let Value::Data(held, _) = &wanted
+            && let Some((_, name)) = refused.iter().find(|(d, _)| d == held)
+        {
+            return Ok(Some(failed_name(name)));
+        }
+        let library = |cx: &Ctx, held: DataId| cx.e.data_key(held).starts_with("Std.");
+        let number = |cx: &Ctx, held: DataId| {
+            (cx.e.mark_numbers(mark).into_iter()).find_map(|(name, d)| (d == held).then_some(name))
+        };
+        let is_key = matches!(
+            cx.e.scope.get(mark.key.interface),
+            Some((Global::Data(key), _)) if key == missing
+        );
+        let problem = match &wanted {
+            Value::Data(held, _) if is_key && library(cx, *held) => FieldProblem::LibraryKey,
+            Value::Data(held, args) if is_key => FieldProblem::Key {
+                write: key_instance(cx, mark, missing, *held, args.is_empty())?,
+            },
+            _ if is_key => FieldProblem::ParameterKey,
+            _ if missing != interface => FieldProblem::Asked,
+            Value::Pi(..) => FieldProblem::Function,
+            Value::Data(held, args) => {
+                if let Some(name) = number(cx, *held) {
+                    FieldProblem::Number(name)
+                } else if library(cx, *held) {
+                    FieldProblem::Library
+                } else if cx.e.has_written_instance(*held, interface) {
+                    FieldProblem::Waits
+                } else if args.is_empty() {
+                    FieldProblem::Unmarked
+                } else {
+                    FieldProblem::Other
+                }
+            }
+            _ => FieldProblem::Other,
+        };
+        let shown = cx.show(&wanted);
+        let missing = cx.g().data(missing).name().to_string();
+        Ok(Some(mark_field_error(
+            mark,
+            &marked.name().text,
+            &self.what,
+            &shown,
+            &missing,
+            self.span,
+            problem,
+        )))
+    }
+}
+
+/// The instance to write so that the data type `held` can be a map's key:
+/// in full for a type without parameters (`plain`) that holds one value,
+/// itself of a type that can be a key, and otherwise with its two functions
+/// left open.
+fn key_instance(
+    cx: &mut Ctx,
+    mark: &Mark,
+    key: DataId,
+    held: DataId,
+    plain: bool,
+) -> Result<String> {
+    let name = cx.show(&Value::Data(held, Vec::new().into()));
+    let shown = mark.key.interface.strip_prefix("Std.");
+    let shown = shown.unwrap_or(mark.key.interface);
+    let (to, from) = (mark.key.to, mark.key.from);
+    let one = {
+        let g = cx.g();
+        let data = g.data(held);
+        match data.ctors() {
+            [ctor] if plain && ctor.fields.len() == 1 => {
+                let (field, ty) = &ctor.fields[0];
+                Some((field.to_string(), ctor.name.to_string(), eval(&g, &[], ty)?))
+            }
+            _ => None,
+        }
+    };
+    if let Some((field, ctor, ty)) = one {
+        let goal = Value::Data(key, vec![ty].into());
+        if interfaces::findable(cx, &goal)?.is_none() {
+            // A `new` type is built by its name, a record from its field.
+            let build = if ctor == name {
+                name.clone()
+            } else {
+                format!("({field} => {{ {field} }})")
+            };
+            return Ok(format!(
+                "instance {name}.jsonKey: {shown} {name} :=\n  {{ {to} = key => {shown}.{to} \
+                 key.{field}, {from} = text => ({shown}.{from} text).map {build} }}"
+            ));
+        }
+    }
+    Ok(format!(
+        "instance {name}.jsonKey: {shown} {name} :=\n  {{ {to} = key => …, {from} = text => … }}"
+    ))
+}
+
+/// What stops `value` having an instance of `wanted`, if it has none: the
+/// interface and the type of the instance that is missing, which is the first
+/// that the instance for `value`'s head asks for and that has none itself,
+/// and so on inwards, or `wanted` and `value` when that instance is the one
+/// missing. So `List Colour` answers `Colour`, the type to mark, and a map
+/// with keys that can't be written answers the keys' interface and type.
+/// `interface` is the mark's, which each parameter that is a type comes with.
 ///
 /// Depth: one frame for each type inside another, as the field is written.
 fn without_instance(
     cx: &mut Ctx,
     interface: DataId,
+    wanted: DataId,
     value: &Value,
     field: bool,
-) -> Result<Option<Value>> {
+) -> Result<Option<(DataId, Value)>> {
     // Inside a field's type, anything but a type applied or a function is
     // a parameter, which comes with its instance, or isn't a type.
-    if !field && !matches!(value, Value::Data(..) | Value::Pi(..)) {
+    if !field && wanted == interface && !matches!(value, Value::Data(..) | Value::Pi(..)) {
         return Ok(None);
     }
-    let goal = Value::Data(interface, vec![value.clone()].into());
+    let goal = Value::Data(wanted, vec![value.clone()].into());
     match interfaces::findable(cx, &goal)? {
         Some(e) if e.kind == Kind::NoInstance => {}
         // Found, or an error that isn't about this type (an instance with
         // an error of its own), which checking the generated code reports.
         _ => return Ok(None),
     }
-    if let Value::Data(_, args) = value {
-        for arg in args.iter() {
-            let arg = force(&cx.g(), arg.clone())?;
-            if let Some(inner) = without_instance(cx, interface, &arg, false)? {
-                return Ok(Some(inner));
-            }
+    let asked = match (interfaces::prerequisites(cx, wanted, value)?, value) {
+        (Some(asked), _) => asked,
+        // No instance for its head to say what it asks for: a type it is
+        // applied to that doesn't convert is said first.
+        (None, Value::Data(_, args)) if wanted == interface => {
+            args.iter().map(|arg| (interface, arg.clone())).collect()
+        }
+        _ => Vec::new(),
+    };
+    for (wanted, ty) in asked {
+        let ty = force(&cx.g(), ty)?;
+        if let Some(inner) = without_instance(cx, interface, wanted, &ty, false)? {
+            return Ok(Some(inner));
         }
     }
-    Ok(Some(value.clone()))
+    Ok(Some((wanted, value.clone())))
 }
