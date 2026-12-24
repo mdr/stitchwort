@@ -1,5 +1,6 @@
 import Sql.Way (Kept, Reversed)
 import Sql.Answer (Cells)
+import Sql.Value (Whole)
 
 -- What an author may lean on about the `Sql` ability under its model, by
 -- name, and the ability's own tests. A file of its own, so that programs
@@ -75,6 +76,166 @@ theorem Sql.Ordered.fetchAllowed ∀ (ordered: Sql.Ordered db row out) (way: Sql
           (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
           arranged))
       byComputing)
+
+--| Whichever way the model answers the first row, it is a first row a
+--| database may give, so what the laws below say of every such answer holds
+--| of what a handler fetched.
+theorem Sql.Ordered.firstAllowed ∀ (ordered: Sql.Ordered db row out) (way: Sql.Way) (state: db):
+    ordered.AllowsFirst state (ordered.first.means way state) :=
+  match ordered.one.fetchAllowed way state with
+    | Witness whole (Both isWhole cut) => Witness whole (Both isWhole (Eq.cong List.head cut))
+
+--| A first row, when there is one, is the head of the whole rows in their
+--| order, as the answer shows it.
+theorem Sql.Ordered.oneHead ∀ (ordered: Sql.Ordered db row out) (whole: List row) (x: out)
+    (found: (ordered.one.cut whole).head = Some x):
+    ∃ (r: row) => ∃ (rest: List row) => whole = [r, ..rest] ∧ ordered.shown r = x :=
+  match limit: ordered.count with
+    | None =>
+      match whole with
+        | [r, ..rest] => Witness r (Witness rest (Both byComputing (Option.someInjective found)))
+    | Some (Succ n) =>
+      match whole with
+        | [r, ..rest] => Witness r (Witness rest (Both byComputing (Option.someInjective found)))
+
+--| **What `.first` promises**: the row a database gives is one that no row
+--| comes before in the order, as the answer shows it. Of rows that are
+--| tied for the first place it is one, and which isn't said
+--| ([`Sql.Ordered.firstTied`]).
+--|
+--| The proof: the row is the head of the whole rows sorted by the order,
+--| and the head of a sorted list may come before all of it.
+theorem Sql.Ordered.firstBefore ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db)
+    (x: out) (allowed: ordered.AllowsFirst state (Some x)):
+    ∃ (r ∈ ordered.rows state) => ordered.shown r = x
+      ∧ ∀ (other ∈ ordered.rows state) => ordered.inOrder r other = True :=
+  match allowed with
+    | Witness whole (Both isWhole head) =>
+      match ordered.oneHead whole x head.flipped with
+        | Witness r (Witness rest (Both same shown)) =>
+          let sorted: List.Sorted ordered.inOrder [r, ..rest] :=
+            Eq.subst (List.Sorted ordered.inOrder) same isWhole.right
+          (
+            r,
+            List.memPerm whole _ isWhole.left r (rewrite same then Inl byComputing),
+            Both shown (other member =>
+              let there: other ∈ [r, ..rest] :=
+                Eq.subst
+                  (whole => other ∈ whole)
+                  same
+                  (List.memPerm _ whole (List.permSym whole _ isWhole.left) other member)
+              List.sortedFirstLe ordered.inOrder
+                (a => rewrite Ord.compareSelf (ordered.rank a))
+                (a b c first second =>
+                  Ord.isLessEqTrans (ordered.rank a) (ordered.rank b) (ordered.rank c) first second)
+                r
+                other
+                rest
+                sorted
+                there)
+          )
+
+--| The first row an order answers is one of its rows, as the answer shows
+--| it: [`Sql.Query.firstFrom`] for rows in order.
+theorem Sql.Ordered.firstFrom ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (way: Sql.Way)
+    (state: db) (x: out)
+    (found: ordered.first.means way state = Some x):
+    ∃ (r ∈ ordered.rows state) => ordered.shown r = x :=
+  match ordered.firstBefore state x (rewrite <- found then ordered.firstAllowed way state) with
+    | (r, inRows, Both shown _) => (r, inRows, shown)
+
+--| Where a database may answer `None` there are no rows, unless `limit 0`
+--| was asked.
+theorem Sql.Ordered.noFirst ∀ (ordered: Sql.Ordered db row out) (state: db)
+    (some: ordered.count ≠ Some 0) (allowed: ordered.AllowsFirst state None):
+    ordered.rows state = [] :=
+  match allowed with
+    | Witness whole (Both isWhole head) =>
+      match whole with
+        | [] => List.lengthZero _ (List.permLength [] _ isWhole.left).flipped
+        | [r, ..rest] =>
+          match limit: ordered.count with
+            | Some Zero => (some limit).impossible
+
+--| An order whose first row is `None` has no rows, unless `limit 0` was
+--| asked: [`Sql.Query.firstNone`] for rows in order.
+theorem Sql.Ordered.firstNone ∀ (ordered: Sql.Ordered db row out) (way: Sql.Way) (state: db)
+    (some: ordered.count ≠ Some 0)
+    (none: ordered.first.means way state = None):
+    ordered.rows state = [] :=
+  ordered.noFirst state some (rewrite <- none then ordered.firstAllowed way state)
+
+--| A row that no row comes before may be the first a database gives. So of
+--| several tied for the first place each may be, and a program that needs a
+--| certain one orders by a key as well.
+--|
+--| The model gives the first or the last of them, by its [`Sql.Way`], and
+--| never one between. The laws of [`Sql.Ordered.AllowsFirst`] are of every
+--| one of them, so a proof that leans on those has left none out.
+--|
+--| The proof: that row, then the others sorted, is an order the whole rows
+--| may come in.
+theorem Sql.Ordered.firstTied ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db) (r: row)
+    (some: ordered.count ≠ Some 0)
+    (inRows: r ∈ ordered.rows state)
+    (before: ∀ (other ∈ ordered.rows state) => ordered.inOrder r other = True):
+    ordered.AllowsFirst state (Some (ordered.shown r)) :=
+  let others := (ordered.rows state).removeFirst r
+  let rest := others.sortOn ordered.rank
+  let perm: List.Perm rest others := List.sortOnPerm others ordered.rank
+  let longer: List.Perm [r, ..rest] [r, ..others] := p =>
+    rewrite List.occurrencesCons rest r p, List.occurrencesCons others r p, perm p
+  let whole: List.Perm [r, ..rest] (ordered.rows state) := List.permTrans _ _ _ longer (List.permRemoveFirst _ r inRows)
+  let sorted: List.Sorted ordered.inOrder rest :=
+    List.sortBySorted
+      (first second => Ord.compare (ordered.rank first) (ordered.rank second))
+      (first second => Ord.leTotal (ordered.rank first) (ordered.rank second))
+      others
+  let head: List.LeHead ordered.inOrder r rest := match same: rest with
+    | [] => byComputing
+    | [next, ..more] => before next (List.memPerm _ _ whole next (Inr (Inl byComputing)))
+  Witness
+    [r, ..rest]
+    (Both
+      (Both whole (Both head sorted))
+      (match limit: ordered.count with
+        | None => byComputing
+        | Some Zero => (some limit).impossible
+        | Some (Succ n) => byComputing))
+
+--| Where one row comes before every other, it is the first, on every
+--| database. An order that ends with a key has such a row whenever it has
+--| any.
+theorem Sql.Ordered.firstOnly ∀ [auto eq: DecEq row] (ordered: Sql.Ordered db row out) (state: db)
+    (r: row) (answer: Option out)
+    (some: ordered.count ≠ Some 0)
+    (inRows: r ∈ ordered.rows state)
+    (alone: ∀ (other ∈ ordered.rows state) => ordered.inOrder other r = True → other = r)
+    (allowed: ordered.AllowsFirst state answer):
+    answer = Some (ordered.shown r) :=
+  match answer with
+    | None => rewrite ordered.noFirst state some allowed at inRows then inRows.impossible
+    | Some x =>
+      match ordered.firstBefore state x allowed with
+        | (first, there, Both shown before) => rewrite <- shown, alone first there (before r inRows)
+
+--| `.any` says whether there is a first row.
+theorem Sql.Ordered.anyIsFirst ∀ (ordered: Sql.Ordered db row out) (way: Sql.Way) (state: db):
+    ordered.any.value state = (ordered.first.means way state).isSome :=
+  match ordered.firstAllowed way state with
+    | Witness whole (Both isWhole head) =>
+      let long := List.permLength whole _ isWhole.left
+      rewrite head then
+        match limit: ordered.count with
+          | None =>
+            match whole, rows: ordered.rows state with
+              | [], [] => byComputing
+              | [_, .._], [_, .._] => byComputing
+          | Some Zero => byComputing
+          | Some (Succ n) =>
+            match whole, rows: ordered.rows state with
+              | [], [] => byComputing
+              | [_, .._], [_, .._] => byComputing
 
 --| A read under the model is the read's meaning, and changes nothing.
 theorem Sql.fetchOnModel ∀ (reading: Sql.Reading db a) (way: Sql.Way) (state: db):
@@ -206,6 +367,32 @@ test "Sql: tied rows of an order come either way round" :=
   let tied := Sql.Example.table.all |> .where Sql.Example.b (Sql.is (Some 1)) |> .orderBy Sql.Example.b
   (Sql.onModel Sql.Example.rows Kept (() => Fail.toResult (() => tied.fetch.map .a))).snd == Ok [2, 3]
     ∧ (Sql.onModel Sql.Example.rows Reversed (() => Fail.toResult (() => tied.fetch.map .a))).snd == Ok [3, 2]
+
+test "Sql: the first of an order is sent with limit 1, a tied one coming either way round" :=
+  let all := Sql.Example.table.all
+  let tied := all.where Sql.Example.b (Sql.is (Some 1)) |> .orderBy Sql.Example.b
+  let last := tied.thenBy (Sql.descending Sql.Example.a)
+  let none := all.where Sql.Example.a (Sql.is 9) |> .orderBy Sql.Example.a
+  let asked := (way: Sql.Way) =>
+    (Sql.onModel Sql.Example.rows way (() =>
+      Fail.toResult (() =>
+        (
+          tied.first.fetch.map .a,
+          last.first.fetch.map .a,
+          none.first.fetch.map .a,
+          (last.limit 0).first.fetch.map .a,
+          (tied.any.fetch, none.any.fetch, (tied.limit 0).any.fetch)
+        )))).snd
+  let sent := "from \"pairs\" where \"b\" = $1"
+  asked Kept == Ok (Some 2, Some 3, None, None, (True, False, False))
+    ∧ asked Reversed == Ok (Some 3, Some 3, None, None, (True, False, False))
+    ∧ last.first.statement == (last.limit 1).statement
+    ∧ (last.limit 5).first.statement == (last.limit 1).statement
+    ∧ last.first.statement
+      == { text = "select \"a\", \"b\" ${sent} order by \"b\", \"a\" desc limit $2", values = [Whole 1, Whole 1] }
+    ∧ last.any.statement == { text = "select exists (select 1 ${sent})", values = [Whole 1] }
+    ∧ (last.limit 0).any.statement
+      == { text = "select exists (select 1 ${sent} limit $2)", values = [Whole 1, Whole 0] }
 
 test "Sql: a join, chosen columns, a total and groups are fetched" :=
   let all := Sql.Example.table.all

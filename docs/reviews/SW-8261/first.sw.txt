@@ -1,0 +1,99 @@
+-- SW-8261: the first row of an ordered query, on the model and on PostgreSQL.
+-- first.sh runs it, in a database of the C locale and in one whose own order
+-- of text is English.
+import Std (Bool, Clock, Date, DecEq, Entropy, Fail, IO, Instant, List, Nat, Net, Option, Postgres, Result, Show, Sql, Text)
+import Std.Sql.Way (Kept, Reversed)
+
+@[sql]
+type Job = { id: Nat, bike: Option Text, opened: Option Instant, waiting: Bool }
+
+@[sql]
+type Mechanic = { id: Nat, name: Text }
+
+type Shop = { jobs: List Job, mechanics: List Mechanic }
+
+def Jobs.table: Sql.Table Shop Job := Sql.table .jobs (key := .id)
+
+def Mechanics.table: Sql.Table Shop Mechanic := Sql.table .mechanics (key := .id)
+
+def all: Sql.Query Shop Job := Jobs.table.all
+
+def eve: Date := Date.of 2026 12 24
+
+--| Jobs 2, 3 and 4 were opened at the same moment, 5 and 6 at none.
+def shop: Shop := {
+  jobs = [
+    { id = 1, bike = Some "zebra", opened = Some (Instant.at eve 8 0 0), waiting = False },
+    { id = 2, bike = Some "Zebra", opened = Some (Instant.at eve 9 0 0), waiting = True },
+    { id = 3, bike = Some "apple", opened = Some (Instant.at eve 9 0 0), waiting = True },
+    { id = 4, bike = Some "École", opened = Some (Instant.at eve 9 0 0), waiting = True },
+    { id = 5, bike = None, opened = None, waiting = True },
+    { id = 6, bike = Some "apple", opened = None, waiting = True }
+  ],
+  mechanics = [{ id = 3, name = "Ada" }, { id = 4, name = "Bob" }]
+}
+
+def waiting: Sql.Query Shop Job := all.whereIs (.waiting) True
+
+--| The job that has waited longest, the lower number first where two were
+--| opened at the same moment. One with no moment comes after all that have.
+def oldestWaiting: Sql.Reading Shop (Option Job) := waiting.orderBy (.opened) |> .thenBy (Sql.ascending (.id)) |> .first
+
+--| The first compared with the model's, and whether there is any. The orders
+--| here leave no ties, so there is one right answer.
+def same [auto eq: DecEq out] (name: Text) (query: Sql.Ordered Shop row out): {Sql Shop, IO} () :=
+  match Fail.toResult (() => (query.first.fetch, query.any.fetch)) with
+    | Err why => IO.print "REFUSED   ${name}: ${why}"
+    | Ok (found, any) =>
+      let asked := query.first.means Kept shop
+      let agree := found == asked ∧ any == query.any.run shop ∧ any == found.isSome
+      IO.print "${if agree then "same     " else "DIFFERENT"} ${name}: ${if found.isSome then "a row" else "none"}"
+
+--| The first where rows are tied: one of those, whichever the server gives.
+def tied (name: Text) (query: Sql.Ordered Shop Job Job) (may: List Nat): {Sql Shop, IO} () :=
+  match Fail.toResult (() => query.first.fetch.map .id) with
+    | Err why => IO.print "REFUSED   ${name}: ${why}"
+    | Ok found =>
+      let agree := may.any (id => found == Some id)
+      let ways := [Kept, Reversed].map (way => (query.first.means way shop).map .id)
+      IO.print "${if agree then "one of   " else "DIFFERENT"} ${name}: the server ${found}, the model ${ways}, allowed ${may}"
+
+def everything: {Sql Shop, Fail, IO} () :=
+  let _ := IO.print oldestWaiting.statement.text
+  let _ := IO.print "the oldest waiting job: ${oldestWaiting.fetch.map .id}, the model ${(oldestWaiting.means Kept shop).map .id}"
+  let byId := Sql.ascending (.id)
+  let _ := same "the oldest waiting" (waiting.orderBy (.opened) |> .thenBy byId)
+  let _ := tied "the oldest waiting, ties left" (waiting.orderBy (.opened)) [2, 3, 4]
+  let _ := tied "the newest, nulls first" (all.ordered (Sql.descending (.opened))) [5, 6]
+  let _ := same "the newest that has a moment" (all.where (.opened) Sql.notNull |> .ordered (Sql.descending (.opened)) |> .thenBy byId)
+  let _ := same "only nulls to order by" (all.where (.opened) Sql.isNull |> .orderBy (.opened) |> .thenBy byId)
+  let _ := same "no rows" (all.where (.id) (Sql.is 99) |> .orderBy (.opened))
+  let _ := same "a text by code point" (all.ordered (Sql.byCodePoint (.bike)).ascending |> .thenBy byId)
+  let _ := same "a text by code point, backwards" (all.ordered (Sql.byCodePoint (.bike)).descending |> .thenBy byId)
+  let _ := same "a text by code point, backwards, without the null"
+    (all.where (.bike) Sql.notNull |> .ordered (Sql.byCodePoint (.bike)).descending |> .thenBy byId)
+  let _ := same "of the first three" (all.ordered byId |> .limit 3)
+  let _ := same "of the first none" (all.ordered byId |> .limit 0)
+  let _ := same "one value of the first"
+    (all.ordered (Sql.descending (.id)) |> .select (Sql.Choice.of ((bike: Option Text) => bike) |> .with (Sql.the (.bike))))
+  let _ := same "the busiest group"
+    (all.groupBy (Sql.the (.opened)) Sql.count |> .ordered Sql.byTotal.descending |> .thenBy Sql.byKey.ascending)
+  let _ := same "no group"
+    (all.groupBy (Sql.the (.opened)) Sql.count |> .having (Sql.moreThan 9) |> .ordered Sql.byKey.ascending)
+  let _ := same "of a join"
+    (all.join Mechanics.table.all { left = Sql.field (.id), right = Sql.field (.id) } |> .ordered (Sql.ofRight (.id)).descending)
+  let _ := same "of a left join"
+    (all.leftJoin Mechanics.table.all { left = Sql.field (.id), right = Sql.field (.id) } |> .ordered (Sql.ofLeft (.id)).ascending)
+  let grouped := all.groupBy (Sql.the (.opened)) Sql.count |> .having (Sql.moreThan 9) |> .ordered Sql.byKey.ascending |> .limit 2
+  IO.print grouped.any.statement.text
+
+def main (): {IO} () := match IO.args () with
+  | [port, database] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database }
+    match Net.real (() =>
+      Entropy.system (() =>
+        Clock.real (() => Fail.toResult (() => Sql.overPostgres settings { tables = [] } (() => everything))))) with
+      | Ok _ => IO.print "done"
+      | Err why => IO.print "failed: ${why}"
+  | _ => IO.print "usage: PORT DATABASE"
