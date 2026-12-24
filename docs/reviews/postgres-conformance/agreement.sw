@@ -955,6 +955,8 @@ def fits (clash: Sql.Clash) (code: Text): Bool := match clash with
   | Missing _ _ _ => code == "23503"
   | StillUsed _ _ _ => code == "23503"
   | CantHold _ _ => code.startsWith "22"
+  | Sql.Clash.IsMade _ _ => False
+  | Sql.Clash.NotMade _ => False
 
 --| Sends a write as one transaction, or nothing when the write says it is
 --| refused before sending, and compares how it ended, and the tables

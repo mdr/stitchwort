@@ -30,13 +30,19 @@ theorem Sql.Made.insertSaved ∀ (made: Sql.Made db row) (make: Nat → row) (st
     made.fresh state key = True
       ∧ after = made.table.put state [made.row make key, ..made.table.rows state]
       ∧ made.table.sound after = True :=
-  Both allowed.left (made.table.insertSaved state after (made.row make key) allowed.right)
+  let saved: (made.insert make).apply key state = Ok after := allowed.right
+  match declared: made.table.isMade made.column.name with
+    | True =>
+      match fit: made.table.columns.find (field => !(field.fits (made.row make key))) with
+        | None =>
+          Both allowed.left (made.table.settleSaved state after [made.row make key, ..made.table.rows state] saved)
 
 --| After a saved add the table holds the new row and the rows it had.
 theorem Sql.Made.insertRows ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db)
     (key: Nat) (allowed: (made.insert make).Allows state (Ok (key, after))):
     made.table.rows after = [made.row make key, ..made.table.rows state] :=
-  made.table.insertRows state after (made.row make key) allowed.right
+  rewrite (made.insertSaved make state after key allowed).right.left then
+    made.table.stored state [made.row make key, ..made.table.rows state]
 
 --| A saved add leaves the rest of the model as it was: `other` is any
 --| part the table's rows aren't in, which `apart` says (`rows =>
@@ -45,7 +51,7 @@ theorem Sql.Made.insertKeeps ∀ (made: Sql.Made db row) (make: Nat → row) (st
     (apart: ∀ (rows: List row) => other (made.table.put state rows) = other state)
     (allowed: (made.insert make).Allows state (Ok (key, after))):
     other after = other state :=
-  made.table.insertKeeps state after (made.row make key) other apart allowed.right
+  rewrite (made.insertSaved make state after key allowed).right.left then apart _
 
 --| The number a saved add made is no earlier row's.
 theorem Sql.Made.insertNew ∀ (made: Sql.Made db row) (make: Nat → row) (state after: db) (key: Nat)
@@ -76,3 +82,13 @@ theorem Sql.Add.thenRefused ∀ (add: Sql.Add db) (next: Nat → Sql.Write db) (
       match added: add.apply key state with
         | Err first => Inl (Witness key (Both fresh both))
         | Ok middle => Inr (Witness key (Witness middle (Both (Both fresh byComputing) both)))
+
+--| A write and an add together are saved only if each was: the write on
+--| the state before, and the add on what the write left, where its
+--| number was no row's.
+theorem Sql.Write.thenAddSaved ∀ (write: Sql.Write db) (add: Sql.Add db) (state after: db)
+    (key: Nat) (allowed: (write.thenAdd add).Allows state (Ok (key, after))):
+    ∃ (middle: db) => write.apply state = Ok middle ∧ add.Allows middle (Ok (key, after)) :=
+  let fresh: (write.thenAdd add).fresh state key = True := allowed.left
+  let saved: (write.apply state).flatMap (add.apply key) = Ok after := allowed.right
+  match did: write.apply state with | Ok middle => Witness middle (Both byComputing (Both fresh saved))

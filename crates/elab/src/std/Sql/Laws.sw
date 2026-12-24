@@ -150,19 +150,18 @@ theorem Sql.Write.plainHonest ∀ (write: Sql.Write db) (plain: write.refused = 
 --| An insert refused before sending is refused by the model, whatever
 --| the state.
 theorem Sql.Table.insertHonest ∀ (table: Sql.Table db row) (new: row): (table.insert new).Honest := state clash known =>
-  match fit: table.unfit new with | Some other => Eq.cong Err (Option.someInjective known)
+  match fit: table.insertRefusal new with | Some other => Eq.cong Err (Option.someInjective known)
 
 --| A `set` refused before sending is refused by the model, whatever the
 --| state.
 theorem Sql.Table.setHonest ∀ (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     (table.set changes condition).Honest :=
-  state clash known =>
-    match fit: Sql.Change.unfit table.name changes with | Some other => Eq.cong Err (Option.someInjective known)
+  state clash known => match fit: table.setRefusal changes with | Some other => Eq.cong Err (Option.someInjective known)
 
 --| A `change` refused before sending is refused by the model, whatever
 --| the state.
 theorem Sql.Table.changeHonest ∀ (table: Sql.Table db row) (new: row): (table.change new).Honest := state clash known =>
-  match fit: table.unfit new with | Some other => Eq.cong Err (Option.someInjective known)
+  match fit: table.changeRefusal new with | Some other => Eq.cong Err (Option.someInjective known)
 
 --| A delete is never refused before sending.
 theorem Sql.Table.deleteHonest ∀ (table: Sql.Table db row) (condition: Sql.Condition row):
@@ -238,7 +237,7 @@ theorem Sql.Table.settleSaved ∀ (table: Sql.Table db row) (state after: db) (n
 theorem Sql.Table.insertSaved ∀ (table: Sql.Table db row) (state after: db) (new: row)
     (saved: (table.insert new).apply state = Ok after):
     after = table.put state [new, ..table.rows state] ∧ table.sound after = True :=
-  match fit: table.unfit new with | None => table.settleSaved state after [new, ..table.rows state] saved
+  match fit: table.insertRefusal new with | None => table.settleSaved state after [new, ..table.rows state] saved
 
 --| A `set` that was saved changes the rows its condition is true of,
 --| leaves the others and every other table, and the table's keys are
@@ -248,7 +247,7 @@ theorem Sql.Table.setSaved ∀ (table: Sql.Table db row) (state after: db)
     (saved: (table.set changes condition).apply state = Ok after):
     after = table.put state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r))
       ∧ table.sound after = True :=
-  match fit: Sql.Change.unfit table.name changes with | None => table.settleSaved state after _ saved
+  match fit: table.setRefusal changes with | None => table.settleSaved state after _ saved
 
 --| A `change` that was saved replaces the row with that key, leaves the
 --| others and every other table, and the table's keys are still distinct.
@@ -256,7 +255,7 @@ theorem Sql.Table.changeSaved ∀ (table: Sql.Table db row) (state after: db) (n
     (saved: (table.change new).apply state = Ok after):
     after = table.put state ((table.rows state).map (r => if table.key.clash r new then new else r))
       ∧ table.sound after = True :=
-  match fit: table.unfit new with | None => table.settleSaved state after _ saved
+  match fit: table.changeRefusal new with | None => table.settleSaved state after _ saved
 
 --| A `delete` that was saved removes the rows its condition is true of,
 --| leaves the others and every other table, and the table's keys are
@@ -336,6 +335,31 @@ theorem Sql.Table.settleUsed ∀ (table: Sql.Table db row) (state: db) (new: Lis
                 Both sameTable (Both sameColumn (Bool.notTrue (referrer.intact (table.put state new)) found.left))
               )
 
+--| An insert refused as `Taken` was refused by the table's constraints
+--| on the rows with the new one, not before sending.
+theorem Sql.Table.insertSettled ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text)
+    (refused: (table.insert new).apply state = Err (Taken name)):
+    table.settle state [new, ..table.rows state] = Err (Taken name) :=
+  match made: table.made with
+    | None =>
+      match fit: table.columns.find (field => !(field.fits new)) with
+        | None => refused
+
+--| A change refused as `Taken` was refused by the table's constraints on
+--| the rows as changed, not before sending.
+theorem Sql.Table.changeSettled ∀ (table: Sql.Table db row) (state: db) (new: row) (name: Text)
+    (refused: (table.change new).apply state = Err (Taken name)):
+    table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r)) = Err (Taken name) :=
+  match made: table.made with
+    | None =>
+      (match fit: table.columns.find (field => !(field.fits new)) with
+        | None => refused)
+    | Some column =>
+      match inKey: table.key.columns.contains column.name with
+        | True =>
+          match fit: table.columns.find (field => !(field.fits new)) with
+            | None => refused
+
 --| An insert into a table whose keys were distinct is refused as `Taken`
 --| only for its stated cause: a row already there shares the new row's
 --| value of the key or of a unique constraint. Which rows they are is
@@ -344,9 +368,9 @@ theorem Sql.Table.insertTaken ∀ (table: Sql.Table db row) (state: db) (new: ro
     (sound: table.sound state = True)
     (refused: (table.insert new).apply state = Err (Taken name)):
     ∃ (unique ∈ table.uniques) => (table.rows state).any (unique.clash new) = True :=
-  match fit: table.columns.find (field => !(field.fits new)) with
-    | None =>
-      match table.settleTaken state [new, ..table.rows state] name refused with
+  match table.insertSettled state new name refused with
+    | settled =>
+      match table.settleTaken state [new, ..table.rows state] name settled with
         | (unique, member, broken) =>
           let wasKept: unique.kept (table.rows state) = True :=
             List.allMember (.kept (table.rows state)) table.uniques sound unique member
@@ -439,7 +463,7 @@ theorem Sql.Table.insertTakenFound ∀ (table: Sql.Table db row) (state: db) (ne
 --| saved, and that state is the answer.
 theorem Sql.Table.insertSucceeds ∀ (table: Sql.Table db row) (state: db) (new: row)
     (sound: table.sound state = True)
-    (fits: table.unfit new = None)
+    (fits: table.insertRefusal new = None)
     (free: ∀ (unique ∈ table.uniques) => (table.rows state).any (unique.clash new) = False)
     (present: ∀ (reference ∈ table.references) => [new, ..table.rows state].all
       (reference.present (table.put state [new, ..table.rows state]))
@@ -574,10 +598,10 @@ theorem Sql.Table.changeTakenFound ∀ (table: Sql.Table db row) (state: db) (ne
     (sound: table.sound state = True)
     (refused: (table.change new).apply state = Err (Taken name)):
     ∃ (r ∈ (table.blocking new).rows state) => r ∈ table.rows state :=
-  match fit: table.columns.find (field => !(field.fits new)) with
-    | None =>
+  match table.changeSettled state new name refused with
+    | settled =>
       let swap := (r: row) => if table.key.clash r new then new else r
-      match table.settleTaken state ((table.rows state).map swap) name refused with
+      match table.settleTaken state ((table.rows state).map swap) name settled with
         | (unique, member, broken) =>
           let wasKept: unique.kept (table.rows state) = True :=
             List.allMember (.kept (table.rows state)) table.uniques sound unique member

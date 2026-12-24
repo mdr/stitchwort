@@ -1,7 +1,7 @@
 import Sql.Value (Null, Words, Whole, Flag)
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Piece (Raw, Hole)
-import Sql.Clash (Taken, Missing, StillUsed, CantHold)
+import Sql.Clash (Taken, Missing, StillUsed, CantHold, IsMade)
 import Sql.Wrong (NoColumn, Named, Typed, IsNull, Negative, Unreadable, Extra)
 
 --| `Sql`: a database's tables, queries and writes as values. Each query
@@ -613,7 +613,10 @@ def Sql.Unique.kept (unique: Sql.Unique row): (rows: List row) → Bool
 --| reference's column points at no row of its target; or a row to be
 --| removed or changed is still pointed at by the column of the table
 --| `by`; or the write holds a value a database can't hold in that column
---| (it is refused before anything is sent). `Taken` doesn't say which
+--| (it is refused before anything is sent); or the write gives or sets
+--| a column whose numbers the database makes (`IsMade`), or asks the
+--| database to number a row of a table that declares no such column
+--| (`NotMade`), both refused before anything is sent. `Taken` doesn't say which
 --| key: an insert asks the database to add the row unless one clashes,
 --| and the answer is only whether it did.
 --| [`Sql.Table.clashing`] is the query that finds the rows in the way.
@@ -622,6 +625,8 @@ type Sql.Clash =
   | Missing (table: Text) (column: Text) (target: Text)
   | StillUsed (table: Text) (by: Text) (column: Text)
   | CantHold (table: Text) (column: Text)
+  | IsMade (table: Text) (column: Text)
+  | NotMade (table: Text)
 
 --| A reference from one table's column to another's key, as its two
 --| tables need it: `column` of the rows `rows` (the table named `table`)
@@ -662,7 +667,8 @@ def Sql.Link.back (link: Sql.Link db from to): Sql.Referrer db :=
 
 --| A table of a database modelled as `db`: its name and columns, its key,
 --| its other unique constraints, the references it holds and those that
---| point at it, and where its rows are in the model. `stored` says the
+--| point at it, the column whose numbers the database makes (`made`, if
+--| it has one: an identity column), and where its rows are in the model. `stored` says the
 --| model keeps what is put.
 --|
 --| The model's rows are a list, but its order means nothing: no query
@@ -675,6 +681,7 @@ type Sql.Table (db: Type) (row: Type) = {
   unique: List (Sql.Unique row) := [],
   references: List (Sql.Reference db row) := [],
   referredBy: List (Sql.Referrer db) := [],
+  made: Option (Sql.Column row Nat) := None,
   rows: db → List row,
   put: db → List row → db,
   stored: ∀ (state: db) (new: List row) => rows (put state new) = new
@@ -885,13 +892,34 @@ def Sql.Condition.notTrue (condition: Sql.Condition row): Sql.Condition row :=
 def Sql.Table.unfit (table: Sql.Table db row) (new: row): Option Sql.Clash :=
   (table.columns.find (field => !(field.fits new))).map (field => CantHold table.name field.name)
 
+--| Whether a column is the one the database numbers.
+def Sql.Table.isMade (table: Sql.Table db row) (name: Text): Bool := table.made.map (.name) == Some name
+
+--| Why an insert of a whole row is refused before sending: the table has
+--| a column the database numbers, which a whole row would give
+--| (`IsMade`; add the row with `table.add`), or a value a database
+--| can't hold.
+def Sql.Table.insertRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
+  | Some column => Some (IsMade table.name column.name)
+  | None => table.unfit new
+
+--| Why a change of a whole row is refused before sending: the column the
+--| database numbers is not in the key, so replacing the row would set it
+--| (`IsMade`), or a value a database can't hold. A made column in the
+--| key is left out of what is set: the row found by the key has that
+--| number already.
+def Sql.Table.changeRefusal (table: Sql.Table db row) (new: row): Option Sql.Clash := match table.made with
+  | Some column =>
+    if table.key.columns.contains column.name then table.unfit new else Some (IsMade table.name column.name)
+  | None => table.unfit new
+
 --| Add a row, unless it clashes with one that is there. What is sent is
 --| `insert … on conflict do nothing returning` the key: a row back means
 --| added, and no row means `Taken`, with the table as it was. A row with
 --| a value a database can't hold is refused with `CantHold` and nothing
 --| is sent.
 def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
-  steps = match table.unfit new with
+  steps = match table.insertRefusal new with
     | Some _ => []
     | None => [
       {
@@ -906,10 +934,10 @@ def Sql.Table.insert (table: Sql.Table db row) (new: row): Sql.Write db := {
       }
     ],
   apply = state =>
-    match table.unfit new with
+    match table.insertRefusal new with
       | Some clash => Err clash
       | None => table.settle state [new, ..table.rows state],
-  refused = table.unfit new
+  refused = table.insertRefusal new
 }
 
 --| A column given a new value: written `column.to x`.
@@ -939,6 +967,13 @@ def Sql.Change.last (changes: List (Sql.Change row)): List (Sql.Change row) :=
 --| The first change to a value a database can't hold, as the refusal.
 def Sql.Change.unfit (table: Text) (changes: List (Sql.Change row)): Option Sql.Clash :=
   (changes.find (change => !change.fits)).map (change => CantHold table change.name)
+
+--| Why a `set` is refused before sending: it sets the column the
+--| database numbers (`IsMade`), or gives a value a database can't hold.
+def Sql.Table.setRefusal (table: Sql.Table db row) (changes: List (Sql.Change row)): Option Sql.Clash :=
+  match changes.find (change => table.isMade change.name) with
+    | Some change => Some (IsMade table.name change.name)
+    | None => Sql.Change.unfit table.name changes
 
 --| The reads sent before a `set` that gives a key or unique column a
 --| value, so that a clash is asked for and not caught: first, whether the
@@ -991,7 +1026,7 @@ def Sql.Table.setGuards (table: Sql.Table db row) (changes: List (Sql.Change row
 def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (condition: Sql.Condition row):
     Sql.Write db :=
   {
-    steps = match Sql.Change.unfit table.name changes with
+    steps = match table.setRefusal changes with
       | Some _ => []
       | None =>
         table.setGuards changes condition
@@ -1004,11 +1039,11 @@ def Sql.Table.set (table: Sql.Table db row) (changes: List (Sql.Change row)) (co
                 ++ [Raw " where ", ..condition.pieces])
           ],
     apply = state =>
-      match Sql.Change.unfit table.name changes with
+      match table.setRefusal changes with
         | Some clash => Err clash
         | None =>
           table.settle state ((table.rows state).map (r => if condition.holds r then Sql.Change.all changes r else r)),
-    refused = Sql.Change.unfit table.name changes
+    refused = table.setRefusal changes
   }
 
 --| The rows in the way of changing the row with `new`'s key into `new`:
@@ -1031,14 +1066,15 @@ def Sql.Table.blockingSent (table: Sql.Table db row) (new: row): Sql.Statement :
 --| value a database can't hold is refused with `CantHold` and nothing is
 --| sent.
 def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
-  steps = match table.unfit new with
+  steps = match table.changeRefusal new with
     | Some _ => []
     | None => [
       if !table.unique.isEmpty => { statement = table.blockingSent new, atRows = Some (1, Taken table.name) },
       Sql.Step.of
         ([Raw "update ${Sql.name table.name} set "]
           ++ Sql.Piece.join
-            (table.columns.map (field => [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
+            ((table.columns.filter (field => !(table.isMade field.name))).map (field =>
+              [Raw (Sql.name field.name ++ " = "), Hole (field.write new)]))
             ", "
           ++ [Raw " where "]
           ++ Sql.Piece.join
@@ -1046,10 +1082,10 @@ def Sql.Table.change (table: Sql.Table db row) (new: row): Sql.Write db := {
             " and ")
     ],
   apply = state =>
-    match table.unfit new with
+    match table.changeRefusal new with
       | Some clash => Err clash
       | None => table.settle state ((table.rows state).map (r => if table.key.clash r new then new else r)),
-  refused = table.unfit new
+  refused = table.changeRefusal new
 }
 
 --| Remove every row the condition is true of. Refused, with `StillUsed`,
