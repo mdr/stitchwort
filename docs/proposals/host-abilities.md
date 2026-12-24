@@ -640,19 +640,6 @@ brings all the operations it has arms for (`Files.onDisk` lists
 operations of the ability the program performs is not built. There is no
 users' foreign code to list (D4168), which is what §3 dropped.
 
-**The playground says so first (SW-7607).** The table's rows are the same
-in every build; what differs is whether a row has a body
-(`Operation::native` is `None` for sockets off Unix and for a wait in a
-browser), so a runner that can't perform an operation can still name it
-and say what it does. Because "can reach" counts a handler for every arm,
-refusing every program that can reach an operation without a body would
-refuse programs that run today (one that holds `Clock.real` and never
-pauses). So a row says whether it is vital (`Operation::vital`): only
-`net.listen` is, since every use of `Net.real` begins with it. The
-playground refuses a program that can reach a vital operation it lacks
-before it starts (`E-WEB-HOST`), and stops any other when the operation
-is performed, with the operation's line in the message.
-
 ## 6. The questions that are Matt's
 
 1. **Should `Files` leave `main`'s row?** *The problem:* under D4166 a clock

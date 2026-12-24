@@ -130,18 +130,8 @@ pub struct Operation {
     /// become requests answered later once a program does several things
     /// at a time, and that must never be performed in place.
     pub waits: bool,
-    /// Whether a program that can reach it has nothing useful to do
-    /// without it, as a service that can't listen. A runner that lacks a
-    /// vital operation refuses such a program before it starts; one that
-    /// lacks another runs the program, and stops it if the operation is
-    /// performed. "Can reach" counts a handler for every operation it
-    /// holds, so only an operation that a handler's every use begins with
-    /// may be vital.
-    pub vital: bool,
 }
 
-/// Every host operation. A new one is a row here and a wrapper in the
-/// library; the `host_table` test checks each name the library uses is one.
 /// A body where there are sockets, and none elsewhere.
 #[cfg(unix)]
 macro_rules! on_unix {
@@ -170,6 +160,8 @@ macro_rules! not_in_a_browser {
     };
 }
 
+/// Every host operation. A new one is a row here and a wrapper in the
+/// library; the `host_table` test checks each name the library uses is one.
 pub const TABLE: &[Operation] = &[
     // Microseconds since the start of 1970, as finely as the host tells it.
     Operation {
@@ -178,7 +170,6 @@ pub const TABLE: &[Operation] = &[
         native: Some(|_, _| Wire::Number(unix_micros().into())),
         js: Some("() => BigInt(Date.now()) * 1000n"),
         waits: false,
-        vital: false,
     },
     // Microseconds since the program first asked, on a clock that is never
     // set and never goes back: for time limits, where `clock.now` is for
@@ -192,7 +183,6 @@ pub const TABLE: &[Operation] = &[
             "(() => { let start; return () => { const now = process.hrtime.bigint(); start ??= now; return (now - start) / 1000n; }; })()",
         ),
         waits: false,
-        vital: false,
     },
     // Not in the playground, which can't wait.
     Operation {
@@ -203,7 +193,6 @@ pub const TABLE: &[Operation] = &[
             "(micros) => { if (typeof micros === \"bigint\" && micros > 0n) { const most = 86400000n; const millis = micros / 1000n + (micros % 1000n === 0n ? 0n : 1n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(millis > most ? most : millis)); } return null; }",
         ),
         waits: true,
-        vital: false,
     },
     // The value is never put in a message. Each part of one that isn't
     // Unicode reads as U+FFFD, which is what Node has already done to
@@ -219,7 +208,6 @@ pub const TABLE: &[Operation] = &[
             "(name) => (typeof name === \"string\" && typeof process.env[name] === \"string\" ? process.env[name] : null)",
         ),
         waits: false,
-        vital: false,
     },
     // The disk, for `Files.onDisk`: the answers' shapes are in
     // [`crate::files`], and Node's bodies are in [`crate::files::JS`],
@@ -233,7 +221,6 @@ pub const TABLE: &[Operation] = &[
         native: Some(|_, argument| crate::files::read_operation(argument)),
         js: Some("__files.read"),
         waits: false,
-        vital: false,
     },
     Operation {
         name: "file.write",
@@ -241,7 +228,6 @@ pub const TABLE: &[Operation] = &[
         native: Some(|_, argument| crate::files::write_operation(argument)),
         js: Some("__files.write"),
         waits: false,
-        vital: false,
     },
     Operation {
         name: "file.list",
@@ -249,7 +235,6 @@ pub const TABLE: &[Operation] = &[
         native: Some(|_, argument| crate::files::list_operation(argument)),
         js: Some("__files.list"),
         waits: false,
-        vital: false,
     },
     Operation {
         name: "file.info",
@@ -257,7 +242,6 @@ pub const TABLE: &[Operation] = &[
         native: Some(|_, argument| crate::files::info_operation(argument)),
         js: Some("__files.info"),
         waits: false,
-        vital: false,
     },
     // For tests only: the argument as it arrived, so that each runner's
     // reading and building of a `Host.Wire` can be compared. It must do
@@ -268,19 +252,16 @@ pub const TABLE: &[Operation] = &[
         native: Some(|_, wire| wire),
         js: Some("(wire) => wire"),
         waits: false,
-        vital: false,
     },
     // Listening sockets (`super::net`, docs/proposals/net.md §2), where
     // there are sockets: on Unix, so not in the playground, and not under
-    // Node. Elsewhere a program that asks for one stops, and one that can
-    // reach `net.listen` isn't started.
+    // Node. Elsewhere a program that asks for one stops.
     Operation {
         name: "net.listen",
         does: "starts listening for connections on a port",
         native: on_unix!(|state, argument| state.net.listen(argument)),
         js: None,
         waits: false,
-        vital: true,
     },
     Operation {
         name: "net.accept",
@@ -288,7 +269,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.accept(argument)),
         js: None,
         waits: true,
-        vital: false,
     },
     Operation {
         name: "net.receive",
@@ -296,7 +276,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.receive(argument)),
         js: None,
         waits: true,
-        vital: false,
     },
     Operation {
         name: "net.send",
@@ -304,7 +283,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.send(argument)),
         js: None,
         waits: true,
-        vital: false,
     },
     Operation {
         name: "net.finish",
@@ -312,7 +290,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.finish(argument)),
         js: None,
         waits: false,
-        vital: false,
     },
     Operation {
         name: "net.close",
@@ -320,7 +297,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.close(argument)),
         js: None,
         waits: false,
-        vital: false,
     },
     Operation {
         name: "net.stopListening",
@@ -328,7 +304,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.stop_listening(argument)),
         js: None,
         waits: false,
-        vital: false,
     },
     // A clean stop: the first signal asks the program to stop, and ends it
     // only after this long (docs/proposals/running-a-service.md §3.2).
@@ -338,7 +313,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.heed(argument)),
         js: None,
         waits: false,
-        vital: false,
     },
     // `Words` is what the program is in the middle of, anything else that
     // it has finished: said on the error stream if the stop's limit ends
@@ -355,7 +329,6 @@ pub const TABLE: &[Operation] = &[
         }),
         js: None,
         waits: false,
-        vital: false,
     },
     Operation {
         name: "stop.asked",
@@ -363,7 +336,6 @@ pub const TABLE: &[Operation] = &[
         native: on_unix!(|state, argument| state.net.asked(argument)),
         js: None,
         waits: false,
-        vital: false,
     },
 ];
 
@@ -631,10 +603,6 @@ mod tests {
         for op in TABLE {
             assert!(op.native.is_some(), "{}", op.name);
         }
-        let vital: Vec<&str> = (TABLE.iter().filter(|op| op.vital))
-            .map(|op| op.name)
-            .collect();
-        assert_eq!(vital, ["net.listen"]);
     }
 
     #[test]
