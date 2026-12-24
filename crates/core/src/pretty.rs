@@ -2220,7 +2220,7 @@ impl<'g> Printer<'g> {
                 Prec::Atom,
             ),
             Term::App(..) if let Some(shown) = self.label(names, term) => shown,
-            Term::App(..) if self.made_decision_proof(term) => ("…".into(), Prec::Atom),
+            Term::App(..) if self.is_made_proof(term) => ("…".into(), Prec::Atom),
             // An unknown applied to the variables it may depend on, as
             // its name: those variables are not what the reader cares about.
             Term::App(..)
@@ -4543,7 +4543,7 @@ impl<'g> Printer<'g> {
     }
 
     /// [`made_decision_proof`], unless every call is shown as it is.
-    fn made_decision_proof(&self, term: &Term) -> bool {
+    fn is_made_proof(&self, term: &Term) -> bool {
         !self.show_hidden.get() && !self.no_if.get() && made_decision_proof(self.g, term)
     }
 
