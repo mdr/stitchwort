@@ -3832,7 +3832,7 @@ fn comp_check_in_unhinted(
             let mut written = None;
             let (term, ty, effectful) = match ty {
                 Some(ty) => {
-                    let (ty, _) = check_type(cx, ty)?;
+                    let ty = crate::Elaborator::settled_annotation(cx, ty)?;
                     written = Some(crate::dot::Written::With(
                         Rc::new(ty.clone()),
                         cx.env.clone(),
@@ -3867,8 +3867,7 @@ fn comp_check_in_unhinted(
                     (c, ty, true)
                 }
                 None => {
-                    let (term, ty) = infer(cx, value)?;
-                    let (term, ty) = insert(cx, term, ty)?;
+                    let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
                     written = crate::dot::written_of(cx, &term)?;
                     (term, ty, false)
@@ -6490,14 +6489,13 @@ pub fn pure_let(
     // the value's.
     let (term, ty, ty_term, written) = match ann {
         Some(ann) => {
-            let (ty_term, _) = check_type(cx, ann)?;
+            let ty_term = crate::Elaborator::settled_annotation(cx, ann)?;
             let written = crate::dot::Written::With(Rc::new(ty_term.clone()), cx.env.clone());
             let ty = cx.eval(&ty_term)?;
             (check(cx, value, &ty)?, ty, ty_term, Some(written))
         }
         None => {
-            let (term, ty) = infer(cx, value)?;
-            let (term, ty) = insert(cx, term, ty)?;
+            let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
             let ty = settle_let_lambda(cx, value, ty)?;
             let written = crate::dot::written_of(cx, &term)?;
             let ty_term = cx.quote_folded(&ty)?;

@@ -78,3 +78,15 @@ try: drop the redundant items
     │ 
     │ Note: the branches have the condition in scope without a name, and `arithmetic` reads every fact in scope, so listing it adds nothing. The quick fix drops `h:` and the listed `h`; it changes the proof terms, so `stitchwort lint --fix=if-name-unused` applies it, and only where the check afterwards is clean
 ────╯
+[L-ARITHMETIC-REDUNDANT] Hint: `arithmetic` already reads `weight.ok` from scope
+    ╭─[ accept/lint-arithmetic-redundant.sw:50:63 ]
+    │
+ 50 │ theorem fromField ∀ (weight: Weight): weight.grams ≤ 30000 := arithmetic [weight.ok]
+    │                                                               ───────────┬────┬─────  
+    │                                                                          ╰──────────── these facts are in scope without being listed
+    │                                                                               │       
+    │                                                                               ╰─────── `weight.ok` (item 1)
+    │ 
+    │ Note: `arithmetic` reads every hypothesis in scope; the goal is proved without these items too. The quick fix drops them (an emptied list becomes plain `arithmetic`); it changes the proof, not the statement
+────╯
+try: drop the redundant items
