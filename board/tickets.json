@@ -1,5 +1,5 @@
 {
-  "next": 8071,
+  "next": 8074,
   "tickets": [
     {
       "id": 47,
@@ -77860,7 +77860,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).\n\nIndependent review: merge (57 forged-server cases refused; natives equal to Python's hashlib). Follow-ups going in first: a least iteration count, Entropy.predictable, server text escaped, the forged cases as a test.",
+      "body": "docs/proposals/service-crypto.md sections 1.5, 5 and 6. Matt, 24 Dec 2026: 'For your db decisions, make a provisional decision for now to unblock yourself.' The answer below is the orchestrator's provisional one, not his. D4207: yes. Trusted code: gets its own review.\n\nBuilt (848f8ec072): SCRAM-SHA-256 against PostgreSQL 18.7. Trusted: sha2, hmac, subtle behind Stitchwort definitions, and the system's random bytes. Independent review started. Model result: Fable, worked, 84 min (est. 100).\n\nIndependent review: merge (57 forged-server cases refused; natives equal to Python's hashlib). Follow-ups going in first: a least iteration count, Entropy.predictable, server text escaped, the forged cases as a test.\n\nReview's eight points done, 66 forged-server cases as a test. Model result: Fable, worked, 84 + 48 min (est. 100 + 40).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -77973,8 +77973,8 @@
     {
       "id": 8007,
       "title": "SHA-256 of a text for programs, once SW-8000's natives are in; Sql.Migrate then hashes its files itself",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:feature",
@@ -78483,7 +78483,7 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.",
+      "body": "docs/proposals/computing-through-abstract.md, finding 1: if a home theorem's statement shows the constructor, def grab [pass: Pass] (same: Pass.use pass 0 = Pass.use pass 0): Pass := pass, then grab Pass.shown checks outside the home. Fix sketched there; must not refuse ordinary programs (a Bag solved from a lemma's statement), nor proofs.\n\nFirst round: every route that built a hidden value is refused, 0 firings in std, 62 examples and six AoC days. Being narrowed: a field read of a home's own value must stay allowed. Then a review here.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -78996,6 +78996,54 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-8045: elaboration stops at the first error; only ? goals are collected. A design change.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8071,
+      "title": "Outside an abstract type's home a hidden field can be read through a worked-out argument: peek tally (Tally.yesesIs tally)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by SW-8038. It reads the representation and can't build a value. Arrives as a call of the field's accessor; the home's transparent instance means x == y can compute to a field read, so a check must not refuse ordinary programs. Not probed: auto filling a data argument, a function parameter's default.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8072,
+      "title": "In a test, an error's label spans the whole test and not the call; and task snap:hashes NAME=<project> runs every project (6 min) for one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-8038.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8073,
+      "title": "A program run by Sql.overPostgres can't use Entropy itself (E-DUPLICATE): name it in the program's row as Net and Clock are",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Found by SW-8000. A service that makes session tokens or ids meets it at once.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
