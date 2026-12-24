@@ -16,8 +16,7 @@
 //!    constructors (`False = True`), refuted by `J` along it into a family
 //!    that is `Unit` at one constructor and `Void` at the other; or `e =
 //!    True` beside `e = False` for the same Bool `e`, stuck or not
-//!    ([`bool_clash`]); or a variable in scope whose type is data with no
-//!    constructors ([`no_values`]);
+//!    ([`bool_clash`]);
 //! 3. **taking an equation apart**: a hypothesis `C a = C b` adds `a = b`
 //!    (by `J` along it with a projection), and the node starts again;
 //! 4. **a hypothesis** of exactly the goal's type, or a part of one: a
@@ -30,6 +29,10 @@
 //!    or 4, or are such conjunctions or records in turn: the pair (or
 //!    record) of their proofs ([`by_parts`], SW-4472, SW-4485);
 //! 7. **`arithmetic`**, only where nothing is left to split (D1319).
+//!
+//! After those, where the goal is a proposition, a variable in scope whose
+//! type is data with no constructors closes the case ([`no_values`],
+//! SW-7740).
 //!
 //! Between 5 and the splits, an equation 3 added with a variable side, `x =
 //! t`, puts `t` in place of `x` in the goal and the hypotheses, and the node
@@ -886,6 +889,12 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
         return Ok(Closers::Closed(term));
     }
     if let Some(term) = apply_guarded(cx, run, goal)? {
+        return Ok(Closers::Closed(term));
+    }
+    // Last of the closers, so a case one of them closes keeps its proof:
+    // only a case that would go on to be split gets here.
+    if let Some(term) = no_values(cx, goal)? {
+        run.closed.borrow_mut().contradiction += 1;
         return Ok(Closers::Closed(term));
     }
     if !run.targets.is_empty() {
@@ -2608,29 +2617,47 @@ pub(crate) fn by_contradiction(
     {
         return contradiction(cx, eq, goal).map(Some);
     }
-    if let Some(term) = no_values(cx)? {
-        return Ok(Some(term));
-    }
     bool_clash(cx, goal, levels)
 }
 
-/// A proof of any goal from a variable in scope whose type is data with no
-/// constructors (`Empty`, `Void`, and `Effect.NoOp`, the operations of a
-/// row with no abilities left, which a computation taken apart as data
-/// binds once each ability of its row is accounted for): the `case` on it
-/// with no alternatives. Every variable is looked at, the ones a split
-/// bound without a name too; a stale copy has no values either.
-fn no_values(cx: &Ctx) -> Result<Option<Term>> {
+/// A proof of the proposition `goal` from a variable in scope whose type
+/// is data with no constructors (`Empty`, `Void`, and `Effect.NoOp`, the
+/// operations of a row with no abilities left, which a computation taken
+/// apart as data binds once each ability of its row is accounted for):
+/// `Void.impossible` of the `case` on it with no alternatives, lifted as a
+/// helper, since a `case` stands only at the top of a definition. Every
+/// variable is looked at, the ones a split bound without a name too; a
+/// stale copy has no values either. Not a type whose declaration isn't
+/// finished, which has no constructors yet: the kernel refuses a `case` on
+/// one. `None` for a goal that is data: `cases` is a proof.
+fn no_values(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
     let g = cx.g();
+    let mut found = None;
     for level in (0..cx.level()).rev() {
-        if let Value::Data(d, _) = &*stitchwort_core::value::force_ref(&g, &cx.types[level])?
-            && g.data(*d).ctors().is_empty()
-        {
-            let index = cx.level() - 1 - level;
-            return Ok(Some(Term::Case(index, *d, Vec::new().into())));
+        if let Value::Data(d, _) = &*stitchwort_core::value::force_ref(&g, &cx.types[level])? {
+            let data = g.data(*d);
+            if data.ctors().is_empty() && data.state() == stitchwort_core::globals::State::Final {
+                found = Some((level, *d));
+                break;
+            }
         }
     }
-    Ok(None)
+    let Some((level, d)) = found else {
+        return Ok(None);
+    };
+    if !is_proposition(cx, goal)? {
+        return Ok(None);
+    }
+    let void = builtin_data(cx, Builtin::Void)?;
+    let variable = Term::Var(cx.level() - 1 - level);
+    let void_proof = if d == void {
+        variable
+    } else {
+        let body = Term::Case(cx.level() - 1 - level, d, Vec::new().into());
+        let result = Value::Data(void, Vec::new().into());
+        crate::lift::draft(cx, cx.level(), Vec::new(), body, &result, cx.span)?
+    };
+    absurd(cx, void_proof, goal).map(Some)
 }
 
 /// A hypothesis `e = C` or `C = e` (`C` a Bool constructor, `e` a Bool term

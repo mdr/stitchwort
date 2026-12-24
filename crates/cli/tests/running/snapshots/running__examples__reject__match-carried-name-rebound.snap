@@ -1,0 +1,25 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-MATCH-MOTIVE] Error: the type of one scrutinee of this `match` mentions another, which this version can't generalise
+    ╭─[ reject/match-carried-name-rebound.sw:24:7 ]
+    │
+ 24 │ ╭─▶       match Throw.toResult (() => caller token), uncounted with
+    ┆ ┆   
+ 26 │ ├─▶         | Ok uncounted, uncounted => arithmetic
+    │ │                                                     
+    │ ╰───────────────────────────────────────────────────── this `match`
+    │
+    ├─[ reject/match-carried-name-rebound.sw:24:7 ]
+    │
+ 24 │       match Throw.toResult (() => caller token), uncounted with
+    │             ─────────────────┬────────────────   ────┬────  
+    │                              ╰────────────────────────────── this one
+    │                                                      │      
+    │                                                      ╰────── this one's type mentions
+    │ 
+    │ Note 1: a top-level helper with a written signature can always do what this `match` would: define one and call it
+    │ 
+    │ Note 2: scrutinees that are variables are generalised together, so name both as parameters of a helper, `def go (n: Nat) (t: Tagged n): … := match n, t with …`, and call it with the two expressions (a local `def` does too)
+────╯
