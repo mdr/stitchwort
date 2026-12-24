@@ -87,6 +87,14 @@ theorem Json.Tests.parcelDecodeEncode ∀ (parcel: Json.Tests.Parcel): Json.deco
     | { weight = { value, fits }, note = None, fragile } | { weight = { value, fits }, note = Some _, fragile } =>
       Json.decodeEncode parcel (rewrite fits) (rewrite SafeNat.ofNatFits value fits)
 
+--| A `Parcel` is read back from its JSON text, whatever it holds: both of
+--| the text's conditions hold by computing.
+theorem Json.Tests.parcelDecodeText ∀ (parcel: Json.Tests.Parcel):
+    Json.decodeText (Json.encodeText parcel) = Ok parcel :=
+  match parcel with
+    | { weight, note = None, fragile } | { weight, note = Some _, fragile } =>
+      Json.decodeTextOfDecode parcel (Json.Tests.parcelDecodeEncode parcel) byComputing byComputing
+
 --| A tree's data fits its shape, inside any shapes: by induction on the
 --| tree, its children inside the tree's own shape, where the reference to
 --| `Tree` stands for that shape again.
