@@ -1779,11 +1779,41 @@ impl RowNeeds {
     /// The abilities needed, then `tail`; `None` if there are none. An
     /// ability's arguments are unknowns: those it was performed with may
     /// mention unknowns of the check that failed, undone since.
+    ///
+    /// While the body around is checked again to put its rows in order, the
+    /// row also starts with the abilities the row made here ended with the
+    /// first time ([`RowSeed`]). Either way the row is noted ([`RowBirth`]).
     pub(crate) fn row(&self, cx: &Ctx, tail: Value) -> Result<Option<Value>> {
-        if self.labels.is_empty() {
+        let seed = seeded_abilities(cx, true);
+        let mut seeded = seed.clone();
+        seeded.retain(|a| self.labels.iter().all(|l| l.ability != *a));
+        let unknown = unknown_id(cx, &tail)?;
+        let row = self.row_with(cx, &seeded, tail.clone())?;
+        if let Some(unknown) = unknown {
+            cx.e.attempt.row_births.borrow_mut().push(RowBirth {
+                unknown,
+                span: cx.span,
+                own: true,
+                row: row.clone().unwrap_or(tail),
+                seeded: (!seed.is_empty()).then_some(seed),
+            });
+        }
+        Ok(row)
+    }
+
+    /// [`Self::row`], with the abilities `seeded` too.
+    fn row_with(&self, cx: &Ctx, seeded: &[usize], tail: Value) -> Result<Option<Value>> {
+        if self.labels.is_empty() && seeded.is_empty() {
             return Ok(None);
         }
         let mut labels = Vec::new();
+        for &ability in seeded {
+            let data = cx.e.tables.abilities[ability].op_data;
+            labels.push(Label {
+                ability,
+                args: crate::check::fresh_telescope(cx, cx.g().data(data).params())?,
+            });
+        }
         for label in &self.labels {
             let args = if label.ability == REC {
                 // The group's own request type, which has no unknowns.
@@ -1811,6 +1841,176 @@ impl RowNeeds {
         )
         .map(Some)
     }
+}
+
+/// A row made where none is written: a lambda's own ([`RowNeeds::row`]), or
+/// the row argument of a call ([`parameter_row_born`]). It is an unknown,
+/// after the abilities it was known to need, and grows as the code performs
+/// abilities, each new one going after those it has.
+pub(crate) struct RowBirth {
+    /// The unknown the row ended in: an undo to before it was made takes the
+    /// row with it.
+    pub(crate) unknown: usize,
+    span: Span,
+    /// Whether it is a lambda's own row, not a call's row argument.
+    own: bool,
+    row: Value,
+    /// What it was seeded with ([`RowSeed`]), if it was.
+    seeded: Option<Vec<usize>>,
+}
+
+/// What a row starts with when its body is checked a second time: the
+/// abilities it ended with the first time, in a written row's order. The
+/// row is found again by where it is made, as the `nth` made there of those
+/// not undone, since the second check numbers its unknowns afresh.
+pub(crate) struct RowSeed {
+    pub(crate) span: Span,
+    /// Whether the row is a lambda's own, not a call's row argument.
+    own: bool,
+    nth: usize,
+    abilities: Vec<usize>,
+}
+
+/// The unknown `value` is, if it is one.
+fn unknown_id(cx: &Ctx, value: &Value) -> Result<Option<usize>> {
+    Ok(match force(&cx.g(), value.clone())? {
+        Value::Neutral(Head::Meta(m), _) => Some(m),
+        _ => None,
+    })
+}
+
+/// The abilities the row about to be made here starts with ([`RowSeed`]):
+/// none, but while a body is checked again to put its rows in order.
+fn seeded_abilities(cx: &Ctx, own: bool) -> Vec<usize> {
+    let seeds = cx.e.decl.row_seeds.borrow();
+    let here = |span: Span, its_own: bool| span == cx.span && its_own == own;
+    if !seeds.iter().any(|seed| here(seed.span, seed.own)) {
+        return Vec::new();
+    }
+    let births = cx.e.attempt.row_births.borrow();
+    let nth = births.iter().filter(|b| here(b.span, b.own)).count();
+    (seeds.iter())
+        .find(|seed| here(seed.span, seed.own) && seed.nth == nth)
+        .map(|seed| seed.abilities.clone())
+        .unwrap_or_default()
+}
+
+/// For `STITCHWORT_RETRY_METRICS=trace`: a line for each seed, saying which
+/// row it is for and what the row is to start with.
+pub(crate) fn trace_seeds(e: &crate::Elaborator, seeds: &[RowSeed]) {
+    if !crate::retries::tracing() {
+        return;
+    }
+    for seed in seeds {
+        let names: Vec<&str> = (seed.abilities.iter())
+            .map(|&a| e.tables.abilities[a].name.as_str())
+            .collect();
+        eprintln!(
+            "  row_order seed: {} {} at {}: {}",
+            if seed.own { "own row" } else { "row argument" },
+            seed.nth,
+            crate::retries::place(Some(seed.span)),
+            names.join(", "),
+        );
+    }
+}
+
+/// After a body was checked again with seeds: whether every row that was
+/// given a seed ended holding exactly the seed's abilities; if not, the
+/// second check is thrown away. A seed is found by where its row was made,
+/// which could be where another row is made in the second check. This
+/// catches such a row only when its body performs an ability outside the
+/// seed: one whose body performs some of the seed's abilities ends as the
+/// seed and passes, wider than its body needs. That is still a row the
+/// kernel checked its uses against, and no such case has been made to
+/// happen.
+pub(crate) fn seeded_rows_hold_their_seeds(e: &crate::Elaborator) -> bool {
+    let births = e.attempt.row_births.borrow();
+    let Some(first) = births.first() else {
+        return true;
+    };
+    let cx = Ctx::new(e, first.span);
+    births.iter().all(|birth| {
+        let Some(seeded) = &birth.seeded else {
+            return true;
+        };
+        let Ok(Some(row)) = decode_row_value(&cx, &birth.row) else {
+            return false;
+        };
+        row.labels.len() == seeded.len() && row.labels.iter().all(|l| seeded.contains(&l.ability))
+    })
+}
+
+/// Notes `unknown`, just made for the row argument of a call
+/// ([`RowBirth`]). While the body around is checked again to put its rows
+/// in order, it is solved at once as the abilities it ended with the first
+/// time and a new unknown ([`RowSeed`]).
+pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
+    let value = cx.eval(unknown)?;
+    let Some(id) = unknown_id(cx, &value)? else {
+        return Ok(());
+    };
+    let seeded = seeded_abilities(cx, false);
+    if !seeded.is_empty() {
+        let rest = cx.eval(&crate::rows::fresh_row(cx))?;
+        if let Some(row) = RowNeeds::default().row_with(cx, &seeded, rest)? {
+            cx.unify(&value, &row)?;
+        }
+    }
+    cx.e.attempt.row_births.borrow_mut().push(RowBirth {
+        unknown: id,
+        span: cx.span,
+        own: false,
+        row: value,
+        seeded: (!seeded.is_empty()).then_some(seeded),
+    });
+    Ok(())
+}
+
+/// The rows the body just checked left in another order than a written row
+/// has, each with its abilities in that order. A row with no type written
+/// grows by the order its abilities are first performed in (`{State Nat,
+/// Emit Text}` for a lambda that reads the state before it emits), while a
+/// written row, and a row solved against one, is sorted (`{Emit Text, State
+/// Nat}`). The two convert by a `translate`, but a proof that compares
+/// terms sees two instances of every definition taking the row (SW-7986).
+///
+/// A row holding the recursion signature of a partial group is left alone.
+pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
+    let births = e.attempt.row_births.borrow();
+    let Some(first) = births.first() else {
+        return Vec::new();
+    };
+    let cx = Ctx::new(e, first.span);
+    let mut seeds: Vec<RowSeed> = Vec::new();
+    let mut made: stitchwort_core::collections::HashMap<(Span, bool), usize> = Default::default();
+    for birth in births.iter() {
+        let nth = {
+            let made = made.entry((birth.span, birth.own)).or_default();
+            *made += 1;
+            *made - 1
+        };
+        // A row that can't be read is one that isn't out of order.
+        let Ok(Some(row)) = decode_row_value(&cx, &birth.row) else {
+            continue;
+        };
+        let abilities: Vec<usize> = row.labels.iter().map(|label| label.ability).collect();
+        if abilities.contains(&REC) {
+            continue;
+        }
+        let mut sorted = abilities.clone();
+        sorted.sort_by(|&a, &b| (e.tables.abilities[a].order).cmp(&e.tables.abilities[b].order));
+        if sorted == abilities {
+            continue;
+        }
+        seeds.push(RowSeed {
+            span: birth.span,
+            own: birth.own,
+            nth,
+            abilities: sorted,
+        });
+    }
+    seeds
 }
 
 /// Before a lambda's body is checked: what is noted from here on is its own.

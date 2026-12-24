@@ -262,6 +262,9 @@ pub struct SearchLog {
     /// With `found`: the type parameters, each tried at `Nat`.
     pub found_types: Vec<String>,
     pub found_by: Option<Phase>,
+    /// With `found`: whether the note shows a side that is a list of texts
+    /// one to a line ([`shown::texts_listed`]).
+    pub listed_side: bool,
     pub shrinks: usize,
     /// Whether the fast runtime's counterexample was not confirmed by the
     /// reference evaluator (an internal error).
@@ -1011,7 +1014,9 @@ impl Elaborator {
         }
         log.found = Some(bindings.clone());
         log.found_types = checker.type_params.iter().map(|a| a.to_string()).collect();
-        Some(self.counterexample_text(checker, &input, &bindings))
+        let (text, listed_side) = self.counterexample_text(checker, &input, &bindings);
+        log.listed_side = listed_side;
+        Some(text)
     }
 
     /// Runs `checker` on each of `inputs`, on the fast runtime if it can,
@@ -1361,14 +1366,16 @@ impl Elaborator {
         }
     }
 
-    /// The note for a confirmed counterexample (§9.1).
+    /// The note for a confirmed counterexample (§9.1), and whether it shows
+    /// a side that is a list of texts one to a line.
     fn counterexample_text(
         &self,
         checker: &Checker,
         input: &[Term],
         bindings: &[String],
-    ) -> String {
+    ) -> (String, bool) {
         let g = &self.ev();
+        let mut listed_side = false;
         let mut text = String::from("this statement is false");
         if !checker.type_params.is_empty() {
             let at: Vec<String> = checker
@@ -1440,6 +1447,19 @@ impl Elaborator {
             };
             let (left, left_term) = side(left);
             let (right, right_term) = side(right);
+            // A list of texts too long for the line, one text to a line
+            // under its side's label.
+            let mut listed = |shown: String, term: &Option<Term>| {
+                let texts = (term.as_ref()).and_then(|t| shown::texts_listed(g, t, shown::SHOWN));
+                match texts {
+                    Some(texts) => {
+                        listed_side = true;
+                        texts.replace("\n  ", "\n      ")
+                    }
+                    None => shown,
+                }
+            };
+            let (left, right) = (listed(left, &left_term), listed(right, &right_term));
             // With bindings, the sides are values at that instance, not
             // expressions in the bound variables.
             let at = if bindings.is_empty() {
@@ -1454,7 +1474,7 @@ impl Elaborator {
                 text.push_str(&format!("\n  {difference}"));
             }
         }
-        text
+        (text, listed_side)
     }
 }
 

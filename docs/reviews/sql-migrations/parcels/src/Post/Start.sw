@@ -7,9 +7,9 @@
 -- fails when a difference stops the service.
 namespace Post.Start
 
-import Std (Clock, Fail, IO, Net, Postgres, Sql)
+import Std (Clock, Entropy, Fail, IO, Net, Postgres, Sql)
 
-def checked (arguments: List Text): {Net, Clock, IO} Result () Text := match arguments with
+def checked (arguments: List Text): {Net, Clock, Entropy, IO} Result () Text := match arguments with
   | [host, port, user, database] =>
     (match Postgres.connect { address = { host, port = port.toNat.getOr 5432 }, user, database } with
       | Err failure => Err failure.describe
@@ -29,6 +29,6 @@ def checked (arguments: List Text): {Net, Clock, IO} Result () Text := match arg
             else Err ((report.stops.map (stop => "stop: ${stop}")).joinWith "\n"))
   | _ => Err "usage: HOST PORT USER DATABASE"
 
-def main (): {IO, Fail} () := match Net.real (() => Clock.real (() => checked (IO.args ()))) with
+def main (): {IO, Fail} () := match Net.real (() => Entropy.system (() => Clock.real (() => checked (IO.args ())))) with
   | Ok _ => ()
   | Err why => Fail.fail why

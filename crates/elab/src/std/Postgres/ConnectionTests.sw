@@ -71,7 +71,7 @@ def Postgres.Tests.talk
     (Text, List Net.Unexpected) :=
   Clock.fixed (Instant.ofSeconds 0) (() =>
     Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
-      match Postgres.connect Postgres.Tests.desk with
+      match Entropy.predictable 0 (() => Postgres.connect Postgres.Tests.desk) with
         | Err failure => failure.describe
         | Ok connection =>
           let (said, after) := prog connection
@@ -177,7 +177,7 @@ def Postgres.Tests.slow (seconds: Nat): Text :=
   ]
   (Clock.fixed (Instant.ofSeconds 0) (() =>
     Net.answeringTimed Net.Faults.none [server] (() =>
-      match Postgres.connect Postgres.Tests.desk with
+      match Entropy.predictable 0 (() => Postgres.connect Postgres.Tests.desk) with
         | Err failure => failure.describe
         | Ok connection =>
           let (said, after) := Postgres.Tests.runs [["select 2"]] connection
@@ -202,7 +202,7 @@ test "Postgres.Connection.run: a statement with a zero byte is not sent, and the
 def Postgres.Tests.signIn (settings: Postgres.Settings) (says: Bytes): (Text, Text) :=
   let (said, callers) := Clock.fixed (Instant.ofSeconds 0) (() =>
     Net.answering [heard => if heard.isEmpty then [] else [Net.Step.Says says]] (() =>
-      match Postgres.connect settings with
+      match Entropy.predictable 0 (() => Postgres.connect settings) with
         | Err failure => failure.describe
         | Ok connection =>
           let _ := connection.close
@@ -219,16 +219,15 @@ test "Postgres.connect: a password is sent only when the settings say the link m
     ∧ sent.snd.contains "hunter2"
     ∧ !("${open}".contains "hunter2")
 
-test "Postgres.connect: SCRAM is not supported yet, a refusal is a value, and so is nobody listening" :=
+test "Postgres.connect: SCRAM with no password to give, a refusal is a value, and so is nobody listening" :=
   let scram := Postgres.Wire.framed 82 ((Postgres.Wire.int32 10).append "SCRAM-SHA-256\u{0}\u{0}".utf8)
-  (Postgres.Tests.signIn Postgres.Tests.desk scram).fst
-    == "the server asks for SASL (SCRAM-SHA-256), which is not supported yet"
+  (Postgres.Tests.signIn Postgres.Tests.desk scram).fst == "the server asks for a password, and the settings send none"
     ∧ (Postgres.Tests.signIn Postgres.Tests.desk (Postgres.Tests.erred "28000")).fst == "sign-in refused: error 28000"
     ∧ (Postgres.Tests.signIn Postgres.Tests.desk "HTTP/1.1 400".utf8).fst
       == "signing in didn't finish: the server sent a message of unknown type 72"
     ∧ (Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [] (() =>
-        match Postgres.connect Postgres.Tests.desk with
+        match Entropy.predictable 0 (() => Postgres.connect Postgres.Tests.desk) with
           | Err failure => failure.describe
           | Ok _ => "connected"))).fst
       == "can't connect: Refused"
@@ -449,7 +448,8 @@ test "Postgres.connected: the connection is closed after the body, and when the 
   let run := (body: Postgres.Connection → {Net, Clock, Fail} Text) =>
     Clock.fixed (Instant.ofSeconds 0) (() =>
       Net.expecting [[Postgres.Tests.hello, Postgres.Tests.goodbye]] (() =>
-        Fail.toResult (() => (Postgres.connected Postgres.Tests.desk body).map (text => text))))
+        Fail.toResult (() =>
+          Entropy.predictable 0 (() => (Postgres.connected Postgres.Tests.desk body).map (text => text)))))
   (run (_ => "done")).snd == []
     ∧ (run (_ => Fail.fail "the body gave up")).snd == []
     ∧ ((run (_ => Fail.fail "the body gave up")).fst |> matches | Err "the body gave up")

@@ -9,10 +9,10 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| PostgreSQL server, over one [`Postgres.Connection`] that the handler
 --| opens, owns and closes.
 --|
---|   import Std (Clock, Fail, IO, Net, Postgres, Sql)
+--|   import Std (Clock, Entropy, Fail, IO, Net, Postgres, Sql)
 --|
 --|   def served (settings: Postgres.Settings) (schema: Sql.Schema)
---|       (count: () → {Sql db, Net, Clock, Fail, IO} Nat): {Net, Clock, IO} () :=
+--|       (count: () → {Sql db, Net, Clock, Fail, IO} Nat): {Net, Clock, Entropy, IO} () :=
 --|     match Fail.toResult (() => Sql.overPostgres settings schema count) with
 --|       | Ok rows => IO.print "${rows} rows"
 --|       | Err why => IO.print "the database: ${why}"
@@ -256,7 +256,7 @@ type Sql.Door = {
 --| the live tables must be the schema's ([`Sql.verify`]); a stop not in
 --| `accepted` refuses the connection. A refused connection is closed, so
 --| nothing is held, and the next operation looks again.
-def Sql.Door.connect (door: Sql.Door): {Net, Clock} Result (Postgres.Connection, List Text) Text :=
+def Sql.Door.connect (door: Sql.Door): {Net, Clock, Entropy} Result (Postgres.Connection, List Text) Text :=
   match Postgres.connect door.settings with
     | Err failure => Err "can't reach the database: ${failure.describe}"
     | Ok connection =>
@@ -282,10 +282,11 @@ def Sql.Door.connect (door: Sql.Door): {Net, Clock} Result (Postgres.Connection,
                   Err "the database is not what the schema says:\n${judged.describe}"
 
 --| [`Sql.Door.connect`] without the notes.
-def Sql.Live.connect (door: Sql.Door): {Net, Clock} Result Postgres.Connection Text := door.connect.map (.fst)
+def Sql.Live.connect (door: Sql.Door): {Net, Clock, Entropy} Result Postgres.Connection Text := door.connect.map (.fst)
 
 --| The connection if it is open, else a new one.
-def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection): {Net, Clock} Result Postgres.Connection Text :=
+def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection):
+    {Net, Clock, Entropy} Result Postgres.Connection Text :=
   if connection.isOpen then Ok connection else Sql.Live.connect door
 
 --| One statement outside a transaction, with `left` tries left of
@@ -294,7 +295,7 @@ def Sql.Live.ready (door: Sql.Door) (connection: Postgres.Connection): {Net, Clo
 --| the connection is lost under it; a write is not, since nobody knows
 --| whether it was received (`write` says which this is).
 def Sql.Live.lone (door: Sql.Door) (query: Postgres.Query) (write: Bool) (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock} (Result Postgres.Answer Text, Postgres.Connection)
+    (left: Nat) → {Net, Clock, Entropy} (Result Postgres.Answer Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the statement" tries), connection)
   | Succ left =>
     match Sql.Live.ready door connection with
@@ -320,9 +321,9 @@ def Sql.Live.lone (door: Sql.Door) (query: Postgres.Query) (write: Bool) (tries:
 --| again at a conflict, and when the connection is lost before `COMMIT`
 --| is sent; never when `COMMIT`'s answer is lost.
 def Sql.Live.together (door: Sql.Door)
-    (work: Sql.Live () → {Net, Clock} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
+    (work: Sql.Live () → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Postgres.Failure, Sql.Live ()))
     (tries: Nat) (connection: Postgres.Connection):
-    (left: Nat) → {Net, Clock} (Result (Result v Sql.Clash) Text, Postgres.Connection)
+    (left: Nat) → {Net, Clock, Entropy} (Result (Result v Sql.Clash) Text, Postgres.Connection)
   | Zero => (Err (Sql.Live.triedOut "the write" tries), connection)
   | Succ left =>
     match Sql.Live.ready door connection with
@@ -349,7 +350,7 @@ def Sql.Live.together (door: Sql.Door)
 --| A write outside a transaction: nothing for no steps, one statement
 --| for one, a transaction for more.
 def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (connection: Postgres.Connection):
-    {Net, Clock} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
+    {Net, Clock, Entropy} (Result (Result () Sql.Clash) Text, Postgres.Connection) :=
   match steps with
     | [] => (Ok (Ok ()), connection)
     | [step] =>
@@ -367,10 +368,12 @@ def Sql.Live.written (door: Sql.Door) (steps: List Sql.Step) (tries: Nat) (conne
 --| Anything else, or no new connection, breaks the transaction: `broke`
 --| answers the operation that met it, and the rest of the transaction's
 --| operations are answered the same without being sent.
-def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Fail | e} a)) (door: Sql.Door)
+def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)) (door: Sql.Door)
     (failure: Postgres.Failure)
-    (broke: Text → Sql.Live (Postgres.Connection → {Net, Clock, Fail | e} a) → {Net, Clock, Fail | e} a):
-    {Net, Clock, Fail | e} a :=
+    (broke: Text
+      → Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
+      → {Net, Clock, Entropy, Fail | e} a):
+    {Net, Clock, Entropy, Fail | e} a :=
   let link := live.connection.rolledBack
   let why := Sql.Live.unsaved failure
   match live.again with
@@ -387,9 +390,9 @@ def Sql.Live.stopped (live: Sql.Live (Postgres.Connection → {Net, Clock, Fail 
 --| `BEGIN` waits for the first statement.
 def Sql.Live.beginning
     (resume: Result () Text
-      → {Net, Clock, Fail | e} (Sql.Live (Postgres.Connection → {Net, Clock, Fail | e} a) → {Net, Clock, Fail | e} a))
-    (tries: Nat):
-    (left: Nat) → (connection: Postgres.Connection) → {Net, Clock, Fail | e} a
+      → {Net, Clock, Entropy, Fail | e} (Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a)
+        → {Net, Clock, Entropy, Fail | e} a)) (tries: Nat):
+    (left: Nat) → (connection: Postgres.Connection) → {Net, Clock, Entropy, Fail | e} a
   | Zero, connection => resume (Err (Sql.Live.triedOut "the transaction" tries)) (Sql.Live.idle connection)
   | Succ left, connection => resume (Ok ()) {
     connection,
@@ -417,8 +420,8 @@ def Sql.Live.beginning
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
-    (notes: List Text → {Net, Clock, Fail | e} () := _ => ()) (prog: () → {Sql db, Net, Clock, Fail | e} a):
-    {Net, Clock, Fail | e} a :=
+    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ()) (prog: () → {Sql db, Net, Clock, Fail | e} a):
+    {Net, Clock, Entropy, Fail | e} a :=
   let door: Sql.Door := { settings, schema, accepted }
   let attempts := tries.max 1
   match door.connect with
@@ -430,7 +433,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: 
         | Err why =>
           let _ := connection.close
           Fail.fail why)
-      let run: Sql.Live (Postgres.Connection → {Net, Clock, Fail | e} a) → {Net, Clock, Fail | e} a :=
+      let run: Sql.Live (Postgres.Connection → {Net, Clock, Entropy, Fail | e} a) → {Net, Clock, Entropy, Fail | e} a :=
         handle Fail.toResult prog with
           | return outcome => live =>
             let _ := live.connection.rolledBack.close

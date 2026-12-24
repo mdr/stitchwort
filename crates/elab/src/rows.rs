@@ -89,13 +89,15 @@ impl Postponed {
 
 /// Records `meta`, made for an implicit parameter of type `ty`, if `ty` is
 /// `Effect.Effects`.
-pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) {
+///
+/// Says whether it is a row.
+pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) -> bool {
     let Ok(Value::Data(d, _)) = force(&cx.g(), ty.clone()) else {
-        return;
+        return false;
     };
     let divergence = cx.g().env.registry().is_data(Builtin::Divergence, d);
     if !cx.g().env.registry().is_data(Builtin::Row, d) && !divergence {
-        return;
+        return false;
     }
     cx.e.attempt.row_metas.borrow_mut().push(RowMeta {
         env: cx.env.clone(),
@@ -106,6 +108,7 @@ pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) {
         divergence,
         settled_empty: false,
     });
+    !divergence
 }
 
 /// Whether `v` mentions an unknown that nothing has solved, and each one it

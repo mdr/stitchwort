@@ -1,0 +1,102 @@
+namespace Probe
+
+import Std (Emit, Fail, List, Nat, Result, State, Text, Throw)
+
+ability Zed where
+  zed: () → {Zed} Nat
+
+ability Amb where
+  flip: () → {Amb} Bool
+
+ability Log where
+  log: (t: Text) → {Log} ()
+
+ability Cell (a: Type) where
+  read: () → {Cell a} a
+  store: (x: a) → {Cell a} ()
+
+def zedding (n: Nat) (prog: () → {Zed | e} a): {e} a :=
+  handle prog() with
+    | return r => r
+    | zed (), resume => resume n
+
+def both (prog: () → {Amb | e} a): {e} List a :=
+  handle prog() with
+    | return r => [r]
+    | flip (), resume =>
+      let yes := resume True
+      let no := resume False
+      List.append yes no
+
+def logging (prog: () → {Log | e} a): {e} (a, List Text) :=
+  handle prog() with
+    | return r => (r, [])
+    | log t, resume =>
+      let (r, logged) := resume ()
+      (r, [t, ..logged])
+
+def celled (start: a) (prog: () → {Cell a | e} b): {e} (b, a) :=
+  let run: a → {e} (b, a) :=
+    handle prog() with
+      | return r => s => (r, s)
+      | read (), resume => s => resume s s
+      | store x, resume => s => resume () x
+  run start
+
+
+-- A row variable in the signature; the lambdas' rows end in it.
+def poly (f: Nat → {e} Nat): {Zed, Log | e} Nat :=
+  let g := n =>
+    let z := zed()
+    log "g ${n} ${z}"
+    f (n + z)
+  let h := n =>
+    let a := f n
+    log "h ${a}"
+    a + zed() + g a
+  h 1 + g 2
+
+-- The same, with the variable's abilities performed before the named ones.
+def polyTwo (f: Nat → {Zed | e} Nat) (k: Nat → {Amb | e} Nat): {Zed, Amb, Log | e} Nat :=
+  let g := n =>
+    let a := f n
+    let b := k a
+    log "polyTwo ${a} ${b}"
+    a + b
+  g 1 + g 2
+
+-- Library abilities: Throw, Fail, State, Emit, in an order no written row has.
+def lib (n: Nat): {Throw Text, Fail, State Nat, Emit Text} Nat :=
+  let step := m =>
+    State.put ((State.get (): Nat) + m)
+    Emit.emit "step ${m}"
+    if m > 3 then Throw.throw "big" else (if m == 3 then Fail.fail "three" else m)
+  let caught := Fail.toResult (() => step n)
+  let again := Throw.toResult (() => step (n + 1))
+  match (caught, again) with
+    | (Ok a, Ok b) => a + b
+    | (Ok a, Err t) =>
+      Emit.emit "threw ${t}"
+      a
+    | (Err t, _) =>
+      Emit.emit "failed ${t}"
+      0
+
+def runLib (n: Nat): Text :=
+  let r := Emit.toListIn (() => State.run 10 (() => Fail.toResult (() => Throw.toResult (() => lib n))))
+  "${r}"
+
+def main(): {IO} () :=
+  IO.print "${both (() => logging (() => zedding 3 (() => poly (n => if flip() then n else n * 2))))}"
+  let second := logging (() => both (() => celled 1 (() => zedding 3 (() => poly (n =>
+    store (n + (read (): Nat))
+    if flip() then n else (read (): Nat))))))
+  IO.print "${second}"
+  let third := celled 7 (() => logging (() => both (() => zedding 2 (() => polyTwo (n => n + zed() + (read (): Nat)) (n =>
+    store n
+    if flip() then n else 0)))))
+  IO.print "${third}"
+  IO.print (runLib 1)
+  IO.print (runLib 2)
+  IO.print (runLib 3)
+  IO.print (runLib 4)
