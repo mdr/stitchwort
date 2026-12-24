@@ -1980,8 +1980,8 @@ impl Elaborator {
                 self.unit.module.file = Some(self.unit.module.items[index].file);
                 self.unit.module.items[index].interface = self.named(&head.text).map(|(g, _)| *g);
                 self.unit.module.items[index].head = instance_head(ty)
-                    .and_then(|n| self.named(&n.text))
-                    .map(|(g, _)| *g);
+                    .and_then(|n| self.named_type_first(&n.text))
+                    .map(|(g, _)| g);
             }
         }
         self.unit.module.file = None;
@@ -2761,8 +2761,8 @@ impl Elaborator {
             }
             if pending(self.unit.module.items[index].head) {
                 self.unit.module.items[index].head = instance_head(ty)
-                    .and_then(|n| self.named(&n.text))
-                    .map(|(g, _)| *g);
+                    .and_then(|n| self.named_type_first(&n.text))
+                    .map(|(g, _)| g);
             }
         }
         self.unit.module.file = None;
@@ -3189,18 +3189,37 @@ impl Elaborator {
         found
     }
 
-    /// What `name` names here, and its key: of a type and its constructor
-    /// of the same name (a new type's), the type.
+    /// What `name` names here, and its key: of a type and constructors of
+    /// the same name (a new type's own, or another type's), the type.
     fn named_type_first(&self, name: &str) -> Option<(Global, String)> {
         match self.resolve(name) {
             crate::scope::Resolved::Found { global, key, .. } => Some((global, key.to_string())),
             crate::scope::Resolved::Ambiguous(keys, _) => {
-                let (key, _) = self.type_and_constructor(&keys)?;
+                let key = (self.only_type(&keys)).or_else(|| self.only_unchecked_type(&keys))?;
                 let (global, _) = self.scope.stored(key)?;
                 Some((*global, key.to_string()))
             }
             _ => None,
         }
+    }
+
+    /// The one type of this module among `keys` whose turn hasn't come, if
+    /// every other is a member of a type: [`Self::only_type`] before
+    /// anything is checked, when a type and its constructors are the same
+    /// item.
+    fn only_unchecked_type<'a>(&self, keys: &'a [String]) -> Option<&'a str> {
+        let is_type = |key: &str| {
+            matches!(self.scope.get(key), Some((Global::Unchecked(j), _))
+                if self.unit.module.items[j].kind == Kind::Data
+                    && self.unit.module.item_keys.get(&j).is_some_and(|own| own == key))
+        };
+        let mut types = keys.iter().filter(|k| is_type(k));
+        let (Some(key), None) = (types.next(), types.next()) else {
+            return None;
+        };
+        (keys.iter())
+            .all(|k| k == key || crate::scope::parent(k).is_some())
+            .then_some(key)
     }
 
     /// Whether `item`'s declaration names `wanted` (or something in its

@@ -17,6 +17,19 @@ instance Parcel.sent: Sent Parcel := { send = parcel => Json.encodeText parcel.c
 
 type Parcel = { crate: Crate }
 
+-- Of types whose names constructors have too: another type's, and its own.
+instance Circle.sent: Sent Circle := { send = Json.encodeText }
+
+instance Grams.sent: Sent Grams := { send = Json.encodeText }
+
+type Shape = | Circle (circle: Circle) | Point
+
+@[json]
+type Circle = { radius: SafeNat }
+
+@[json]
+type Grams = new SafeNat
+
 type Hand = { m: SafeNat }
 
 instance Hand.codec: Json.Codec Hand :=
@@ -52,6 +65,10 @@ test "an instance that converts" := Crate.sent.send { count = 3 } == "{\"count\"
 test "through a helper" := Barrel.sent.send { litres = 3 } == "{\"litres\":3}"
 
 test "of a field" := Parcel.sent.send { crate = { count = 3 } } == "{\"count\":3}"
+
+test "of a type a constructor is named as" := Circle.sent.send { radius = 3 } == "{\"radius\":3}"
+
+test "of a new type" := Grams.sent.send (Grams 3) == "3"
 
 test "a codec by hand above" := Json.encodeText ({ hand = { m = 1 } }: Glove) == "{\"hand\":{\"n\":1}}"
 
