@@ -337,6 +337,23 @@ fn field_of(g: &Ev, id: DefId, decidable: DataId) -> Option<usize> {
     (*data == decidable && *k < branch.names.len()).then(|| branch.names.len() - 1 - k)
 }
 
+/// `term`, in a context of `depth` variables, with each proof the compiler
+/// read off a decision written out (`pretty::made_decision_proof`) left out
+/// as `…`. For asking what a goal says to its reader: such a proof still
+/// holds the test an `if` was on, where nothing the goal computes with does.
+pub(crate) fn without_made_proofs(g: &Ev, term: &Term, depth: usize) -> Result<Term> {
+    crate::lift::replace_with(
+        g,
+        term,
+        depth,
+        &|l| Ok(Term::Var(depth - 1 - l)),
+        &|t, _| {
+            stitchwort_core::pretty::made_decision_proof(g, t)
+                .then_some(Term::Meta(stitchwort_core::value::ELIDED))
+        },
+    )
+}
+
 /// The helper `Decidable.elim` computes to, `Decidable.elim.%match1 p a d
 /// yes no t e`: a case on the test `t` (`d.holds`) with its equation `e`.
 /// An `if` on a decided proposition, once computed, is a call of it stuck

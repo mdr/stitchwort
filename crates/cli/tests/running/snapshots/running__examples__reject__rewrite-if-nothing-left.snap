@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-MOTIVE] Error: `rewrite` has no `low <= high` left to replace in the goal
+   ╭─[ reject/rewrite-if-nothing-left.sw:9:110 ]
+   │
+ 9 │ theorem twice ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = Some { low, high, ok } := rewrite ok, ok
+   │                                                                                                              ─┬  
+   │                                                                                                               ╰── the `if` on `low <= high` is already at its branch
+   │ 
+   │ Note 1: an earlier step replaced `low <= high` and took the `if` on it to its branch; what is left of it is inside the proof that branch was given, which changes nothing the goal says
+   │ 
+   │ Note 2: drop this rule
+───╯

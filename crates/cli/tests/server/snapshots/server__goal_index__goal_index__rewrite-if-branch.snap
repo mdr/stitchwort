@@ -1,0 +1,273 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "low",
+          "type": "Nat"
+        },
+        {
+          "name": "high",
+          "type": "Nat"
+        },
+        {
+          "name": "ok",
+          "type": "low ≤ high"
+        }
+      ],
+      "lemma": "theorem plainGoal1 (low: Nat) (high: Nat) (ok: low ≤ high): 1 = 3 := ?",
+      "target": "1 = 3"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "low: Nat\nhigh: Nat\nok: low ≤ high\n⊢ 1 = 3",
+        "range": [
+          12,
+          87,
+          12,
+          88
+        ]
+      }
+    ],
+    "message": "in `plain`",
+    "notes": [],
+    "range": [
+      12,
+      87,
+      12,
+      88
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "low",
+          "type": "Nat"
+        },
+        {
+          "name": "high",
+          "type": "Nat"
+        },
+        {
+          "name": "ok",
+          "type": "low ≤ high"
+        }
+      ],
+      "target": "Some { low = low, high = high, ok = … } = None"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "low: Nat\nhigh: Nat\nok: low ≤ high\n⊢ Some { low = low, high = high, ok = … } = None",
+        "range": [
+          14,
+          94,
+          14,
+          95
+        ]
+      }
+    ],
+    "message": "in `kept`",
+    "notes": [],
+    "range": [
+      14,
+      94,
+      14,
+      95
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "low",
+          "type": "Nat"
+        },
+        {
+          "name": "high",
+          "type": "Nat"
+        },
+        {
+          "name": "over",
+          "type": "(low ≤ high) = False"
+        }
+      ],
+      "lemma": "theorem otherGoal1 (low: Nat) (high: Nat) (over: (low ≤ high) = False): None = Some { low = 0, high = 0, ok = byComputing } := ?",
+      "target": "None = Some { low = 0, high = 0, ok = byComputing }"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "low: Nat\nhigh: Nat\nover: (low ≤ high) = False\n⊢ None = Some { low = 0, high = 0, ok = byComputing }",
+        "range": [
+          19,
+          20,
+          19,
+          21
+        ]
+      }
+    ],
+    "message": "in `other`",
+    "notes": [],
+    "range": [
+      19,
+      20,
+      19,
+      21
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "low",
+          "type": "Nat"
+        },
+        {
+          "name": "high",
+          "type": "Nat"
+        },
+        {
+          "name": "e",
+          "type": "low ≤ high"
+        }
+      ],
+      "target": "Some { low = low, high = high, ok = … } = None"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "low: Nat\nhigh: Nat\ne: low ≤ high\n⊢ Some { low = low, high = high, ok = … } = None",
+        "range": [
+          22,
+          12,
+          22,
+          13
+        ]
+      }
+    ],
+    "message": "in `split`",
+    "notes": [],
+    "range": [
+      22,
+      12,
+      22,
+      13
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "low",
+          "type": "Nat"
+        },
+        {
+          "name": "high",
+          "type": "Nat"
+        },
+        {
+          "name": "e",
+          "type": "(low ≤ high) = False"
+        }
+      ],
+      "lemma": "theorem splitGoal2 (low: Nat) (high: Nat) (e: (low ≤ high) = False): (None: Option Span) = None := ?",
+      "target": "None = None"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "low: Nat\nhigh: Nat\ne: (low ≤ high) = False\n⊢ None = None",
+        "range": [
+          23,
+          13,
+          23,
+          14
+        ]
+      }
+    ],
+    "message": "in `split`",
+    "notes": [],
+    "range": [
+      23,
+      13,
+      23,
+      14
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "low",
+          "type": "Nat"
+        },
+        {
+          "name": "high",
+          "type": "Nat"
+        },
+        {
+          "name": "ok",
+          "type": "low ≤ high"
+        },
+        {
+          "name": "none",
+          "type": "Some { low = low, high = high, ok = … } = None"
+        }
+      ],
+      "target": "Void"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "low: Nat\nhigh: Nat\nok: low ≤ high\nnone: Some { low = low, high = high, ok = … } = None\n⊢ Void",
+        "range": [
+          26,
+          26,
+          26,
+          27
+        ]
+      }
+    ],
+    "message": "in `inHypothesis`",
+    "notes": [
+      "1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it"
+    ],
+    "range": [
+      26,
+      26,
+      26,
+      27
+    ],
+    "severity": "goal"
+  }
+]

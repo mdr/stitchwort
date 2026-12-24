@@ -1,0 +1,67 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `plain`
+    ╭─[ goals/rewrite-if-branch.sw:13:88 ]
+    │
+ 13 │ theorem plain ∀ (low high: Nat) (ok: low ≤ high): side low high = 3 := rewrite ok then ?
+    │                                                                                        ┬  
+    │                                                                                        ╰── low: Nat
+    │                                                                                            high: Nat
+    │                                                                                            ok: low ≤ high
+    │                                                                                            ⊢ 1 = 3
+────╯
+[GOAL] Goal: in `kept`
+    ╭─[ goals/rewrite-if-branch.sw:15:95 ]
+    │
+ 15 │ theorem kept ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = None := rewrite ok then ?
+    │                                                                                               ┬  
+    │                                                                                               ╰── low: Nat
+    │                                                                                                   high: Nat
+    │                                                                                                   ok: low ≤ high
+    │                                                                                                   ⊢ Some { low = low, high = high, ok = … } = None
+────╯
+[GOAL] Goal: in `other`
+    ╭─[ goals/rewrite-if-branch.sw:20:21 ]
+    │
+ 20 │   rewrite over then ?
+    │                     ┬  
+    │                     ╰── low: Nat
+    │                         high: Nat
+    │                         over: (low ≤ high) = False
+    │                         ⊢ None = Some { low = 0, high = 0, ok = byComputing }
+────╯
+[GOAL] Goal: in `split`
+    ╭─[ goals/rewrite-if-branch.sw:23:13 ]
+    │
+ 23 │   | True => ?
+    │             ┬  
+    │             ╰── low: Nat
+    │                 high: Nat
+    │                 e: low ≤ high
+    │                 ⊢ Some { low = low, high = high, ok = … } = None
+────╯
+[GOAL] Goal: in `split`
+    ╭─[ goals/rewrite-if-branch.sw:24:14 ]
+    │
+ 24 │   | False => ?
+    │              ┬  
+    │              ╰── low: Nat
+    │                  high: Nat
+    │                  e: (low ≤ high) = False
+    │                  ⊢ None = None
+────╯
+[GOAL] Goal: in `inHypothesis`
+    ╭─[ goals/rewrite-if-branch.sw:27:27 ]
+    │
+ 27 │   rewrite ok at none then ?
+    │                           ┬  
+    │                           ╰── low: Nat
+    │                               high: Nat
+    │                               ok: low ≤ high
+    │                               none: Some { low = low, high = high, ok = … } = None
+    │                               ⊢ Void
+    │ 
+    │ Note: 1 earlier hypothesis hidden by a later one of the same name (as a `match` or `rewrite … at` binds) isn't listed, as nothing shown mentions it
+────╯

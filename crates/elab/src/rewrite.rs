@@ -3777,6 +3777,39 @@ fn mentions_recent(term: &Term, under: usize, recent: usize) -> bool {
     })
 }
 
+/// Whether the occurrences replaced in a motive's `body` (its variable `x'`)
+/// are all inside proofs the compiler made of a decision's
+/// (`crate::carry::without_made_proofs`): what an `if` taken to its branch
+/// by an earlier step leaves of its test.
+fn only_in_made_proofs(cx: &Ctx, body: &Term) -> bool {
+    crate::carry::without_made_proofs(&cx.g(), body, cx.level() + 2)
+        .is_ok_and(|shown| !shown.mentions(1))
+}
+
+/// The refusal of a rule whose left side is only left where
+/// [`only_in_made_proofs`] says: there is nothing for it to rewrite, and
+/// replacing it inside those proofs would not type-check.
+fn nothing_left(cx: &Ctx, rule_span: Span, place: Place, lhs: &Value) -> Diagnostic {
+    let lhs = shown(cx, lhs);
+    Diagnostic::error(
+        "E-REWRITE-MOTIVE",
+        format!(
+            "`rewrite` has no `{lhs}` left to replace in {}",
+            place.the()
+        ),
+    )
+    .with_label(
+        rule_span,
+        format!("the `if` on `{lhs}` is already at its branch"),
+    )
+    .with_note(format!(
+        "an earlier step replaced `{lhs}` and took the `if` on it to its branch; what is left \
+         of it is inside the proof that branch was given, which changes nothing {} says",
+        place.the()
+    ))
+    .with_note("drop this rule")
+}
+
 /// Checks that `x _ => body` is a motive: the body is a type with `x` of
 /// the equation's type and `_ : rhs = x` in scope (`rhs` is the side `J`
 /// starts from). The kernel would reject a `J` whose motive isn't, but here
@@ -3836,6 +3869,7 @@ fn check_motive(
     match kernel::check_type(&mut kcx, body) {
         Ok(_) => Ok(Motive::Checked),
         Err(e) if fatal(&e) => Err(e),
+        Err(_) if only_in_made_proofs(cx, body) => Err(nothing_left(cx, rule_span, place, lhs)),
         Err(e) => Err(Diagnostic::error(
             "E-REWRITE-MOTIVE",
             format!(
