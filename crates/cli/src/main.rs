@@ -3059,7 +3059,9 @@ fn report_stopped_early_diagnostic(diagnostic: &Diagnostic) {
 
 /// For `check` only: catch the signal an outer `timeout` sends (and Ctrl-C,
 /// `SIGHUP`, `SIGQUIT`), say on standard error that the check stopped
-/// early, and exit 3 instead of ending with no report (SW-4032).
+/// early, and exit 3 instead of ending with no report (SW-4032). First the
+/// errors found so far, which the check would have printed at its end
+/// ([`report_errors_so_far`]).
 #[cfg(unix)]
 fn catch_check_signals() {
     use nix::sys::signal::{SigSet, Signal};
@@ -3079,6 +3081,7 @@ fn catch_check_signals() {
         .name("check-signals".into())
         .spawn(move || {
             let Ok(signal) = set.wait() else { return };
+            report_errors_so_far();
             report_stopped_early(
                 &format!("stopped by {}", signal.as_str()),
                 stitchwort_elab::progress::current().as_deref(),
@@ -3088,6 +3091,35 @@ fn catch_check_signals() {
     if started.is_err() {
         // Without the thread nothing would see the signals: unblock them.
         let _ = set.thread_unblock();
+    }
+}
+
+/// For a check that is being stopped: prints the errors it has found and
+/// not reported, each once, and the one the declaration it is in the middle
+/// of has met, if any (SW-8137).
+fn report_errors_so_far() {
+    use stitchwort_elab::progress;
+    let color = color_on_stderr();
+    let mut shown = Vec::new();
+    let mut show = |(sources, error): &(stitchwort_syntax::RecordedSources, Diagnostic)| {
+        let text = render(&sources.to_source_map(), error, color);
+        let new = !shown.contains(&text);
+        if new {
+            eprint!("{text}");
+            shown.push(text);
+        }
+        new
+    };
+    let found = progress::errors_so_far();
+    let count = found.iter().filter(|error| show(error)).count();
+    if count > 0 {
+        let s = if count == 1 { "" } else { "s" };
+        eprintln!("{count} error{s} found before the check was stopped");
+    }
+    if let (Some(at), Some(error)) = (progress::current(), progress::current_error())
+        && show(&error)
+    {
+        eprintln!("this error is in {at}, which was being tried another way after it");
     }
 }
 
@@ -3402,10 +3434,12 @@ fn load_project_counting(
                 leave_out_dependency_lints(session, target, reported);
             }
             soften_goals(reported, open_goals);
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, reported);
             Some((loaded.checked.len(), loaded.theorems))
         }
         Err(diagnostics) => {
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, &diagnostics);
             reported.extend(diagnostics);
             None
@@ -3541,10 +3575,12 @@ fn load_file_into(
         Ok(_) => {
             reported.extend(std::mem::take(&mut session.warnings));
             soften_goals(reported, open_goals_mode(None));
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, reported);
             true
         }
         Err(diagnostics) => {
+            stitchwort_elab::progress::errors_reported();
             report(&session.sources, &diagnostics);
             reported.extend(diagnostics);
             false

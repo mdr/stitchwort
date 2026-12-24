@@ -221,7 +221,8 @@ impl Obligation {
 /// hold them: an error that is passed on after its attempt is undone keeps
 /// its marks. So a search whose error is set aside takes them off with it,
 /// and sets them where that error is reported.
-struct Marks {
+#[derive(Clone, Default)]
+pub(crate) struct Marks {
     failed_mentioned: bool,
     stuck_on_goal: Vec<DefId>,
 }
@@ -236,7 +237,7 @@ impl Marks {
     }
 
     /// Puts these back, giving those there since.
-    fn put_back(self, e: &Elaborator) -> Marks {
+    pub(crate) fn put_back(self, e: &Elaborator) -> Marks {
         Marks {
             failed_mentioned: e.decl.failed_mentioned.replace(self.failed_mentioned),
             stuck_on_goal: e.decl.stuck_on_goal.replace(self.stuck_on_goal),
@@ -244,7 +245,7 @@ impl Marks {
     }
 
     /// Adds these to the declaration's.
-    fn set(self, e: &Elaborator) {
+    pub(crate) fn set(self, e: &Elaborator) {
         if self.failed_mentioned {
             e.decl.failed_mentioned.set(true);
         }

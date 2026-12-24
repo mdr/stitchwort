@@ -129,6 +129,7 @@ pub mod work_counts;
 pub use dot::DUMMY as COMPLETION_DUMMY;
 pub use nav::{NavIndex, NavRef, NavSymbol, NavTarget, ScopeName, std_source};
 mod cases;
+mod cases_failed;
 mod facts;
 mod numbers;
 mod omega;
@@ -2040,6 +2041,7 @@ impl Elaborator {
         } else {
             self.caches.forget_dot_calls();
         }
+        (self.decl.failed_cases.get_mut()).begin(self.kernel.env.def_count());
         let was = self.kernel.machine.glue.replace(self.gluing());
         let out = f(self);
         self.kernel.machine.glue.set(was);

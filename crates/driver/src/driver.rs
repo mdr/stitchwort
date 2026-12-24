@@ -1681,6 +1681,7 @@ impl Session {
         // loads as a success, though.
         let (module, parse_errors) =
             parse_module_recovering(file, text, self.elab.options.limits.stack);
+        stitchwort_elab::progress::note_errors(&parse_errors);
         let first_new_def = self.elab.kernel.env.defs().len();
         self.elab.set_file_mode(context);
         let mut diagnostics =
