@@ -555,17 +555,25 @@ pub fn decode(cx: &Ctx, op_type: &Value) -> Result<Option<Row>> {
 fn no_duplicates(cx: &Ctx, labels: &[Label]) -> Result<()> {
     for (i, label) in labels.iter().enumerate() {
         if label.ability != REC && labels[..i].iter().any(|l| l.ability == label.ability) {
+            let ability = ability_name(cx, label);
             return Err(cx
                 .error(
                     "E-DUPLICATE",
-                    format!("`{}` appears twice in this row", ability_name(cx, label)),
+                    format!("`{ability}` appears twice in this row"),
                     "here",
                 )
                 .with_note("a row has each ability at most once")
-                .with_note(
-                    "a row variable (`e` in `{A | e}`) can't stand for a signature that \
-                     already contains `A`",
-                ));
+                .with_note(format!(
+                    "a row variable (`e` in `{{{ability} | e}}`) can't stand for a row that \
+                     has `{ability}` already: a function that performs `{ability}` itself \
+                     and adds what its argument performs to the same row was given an \
+                     argument that performs `{ability}` too"
+                ))
+                .with_note(format!(
+                    "give that argument an ability of its own in place of `{ability}` and \
+                     handle it round the call, or call a function whose argument may \
+                     perform `{ability}`"
+                )));
         }
     }
     Ok(())
@@ -850,7 +858,7 @@ pub(crate) fn comp_result_term(cx: &Ctx, term: &Rc<Term>) -> Option<Rc<Term>> {
     (args.len() == arity).then(|| args[0].clone())
 }
 
-fn ability_name(cx: &Ctx, label: &Label) -> String {
+pub(crate) fn ability_name(cx: &Ctx, label: &Label) -> String {
     if label.ability == REC {
         return "Partial".to_string();
     }

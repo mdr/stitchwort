@@ -271,7 +271,8 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| [`Http.serve`], for a service written as a function from a request to
 --| its response. Use it when the handlers perform an ability of the
 --| program's own: the ability goes on `respond`'s arrow, and is handled
---| round the server.
+--| round the server. `respond` may perform `IO` itself as well, so a
+--| handler can print.
 --|
 --| ```
 --| def respond (request: Http.Request): {Throw Http.ApiError, Fail, Log} Http.Response :=
@@ -288,7 +289,7 @@ def Http.serveOver (host: Http.Serve.Host r) (reach: Net.Interface) (port: Nat)
 --| the request in hand is answered: it asks for a clean stop
 --| ([`Net.stopCleanly`]) within `settings.stopTime`, and a request still
 --| arriving then is given a quarter of that to finish before its 408.
-def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response)
+def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface := Net.Interface.Loopback) (settings: Http.Serve.Settings := {}):
     {IO, Fail, Partial | e} () :=
   Http.serveNaming (_ => "a request") port respond reach settings
@@ -301,7 +302,7 @@ def Http.serveWith (port: Nat := 8080) (respond: Http.Request → {Throw Http.Ap
 --| the client's text, which could forge a line. The host keeps the name
 --| while the handler runs (host operation `stop.doing`).
 def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
-    (respond: Http.Request → {Throw Http.ApiError, Fail | e} Http.Response)
+    (respond: Http.Request → {Throw Http.ApiError, Fail, IO | e} Http.Response)
     (reach: Net.Interface) (settings: Http.Serve.Settings):
     {IO, Fail, Partial | e} () :=
   Net.stopCleanly settings.stopTime
@@ -329,9 +330,10 @@ def Http.serveNaming (naming: Http.Request → Text) (port: Nat)
 --| `reach` is `Net.Interface.Everywhere`, which a container needs.
 --|
 --| Whatever the routes' handlers perform besides refusing and failing
---| (`e`) is for the caller to handle, round the whole server. When they
---| perform an ability of the program's own, write the service as a
---| function and serve it with [`Http.serveWith`], which this calls.
+--| (`e`) is for the caller to handle, round the whole server, and can't
+--| be `IO`, which the server performs itself (`E-DUPLICATE`). When they
+--| print, or perform an ability of the program's own, write the service
+--| as a function and serve it with [`Http.serveWith`], which this calls.
 --|
 --| It returns when the program is asked to stop (SIGTERM or SIGINT), once
 --| the request in hand is answered ([`Http.serveWith`]).
@@ -419,6 +421,47 @@ def Http.Tests.Serve.hi: Text :=
 def Http.Tests.Serve.statuses (run: Http.Tests.Serve.Run): List Text :=
   run.heard.map (heard => ((heard.splitOnce "\r\n").map (.fst)).getOr heard)
 
+--| [`Http.serveWith`] of a responder that prints, where no socket can be
+--| opened ([`IO.simulate`] answers every host operation `Absent`): what it
+--| printed, and how the server ended.
+def Http.Tests.Serve.withoutSockets(): {Partial} Pair (List Text) (Result () Text) :=
+  let printing := (request: Http.Request) =>
+    IO.print "asked for ${request.path.length} segment"
+    Http.Tests.Serve.respond request
+  IO.simulate [] (() => Fail.toResult (() => Http.serveWith printing))
+
+--| The lines of a service whose responder performs an ability of its own
+--| (`Emit Text`, a line for each request), over [`Http.serveWith`]'s loop
+--| on scripted callers: the server's first line, the responder's, and
+--| the server's last once the callers run out.
+def Http.Tests.Serve.logged (callers: List (List Net.Step)): {Partial} List Text :=
+  let logging := (request: Http.Request) =>
+    Emit.emit "asked for ${request.path.length} segment"
+    Http.Tests.Serve.respond request
+  let ran := Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.scriptedTimed Net.Faults.none callers (() =>
+      Emit.toListIn (() =>
+        Fail.toResult (() =>
+          Http.serveOver
+            {
+              now = () => Clock.now (),
+              elapsed = () => Clock.elapsed (),
+              pause = duration => Clock.pause duration,
+              say = line => Emit.emit line
+            }
+            Net.Interface.Loopback
+            8080
+            {}
+            (request => Http.outcome logging request)))))
+  ran.fst.fst
+
+test "Http.serveWith: a responder that prints is accepted; with no sockets the server fails at once, saying why" :=
+  match Http.Tests.Serve.withoutSockets() with
+    | MkPair printed ended =>
+      printed == [] ∧ ended.mapError (why => why.startsWith "can't listen on port 8080") == Err True
+test "Http.serveWith's loop: a responder's own ability is performed once for each request, in the caller's row" :=
+  Http.Tests.Serve.logged [[Net.Step.Says Http.Tests.Serve.hello.utf8], [Net.Step.Says Http.Tests.Serve.hello.utf8]]
+    == ["listening on 127.0.0.1:8080", "asked for 1 segment", "asked for 1 segment", "stopped"]
 test "Http.serve: a request is answered, the connection closed, and one line printed" :=
   let run := Http.Tests.Serve.run [[Net.Step.Says Http.Tests.Serve.hello.utf8]]
   (run.ended, run.lines, run.heard, run.open)

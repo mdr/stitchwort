@@ -1312,6 +1312,12 @@ pub(super) fn infer_other_global_app(
                 format!("`{}` is an ability, not a type or a value", name.text),
                 "abilities go in a function type's row: `-> {State s} …`",
             )
+            .with_note(format!(
+                "an ability isn't a type, so it can't be a type's argument, and neither can a \
+                 row of them: abilities go on a function's arrow, `A → {{{0}}} B`, so write the \
+                 function that performs `{0}` and give it that type",
+                name.text
+            ))
             .with_kind(Kind::Ability)),
         Global::Op(a, i) if args.is_empty() => {
             let (term, ty) = effects::op_value(cx, *a, *i)?;
