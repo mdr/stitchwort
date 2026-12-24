@@ -5,7 +5,7 @@
 -- Text, State Nat`); the routes' row is worked out from the handlers, and
 -- comes out in the same order whichever ability a handler performs first,
 -- so the routes are found inside `respond` (SW-7986).
-import Std (Emit, Fail, Http, State, Throw, List)
+import Std (Emit, Fail, Http, State, Throw)
 import Std.Http (ApiError, Path, Request, Response, Route)
 import Std.Http.Method (Get, Post)
 
