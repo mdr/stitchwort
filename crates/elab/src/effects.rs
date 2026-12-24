@@ -2252,8 +2252,7 @@ pub fn unpin_goal(cx: &Ctx, goal: &Value, level: usize) -> Result<()> {
 /// lambda whose result is a computation in a row still unknown (its body
 /// only calls effect-polymorphic functions with pure callbacks), the row
 /// is the empty one, so the function is pure and its calls are plain
-/// calls, as a definition's would be. One that is partial and performs
-/// nothing known is `{Partial}`, as if written ([`close_partial_row`]).
+/// calls, as a definition's would be.
 pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
     if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
         return Ok(ty);
@@ -2268,15 +2267,6 @@ pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
     let Some((row, _)) = comp_parts_at(cx, level, &rest)? else {
         return Ok(ty);
     };
-    if row.partial && row.labels.is_empty() {
-        close_tail(cx, &row)?;
-        // Evaluated again also when the row was closed before, so that the
-        // type is what a written one would be, not one that holds the unknown.
-        return match refresh(cx, &row)?.tail {
-            None => cx.eval(&cx.quote_folded(&ty)?),
-            Some(_) => Ok(ty),
-        };
-    }
     if !unknown_bare(cx, &row)? {
         return Ok(ty);
     }
@@ -2304,10 +2294,15 @@ pub fn close_inferred_row(cx: &Ctx, row: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Closes `row`, the row of a lambda found to be partial, if it ends in an
-/// unknown. The unknown may depend on the variables in scope, so left open it
-/// would come apart where one of them is replaced: in the arm of a `match`,
-/// or in a call that gives the lambda around this one its argument.
+/// Closes `row`, the row of a lambda whose body was checked again as partial
+/// (`check::infer::with_own_row`), if it ends in an unknown. The unknown may
+/// depend on the variables in scope, so left open it would come apart where
+/// one of them is replaced: in the arm of a `match`, or in a call that gives
+/// the lambda around this one its argument.
+///
+/// Not for a lambda found partial at once, where a divergence index is in
+/// scope: its row stays open, since a later use may need it wider (`{Partial |
+/// e}` beside a callback in `e`).
 pub(crate) fn close_partial_row(cx: &Ctx, row: &Value) -> Result<()> {
     if let Some(row) = decode_row_value(cx, row)? {
         close_tail(cx, &row)?;
@@ -2315,16 +2310,14 @@ pub(crate) fn close_partial_row(cx: &Ctx, row: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Solves the tail of `row` as the empty row, if it is an unknown. Whether it
-/// was.
-fn close_tail(cx: &Ctx, row: &Row) -> Result<bool> {
-    match &row.tail {
-        Some(tail) if is_unknown(cx, tail)? => {
-            cx.unify_settling(tail, &crate::rows::empty_row_in(cx)?)?;
-            Ok(true)
-        }
-        _ => Ok(false),
+/// Solves the tail of `row` as the empty row, if it is an unknown.
+fn close_tail(cx: &Ctx, row: &Row) -> Result<()> {
+    if let Some(tail) = &row.tail
+        && is_unknown(cx, tail)?
+    {
+        cx.unify_settling(tail, &crate::rows::empty_row_in(cx)?)?;
     }
+    Ok(())
 }
 
 /// The type of divergence indices, if a variable in scope is one: a row
@@ -2409,6 +2402,19 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                 Some(u) => cx.unify(t, u)?,
                 None => false,
             };
+            if !same && is_unknown(cx, t)? {
+                return Err(cx
+                    .error(
+                        "E-ABILITY",
+                        "this may perform abilities that aren't allowed here",
+                        "which abilities it may perform couldn't be worked out",
+                    )
+                    .with_kind(Kind::Ability)
+                    .with_note(
+                        "if this calls a local helper with no type, write the helper's type: \
+                         `let helper: Nat → {Partial} Nat := …`",
+                    ));
+            }
             if !same {
                 return Err(cx
                     .error(

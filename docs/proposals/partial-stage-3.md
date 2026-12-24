@@ -313,9 +313,11 @@ then the narrower one" that tests (D1183) and `main` (stage 2) already use.
 > then performs `Ask`, is checked again in `{Ask | ?r}`, so that the row is
 > `{Ask | e}` in either order (SW-7883). Only a body that failed is checked
 > again, once for each computation in it whose row the lambda's lacked part of
-> (`check::infer::with_own_row`). A row found to be partial is closed there, or
-> at the `let` that binds the lambda, as one with abilities is: an unknown left
-> in it could depend on a variable that a `match` later replaces.
+> (`check::infer::with_own_row`). A row found to be partial there is closed, as
+> one with abilities is: an unknown left in it could depend on a variable that
+> a `match` later replaces. Where an index is in scope the row of a partial
+> lambda stays open, for uses that need it wider, and such a helper called in
+> a `match` arm needs its type written.
 
 The alternative is to make it an error and add syntax to say "`e` is total".
 Every option for that syntax is a new word in rows, and no program needs it.

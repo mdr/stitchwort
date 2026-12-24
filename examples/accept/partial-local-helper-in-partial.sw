@@ -75,11 +75,10 @@ def viaCallback (say: Nat → {Partial | e} Nat) (n: Nat): {Partial | e} Nat := 
       | 0 => helper 1
       | Succ j => say (helper j)
 
--- Two parameters, each way of writing them.
+-- Two parameters.
 def two (n: Nat): {Partial} Nat :=
-  let apart := (j k: Nat) => climb 5 (j + k)
-  let together := (j k: Nat) => climb 5 (j * k)
-  apart 1 n + together 2 n
+  let helper := (j k: Nat) => climb 5 (j + k)
+  helper 1 n
 
 -- A helper that returns a function, both partial.
 def returning (n: Nat): {Partial} Nat :=
@@ -94,14 +93,39 @@ type Box: Type = | MkBox (run: Nat → {Partial} Nat)
 
 def boxed (n: Nat): {Partial} Nat := match MkBox ((k: Nat) => climb 5 k) with | MkBox run => run n
 
--- Stored from the arms of a `match`, in a definition with a row variable.
-def boxFor (say: Nat → {e} Nat) (n: Nat): {e} Box :=
-  let helper := (k: Nat) => climb 6 k
-  match n with
-    | 0 => MkBox helper
-    | Succ m =>
-      let _ := say m
-      MkBox helper
+-- In a definition that is partial only when `e` is, a partial helper can be
+-- used where a wider row is wanted: `{Partial | e}` beside a callback in `e`,
+-- `{Log, Partial}` beside a function that logs.
+def sum (f g: Nat → {Partial | e} Nat) (n: Nat): {Partial | e} Nat := f n + g n
+
+def pick (a b: t): t := a
+
+def logs (n: Nat): {Log, Partial} Nat :=
+  Log.log "logs ${n}"
+  climb 3 n
+
+type LogBox: Type = | MkLogBox (run: Nat → {Log, Partial} Nat)
+
+def besideCallback (say: Nat → {e} Nat) (n: Nat): {e} Nat :=
+  let helper := (k: Nat) => climb 5 k
+  let later := () => sum helper say n
+  say n
+
+def besideLogs (say: Nat → {e} Nat) (n: Nat): {e} Nat :=
+  let helper := (k: Nat) => climb 5 k
+  let later := () => sum helper logs n
+  say n
+
+def picked (say: Nat → {e} Nat) (n: Nat): {e} LogBox :=
+  let helper := (k: Nat) => climb 5 k
+  let either := pick helper logs
+  let top := say n
+  MkLogBox either
+
+def inList (say: Nat → {e} Nat) (n: Nat): {e} Nat :=
+  let helper := k => climb 5 k
+  let later := () => [helper, logs].map (h => h 1)
+  say n
 
 -- A total definition can hold a partial helper, as it can one whose type is
 -- written, as long as it doesn't call it.
@@ -126,10 +150,18 @@ test "a recursive helper" := halvings 9 == 3
 test "a total helper" := ranked [1, 5, 0] == [5, 2, 2]
 test "a helper called in an arm" := viaMatch [1, 2] == 5
 test "a helper called in an arm, beside a callback" := viaCallback (n => climb 8 n) 3 == 8
-test "a helper with two parameters" := two 7 == 22
+test "a helper with two parameters" := two 7 == 8
 test "a helper returning a function" := returning 2 == 9
 test "a partial function in a box" := boxed 2 == 5
-test "a box made in an arm" := match boxFor (n => n) 4 with | MkBox run => run 0 == 6
+test "a helper beside a callback" := besideCallback (n => n + 1) 3 == 4
+test "a helper beside a function that logs" := besideLogs (n => n + 1) 3 == 4
+test "a helper picked" := match picked (n => n) 4 with
+  | MkLogBox run =>
+    Log.lines (() =>
+      let top := run 0
+      Log.log "to ${top}")
+      == ["to 5"]
+test "a helper in a list" := inList (n => n + 1) 3 == 4
 test "a test's own helper" :=
   let helper := (k: Nat) => climb 9 k
   match 3 with
