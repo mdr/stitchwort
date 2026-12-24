@@ -5447,15 +5447,24 @@ fn comp_app_at(
     };
     // Unknowns in the result type are solved from the expected type before
     // checking it doesn't depend on the variables bound here.
-    if let Some(t) = expected
-        && !cx.unify(&result_ty, t)?
-    {
-        let error = cx.mismatch(t, &result_ty);
-        if let Some(first) = bound.first() {
-            cx.reset(first.mark);
+    let result_ty = match expected {
+        Some(t) if !cx.unify(&result_ty, t)? => {
+            // As where nothing performs, a type the queue has still to settle
+            // (`?t 1`, for a local helper's call `h 1` that gives a number
+            // literal whose type isn't known yet) is waited for.
+            let mismatch = crate::queue::Failure::Mismatch;
+            if !crate::queue::compare_waiting(cx, &result_ty, t, mismatch)? {
+                let error = cx.mismatch(t, &result_ty);
+                if let Some(first) = bound.first() {
+                    cx.reset(first.mark);
+                }
+                return Err(error);
+            }
+            // The two are one type once the queue is settled.
+            t.clone()
         }
-        return Err(error);
-    }
+        _ => result_ty,
+    };
     let result = wrap(cx, row, bound, result, &result_ty)?;
     Ok((result, result_ty, written))
 }
