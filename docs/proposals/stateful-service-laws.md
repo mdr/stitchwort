@@ -1,7 +1,7 @@
 # Laws about a service whose handlers keep state
 
-**Status:** built for one ability (SW-7967, 24 December 2026). Nothing in the compiler or
-in the laws changed. Probes: [stateful-service-laws/](stateful-service-laws/),
+**Status:** built (SW-7967, 24 December 2026), with nothing in the compiler or in the
+laws changed, for one ability; for two or more since SW-7986 (the last section). Probes: [stateful-service-laws/](stateful-service-laws/),
 each run on main of 24 December (`9e588d45b8`).
 
 ## The problem
@@ -145,3 +145,8 @@ service with two abilities keeps its list inside `respond` and has its
 theorem over `_`, as the ledger does. Probe 4 is its test, and the
 desk's theorem over `_` its goal. It changes generated terms and gets
 its own review.
+
+Built ([row-tail-order.md](row-tail-order.md), "What was built"). The
+guide's desk, unchanged, now ends with `lookingWritesNothing` over `_`,
+and probe 4 is `examples/accept/row-order-two-abilities.sw`. "What it
+doesn't do" above describes the compiler before that.

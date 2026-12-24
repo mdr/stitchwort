@@ -1,0 +1,11 @@
+# cmp.sh FILE: run on both compilers and every runner, print differences
+S=/private/tmp/claude-550/s/318779087158/scratchpad/lane-7986-review
+export STITCHWORT_STD_DIR=/Users/agent/repos/mdr/stitchwort/.claude/worktrees/SW-7986-review/crates/elab/src/std
+f=$1; b=$(basename $f .sw)
+for mode in "" --machine --native --js --reference; do
+  timeout 100 /private/tmp/claude-550/s/318779087158/scratchpad/ver-batch39/stitchwort run $mode $f > $S/out/$b.base$mode.txt 2>&1; echo "exit $?" >> $S/out/$b.base$mode.txt
+  timeout 100 $S/new run $mode $f > $S/out/$b.new$mode.txt 2>&1; echo "exit $?" >> $S/out/$b.new$mode.txt
+  if cmp -s $S/out/$b.base$mode.txt $S/out/$b.new$mode.txt && cmp -s $S/out/$b.base.txt $S/out/$b.new$mode.txt; then echo "same [$mode]"; else echo "DIFF [$mode]"; fi
+done
+cat $S/out/$b.new.txt
+STITCHWORT_RETRY_METRICS=trace timeout 100 $S/new check $f 2>&1 | grep -a "row_order" | head -40

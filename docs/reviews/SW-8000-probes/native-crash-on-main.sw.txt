@@ -1,0 +1,10 @@
+namespace CrashBase
+
+import Std (Bytes, IO, List, Nat, Option, Text)
+
+def main (): {IO} () :=
+  let n := ((IO.readLine ()).flatMap (line => line.trim.toNat)).getOr 0
+  let p := "pw".utf8
+  let rep := Text.repeat "ab"
+  IO.print "a ${([1].map rep).length}"
+  IO.print "b ${([Nat.pow 2 (n + 67)].map rep).length}"

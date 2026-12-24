@@ -1,0 +1,39 @@
+namespace Edges
+
+import Std (Bytes, Crypto, IO, List, Nat, Option, Text)
+
+def hex (bytes: Bytes): Text :=
+  let digit := (n: Nat) => "0123456789abcdef".slice n (n + 1)
+  Text.concat (bytes.toNats.map (byte => digit (byte / 16) ++ digit (byte % 16)))
+
+def counting (start count: Nat): Bytes := Bytes.fromNats (List.range start (start + count))
+
+def hmacAsDefined (key message: Bytes): Bytes := Crypto.Hmac.over Crypto.Sha256.asDefined key message
+
+def main (): {IO} () :=
+  let n := ((IO.readLine ()).flatMap (line => line.trim.toNat)).getOr 0
+  let big := counting 0 (n * 1000)
+  IO.print "sha0 ${hex (Crypto.sha256 Bytes.empty)}"
+  IO.print "sha70000 ${hex (Crypto.sha256 big)}"
+  IO.print "shaslice ${hex (Crypto.sha256 ((big.drop 3).take 119))}"
+  IO.print "shaslice2 ${hex (Crypto.sha256 (big.slice 1000 1064))}"
+  IO.print "shaslicedef ${hex (Crypto.Sha256.asDefined (big.slice 1000 1064))}"
+  IO.print "hmac_k0 ${hex (Crypto.hmacSha256 Bytes.empty Bytes.empty)}"
+  IO.print "hmac_k64 ${hex (Crypto.hmacSha256 (big.slice 5 69) (big.slice 0 1))}"
+  IO.print "hmac_k65 ${hex (Crypto.hmacSha256 (big.slice 5 70) (big.slice 0 300))}"
+  IO.print "hmac_k65def ${hex (hmacAsDefined (big.slice 5 70) (big.slice 0 300))}"
+  IO.print "hmac_k1000 ${hex (Crypto.hmacSha256 (big.slice 0 1000) (big.slice 0 5000))}"
+  IO.print "pb0 ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) (n - n))}"
+  IO.print "pb1 ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) 1)}"
+  IO.print "pb2 ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) 2)}"
+  IO.print "pb3 ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) 3)}"
+  IO.print "pb_n1000 ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) (n * 1000))}"
+  IO.print "pb_empty ${hex (Crypto.pbkdf2HmacSha256 Bytes.empty Bytes.empty 5)}"
+  IO.print "pb_longpw ${hex (Crypto.pbkdf2HmacSha256 (big.slice 0 200) (big.slice 0 100) 7)}"
+  -- a small count reached through big numbers
+  let huge := Nat.pow 2 n
+  IO.print "pb_bigsmall ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) (huge + 3 - huge))}"
+  IO.print "pb_bigmod ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) ((huge * huge + 3) % huge))}"
+  IO.print "pb_bigdiv ${hex (Crypto.pbkdf2HmacSha256 (big.slice 1 9) (big.slice 20 36) ((huge * 3) / huge))}"
+  IO.print "xor ${hex (Crypto.xor (big.slice 1 9) (big.slice 250 253))}|${hex (Crypto.xor Bytes.empty (big.slice 250 253))}|${hex (Crypto.xor (big.slice 250 260) (big.slice 2 12))}"
+  IO.print "same ${Crypto.sameBytes Bytes.empty Bytes.empty} ${Crypto.sameBytes (big.slice 0 5) (big.slice 256 261)} ${Crypto.sameBytes (big.slice 0 5) (big.slice 256 262)} ${Crypto.sameBytes (big.slice 0 5) (big.slice 1 6)} ${Crypto.sameBytes (big.slice 0 5) Bytes.empty}"

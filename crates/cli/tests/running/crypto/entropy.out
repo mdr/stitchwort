@@ -1,0 +1,5 @@
+lengths: [Some 0, Some 1, Some 18, Some 1024, None, None, None]
+two draws the same: False, all zero: False
+two draws under one handler the same: False
+host, absent: Absent
+host, -1: Absent

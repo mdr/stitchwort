@@ -991,10 +991,24 @@ pub enum BytesNative {
     ToText,
     /// `Bytes.toTextLossy`: U+FFFD for each maximal ill-formed part.
     ToTextLossy,
+    /// `Crypto.sha256` (FIPS 180-4), by the `sha2` crate
+    /// ([`crate::crypto`], where the trusted code is listed).
+    Sha256,
+    /// `Crypto.hmacSha256` (RFC 2104), by the `hmac` crate.
+    HmacSha256,
+    /// `Crypto.pbkdf2HmacSha256` (RFC 8018 §5.2, one block), a loop over
+    /// the `hmac` crate.
+    Pbkdf2HmacSha256,
+    /// `Crypto.sameBytes`: `==`, in time that depends only on the lengths,
+    /// by the `subtle` crate.
+    SameBytes,
+    /// `Crypto.xor`: byte by byte, as long as the shorter, with no branch
+    /// on a byte.
+    Xor,
 }
 
 impl BytesNative {
-    pub const ALL: [BytesNative; 16] = [
+    pub const ALL: [BytesNative; 21] = [
         BytesNative::FromList,
         BytesNative::ToList,
         BytesNative::Length,
@@ -1011,6 +1025,11 @@ impl BytesNative {
         BytesNative::Utf8,
         BytesNative::ToText,
         BytesNative::ToTextLossy,
+        BytesNative::Sha256,
+        BytesNative::HmacSha256,
+        BytesNative::Pbkdf2HmacSha256,
+        BytesNative::SameBytes,
+        BytesNative::Xor,
     ];
 
     /// How many runtime arguments it takes.
@@ -1023,14 +1042,18 @@ impl BytesNative {
             | BytesNative::Concat
             | BytesNative::Utf8
             | BytesNative::ToText
-            | BytesNative::ToTextLossy => 1,
+            | BytesNative::ToTextLossy
+            | BytesNative::Sha256 => 1,
             BytesNative::Get
             | BytesNative::Take
             | BytesNative::Drop
             | BytesNative::Append
             | BytesNative::StartsWith
-            | BytesNative::DecEq => 2,
-            BytesNative::Slice | BytesNative::Find => 3,
+            | BytesNative::DecEq
+            | BytesNative::HmacSha256
+            | BytesNative::SameBytes
+            | BytesNative::Xor => 2,
+            BytesNative::Slice | BytesNative::Find | BytesNative::Pbkdf2HmacSha256 => 3,
         }
     }
 }
@@ -1108,6 +1131,31 @@ const BYTES_NATIVES: &[(Builtin, BytesNative, &str)] = &[
         Builtin::BytesToTextLossy,
         BytesNative::ToTextLossy,
         "8fa501632345a0faed659f359b0835a851a6393ed209f17a8690dc43fef64228",
+    ),
+    (
+        Builtin::CryptoSha256,
+        BytesNative::Sha256,
+        "c6b51e1fb4e37c62af6470f31879b59638f5f0a746e24c492d668ebf4135eecf",
+    ),
+    (
+        Builtin::CryptoHmacSha256,
+        BytesNative::HmacSha256,
+        "0836af6fb439f8956ad4b5c57640bff8e611ff3c3ff3ecb1a5503d397d4bcf6e",
+    ),
+    (
+        Builtin::CryptoPbkdf2HmacSha256,
+        BytesNative::Pbkdf2HmacSha256,
+        "fc47aeb239a416903dddc758b79364decfd73cf581d03b2a2da5dd18c96af8a5",
+    ),
+    (
+        Builtin::CryptoSameBytes,
+        BytesNative::SameBytes,
+        "4727f62be1333265b4cd6c2e865f8446e3b79458439b091cc95e3fc3dc9c914a",
+    ),
+    (
+        Builtin::CryptoXor,
+        BytesNative::Xor,
+        "0f335776fae6cd104e31bf00484099f8f48999a0f7f12147825de8d578b4fef0",
     ),
 ];
 

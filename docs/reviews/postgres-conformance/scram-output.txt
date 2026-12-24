@@ -1,0 +1,6 @@
+the right password: signed in, [["desk", "scram-sha-256"]]
+the right password again: signed in, [["desk", "scram-sha-256"]]
+a wrong password: sign-in refused: error 28P01
+no password: the server asks for a password, and the settings send none
+a limit of 1,000 iterations: sign-in abandoned: the server names more than 1000 iterations, the settings' scramRoundsAtMost
+at least 5,000 iterations: sign-in abandoned: the server names fewer than 5000 iterations, the settings' scramRoundsAtLeast

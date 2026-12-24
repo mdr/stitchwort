@@ -1,0 +1,15 @@
+import base64, random
+random.seed(8000)
+cases=[bytes(random.randrange(256) for _ in range(n)) for n in range(0,40)]
+print("namespace B64\n\nimport Std (Base64, Bytes, IO, List, Nat, Option, Text)\n")
+print("def samples: List (List Nat, Text) := [")
+print(",\n".join('  (%s, "%s")'%(list(c), base64.b64encode(c).decode()) for c in cases))
+print("]\n")
+bad=["Zg","Zg=","Zh==","Zm9=","Z===","====","=Zg=","Zg==Zg==","Zm9v\\n","Zm 9v","Zm9-","Zm9_","Zg=v","Z","Zm9vZ","Zm9vZg","Zm9vZg=","Zm9vZh==","Zm9vZm9=", "Zm9vZg==Zm9v", "Zm9v====", "Zg==\\u{0}"]
+ok=[t for t in bad if False]
+print("def bad: List Text := [%s]\n"%", ".join('"%s"'%b for b in bad))
+print('''def main (): {IO} () :=
+  let wrong := samples.filter ((bytes, text) =>
+    Base64.encode (Bytes.fromNats bytes) ≠ text ∨ Base64.decode text ≠ Some (Bytes.fromNats bytes))
+  IO.print "of ${samples.length} random cases, ${wrong.length} differ from Python's"
+  IO.print "bad texts read: ${bad.filter (text => (Base64.decode text).isSome)}"''')

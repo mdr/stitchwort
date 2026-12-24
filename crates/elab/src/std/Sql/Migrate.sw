@@ -625,7 +625,7 @@ def Sql.Migrate.catalogue (connection: Postgres.Connection):
 --| database to connect to first (`postgres`, say); the scratch database
 --| is named from the clock.
 def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Migration):
-    {Net, Clock} Result Sql.Migrate.Read Text :=
+    {Net, Clock, Entropy} Result Sql.Migrate.Read Text :=
   let scratch := "stitchwort_scratch_${(Clock.elapsed ()).toMicros}"
   match Postgres.connect settings with
     | Err failure => Err failure.describe
@@ -656,7 +656,7 @@ def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Mig
 --| What the migrations in `folder` make, on the server at `host`, and
 --| the text of the schema file that says it.
 def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
-    {Net, Clock, Files} Result (Sql.Migrate.Read, Text) Text :=
+    {Net, Clock, Entropy, Files} Result (Sql.Migrate.Read, Text) Text :=
   let migrations <- Sql.Migrate.files folder.toPath
   let read <- Sql.Migrate.schemaOf
     { address = { host, port = port.toNat.getOr 5432 }, user, database = "postgres" }
@@ -682,7 +682,7 @@ def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
 --|
 --| It prints what it did, and what the schema can't say. `Ok` when all
 --| went well.
-def Sql.Migrate.command (arguments: List Text): {Net, Clock, Files, IO} Result () Text := match arguments with
+def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
   | ["schema", "--check", host, port, user, folder, out, ..space] =>
     let (_, text) <- Sql.Migrate.written host port user folder space.head
     (match Files.read out.toPath with

@@ -118,6 +118,11 @@ const LIBRARY: &[Builtin] = &[
     Builtin::TextUtf8,
     Builtin::BytesToText,
     Builtin::BytesToTextLossy,
+    Builtin::CryptoSha256,
+    Builtin::CryptoHmacSha256,
+    Builtin::CryptoPbkdf2HmacSha256,
+    Builtin::CryptoSameBytes,
+    Builtin::CryptoXor,
     Builtin::SafeNat,
     Builtin::SafeInt,
     Builtin::Map,
@@ -549,6 +554,14 @@ builtins! {
     TextUtf8 = "Text.utf8": Def,
     BytesToText = "Bytes.toText": Def,
     BytesToTextLossy = "Bytes.toTextLossy": Def,
+    // SHA-256 and what is built on it (std/Crypto/Crypto.sw): defined in the
+    // library from the standards, and run as library code (`sha2`, `hmac`,
+    // `subtle`) by the runtime, never by the kernel.
+    CryptoSha256 = "Crypto.sha256": Def,
+    CryptoHmacSha256 = "Crypto.hmacSha256": Def,
+    CryptoPbkdf2HmacSha256 = "Crypto.pbkdf2HmacSha256": Def,
+    CryptoSameBytes = "Crypto.sameBytes": Def,
+    CryptoXor = "Crypto.xor": Def,
     // The effect machinery
     Comp = "Effect.Comp": Data,
     Done = "Done": Ctor(Builtin::Comp),

@@ -1,4 +1,4 @@
-import Postgres.Frontend (Password, Bind, Describe, Execute, Sync)
+import Postgres.Frontend (Password, SaslInitial, SaslResponse, Bind, Describe, Execute, Sync)
 import Postgres.Auth (Accepted, Cleartext, Sasl, SaslContinue, SaslFinal, Unsupported)
 import Postgres.Backend (
   Authentication,
@@ -18,7 +18,9 @@ import Postgres.Backend (
 )
 import Postgres.Outcome (Answered, Failed, OutOfStep)
 import Postgres.Exchange.Phase (Parsing, Binding, Describing, Receiving, Completed, Refusing, Done)
-import Postgres.SignIn.Step (Listen, Reply, SignedIn, Rejected, NoPassword, UnknownMethod, Astray)
+import Postgres.SignIn.Step (Listen, Reply, SignedIn, Rejected, NoPassword, UnknownMethod, Abandoned, Astray)
+import Postgres.SignIn.Stage (Unasked, Begun, Proving, ServerProved)
+import Postgres.Scram.Refusal (NotOffered, AskedInClear, NotAsked, ServerUnproven)
 
 --| One exchange with a PostgreSQL server, as a state machine over its
 --| messages: what is sent for a statement, and what the server's answers
@@ -338,12 +340,25 @@ type Postgres.SignIn.Step =
   | Rejected (error: Postgres.Error) -- the server refused, and closes the connection
   | NoPassword -- the server asks for a password and none was given
   | UnknownMethod (method: Text) -- the server asks for a sign-in this client can't do
+  | Abandoned (why: Postgres.Scram.Refusal) -- this client gave up: the password or the server couldn't be trusted to the exchange
   | Astray (why: Text) -- the server broke the protocol's order
 
---| Where signing in has got to. The last four steps are final: the
+--| How far SCRAM has got ([`Postgres.Scram`]).
+type Postgres.SignIn.Stage =
+  | Unasked -- the server hasn't asked for it
+  | Begun (started: Postgres.Scram.Started) -- our first message is sent
+  | Proving (proved: Postgres.Scram.Proved) -- our proof is sent, and the server owes its own
+  | ServerProved -- the server's signature was right
+
+--| Where signing in has got to. The last five steps are final: the
 --| connection is to be closed, and every later message gets the same step.
 type Postgres.SignIn = {
   password: Option Secret,
+  clear: Bool, -- whether the password may be sent as it is
+  nonce: Option Postgres.Scram.Nonce, -- for SCRAM, which can't be spoken without one
+  leastRounds: Nat, -- the fewest iterations a server may name for SCRAM
+  mostRounds: Nat, -- the most
+  stage: Postgres.SignIn.Stage,
   replied: Bool,
   accepted: Bool,
   settings: List (Text, Text), -- newest first
@@ -355,9 +370,41 @@ type Postgres.SignIn = {
 --| ([`Postgres.Frontend.startup`]) was sent. With a password, it is sent
 --| as it is if the server asks for one in cleartext; with `None`, none is
 --| ever sent. The server chooses the method, so give a password only on a
---| connection that may carry it.
-def Postgres.SignIn.start (password: Option Secret): Postgres.SignIn :=
-  { password, replied = False, accepted = False, settings = [], key = None, ended = None }
+--| connection that may carry it. This one can't speak SCRAM
+--| ([`Postgres.SignIn.proving`] can).
+def Postgres.SignIn.start (password: Option Secret): Postgres.SignIn := {
+  password,
+  clear = True,
+  nonce = None,
+  leastRounds = 0,
+  mostRounds = 0,
+  stage = Unasked,
+  replied = False,
+  accepted = False,
+  settings = [],
+  key = None,
+  ended = None
+}
+
+--| Signing in with a password by SCRAM-SHA-256, with `nonce` fresh for
+--| this sign-in, refusing a server that names fewer than `leastRounds` or more than `mostRounds`
+--| iterations. The server must prove it knows the password before it is
+--| believed: one that lets us in without asking is refused. With `clear`,
+--| the password is also sent as it is to a server that asks for that, and
+--| a server that asks for nothing is believed, as
+--| [`Postgres.SignIn.start`] has it.
+def Postgres.SignIn.proving (password: Secret) (clear: Bool)
+    (nonce: Postgres.Scram.Nonce) (leastRounds mostRounds: Nat):
+    Postgres.SignIn :=
+  { Postgres.SignIn.start (Some password) | clear, nonce = Some nonce, leastRounds, mostRounds }
+
+--| Whether the server may now be believed when it says the sign-in is
+--| accepted: it has proved itself by SCRAM, or it was never asked to and
+--| the settings don't demand it.
+def Postgres.SignIn.mayAccept (signIn: Postgres.SignIn): Bool := match signIn.stage with
+  | ServerProved => True
+  | Unasked => signIn.clear ∨ signIn.password.isNone
+  | _ => False
 
 --| Signing in, ended with `step`.
 def Postgres.SignIn.end (signIn: Postgres.SignIn) (step: Postgres.SignIn.Step):
@@ -365,9 +412,10 @@ def Postgres.SignIn.end (signIn: Postgres.SignIn) (step: Postgres.SignIn.Step):
   (step, { signIn | ended = Some step })
 
 --| What to do after the server's next message, and where signing in is
---| then. Trust and a cleartext password are the methods spoken; SCRAM's
---| messages can be read and written, but its arithmetic isn't here, so a
---| server that asks for it gets `UnknownMethod`.
+--| then. Trust, a cleartext password and SCRAM-SHA-256 are the methods
+--| spoken. "Accepted" is believed only when [`Postgres.SignIn.mayAccept`]
+--| says so: after SCRAM has begun, only once the server's signature was
+--| right.
 def Postgres.SignIn.hear (signIn: Postgres.SignIn) (message: Postgres.Backend):
     (Postgres.SignIn.Step, Postgres.SignIn) :=
   match signIn.ended with
@@ -381,15 +429,48 @@ def Postgres.SignIn.hear (signIn: Postgres.SignIn) (message: Postgres.Backend):
           if signIn.accepted then astray
           else
             match request with
-              | Accepted => (Listen, { signIn | accepted = True })
+              | Accepted =>
+                if signIn.mayAccept then (Listen, { signIn | accepted = True })
+                else
+                  signIn.end
+                    (Abandoned
+                      (match signIn.stage with
+                        | Unasked => NotAsked
+                        | _ => ServerUnproven))
               | Cleartext =>
                 match signIn.password with
                   | None => signIn.end NoPassword
                   | Some password =>
-                    if signIn.replied then astray else (Reply (Password password), { signIn | replied = True })
-              | Sasl mechanisms => signIn.end (UnknownMethod "SASL (${Text.joinWith mechanisms ", "})")
-              | SaslContinue _ => astray
-              | SaslFinal _ => astray
+                    if signIn.replied then astray
+                    else if ¬signIn.clear then signIn.end (Abandoned AskedInClear)
+                    else (Reply (Password password), { signIn | replied = True })
+              | Sasl mechanisms =>
+                match (signIn.password, signIn.nonce) with
+                  | (None, _) => signIn.end NoPassword
+                  | (Some _, None) => signIn.end (UnknownMethod "SASL (${Text.joinWith mechanisms ", "})")
+                  | (Some _, Some nonce) =>
+                    if signIn.replied then astray
+                    else if ¬("SCRAM-SHA-256" ∈ mechanisms) then signIn.end (Abandoned (NotOffered mechanisms))
+                    else
+                      let (first, started) := Postgres.Scram.start nonce
+                      (Reply (SaslInitial "SCRAM-SHA-256" first), { signIn | replied = True, stage = Begun started })
+              | SaslContinue data =>
+                match (signIn.stage, signIn.password) with
+                  | (Begun started, Some password) =>
+                    let proof :=
+                      (Postgres.Scram.readServerFirst started signIn.leastRounds signIn.mostRounds data).flatMap
+                        (challenge => Postgres.Scram.prove challenge password)
+                    match proof with
+                      | Err why => signIn.end (Abandoned why)
+                      | Ok (final, proved) => (Reply (SaslResponse final), { signIn | stage = Proving proved })
+                  | _ => astray
+              | SaslFinal data =>
+                match signIn.stage with
+                  | Proving proved =>
+                    match Postgres.Scram.checkServerFinal proved data with
+                      | Err why => signIn.end (Abandoned why)
+                      | Ok _ => (Listen, { signIn | stage = ServerProved })
+                  | _ => astray
               | Unsupported method => signIn.end (UnknownMethod "method ${method}")
         | ParameterStatus name value =>
           if ¬signIn.accepted ∨ 1000 ≤ signIn.settings.length then astray
