@@ -44,68 +44,46 @@ type Depot = {
   stages: List Stage := []
 }
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
-  table = "parcels",
-  column = Sql.field (.courier),
-  rows = .parcels,
-  target = "couriers",
-  key = Sql.field (.id),
-  targetRows = .couriers
-}
+def Depot.carriedBy: Sql.Link Depot Parcel Courier :=
+  Sql.link "parcels" (.parcels) (.courier) "couriers" (.couriers) (.id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := {
-  table = "events",
-  column = Sql.field (.parcel),
-  rows = .events,
-  target = "parcels",
-  key = Sql.field (.id),
-  targetRows = .parcels
-}
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.parcel) "parcels" (.parcels) (.id)
 
-def Couriers.table: Sql.Table Depot Courier := {
-  name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  whole = courier => byComputing,
-  key = Sql.unique (.id),
-  referredBy = [Depot.carriedBy.back],
-  rows = .couriers,
-  put = depot rows => { depot | couriers = rows },
-  stored = depot rows => byComputing
-}
+def Couriers.table: Sql.Table Depot Courier :=
+  Sql.table "couriers"
+    (.couriers)
+    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (whole := courier => byComputing)
+    (key := (.id))
+    |> .withReferrer Depot.carriedBy
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
-    |> .with (.id)
-    |> .with (.tracking)
-    |> .with (.owner)
-    |> .with (.grams)
-    |> .with (.courier)
-    |> .with (.delivered),
-  whole = parcel => byComputing,
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.tracking)],
-  references = [Depot.carriedBy.out],
-  referredBy = [Depot.eventOf.back],
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table "parcels"
+    (.parcels)
+    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+      { id, tracking, owner, grams, courier, delivered })
+      |> .with (.id)
+      |> .with (.tracking)
+      |> .with (.owner)
+      |> .with (.grams)
+      |> .with (.courier)
+      |> .with (.delivered))
+    (whole := parcel => byComputing)
+    (key := (.id))
+    |> .withUnique (.tracking)
+    |> .withReference Depot.carriedBy
+    |> .withReferrer Depot.eventOf
 
-def Events.table: Sql.Table Depot Event := {
-  name = "events",
-  shape = Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
-    |> .with (.id)
-    |> .with (.parcel)
-    |> .with (.kind),
-  whole = event => byComputing,
-  key = Sql.unique (.id),
-  references = [Depot.eventOf.out],
-  rows = .events,
-  put = depot rows => { depot | events = rows },
-  stored = depot rows => byComputing
-}
+def Events.table: Sql.Table Depot Event :=
+  Sql.table "events"
+    (.events)
+    (Sql.Shape.of ((id parcel: Nat) (kind: Text) => { id, parcel, kind })
+      |> .with (.id)
+      |> .with (.parcel)
+      |> .with (.kind))
+    (whole := event => byComputing)
+    (key := (.id))
+    |> .withReference Depot.eventOf
 
 -- The database's tables, as data. Here by hand; a tool may write it from
 -- the migrations later.
@@ -167,7 +145,7 @@ def parcelsOf (owner: Text) (atLeast: Nat): Sql.Ordered Depot Parcel Parcel :=
 def book (parcel: Parcel): Sql.Write Depot := Parcels.table.insert parcel
 
 def deliver (id event: Nat): Sql.Write Depot :=
-  Parcels.table.set [Sql.to (.delivered) True] ((Sql.is id).on (.id))
+  Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is id)
     |> .then (Events.table.insert { id = event, parcel = id, kind = "delivered" })
 
 def depot: Depot := {
@@ -214,11 +192,11 @@ test "both or neither: no such parcel, so no event and nothing saved" :=
   (deliver (id := 9) (event := 1)).leaves depot == depot
 
 test "a courier with parcels can't be deleted" :=
-  ((Couriers.table.delete ((Sql.is 7).on (.id))).apply depot).map (.couriers.length)
+  ((Couriers.table.delete (.id) (Sql.is 7)).apply depot).map (.couriers.length)
     == Err (StillUsed "couriers" "parcels" "courier")
 
 test "a courier with none can" :=
-  ((Couriers.table.delete ((Sql.is 8).on (.id))).apply depot).map (.couriers.map .id) == Ok [7]
+  ((Couriers.table.delete (.id) (Sql.is 8)).apply depot).map (.couriers.map .id) == Ok [7]
 
 test "a null passes neither a condition nor its opposite" :=
   let with7: Sql.Condition Parcel := (Sql.is (Some 7)).on (.courier)

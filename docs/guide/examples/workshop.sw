@@ -43,41 +43,28 @@ type Shop = { jobs: List Job, charges: List Charge }
 
 -- begin tables
 --| A charge is for a job: `charges.job` refers to `jobs.id`.
-def Shop.chargeOf: Sql.Link Shop Charge Job := {
-  table = "charges",
-  column = Sql.field (.job),
-  rows = .charges,
-  target = "jobs",
-  key = Sql.field (.id),
-  targetRows = .jobs
-}
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
-def Jobs.table: Sql.Table Shop Job := {
-  name = "jobs",
-  shape = Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
-    |> .with (.id)
-    |> .with (.bike)
-    |> .with (.owner)
-    |> .with (.done),
-  whole = job => byComputing,
-  key = Sql.unique (.id),
-  made = Some (Sql.column (.id)),
-  referredBy = [Shop.chargeOf.back],
-  rows = .jobs,
-  put = shop rows => { shop | jobs = rows },
-  stored = shop rows => byComputing
-}
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReferrer Shop.chargeOf
 
-def Charges.table: Sql.Table Shop Charge := {
-  name = "charges",
-  shape = Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence),
-  whole = charge => byComputing,
-  key = Sql.unique (.job),
-  references = [Shop.chargeOf.out],
-  rows = .charges,
-  put = shop rows => { shop | charges = rows },
-  stored = shop rows => byComputing
-}
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+    |> .withReference Shop.chargeOf
 -- end tables
 
 -- begin schema
@@ -139,7 +126,7 @@ def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, o
 
 --| Marks a job done and records its charge, both or neither.
 def finish (id pence: Nat): Sql.Write Shop :=
-  Jobs.table.set [Sql.to (.done) True] ((Sql.is id).on (.id)) |> .then (Charges.table.insert { job = id, pence })
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 -- end writes
 
 -- begin model-tests
@@ -290,10 +277,10 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
 
 --| Booking keeps the rule, whichever number the database gives: the new
 --| job isn't done.
-theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: shop.Charged)
-    (done: (book bike owner).apply id shop = Ok after):
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
     after.Charged :=
-  (rewrite (book bike owner).saves id shop after done then
+  (rewrite (book bike owner).savedIs shop id after done then
     (j member wasDone =>
       match member with
         | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
@@ -317,10 +304,9 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match saved: (book booking.bike booking.owner).apply
-            ((book booking.bike booking.owner).above shop + way.gap)
-            shop with
-            | Ok after => bookCharged shop after booking.bike booking.owner _ before saved
+          match ran: (book booking.bike booking.owner).onModel way shop with
+            | Ok (id, after) =>
+              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
@@ -328,7 +314,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: (way.arrange ((jobById id).rows shop)).head with
+                match found: (jobById id).first.means way shop with
                   | None => before
                   | Some job =>
                     match saved: (finish id bill.pence.toNat).apply shop with

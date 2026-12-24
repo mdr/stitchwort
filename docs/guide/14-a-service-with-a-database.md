@@ -31,52 +31,41 @@ A row of a table is a record. `Shop` is the model: all the service's tables, eac
 <!-- snippet: workshop.sw#tables -->
 ```stitchwort
 --| A charge is for a job: `charges.job` refers to `jobs.id`.
-def Shop.chargeOf: Sql.Link Shop Charge Job := {
-  table = "charges",
-  column = Sql.field (.job),
-  rows = .charges,
-  target = "jobs",
-  key = Sql.field (.id),
-  targetRows = .jobs
-}
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
 
-def Jobs.table: Sql.Table Shop Job := {
-  name = "jobs",
-  shape = Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
-    |> .with (.id)
-    |> .with (.bike)
-    |> .with (.owner)
-    |> .with (.done),
-  whole = job => byComputing,
-  key = Sql.unique (.id),
-  made = Some (Sql.column (.id)),
-  referredBy = [Shop.chargeOf.back],
-  rows = .jobs,
-  put = shop rows => { shop | jobs = rows },
-  stored = shop rows => byComputing
-}
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReferrer Shop.chargeOf
 
-def Charges.table: Sql.Table Shop Charge := {
-  name = "charges",
-  shape = Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence),
-  whole = charge => byComputing,
-  key = Sql.unique (.job),
-  references = [Shop.chargeOf.out],
-  rows = .charges,
-  put = shop rows => { shop | charges = rows },
-  stored = shop rows => byComputing
-}
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+    |> .withReference Shop.chargeOf
 ```
 
-A `Sql.Table Shop Job` says where the jobs are, in the database and in the model.
+A `Sql.Table Shop Job` says where the jobs are, in the database and in the model. `Sql.table` takes:
 
-- `name` is the table's name in the database.
-- `shape` says how a row is made from its columns and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. `.bike` here is the field itself (a `FieldOf Job Text`, [chapter 4](04-functions.md)): the library takes the column's name from it, and how to read and replace it in a row. No column name is written as text. `whole` is the proof that the columns given are the whole record: build a row from its own columns and you have the row. It is always `byComputing`, and it is what fails when a field is left out or two are swapped.
-- `key` is the primary key, and `unique` (not used here) lists other unique columns.
-- `made` says the database numbers this column itself (`generated always as identity`). A row of such a table is added with `table.add`, below.
-- `rows` and `put` say where the table's rows are in the model, and `stored` proves that what is put is what is then read.
+- the table's name in the database;
+- where its rows are in the model, as the model's field: `(.jobs)`. This is the field itself (a `FieldOf Shop (List Job)`, [chapter 4](04-functions.md)), so the library knows how to read the rows and how to replace them;
+- the `shape`: how a row is made from its columns, and which columns there are. `Sql.Shape.of` takes the function that builds the record, and each `.with (.bike)` adds one column, in the function's order. Again `.bike` is the field: the column's name is the field's, and no column name is written as text;
+- `whole`, the proof that the columns given are the whole record: build a row from its own columns and you have the row. It is always `byComputing`, and it is what fails when two columns are swapped;
+- the `key`, the primary key's column.
 
-A foreign key is a `Sql.Link`, a value of its own because two tables name it: the table that refers lists `Shop.chargeOf.out` under `references`, and the table referred to lists `Shop.chargeOf.back` under `referredBy`. With both written, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`).
+The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column (not used here).
+
+A foreign key is a `Sql.Link`, a value of its own because both its tables name it: the table that holds the column says `.withReference`, and the table referred to says `.withReferrer`. That is also why the link is given both tables' names and rows and can't take them from the tables: each table is defined with the link, so the link can't be defined with the tables. With the link on both, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`).
 
 ## The schema
 
@@ -154,10 +143,10 @@ def book (bike owner: Text): Sql.Add Shop := Jobs.table.add (id => { id, bike, o
 
 --| Marks a job done and records its charge, both or neither.
 def finish (id pence: Nat): Sql.Write Shop :=
-  Jobs.table.set [Sql.to (.done) True] ((Sql.is id).on (.id)) |> .then (Charges.table.insert { job = id, pence })
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 ```
 
-A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the condition, `(Sql.is id).on (.id)`, says which rows. (A condition on its own is a test put `on` a field. `where` does that for you.)
+A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way.
 
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
@@ -323,17 +312,17 @@ theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charg
 
 --| Booking keeps the rule, whichever number the database gives: the new
 --| job isn't done.
-theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat) (before: shop.Charged)
-    (done: (book bike owner).apply id shop = Ok after):
+theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
+    (before: shop.Charged) (done: (book bike owner).Allows shop (Ok (id, after))):
     after.Charged :=
-  (rewrite (book bike owner).saves id shop after done then
+  (rewrite (book bike owner).savedIs shop id after done then
     (j member wasDone =>
       match member with
         | Inl isNew => Void.impossible (Bool.falseNotTrue (rewrite <- isNew at wasDone then wasDone))
         | Inr old => before j old wasDone))
 ```
 
-Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add the field is `saves`, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the new job isn't done, and `id` is any number at all: nothing leans on which one the database picks.
+Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
 
 Then the whole service:
 
@@ -355,10 +344,9 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
     (
       Http.Route.onKeeps _ _ _ _ _
         (booking =>
-          match saved: (book booking.bike booking.owner).apply
-            ((book booking.bike booking.owner).above shop + way.gap)
-            shop with
-            | Ok after => bookCharged shop after booking.bike booking.owner _ before saved
+          match ran: (book booking.bike booking.owner).onModel way shop with
+            | Ok (id, after) =>
+              bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
             | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
@@ -366,7 +354,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: (way.arrange ((jobById id).rows shop)).head with
+                match found: (jobById id).first.means way shop with
                   | None => before
                   | Some job =>
                     match saved: (finish id bill.pence.toNat).apply shop with
@@ -382,7 +370,7 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
 
 The statement is about `respond` itself, run on the model: any shop that keeps the rule, either `way`, any request. `Http.Routes.everyRespond` is chapter 13's law. It wants the property with the routes' answer left open (`answer`), a proof for the library's 404 and for its 405, and one proof for each route in order.
 
-Each route's proof is the handler's own case analysis. The booking route splits on whether the add was saved, at the number the model picks, and uses `bookCharged`. The finishing route opens the transaction (`Sql.Closed.aroundIs`), then splits as the handler does: no such job, the write saved (`finishCharged`), the write refused. Everything that only reads, and every refusal, leaves the shop as it was, which is `before`. Add a route that marks a job done without charging, and this theorem stops compiling.
+Each route's proof is the handler's own case analysis. The booking route splits on what the model answered the add, `onModel`. `Sql.Add.onModelSaved` says that a saved one was saved as a database may save it, which is what `bookCharged` asks, so the proof never says how the model chose the number. The finishing route opens the transaction (`Sql.Closed.aroundIs`), then splits as the handler does: on the first row the query means on the model (`first.means`), which is no job or some job, and then on the write, saved (`finishCharged`) or refused. Everything that only reads, and every refusal, leaves the shop as it was, which is `before`. Add a route that marks a job done without charging, and this theorem stops compiling.
 
 The theorem is about the model. What makes it a fact about the real service is that the handlers are the same, and that PostgreSQL does what the model says each statement does: the next section says how far that is checked.
 
@@ -525,7 +513,7 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:216) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:203) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,

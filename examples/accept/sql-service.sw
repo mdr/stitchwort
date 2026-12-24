@@ -65,66 +65,44 @@ type Depot = {
   events: List Event
 }
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier := {
-  table = "parcels",
-  column = Sql.field (.courier),
-  rows = .parcels,
-  target = "couriers",
-  key = Sql.field (.id),
-  targetRows = .couriers
-}
+def Depot.carriedBy: Sql.Link Depot Parcel Courier :=
+  Sql.link "parcels" (.parcels) (.courier) "couriers" (.couriers) (.id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := {
-  table = "events",
-  column = Sql.field (.parcel),
-  rows = .events,
-  target = "parcels",
-  key = Sql.field (.id),
-  targetRows = .parcels
-}
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.parcel) "parcels" (.parcels) (.id)
 
-def Couriers.table: Sql.Table Depot Courier := {
-  name = "couriers",
-  shape = Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name),
-  whole = courier => byComputing,
-  key = Sql.unique (.id),
-  referredBy = [Depot.carriedBy.back],
-  rows = .couriers,
-  put = depot rows => { depot | couriers = rows },
-  stored = depot rows => byComputing
-}
+def Couriers.table: Sql.Table Depot Courier :=
+  Sql.table "couriers"
+    (.couriers)
+    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (whole := courier => byComputing)
+    (key := (.id))
+    |> .withReferrer Depot.carriedBy
 
-def Parcels.table: Sql.Table Depot Parcel := {
-  name = "parcels",
-  shape = Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
-    { id, tracking, owner, grams, courier, delivered })
-    |> .with (.id)
-    |> .with (.tracking)
-    |> .with (.owner)
-    |> .with (.grams)
-    |> .with (.courier)
-    |> .with (.delivered),
-  whole = parcel => byComputing,
-  key = Sql.unique (.id),
-  unique = [Sql.unique (.tracking)],
-  references = [Depot.carriedBy.out],
-  referredBy = [Depot.eventOf.back],
-  made = Some (Sql.column (.id)),
-  rows = .parcels,
-  put = depot rows => { depot | parcels = rows },
-  stored = depot rows => byComputing
-}
+def Parcels.table: Sql.Table Depot Parcel :=
+  Sql.table "parcels"
+    (.parcels)
+    (Sql.Shape.of ((id: Nat) (tracking owner: Text) (grams: Nat) (courier: Option Nat) (delivered: Bool) =>
+      { id, tracking, owner, grams, courier, delivered })
+      |> .with (.id)
+      |> .with (.tracking)
+      |> .with (.owner)
+      |> .with (.grams)
+      |> .with (.courier)
+      |> .with (.delivered))
+    (whole := parcel => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withUnique (.tracking)
+    |> .withReference Depot.carriedBy
+    |> .withReferrer Depot.eventOf
 
-def Events.table: Sql.Table Depot Event := {
-  name = "events",
-  shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind),
-  whole = event => byComputing,
-  key = Sql.unique (.parcel),
-  references = [Depot.eventOf.out],
-  rows = .events,
-  put = depot rows => { depot | events = rows },
-  stored = depot rows => byComputing
-}
+def Events.table: Sql.Table Depot Event :=
+  Sql.table "events"
+    (.events)
+    (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
+    (whole := event => byComputing)
+    (key := (.parcel))
+    |> .withReference Depot.eventOf
 
 -- The database's tables, as data. Here by hand; a tool may write it from
 -- the migrations later.
@@ -215,7 +193,7 @@ def heaviest: Sql.Meant Schema.current Depot Nat Top := heaviestText.meaning (pl
     |> .map (parcel => { owner = parcel.owner, tracking = parcel.tracking, grams = parcel.grams }))
 
 def deliver (id: Nat): Sql.Write Depot :=
-  Parcels.table.set [Sql.to (.delivered) True] ((Sql.is id).on (.id))
+  Parcels.table.set [Sql.to (.delivered) True] (.id) (Sql.is id)
     |> .then (Events.table.insert { parcel = id, kind = "delivered" })
 
 @[json]
@@ -442,7 +420,7 @@ theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (befo
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
-        match found: way.arrange ((parcelById id).rows depot) with
+        match found: (parcelById id).reading.means way depot with
           | [] => before
           | [parcel, ..rest] =>
             match saved: (deliver id).apply depot with
@@ -521,7 +499,7 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
           match Sql.Closed.aroundIs with
             | Witness closed same =>
               rewrite same then
-                match found: way.arrange ((parcelById id).rows depot) with
+                match found: (parcelById id).reading.means way depot with
                   | [] => before
                   | [parcel, ..rest] =>
                     match saved: (deliver id).apply depot with
