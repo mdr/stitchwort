@@ -369,6 +369,7 @@ pub(crate) fn pure_first(
         return Ok(PureFirst::Run(None));
     }
     let snapshot = crate::undo::Snapshot::take(cx);
+    let warned = cx.e.attempt.lambda_warnings.borrow().len();
     let first_new = cx.e.attempt.row_constraints.borrow().len();
     // The row comparisons the expression put aside are retried before the
     // row is looked at: a callback whose type was blocked (`Answer ?flag`)
@@ -416,6 +417,11 @@ pub(crate) fn pure_first(
         }
         Err(e) => {
             snapshot.restore(cx);
+            // The run elaborates the expression again, in its own context,
+            // where a `match` may find what it didn't here (a helper
+            // admitted early from the run's context is only met there):
+            // it warns again if not.
+            cx.e.forget_not_found_since(warned);
             Ok(PureFirst::Run(Some(e)))
         }
     }
