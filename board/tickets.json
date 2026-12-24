@@ -1,5 +1,5 @@
 {
-  "next": 7841,
+  "next": 7848,
   "tickets": [
     {
       "id": 47,
@@ -74263,9 +74263,9 @@
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Obstacles 2 and 3 and mistake 8 of the newcomer trial. Also whether byDecision should be a default name as byComputing is.",
+      "body": "Obstacles 2 and 3 and mistake 8 of the newcomer trial. Also whether byDecision should be a default name as byComputing is.\n\nFinished at 3bad7118ae (origin/lane/SW-7781): the note no longer decides on message text. Read; next batch. Model result: Fable, needed fixes (decided on message text).",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -75026,7 +75026,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "After SW-7769's first trial. Different in kind from the guide's quotes service. Findings become tickets.",
+      "body": "After SW-7769's first trial. Different in kind from the guide's quotes service. Findings become tickets.\n\nDone: works end to end from the guide alone, 17 minutes; 9 tests, 2 theorems, live with a stop and a restart. lane/SW-7830, a8eee5a36c. Model result: Fable, worked, 17 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75180,6 +75180,118 @@
         "impact:low"
       ],
       "body": "From SW-7768. Scan the folder's IO.host names against the runtime's table in the cli or driver, as the_library_s_host_names_are_in_the_table does.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7841,
+      "title": "Guide: a chapter on a service that remembers: state between requests, a file, settings and a key from the environment",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Chapter 12 says a handler can compute and that is all; five lines of main do all of this today. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7842,
+      "title": "A loan given back can't be given back again: a true fact about a list after a set that cases and match can't prove in reasonable time",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Desk.backOnce. First prove it with today's means, then name the smallest change that would make it easy. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7843,
+      "title": "Maps keyed by numbers in JSON (Json.Key for SafeNat, Nat and Int), Http.Test for DELETE and PUT, and a Hole for true or false",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Finding 4 and 7. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7844,
+      "title": "A List Nat field can't be marked for JSON, and a map with an unsupported key is refused with a message about the wrong thing",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "@[json.digits] applies only to a field whose own type is Nat or Int; waits for SW-7759, which is moving the mark. The message says SafeNat has no Json.Codec when it is the key that has none. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7845,
+      "title": "NoSuchTool.refuse in an else gives 'expected Response, but this has type {Throw ApiError} _' without saying what is wrong; Refusal.refuse NoSuchTool checks",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Finding 5: a constructor before a dot. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7846,
+      "title": "search with a bare word says 'a hole on its own': say to quote it ('\"header\"'), and that a name with a dot matched nothing as a pattern",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Finding 6. From SW-7830 (docs/reviews/second-service.md).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7847,
+      "title": "Http.Routes {State Nat} is a parse error worded as a record update",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "Finding 3; SW-7768 adds a note to it. From SW-7830 (docs/reviews/second-service.md).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
