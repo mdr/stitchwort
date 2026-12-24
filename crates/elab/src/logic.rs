@@ -820,3 +820,69 @@ pub(crate) fn check_against(cx: &mut Ctx, logic: Logic, expected: &Value) -> Res
 pub(crate) fn in_decreasing(cx: &Ctx) -> bool {
     cx.e.decl.decreasing.borrow().is_some()
 }
+
+/// In a declaration's own type, a `match` or an `if` (which of them, by
+/// name) with an arm that states an equation: where nothing says whether the
+/// arms are `Bool`s or propositions, the first one checked does.
+pub(crate) fn branching_statement(cx: &Ctx, written: &Expr) -> Option<&'static str> {
+    if cx.e.unit.module.phase != crate::module::Phase::Signature {
+        return None;
+    }
+    let (name, mut arms): (_, Vec<&Expr>) = match written {
+        Expr::Match { alts, .. } => (
+            "match",
+            alts.iter().filter_map(|a| a.body.as_ref()).collect(),
+        ),
+        Expr::If {
+            then, otherwise, ..
+        } => ("if", vec![then, otherwise]),
+        _ => return None,
+    };
+    while let Some(arm) = arms.pop() {
+        match arm {
+            Expr::Binary(BinOp::Eq | BinOp::Ne(_), ..) => return Some(name),
+            Expr::Bracketed(inner, _) => arms.push(inner),
+            Expr::Binary(BinOp::And | BinOp::Or, a, b, _) => arms.extend([&**a, &**b]),
+            Expr::App(_, a) if classify(cx, arm).is_some() => arms.push(a),
+            Expr::Match { alts, .. } => arms.extend(alts.iter().filter_map(|a| a.body.as_ref())),
+            Expr::If {
+                then, otherwise, ..
+            } => arms.extend([&**then, &**otherwise]),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `error`, for a failed proof of `a = b`, with a note if one side is `True`
+/// and the statement being proved has a `match` that was read as a `Bool`
+/// ([`crate::state::Decl::bool_statement`]).
+pub(crate) fn with_bool_statement_note(
+    cx: &Ctx,
+    error: Diagnostic,
+    a: &Value,
+    b: &Value,
+) -> Diagnostic {
+    let Some(name) = cx.e.decl.bool_statement.get() else {
+        return error;
+    };
+    let truth = cx.g().env.registry().data(Builtin::Bool);
+    let is_true = |v: &Value| {
+        matches!(force(&cx.g(), v.clone()), Ok(Value::Ctor(d, ..)) if Some(d) == truth)
+            && cx.show(v) == "True"
+    };
+    if !is_true(a) && !is_true(b) {
+        return error;
+    }
+    let whole = if name == "if" {
+        "(if … then … else …: Prop)"
+    } else {
+        "(match … with …: Prop)"
+    };
+    error.with_note(format!(
+        "the `{name}` in this theorem's statement was read as a `Bool`, so each `=` in it is the \
+         test `==`, and the statement says that the test gives `True`. An arm such as `p ∧ q` is \
+         a `Bool` where `p` and `q` can be decided, and the other arms follow it. To state the \
+         equations themselves, say that the statement is a proposition: `{whole}`"
+    ))
+}

@@ -466,6 +466,10 @@ impl<'e> Ctx<'e> {
             None => d,
         };
         let d = crate::numbers::explain_header_default(self, d, expected, found);
+        let d = match expected {
+            Value::Eq(_, a, b) => crate::logic::with_bool_statement_note(self, d, a, b),
+            _ => d,
+        };
         // The expected type shown as written: say what it computes to.
         let d = match self.written_form(expected) {
             Some(written) => {
@@ -1371,7 +1375,8 @@ pub(crate) fn refl_error(cx: &Ctx, a: &Value, b: &Value) -> Diagnostic {
     let unclear = |x: &str, y: &str| x == y || x.contains('…') || y.contains('…');
     let difference = !hidden
         && (unclear(&side_a, &side_b) || computed.is_some() && unclear(&normal_a, &normal_b));
-    let mut error = cx.error("E-REFL", "`byComputing` can't prove this", label);
+    let error = cx.error("E-REFL", "`byComputing` can't prove this", label);
+    let mut error = crate::logic::with_bool_statement_note(cx, error, a, b);
     if hidden {
         error = error.with_note(
             "the two sides differ only in arguments the compiler fills in, shown here in \

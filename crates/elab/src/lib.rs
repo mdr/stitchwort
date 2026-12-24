@@ -5617,6 +5617,7 @@ impl Elaborator {
         span: Span,
         key: &str,
     ) -> Result<(Term, Vec<String>)> {
+        self.decl.bool_statement.set(None);
         let auto = autobind::auto_bound(self, ty)?;
         // A name that would have been a type variable, but is the name of
         // something in this module.

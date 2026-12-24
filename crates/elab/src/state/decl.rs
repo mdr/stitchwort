@@ -88,6 +88,11 @@ pub(crate) struct Decl {
     /// checked: a mismatch in the body that shows one says so
     /// (`numbers::explain_header_default`).
     pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
+    /// Set when the declaration's own type has a `match` or an `if` that
+    /// was read as a `Bool`, and so as the proposition that it is `True`,
+    /// though an arm of it states an equation (`logic::branching_statement`):
+    /// a failed proof of it says how to state the equations.
+    pub(crate) bool_statement: Cell<Option<&'static str>>,
     /// For a `let` of a `match` used where a `Bool` test is expected, the
     /// annotation a message suggested at each span, once one was worked out
     /// without unknowns: another attempt at the same body may have the
@@ -608,6 +613,7 @@ impl Decl {
             arm_reach,
             failed_arms,
             header_literals,
+            bool_statement,
             bool_result_hints,
             no_propagation,
             no_hole_propagation,
@@ -698,6 +704,7 @@ impl Decl {
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("failed_arms", failed_arms.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
+            ("bool_statement", bool_statement.get().is_none()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
             ("no_hole_propagation", no_hole_propagation.get() == 0),
