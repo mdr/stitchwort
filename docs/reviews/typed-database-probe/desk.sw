@@ -6,11 +6,15 @@
 --
 -- Part 1 is what would be std (`Sql`, `Table`); part 2 is what a service's
 -- author writes. `@[json]` stands in for the `row` mark, which doesn't
--- exist: both give a type its description.
-import Std (Bool, Described, Int, Json, List, Map, Nat, Option, Result, State, Text, Throw, byDecision)
+-- exist: both give a type its description. mistakes.sw.txt has twelve
+-- programs refused when compiled; changed.patch.txt is the design as the
+-- probe would change it (`patch desk.sw changed.patch.txt`).
+import Std (Bool, Described, Fail, Http, Int, Json, List, Map, Nat, Option, Result, State, Text, Throw, byDecision)
 import Std.Described.Data (DBool, DCase, DInt, DNat, DText)
 import Std.Described.Shape (SBool, SInt, SNat, SOption, SRecord, SText)
 import Std.Described.Step (AtItem, InField)
+import Std.Http (ApiError, Hole, Request, Response, Route, Status)
+import Std.Http.Method (Post)
 import Sql.Request (Find, Insert, Update, Select, Written)
 import Sql.Step (Begin, Commit, Rollback)
 import Sql.Test (Is, AtLeast)
@@ -158,19 +162,34 @@ def Table.claim (table: Table k r): TableFact := {
   references = table.references
 }
 
---| Whether a type's table is in the schema as the type has it: the same
---| columns with the same kinds and nulls, and each unique column and
---| reference a real one. `theorem …: (Tools.fits Schema.current) = True :=
---| byDecision` makes a stale type a compile error (typed-database.md §3).
-def Table.fits (table: Table k r) (schema: List TableFact): Bool :=
+--| How one column of a type differs from the schema's column of its name.
+def ColumnFact.faults (wanted: ColumnFact) (has: List ColumnFact): List Text :=
+  match has.find (column => column.name == wanted.name) with
+    | None => ["no column ${wanted.name}"]
+    | Some column =>
+      if column.kind != wanted.kind then ["column ${wanted.name} is ${column.kind.name}, not ${wanted.kind.name}"]
+      else if column.nullable ∧ ¬wanted.nullable then
+        ["column ${wanted.name} may be null, and its field is not an Option"]
+      else if wanted.nullable ∧ ¬column.nullable then
+        ["column ${wanted.name} is never null, and its field is an Option"]
+      else []
+
+--| Where a type's table and the schema differ, in words; `[]` if nowhere.
+--| `theorem …: Tools.table.faults Schema.current = [] := byDecision` makes a
+--| stale type a compile error (typed-database.md §3) whose message shows
+--| these words.
+def Table.faults (table: Table k r) (schema: List TableFact): List Text :=
   match schema.find (fact => fact.name == table.name) with
-    | None => False
+    | None => ["no table ${table.name}"]
     | Some fact =>
       let claim := table.claim
-      claim.columns.all (wanted => fact.columns.contains wanted)
-        ∧ fact.columns.all (has => has.name == "id" ∨ claim.columns.contains has)
-        ∧ claim.unique.all (column => fact.unique.contains column)
-        ∧ claim.references.all (reference => fact.references.contains reference)
+      let left := fact.columns.filter (has => has.name != "id" ∧ ¬claim.columns.any (wanted => wanted.name == has.name))
+      claim.columns.flatMap (wanted => wanted.faults fact.columns)
+        ++ left.map (has => "column ${has.name} has no field")
+        ++ (claim.unique.filter (column => ¬fact.unique.contains column)).map (column =>
+          "column ${column} is not unique")
+        ++ (claim.references.filter (reference => ¬fact.references.contains reference)).map ((column, target) =>
+          "column ${column} doesn't refer to ${target}")
 
 -- The ability
 
@@ -225,6 +244,30 @@ def Sql.transaction (work: () → {Sql, Throw Sql.Error | e} a): {Sql, Throw Sql
       match Sql.step Commit with
         | Ok _ => result
         | Err error => Throw.throw error
+
+def Cell.fits (cell: Cell) (column: ColumnFact): Bool := match cell with
+  | Null => column.nullable
+  | Whole _ => column.kind == WholeKind
+  | Words _ => column.kind == WordsKind
+  | Flag _ => column.kind == FlagKind
+
+--| Whether a column of this kind can be compared so.
+def Sql.Cond.suits (cond: Sql.Cond) (column: ColumnFact): Bool := match cond.must with
+  | Is cell => cell.fits column
+  | AtLeast _ => column.kind == WholeKind
+
+--| Why this test can't be put to this column of the table; `[]` if it can.
+def Table.cant (table: Table k r) (column: Text) (must: Sql.Test): List Text :=
+  match table.claim.columns.find (fact => fact.name == column) with
+    | None => ["${table.name} has no column ${column}"]
+    | Some fact =>
+      if ({ column, must }: Sql.Cond).suits fact then []
+      else ["column ${column} holds ${fact.kind.name}, and can't be compared with that"]
+
+--| A condition on a column of the table, checked when compiled: a column
+--| the row's type doesn't have, or a value of another kind, is refused.
+def Table.on (table: Table k r) (column: Text) (must: Sql.Test) [auto known: table.cant column must = []]: Sql.Cond :=
+  { column, must }
 
 -- The table functions
 
@@ -290,12 +333,6 @@ def Sql.refusal (code constraint message: Text): Result a Sql.Error := Err { cod
 
 def Stored.keyed (key: Nat) (row: Row): Row := [("id", Whole key.toInt), ..row]
 
-def Cell.fits (cell: Cell) (column: ColumnFact): Bool := match cell with
-  | Null => column.nullable
-  | Whole _ => column.kind == WholeKind
-  | Words _ => column.kind == WordsKind
-  | Flag _ => column.kind == FlagKind
-
 --| What a database checks of a row before it stores it: its columns, their
 --| kinds and nulls, the unique columns, and the references.
 def Store.check (store: Store) (stored: Stored) (self: Option Nat) (row: Row): Result () Sql.Error :=
@@ -327,11 +364,6 @@ def Store.check (store: Store) (stored: Stored) (self: Option Nat) (row: Row): R
                   Sql.refusal "23503" column
                     "insert or update on table \"${table}\" violates foreign key constraint \"${table}_${column}_fkey\""
                 | None => Ok ()
-
---| Whether a column of this kind can be compared so.
-def Sql.Cond.suits (cond: Sql.Cond) (column: ColumnFact): Bool := match cond.must with
-  | Is cell => cell.fits column
-  | AtLeast _ => column.kind == WholeKind
 
 def Sql.Cond.holds (cond: Sql.Cond) (row: Row): Bool := match (cond.must, row.lookup cond.column) with
   | (Is cell, Some has) => has == cell
@@ -485,9 +517,9 @@ def Schema.current: List TableFact := [
   }
 ]
 
-theorem Tools.fitsSchema: Tools.table.fits Schema.current = True := byDecision
+theorem Tools.fitsSchema: Tools.table.faults Schema.current = [] := byDecision
 
-theorem Loans.fitsSchema: Loans.table.fits Schema.current = True := byDecision
+theorem Loans.fitsSchema: Loans.table.faults Schema.current = [] := byDecision
 
 def Tool.new (name: Text) (owned: Nat): Tool := { name, owned, lent = 0, ok = arithmetic }
 
@@ -504,7 +536,7 @@ def findTool (id: ToolId): {Sql, Throw Sql.Error} Option Tool := Tools.table.fin
 
 --| Task 2: a member's loans of at least so many days.
 def longLoansOf (member: Text) (days: Nat): {Sql, Throw Sql.Error} List (LoanId, Loan) :=
-  Loans.table.where [{ column = "member", must = Is (Words member) }, { column = "days", must = AtLeast days.toInt }]
+  Loans.table.where [Loans.table.on "member" (Is (Words member)), Loans.table.on "days" (AtLeast days.toInt)]
 
 --| A loan that is out, with its tool's name: the row of task 3's join.
 @[json]
@@ -526,7 +558,7 @@ type Refusal = | NoSuchTool | NoneLeft
 --| in one transaction: both or neither.
 def lend (id: ToolId) (member: Text) (days: Days): {Sql, Throw Sql.Error} Result LoanId Refusal :=
   Sql.transaction (() =>
-    let Some tool := Tools.table.find id else Err NoSuchTool
+    let Some _ := Tools.table.find id else Err NoSuchTool
     let Some _ := Tools.table.change id Tool.lendOne else Err NoneLeft
     match Loans.table.insert { tool = id, member, days, back = False, note = None } with
       | Ok loan => Ok loan
@@ -559,6 +591,10 @@ def week: Days := { days = 7, ok = byDecision }
 def month: Days := { days = 30, ok = byDecision }
 
 test "the program and the pretend database agree on the schema at start" := Desk.empty.matches Schema.current == Ok ()
+
+test "a database without the tables is refused at start" :=
+  (Fake.of [] written).matches Schema.current
+    == Err "the database's table tools is not the one this program was built for"
 
 test "the five tasks" :=
   (Desk.run Desk.empty (() =>
@@ -704,3 +740,89 @@ test "a refusal returned from a transaction commits what came before it" :=
     let _ := addTool "saw" 0
     (lendCarelessly (ToolId.of 1) "ada" week, (longLoansOf "ada" 1).length))).snd
     == Ok (Err NoneLeft, 1)
+
+-- The rule, proved: what deciding on the row that is there gives
+
+--| When the tool the desk decided on is the one in the table as the write
+--| lands (`locked`: what `for update` must guarantee, the database's part
+--| and assumed here), and its count was the number of loans out, then after
+--| the lending the count is again the number of loans out, one more, and no
+--| more than are owned.
+theorem Tool.lendKeepsRule ∀ (read there after: Tool) (out: Nat)
+    (locked: read = there)
+    (counted: there.lent = out)
+    (lent: read.lendOne = Some after):
+    after.lent = out + 1 ∧ after.lent ≤ after.owned ∧ after.owned = there.owned :=
+  cases
+
+test "without the lock the rule breaks: two requests that read the same row both lend the last saw" :=
+  let saw := Tool.new "saw" 1
+  let first := saw.lendOne
+  let second := saw.lendOne
+  first.isSome ∧ second.isSome ∧ second.map (.lent) == Some 1
+
+-- Part 3: a service on top
+
+@[json]
+type LoanAsk = { member: Text, @[json.digits] days: Nat }
+
+@[json]
+type LoanView = {
+  @[json.digits] id: Nat,
+  @[json.digits] tool: Nat,
+  member: Text,
+  @[json.digits] days: Nat
+}
+
+def Refusal.refuse: Refusal → {Throw ApiError} a
+  | NoSuchTool => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+  | NoneLeft => Http.refuse Status.conflict "none_left" "every one of those is out"
+
+--| A database error is the service's fault, and its words stay out of the
+--| answer. Every route that touches the database needs this round it, since
+--| a row holds one `Throw` and the service's is `Throw ApiError`.
+def Sql.orUnavailable (prog: () → {Throw Sql.Error | e} a): {Throw ApiError | e} a := match Throw.toResult prog with
+  | Ok result => result
+  | Err _ => Http.refuse Status.internalError "database" "the desk can't be reached now"
+
+def Paths.loans: Http.Path (Nat, LoanAsk) :=
+  Http.Path.from "tools" |> .hole (Hole.nat "id") |> .at "loans" |> .body LoanAsk
+
+def respond (request: Request): {Sql, Throw ApiError, Fail} Response :=
+  Http.Routes.respond
+    [
+      Route.on Post Paths.loans ((id, ask) =>
+        let Some days := Days.parse ask.days
+          else Http.refuse Status.unprocessable "days_refused" "a loan is for 1 to 30 days"
+        match Sql.orUnavailable (() => lend (ToolId.of id) ask.member days) with
+          | Err refusal => refusal.refuse
+          | Ok loan => Http.created ({ id = loan.value, tool = id, member = ask.member, days = ask.days }: LoanView))
+    ]
+    request
+
+test "a loan over HTTP: lent, none left, no such tool, too long" :=
+  let (seeded, _) := Desk.run Desk.empty (() => addTool "saw" 1)
+  let ada := (days: Nat) => ({ member = "ada", days }: LoanAsk)
+  let requests := [
+    Http.Test.post "/tools/1/loans" (ada 7),
+    Http.Test.post "/tools/1/loans" (ada 7),
+    Http.Test.post "/tools/9/loans" (ada 7),
+    Http.Test.post "/tools/1/loans" (ada 31)
+  ]
+  (State.eval seeded (() => Sql.fake (() => requests.map (request => (Http.answer respond request).status.code))))
+    == [201, 409, 404, 422]
+
+--| Fails inside the transaction, which catches `Throw Sql.Error` and nothing else.
+def lendAndFail (id: ToolId): {Sql, Throw Sql.Error, Fail} () := Sql.transaction (() =>
+  let _ := Tools.table.change id Tool.lendOne
+  Fail.fail "the desk is closed")
+
+test "a failure of another kind leaves the transaction open, and the next request writes into it" :=
+  let (seeded, _) := Desk.run Desk.empty (() => addTool "saw" 2)
+  let (after, outcome) := Desk.run seeded (() =>
+    let failed := Fail.toResult (() => lendAndFail (ToolId.of 1))
+    let drill := addTool "drill" 1
+    (failed, (findTool (ToolId.of 1)).map (.lent), drill.isOk))
+  outcome == Ok (Err "the desk is closed", Some 1, True)
+    ∧ after.working.isSome
+    ∧ (after.committed.get "tools").map (.rows.size) == Some 1

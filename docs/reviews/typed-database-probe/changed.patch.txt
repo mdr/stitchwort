@@ -1,0 +1,296 @@
+--- desk.sw
++++ desk.sw
+@@ -217,33 +217,34 @@
+ ability Sql where
+   --| Runs one request and gives its rows, each with its key in column `id`.
+   ask: Sql.Request → {Sql} Result (List Row) Sql.Error
++  --| `ask`, from inside a transaction: only `Sql.transaction` performs it.
++  within: Sql.Request → {Sql} Result (List Row) Sql.Error
+   --| A transaction's edges: `Sql.transaction` is the way to call it.
+   step: Sql.Step → {Sql} Result () Sql.Error
+ 
+-def Sql.rows (request: Sql.Request): {Sql, Throw Sql.Error} List Row := (Sql.ask request).orThrow
+-
+-def Sql.badRow (why: Text): Sql.Error := { code = "row", constraint = "", message = why }
++def Sql.rows (request: Sql.Request): {Sql, Fail} List Row := ((Sql.ask request).mapError (.message)).orFail
+ 
+ --| The rows of written SQL, each read as an `r` by its description.
+-def Sql.query (r: Type) [auto codec: Json.Codec r] (text: Text) (values: List Cell): {Sql, Throw Sql.Error} List r :=
+-  (Sql.rows (Written text values)).map (row => ((row.read codec.described).mapError Sql.badRow).orThrow)
++def Sql.query (r: Type) [auto codec: Json.Codec r] (text: Text) (values: List Cell): {Sql, Fail} List r :=
++  (Sql.rows (Written text values)).map (row => (row.read codec.described).orFail)
+ 
+---| One transaction round `work`: committed when it returns, rolled back
+---| when it throws.
+-def Sql.transaction (work: () → {Sql, Throw Sql.Error | e} a): {Sql, Throw Sql.Error | e} a :=
++--| `work` with each statement marked as a transaction's.
++def Sql.marked (work: () → {Sql | e} a): {Sql | e} a :=
++  handle work() with
++    | return result => result
++    | Sql.ask request, resume => resume (Sql.within request)
++    | Sql.within request, resume => resume (Sql.within request)
++    | Sql.step edge, resume => resume (Sql.step edge)
++
++--| One transaction round `work`: committed when it returns. When it throws
++--| or fails, whatever ability that is, nothing here runs again: the handler
++--| rolls back at its next statement that isn't marked as a transaction's.
++def Sql.transaction (work: () → {Sql, Fail | e} a): {Sql, Fail | e} a :=
+   let _ := Sql.step Begin
+-  let outcome :=
+-    handle work() with
+-      | return result => Ok result
+-      | Throw.raise error, _ => Err error
+-  match outcome with
+-    | Err error =>
+-      let _ := Sql.step Rollback
+-      Throw.throw error
+-    | Ok result =>
+-      match Sql.step Commit with
+-        | Ok _ => result
+-        | Err error => Throw.throw error
++  let result := Sql.marked work
++  match Sql.step Commit with
++    | Ok _ => result
++    | Err error => Fail.fail error.message
+ 
+ def Cell.fits (cell: Cell) (column: ColumnFact): Bool := match cell with
+   | Null => column.nullable
+@@ -275,37 +276,37 @@
+ --| referenced row is missing.
+ type Sql.Clash = | Taken (column: Text) | Missing (column: Text)
+ 
+-def keyOfRow (row: Row): {Throw Sql.Error} Nat := match row.lookup "id" with
++def keyOfRow (row: Row): {Fail} Nat := match row.lookup "id" with
+   | Some (Whole number) => number.toNat
+-  | _ => Throw.throw (Sql.badRow "the row has no key in column id")
++  | _ => Fail.fail "the row has no key in column id"
+ 
+-def Table.readRow (table: Table k r) (row: Row): {Throw Sql.Error} (k, r) :=
+-  let value := ((row.read table.described).mapError (why => Sql.badRow "${table.name}: ${why}")).orThrow
++def Table.readRow (table: Table k r) (row: Row): {Fail} (k, r) :=
++  let value := ((row.read table.described).mapError (why => "${table.name}: ${why}")).orFail
+   (table.key (keyOfRow row), value)
+ 
+ --| The row with this key.
+-def Table.find (table: Table k r) (id: k): {Sql, Throw Sql.Error} Option r :=
++def Table.find (table: Table k r) (id: k): {Sql, Fail} Option r :=
+   match Sql.rows (Find table.name (table.keyOf id)) with
+     | [] => None
+     | [row, .._] => Some (table.readRow row).snd
+ 
+ --| The rows that meet every condition, in key order.
+-def Table.where (table: Table k r) (conds: List Sql.Cond): {Sql, Throw Sql.Error} List (k, r) :=
++def Table.where (table: Table k r) (conds: List Sql.Cond): {Sql, Fail} List (k, r) :=
+   (Sql.rows (Select table.name conds)).map table.readRow
+ 
+ --| Stores a new row and gives its key, or the constraint that refused it.
+-def Table.insert (table: Table k r) (value: r): {Sql, Throw Sql.Error} Result k Sql.Clash :=
++def Table.insert (table: Table k r) (value: r): {Sql, Fail} Result k Sql.Clash :=
+   match Sql.ask (Insert table.name (Row.write table.described value)) with
+     | Ok [row, .._] => Ok (table.key (keyOfRow row))
+-    | Ok [] => Throw.throw (Sql.badRow "an insert gave no key")
++    | Ok [] => Fail.fail "an insert gave no key"
+     | Err error =>
+       if error.code == "23505" then Err (Taken error.constraint)
+       else if error.code == "23503" then Err (Missing error.constraint)
+-      else Throw.throw error
++      else Fail.fail error.message
+ 
+ --| The row with this key changed by `change`, if there is one and `change`
+ --| has an answer for it; the row afterwards.
+-def Table.change (table: Table k r) (id: k) (change: r → Option r): {Sql, Throw Sql.Error} Option r :=
++def Table.change (table: Table k r) (id: k) (change: r → Option r): {Sql, Fail} Option r :=
+   match (table.find id).flatMap change with
+     | None => None
+     | Some after =>
+@@ -422,6 +423,16 @@
+             resume (Ok ())
+     | Sql.ask request, resume =>
+       let fake := State.get ()
++      -- not from a transaction, so one still open was dropped by its work
++      match fake.committed.answer fake request with
++        | Err error =>
++          State.put { fake | working = None, failed = False }
++          resume (Err error)
++        | Ok (rows, after) =>
++          State.put { fake | committed = after, working = None, failed = False }
++          resume (Ok rows)
++    | Sql.within request, resume =>
++      let fake := State.get ()
+       if fake.failed then
+         resume
+           (Sql.refusal "25P02" "" "current transaction is aborted, commands ignored until end of transaction block")
+@@ -532,10 +543,10 @@
+ -- The paper's five tasks (typed-database.md §2)
+ 
+ --| Task 1: a tool by its key.
+-def findTool (id: ToolId): {Sql, Throw Sql.Error} Option Tool := Tools.table.find id
++def findTool (id: ToolId): {Sql, Fail} Option Tool := Tools.table.find id
+ 
+ --| Task 2: a member's loans of at least so many days.
+-def longLoansOf (member: Text) (days: Nat): {Sql, Throw Sql.Error} List (LoanId, Loan) :=
++def longLoansOf (member: Text) (days: Nat): {Sql, Fail} List (LoanId, Loan) :=
+   Loans.table.where [Loans.table.on "member" (Is (Words member)), Loans.table.on "days" (AtLeast days.toInt)]
+ 
+ --| A loan that is out, with its tool's name: the row of task 3's join.
+@@ -546,23 +557,21 @@
+   "select l.member, t.name as tool_name from loans l join tools t on t.id = l.tool where not l.back order by l.id"
+ 
+ --| Task 3: the loans that are out, each with its tool's name.
+-def onLoan: {Sql, Throw Sql.Error} List OnLoan := Sql.query OnLoan onLoanText []
++def onLoan: {Sql, Fail} List OnLoan := Sql.query OnLoan onLoanText []
+ 
+ --| Task 4: a new kind of tool, whose name may be taken.
+-def addTool (name: Text) (owned: Nat): {Sql, Throw Sql.Error} Result ToolId Sql.Clash :=
+-  Tools.table.insert (Tool.new name owned)
++def addTool (name: Text) (owned: Nat): {Sql, Fail} Result ToolId Sql.Clash := Tools.table.insert (Tool.new name owned)
+ 
+ type Refusal = | NoSuchTool | NoneLeft
+ 
+ --| Task 5: lends one of a tool. The tool's count and the loan are written
+ --| in one transaction: both or neither.
+-def lend (id: ToolId) (member: Text) (days: Days): {Sql, Throw Sql.Error} Result LoanId Refusal :=
+-  Sql.transaction (() =>
+-    let Some _ := Tools.table.find id else Err NoSuchTool
+-    let Some _ := Tools.table.change id Tool.lendOne else Err NoneLeft
+-    match Loans.table.insert { tool = id, member, days, back = False, note = None } with
+-      | Ok loan => Ok loan
+-      | Err _ => Throw.throw (Sql.badRow "the tool went away inside the transaction"))
++def lend (id: ToolId) (member: Text) (days: Days): {Sql, Fail, Throw Refusal} LoanId := Sql.transaction (() =>
++  let Some _ := Tools.table.find id else Throw.throw NoSuchTool
++  let Some _ := Tools.table.change id Tool.lendOne else Throw.throw NoneLeft
++  match Loans.table.insert { tool = id, member, days, back = False, note = None } with
++    | Ok loan => loan
++    | Err _ => Fail.fail "the tool went away inside the transaction")
+ 
+ -- Tests, on the pretend database
+ 
+@@ -583,8 +592,8 @@
+ def Desk.empty: Fake := Fake.of Schema.current written
+ 
+ --| Runs `prog` on `fake`: what it gave or threw, and the database afterwards.
+-def Desk.run (fake: Fake) (prog: () → {Sql, Throw Sql.Error} a): (Fake, Result a Sql.Error) :=
+-  State.run fake (() => Throw.toResult (() => Sql.fake prog))
++def Desk.run (fake: Fake) (prog: () → {Sql, Fail} a): (Fake, Result a Text) :=
++  State.run fake (() => Fail.toResult (() => Sql.fake prog))
+ 
+ def week: Days := { days = 7, ok = byDecision }
+ 
+@@ -601,10 +610,10 @@
+     let saw := addTool "saw" 2
+     let again := addTool "saw" 5
+     let drill := addTool "drill" 1
+-    let first := lend (ToolId.of 1) "ada" week
+-    let second := lend (ToolId.of 2) "ada" month
+-    let none := lend (ToolId.of 2) "grace" week
+-    let missing := lend (ToolId.of 9) "grace" week
++    let first := Throw.toResult (() => lend (ToolId.of 1) "ada" week)
++    let second := Throw.toResult (() => lend (ToolId.of 2) "ada" month)
++    let none := Throw.toResult (() => lend (ToolId.of 2) "grace" week)
++    let missing := Throw.toResult (() => lend (ToolId.of 9) "grace" week)
+     (
+       (saw, again, drill),
+       (first, second, none, missing),
+@@ -626,8 +635,8 @@
+     Sql.transaction (() =>
+       let _ := Tools.table.change (ToolId.of 1) Tool.lendOne
+       let _ := Loans.table.insert { tool = ToolId.of 1, member = "ada", days = week, back = False, note = None }
+-      Throw.throw (Sql.badRow "the request was refused later")))
+-  (outcome: Result () Sql.Error).isErr
++      Fail.fail "the request was refused later"))
++  (outcome: Result () Text).isErr
+     ∧ (Desk.run after (() => ((findTool (ToolId.of 1)).map (.lent), (longLoansOf "ada" 1).length))).snd
+       == Ok (Some 0, 0)
+ 
+@@ -643,9 +652,9 @@
+     | Ok (_, store) => { seeded | committed = store }
+     | Err _ => seeded
+ 
+-def message (outcome: Result a Sql.Error): Text := match outcome with
++def message (outcome: Result a Text): Text := match outcome with
+   | Ok _ => "read"
+-  | Err error => error.message
++  | Err why => why
+ 
+ test "a row that breaks the type's rule is refused when read, naming the column" :=
+   message
+@@ -672,7 +681,7 @@
+ def oneLoan: Fake :=
+   (Desk.run Desk.empty (() =>
+     let _ := addTool "saw" 2
+-    lend (ToolId.of 1) "ada" week)).fst
++    Throw.toResult (() => lend (ToolId.of 1) "ada" week))).fst
+ 
+ --| A row another program wrote, put past the fake's own checks.
+ def smuggled (row: Row): Fake :=
+@@ -729,17 +738,16 @@
+     ∧ (Desk.run after (() => findTool (ToolId.of 1))).snd == Ok None
+ 
+ --| Lends as `lend` does, but writes the loan before it looks at the count.
+-def lendCarelessly (id: ToolId) (member: Text) (days: Days): {Sql, Throw Sql.Error} Result LoanId Refusal :=
+-  Sql.transaction (() =>
+-    match Loans.table.insert { tool = id, member, days, back = False, note = None } with
+-      | Err _ => Err NoSuchTool
+-      | Ok loan => if (Tools.table.change id Tool.lendOne).isSome then Ok loan else Err NoneLeft)
++def lendCarelessly (id: ToolId) (member: Text) (days: Days): {Sql, Fail, Throw Refusal} LoanId := Sql.transaction (() =>
++  match Loans.table.insert { tool = id, member, days, back = False, note = None } with
++    | Err _ => Throw.throw NoSuchTool
++    | Ok loan => if (Tools.table.change id Tool.lendOne).isSome then loan else Throw.throw NoneLeft)
+ 
+-test "a refusal returned from a transaction commits what came before it" :=
++test "a refusal thrown from a transaction takes back what came before it" :=
+   (Desk.run Desk.empty (() =>
+     let _ := addTool "saw" 0
+-    (lendCarelessly (ToolId.of 1) "ada" week, (longLoansOf "ada" 1).length))).snd
+-    == Ok (Err NoneLeft, 1)
++    (Throw.toResult (() => lendCarelessly (ToolId.of 1) "ada" week), (longLoansOf "ada" 1).length))).snd
++    == Ok (Err NoneLeft, 0)
+ 
+ -- The rule, proved: what deciding on the row that is there gives
+ 
+@@ -778,13 +786,6 @@
+   | NoSuchTool => Http.refuse Status.notFound "no_such_tool" "no tool has that number"
+   | NoneLeft => Http.refuse Status.conflict "none_left" "every one of those is out"
+ 
+---| A database error is the service's fault, and its words stay out of the
+---| answer. Every route that touches the database needs this round it, since
+---| a row holds one `Throw` and the service's is `Throw ApiError`.
+-def Sql.orUnavailable (prog: () → {Throw Sql.Error | e} a): {Throw ApiError | e} a := match Throw.toResult prog with
+-  | Ok result => result
+-  | Err _ => Http.refuse Status.internalError "database" "the desk can't be reached now"
+-
+ def Paths.loans: Http.Path (Nat, LoanAsk) :=
+   Http.Path.from "tools" |> .hole (Hole.nat "id") |> .at "loans" |> .body LoanAsk
+ 
+@@ -794,7 +795,7 @@
+       Route.on Post Paths.loans ((id, ask) =>
+         let Some days := Days.parse ask.days
+           else Http.refuse Status.unprocessable "days_refused" "a loan is for 1 to 30 days"
+-        match Sql.orUnavailable (() => lend (ToolId.of id) ask.member days) with
++        match Throw.toResult (() => lend (ToolId.of id) ask.member days) with
+           | Err refusal => refusal.refuse
+           | Ok loan => Http.created ({ id = loan.value, tool = id, member = ask.member, days = ask.days }: LoanView))
+     ]
+@@ -812,17 +813,16 @@
+   (State.eval seeded (() => Sql.fake (() => requests.map (request => (Http.answer respond request).status.code))))
+     == [201, 409, 404, 422]
+ 
+---| Fails inside the transaction, which catches `Throw Sql.Error` and nothing else.
+-def lendAndFail (id: ToolId): {Sql, Throw Sql.Error, Fail} () := Sql.transaction (() =>
++def lendAndFail (id: ToolId): {Sql, Fail} () := Sql.transaction (() =>
+   let _ := Tools.table.change id Tool.lendOne
+   Fail.fail "the desk is closed")
+ 
+-test "a failure of another kind leaves the transaction open, and the next request writes into it" :=
++test "a failure of another kind: the next request ends the transaction it left open" :=
+   let (seeded, _) := Desk.run Desk.empty (() => addTool "saw" 2)
+   let (after, outcome) := Desk.run seeded (() =>
+     let failed := Fail.toResult (() => lendAndFail (ToolId.of 1))
+     let drill := addTool "drill" 1
+     (failed, (findTool (ToolId.of 1)).map (.lent), drill.isOk))
+-  outcome == Ok (Err "the desk is closed", Some 1, True)
+-    ∧ after.working.isSome
+-    ∧ (after.committed.get "tools").map (.rows.size) == Some 1
++  outcome == Ok (Err "the desk is closed", Some 0, True)
++    ∧ after.working.isNone
++    ∧ (after.committed.get "tools").map (.rows.size) == Some 2
