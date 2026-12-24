@@ -2150,6 +2150,9 @@ impl<'g> Printer<'g> {
             }
             // The annotation isn't shown, as for `Ann`.
             Term::Let(x, _, v, b, _, _) => {
+                if let Some(nested) = self.nested_call(x, v, b) {
+                    return self.go(names, &nested);
+                }
                 let value = self.let_value(names, v);
                 let x = binder(x, names, b);
                 names.push(x.clone());
@@ -4157,7 +4160,9 @@ impl<'g> Printer<'g> {
     /// `let r := first; rest`, for the computation `first` followed by the
     /// function `r => rest` of its result, as direct style writes a
     /// computation that carries on; `first` alone where the function only
-    /// returns the result. `None` if the function isn't a lambda.
+    /// returns the result; and `first.f a` where the compiler took `first`
+    /// out of a call it was written in ([`Printer::nested_call`]).
+    /// `None` if the function isn't a lambda.
     fn then_rest(
         &self,
         names: &mut Vec<Name>,
@@ -4167,6 +4172,9 @@ impl<'g> Printer<'g> {
         let Term::Lam(x, Icit::Explicit, body, _) = rest.strip_loc() else {
             return None;
         };
+        if let Some(nested) = self.nested_call(x, first, body) {
+            return Some(self.go(names, &nested));
+        }
         let x = lambda_binder(x, names, body);
         names.push(x.clone());
         let body = self.print(names, body, Prec::Arrow);
@@ -4178,6 +4186,64 @@ impl<'g> Printer<'g> {
         }
         let first = self.let_value(names, first);
         Some((format!("let {x} := {first}; {body}"), Prec::Arrow))
+    }
+
+    /// `rest`, under the binder `x` of `first`'s result, with `first` back
+    /// in the call it was written in: the compiler runs the argument of
+    /// `(find key).map f` first, into a variable of its own making. `None`
+    /// for a `let` the program wrote, and where that would say something
+    /// else ([`Printer::starts_with_result`]).
+    fn nested_call(&self, x: &Name, first: &Term, rest: &Term) -> Option<Term> {
+        if self.show_hidden.get() || !x.starts_with('%') || !self.starts_with_result(rest) {
+            return None;
+        }
+        rest.instantiate(self.g, first).ok()
+    }
+
+    /// Whether `rest`, under the binder of a computation's result, uses the
+    /// result once, as the first argument of the call it starts with: `x.f
+    /// a`, `x + 1`, `x.f.g`. The computation can then be shown in its place,
+    /// as the program wrote it, and still runs first. Anywhere else it might
+    /// not: put in a branch (`if c then x else 0`), it would read as run
+    /// only there.
+    fn starts_with_result(&self, rest: &Term) -> bool {
+        let uses = rest.subterms().filter(|(t, binders)| match t {
+            Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => i == binders,
+            _ => false,
+        });
+        if uses.take(2).count() != 1 {
+            return false;
+        }
+        let registry = self.g.env.registry();
+        let mut at = rest;
+        loop {
+            let next = match bare(at) {
+                Term::Var(i) => return *i == 0,
+                Term::Ctor(_, _, fields) => fields.first().map(|f| &**f),
+                Term::Proj(_, _, of) => Some(&**of),
+                call @ Term::App(..) => match explicit_spine(call) {
+                    (Term::Var(_) | Term::Ctor(..) | Term::Lam(..), args) => args.first().copied(),
+                    (Term::Def(id), args) => {
+                        if registry.is_def(Builtin::DoneIn, *id)
+                            || registry.is_def(Builtin::DoneD, *id)
+                        {
+                            args.last().copied()
+                        } else if self.g.def(*id).name().contains(".%match") {
+                            // Its arguments aren't all shown.
+                            None
+                        } else {
+                            (self.moved_between_rows(*id, &args)).or(args.first().copied())
+                        }
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(next) = next else {
+                return false;
+            };
+            at = next;
+        }
     }
 
     /// The value of a `let` as shown. One that is itself a `let` gets

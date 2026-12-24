@@ -10,7 +10,7 @@ expression: output
     │                  ╰── lower: Bool
     │                      n: Nat
     │                      _: n == 0
-    │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x)
+    │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ()))
 ────╯
 [GOAL] Goal: in `followsStart`
     ╭─[ goals/if-match-partial-unfold.sw:22:18 ]
@@ -20,7 +20,7 @@ expression: output
     │                  ╰── lower: Bool
     │                      n: Nat
     │                      _: ¬(n == 0)
-    │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x)
+    │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ()))
 ────╯
 [L-IF-NAME-UNUSED] Hint: drop the name `h`: nothing uses it
     ╭─[ goals/if-match-partial-unfold.sw:26:6 ]
@@ -49,5 +49,5 @@ expression: output
     │                  ╰── lower: Bool
     │                      n: Nat
     │                      h: n ≠ 0
-    │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else let x := here (); Succ x) (_ => if False then 0 else let x := here (); Succ x)
+    │                      ⊢ Parse.Follows SameNat SameNat (_ => if False then 0 else Succ (here ())) (_ => if False then 0 else Succ (here ()))
 ────╯

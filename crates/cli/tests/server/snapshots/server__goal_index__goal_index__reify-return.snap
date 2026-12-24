@@ -30,14 +30,13 @@ expression: json
           "type": "a"
         }
       ],
-      "lemma": "theorem toResultThenGoal1 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (y: a): Fail.toResult (_ => let x := y; k x) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x)) := ?",
-      "target": "Fail.toResult (_ => let x := y; k x) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))",
-      "targetComputed": "Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))"
+      "lemma": "theorem toResultThenGoal1 (a: Type) (b: Type) (t: () → {Fail} a) (k: a → {Fail} b) (y: a): Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x)) := ?",
+      "target": "Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Type\nb: Type\nt: () → {Fail} a\nk: a → {Fail} b\ny: a\n⊢ Fail.toResult (_ => let x := y; k x) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))\n  computes to Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))",
+        "message": "a: Type\nb: Type\nt: () → {Fail} a\nk: a → {Fail} b\ny: a\n⊢ Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))",
         "range": [
           8,
           18,

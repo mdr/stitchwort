@@ -4,7 +4,7 @@
 -- with a narrower row is the call, and a handler that has started on a
 -- computation is `(handle … with …)` with a note. No `liftD`, `translate`,
 -- `Ops`, `Plus`, `sigInject` or `arg`. (An operation that has been reached,
--- `let x := here (); …`, is in the `partial-unfold` examples.)
+-- `let y := Parse.mark (); …`, is in the `partial-unfold` examples.)
 import Std (Fail, Nat, Option, Result, State, Text)
 
 ability Clock where

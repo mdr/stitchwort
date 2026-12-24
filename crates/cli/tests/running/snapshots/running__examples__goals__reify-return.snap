@@ -12,8 +12,7 @@ expression: output
    │                       t: () → {Fail} a
    │                       k: a → {Fail} b
    │                       y: a
-   │                       ⊢ Fail.toResult (_ => let x := y; k x) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))
-   │                         computes to Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))
+   │                       ⊢ Fail.toResult (_ => k y) = (Fail.toResult (_ => y)).flatMap (x => Fail.toResult (_ => k x))
 ───╯
 [GOAL] Goal: in `toResultThen`
     ╭─[ goals/reify-return.sw:10:27 ]
