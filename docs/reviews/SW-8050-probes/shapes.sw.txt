@@ -1,0 +1,39 @@
+-- Forms of the contradiction. All close with SW-8050 but `under` (needs two steps) and
+-- `lambda` (an equation of functions).
+import Std (List)
+type Color = | Red | Green | Blue
+type Deep (a: Type) = | Leaf | Wrap (inner: Option a) (n: Nat)
+
+theorem otherWay ∀ (g: Nat → Option Nat) (n: Nat) (known: Some 1 = g n) (fact: True = (g n).isNone): n = 5 := cases
+theorem twice ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (other: g n = None): n = 5 := cases
+theorem twiceFlipped ∀ (g: Nat → Option Nat) (n: Nat) (known: Some 1 = g n) (other: None = g n): n = 5 := cases
+theorem nested ∀ (g: Nat → Option Color) (n: Nat) (known: g n = Some Red) (other: g n = Some Blue): n = 5 := cases
+theorem nestedFlipped ∀ (g: Nat → Option Color) (n: Nat) (known: Some Red = g n) (other: g n = Some Blue): n = 5 := cases
+theorem numbers ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (other: g n = Some 2): n = 5 := cases
+theorem numbersDeep ∀ (g: Nat → Option Nat) (n k: Nat) (known: g n = Some (Succ (Succ k))) (other: g n = Some 1): n = 5 := cases
+theorem poly ∀ [a: Type] (g: Nat → Deep a) (n: Nat) (x: a) (known: g n = Wrap (Some x) 2) (other: g n = Wrap None 2): n = 5 := cases
+theorem polyLeaf ∀ [a: Type] (g: Nat → Deep a) (n: Nat) (x: a) (known: Wrap (Some x) 2 = g n) (other: g n = Leaf): n = 5 := cases
+theorem under ∀ (g: Nat → Option Nat) (f: Option Nat → Color) (n: Nat) (known: f (g n) = Red) (value: g n = None) (other: f None = Blue): n = 5 := cases
+theorem chain ∀ (g: Nat → Option Nat) (k: Bool → Option Nat) (n: Nat) (known: g n = None) (inner: k (g n).isNone = Some 1) (other: k True = None): n = 5 := cases
+theorem contained ∀ (xs: Nat → List Nat) (n: Nat) (known: xs n = [1, ..xs n]) (other: (xs n).isEmpty = True): n = 5 := cases
+theorem inSplit ∀ (g: Nat → Option Color) (b: Bool) (n: Nat) (c: Color) (known: g n = Some c) (fact: (if b then g n else None) = (if b then None else Some Red)): n = 5 := cases
+theorem inNamed ∀ (g: Nat → Option Color) (b: Bool) (n: Nat) (c: Color) (known: g n = Some c) (fact: (if b then g n else None) = (if b then None else Some Red)): n = 5 := cases b
+theorem inMatch ∀ (g: Nat → Option Color) (o: Option Nat) (n: Nat) (known: ∀ (m: Nat) => g m = Some Red) (fact: g n = Some Blue): n = 5 := match o with
+  | None =>
+      let here := known n
+      cases
+  | Some k =>
+      let here := known n
+      let there := fact
+      cases
+theorem lambda ∀ (g: Nat → Option Nat) (known: g 1 = Some 1) (fact: ((x: Nat) => g 1) = ((x: Nat) => None)): 1 = 2 := cases
+theorem ordering ∀ (g: Nat → Ordering) (n: Nat) (known: Less = g n) (other: g n = Greater): n = 5 := cases
+theorem pair ∀ (g: Nat → Pair Bool Color) (n: Nat) (known: g n = (True, Red)) (other: (g n).snd = Blue): n = 5 := cases
+theorem field ∀ (g: Nat → Pair (Option Nat) Color) (n: Nat) (known: (g n).fst = None) (other: g n = (Some 1, Red)): n = 5 := cases
+theorem aType ∀ (g: Nat → Option Nat) (p: Nat → Prop) (n: Nat) (known: g n = Some 1) (other: (g n).isNone = True): p n := cases
+theorem letBound ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (other: (g n).isNone = True): n = 5 :=
+  let v := g n
+  let same: v = Some 1 := known
+  let b := v.isNone
+  let odd: b = True := other
+  cases
