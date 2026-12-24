@@ -298,6 +298,103 @@ named step (`Sql.Trusted`, made only by one function, listed by
 be about. Then a proof that rests on a written statement says so in its
 audit, and one that rests on pipes alone stays clean.
 
+## Migrations (`Sql/Migrate.sw`, SW-8001)
+
+D4206, provisionally (the coordinator's call, not yet Matt's): numbered
+SQL files are the truth; a command runs them on an empty database and
+writes what it finds as a small Stitchwort file; the compiler compares
+that file with the tables' types. Shown at work, against PostgreSQL 18.7,
+in `docs/reviews/sql-migrations/` (`run.sh`, `output.txt`).
+
+**The command** is a Stitchwort program of five lines
+(`parcels/migrate.sw`) around `Sql.Migrate.command`; nothing in the
+`stitchwort` CLI changed. It is a file outside the project's sources, so
+it still runs when the tables no longer fit the schema, which is when it
+is needed.
+
+```
+stitchwort run migrate.sw -- schema 127.0.0.1 PORT USER migrations src/Post/Schema.sw Post
+stitchwort run migrate.sw -- apply  127.0.0.1 PORT USER DATABASE migrations
+```
+
+**`schema`** makes a database named from the clock on the server, runs
+every migration on it (through the same runner as `apply`), reads the
+catalogue of the schema `public`, drops the database and writes the file.
+Tables are in the order of their names, columns in the database's order,
+constraints by their columns; a list is laid out as the formatter would
+(on a line if it fits in 120 characters, else an item a line), so the
+file is already formatted, two runs give the same bytes, and renaming a
+column changed two lines (the header and the column). What the schema
+type can't say is written at the top of the file as comments and printed:
+a view, a partitioned or foreign table, a column of a type with no kind
+(left out of the data), a narrower type read as a wider (`integer`,
+`varchar(40)`), a reference over several columns, `on delete` or `on
+update` that does more than refuse (the model refuses there), a
+deferrable or exclusion constraint, a unique index that is partial, over
+an expression, `nulls not distinct` or invalid, a trigger. A check's text
+is kept in the data (`checks`, new in `Sql.Schema.Table`), for a reader;
+nothing compares it.
+
+**The comparison** is the existing `table.faults Schema.current = []`,
+by `byDecision`. A renamed column is now one message naming both:
+
+```
+parcels.owner is not in the schema, and the schema's parcels.sender is not among the table's columns: was owner renamed to sender?
+```
+
+(`parcels/rename-error.txt` is the whole error; the fix is the three
+places in `Tables.sw` that said `owner`.)
+
+**`apply`**, on a live database:
+
+- *What has run* is recorded in `stitchwort_migrations` (number, file,
+  hash, time). The hash is SHA-256 of the file's text, computed by the
+  database (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`): std has no
+  hash function.
+- *Refused, with nothing run:* a recorded file whose text has changed, or
+  that is gone or renamed; a new file numbered before one that has run;
+  two files with one number; a file that opens or ends a transaction
+  itself; an empty file.
+- *One runner at a time:* `pg_try_advisory_lock` on a fixed number at the
+  start, `pg_advisory_unlock` at the end. A second runner is told and
+  stops; it doesn't wait. The lock is the session's: "Once acquired at
+  session level, an advisory lock is held until explicitly released or
+  the session ends" (PostgreSQL 19 manual, 13.3.5 Advisory Locks), so a
+  runner that dies lets go.
+- *A file is one transaction, with its record.* A file is split into
+  statements (the client sends one statement a message: "The query string
+  contained in a Parse message cannot include more than one SQL
+  statement", 54.2.3) and they are sent in one write with the record's
+  insert last and one Sync: "an implicit transaction block is started and
+  each Sync ordinarily causes an implicit COMMIT" (54.2.4, Pipelining).
+  A file that fails part way leaves nothing and is not recorded (tried:
+  `cases/fails`).
+- *`create index concurrently`:* "a regular CREATE INDEX command can be
+  performed within a transaction block, but CREATE INDEX CONCURRENTLY
+  cannot" (CREATE INDEX, Building Indexes Concurrently); in a pipeline
+  such a command "will fail unless it is the first command after a Sync"
+  (54.2.4). So it must be the only statement of its file, which is
+  refused otherwise before anything runs; it is sent alone, and recorded
+  by a second write. If it fails, PostgreSQL may "leave behind an
+  'invalid' index" and "the recommended recovery method in such cases is
+  to drop the index and try again"; the runner's message says so, and
+  the schema command reports an invalid unique index. If the record's
+  write fails after the statement succeeded, the message says to record
+  it by hand. The same rule covers `drop index concurrently`, `reindex …
+  concurrently`, `vacuum`, and making or dropping a database (the last
+  two stated on their pages: "cannot be executed inside a transaction
+  block").
+
+**Not done, or not known.** That DDL is rolled back with its transaction
+is tried here (`cases/fails`) and is PostgreSQL's known behaviour, but I
+found no sentence for it in the manual pages read, only a wiki page. Only
+the schema `public` is read. A name with a comma in it would be misread
+in a constraint's column list. `E'…'` texts with backslash-escaped quotes
+are not understood by the statement splitter. `Sql.verify` at start (the
+live database against `Schema.current`, typed-database.md section 3,
+step 4) is not built: `Sql.Migrate.catalogue` and `Catalogue.read` are
+the parts it needs.
+
 ## Left for later steps, and the room for them
 
 - **Joins and totals.** Built: "Step 2" below. The plan was: a join is a

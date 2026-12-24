@@ -271,8 +271,7 @@ def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
 
 test "a stale description's faults, in words" :=
   Parcels.stale.faults Schema.current
-    == ["parcels has no column traking in the schema",
-      "the schema's column parcels.tracking is not among the table's columns",
+    == ["parcels.traking is not in the schema, and the schema's parcels.tracking is not among the table's columns: was traking renamed to tracking?",
       "parcels (tracking) is unique in the schema and not here",
       "events.parcel refers to parcels in the schema and is not in its referredBy"]
 

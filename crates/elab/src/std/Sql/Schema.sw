@@ -6,13 +6,16 @@ type Sql.Schema.Column = { name: Text, kind: Sql.Kind, nullable: Bool }
 type Sql.Schema.Reference = { column: Text, target: Text, key: Text }
 
 --| A table as the database has it: its columns, its primary key's
---| columns, the columns of each unique constraint, and its foreign keys.
+--| columns, the columns of each unique constraint, its foreign keys, and
+--| the text of each check, as the database shows it (`CHECK ((grams >
+--| 0))`). The checks are for a reader: nothing compares them.
 type Sql.Schema.Table = {
   name: Text,
   columns: List Sql.Schema.Column,
   key: List Text,
   unique: List (List Text),
-  references: List Sql.Schema.Reference
+  references: List Sql.Schema.Reference,
+  checks: List Text := []
 }
 
 --| A database's tables, as data. A program's table values are compared
@@ -37,6 +40,9 @@ def Sql.Schema.Table.fieldFaults (shape: Sql.Schema.Table) (field: Sql.Field row
 def Sql.Schema.listed (columns: List Text): Text := "(${columns.joinWith ", "})"
 
 --| How a table value differs from a schema's table of the same name.
+--| When one column here is not in the schema and one of the schema's, of
+--| the same kind, is not here, they are named together as a likely
+--| rename.
 def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (table: Sql.Table db row): List Text :=
   let names := table.columns.map .name
   let pointing :=
@@ -47,9 +53,23 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
   let listed := table.referredBy.map (referrer => (referrer.table, referrer.column))
   let mine: List Sql.Schema.Reference :=
     table.references.map (reference => { column = reference.column, target = reference.target, key = reference.key })
+  let gone := table.columns.filter (field => !(shape.columns.any (.name == field.name)))
+  let unread := shape.columns.filter (column => column.name ∉ names)
+  let differing: List Text := match gone, unread with
+    | [field], [column] =>
+      if field.kind == column.kind then
+        [
+          "${shape.name}.${field.name} is not in the schema, and the schema's ${shape.name}.${column.name} is not among the table's columns: was ${field.name} renamed to ${column.name}?",
+          ..(table.columns.filter (.name != field.name)).flatMap shape.fieldFaults
+        ]
+      else
+        table.columns.flatMap shape.fieldFaults
+          ++ ["the schema's column ${shape.name}.${column.name} is not among the table's columns"]
+    | _, _ =>
+      table.columns.flatMap shape.fieldFaults
+        ++ unread.map (column => "the schema's column ${shape.name}.${column.name} is not among the table's columns")
   [
-    ..table.columns.flatMap shape.fieldFaults,
-    for column in shape.columns, if column.name ∉ names => "the schema's column ${shape.name}.${column.name} is not among the table's columns",
+    ..differing,
     if names.uniqueDecEq != names => "${shape.name} lists a column twice",
     if table.key.columns
       != shape.key => "the key of ${shape.name} is ${Sql.Schema.listed shape.key} in the schema and ${Sql.Schema.listed table.key.columns} here",

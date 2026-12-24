@@ -1,0 +1,16 @@
+[E-AUTO-FALSE] Error: `Sql.Table.faults Parcels.table Schema.current = []` is false, so `byDecision` can't be called
+     ╭─[ parcels/src/Post/Tables.sw:104:65 ]
+     │
+ 104 │ theorem parcelsFit: Parcels.table.faults Schema.current = [] := byDecision
+     │                                                                 ─────┬────  
+     │                                                                      ╰────── this needs a proof that can't exist
+     │ 
+     │ Note 1: this statement is false:
+     │         `Sql.Table.faults Parcels.table Schema.current = []` is false:
+     │           left:  ["parcels.owner is not in the schema, and the schema's parcels.sender is not among the table's columns: was owner renamed to sender?"]
+     │           right: []
+     │           first difference at [0]: right ends, left has "parcels.owner is not in the schema, and… (left has 1 element, right has 0 elements)
+     │ 
+     │ Note 2: `Sql.Table.faults Parcels.table Schema.current` is `["parcels.owner is not in the schema, …`
+─────╯
+1 error: in `Post.parcelsFit`

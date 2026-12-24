@@ -1,0 +1,108 @@
+server: 18.7
+
+== the schema file, written twice from the same migrations: the same bytes
+wrote WORK/Schema1.sw: 3 tables
+(exit 0)
+wrote WORK/Schema2.sw: 3 tables
+(exit 0)
+the two files are the same
+and the same as the one in the repository
+scratch databases left on the server: 0
+
+== a live database: the first migration only, then again, then the second
+0001_parcels.sql: run and recorded, in one transaction
+(exit 0)
+nothing to run: the database has every migration
+(exit 0)
+0002_sender.sql: run and recorded, in one transaction
+(exit 0)
+recorded:
+1|0001_parcels.sql|2a0e4fc514a7
+2|0002_sender.sql|a7586020e53f
+
+== a migration that has run is changed: refused
+error: 0001_parcels.sql was run on this database with another text (its hash then 2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad, now 939dbdea3007cf97cdb6fa077e8d1d27917d4fc05cff5b9ae813654adbfda148): a migration that has run is never changed; write a new one
+(exit 1)
+
+== a new file numbered before one that has run, and a file that is gone: refused
+error: 0002_sender.sql was run on this database and its file is gone
+0000_early.sql is new and numbered before a migration that has run (2): number it after
+(exit 1)
+
+== another runner holds the lock: refused, nothing run
+error: another runner is migrating this database (it holds the advisory lock 5718273645001): nothing was run
+(exit 1)
+and once the other has finished:
+0003_late.sql: run and recorded, in one transaction
+(exit 0)
+
+== a file that fails part way: nothing of it is kept, and it is not recorded
+error: 0001_one.sql: run and recorded, in one transaction
+0002_two.sql failed, and nothing of it was kept: error 23505 (two_pkey)
+(exit 1)
+tables: one, stitchwort_migrations
+recorded: 0001_one.sql
+
+== create index concurrently beside another statement: refused before anything runs
+error: 0001_one.sql: `create index concurrently one_id …` can't run inside a transaction, so it must be the only statement of its file
+(exit 1)
+
+== what a schema file can't say is reported, and written in it as comments
+not in the schema file's data: named_pets is a view
+not in the schema file's data: owners.id is integer, read as bigint: what integer holds less than bigint is not in the schema
+not in the schema file's data: owners.name is character varying(40), read as text: what character varying(40) holds less than text is not in the schema
+not in the schema file's data: owners.balance is numeric(10,2), a type the library has no kind for: the column is left out
+not in the schema file's data: owners: the unique index owners_email is partial or over an expression
+not in the schema file's data: pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete
+not in the schema file's data: pets: the trigger pets_touch
+wrote WORK/Odd.sw: 2 tables
+(exit 0)
+-- Written by `Sql.Migrate` from 2 migrations, the last 0002_index.sql.
+-- Don't edit it: add a migration and write it again.
+--
+-- In the database and not said below:
+--   named_pets is a view
+--   owners.id is integer, read as bigint: what integer holds less than bigint is not in the schema
+--   owners.name is character varying(40), read as text: what character varying(40) holds less than text is not in the schema
+--   owners.balance is numeric(10,2), a type the library has no kind for: the column is left out
+--   owners: the unique index owners_email is partial or over an expression
+--   pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete
+--   pets: the trigger pets_touch
+import Std (Bool, Sql)
+import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+
+def Schema.current: Sql.Schema := {
+  tables = [
+    {
+      name = "owners",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "name", kind = TextKind, nullable = False },
+        { name = "email", kind = TextKind, nullable = True }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [],
+      checks = []
+    },
+    {
+      name = "pets",
+      columns = [
+        { name = "id", kind = IntegerKind, nullable = False },
+        { name = "owner", kind = IntegerKind, nullable = False },
+        { name = "name", kind = TextKind, nullable = False },
+        { name = "note", kind = TextKind, nullable = True }
+      ],
+      key = ["id"],
+      unique = [],
+      references = [{ column = "owner", target = "owners", key = "id" }],
+      checks = []
+    }
+  ]
+}
+
+== create index concurrently alone in its file, on a live database
+0001_odd.sql: run and recorded, in one transaction
+0002_index.sql: run outside a transaction, then recorded
+(exit 0)
+the index is valid: t
