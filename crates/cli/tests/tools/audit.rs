@@ -349,14 +349,16 @@ fn a_failing_generated_declaration_is_counted_and_fails() {
 /// a random miss says nothing (SW-2765; SW-2760's (c) policy).
 #[test]
 fn a_generated_ext_lemma_is_marked_generated_and_not_warned_about() {
-    // A record big enough that the enumerated inputs don't reach it, and
-    // with a `Char` so the random phase runs: its two records are drawn
-    // separately, so the hypotheses never hold.
+    // A record big enough that the enumerated inputs don't reach it (a `W3`
+    // has size 4 at least, so two records have 106, and the enumeration
+    // stops at 100), and with a `Char` so the random phase runs: its two
+    // records are drawn separately, so the hypotheses never hold.
     let source = "type W0 = | Mk0 (n: Nat)\n\
                   type W1 = | Mk1 (w: W0)\n\
                   type W2 = | Mk2 (w: W1)\n\
                   type W3 = | Mk3 (w: W2)\n\n\
-                  type R = { w: W3, n0: Nat, n1: Nat, c0: Char, c1: Char }\n\n\
+                  type R = { w0: W3, w1: W3, w2: W3, w3: W3, w4: W3, w5: W3, w6: W3, \
+                  w7: W3, w8: W3, w9: W3, w10: W3, w11: W3, w12: W3, c0: Char, c1: Char }\n\n\
                   theorem refl (x: R): x = x := byComputing\n";
     let (code, out) = audit_file("generated-ext", source, &["--json"]);
     assert_eq!(code, 0, "{out}");
