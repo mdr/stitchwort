@@ -16,7 +16,10 @@
 //!    constructors (`False = True`), refuted by `J` along it into a family
 //!    that is `Unit` at one constructor and `Void` at the other; or `e =
 //!    True` beside `e = False` for the same Bool `e`, stuck or not
-//!    ([`bool_clash`]);
+//!    ([`bool_clash`]); or a hypothesis that says what constructor a stuck
+//!    value is, beside an equation that mentions the value and, with the
+//!    constructor put in, computes to one of different constructors
+//!    (`x = Some v` beside `x.isNone = True`; [`by_known_value`], SW-8050);
 //! 3. **taking an equation apart**: a hypothesis `C a = C b` adds `a = b`
 //!    (by `J` along it with a projection), and the node starts again;
 //! 4. **a hypothesis** of exactly the goal's type, or a part of one: a
@@ -990,6 +993,10 @@ fn node_closers(cx: &mut Ctx, run: &Rc<Run>, goal: &Value) -> Result<Closers> {
         return Ok(Closers::Closed(term));
     }
     if let Some(term) = by_contradiction(cx, goal, &visible(cx))? {
+        run.closed.borrow_mut().contradiction += 1;
+        return Ok(Closers::Closed(term));
+    }
+    if let Some(term) = by_known_value(cx, goal, &visible(cx))? {
         run.closed.borrow_mut().contradiction += 1;
         return Ok(Closers::Closed(term));
     }
@@ -3028,6 +3035,184 @@ fn bool_clash(cx: &mut Ctx, goal: &Value, levels: &[usize]) -> Result<Option<Ter
     );
     absurd(cx, void_proof, goal).map(Some)
 }
+
+/// The most nodes of a normal form [`by_known_value`] reads, a fact's or a
+/// known value's: a larger one isn't looked at.
+const KNOWN_READ_BACK_NODES: u64 = 2_000;
+
+/// A hypothesis that says what constructor a stuck value is: `e = C …`, or
+/// `C … = e`.
+struct KnownValue {
+    level: usize,
+    ty: Value,
+    stuck: Value,
+    ctor: Value,
+    ctor_on_left: bool,
+}
+
+fn known_values(cx: &Ctx, levels: &[usize]) -> Result<Vec<KnownValue>> {
+    let g = cx.g();
+    let mut out = Vec::new();
+    for &level in levels {
+        let forced = stitchwort_core::value::force_ref(&g, &cx.types[level])?;
+        let Value::Eq(ty, l, r) = &*forced else {
+            continue;
+        };
+        let (l, r) = (force(&g, (**l).clone())?, force(&g, (**r).clone())?);
+        let ctor = |v: &Value| Ok::<_, Diagnostic>(ctor_side(&g, false, v)?.is_some());
+        let ctor_on_left = match (ctor(&l)?, ctor(&r)?) {
+            (true, false) if is_stuck(&r) => true,
+            (false, true) if is_stuck(&l) => false,
+            _ => continue,
+        };
+        let (stuck, ctor) = if ctor_on_left { (r, l) } else { (l, r) };
+        out.push(KnownValue {
+            level,
+            ty: (**ty).clone(),
+            stuck,
+            ctor,
+            ctor_on_left,
+        });
+    }
+    Ok(out)
+}
+
+/// A proof of `goal` from two hypotheses that can't both hold once one is
+/// put into the other: `known: e = C …` (or `C … = e`), which says what
+/// constructor the stuck value `e` is, and an equation `fact` that mentions
+/// `e` and, with `C …` in its place, computes to an equation of different
+/// constructors (`head.returned = Some day` beside `head.returned.isNone =
+/// True`, which is then `False = True`). A split replaces its value where
+/// the case shows it; what a definition folded away (`loan.isOpen`) comes
+/// to light later, and is then split as if nothing were known of it.
+///
+/// `e` is found in the fact's normal form, as a term; any function that
+/// computes on the constructor counts. The proof is `fact` carried along
+/// `known`, `J (y q => fact's type [y/e]) fact known`, bound by a `let`,
+/// and [`contradiction`] of that. The motive is checked first, as `rewrite`
+/// checks its own: something in the fact may depend on `e`.
+fn by_known_value(cx: &mut Ctx, goal: &Value, levels: &[usize]) -> Result<Option<Term>> {
+    let known = known_values(cx, levels)?;
+    if known.is_empty() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let n = cx.level();
+    // Each equation among the hypotheses, read back once.
+    let mut facts: Vec<(usize, Term)> = Vec::new();
+    for &level in levels {
+        let equation = matches!(
+            &*stitchwort_core::value::force_ref(&g, &cx.types[level])?,
+            Value::Eq(..)
+        );
+        if equation
+            && let Some(term) = quote_at_most(&g, n, &cx.types[level], KNOWN_READ_BACK_NODES)?
+        {
+            facts.push((level, term));
+        }
+    }
+    let lam2 = |body: Term| {
+        Term::Lam(
+            "y".into(),
+            Icit::Explicit,
+            Rc::new(Term::Lam(
+                "q".into(),
+                Icit::Explicit,
+                Rc::new(body),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        )
+    };
+    let at = |l: usize| Term::Var(n - 1 - l);
+    for k in &known {
+        let Some(needle) = quote_at_most(&g, n, &k.stuck, KNOWN_READ_BACK_NODES)? else {
+            continue;
+        };
+        for (fact, fact_ty) in &facts {
+            if *fact == k.level {
+                continue;
+            }
+            // The fact's type under `y` and `q`, `y` in `e`'s place.
+            let body = crate::check::abstract_needle(&g, fact_ty, n, &needle, 2, &Term::Var(1))?;
+            if !body.mentions(1) {
+                continue;
+            }
+            let mut env = cx.env[..n].to_vec();
+            env.push(k.ctor.clone());
+            env.push(k.ctor.clone());
+            let ty = eval(&g, &env, &body)?;
+            let Value::Eq(_, l, r) = force(&g, ty.clone())? else {
+                continue;
+            };
+            let clash = match (ctor_side(&g, true, &l)?, ctor_side(&g, true, &r)?) {
+                (Some((d1, ..)), Some((d2, ..))) => d1 == d2,
+                _ => false,
+            };
+            if !clash {
+                continue;
+            }
+            let mut kcx = crate::rewrite::kernel_context(cx)?;
+            kcx.bind("y".into(), k.ty.clone(), cx.mark_of_type(&k.ty));
+            let y = kcx.last_var();
+            kcx.bind(
+                "q".into(),
+                Value::Eq(
+                    Rc::new(k.ty.clone()).into(),
+                    Rc::new(k.stuck.clone()).into(),
+                    Rc::new(y).into(),
+                ),
+                ProofMark::Proof,
+            );
+            match crate::kernel::check_type(&mut kcx, &body) {
+                Ok(_) => {}
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => continue,
+            }
+            let equation = if k.ctor_on_left {
+                // `J (y q => y = C …) byComputing known : e = C …`.
+                let turn = Term::Eq(
+                    Some(Rc::new(cx.quote_folded(&k.ty)?.shift(&g, 2, 0)?)),
+                    Rc::new(Term::Var(1)),
+                    Rc::new(cx.quote_folded(&k.ctor)?.shift(&g, 2, 0)?),
+                );
+                Term::transport(
+                    Rc::new(lam2(turn)),
+                    Rc::new(Term::Refl),
+                    Rc::new(at(k.level)),
+                    ProofMark::Unknown,
+                )
+            } else {
+                at(k.level)
+            };
+            let moved = Term::transport(
+                Rc::new(lam2(body)),
+                Rc::new(at(*fact)),
+                Rc::new(equation),
+                ProofMark::Unknown,
+            );
+            let ty_term = cx.quote_folded(&ty)?;
+            let name = Name::from(KNOWN);
+            let mark = cx.mark();
+            let closed = (|| -> Result<Option<Term>> {
+                cx.define(None, name.clone(), ty, ty_term.clone(), moved.clone())?;
+                match different_ctors(cx, n)? {
+                    Some(eq) => contradiction(cx, eq, goal).map(Some),
+                    None => Ok(None),
+                }
+            })();
+            cx.reset(mark);
+            if let Some(term) = closed? {
+                return Ok(Some(Term::let_(name, ty_term, moved, term)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The name [`by_known_value`] binds a fact under once a known value is put
+/// into it: not one a program can write.
+const KNOWN: &str = "%known";
 
 /// `Void.impossible` (or `Void.absurd`, for a goal that isn't a proposition)
 /// of `J (y q => D y) Trivial h`, where `D` is a helper that is `Unit` at

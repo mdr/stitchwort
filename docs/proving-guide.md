@@ -558,7 +558,9 @@ Import what you use: std's theorems live in namespaces that need an import
      splits `shape`, `d.opposite = d` splits `d`); then a recursive
      value once (the last resort) and a goal variable (the fallback).
   3. **Closes**, before each split: computation; a contradiction (two
-     constructors, `e = True` beside `e = False`, or a fact with no
+     constructors, `e = True` beside `e = False`, `x = Some v` beside a
+     fact about `x` that computes to `False = True` with `Some v` put in,
+     such as `x.isNone = True`, or a fact with no
      variables that its decision procedure says is false); a fact of the
      goal's type; `then t`; the pair of proofs for a conjunction; `arithmetic`;
      the goal's own decision procedure; an implication applied once to a
