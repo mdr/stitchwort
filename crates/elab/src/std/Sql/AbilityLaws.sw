@@ -6,9 +6,10 @@ import Sql.Answer (Cells)
 -- using `Sql` don't check these proofs. docs/proposals/sql-ability.md.
 
 --| Either way round, the rows are the same rows.
-theorem Sql.Way.arrangePerm ∀ (way: Sql.Way) (rows: List a): List.Perm (way.arrange rows) rows := match way with
-  | Kept => List.permRefl rows
-  | Reversed => List.reversePerm rows
+theorem Sql.Way.arrangePerm ∀ (way: Sql.Way) (rows: List a): List.Perm (way.arrange rows) rows :=
+  match way.reversed with
+    | False => List.permRefl rows
+    | True => List.reversePerm rows
 
 --| Whichever way the model answers a query, it is an answer a database
 --| may give: so what is proved of every allowed answer
@@ -90,24 +91,41 @@ theorem Sql.saveOnModel ∀ (write: Sql.Write db) (way: Sql.Way) (state: db):
     | Ok after => byComputing
     | Err clash => byComputing
 
---| An add under the model is the add run with the way's gap: the state
---| it leaves and the number, or the state as it was and the refusal. It
---| never fails there.
+--| An add under the model is [`Sql.Add.onModel`]: the state it leaves and
+--| the number, or the state as it was and the refusal. It never fails
+--| there.
 theorem Sql.addOnModel ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
     Sql.onModel state way (() => Fail.toResult (() => add.save))
-      = match add.run way.gap state with
+      = match add.onModel way state with
         | Ok saved => (saved.snd, Ok (Ok saved.fst))
         | Err clash => (state, Ok (Err clash)) :=
-  match ran: add.run way.gap state with
+  match ran: add.onModel way state with
     | Ok saved => byComputing
     | Err clash => byComputing
 
+--| The number the model makes for an add is one no row has.
+theorem Sql.Way.numberFresh ∀ (way: Sql.Way) (add: Sql.Add db) (state: db):
+    add.fresh state (way.number add state) = True :=
+  match found: way.numbers.find (add.fresh state) with
+    | None => add.aboveFresh state way.gap
+    | Some key => (List.findSome way.numbers (add.fresh state) key found).left
+
 --| So whatever the model answers an add is an answer a database may
---| give ([`Sql.Add.Allows`]): a theorem about every allowed outcome
---| covers a handler run on the model, either way.
+--| give ([`Sql.Add.Allows`]).
 theorem Sql.addOnModelAllowed ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
-    add.Allows state (add.run way.gap state) :=
-  add.runAllowed way.gap state
+    add.Allows state (add.onModel way state) :=
+  add.numberedAllowed (way.number add state) state (way.numberFresh add state)
+
+--| **And every answer a database may give an add is one the model gives,
+--| some way**: whichever way it answers so far and whatever numbers it is
+--| to make `later`, there is a number to put before them. With
+--| [`Sql.Way.next`], which leaves `later`, that is so of each of several
+--| adds in turn. So a theorem about every `way` leaves out no number.
+theorem Sql.Add.onModelEvery ∀ (add: Sql.Add db) (way: Sql.Way) (state: db)
+    (outcome: Result (Nat, db) Sql.Clash) (allowed: add.Allows state outcome):
+    ∃ (key: Nat) => ∀ (later: List Nat) => add.onModel { way | numbers = [key, ..later] } state = outcome :=
+  match add.allowedNumbered state outcome allowed with
+    | Witness key (Both fresh same) => Witness key (later => rewrite fresh then same)
 
 --| An add the model saved was saved as a database may save it: with a
 --| number no row had, whichever number that is. So what is proved of the
@@ -117,7 +135,7 @@ theorem Sql.addOnModelAllowed ∀ (add: Sql.Add db) (way: Sql.Way) (state: db):
 theorem Sql.Add.onModelSaved ∀ (add: Sql.Add db) (way: Sql.Way) (state after: db) (key: Nat)
     (ran: add.onModel way state = Ok (key, after)):
     add.Allows state (Ok (key, after)) :=
-  let allowed: add.Allows state (add.onModel way state) := add.runAllowed way.gap state
+  let allowed := Sql.addOnModelAllowed add way state
   rewrite ran at allowed then allowed
 
 --| For this library's tests: a transaction that saves `write` and then
@@ -266,3 +284,20 @@ test "Sql: on the model an add answers a number no row has, a different one each
     ∧ (Sql.onModel [{ a = 1, b = None }] Kept (() =>
       Sql.recording (() => Fail.toResult (() => add.save)))).snd.fst.length
       == 3
+
+--| For this library's tests: the numbers two adds of a transaction make.
+def Sql.Example.twoNumbers (): {Sql (List Sql.Example.Pair), Fail, Throw Text} (Nat, Nat) := Sql.transaction (() =>
+  let add := Sql.Example.numbered.add (a => { a, b = None })
+  match add.save, add.save with
+    | Ok first, Ok second => (first, second)
+    | _, _ => Throw.throw "refused")
+
+test "Sql: a way gives each add its number, passing over one a row has, and one above the rows' when there is none left" :=
+  let numbers: List Nat → Result (Result (Nat, Nat) Text) Text := numbers =>
+    let way: Sql.Way := { reversed = False, numbers }
+    (Sql.onModel [{ a = 1, b = None }] way (() => Fail.toResult (() => Throw.toResult Sql.Example.twoNumbers))).snd
+  numbers [7, 3] == Ok (Ok (7, 3))
+    ∧ numbers [7, 8, 9] == Ok (Ok (7, 8))
+    ∧ numbers [1, 7] == Ok (Ok (7, 9))
+    ∧ numbers [7, 7] == Ok (Ok (7, 9))
+    ∧ numbers [] == Ok (Ok (2, 4))

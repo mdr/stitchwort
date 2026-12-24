@@ -277,7 +277,7 @@ pub enum Held {
 
 impl Held {
     /// The type of the group, by its place in it.
-    fn member(&self) -> usize {
+    pub(crate) fn member(&self) -> usize {
         match self {
             Held::Member(m) | Held::Other(m) => *m,
             Held::List(inner) | Held::Option(inner) => inner.member(),
@@ -1145,13 +1145,15 @@ impl<'a> Gen<'a> {
             )
             .with_label(self.span, "marked here")
             .with_note(format!(
-                "{} directly, with the same parameters, and in `List` and `Option`; for anything \
-                 else give `{own}` an instance of `{}` by hand",
+                "{} directly, with the same parameters, and in `List` and `Option`. In place of a \
+                 pair or another type around it, hold a record of your own marked `@[{}]`, whose \
+                 field may hold `{held}` in turn; or give `{own}` an instance of `{}` by hand",
                 if itself {
                     "a marked type may hold itself"
                 } else {
                     "marked types may hold each other"
                 },
+                self.mark.name,
                 self.mark.interface_shown()
             )),
         )

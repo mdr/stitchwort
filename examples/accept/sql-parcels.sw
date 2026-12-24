@@ -239,7 +239,7 @@ def Parcels.stale: Sql.Table Depot Parcel := { Parcels.table |
     |> .with (.grams)
     |> .with (.courier)
     |> .with (.delivered),
-  whole = parcel => byComputing,
+  whole = { same = parcel => byComputing },
   unique = [],
   referredBy = []
 }
@@ -496,7 +496,6 @@ def Claims.table: Sql.Table Depot Claim := {
     |> .with (.reference)
     |> .with (.owner)
     |> .with (.settled),
-  whole = claim => byComputing,
   key = Sql.unique (.id),
   unique = [Sql.unique (.reference)],
   referredBy = [Depot.stageOf.back],
@@ -509,7 +508,6 @@ def Claims.table: Sql.Table Depot Claim := {
 def Stages.table: Sql.Table Depot Stage := {
   name = "stages",
   shape = Sql.Shape.of (claim kind => { claim, kind }) |> .with (.claim) |> .with (.kind),
-  whole = stage => byComputing,
   key = Sql.unique (.claim),
   references = [Depot.stageOf.out],
   rows = .stages,

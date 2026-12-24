@@ -156,10 +156,11 @@ fn handlers_are_complete_and_unambiguous() {
         &handler("    | return x => x\n    | choose u, k => k True\n    | ask u, k => k 0"),
         "E-ABILITY",
     );
-    // A clause's argument is a name, `_` or `()`.
+    // A clause answers every use of its operation, so its argument's pattern
+    // matches every value.
     assert_refused(
         &handler("    | return x => x\n    | choose (Succ n), k => k True"),
-        "E-HANDLER",
+        "E-LET-REFUTABLE",
     );
     // `()` matches only the unit value: `put`'s argument is the state.
     assert_refused(

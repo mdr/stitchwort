@@ -4103,6 +4103,15 @@ impl Elaborator {
             Kind::MatchUnfinished => d.labels.first().map(|l| l.span).into_iter().collect(),
             _ => Vec::new(),
         };
+        // Where the error's note says that the statement, a `match`, was
+        // read as a `Bool`, that is what to act on: naming the statement's
+        // own `match` for a lemma doesn't help.
+        let statement = d.bool_statement();
+        let in_statement = |at: Span| {
+            statement.is_some_and(|whole| {
+                at.file == whole.file && whole.start <= at.start && at.end <= whole.end
+            })
+        };
         // How many different generated helpers the message mentions inline:
         // each prints as `(match …)`, so two of them look like one.
         let mut inline_helpers = 0;
@@ -4115,6 +4124,7 @@ impl Elaborator {
                 // reword.
                 inline_helpers += 1;
                 if let Some((owner, _)) = bare.rsplit_once(".%match")
+                    && !in_statement(span)
                     && !owners.iter().any(|o| o == owner)
                 {
                     owners.push(owner.to_string());
@@ -4136,6 +4146,7 @@ impl Elaborator {
                 inline_helpers += 1;
             }
             if inline
+                && !in_statement(span)
                 && let Some((owner, _)) = bare.rsplit_once(".%match")
                 && !owners.iter().any(|o| o == owner)
             {

@@ -20,8 +20,6 @@ expression: output
     │     Note 2: computing the left side gives `(Std.List.decEq (x y => { holds = x.equal y, sound = h => x.equalSound y h, complete = h => J (n' e => x.equal n') x.equalRefl h }) library.loans library.loans).holds`
     │     
     │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
-    │     
-    │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Probe.lendLeaves`: source has no name for it. To state a lemma about it, make it a local `def` there and write `Probe.lendLeaves.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/statement-match-read-as-bool.sw:18:17 ]
@@ -41,8 +39,6 @@ expression: output
     │     Note 2: computing the left side gives `k.equal k && (Std.List.decEq (x y => { holds = x.equal y, sound = h => x.equalSound y h, complete = h => J (n' e => x.equal n') x.equalRefl h }) library.loans library.loans).holds`
     │     
     │     Note 3: (see the note above: "`byComputing` proves `a =…")
-    │     
-    │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Probe.lendLeaves`: source has no name for it. To state a lemma about it, make it a local `def` there and write `Probe.lendLeaves.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/statement-match-read-as-bool.sw:28:96 ]

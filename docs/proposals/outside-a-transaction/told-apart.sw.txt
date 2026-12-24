@@ -2,6 +2,8 @@
 -- proved of them on the model isn't so on PostgreSQL: both are proved to
 -- keep every rule, and both save a job. The first uses the rows of an SQL
 -- text with no meaning, the second performs `Sql.ask` itself.
+-- Since SW-8186 the first can't be proved: `unmeantKeeps` and
+-- `unmeantKeepsPlain` are left with `Sql.NeedsMeaning` of the text.
 import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw, byDecision)
 
 type Job = { id: Nat, pence: Nat }

@@ -1,5 +1,18 @@
 use super::*;
 
+/// An `if` in a program, `cond.tag === tag ? then : otherwise`, as
+/// [`Gen::conditional`] finds it.
+pub(crate) struct Conditional<'a, 't> {
+    pub(crate) cond: &'t Term,
+    /// The branches' bodies, under a parameter that is a proof, so erased.
+    pub(crate) then: &'t Term,
+    pub(crate) otherwise: &'t Term,
+    /// The constructor of `cond` that takes `then`.
+    pub(crate) tag: String,
+    /// The arguments the `if` is applied to, if it gives a function.
+    pub(crate) rest: &'a [&'t Term],
+}
+
 impl<'g> Gen<'g> {
     pub(crate) fn expr(&self, term: &Term, env: &mut Vec<bool>) -> Fallible<String> {
         self.g.machine.budget.nesting(PASS)?;
@@ -403,29 +416,38 @@ impl<'g> Gen<'g> {
     }
 
     /// `if c then a else b` (`Bool.ifThenElse c (_ => a) (_ => b)`) or
-    /// `if h: p then a else b` (`Decidable.elim d (h => a) (h => b)`): the
-    /// condition, the bodies of the branches (whose parameter is a proof,
-    /// so erased), and the tag of the constructor that takes the first.
-    pub(crate) fn conditional<'t>(
+    /// `if h: p then a else b` (`Decidable.elim d (h => a) (h => b)`), or
+    /// `None`. An `if` that gives a function may have that function's
+    /// arguments after its own ([`Conditional::rest`]).
+    ///
+    /// What is a conditional must stay one with more arguments: reachability
+    /// ([`Gen::inlined`]) sees `let f := if c then a else b` on its own, and
+    /// the generator, having put `f` in place, sees the `if` with `f`'s
+    /// arguments (SW-8225).
+    pub(crate) fn conditional<'a, 't>(
         &self,
         id: DefId,
-        args: &[&'t Term],
-    ) -> Option<(&'t Term, &'t Term, &'t Term, String)> {
-        let (cond, then, otherwise, tag) = if Some(id) == self.if_then_else
-            && let [_, cond, then, otherwise] = args
+        args: &'a [&'t Term],
+    ) -> Option<Conditional<'a, 't>> {
+        let (cond, then, otherwise, rest, tag) = if Some(id) == self.if_then_else
+            && let [_, cond, then, otherwise, rest @ ..] = args
         {
-            (*cond, *then, *otherwise, "True".to_string())
+            (*cond, *then, *otherwise, rest, "True".to_string())
         } else if Some(id) == self.elim_dec
-            && let [_, _, cond, then, otherwise] = args
+            && let [_, _, cond, then, otherwise, rest @ ..] = args
         {
-            (*cond, *then, *otherwise, self.decision_yes_tag())
+            (*cond, *then, *otherwise, rest, self.decision_yes_tag())
         } else {
             return None;
         };
         match (then.strip_loc(), otherwise.strip_loc()) {
-            (Term::Lam(_, _, then, _), Term::Lam(_, _, otherwise, _)) => {
-                Some((cond, then, otherwise, tag))
-            }
+            (Term::Lam(_, _, then, _), Term::Lam(_, _, otherwise, _)) => Some(Conditional {
+                cond,
+                then,
+                otherwise,
+                tag,
+                rest,
+            }),
             _ => None,
         }
     }
@@ -537,7 +559,14 @@ impl<'g> Gen<'g> {
     /// [`Gen::def_ref`], without building a closed map once.
     fn def_call(&self, id: DefId, args: &[&Term], env: &mut Vec<bool>) -> Fallible<String> {
         // In an expression, a conditional, with no closures for the branches.
-        if let Some((cond, then, otherwise, tag)) = self.conditional(id, args) {
+        if let Some(Conditional {
+            cond,
+            then,
+            otherwise,
+            tag,
+            rest,
+        }) = self.conditional(id, args)
+        {
             let cond = self.expr(cond, env)?;
             // The branches' parameter is a proof, so it's erased.
             let mut branch = |body: &Term| -> Fallible<String> {
@@ -548,10 +577,14 @@ impl<'g> Gen<'g> {
             };
             let then = branch(then)?;
             let otherwise = branch(otherwise)?;
-            return Ok(format!(
+            let mut out = format!(
                 "({cond}.tag === {} ? {then} : {otherwise})",
                 js_string_literal(&tag)
-            ));
+            );
+            for arg in rest {
+                let _ = write!(out, "({})", self.expr(arg, env)?);
+            }
+            return Ok(out);
         }
         // `Bool.not b` is the opposite test, so `!` on `b`'s tag: no call
         // remains to the definition (whose body switches on the tag).

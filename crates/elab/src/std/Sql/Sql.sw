@@ -797,18 +797,34 @@ def Sql.Link.back (link: Sql.Link db from to): Sql.Referrer db := {
   intact = state => (link.rows state).all (link.present state)
 }
 
+--| That a row made again from its own columns is the row, for every row:
+--| `again` is the `again` of a table's [`Sql.Shape`]. [`Sql.table`] and the
+--| record [`Sql.Table`] ask for it, and it is found by computing
+--| ([`Sql.Shape.decWhole`]).
+type Sql.Shape.Whole (row: Type) (again: row → row): Prop = {
+  same: ∀ (r: row) => again r = r
+}
+
+--| Finds a [`Sql.Shape.Whole`] by comparing what the shape makes with the row
+--| it is made from. So one is found for every shape whose columns are the
+--| record's fields in the function's order, and for no other.
+instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
+  { holds = True, sound = yes => { same = r => byComputing }, complete = given => byComputing }
+
 --| A table of a database modelled as `db`: its name and columns, its key,
 --| its other unique constraints, the references it holds and those that
 --| point at it, the column whose numbers the database makes (`made`, if
 --| it has one: an identity column), and where its rows are in the model. `stored` says the
---| model keeps what is put.
+--| model keeps what is put. `whole` says that the shape's columns are the
+--| whole row. It is left out, and found by computing; one that takes more
+--| is given, as `whole = { same = r => … }`.
 --|
 --| The model's rows are a list, but its order means nothing: no query
 --| promises it ([`Sql.Query.Allows`]).
 type Sql.Table (db: Type) (row: Type) = {
   name: Text,
   shape: Sql.Shape row row,
-  whole: ∀ (r: row) => shape.again r = r,
+  whole: Sql.Shape.Whole row shape.again,
   key: Sql.Unique row,
   unique: List (Sql.Unique row) := [],
   references: List (Sql.Reference db row) := [],
@@ -855,19 +871,6 @@ def Sql.link [auto stored: Sql.Stored a] [auto storedKey: Sql.Stored b] (table: 
     Sql.Link db from to :=
   { table, column = Sql.field column, rows = rows.get, target, key = Sql.field key, targetRows = targetRows.get }
 
---| That a row made again from its own columns is the row, for every row:
---| `again` is the `again` of a table's [`Sql.Shape`]. [`Sql.table`] asks for
---| it, and it is found by computing ([`Sql.Shape.decWhole`]).
-type Sql.Shape.Whole (row: Type) (again: row → row): Prop = {
-  same: ∀ (r: row) => again r = r
-}
-
---| Finds a [`Sql.Shape.Whole`] by comparing what the shape makes with the row
---| it is made from. So one is found for every shape whose columns are the
---| record's fields in the function's order, and for no other.
-instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
-  { holds = True, sound = yes => { same = r => byComputing }, complete = given => byComputing }
-
 --| A table whose rows are a field of the model, with one column for its
 --| key: `Sql.table "jobs" (.jobs) shape (key := (.id))`. The field says
 --| where the rows are, how they are replaced, and that the model keeps
@@ -881,7 +884,7 @@ instance Sql.Shape.decWhole: Decidable (Sql.Shape.Whole row (r => r)) :=
 def Sql.table [auto stored: Sql.Stored k] (name: Text) (rows: FieldOf db (List row)) (shape: Sql.Shape row row)
     [auto whole: Sql.Shape.Whole row shape.again] (key: FieldOf row k):
     Sql.Table db row :=
-  { name, shape, whole = whole.same, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
+  { name, shape, whole, key = Sql.unique key, rows = rows.get, put = rows.put, stored = rows.putGet }
 
 --| The table with another column no two rows may share.
 def Sql.Table.withUnique [auto stored: Sql.Stored a] (table: Sql.Table db row) (of: FieldOf row a): Sql.Table db row :=
@@ -916,7 +919,7 @@ def Sql.Table.read (table: Sql.Table db row) (cells: List Sql.Cell): Result row 
 --| sends back for what an insert wrote gives the record.
 theorem Sql.Table.readWritten ∀ (table: Sql.Table db row) (r: row): table.read (table.columns.map (.cell r)) = Ok r :=
   let law := table.shape.law table.name r []
-  rewrite List.appendNil (table.shape.fields.map (.cell r)) at law then (rewrite law, table.whole r)
+  rewrite List.appendNil (table.shape.fields.map (.cell r)) at law then (rewrite law, table.whole.same r)
 
 --| The key and the unique constraints.
 def Sql.Table.uniques (table: Sql.Table db row): List (Sql.Unique row) := [table.key, ..table.unique]
@@ -1062,6 +1065,11 @@ def Sql.Step.of (pieces: List Sql.Piece): Sql.Step := { statement = Sql.Statemen
 --| database can't hold. Then there are no steps, and whoever runs the
 --| write looks here first, sends nothing and answers the clash; a write
 --| with no steps and no `refused` is saved with nothing to do.
+--|
+--| Nothing checks that `apply` says what the `steps` do. In the writes the
+--| library makes, and joins, it does; in one made by hand it is the
+--| author's word, and every theorem about a program that saves it leans on
+--| that.
 type Sql.Write (db: Type) = {
   steps: List Sql.Step,
   apply: db → Result db Sql.Clash,
@@ -1516,7 +1524,6 @@ def Sql.Example.b: FieldOf Sql.Example.Pair (Option Nat) := .b
 def Sql.Example.table: Sql.Table (List Sql.Example.Pair) Sql.Example.Pair := {
   name = "pairs",
   shape = Sql.Shape.of ((a: Nat) (b: Option Nat) => { a, b }) |> .with (.a) |> .with (.b),
-  whole = r => byComputing,
   key = Sql.unique (.a),
   unique = [Sql.unique (.b)],
   rows = rows => rows,

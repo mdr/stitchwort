@@ -4634,12 +4634,12 @@ impl Elaborator {
     }
 
     /// Runs `attempt`; if it fails and a list, an `if` or a `match` in the
-    /// body had items that are functions with different abilities, once
-    /// more, with such a literal's type made one that has them all
-    /// (`row_joins`, SW-8109). Outside the body's other retries, so a body
-    /// one of them saves is as it was, and once for the whole body, however
-    /// the literals nest. The second attempt is the answer, its terms or
-    /// its error.
+    /// body had items, or a record or constructor had fields, that are
+    /// functions with different abilities, once more, with such a literal's
+    /// type made one that has them all (`row_joins`, SW-8109, SW-7737).
+    /// Outside the body's other retries, so a body one of them saves is as
+    /// it was, and once for the whole body, however the literals nest. The
+    /// second attempt is the answer, its terms or its error.
     fn rows_joined<T>(&mut self, mut attempt: impl FnMut(&mut Self) -> Result<T>) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.row_joins.borrow_mut());
         let warnings = self.unit.warnings.len();
@@ -8263,14 +8263,29 @@ fn check_tree_here(cx: &mut Ctx, tree: &Tree, goal: &Value) -> Result<Term> {
 
 /// [`check_tree`] for a tree whose variables start at level `start`: one
 /// walk of a `match`'s cases, with its own record of the arms that have
-/// failed ([`FailedArms`]).
+/// failed ([`FailedArms`]). The walk around it has its own put aside in a
+/// box, by [`enter_walk`], since nested walks stand on this frame.
 fn check_tree_from(cx: &mut Ctx, start: usize, tree: &Tree, goal: &Value) -> Result<Term> {
     let saved = std::mem::replace(&mut cx.tree_start, start);
-    let outer = cx.e.decl.failed_arms.take();
+    let outer = enter_walk(cx);
     let result = check_tree(cx, tree, goal);
-    cx.e.decl.failed_arms.replace(outer);
+    leave_walk(cx, outer);
     cx.tree_start = saved;
     result
+}
+
+/// Starts a walk's record of failed arms: what the walk around it had
+/// recorded, if anything, for [`leave_walk`] to put back.
+#[inline(never)]
+fn enter_walk(cx: &Ctx) -> Option<Box<FailedArms>> {
+    let outer = cx.e.decl.failed_arms.take();
+    (!outer.is_empty() || outer.fixed.is_some()).then(|| Box::new(outer))
+}
+
+#[inline(never)]
+fn leave_walk(cx: &Ctx, outer: Option<Box<FailedArms>>) {
+    let outer = outer.map(|outer| *outer).unwrap_or_default();
+    cx.e.decl.failed_arms.replace(outer);
 }
 
 /// The arms of the `match` whose cases are being checked that have failed
@@ -8390,7 +8405,9 @@ fn check_leaf(cx: &mut Ctx, tree: &Tree, goal: &Value, guarded: bool) -> Result<
 /// has already bound its [`Row::texts`].
 ///
 /// The arm's set-up and the putting back after are out of line
-/// ([`enter_leaf`], [`leave_leaf`]), what is live across the check boxed,
+/// ([`enter_leaf`], [`leave_leaf`]), as is what the walk's record of failed
+/// arms takes ([`failed_before`], [`note_leaf`]), and what is live across
+/// the check is boxed,
 /// so that `match`es nested in the right-hand side, and the cases a
 /// `cases` in it splits, don't stand on them (SW-6809).
 fn check_leaf_in(
@@ -8400,13 +8417,7 @@ fn check_leaf_in(
     guarded: bool,
     texts_bound: bool,
 ) -> Result<Term> {
-    let Tree::Leaf {
-        rhs,
-        span: arm,
-        cases,
-        ..
-    } = tree
-    else {
+    let Tree::Leaf { rhs, .. } = tree else {
         unreachable!("a leaf")
     };
     // Coverage alone is checked (`deletable`): the arms' bodies aren't.
@@ -8415,55 +8426,85 @@ fn check_leaf_in(
     }
     let open = enter_leaf(cx, tree, goal, guarded, texts_bound)?;
     let rhs = rhs.expect("enter_leaf refuses an arm without a right-hand side");
-    // The arm as [`FailedArms`] knows it, if it is the body of several
-    // cases.
-    let arm = (*cases > 1).then(|| (*arm, rhs.span()));
-    let failed = {
-        let mut arms = cx.e.decl.failed_arms.borrow_mut();
-        arms.last = None;
-        arm.and_then(|arm| arms.of(arm))
+    if let Some(error) = failed_before(cx, tree) {
+        return leave_leaf(cx, tree, open, Err(error));
+    }
+    let open_type = type_open(cx, goal)?;
+    let in_tree = match rhs {
+        Expr::Match { .. } if !guarded => {
+            cx.statement_arms = open.statement_arms;
+            let in_tree = matching::in_tree(cx, rhs, goal);
+            cx.statement_arms = false;
+            in_tree
+        }
+        _ => None,
     };
-    let result = if let Some(error) = failed {
-        Err(error)
-    } else {
-        let open_type = type_open(cx, goal)?;
-        let in_tree = match rhs {
-            Expr::Match { .. } if !guarded => {
-                cx.statement_arms = open.statement_arms;
-                let in_tree = matching::in_tree(cx, rhs, goal);
-                cx.statement_arms = false;
-                in_tree
+    let mut split = false;
+    let result = match in_tree {
+        Some(result) => result,
+        // An alternative of a split `cases` made goes straight on to the
+        // next case (SW-6814).
+        None => match cases::split_arm(cx, rhs, goal) {
+            Some(result) => {
+                split = true;
+                result
             }
-            _ => None,
-        };
-        let mut split = false;
-        let result = match in_tree {
-            Some(result) => result,
-            // An alternative of a split `cases` made goes straight on to
-            // the next case (SW-6814).
-            None => match cases::split_arm(cx, rhs, goal) {
-                Some(result) => {
-                    split = true;
-                    result
-                }
-                None => check(cx, rhs, goal),
-            },
-        };
-        let result = note_arm_type(cx, rhs, goal, open_type, result);
-        // Not an alternative `cases` made: it counts how each one ended.
-        cx.e.decl.failed_arms.borrow_mut().last = match (&result, arm) {
-            (Err(e), Some(arm)) if !split && arm_display::first_case_only(e) => {
-                Some((arm, e.clone()))
-            }
-            _ => None,
-        };
-        result
+            None => check(cx, rhs, goal),
+        },
     };
+    let result = note_leaf(cx, tree, goal, open_type, split, result);
     leave_leaf(cx, tree, open, result)
+}
+
+/// The arm of the leaf `tree` as [`FailedArms`] knows it, if it is the body
+/// of several cases.
+fn shared_arm(tree: &Tree) -> Option<ArmAt> {
+    match tree {
+        Tree::Leaf {
+            rhs: Some(rhs),
+            span,
+            cases,
+            ..
+        } if *cases > 1 => Some((*span, rhs.span())),
+        _ => None,
+    }
+}
+
+/// The error the arm of the leaf `tree` has already failed with in another
+/// case of this walk; the leaf is now the walk's latest.
+#[inline(never)]
+fn failed_before(cx: &Ctx, tree: &Tree) -> Option<Diagnostic> {
+    let mut arms = cx.e.decl.failed_arms.borrow_mut();
+    arms.last = None;
+    shared_arm(tree).and_then(|arm| arms.of(arm))
+}
+
+/// Records on the walk what the check of the leaf `tree` gave
+/// ([`note_arm_type`], [`FailedArms`]). `split` if the arm is an alternative
+/// `cases` made: it counts how each one ended, so its error isn't kept.
+#[inline(never)]
+fn note_leaf(
+    cx: &mut Ctx,
+    tree: &Tree,
+    goal: &Value,
+    open_type: bool,
+    split: bool,
+    result: Result<Term>,
+) -> Result<Term> {
+    let Tree::Leaf { rhs: Some(rhs), .. } = tree else {
+        unreachable!("a leaf with a right-hand side")
+    };
+    let result = note_arm_type(cx, rhs, goal, open_type, result);
+    cx.e.decl.failed_arms.borrow_mut().last = match (&result, shared_arm(tree)) {
+        (Err(e), Some(arm)) if !split && arm_display::first_case_only(e) => Some((arm, e.clone())),
+        _ => None,
+    };
+    result
 }
 
 /// Whether the type an arm is checked against is still unknown: no type
 /// was expected of its `match`, and no arm checked so far has said one.
+#[inline(never)]
 fn type_open(cx: &Ctx, goal: &Value) -> Result<bool> {
     Ok(matches!(
         force(&cx.g(), goal.clone())?,

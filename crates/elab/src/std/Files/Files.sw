@@ -362,7 +362,9 @@ def Files.infoAnswer (path: Path): (answer: Host.Wire) → Result FileInfo FileE
 --| Symbolic links are followed. A write replaces the file whole, or creates
 --| it, and never creates a folder. A read is of an ordinary file only: of a
 --| pipe or a device it is an [`OtherError`] at once, never a wait for
---| somebody to write. A written text goes to a file beside its target named
+--| somebody to write. A write to a pipe waits until somebody reads it, as
+--| in any program, so a service shouldn't write to a path that a request
+--| names. Text for an ordinary file goes to a file beside it named
 --| `.NAME.PID-N.tmp`, which then takes its place, so a program ended in the
 --| middle of a write leaves the old file whole. Ended by Ctrl-C or SIGTERM
 --| it removes that temporary file; killed outright (`kill -9`, a power cut),
