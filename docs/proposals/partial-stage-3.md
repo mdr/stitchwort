@@ -312,7 +312,10 @@ then the narrower one" that tests (D1183) and `main` (stage 2) already use.
 > that calls something in `e` first, which makes its row exactly `{e}`, and
 > then performs `Ask`, is checked again in `{Ask | ?r}`, so that the row is
 > `{Ask | e}` in either order (SW-7883). Only a body that failed is checked
-> again, once for each thing its row lacked (`check::infer::with_own_row`).
+> again, once for each computation in it whose row the lambda's lacked part of
+> (`check::infer::with_own_row`). A row found to be partial is closed there, or
+> at the `let` that binds the lambda, as one with abilities is: an unknown left
+> in it could depend on a variable that a `match` later replaces.
 
 The alternative is to make it an error and add syntax to say "`e` is total".
 Every option for that syntax is a new word in rows, and no program needs it.

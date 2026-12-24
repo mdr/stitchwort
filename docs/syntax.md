@@ -2638,7 +2638,9 @@ def loop: Nat -> {Partial} Nat
   itself, and so are `List.filter` and a handler round a partial program
   (`Fail.toResult`, or one of your own). So is a local helper that calls
   something in `e`, whether its type is written or not; one that runs nothing
-  that may be partial is total, also in a definition that says `Partial`.
+  that may be partial is total, also in a definition that says `Partial`. If
+  the row the compiler works out for a helper isn't the one you need, write
+  its type: `let h: Nat -> {Partial | e} Nat := k => …`.
   Where the body needs `e` total (it puts a callback in a data type's field,
   say), `e` stands for total rows only. A callback whose type has no row must
   finish.

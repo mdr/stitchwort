@@ -39,12 +39,51 @@ expression: output
     │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
 ────╯
 [E-PARTIAL] Error: a computation that might not finish can't run here
-    ╭─[ reject/partial-local-helper-cause.sw:28:12 ]
+    ╭─[ reject/partial-local-helper-cause.sw:31:3 ]
     │
- 27 │   let helper := (k: Nat) => never k
+ 28 │     let top := spin k
+    │                ───┬──  
+    │                   ╰──── it runs this, which is `Partial`
+    │ 
+ 31 │   helper n
+    │   ────┬───  
+    │       ╰───── `helper` is `Partial`: it might not finish
+    │ 
+    │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+────╯
+[E-PARTIAL] Error: a computation that might not finish can't run here
+    ╭─[ reject/partial-local-helper-cause.sw:38:3 ]
+    │
+ 35 │     let top := spin k
+    │                ───┬──  
+    │                   ╰──── it runs this, which is `Partial`
+    │ 
+ 38 │   helper n
+    │   ────┬───  
+    │       ╰───── `helper` is `Partial`: it might not finish
+    │ 
+    │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+────╯
+[E-PARTIAL] Error: a computation that might not finish can't run here
+    ╭─[ reject/partial-local-helper-cause.sw:45:3 ]
+    │
+ 42 │     let top := spin k
+    │                ───┬──  
+    │                   ╰──── it runs this, which is `Partial`
+    │ 
+ 45 │   helper n
+    │   ────┬───  
+    │       ╰───── `helper` is `Partial`: it might not finish
+    │ 
+    │ Note: code whose type doesn't say `Partial` must finish, so it can't run anything that might not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it is a callback, the function taking it must allow a partial callback
+────╯
+[E-PARTIAL] Error: a computation that might not finish can't run here
+    ╭─[ reject/partial-local-helper-cause.sw:53:12 ]
+    │
+ 52 │   let helper := (k: Nat) => never k
     │                             ───┬───  
     │                                ╰───── it runs this, which is `Partial`
- 28 │   noNever (helper 0)
+ 53 │   noNever (helper 0)
     │            ────┬───  
     │                ╰───── `helper` is `Partial`: it might not finish
     │ 

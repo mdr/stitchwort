@@ -1476,7 +1476,7 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         (None, None) => lift_plain(cx, term, from, &to, t),
         (None, Some(dt)) => {
             if from.partial {
-                note_lacking(cx, &to, Lacking::Partial)?;
+                note_lacking(cx, &from, &to)?;
                 return Err(partial_in_bare(cx, &term));
             }
             let plain = to.without_div();
@@ -1583,8 +1583,8 @@ fn divergent_in_total(cx: &Ctx) -> Diagnostic {
 /// where the body didn't fit (`Attempt::lambda_rows`).
 #[derive(Clone, Default)]
 pub(crate) struct LambdaRows {
-    /// The last thing a row lacked, with that row's tail and the position.
-    lacking: Option<(Lacking, Option<Value>, Span)>,
+    /// What the last row found too narrow lacked.
+    lacking: Option<Lacking>,
     /// Where an unknown divergence was last settled as `MayDiverge`: the
     /// partial computation run there.
     ran_partial: Option<Span>,
@@ -1592,20 +1592,34 @@ pub(crate) struct LambdaRows {
     partial_lambda: Option<(Span, Span)>,
 }
 
-/// Something a row had no room for.
+/// What a row had no room for.
 #[derive(Clone)]
-pub(crate) enum Lacking {
-    Partial,
-    Ability(Label),
+struct Lacking {
+    partial: bool,
+    labels: Vec<Label>,
+    /// The tail of the row.
+    tail: Option<Value>,
+    /// What was run there.
+    at: Span,
 }
 
-/// Notes that `row` lacked `what`, which the code at the current position
-/// needs there.
-fn note_lacking(cx: &Ctx, row: &Row, what: Lacking) -> Result<()> {
+/// Notes what `to` lacks to run a computation in `from`, the one at the
+/// current position: everything at once, since each time a lambda's row is
+/// found to lack something its body is checked again.
+fn note_lacking(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
     // As the row now stands: its tail may have taken an ability since it was
     // read.
-    let tail = refresh(cx, row)?.tail;
-    cx.e.attempt.lambda_rows.borrow_mut().lacking = Some((what, tail, cx.span));
+    let to = refresh(cx, to)?;
+    let labels = (from.labels.iter())
+        .filter(|l| to.position(l.ability).is_none())
+        .cloned()
+        .collect();
+    cx.e.attempt.lambda_rows.borrow_mut().lacking = Some(Lacking {
+        partial: from.partial && !to.partial,
+        labels,
+        tail: to.tail,
+        at: cx.span,
+    });
     Ok(())
 }
 
@@ -1635,7 +1649,13 @@ impl RowNeeds {
     /// again. `false` when the failure was about something else.
     pub(crate) fn learn(&mut self, cx: &Ctx, row: &Value) -> Result<bool> {
         let lacking = cx.e.attempt.lambda_rows.borrow_mut().lacking.take();
-        let Some((what, Some(tail), at)) = lacking else {
+        let Some(Lacking {
+            partial,
+            labels,
+            tail: Some(tail),
+            at,
+        }) = lacking
+        else {
             return Ok(false);
         };
         // The row of something inside the body (a handler of its own, a
@@ -1644,16 +1664,18 @@ impl RowNeeds {
         if !matches!(own, Some(own) if cx.conv_now(&own, &tail)?) {
             return Ok(false);
         }
-        Ok(match what {
-            Lacking::Partial => self.partial.replace(at).is_none(),
-            Lacking::Ability(label) => {
-                let new = self.labels.iter().all(|l| l.ability != label.ability);
-                if new {
-                    self.labels.push(label);
-                }
-                new
+        let mut learnt = false;
+        if partial && self.partial.is_none() {
+            self.partial = Some(at);
+            learnt = true;
+        }
+        for label in labels {
+            if self.labels.iter().all(|l| l.ability != label.ability) {
+                self.labels.push(label);
+                learnt = true;
             }
-        })
+        }
+        Ok(learnt)
     }
 
     /// The abilities needed, then `tail`; `None` if there are none. An
@@ -1694,10 +1716,18 @@ impl RowNeeds {
 }
 
 /// Before a lambda's body is checked: what is noted from here on is its own.
-pub(crate) fn begin_lambda_row(cx: &Ctx) {
+/// Returns where the lambda around it, if any, ran something partial, for
+/// [`end_lambda_row`].
+pub(crate) fn begin_lambda_row(cx: &Ctx) -> Option<Span> {
     let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
     noted.lacking = None;
-    noted.ran_partial = None;
+    noted.ran_partial.take()
+}
+
+/// After a lambda's body is checked: what is noted from here on is the
+/// lambda around it's, which had run something partial at `around`.
+pub(crate) fn end_lambda_row(cx: &Ctx, around: Option<Span>) {
+    cx.e.attempt.lambda_rows.borrow_mut().ran_partial = around;
 }
 
 /// Notes that the lambda at `at` turned out partial, if it did, for the
@@ -1714,8 +1744,8 @@ pub(crate) fn note_partial_lambda(
     };
     let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
     let cause = needs.partial.or(noted.ran_partial);
-    if partial && let Some(cause) = cause {
-        noted.partial_lambda = Some((at, cause));
+    if partial {
+        noted.partial_lambda = cause.map(|cause| (at, cause));
     }
     Ok(())
 }
@@ -1791,7 +1821,7 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
             match extend(cx, &to, missing.clone())? {
                 Some(wider) => to = wider,
                 None => {
-                    note_lacking(cx, &to, Lacking::Ability(first.clone()))?;
+                    note_lacking(cx, &from, &to)?;
                     return Err(not_allowed(cx, first));
                 }
             }
@@ -1923,7 +1953,7 @@ pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
 /// [`lift`] for two rows without divergence indices.
 fn lift_plain(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term> {
     if from.partial && !to.partial {
-        note_lacking(cx, to, Lacking::Partial)?;
+        note_lacking(cx, &from, to)?;
         return Err(partial_in_total(cx, &term));
     }
     // A computation in a bare row `{f}` is a `CompIn f t`: what it is
@@ -2222,7 +2252,8 @@ pub fn unpin_goal(cx: &Ctx, goal: &Value, level: usize) -> Result<()> {
 /// lambda whose result is a computation in a row still unknown (its body
 /// only calls effect-polymorphic functions with pure callbacks), the row
 /// is the empty one, so the function is pure and its calls are plain
-/// calls, as a definition's would be.
+/// calls, as a definition's would be. One that is partial and performs
+/// nothing known is `{Partial}`, as if written ([`close_partial_row`]).
 pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
     if !matches!(value, Expr::Lam(..) | Expr::TypedLam(..)) {
         return Ok(ty);
@@ -2237,6 +2268,15 @@ pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
     let Some((row, _)) = comp_parts_at(cx, level, &rest)? else {
         return Ok(ty);
     };
+    if row.partial && row.labels.is_empty() {
+        close_tail(cx, &row)?;
+        // Evaluated again also when the row was closed before, so that the
+        // type is what a written one would be, not one that holds the unknown.
+        return match refresh(cx, &row)?.tail {
+            None => cx.eval(&cx.quote_folded(&ty)?),
+            Some(_) => Ok(ty),
+        };
+    }
     if !unknown_bare(cx, &row)? {
         return Ok(ty);
     }
@@ -2258,12 +2298,33 @@ pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
 pub fn close_inferred_row(cx: &Ctx, row: &Value) -> Result<()> {
     if let Some(row) = decode_row_value(cx, row)?
         && !row.labels.is_empty()
-        && let Some(tail) = &row.tail
-        && is_unknown(cx, tail)?
     {
-        cx.unify_settling(tail, &crate::rows::empty_row_in(cx)?)?;
+        close_tail(cx, &row)?;
     }
     Ok(())
+}
+
+/// Closes `row`, the row of a lambda found to be partial, if it ends in an
+/// unknown. The unknown may depend on the variables in scope, so left open it
+/// would come apart where one of them is replaced: in the arm of a `match`,
+/// or in a call that gives the lambda around this one its argument.
+pub(crate) fn close_partial_row(cx: &Ctx, row: &Value) -> Result<()> {
+    if let Some(row) = decode_row_value(cx, row)? {
+        close_tail(cx, &row)?;
+    }
+    Ok(())
+}
+
+/// Solves the tail of `row` as the empty row, if it is an unknown. Whether it
+/// was.
+fn close_tail(cx: &Ctx, row: &Row) -> Result<bool> {
+    match &row.tail {
+        Some(tail) if is_unknown(cx, tail)? => {
+            cx.unify_settling(tail, &crate::rows::empty_row_in(cx)?)?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
 }
 
 /// The type of divergence indices, if a variable in scope is one: a row
@@ -6529,7 +6590,11 @@ fn op_call(
                     row.position(a).expect("just added")
                 }
                 None => {
-                    note_lacking(cx, &row, Lacking::Ability(label.clone()))?;
+                    let performed = Row {
+                        labels: vec![label.clone()],
+                        ..Row::empty()
+                    };
+                    note_lacking(cx, &performed, &row)?;
                     return Err(not_allowed(cx, &label));
                 }
             }

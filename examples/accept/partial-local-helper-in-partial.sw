@@ -59,6 +59,50 @@ def ranked (xs: List Nat): {Partial} List Nat :=
   let sorted := xs.sortBy (x y => Ord.compare (key x) (key y))
   sorted.map (climb 2)
 
+-- Called where a `match` has replaced a variable that was in scope.
+def viaMatch (xs: List Nat): {Partial} Nat :=
+  let helper := (k: Nat) => climb 5 k
+  match xs with
+    | [] => 0
+    | [x, .._] => helper x
+
+-- The same in a callback, where the definition's own row has an `e`.
+def viaCallback (say: Nat → {Partial | e} Nat) (n: Nat): {Partial | e} Nat := match n with
+  | 0 => 0
+  | Succ m =>
+    let helper := (k: Nat) => climb 5 k
+    match m with
+      | 0 => helper 1
+      | Succ j => say (helper j)
+
+-- Two parameters, each way of writing them.
+def two (n: Nat): {Partial} Nat :=
+  let apart := (j k: Nat) => climb 5 (j + k)
+  let together := (j k: Nat) => climb 5 (j * k)
+  apart 1 n + together 2 n
+
+-- A helper that returns a function, both partial.
+def returning (n: Nat): {Partial} Nat :=
+  let helper := (j: Nat) =>
+    let top := climb 5 j
+    (k: Nat) => climb 9 (top + k)
+  let rest := helper 1
+  rest n
+
+-- A partial function with no written type, stored and taken out.
+type Box: Type = | MkBox (run: Nat → {Partial} Nat)
+
+def boxed (n: Nat): {Partial} Nat := match MkBox ((k: Nat) => climb 5 k) with | MkBox run => run n
+
+-- Stored from the arms of a `match`, in a definition with a row variable.
+def boxFor (say: Nat → {e} Nat) (n: Nat): {e} Box :=
+  let helper := (k: Nat) => climb 6 k
+  match n with
+    | 0 => MkBox helper
+    | Succ m =>
+      let _ := say m
+      MkBox helper
+
 -- A total definition can hold a partial helper, as it can one whose type is
 -- written, as long as it doesn't call it.
 def later (n: Nat): () → {Partial} Nat :=
@@ -80,6 +124,17 @@ test "a partial function and a callback" :=
     == ["say 4", "to 4"]
 test "a recursive helper" := halvings 9 == 3
 test "a total helper" := ranked [1, 5, 0] == [5, 2, 2]
+test "a helper called in an arm" := viaMatch [1, 2] == 5
+test "a helper called in an arm, beside a callback" := viaCallback (n => climb 8 n) 3 == 8
+test "a helper with two parameters" := two 7 == 22
+test "a helper returning a function" := returning 2 == 9
+test "a partial function in a box" := boxed 2 == 5
+test "a box made in an arm" := match boxFor (n => n) 4 with | MkBox run => run 0 == 6
+test "a test's own helper" :=
+  let helper := (k: Nat) => climb 9 k
+  match 3 with
+    | 0 => False
+    | n => helper n == 9
 test "a helper kept for later" := later 2 () == 7
 
 def main(): {IO, Partial} () := IO.print "${nested 8} ${halvings 9}"

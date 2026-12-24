@@ -1479,8 +1479,8 @@ fn inferred_row_with(cx: &Ctx, needs: &effects::RowNeeds) -> Result<InferredRow>
 /// out to have no room for, an ability after a row variable (`say "a"`, then
 /// `Ask.ask ()`) or to be partial, it's checked again in a row that has it,
 /// so the row doesn't depend on the order things are run in. Only a body that
-/// failed is checked again, once for each thing it needs: each ability it
-/// performs and `Partial` at most.
+/// failed is checked again, once for each computation in it that needs more
+/// than those before it.
 fn with_own_row<T>(
     cx: &mut Ctx,
     at: Span,
@@ -1490,7 +1490,7 @@ fn with_own_row<T>(
     let mut fired: Option<crate::retries::Fired> = None;
     loop {
         let snapshot = crate::undo::Snapshot::take(cx);
-        effects::begin_lambda_row(cx);
+        let around = effects::begin_lambda_row(cx);
         let row = inferred_row_with(cx, &needs)?;
         let result = check(cx, &row);
         if let Some(fired) = fired.take() {
@@ -1498,6 +1498,7 @@ fn with_own_row<T>(
         }
         match result {
             Err(e) if !crate::undo::fatal(&e) && needs.learn(cx, &row.row.1)? => {
+                effects::end_lambda_row(cx, around);
                 fired = Some(crate::retries::fire(
                     crate::retries::Site::LambdaRow,
                     Some(at),
@@ -1508,9 +1509,16 @@ fn with_own_row<T>(
             Ok(found) => {
                 let divergence = row.divergence.as_ref().map(|(_, value)| value);
                 effects::note_partial_lambda(cx, at, &needs, divergence)?;
+                effects::end_lambda_row(cx, around);
+                if needs.partial() {
+                    effects::close_partial_row(cx, &row.row.1)?;
+                }
                 return Ok(found);
             }
-            Err(e) => return Err(e),
+            Err(e) => {
+                effects::end_lambda_row(cx, around);
+                return Err(e);
+            }
         }
     }
 }

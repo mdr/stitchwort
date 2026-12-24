@@ -19,6 +19,31 @@ def withCallbackFirst (say: Nat → {e} Nat) (n: Nat): {e} Nat :=
   let helper := (k: Nat) => say k + spin k
   helper n
 
+-- A lambda inside the helper doesn't hide what the helper runs: `inner` is
+-- never called, and isn't what makes `helper` partial.
+def other (n: Nat): {Partial} Nat := other (n + 2)
+
+def withInner (n: Nat): Nat :=
+  let helper := (k: Nat) =>
+    let top := spin k
+    let inner := (j: Nat) => other j
+    top + 1
+  helper n
+
+def withInnerBesideCallback (say: Nat → {e} Nat) (n: Nat): {e} Nat :=
+  let helper := (k: Nat) =>
+    let top := spin k
+    let inner := (j: Nat) => other j
+    top + 1
+  helper n
+
+def withTotalInner (say: Nat → {e} Nat) (n: Nat): {e} Nat :=
+  let helper := (k: Nat) =>
+    let top := spin k
+    let inner := (j: Nat) => j + 1
+    top + inner 1
+  helper n
+
 type Never: Type
 
 def never (n: Nat): {Partial} Never := never (n + 1)
