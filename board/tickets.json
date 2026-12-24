@@ -1,5 +1,5 @@
 {
-  "next": 7934,
+  "next": 7937,
   "tickets": [
     {
       "id": 47,
@@ -73908,7 +73908,7 @@
       "id": 7759,
       "title": "@[json] derived in the module's own order, after the instances it may use: the full move out of the parser",
       "status": "doing",
-      "agent": "Opus",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -76328,8 +76328,8 @@
     {
       "id": 7911,
       "title": "examples/soundness has nothing that uses rewrite or cases: add false statements that each must refuse",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:test",
@@ -76551,8 +76551,8 @@
     {
       "id": 7925,
       "title": "After rewrite, match or cases goes into an if's branch, show the goal and messages in terms the reader wrote",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -76674,14 +76674,61 @@
     {
       "id": 7933,
       "title": "The compiler panics on a field of a record of the same group, read in a constructor's type",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "body": "import Std (List, Nat, Text); import Std.List (length); type Menu = { title: Text, items: List Item }; type Item = | Sub (menu: Menu) (full: 0 < length menu.items) | Sep. E-INTERNAL, an index out of bounds in dot.rs (about line 1597 on main): the record's constructor doesn't exist yet. Should be checked, or refused in the reader's terms.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7934,
+      "title": "Third newcomer's trial: two services written from the guide alone on 24 Dec's compiler, and what got in the way",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "As SW-7769 and SW-7830 did. A paper: findings with programs, each checked against the board.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7935,
+      "title": "Audit of the night of 23 Dec: could any of its checker and generated-code changes let something false through, or refuse what was accepted?",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "body": "Most of the night's 27 batches were built by Opus and Sonnet and checked lightly. False statements worth keeping go into examples/soundness (SW-7911).",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7936,
+      "title": "The doc examples of the last four library files are checked too (Http/Serve, Json/Codec, Net/Net, Parse/Tokens)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
