@@ -401,10 +401,49 @@ def Sql.Migrate.Read.source (read: Sql.Migrate.Read) (space: Option Text) (heade
         "def Schema.current: Sql.Schema := {",
         "  tables = [",
         (read.schema.tables.map (.source.joinWith "\n")).joinWith ",\n",
-        "  ]",
-        "}"
+        "  ],"
       ]
+      ++ Sql.Migrate.madeBy read.schema.migrations
+      ++ ["}"]
   lines.joinWith "\n" ++ "\n"
+
+--| One migration of a schema file's list, laid out as the formatter
+--| lays it: on one line if that fits in 120 columns, a field to a line
+--| otherwise. The comma after it counts, so the last has a column more.
+def Sql.Migrate.madeByOne (migration: Sql.Schema.Migration) (last: Bool): Text :=
+  let fields := [
+    "number = ${migration.number}",
+    "file = ${Sql.Migrate.literal migration.file}",
+    "hash = ${Sql.Migrate.literal migration.hash}"
+  ]
+  let together := "    { ${fields.joinWith ", "} }"
+  if together.length + (if last then 0 else 1) ≤ 120 then together
+  else "    {\n${(fields.map (field => "      ${field}")).joinWith ",\n"}\n    }"
+
+--| The lines of a schema file that say which migrations made it.
+def Sql.Migrate.madeBy: (migrations: List Sql.Schema.Migration) → List Text
+  | [] => ["  migrations = []"]
+  | migrations => ["  migrations = [", (Sql.Migrate.madeByEach migrations).joinWith ",\n", "  ]"]
+
+--| Each migration of a schema file's list, laid out.
+def Sql.Migrate.madeByEach: (migrations: List Sql.Schema.Migration) → List Text
+  | [] => []
+  | [one] => [Sql.Migrate.madeByOne one True]
+  | [one, ..rest] => [Sql.Migrate.madeByOne one False, ..Sql.Migrate.madeByEach rest]
+
+--| What a database's record says has run on it, in the order of the
+--| numbers.
+def Sql.Migrate.recorded (connection: Postgres.Connection):
+    {Net, Clock} (Result (List Sql.Schema.Migration) Text, Postgres.Connection) :=
+  match Sql.Migrate.ask connection
+    (Postgres.Query.plain "select number::text, file, hash from stitchwort_migrations order by number") with
+    | (Err why, after) => (Err why, after)
+    | (Ok answer, after) => (
+      Ok
+        (answer.rows.filterMap (match some
+          | [Some number, Some file, Some hash] => { number = number.toNat.getOr 0, file, hash })),
+      after
+    )
 
 --| The migrations of a folder, in the order of their numbers: every
 --| file whose name ends `.sql`. A `.sql` file whose name has no number
@@ -582,12 +621,29 @@ def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Mig
                   let _ := after.close
                   Err why
                 | (Ok _, applied) =>
-                  let (catalogue, after) := Sql.Migrate.catalogue applied
+                  let (catalogue, looked) := Sql.Migrate.catalogue applied
+                  let (recorded, after) := Sql.Migrate.recorded looked
                   let _ := after.close
-                  catalogue.map .read)
+                  let found <- catalogue
+                  let ran <- recorded
+                  Ok { found.read | schema = { found.read.schema | migrations = ran } })
           let (_, dropped) := Sql.Migrate.ask made (Postgres.Query.plain "drop database ${scratch}")
           let _ := dropped.close
           read
+
+--| What the migrations in `folder` make, on the server at `host`, and
+--| the text of the schema file that says it.
+def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
+    {Net, Clock, Files} Result (Sql.Migrate.Read, Text) Text :=
+  let migrations <- Sql.Migrate.files folder.toPath
+  let read <- Sql.Migrate.schemaOf
+    { address = { host, port = port.toNat.getOr 5432 }, user, database = "postgres" }
+    migrations
+  let header := [
+    "Written by `Sql.Migrate` from ${migrations.length} migrations, the last ${(migrations.map .file).last.getOr "none"}.",
+    "Don't edit it: add a migration and write it again."
+  ]
+  Ok (read, read.source space header)
 
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
@@ -595,23 +651,31 @@ def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Mig
 --| - `schema HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes the schema
 --|   file `OUT` from the migrations in the folder `MIGRATIONS`, on an
 --|   empty database it makes and drops on the server;
+--| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
+--|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
+--|   would write: a migration was added or edited and the schema file
+--|   not written again. It is for a build script;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
 --|
 --| It prints what it did, and what the schema can't say. `Ok` when all
 --| went well.
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Files, IO} Result () Text := match arguments with
+  | ["schema", "--check", host, port, user, folder, out, ..space] =>
+    let (_, text) <- Sql.Migrate.written host port user folder space.head
+    (match Files.read out.toPath with
+      | Err error => Err "${out} could not be read (${error}): write it with `schema`"
+      | Ok kept =>
+        if kept == text then
+          IO.print "${out} is what the migrations give"
+          Ok ()
+        else
+          Err
+            "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`")
   | ["schema", host, port, user, folder, out, ..space] =>
-    let migrations <- Sql.Migrate.files folder.toPath
-    let read <- Sql.Migrate.schemaOf
-      { address = { host, port = port.toNat.getOr 5432 }, user, database = "postgres" }
-      migrations
-    let header := [
-      "Written by `Sql.Migrate` from ${migrations.length} migrations, the last ${(migrations.map .file).last.getOr "none"}.",
-      "Don't edit it: add a migration and write it again."
-    ]
+    let (read, text) <- Sql.Migrate.written host port user folder space.head
     read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
-    match Files.write (out.toPath, read.source space.head header) with
+    match Files.write (out.toPath, text) with
       | Ok _ =>
         IO.print "wrote ${out}: ${read.schema.tables.length} tables"
         Ok ()
@@ -739,3 +803,13 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
         "pets: the trigger pets_touch"]
     ∧ (read.source None ["made for a test"]).lines.take 4
       == ["-- made for a test", "--", "-- In the database and not said below:", "--   seen is a view"]
+
+test "Sql.Migrate: a schema file's migrations are laid out as the formatter lays them" :=
+  let hash := "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"
+  Sql.Migrate.madeBy [{ number = 1, file = "0001_parcels.sql", hash }, { number = 2, file = "0002_sender.sql", hash }]
+    == [
+      "  migrations = [",
+      "    {\n      number = 1,\n      file = \"0001_parcels.sql\",\n      hash = \"${hash}\"\n    },\n    { number = 2, file = \"0002_sender.sql\", hash = \"${hash}\" }",
+      "  ]"
+    ]
+    ∧ Sql.Migrate.madeBy [] == ["  migrations = []"]

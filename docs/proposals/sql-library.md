@@ -431,9 +431,9 @@ class.
 
 **Cost.** One round trip: the five catalogue queries of `Sql.Migrate`,
 four more (rules, row security, defaults and generation, whether the
-record of migrations is there) and a hash for each migration, in one
-write. A second reads the record, when migrations are given and the
-database keeps one. With `[]` for the migrations it is one, and the
+record of migrations is there), in one
+write. A second reads the record, when the schema names its migrations and the
+database keeps one. For a schema that names none it is one, and the
 report notes that they were not compared. On the parcels' schema (three
 tables, two migrations) against PostgreSQL 18.7 on the same machine the
 check took 13 to 16 ms, measured by the program round the call, with
@@ -461,9 +461,40 @@ handler's doing, and that no other program breaks the rule (item 4)
 can't be seen in a catalogue. A trigger on a table outside the schema
 can still write a table inside it: it is not looked for. Only the
 schema `public` is read; inheritance children and the server's
-`search_path` are not looked at. The migrations are compared by number,
-file name and hash, so the service needs their files (or their texts
-built in) at start.
+`search_path` are not looked at.
+
+### The migrations in the schema file (SW-8012)
+
+`Sql.Schema` has a second field, `migrations: List Sql.Schema.Migration
+:= []` (`{ number, file, hash }`), and the `schema` command writes it:
+the record the scratch database kept as the migrations ran on it, so the
+hashes are the ones a live database records. `Sql.verify connection
+Schema.current` is then all a service writes: it reads no file and
+hashes nothing, and compares the schema's list with the database's
+record. A schema written by hand has no list, and the report notes that
+the migrations were not compared.
+
+The words at start: "the database is behind this program: F has not
+been run on it"; "the database is ahead of this program: F has been run
+on it, and the program's schema was written without it"; a file run
+with another text than the schema was written from is named with both
+hashes. A narrower type reads "parcels.grams is integer in the
+database, narrower than the schema's bigint: a value the model holds
+would be refused there" (the check words it itself now, where it took
+the schema file's comment before).
+
+**A migration edited and the schema file not written again.** Nothing
+noticed before, unless the file had already run on the database `apply`
+was pointed at. Now two things do. `schema --check HOST PORT USER
+MIGRATIONS OUT [NAMESPACE]` writes nothing and fails when `OUT` is not,
+byte for byte, what `schema` would write, for a build script; it needs
+a server, as `schema` does. And a service built from the stale file
+stops at start on a database the edited file ran on, since the hashes
+differ. Neither sees an edit to a file that has run on a live database
+and is then put back.
+
+The cost is now nine queries in one write, and the record's read: 8 to
+15 ms on the parcels' schema, as measured before.
 
 ## Left for later steps, and the room for them
 

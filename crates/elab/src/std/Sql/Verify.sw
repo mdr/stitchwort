@@ -50,9 +50,9 @@ import Postgres.Status (Idle)
 --| A stop the author has looked at and accepts is passed by naming it,
 --| word for word, with [`Sql.Verify.Report.allowing`].
 --|
---| **The cost.** One round trip (nine catalogue queries, and a hash for
---| each migration, in one write) and, when migrations are given and the
---| database keeps a record of them, a second to read the record.
+--| **The cost.** One round trip (nine catalogue queries in one write) and,
+--| when the schema names its migrations and the database keeps a record
+--| of them, a second to read the record. No file is read and nothing hashed.
 
 --| What the check found: `stops` are differences under which the
 --| model would be wrong, and the service must not listen; `notes` are
@@ -100,6 +100,12 @@ def Sql.Verify.same (one other: List Text): Bool := one.all (name => name ∈ ot
 def Sql.Verify.arrow (reference: Sql.Schema.Reference): Text :=
   "${reference.column} to ${reference.target}.${reference.key}"
 
+--| A column's type as the database shows it (`bigint`, `character
+--| varying(20)`), if the table has the column.
+def Sql.Verify.typeOf (seen: Sql.Verify.Seen) (table column: Text): Option Text :=
+  (seen.catalogue.columns.find (.take 2 == [Some table, Some column])).flatMap (row =>
+    (row.drop 3).head.flatMap (cell => cell))
+
 --| The differences between a plain table of the database and the
 --| schema's table of that name.
 def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sql.Verify.Report :=
@@ -114,11 +120,15 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sq
   let columns: List Text := wanted.columns.flatMap (column =>
     match live.columns.find (.name == column.name) with
       | None => [
-        if !(unsaid.any
-          (.startsWith
-            "${name}.${column.name} is ")) => "${name}.${column.name} is in the schema and not in the database"
+        match Sql.Verify.typeOf seen name column.name with
+          | Some held =>
+            "${name}.${column.name} is ${held} in the database, a type the library can't read as the schema's ${column.kind.name}"
+          | None => "${name}.${column.name} is in the schema and not in the database"
       ]
       | Some found => [
+        for held in (Sql.Verify.typeOf seen name column.name).toList, if found.kind.name == column.kind.name
+          && held ∉ ["bigint", "text", "boolean",
+            "character varying"] => "${name}.${column.name} is ${held} in the database, narrower than the schema's ${column.kind.name}: a value the model holds would be refused there",
         if found.kind.name
           != column.kind.name => "${name}.${column.name} is ${found.kind.name} in the database and ${column.kind.name} in the schema",
         if found.nullable
@@ -156,7 +166,7 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sq
         for (column,
           needed) in extra, if needed => "${name}.${column} is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused"
       ]
-      ++ unsaid.filter (line => !(extra.any (pair => line.startsWith "${name}.${pair.fst} is ")))
+      ++ unsaid.filter (line => !(line.startsWith "${name}." && line.contains " is "))
       ++ seen.rules.flatMap (match
         | [Some table, Some rule] => [if table == name => "${name}: the rule ${rule}"]
         | _ => [])
@@ -192,56 +202,64 @@ def Sql.Verify.Seen.against (seen: Sql.Verify.Seen) (schema: Sql.Schema): Sql.Ve
     | _ => [])
   { stops = tables.flatMap .stops, notes = tables.flatMap .notes ++ others }
 
---| Why the database is not at the program's migrations, a line for each
---| reason: `files` are the program's, each with its text's hash, and
---| `recorded` what the database says has run. A file that has not run
---| is named; so is every disagreement [`Sql.Migrate.pending`] refuses.
-def Sql.Verify.behind (files: List (Sql.Migration, Text)) (recorded: List Sql.Migrate.Recorded): List Text :=
-  match Sql.Migrate.pending files recorded with
-    | Err problems => problems.lines
-    | Ok missing => missing.map (migration =>
-      "the database is behind the program: ${migration.file} has not been run on it (run the migrations, then start again)")
+--| Why the database is not at the migrations the program's schema was
+--| written from, a line for each reason: `written` are the schema's,
+--| `recorded` what the database says has run. A database behind the
+--| program names each file not yet run on it; one ahead names each file
+--| the program was built without; and a file run with another text than
+--| the schema was written from is named with both hashes.
+def Sql.Verify.behind (written recorded: List Sql.Schema.Migration): List Text := [
+  for one in written, if !(recorded.any
+    (.number
+      == one.number)) => "the database is behind this program: ${one.file} has not been run on it (run the migrations, then start again)",
+  for other in recorded, if !(written.any
+    (.number
+      == other.number)) => "the database is ahead of this program: ${other.file} has been run on it, and the program's schema was written without it (build the program from the migrations the database has)",
+  for one in written, other in recorded, if one.number == other.number
+    && one.file
+      != other.file => "migration ${one.number} is ${other.file} on the database and ${one.file} in the program's schema",
+  for one in written, other in recorded, if one.number == other.number
+    && one.file == other.file
+    && one.hash
+      != other.hash => "${one.file} was run on the database with another text than the program's schema was written from (its hash there ${other.hash}, here ${one.hash}): a migration that has run is never changed"
+]
 
---| The second half of [`Sql.verify`]: the migrations against the
---| database's record, read here when there is one.
-def Sql.Verify.record (report: Sql.Verify.Report) (files: List (Sql.Migration, Text))
+--| The second half of [`Sql.verify`]: the schema's migrations against
+--| the database's record, read here when there is one.
+def Sql.Verify.record (report: Sql.Verify.Report) (written: List Sql.Schema.Migration)
     (kept: Bool) (connection: Postgres.Connection):
     {Net, Clock} (Result Sql.Verify.Report Text, Postgres.Connection) :=
-  match files, kept with
+  match written, kept with
     | [], _ => (
-      Ok { report | notes = report.notes ++ ["no migrations were given: whether all have run was not checked"] },
+      Ok { report | notes = report.notes ++ ["the schema names no migrations: whether all have run was not checked"] },
       connection
     )
-    | _, False => (Ok { report | stops = report.stops ++ Sql.Verify.behind files [] }, connection)
+    | _, False => (Ok { report | stops = report.stops ++ Sql.Verify.behind written [] }, connection)
     | _, True =>
-      match Sql.Migrate.ask connection
-        (Postgres.Query.plain "select number::text, file, hash from stitchwort_migrations order by number") with
+      match Sql.Migrate.recorded connection with
         | (Err why, after) => (Err why, after)
-        | (Ok answer, after) =>
-          let recorded := answer.rows.filterMap (match some
-            | [Some number, Some file, Some hash] => { number = number.toNat.getOr 0, file, hash })
-          (Ok { report | stops = report.stops ++ Sql.Verify.behind files recorded }, after)
+        | (Ok recorded, after) => (Ok { report | stops = report.stops ++ Sql.Verify.behind written recorded }, after)
 
---| Compare the database `connection` reaches with `schema`, and with
---| the program's `migrations` (as [`Sql.Migrate.files`] gives them;
---| `[]` leaves that part out, with a note). A service calls it when it
+--| Compare the database `connection` reaches with `schema`: its tables,
+--| and the migrations the schema was written from (`schema.migrations`;
+--| a schema with none leaves that part out, with a note) against the
+--| database's record of what has run. A service calls it when it
 --| connects and listens only if `stops` is empty; `Err` means the
---| database could not be asked. Nothing is written. For a database
---| the migrations made and nothing else touched, both lists are empty.
+--| database could not be asked. Nothing is written, and no file is
+--| read. For a database the migrations made and nothing else touched,
+--| both lists are empty.
 --|
 --|     def ready (connection: Postgres.Connection) (schema: Sql.Schema):
 --|         {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
---|       match Sql.verify connection schema [] with
+--|       match Sql.verify connection schema with
 --|         | (Err why, after) => (Err why, after)
 --|         | (Ok report, after) =>
 --|           if report.stops.isEmpty then (Ok report.notes, after) else (Err report.describe, after)
-def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema) (migrations: List Sql.Migration):
+def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema):
     {Net, Clock} (Result Sql.Verify.Report Text, Postgres.Connection) :=
-  let hashes: List Postgres.Query := migrations.map (migration =>
-    { text = "select encode(sha256(convert_to($1, 'UTF8')), 'hex')", values = [Some migration.text] })
-  match connection.run ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map Postgres.Query.plain ++ hashes) with
+  match connection.run ((Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map Postgres.Query.plain) with
     | (Err failure, after) => (Err failure.describe, after)
-    | (Ok [relations, columns, constraints, indexes, triggers, rules, secured, given, record, ..hashed], after) =>
+    | (Ok [relations, columns, constraints, indexes, triggers, rules, secured, given, record], after) =>
       let seen: Sql.Verify.Seen := {
         catalogue = {
           relations = relations.rows,
@@ -255,13 +273,7 @@ def Sql.verify (connection: Postgres.Connection) (schema: Sql.Schema) (migration
         given = given.rows,
         recordKept = record.rows == [[Some "true"]]
       }
-      let files :=
-        migrations.zip
-          (hashed.map (answer =>
-            match answer.rows with
-              | [[Some hash]] => hash
-              | _ => ""))
-      Sql.Verify.record (seen.against schema) files seen.recordKept after
+      Sql.Verify.record (seen.against schema) schema.migrations seen.recordKept after
     | (Ok _, after) => (Err "the catalogue's queries were not each given an answer", after)
 
 --| A scripted server's answer to one statement: rows of text columns.
@@ -323,39 +335,50 @@ def Sql.Verify.Tests.asked: List (Text, List (Option Text)) :=
   (Sql.Migrate.catalogueQueries ++ Sql.Verify.queries).map (text => (text, []))
 
 --| Verify against a scripted server, and say the report.
-def Sql.Verify.Tests.verified (migrations: List Sql.Migration) (connection: Postgres.Connection):
+def Sql.Verify.Tests.verified (schema: Sql.Schema) (connection: Postgres.Connection):
     {Net, Clock} (Text, Postgres.Connection) :=
-  match Sql.verify connection Sql.Verify.Tests.pets migrations with
+  match Sql.verify connection schema with
     | (Ok report, after) => (report.describe, after)
     | (Err why, after) => ("not read: ${why}", after)
 
-test "Sql.verify: a database as the migrations made it has nothing to say, in one round trip" :=
+test "Sql.verify: a database as a schema written by hand says, in one round trip" :=
   Postgres.Tests.talk
     [Sql.Verify.Tests.write Sql.Verify.Tests.asked (Sql.Verify.Tests.asMade "false"), Postgres.Tests.goodbye]
-    (Sql.Verify.Tests.verified [])
-    == ("note: no migrations were given: whether all have run was not checked", [])
+    (Sql.Verify.Tests.verified Sql.Verify.Tests.pets)
+    == ("note: the schema names no migrations: whether all have run was not checked", [])
 
 test "Sql.verify: a database behind the program names the file that has not run, in two round trips" :=
-  let files: List Sql.Migration := [
-    { number = 1, file = "0001_pets.sql", text = "create table pets ()" },
-    { number = 2, file = "0002_name.sql", text = "alter table pets add name text" }
-  ]
-  let hash := (text: Text) => ("select encode(sha256(convert_to($1, 'UTF8')), 'hex')", [Some text])
+  let schema: Sql.Schema := { Sql.Verify.Tests.pets |
+    migrations = [
+      { number = 1, file = "0001_pets.sql", hash = "aa" },
+      { number = 2, file = "0002_name.sql", hash = "bb" }
+    ]
+  }
   Postgres.Tests.talk
     [
-      Sql.Verify.Tests.write
-        (Sql.Verify.Tests.asked ++ files.map (file => hash file.text))
-        (Sql.Verify.Tests.asMade "true" ++ [[["aa"]], [["bb"]]]),
+      Sql.Verify.Tests.write Sql.Verify.Tests.asked (Sql.Verify.Tests.asMade "true"),
       Sql.Verify.Tests.write [("select number::text, file, hash from stitchwort_migrations order by number", [])] [
         [["1", "0001_pets.sql", "aa"]]
       ],
       Postgres.Tests.goodbye
     ]
-    (Sql.Verify.Tests.verified files)
+    (Sql.Verify.Tests.verified schema)
     == (
-      "stop: the database is behind the program: 0002_name.sql has not been run on it (run the migrations, then start again)",
+      "stop: the database is behind this program: 0002_name.sql has not been run on it (run the migrations, then start again)",
       []
     )
+
+test "Sql.Verify.behind: a database ahead of the program, a file renamed, and a file run with another text" :=
+  Sql.Verify.behind
+    [{ number = 1, file = "0001_pets.sql", hash = "aa" }, { number = 2, file = "0002_name.sql", hash = "bb" }]
+    [
+      { number = 1, file = "0001_pets.sql", hash = "a0" },
+      { number = 2, file = "0002_names.sql", hash = "bb" },
+      { number = 3, file = "0003_age.sql", hash = "cc" }
+    ]
+    == ["the database is ahead of this program: 0003_age.sql has been run on it, and the program's schema was written without it (build the program from the migrations the database has)",
+      "migration 2 is 0002_names.sql on the database and 0002_name.sql in the program's schema",
+      "0001_pets.sql was run on the database with another text than the program's schema was written from (its hash there a0, here aa): a migration that has run is never changed"]
 
 test "Sql.Verify: differences that stop a service, differences that get a note, and a stop accepted by name" :=
   let seen: Sql.Verify.Seen := {
@@ -396,12 +419,12 @@ test "Sql.Verify: differences that stop a service, differences that get a note, 
   }
   let report := (seen.against Sql.Verify.Tests.pets).allowing ["pets: the trigger pets_touch"]
   report.describe.lines
-    == ["stop: pets.name is never null in the database, and the schema says it may be: a write of null, which the model accepts, would be refused",
+    == ["stop: pets.id is integer in the database, narrower than the schema's bigint: a value the model holds would be refused there",
+      "stop: pets.name is never null in the database, and the schema says it may be: a write of null, which the model accepts, would be refused",
       "stop: pets.id is generated by the database: a write that gives it a value, as the library's do, is refused",
       "stop: the key of pets is () in the database and (id) in the schema",
       "stop: pets: the database keeps (name) unique, and the schema doesn't say so: a row the model saves would be refused",
       "stop: pets.price is in the database and not in the schema, must be given, and has no default: every insert the library sends would be refused",
-      "stop: pets.id is integer, read as bigint: what integer holds less than bigint is not in the schema",
       "stop: pets: the rule pets_quiet",
       "stop: pets: row security is on: rows may be hidden from the service, or its writes refused",
       "note: accepted: pets: the trigger pets_touch",
