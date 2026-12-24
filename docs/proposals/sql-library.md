@@ -71,7 +71,9 @@ The theorems (in `Laws.sw`): `Column.isSound`, `Condition.notSound`,
 `runAllowed`, `allowedFrom`, `allowedLength`; `Ordered.runAllowed`,
 `allowedFrom`, `allowedRows`, `allowedSorted` (in `JoinLaws.sw`); `Table.insertSaved`, `setSaved`,
 `changeSaved`, `deleteSaved` (what the state is afterwards, and keys
-still distinct); `Table.settleTaken`, `settleMissing`, `settleUsed`,
+still distinct); `Table.setIntact`, `changeIntact`, `deleteIntact`
+(references to the table still find their rows, `Link.intactFinds`);
+`Table.settleTaken`, `settleMissing`, `settleUsed`,
 `insertTaken` (a refusal is said only when it is so); `Write.thenSaved`,
 `thenRefused`, `refusedLeaves`, `savedLeaves`; `Unique.keptApart`,
 `clashOfSame`. Added with reading and the guards: `Column.readWritten`

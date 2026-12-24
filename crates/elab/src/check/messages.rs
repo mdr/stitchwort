@@ -457,6 +457,10 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
+        let d = match crate::field_value::function_and_field_note(self, expected, found) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         let d = match self.former_note(expected, found) {
             Some(note) => d.with_note(note),
             None => d,

@@ -38,10 +38,38 @@ and once the other has finished:
 
 == a file that fails part way: nothing of it is kept, and it is not recorded
 error: 0001_one.sql: run and recorded, in one transaction
-0002_two.sql failed, and nothing of it was kept: error 23505 (two_pkey)
+0002_two.sql failed at statement 3 of 3, `insert into two (id) values (1)`, and nothing of it was kept: error 23505 (two_pkey): duplicate key value violates unique constraint "two_pkey"
+  detail: Key (id)=(1) already exists.
 (exit 1)
 tables: one, stitchwort_migrations
 recorded: 0001_one.sql
+
+== a file of over 30 seconds is waited for (SW-8154)
+0001_slow.sql: run and recorded, in one transaction
+(exit 0)
+
+== the server ends the connection under a file that would take five minutes: noticed at once
+error: 0001_stops.sql was sent, and the connection was lost (the network failed: PeerGone): whether it was kept is not known. Run `apply` again: it runs the file only if the database has no record of it
+(exit 1)
+
+== a constraint judged at the end refuses what the statements did (SW-8155)
+error: 0001_end.sql failed at the end, as what its statements did was being saved, and nothing of it was kept: error 23503 (b_a_fkey): insert or update on table "b" violates foreign key constraint "b_a_fkey"
+  detail: Key (a)=(9) is not present in table "a".
+(exit 1)
+
+== a column whose type is a domain with a default has a default (SW-8156)
+not in the schema file's data: sales.asked is price, a type the library has no kind for: the column is left out
+not in the schema file's data: sales.paid is cost, a type the library has no kind for: the column is left out
+wrote WORK/Domains.sw: 1 table
+(exit 0)
+
+== a column whose domain is never null, or is made from one that is, must be given (SW-8170)
+not in the schema file's data: sales.asked is needed, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
+not in the schema file's data: sales.paid is wanted, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
+not in the schema file's data: sales.given is wanted, a type the library has no kind for: the column is left out
+wrote WORK/Needed.sw: 1 table
+error: sales.asked, sales.paid: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null
+(exit 1)
 
 == create index concurrently beside another statement: refused before anything runs
 error: 0001_one.sql: `create index concurrently one_id …` can't run inside a transaction, so it must be the only statement of its file
@@ -51,12 +79,13 @@ error: 0001_one.sql: `create index concurrently one_id …` can't run inside a t
 not in the schema file's data: named_pets is a view
 not in the schema file's data: owners.id is integer, read as bigint: what integer holds less than bigint is not in the schema
 not in the schema file's data: owners.name is character varying(40), read as text: what character varying(40) holds less than text is not in the schema
-not in the schema file's data: owners.balance is numeric(10,2), a type the library has no kind for: the column is left out
+not in the schema file's data: owners.balance is numeric(10,2), a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
 not in the schema file's data: owners: the unique index owners_email is partial or over an expression
 not in the schema file's data: pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete
 not in the schema file's data: pets: the trigger pets_touch
 wrote WORK/Odd.sw: 2 tables
-(exit 0)
+error: owners.balance: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null
+(exit 1)
 -- Written by `Sql.Migrate` from 2 migrations, the last 0002_index.sql.
 -- Don't edit it: add a migration and write it again.
 --
@@ -64,7 +93,7 @@ wrote WORK/Odd.sw: 2 tables
 --   named_pets is a view
 --   owners.id is integer, read as bigint: what integer holds less than bigint is not in the schema
 --   owners.name is character varying(40), read as text: what character varying(40) holds less than text is not in the schema
---   owners.balance is numeric(10,2), a type the library has no kind for: the column is left out
+--   owners.balance is numeric(10,2), a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused
 --   owners: the unique index owners_email is partial or over an expression
 --   pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete
 --   pets: the trigger pets_touch

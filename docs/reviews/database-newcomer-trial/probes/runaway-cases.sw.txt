@@ -1,0 +1,4 @@
+-- In src/Race/Proofs.sw, `removeFair`, the last three lines replaced by the
+-- one below: the check says E-CASES-BUDGET after 20,000,000 steps, only in a
+-- progress note, and is still "re-checking after an error" at 100 s.
+            rewrite Sql.isHoldsNat (.id) id other, itsId at notIt then cases)

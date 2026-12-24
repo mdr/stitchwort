@@ -732,8 +732,8 @@ fn rewrite_repeatedly_once(
     if let (Some(target), Some(_), None) = (target, body, name) {
         return Err(super::target_not_a_name(
             "rewrite repeatedly",
+            written,
             target,
-            "drop `then …` to use the rewritten term directly, or name it first with `let`",
         ));
     }
     let place = match target {

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `hole`
+   ╭─[ goals/cases-known-constructor-hole.sw:3:118 ]
+   │
+ 3 │ theorem hole ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True): n = 5 := cases then ?
+   │                                                                                                                      ┬  
+   │                                                                                                                      ╰── g: Nat → Option Nat
+   │                                                                                                                          n: Nat
+   │                                                                                                                          known: g n = Some 1
+   │                                                                                                                          fact: (g n).isNone
+   │                                                                                                                          ⊢ n = 5
+───╯

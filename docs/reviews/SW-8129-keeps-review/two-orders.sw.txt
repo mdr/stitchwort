@@ -1,0 +1,68 @@
+import Std (DecEq, Void, Fail, List, Nat, Option, Result, Sql, Text, Throw)
+import Std.Sql.Turn (Arrives, GoesOn, Stops)
+import Std.Sql.Way (Kept, Reversed)
+import Std.Sql.Mark (Begin, Commit, TakeBack)
+
+type Job = { id: Nat, bike: Text, done: Bool }
+type Charge = { job: Nat, pence: Nat }
+type Shop = { jobs: List Job, charges: List Charge }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike: Text) (done: Bool) => { id, bike, done })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.done))
+    (whole := job => byComputing)
+    (key := (.id))
+
+def Charges.table: Sql.Table Shop Charge :=
+  Sql.table "charges"
+    (.charges)
+    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (whole := charge => byComputing)
+    (key := (.job))
+
+def jobById (id: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.id) id
+
+--| Marks a job done and records its charge, both or neither.
+def finish (id pence: Nat): Sql.Write Shop :=
+  Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
+
+--| Every finished job has its charge. No constraint in a database says
+--| this: it holds only if every write keeps it.
+def Shop.Charged (shop: Shop): Prop := ∀ (j ∈ shop.jobs) => j.done = True → ∃ (c ∈ shop.charges) => c.job = j.id
+
+--| The write keeps the rule in any shop that keeps it: the job it marks is the one it charges for.
+theorem finishCharged ∀ (shop after: Shop) (id pence: Nat) (before: shop.Charged)
+    (done: (finish id pence).apply shop = Ok after):
+    after.Charged :=
+  (rewrite (finish id pence).savedIs shop after done then
+    (j member wasDone =>
+      match List.memMapIf _ _ _ j member with
+        | (old, _, Inl (isIt, same)) => (_, Inl byComputing, rewrite same then (Sql.isSound (.id) id old isIt).flipped)
+        | (old, wasThere, Inr (_, same)) =>
+          match before old wasThere (rewrite <- same then wasDone) with
+            | (c, cMember, cIsIts) => (c, Inr cMember, rewrite same then cIsIts)))
+
+
+def markDone (id: Nat): Sql.Write Shop := Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id)
+
+--| WRONG if a database answers the same unordered read in two orders inside
+--| one transaction, which nothing forbids: then it marks the job done with no
+--| charge. The model answers both reads the same `way` round.
+def fussy (id: Nat): {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let first := Jobs.table.all.fetch.map .id
+  let second := Jobs.table.all.fetch.map .id
+  if first == second then "the same"
+  else
+    let _ := (markDone id).save
+    "marked done, with no charge")
+
+theorem fussyKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (before: shop.Charged):
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => fussy id))) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same,
+        DecEq.refl ((Jobs.table.all.reading.means way shop).map .id) then before

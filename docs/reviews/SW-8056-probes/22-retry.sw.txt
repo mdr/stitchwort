@@ -1,0 +1,28 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def attempts (left: Nat) (job: () → {Fail, IO} Nat): {IO} Nat := match left with
+  | 0 => 0
+  | Succ rest => Fail.orElse (attempts rest job) (() => job())
+
+def flaky (tag: Text): {Fail, IO} Nat :=
+  IO.print "try ${tag}"
+  Fail.fail "no"
+
+def go (c: Nat): {Fail, IO} Nat :=
+  let job := (if c == 0 then flaky else flaky) "x"
+  attempts 3 (() => job)
+
+def main(): {IO} () :=
+  IO.print "${Fail.orElse 99 (() => go 0)}"

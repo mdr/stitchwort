@@ -1,6 +1,6 @@
 # E-REWRITE-TARGET: `rewrite … at … then` without a local name after `at`
 
-`rewrite p at t then u` rewrites the type of `t` and gives `t` that new type for the rest of the proof, so `t` has to be a local name; a call, a literal or any other term has no name to give, and the message says so at the term. Drop `then …` to use the rewritten term where it stands, or give it a name with `let` first.
+`rewrite p at t then u` rewrites the type of `t` and gives `t` that new type for the rest of the proof, so `t` has to be a local name; a call, a literal or any other term has no name to give, and the message says so at the term. Drop `then …` to use the rewritten term where it stands, or give it a name with `let` first: for a part of a hypothesis, `let right := rewrite e at h.right`, and then `right`.
 
 ```sw broken
 import Std (Nat)

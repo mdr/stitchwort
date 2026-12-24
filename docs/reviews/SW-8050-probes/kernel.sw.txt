@@ -1,0 +1,36 @@
+-- Contexts for the proof term: match arms, shadowing, opaque definitions, binders, a hole.
+-- All pass the kernel; `ctorMentions` stays open (it needs two steps), `hole` no longer reports its `?`.
+import Std (List)
+type Color = | Red | Green | Blue
+type Row = { shade: Option Color, size: Nat }
+def Row.hidden (row: Row): Bool := row.shade.isNone
+opaque def secret (n: Nat): Option Color := if n == 3 then Some Red else None
+
+theorem refinedArm ∀ (o: Option Nat) (f: Option Nat → Option Color) (known: f o = Some Red) (fact: (f o).isNone = True): o = None :=
+  match o with
+    | None => byComputing
+    | Some k => cases
+theorem refinedPair ∀ (rows: List Row) (f: List Row → Option Color) (known: f rows = Some Red) (fact: f rows = Some Blue): rows = [] :=
+  match rows with
+    | [] => byComputing
+    | [row, ..rest] => cases
+theorem shadowed ∀ (g: Nat → Option Color) (n: Nat) (known: g n = Some Red) (fact: (g n).isNone = True): ∀ (n: Nat) => n = 5 :=
+  n => cases
+theorem opaqueValue ∀ (n: Nat) (known: secret n = Some Red) (fact: (secret n).isNone = True): n = 5 := cases
+theorem conjunction ∀ (g: Nat → Row) (n: Nat) (held: (g n).shade = Some Red ∧ (g n).hidden = True): n = 5 := cases
+theorem implication ∀ (g: Nat → Row) (n: Nat) (known: (g n).shade = Some Red): (g n).hidden = True → n = 5 := cases
+theorem iffGoal ∀ (g: Nat → Row) (n: Nat) (known: (g n).shade = Some Red): (g n).hidden = True ↔ False = True := cases
+theorem recursive ∀ (xs: List Nat) (g: Nat → Row) (n: Nat) (known: (g n).shade = Some Red) (fact: (g n).hidden = True): xs = [] :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+        let _tail := recursive rest g n known fact
+        cases
+theorem underBinder ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = None) (fact: ([1].map (x => (g n).isNone)) = [False]): n = 5 := cases
+theorem functions ∀ (g: Nat → Nat → Option Nat) (n: Nat) (known: g n n = None) (fact: ([n].map (x => g n x)) = [Some 2]): n = 5 := cases
+theorem inType ∀ [a: Type] (inhabits: a → Option a) (x: a) (known: inhabits x = Some x) (fact: (inhabits x).isNone = True) (y: a): x = y := cases
+theorem ctorMentions ∀ (g: Option Nat → Option Nat) (o: Option Nat) (known: g o = Some 1) (fact: g (g o) = None) : g (Some 1) = None := cases
+def pick (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True) (h: n = 9): Nat := 3
+def usesIt (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True): Nat := pick g n known fact cases
+theorem hole ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True): n = 5 := cases then ?
+theorem outerThen ∀ (g: Nat → Option Nat) (b: Bool) (n: Nat) (known: g n = Some 1) (fact: (if b then (g n).isNone else True) = True) (given: b = True): n = 5 := cases b then cases

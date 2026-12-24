@@ -1,0 +1,23 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def main(): {IO} () :=
+  let named := [1, 2].map (x =>
+    IO.print "in"
+    whisper "named ${x}")
+  IO.print "named ${named.length}"
+  let computed := [1, 2].map (x =>
+    IO.print "in"
+    (if x == 1 then shout else whisper) "computed ${x}")
+  IO.print "computed ${computed.length}"

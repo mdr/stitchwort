@@ -1,0 +1,27 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+def quiet (n: Nat): {Ask} Nat := Ask.ask n
+
+def loud (n: Nat): {Ask} Nat := Ask.ask (n + 100)
+
+def main(): {IO} () :=
+  let c := 0
+  let r := handle (if c == 0 then quiet else loud) 1 with
+    | return v => v
+    | Ask.ask m, resume => resume (m + 77)
+  IO.print "${r}"
