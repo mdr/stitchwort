@@ -890,6 +890,18 @@ impl Elaborator {
                 left,
             });
         }
+        // A comparison the failed attempt left waiting for its helpers
+        // (`lift::await_helpers`), written outside what is admitted here, is
+        // in code the next attempt elaborates again, where it is made
+        // again. Made now it would compare against a goal that a `match`
+        // not admitted (one whose expression is under a sibling's `match`
+        // still to be lifted, say) hasn't refined, and its failure would
+        // keep everything out (SW-8034).
+        let admitting: Vec<Span> = chosen
+            .iter()
+            .map(|d| d.local.as_ref().map_or(d.span, |l| l.whole))
+            .collect();
+        self.keep_awaiting_within(&admitting);
         let (_, resolved) = self.resolve_batch(
             owner,
             chosen,

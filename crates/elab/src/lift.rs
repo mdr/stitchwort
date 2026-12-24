@@ -1067,6 +1067,13 @@ impl Elaborator {
         Ok(())
     }
 
+    /// Forgets the comparisons [`await_helpers`] kept that weren't written
+    /// inside one of `spans`.
+    pub(crate) fn keep_awaiting_within(&self, spans: &[Span]) {
+        (self.attempt.awaiting_helpers.borrow_mut())
+            .retain(|item| spans.iter().any(|&outer| within(outer, item.span)));
+    }
+
     /// Checks the comparisons [`await_helpers`] kept that are settled: that
     /// mention no unknown left unsolved and no helper not yet defined.
     /// Run before a group of helpers is given to the kernel, so that a
