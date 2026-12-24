@@ -97,3 +97,27 @@ test "Sql.Table.faults: a table that points at itself by the wrong column is tol
     == ["accounts.parent refers to accounts.id in the schema and is not in its referredBy",
       "transfers.payee refers to accounts.id in the schema and is not in its referredBy",
       "the referredBy of accounts lists accounts.parent as referring to accounts.code, which the schema doesn't have"]
+
+--| A link by columns of any one type, whose kind isn't known here.
+def Sql.Schema.Tests.linkBy [auto stored: Sql.Stored k]
+    (column: FieldOf Sql.Schema.Tests.Transfer k) (key: FieldOf Sql.Schema.Tests.Account k):
+    Sql.Link Sql.Schema.Tests.Bank Sql.Schema.Tests.Transfer Sql.Schema.Tests.Account :=
+  Sql.link "transfers" (.transfers) column "accounts" (.accounts) key [alike := Sql.linkFaultsNone _ _ _ _ byComputing]
+
+type Sql.Schema.Tests.Mixed = {
+  number: Nat,
+  signed: Int,
+  perhaps: Option Nat,
+  name: Text,
+  nickname: Option Text,
+  shut: Bool
+}
+
+test "Sql.linkFaults: columns of one kind link whatever their types and whether they may be null, and others don't" :=
+  let faults := (column key: Sql.Field Sql.Schema.Tests.Mixed) => Sql.linkFaults "one" column "other" key
+  (Sql.Schema.Tests.linkBy (.payer) (.id)).key.name == "id"
+    ∧ faults (Sql.field (.perhaps)) (Sql.field (.signed)) == []
+    ∧ faults (Sql.field (.number)) (Sql.field (.perhaps)) == []
+    ∧ faults (Sql.field (.name)) (Sql.field (.nickname)) == []
+    ∧ faults (Sql.field (.shut)) (Sql.field (.nickname))
+      == ["one.shut is boolean and other.nickname is text: a column can only refer to one of its own kind"]
