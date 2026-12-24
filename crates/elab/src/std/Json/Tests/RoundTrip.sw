@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Json.Tests.Tree (Leaf, Node)
 
 -- Tests of `Json.fits`, the condition of the round trip (`Json.toDataOfData`,
@@ -87,13 +87,9 @@ theorem Json.Tests.parcelDecodeEncode ∀ (parcel: Json.Tests.Parcel): Json.deco
     | { weight = { value, fits }, note = None, fragile } | { weight = { value, fits }, note = Some _, fragile } =>
       Json.decodeEncode parcel (rewrite fits) (rewrite SafeNat.ofNatFits value fits)
 
---| A `Parcel` is read back from its JSON text, whatever it holds: both of
---| the text's conditions hold by computing.
-theorem Json.Tests.parcelDecodeText ∀ (parcel: Json.Tests.Parcel):
-    Json.decodeText (Json.encodeText parcel) = Ok parcel :=
-  match parcel with
-    | { weight, note = None, fragile } | { weight, note = Some _, fragile } =>
-      Json.decodeTextOfDecode parcel (Json.Tests.parcelDecodeEncode parcel) byComputing byComputing
+--| A `Parcel` is read back from its JSON text, whatever it holds.
+theorem Json.Tests.parcelTextBack ∀ (parcel: Json.Tests.Parcel): Json.decodeText (Json.encodeText parcel) = Ok parcel :=
+  Json.textReadBack parcel (Json.Tests.parcelDecodeEncode parcel) byComputing byComputing byComputing
 
 --| A tree's data fits its shape, inside any shapes: by induction on the
 --| tree, its children inside the tree's own shape, where the reference to
@@ -123,10 +119,24 @@ theorem Json.Tests.treesBack ∀ (trees: List Json.Tests.Tree):
     | [] => byComputing
     | [tree, ..rest] => rewrite Json.Tests.treeBack tree, Json.Tests.treesBack rest
 
+--| A tree holds no map, so none with a key twice.
+theorem Json.Tests.treeKeys ∀ (scope: Described.Scope) (tree: Json.Tests.Tree):
+    Json.mapKeysApart scope (Json.shapeOf Json.Tests.Tree) tree.toData :=
+  match tree with
+    | Leaf _ => byComputing
+    | Node label children => rewrite Json.Tests.treesKeys (scope.inside (Json.shapeOf Json.Tests.Tree)) children
+
+--| [`Json.Tests.treeKeys`] for a tree's children.
+theorem Json.Tests.treesKeys ∀ (scope: Described.Scope) (trees: List Json.Tests.Tree):
+    Json.itemsMapKeysApart scope (Json.shapeOf Json.Tests.Tree) (Json.Tests.Tree.allToData trees) :=
+  match trees with
+    | [] => byComputing
+    | [tree, ..rest] => (Json.Tests.treeKeys scope tree, Json.Tests.treesKeys scope rest)
+
 --| The codec of a type that holds itself is faithful: what a mark on the
 --| type would have to prove for it.
 theorem Json.Tests.treeFaithful: Json.Faithful Json.Tests.Tree Json.Tests.Tree.json :=
-  { whole = byComputing, fits = Json.Tests.treeFits, back = Json.Tests.treeBack }
+  { whole = byComputing, fits = Json.Tests.treeFits, back = Json.Tests.treeBack, keys = Json.Tests.treeKeys }
 
 --| A `Tree` of any size is read back from its JSON.
 theorem Json.Tests.treeDecodeEncode ∀ (tree: Json.Tests.Tree): Json.decode (Json.encode tree) = Ok tree :=
@@ -137,6 +147,50 @@ theorem Json.Tests.treeDecodeEncode ∀ (tree: Json.Tests.Tree): Json.decode (Js
 theorem Json.Tests.treesDecodeEncode ∀ (trees: List (Option Json.Tests.Tree)):
     Json.decode (Json.encode trees) = Ok trees :=
   (Json.faithfulList (Json.faithfulOption Json.Tests.treeFaithful)).decodeEncode trees
+
+--| A `Tree` is read back from its JSON text, unless it is deeper than the
+--| reader takes: a type that holds itself has that one condition.
+theorem Json.Tests.treeTextBack ∀ (tree: Json.Tests.Tree)
+    (shallow: Json.depth (Json.encode tree) ≤ Json.maxDepth):
+    Json.decodeText (Json.encodeText tree) = Ok tree :=
+  Json.Tests.treeFaithful.textReadBackShallow tree byComputing shallow
+
+--| A list of maps, some with number keys, is read back from its JSON text.
+theorem Json.Tests.mapsTextBack ∀ (maps: List (Map SafeNat (Option (Map Text SafeInt)))):
+    Json.decodeText (Json.encodeText maps) = Ok maps :=
+  (Json.faithfulList
+        (Json.faithfulMap Json.faithfulKeySafeNat
+          (Json.faithfulOption (Json.faithfulMap Json.faithfulKeyText Json.faithfulSafeInt)))).textReadBack maps
+      byComputing byComputing
+
+test "Json.shapeKeysApart: a clash of names, or of a name and the union's tag, and free-form JSON" :=
+  let twice := [{ name = "a", shape = SText }, { name = "a", shape = SBool }]
+  let tagged := [{ name = "kind", shape = SBool }]
+  [
+        SRecord "Pair" twice,
+        SUnion "Kinds" "kind" [{ tag = "A", fields = tagged }],
+        SUnion "Kinds" "tag" [{ tag = "A", fields = tagged }],
+        SList (SOption (SMap (SRecord "Pair" twice))),
+        SAny,
+        Json.shapeOf Json.Tests.Tree,
+        Json.shapeOf Json.Tests.Order
+      ].map Json.shapeKeysApart
+    == [False, False, True, False, False, True, True]
+
+test "Json.nestsWithin: what each kind of shape adds, and that the bound is reached" :=
+  let shapes := [
+    (0, SText),
+    (0, SOption SBool),
+    (1, SOption (SOption SBool)),
+    (1, SList SText),
+    (2, SMap (SList SText)),
+    (2, SRecord "Box" [{ name = "a", shape = SBool }, { name = "b", shape = SList SText }]),
+    (2, SUnion "Kinds" "tag" [{ tag = "A", fields = [] }, { tag = "B", fields = [{ name = "b", shape = SMap SText }] }])
+  ]
+  shapes.all ((depth, shape) => Json.nestsWithin depth shape ∧ (depth == 0 ∨ !(Json.nestsWithin (depth - 1) shape)))
+    ∧ !(Json.nestsWithin 1000 (Json.shapeOf Json.Tests.Tree))
+    ∧ !(Json.nestsWithin 1000 SAny)
+    ∧ Json.depth (Json.encode [Some (Some True)]) == 2
 
 -- `Json.wholeIsByPower` proves this for every number; the test runs the
 -- compiled program, whose text and number operations are native.
