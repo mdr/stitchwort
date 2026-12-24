@@ -1088,7 +1088,7 @@ for a write, with no room for the number. The smallest change is one
 more operation, `add: Sql.Add db → {Sql db} Result Nat Sql.Clash`, with
 its arm in `Sql.onModel` (`add.run` with the way's gap), its arm in
 `Sql.recording`, `Sql.Add.save` and a law `addOnModel`: about 25 lines.
-It is written out and run in `docs/proposals/sql-ability/made-keys.sw`
+It is written out and run in `docs/proposals/sql-ability/made-keys.sw.txt`
 (the ability again as `Db`, the new lines marked), with a parcel and
 its event, both numbered by the database, booked in one transaction and
 tested both ways.
@@ -1179,7 +1179,7 @@ definition of `then`, and `add.then`, `write.thenAdd` and a chain are
 one operation. It replaces `Sql.Add`'s fields, which another lane was
 changing while this was written (a refusal known once the number is),
 so it is a lane of its own, after that one. Until then two adds go in a
-transaction, as `docs/proposals/sql-ability/made-keys.sw` does.
+transaction, as `docs/proposals/sql-ability/made-keys.sw.txt` does.
 
 ## What a saved write leaves (SW-8003)
 
