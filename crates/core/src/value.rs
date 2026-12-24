@@ -9271,17 +9271,31 @@ impl<K: std::hash::Hash + Eq> ShapeMemo<K> {
     /// Whether a pair identical to `a` against `b` is filed at `at`: a
     /// budget step per layer compared, as for [`TreeMemo`]'s lookups.
     pub fn contains(&self, g: &Ev, at: &ShapeKey<K>, a: &Value, b: &Value) -> Result<bool> {
+        Ok(self.position(g, at, a, b)?.is_some())
+    }
+
+    /// Which of the pairs filed at `at` is identical to `a` against `b`,
+    /// counted in the order they were filed there, for a caller that
+    /// keeps something beside each pair: charged as
+    /// [`ShapeMemo::contains`] is.
+    pub fn position(
+        &self,
+        g: &Ev,
+        at: &ShapeKey<K>,
+        a: &Value,
+        b: &Value,
+    ) -> Result<Option<usize>> {
         if shortcuts_disabled() {
-            return Ok(false);
+            return Ok(None);
         }
-        for (x, y) in self.pairs.get(at).into_iter().flatten() {
+        for (i, (x, y)) in self.pairs.get(at).into_iter().flatten().enumerate() {
             if identical_charged(g, Same::Values(x, a))?
                 && identical_charged(g, Same::Values(y, b))?
             {
-                return Ok(true);
+                return Ok(Some(i));
             }
         }
-        Ok(false)
+        Ok(None)
     }
 
     /// Files `a` against `b` at `at`. With the shortcuts off this keeps

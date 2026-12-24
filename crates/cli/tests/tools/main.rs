@@ -37,6 +37,7 @@ mod receiver_first;
 mod redundant_arms;
 mod scope;
 mod sealed_theorems;
+mod slow_failures;
 mod stack_overflow;
 mod statement_style;
 mod std_dir;
