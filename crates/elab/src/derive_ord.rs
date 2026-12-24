@@ -244,9 +244,7 @@ impl Elaborator {
                 for (k, field) in plan.fields[ri][c].iter().enumerate() {
                     let name = format!("%{}%", self.kernel.data(r).ctors()[c].name);
                     if *field == Field::Proof {
-                        if !self.has_member(r, &format!("{name}P%{k}")) {
-                            self.derive_proof_type(r, c, k)?;
-                        }
+                        self.derive_proof_type(r, c, k)?;
                     } else if ctors > 1 && !self.has_member(r, &format!("{name}{k}")) {
                         self.derive_field(r, c, k)?;
                     }

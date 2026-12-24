@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-LET-REFUTABLE] Error: this pattern doesn't match every `Nat`: it doesn't match numbers other than 0, such as 1
+   ╭─[ reject/handler-clause-refutable.sw:9:13 ]
+   │
+ 9 │   | Ask.ask 0, resume => resume 1
+   │             ┬  
+   │             ╰── doesn't match numbers other than 0, such as 1
+   │ 
+   │ Note: a handler's clause answers every use of its operation: name the argument, and use `match` on it inside the clause to say what happens otherwise
+───╯

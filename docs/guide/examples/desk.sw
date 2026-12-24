@@ -1,7 +1,7 @@
 -- Chapter 13: a service that remembers. A lending desk for a tool library:
 -- POST /tools adds a tool, GET /tools/{id} shows it, POST /tools/{id}/loans
 -- lends one of it.
-import Std (Decidable, Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
+import Std (Disk, Env, Fail, Files, Http, IO, Json, SafeNat, Secret, State, Throw)
 import Std.FileError (NotFound)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route, Status)
 import Std.Http.Method (Get, Head, Post)
@@ -71,9 +71,10 @@ def Desk.load (file: Std.Path): {Files, Fail} Desk := match Files.read file with
   | Err (NotFound _) => { tools = [] }
   | Err error => Fail.fail "${error}"
   | Ok text =>
-    match (Json.decodeText text: Result Desk Json.Error) with
-      | Ok desk => desk
-      | Err error => Fail.fail "${file} doesn't hold a desk (${error.message}); it is left as it is"
+    Json.decodeText text
+      |> match
+        | Ok desk => desk
+        | Err error => Fail.fail "${file} doesn't hold a desk (${error.message}); it is left as it is"
 
 --| Makes `desk` what the service knows, once the file holds it.
 def Desk.save (desk: Desk) (settings: Settings): {Files, Fail, State Desk} () :=
@@ -165,12 +166,7 @@ test "a damaged file stops the service, and is left as it was" :=
 
 -- begin read-back-facts
 --| A tool is read back from its JSON, the check of its `ok` passing again.
-theorem Tool.faithful: Json.IsFaithful Tool := {
-  whole = byComputing,
-  fits = (scope tool => byComputing),
-  back = (match
-    | { name, owned, lent, ok } => Decidable.elimEq _ _ _ _ (_ => byComputing) (over => (over ok).impossible))
-}
+theorem Tool.faithful: Json.IsFaithful Tool := { whole = byComputing, fits = (scope tool => byComputing), back = cases }
 
 --| A desk is, since its tools are.
 theorem Desk.faithful: Json.IsFaithful Desk :=

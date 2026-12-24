@@ -549,7 +549,9 @@ impl Row {
 pub enum Clause {
     /// `return x -> body`, or `return _ -> body` when the result isn't used
     Return { var: Name, body: Expr },
-    /// `op arg => k -> body`, where `arg` is a variable, `_` or `()`.
+    /// `| op arg, k => body`. An `arg` other than a variable, `_` or `()`
+    /// is taken apart by a `let` at the start of `body`
+    /// ([`MatchKind::ClauseArgument`]), so it has to match every value.
     Op {
         op: Name,
         arg: Pattern,
@@ -573,6 +575,10 @@ pub enum MatchKind {
     /// `match`'s (docs/proposals/early-exit.md §6). The second's pattern
     /// spans the `else`.
     LetElse,
+    /// The argument of a handler clause, `| op p, k => body`: `let p := x`
+    /// before `body`, on the generated variable `x` the clause binds. The
+    /// elaborator makes it; the lowered tree keeps the clause's pattern.
+    ClauseArgument,
     /// `p => body`: the lambda's parameters are generated variables
     /// matched against its patterns.
     Lambda,

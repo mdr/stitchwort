@@ -470,6 +470,21 @@ impl Elaborator {
     }
 }
 
+/// The row and divergence unknowns not solved yet, which the end of a part,
+/// or of a local definition, sets if nothing else does
+/// ([`Elaborator::settle_rows`]).
+pub(crate) fn unsolved_rows(cx: &Ctx) -> Result<Vec<usize>> {
+    let mut unsolved = Vec::new();
+    for item in cx.e.attempt.row_metas.borrow().iter() {
+        if let Term::Meta(m) = item.meta.spine().0
+            && let Value::Neutral(Head::Meta(m), _) = force(&cx.g(), crate::queue::on(*m))?
+        {
+            unsolved.push(m);
+        }
+    }
+    Ok(unsolved)
+}
+
 /// What [`settled_first`] found.
 enum SettledFirst {
     /// The comparison's row is still unknown, or isn't the empty row: it's

@@ -438,6 +438,20 @@ fn is_name(text: &str) -> bool {
         })
 }
 
+/// `error`, the pattern `text` not elaborating, reworded where `text` is a
+/// word on its own: it was read as a hole, and the word was probably meant
+/// to be looked for in names.
+fn bare_word(mut error: Diagnostic, text: &str, holes: &[String]) -> Diagnostic {
+    let word = is_name(text) && is_hole_name(text) && holes.is_empty();
+    if word && error.kind == stitchwort_syntax::Kind::HoleAlone {
+        error.message = format!("`{text}` on its own is a hole, which would match everything");
+        error.notes = vec![format!(
+            "to search for `{text}` in names, quote it: `search '\"{text}\"'`"
+        )];
+    }
+    error
+}
+
 /// A name that would be a named hole if nothing else means it: one
 /// lowercase segment.
 fn is_hole_name(text: &str) -> bool {
@@ -835,7 +849,8 @@ impl Session {
                 }
             }
             if readings.is_empty() {
-                return Err(first_error.expect("the pattern as written was tried"));
+                let error = first_error.expect("the pattern as written was tried");
+                return Err(bare_word(error, text, &query.holes));
             }
         }
         let g = &self.elab.ev();
@@ -868,6 +883,19 @@ impl Session {
         (found.stats.internal_error_items)
             .sort_by_cached_key(|(i, m)| (i.path(g).to_string(), m.clone()));
         let tier = pattern.then_some(found.tier);
+        // A dotted name on its own is searched as one a type mentions: if
+        // none does, the reader may have meant a name to look for.
+        if found.hits.is_empty()
+            && let [name] = &query.mentions[..]
+            && query.names.is_empty()
+            && !pattern
+            && name.contains('.')
+        {
+            warnings.push(format!(
+                "`{name}` was searched as a pattern, for declarations whose type mentions it; \
+                 to search for it in names, quote it: `search '\"{name}\"'`"
+            ));
+        }
         match tier {
             Some(SearchTier::Relaxed) => warnings.push(
                 "nothing that names everything the pattern names matched, so every declaration was compared (the relaxed pass): read these as weaker".to_string(),

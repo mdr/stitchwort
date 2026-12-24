@@ -1,0 +1,21 @@
+import Std (List, Nat, Text)
+
+type Weight = { grams: Nat, ok: 1 ≤ grams ∧ grams ≤ 30000 }
+type Shape =
+  | Circle (r: Nat) (pos: 1 ≤ r)
+  | Rect (w: Nat) (h: Nat) (pos: 1 ≤ w ∧ 1 ≤ h)
+  | Dot
+type Holds (a: Type): Prop = | Have (x: List a) | Lack
+type Tree = | Tip | Node (n: Nat) (h: Holds Tree) (kids: List Tree)
+type Phantom (a: Type) = { count: Nat, ok: ∀ (x: a) => x = x }
+
+def weights: List Weight := [{ grams = 9000, ok = (byComputing, byComputing) }, { grams = 250, ok = (byComputing, byComputing) }, { grams = 9000, ok = (byComputing, byComputing) }]
+def shapes: List Shape := [Rect 2 1 (byComputing, byComputing), Dot, Circle 3 byComputing, Rect 1 5 (byComputing, byComputing), Circle 1 byComputing]
+def trees: List Tree := [Node 1 Lack [Tip], Tip, Node 1 (Have [Tip]) [], Node 0 Lack [Node 9 Lack []]]
+def phantoms: List (Phantom (Nat → Nat)) := [{ count = 2, ok = x => byComputing }, { count = 1, ok = x => byComputing }]
+
+def main(): {IO} () :=
+  IO.print "${weights.sort} ${weights.unique} ${weights.map (w => w == { grams = 250, ok = (byComputing, byComputing) })}"
+  IO.print "${shapes.sort} ${shapes.map (s => s == Dot)} ${shapes.map (s => s < Rect 1 5 (byComputing, byComputing) && True)}"
+  IO.print "${trees.sort} ${trees.map (t => t == Node 1 Lack [])}"
+  IO.print "${phantoms.sort.map (.count)} ${phantoms.map (p => phantoms.map (q => p == q))}"

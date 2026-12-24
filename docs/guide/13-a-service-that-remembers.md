@@ -94,9 +94,10 @@ def Desk.load (file: Std.Path): {Files, Fail} Desk := match Files.read file with
   | Err (NotFound _) => { tools = [] }
   | Err error => Fail.fail "${error}"
   | Ok text =>
-    match (Json.decodeText text: Result Desk Json.Error) with
-      | Ok desk => desk
-      | Err error => Fail.fail "${file} doesn't hold a desk (${error.message}); it is left as it is"
+    Json.decodeText text
+      |> match
+        | Ok desk => desk
+        | Err error => Fail.fail "${file} doesn't hold a desk (${error.message}); it is left as it is"
 
 --| Makes `desk` what the service knows, once the file holds it.
 def Desk.save (desk: Desk) (settings: Settings): {Files, Fail, State Desk} () :=
@@ -105,7 +106,7 @@ def Desk.save (desk: Desk) (settings: Settings): {Files, Fail, State Desk} () :=
     | Err error => Fail.fail "${error}"
 ```
 
-`Desk.load` runs once, at the start. No file means a new desk. A file that is there but doesn't read as a `Desk` is a failure, not an empty desk. Starting empty would overwrite it at the first change, and the data would be gone. `Json.decodeText` is told which type to read by the annotation, since nothing else in the `match` says.
+`Desk.load` runs once, at the start. No file means a new desk. A file that is there but doesn't read as a `Desk` is a failure, not an empty desk. Starting empty would overwrite it at the first change, and the data would be gone. Nothing at the call says which type `Json.decodeText` is to read: the arms do, since `desk` is what the function returns. That needs the value first, `Json.decodeText text |> match`. Written `match Json.decodeText text with`, the `match` waits for the type before it reads its arms, and the type has to be given: `(Json.decodeText text: Result Desk Json.Error)`.
 
 `Desk.save` is the only place the state changes, and it writes the file first. `Files.write` replaces the file whole, through a temporary file, so the file never holds half a desk. Only when the write has worked does `State.put` show the new desk to later requests. If the write fails, the caller gets a 500, and the service and the file still agree. In the other order, a caller could be told 500 for a loan that the service goes on believing in until it is restarted.
 

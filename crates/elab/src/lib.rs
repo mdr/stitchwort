@@ -2262,6 +2262,7 @@ impl Elaborator {
     pub(crate) fn rewind_globals(&mut self, mark: &stitchwort_core::globals::KernelMark) {
         self.flush_navigation();
         self.flush_goals();
+        let defs_before = self.kernel.env.def_count();
         self.forget_globals_since(mark);
         self.attempt.store.clear_metas();
         // Their unknowns are gone, and the numbers will be reused.
@@ -2277,6 +2278,82 @@ impl Elaborator {
         self.decl
             .run_twins
             .retain(|t| live(&t.helper) && live(&t.twin) && t.members.iter().all(live));
+        if ids.defs < defs_before {
+            self.forget_numbers_from(ids.defs);
+        }
+    }
+
+    /// Forgets what is kept about the definitions numbered `defs` and up,
+    /// which [`Self::rewind_globals`] forgot and whose numbers the next ones
+    /// made reuse: the rows of lifted helpers, what the caches worked out,
+    /// the goals kept as terms for `search --at`, and the declaration's own
+    /// notes. A memo's entry goes if a term in it mentions one.
+    fn forget_numbers_from(&mut self, defs: usize) {
+        let live = |id: &DefId| id.0 < defs;
+        self.tables.forget_helpers_from(defs);
+        self.caches.forget_from(defs);
+        (self.present.goal_snapshots.get_mut()).retain(|(_, s)| !s.mentions_from(defs));
+        self.kernel.machine.transparent.forget_from(defs);
+        let decl = &mut self.decl;
+        decl.local_helpers.retain(|(_, id, _)| live(id));
+        decl.owner_helpers.get_mut().retain(live);
+        decl.matches_shown.get_mut().retain(|(_, id)| live(id));
+        decl.stuck_on_goal.get_mut().retain(live);
+        for contexts in decl.wanted_equation.get_mut().values_mut() {
+            contexts.retain(|(context, _)| !context.mentions_from(defs));
+        }
+        for contexts in decl.auto_equation.get_mut().values_mut() {
+            contexts.retain(|(context, _)| !context.mentions_from(defs));
+        }
+    }
+
+    /// Forgets what the attempts at a body that failed declared and nothing
+    /// kept for the next one (`Preadmitted::kept`): a `match` or lifted
+    /// proof the kernel refused, or that it admitted before the body failed.
+    /// The next attempt makes its own, under the same names, so nothing
+    /// declares one twice. Only between attempts, when no term of the
+    /// failed one is left.
+    fn forget_failed_attempt(&mut self) {
+        let kept = self.decl.preadmitted.borrow().kept.clone();
+        let Some(mark) = kept.filter(|m| m.defs() < self.kernel.env.def_count()) else {
+            return;
+        };
+        self.rewind_globals(&mark);
+    }
+
+    /// [`Self::forget_failed_attempt`] after a whole run at a body failed
+    /// ([`Self::with_local_retries`]) and before what the next needs is made
+    /// (a time function, a library file), which must stay.
+    pub(crate) fn forget_failed_run(&mut self) {
+        self.clear_metas();
+        self.forget_failed_attempt();
+    }
+
+    /// The open goals an error so far is stuck on, by the assumptions'
+    /// labels, which an attempt's own assumptions keep when the next makes
+    /// them again under other numbers.
+    fn stuck_goals(&self, ids: &[DefId]) -> Vec<stitchwort_core::globals::Assumption> {
+        (ids.iter())
+            .filter_map(|id| self.kernel.def(*id).assumption().cloned())
+            .collect()
+    }
+
+    /// Puts back the goals a first attempt's error was stuck on
+    /// ([`Self::stuck_goals`]), as they are numbered after the second. One
+    /// the second never assumed is left out, unless all were: then the
+    /// second's own are kept.
+    fn restore_stuck_goals(&self, first: &[stitchwort_core::globals::Assumption]) {
+        let found: Vec<DefId> = if first.is_empty() {
+            Vec::new()
+        } else {
+            (self.kernel.env.defs().iter().enumerate())
+                .filter(|(_, d)| d.assumption().is_some_and(|a| first.contains(a)))
+                .map(|(i, _)| DefId(i))
+                .collect()
+        };
+        if first.is_empty() || !found.is_empty() {
+            *self.decl.stuck_on_goal.borrow_mut() = found;
+        }
     }
 
     pub(crate) fn clear_metas(&self) {
@@ -2623,6 +2700,7 @@ impl Elaborator {
         let (body, probe, ty) = loop {
             self.decl.local_helpers.clear();
             self.decl.preadmitted.borrow_mut().clear();
+            let start = self.kernel.mark();
             let result = self.with_local_retries(&label, &shown, |e| {
                 *e.decl.sides_capture.borrow_mut() = SidesCapture {
                     wanted: probe::wanted(expr),
@@ -2687,8 +2765,12 @@ impl Elaborator {
                 let probe = probe::build(e, &e.decl.sides_capture.borrow(), expr);
                 Ok((body, Some(probe), ty))
             });
+            if result.is_err() {
+                self.keep_nothing_since(start);
+            }
             match result {
                 Err(d) if !partial && d.kind == Kind::Partial => {
+                    self.forget_failed_run();
                     // A failure's explanation computes each side through
                     // `testOutcome`.
                     if !self.unit.loading_prelude {
@@ -2697,6 +2779,7 @@ impl Elaborator {
                     partial = true;
                 }
                 Err(d) if !fallible && d.kind == Kind::Ability => {
+                    self.forget_failed_run();
                     self.load_test_outcome()?;
                     fallible = true;
                 }
@@ -4113,9 +4196,16 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
+        self.keep_declared();
         let result = self.propositions_retried(|e| {
             e.variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)))
         });
+        // After a failure the mark stays, for a caller that has the body
+        // checked again in another way to forget this run's helpers first
+        // (`Self::forget_failed_run`).
+        if result.is_ok() {
+            self.decl.preadmitted.borrow_mut().kept = None;
+        }
         *self.decl.builds.borrow_mut() = outer;
         result
     }
@@ -4163,7 +4253,7 @@ impl Elaborator {
         let first_branches = (self.attempt.branch_errors.borrow_mut()).split_off(branch_errors);
         let first_flags = (
             self.decl.failed_mentioned.replace(flags.0),
-            self.decl.stuck_on_goal.replace(flags.1),
+            self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
         self.decl.settle_propositions.set(true);
         let fired = retries::fire(retries::Site::PropositionsBody, None, &first_error);
@@ -4189,7 +4279,7 @@ impl Elaborator {
                 branches.extend(first_branches);
                 drop(branches);
                 self.decl.failed_mentioned.set(first_flags.0);
-                *self.decl.stuck_on_goal.borrow_mut() = first_flags.1;
+                self.restore_stuck_goals(&first_flags.1);
                 Err(first_error)
             }
             again => again,
@@ -4318,7 +4408,7 @@ impl Elaborator {
             .split_off(branch_errors);
         let first_flags = (
             self.decl.failed_mentioned.replace(flags.0),
-            self.decl.stuck_on_goal.replace(flags.1),
+            self.stuck_goals(&self.decl.stuck_on_goal.replace(flags.1)),
         );
         self.decl.settling.set(false);
         let fired = retries::fire(retries::Site::SettleBody, None, &e);
@@ -4332,7 +4422,7 @@ impl Elaborator {
                 branches.extend(first_branches);
                 drop(branches);
                 self.decl.failed_mentioned.set(first_flags.0);
-                *self.decl.stuck_on_goal.borrow_mut() = first_flags.1;
+                self.restore_stuck_goals(&first_flags.1);
                 Err(settle_note(e, &settled))
             }
             again => again,
@@ -4373,6 +4463,7 @@ impl Elaborator {
             drop(preadmitted);
             drop(warnings);
             self.clear_metas();
+            self.forget_failed_attempt();
             *self.decl.owner.borrow_mut() = vec![key.to_string()];
             self.attempt.local_keys.borrow_mut().clear();
             self.attempt.branch_errors.borrow_mut().truncate(others);
@@ -4419,8 +4510,8 @@ impl Elaborator {
             // A helper the kernel refused while a variable it captures was
             // marked by a catch-all arm is lifted again with the marks kept
             // (`lift::MarkRetries`), once nothing else can be admitted.
-            // The helpers the attempt declared stay declared, so the next
-            // numbers its own past them.
+            // The next numbers its own past the attempt's, whose helpers are
+            // forgotten as any failed attempt's are.
             let marks = |e: &Self| {
                 let mut preadmitted = e.decl.preadmitted.borrow_mut();
                 if !preadmitted.marks.want_refused() {
@@ -4434,7 +4525,11 @@ impl Elaborator {
                 );
                 true
             };
-            match self.preadmit(key) {
+            let preadmitted = self.preadmit(key);
+            if matches!(&preadmitted, Ok(p) if p.admitted) {
+                self.keep_declared();
+            }
+            match preadmitted {
                 Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
                 Err(e) if undo::fatal(&e) => return Err(e),
                 Ok(_) | Err(_) if declining(self) => {}
@@ -4446,6 +4541,22 @@ impl Elaborator {
                 Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
+    }
+
+    /// Keeps none of the helpers a whole run at a body declared, which began
+    /// at `start`, for the next run, which checks it at another type
+    /// ([`Self::forget_failed_run`]).
+    fn keep_nothing_since(&self, start: stitchwort_core::globals::KernelMark) {
+        let mut preadmitted = self.decl.preadmitted.borrow_mut();
+        preadmitted.clear();
+        preadmitted.kept = Some(start);
+    }
+
+    /// Keeps every helper declared so far for the next attempts at the body
+    /// ([`Self::forget_failed_attempt`]).
+    fn keep_declared(&self) {
+        let mark = self.kernel.mark();
+        self.decl.preadmitted.borrow_mut().kept = Some(mark);
     }
 
     /// The errors of the body of definition `id` (one of the group `ids`),
@@ -4866,16 +4977,21 @@ impl Elaborator {
             self.attempt.branch_errors.take();
             self.attempt.take_rigid_divergence();
             self.caches.cost_wanted.borrow_mut().clear();
+            let mut start = self.kernel.mark();
+            self.keep_declared();
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
             // A body that failed at a `M.cost` whose time functions aren't
             // made yet is checked again once they are (`time.rs`,
-            // `make_wanted_cost_times`), as below for a total row.
-            while matches!(&checked, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
+            // `make_cost_times_after_failure`), as below for a total row.
+            while matches!(&checked, Err(d) if !undo::fatal(d))
+                && self.make_cost_times_after_failure()
+            {
                 let fired = checked
                     .as_ref()
                     .err()
                     .map(|first| retries::fire(retries::Site::CostTimes, None, first));
+                start = self.kernel.mark();
                 self.clear_metas();
                 self.attempt.branch_errors.take();
                 self.attempt.take_rigid_divergence();
@@ -4896,7 +5012,7 @@ impl Elaborator {
                 && !undo::fatal(d)
             {
                 let at = d.labels.first().map(|l| l.span);
-                match self.retype_total(signature, *id) {
+                match self.retype_total(signature, *id, start) {
                     Ok(true) => {
                         let fired = retries::fire(retries::Site::RetypeTotal, None, d);
                         self.clear_metas();
@@ -5167,7 +5283,15 @@ impl Elaborator {
     /// helper's (docs/proposals/partial-stage-3.md §2.2, D1215). `false` if
     /// the signature has no row variable with a divergence index, so nothing
     /// changes.
-    fn retype_total(&mut self, signature: &Decl, id: DefId) -> Result<bool> {
+    ///
+    /// The earlier run at the body, begun at `start`, is forgotten, what it
+    /// admitted early with it: that has the row it was checked at.
+    fn retype_total(
+        &mut self,
+        signature: &Decl,
+        id: DefId,
+        start: stitchwort_core::globals::KernelMark,
+    ) -> Result<bool> {
         let Decl::Signature {
             name: def_name,
             ty,
@@ -5183,7 +5307,8 @@ impl Elaborator {
         if auto.indexed_rows.is_empty() || self.decl.total_rows_only.get() {
             return Ok(false);
         }
-        self.clear_metas();
+        self.keep_nothing_since(start);
+        self.forget_failed_run();
         self.unit.module.phase = Phase::Signature;
         let warnings = self.unit.warnings.len();
         self.decl.total_rows_only.set(true);

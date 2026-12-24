@@ -871,6 +871,20 @@ Rule 4 of §5.6 makes this decidable before deriving.
 
 **What derivation covers** (D179):
 
+> **Reopened by D4187 (Matt, 23 Dec 2026; SW-7726).** D179's line between
+> equation proofs and other proofs existed because the kernel had no proof
+> irrelevance. It has now (docs/core.md, "Proof irrelevance", SW-4674), so
+> **a proof field of any proposition is left out**, with no `DecEq` needed
+> for anything it mentions: `type Weight = { grams: Nat, ok: 1 ≤ grams ∧
+> grams ≤ 30000 }` gets `==`, `<` and `Weight.ext`, and so does a record
+> holding a `Weight`. The generated proof no longer uses `DecEq.uniqueEq`:
+> `C a… = C a…[z]` for other proofs `z` is `byComputing`, and each data
+> field's `J` carries the proofs along as before. The "no circular
+> evidence" rule below has nothing left to guard, and "any other proof
+> field" no longer stops derivation. One refusal stays: a proof field whose
+> type mentions an earlier proof field. The bullets below are D179 as it
+> was decided.
+
 - **Data fields** with an instance of the interface (or of the type
   itself, for recursion), as today.
 - **Value parameters**, newly. `Dial (highest: Nat)` gets
@@ -2608,6 +2622,7 @@ it discussed). D175–D177 are taken by other notes.
 | D174 | **One type parameter**; no multi-parameter interfaces, output parameters or `Type -> Type` interfaces; `HasField` stays special (§5.1) | Yes | Keep deferred | – |
 | D178 | **`Show` has two fields**, `toText` (for `${…}`) and `toSource` (a source-like representation, not promised to parse, used for elements of containers and records) (§5.14) | Yes | New (answers review 9c) | Accept; say source-like, not parseable (done) |
 | D179 | **Derivation's boundary**: value parameters are allowed; proof fields that are equations in a type with `DecEq` (not the one being derived) are omitted from runtime comparison, their equality proved with `DecEq.uniqueEq` (Hedberg); other proof fields, function and type fields stop it (§5.11) | Yes | New (answers review 9b) | Accept; specify the proof steps and non-circular evidence (done) |
+| D4187 | **D179 reopened**: a proof field of any proposition is left out of derived `==`, `Ord` and `T.ext`, by the kernel's proof irrelevance; no `DecEq` is needed for what it mentions (§5.11's note; SW-7726) | Yes | Matt, 23 Dec 2026: "yes, that's fine" | Accept |
 | D180 | **`Ord` carries `LessThan`, `LessEq` and their deciders as fields**, so `<` and `<=` can be uniform with no expected proof migration (verified in stage 5). Option B: keep `<`/`<=` built in for `Nat`/`Int` and document the discrepancy (§5.13, §6.2) | Fields (A) | New (answers review 3) | Accept the record; add the decider rule (done, D186) |
 | D181 | **Names**: instances `T.instI` by convention; generated methods' and library functions' dictionary parameters named after the interface (`ord`, `decEq`, `add`, `mul`, `show`) so they can be overridden (§5.1, §5.3) | Yes | New (answers review 8) | Accept; apply to helper parameters (done) |
 | D182 | **A step budget, not a depth limit**, for interface resolution; running out is "stopped", never "none". `Decidable` keeps depth 8 (§5.5) | Yes | New (answers review 4) | Accept; cumulative across retries (done) |

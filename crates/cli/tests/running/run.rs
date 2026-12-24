@@ -536,6 +536,35 @@ fn same_three_ways(path: &Path, input: &[u8], out: &str, err: &str, status: i32)
     }
 }
 
+/// SW-7907: a derived `==` and `<` leave a proof field out, the same on
+/// every runner.
+#[test]
+fn derived_comparisons_with_proof_fields_agree_on_every_runner() {
+    let path = source_file(
+        "proof_fields.sw",
+        r#"
+import Std (Nat, List)
+
+type Shape =
+  | Circle (r: Nat) (round: 1 ≤ r)
+  | Rect (w: Nat) (h: Nat) (solid: 1 ≤ w ∧ 1 ≤ h)
+  | Dot
+
+def shapes: List Shape :=
+  [Rect 2 1 (byComputing, byComputing), Dot, Circle 3 byComputing, Circle 1 byComputing]
+
+def main(): {IO} () :=
+  IO.print "${shapes.sort}"
+  IO.print "${shapes.map (shape => shape == Circle 3 byComputing)}"
+  IO.print "${shapes.map (shape => (shape < Rect 1 5 (byComputing, byComputing): Bool))}"
+"#,
+    );
+    let printed = "[Circle 1, Circle 3, Rect 2 1, Dot]\n\
+        [False, False, True, False]\n\
+        [False, False, True, True]\n";
+    same_three_ways(&path, b"", printed, "", 0);
+}
+
 // Partial stage 2 (docs/proposals/partial-stage-2.md): `main` may be
 // `{IO, Fail, Partial}`, and the runner performs `Fail` itself, as it
 // performs `IO.print`.

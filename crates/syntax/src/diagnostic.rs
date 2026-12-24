@@ -49,6 +49,8 @@ pub enum Kind {
     StuckGoal,
     /// `auto` found what it was asked false.
     FalseGoal,
+    /// A search pattern that is a hole on its own, as written.
+    HoleAlone,
 }
 
 /// Which limit a [`Kind::Resource`] ran out of: `ResourceError` without its

@@ -437,6 +437,28 @@ impl Elaborator {
         any
     }
 
+    /// [`Self::make_wanted_cost_times`] after a body's check failed, before
+    /// it is checked again: the failed run's helpers are forgotten first
+    /// (`Elaborator::forget_failed_run`), since forgetting them later would
+    /// take the time functions made here with them. Unless one of them is
+    /// what a time function is wanted for: its time is found by name when
+    /// the next run makes it again, so then they stay.
+    pub(crate) fn make_cost_times_after_failure(&mut self) -> bool {
+        let forgets = {
+            let wanted = self.caches.cost_wanted.borrow();
+            if wanted.is_empty() {
+                return false;
+            }
+            let kept = self.decl.preadmitted.borrow();
+            let from = kept.kept.as_ref().map_or(usize::MAX, |mark| mark.defs());
+            wanted.iter().all(|id| id.0 < from)
+        };
+        if forgets {
+            self.forget_failed_run();
+        }
+        self.make_wanted_cost_times()
+    }
+
     /// The type of `M.cost` for field `field` of the dictionary `dict` of
     /// `iface arg` (terms in one context): the method's, with `Nat` for
     /// its result, and how many arguments it takes.

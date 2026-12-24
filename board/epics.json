@@ -786,15 +786,20 @@
       "goal": "A Stitchwort program that answers JSON over HTTP: a request in, a computation, a response out, reached with curl. The database and the HTTP client come after it and are designed for now.",
       "status": "active",
       "done": [
-        "Papers: what a service needs, host abilities, deriving from a type's shape, numbers in JSON, concurrency, HTTP, what wraps every request (SW-7600, SW-7605, SW-3382, SW-7636, SW-7617, SW-7652, SW-7653)"
+        "Papers: what a service needs, host abilities, deriving from a type's shape, numbers in JSON, concurrency, HTTP, what wraps every request (SW-7600, SW-7605, SW-3382, SW-7636, SW-7617, SW-7652, SW-7653)",
+        "The first version works: @[json], HTTP with routes as a list of values, a server that stops cleanly, state, settings and a key from the environment (guide chapters 12 and 13)",
+        "A service writes its own OpenAPI document; stitchwort audit lists what a program can touch",
+        "Proved: written JSON reads back as the same value",
+        "Later stages tried as programs: a typed database layer, the Postgres conversation, an HTTP client"
       ],
       "now": [
-        "The foundations: JSON over descriptions of types, a bytes type, IO.host with a clock and the environment"
+        "What a newcomer trips over: messages, local helpers in handlers, unpacking in handler clauses",
+        "@[json] on types that hold each other (SW-7759)"
       ],
       "next": [
-        "@[json] and libraries' own marks (deriving-from-shape.md stage 2)",
-        "HTTP in memory (http.md stage 2)",
-        "Sockets and serving one connection (host-abilities.md stage 3, http.md stage 3)"
+        "Decisions D4189 to D4197, and how requests run at the same time",
+        "Proofs about a whole service, with readable goals after a step into an if (SW-7925)",
+        "The database and the HTTP client, once their questions are answered"
       ],
       "links": [
         "docs/proposals/microservices.md",

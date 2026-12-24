@@ -965,7 +965,20 @@ Matching on a decision's test, `match e: d.holds with`, works even where the goa
 
 The same goes for a proof written in the goal whose type is about what you match on. In `Some ((f n).get (h n)) = f n`, with `h: ∀ (k: Nat) => f k ≠ None`, `match returned: f n with` takes `h n` out as a proof about the pattern, so the `Some v` arm's goal computes and the `None` arm can still use `h n returned`. You don't have to restate a lemma with the proof as a parameter to match on it. This is for proofs only: data in such a place (a `Tagged 2` where the goal would need a `Tagged x`) is still `E-MATCH-MOTIVE`, and the message names it (`examples/accept/match-motive-proof-term.sw`, `examples/reject/match-motive-data-term.sw`). `rewrite` does the same: with `e: f n = Some m`, `rewrite e` proves that goal, carrying `h n` along `e` to a proof of `Some m ≠ None` (`examples/accept/rewrite-proof-term.sw`).
 
-When the `if` is in the body of a `decreasing` function and its branch uses the proof (`if inside: position < xs.length then xs.getLt position else …`), `rewrite f.unfold` followed by a `match` on the condition fails with `E-MATCH-MOTIVE`: the `getLt` call's proof depends on the decision, so the condition can't be generalised. Use `match induct (f args)` instead. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
+A record with a proof field is built under such an `if`: `if ok: low ≤ high then Some { low, high, ok } else None`. To show that a value is read back, use `cases`, or `rewrite ok` with the proof you have: either goes to the branch, which keeps a proof of its own test, and any two proofs of a proposition are equal:
+
+<!-- snippet: proofs.sw#read-back -->
+```stitchwort
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+theorem Span.readBack ∀ (span: Span): Span.read span.low span.high = Some span := cases
+
+theorem Span.readValid ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = Some { low, high, ok } := rewrite ok
+```
+
+When the `if` is in the body of a `decreasing` function, `rewrite f.unfold` followed by a `match` on the condition splits it the same way (`examples/accept/match-if-decision-getlt.sw`). `match induct (f args)` often says more. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
 
 <!-- snippet: proofs.sw#induct-if -->
 ```stitchwort
@@ -985,7 +998,7 @@ theorem entryAtInside ∀ (xs: List Nat) (position: Nat)
     | eqIfFalseIfFalse _ fits _ _ => Void.impossible (fits inside)
 ```
 
-The error's note names the cases. `examples/reject/match-if-decision-getlt.sw` shows it.
+A `match` on such a condition that gives data rather than a proof is still `E-MATCH-MOTIVE`, whose note names the function's cases (`examples/reject/match-if-decision-getlt.sw`).
 
 ## How many calls: `f.time`
 

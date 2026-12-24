@@ -627,10 +627,11 @@ Import what you use: std's theorems live in namespaces that need an import
   when that is refused (`E-MATCH-MOTIVE`: the decision computes to its
   fields), by a `match` on what its test waits for (`match h: cave.height
   with | Zero | Succ _`; `aoc/src/Aoc/Year2021/Day15/Proofs/Levels.sw`).
-  Inside a `decreasing` function's `if h:`, where `rewrite f.unfold` then
-  `match` on the condition fails (`E-MATCH-MOTIVE`, "type mismatch": a
-  branch's proof depends on the decision), `match induct (f args)` splits
-  along the function's cases instead, `| eqIfTrue … | eqIfFalse …`
+  Where `p` is known, `rewrite` with its proof goes to the `if h: p`'s first
+  branch, and `cases` splits on the test, also where the branch uses `h`
+  (`examples/accept/rewrite-if-branch-uses-proof.sw`).
+  Inside a `decreasing` function's `if h:`, `match induct (f args)` splits
+  along the function's cases, `| eqIfTrue … | eqIfFalse …`
   (`aoc/src/Aoc/Year2026/Day08/Proofs/Correct.sw`, `Seed.letterAtInside`).
 - **Make a lemma's parameter `[auto …]` when every caller has the fact in
   scope.** A lemma used only where a fact is already known (an `if`

@@ -1902,6 +1902,7 @@ impl Elaborator {
                     "E-SEARCH-PATTERN",
                     "this pattern is a hole on its own, which would match everything",
                 )
+                .with_kind(stitchwort_syntax::Kind::HoleAlone)
                 .with_label(span, "a hole, with nothing around it")
                 .with_note(
                     "give it some structure: a name it mentions (`List.length _ = _`), or a \

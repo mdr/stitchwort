@@ -143,8 +143,8 @@ per handler stack it runs under, each a fold of the same computation
 
 One thing did change between the statements. The stuck one concluded
 "answered 401", which needs "`authenticate` throws nothing but
-`unauthorized`": a fact about the helper's inside, and that one I still
-can't prove
+`unauthorized`": a fact about the helper's inside, and that one I
+couldn't prove when this was written (`cases` does it since SW-7731)
 ([stuck/only-unauthorized.sw](proving-through-handlers/stuck/only-unauthorized.sw)):
 it has to go through the text pattern. The proved one concludes "answered
 with `authenticate`'s own error", which is the better statement: it
@@ -328,18 +328,21 @@ to get.
    `let … else`. Where the stuck term is inside an effectful helper with a
    closed row, the advice should be `match reify`. (Stage 1.) Reproduce:
    `check.sh`, `stuck-unknown-caller`.
-2. **A hypothesis rewritten with `rewrite … at h then` can't be matched
-   on** beside a term it now mentions: `E-MATCH-MOTIVE`, "one scrutinee of
-   this `match` is part of another"
-   ([stuck/rewritten-hypothesis.sw](proving-through-handlers/stuck/rewritten-hypothesis.sw)).
-   It is why the booking theorem uses `match reify`, which refines
-   hypotheses itself, and not the two laws.
+2. **A hypothesis rewritten with `rewrite … at h then` couldn't be matched
+   on** beside a term it now mentions: `E-MATCH-MOTIVE`. It can since
+   SW-7730: a `match` that only carries the hypothesis along (its pattern
+   is `_` or its own name) refines it in each alternative
+   ([stuck/rewritten-hypothesis.sw](proving-through-handlers/stuck/rewritten-hypothesis.sw),
+   which now stops only at its `?`). It was why the booking theorem uses
+   `match reify`, which refines hypotheses itself, and not the two laws.
 3. **A text pattern is opaque to proofs.** `"Bearer " ++ token` compiles
    to a test of `header.chars`, seven characters deep; a `match` on
    `header.stripPrefix "Bearer "` doesn't find it, and nothing says the two
-   agree. So "what `authenticate` throws is `unauthorized`" is unproved
+   agree. So "what `authenticate` throws is `unauthorized`" was unproved
    ([stuck/only-unauthorized.sw](proving-through-handlers/stuck/only-unauthorized.sw)).
-   A lemma, or the pattern compiled through `stripPrefix`, would close it.
+   Since SW-7731 `cases` proves it: where its usual tries fail, it goes
+   into the helper's call and takes the text apart one character at a time.
+   A `match` on `stripPrefix` still doesn't find the pattern.
 4. **`cases` on `Weight.parse`** fails with `E-MATCH-MOTIVE`: this is
    SW-7719 (`if h:`) again, met in the booking theorem and avoided by a
    third `match reify`.

@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-263 lemmas, 55 goals without one
+264 lemmas, 55 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -150,6 +150,7 @@ facts-then-goal goal 1: theorem partlyGoal1 (a: Prop) (b: Prop) (c: Prop) (x: a)
 facts-then-substituted goal 1: theorem thenSubstGoal1 (f: Nat → Nat) (a: Nat) (b: Nat) (e: a = b) (k: f a = 1): f b = 2 ∨ f a = 1 := ?
 false-in-statement goal 1: theorem noProofGoal1 (n: Nat) (n0: n = 0): False = True := ?
 forall-printed goal 1: theorem shownGoal1 (p: Nat → Prop) (all: ∀ (n: Nat) => p n) (comm: ∀ (a b: Nat) => a + b = b + a) (positive: ∀ (n: Nat) => 0 < n → Positive n) (hidden: ∀ [n: Nat] => n = n) (q: Nat → Type) (bad: (n: Nat) → q n) (f: (n: Nat) → Vec Nat n): ∀ (xs ys: List Nat) => (xs ++ ys).length = xs.length + ys.length := ?
+goal-after-safe-read goal 1: theorem goalAfterReadGoal1 (xs: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False) (h2: (xs.getLt a == x) = False) (h3: (6 <= b || x == 4) = False): x < xs.length := ?
 guard-facts goal 1: theorem charactersGoal1 (p: Char → Prop) (c: Char) (h: c == '('): p c := ?
 guard-facts goal 2: theorem charactersGoal2 (p: Char → Prop) (c: Char) (h: (c == '(') = False) (h2: c == ')'): p c := ?
 guard-facts goal 3: theorem charactersGoal3 (p: Char → Prop) (c: Char) (h: (c == '(') = False) (h2: (c == ')') = False): p c := ?

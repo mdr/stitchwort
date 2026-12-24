@@ -2159,6 +2159,41 @@ fn replace_occurrences_as(
             Err(_) => {}
         }
     }
+    // Last, the `if`s kept but for their tests. Not where a failure tells the
+    // caller something a proof would hide: `rewrite repeatedly` skips the
+    // rule, `cases` splits on, and a goal or rule with an unknown may be
+    // waited for.
+    if reading == Reading::Unfolded
+        && is_bool(cx, &equation.carrier)?
+        && holds_if(cx, shape)
+        && !cx.failure_skips_rule
+        && !has_unknowns(shape)
+        && !equation.open(&reading.quote(cx, &equation.lhs)?)
+    {
+        let attempt = Snapshot::take(cx);
+        let mut again = before;
+        match replace_occurrences_carrying(
+            cx,
+            rule,
+            place,
+            equation,
+            goal,
+            shape,
+            recent,
+            by_instances,
+            reading,
+            compare,
+            (Carrying::KeepingIf, false, None),
+            &mut again,
+        ) {
+            Ok(found) if found.step.is_some() && !crate::cases::left_to_last_try(cx) => {
+                *remaining = again;
+                return Ok(found);
+            }
+            Err(again) if fatal(&again) => return Err(again),
+            Ok(_) | Err(_) => attempt.restore(cx),
+        }
+    }
     match data_blocking_note(cx, place, equation, shape, reading)? {
         Some(note) => Err(e.with_note(note)),
         None => Err(e),
@@ -2211,6 +2246,9 @@ enum Carrying {
     /// the left side ([`Search::decides_other`]).
     WhereOther,
     Everywhere,
+    /// As [`Carrying::Everywhere`], but in an `if h: p` on a decision only
+    /// the test is replaced ([`Search::kept_if`]).
+    KeepingIf,
 }
 
 /// Whether `equation` is about a `Bool` and the term `shape` searches holds
@@ -2246,6 +2284,17 @@ fn holds_decision(cx: &Ctx, shape: Shape) -> Result<bool> {
         Shape::Right { right, .. } => right,
     };
     Ok(searched.subterms().any(|(t, _)| carry.met(t).is_some()))
+}
+
+/// Whether the searched term holds an `if` on a decision
+/// ([`crate::carry::elim_helper`]).
+fn holds_if(cx: &Ctx, shape: Shape) -> bool {
+    let searched = match shape {
+        Shape::Whole(term) => term,
+        Shape::Right { right, .. } => right,
+    };
+    crate::carry::elim_helper(&cx.g())
+        .is_some_and(|helper| crate::lift::defs(searched).any(|id| id == helper))
 }
 
 /// Whether the terms `shape` keeps in the motive hold an unknown.
@@ -2455,7 +2504,14 @@ fn replace_occurrences_carrying(
     // Only when the new goal reads back the same either way: one that
     // computes further now would change what the body (and a later rule)
     // is elaborated against, and so the hashes.
-    let goal_with = |rhs: Value| apply(&g, apply(&g, motive_value.clone(), rhs)?, Value::Refl);
+    // The type of a hypothesis rewritten with an `if`'s branch kept holds the
+    // proof the branch is given, made from the rule's own: `byComputing`
+    // isn't one of `lhs = rhs`.
+    let along = match (carrying, place) {
+        (Carrying::KeepingIf, Place::Target(_) | Place::Inside) => cx.eval(&equation.to_lhs)?,
+        _ => Value::Refl,
+    };
+    let goal_with = |rhs: Value| apply(&g, apply(&g, motive_value.clone(), rhs)?, along.clone());
     let mut next = goal_with(equation.rhs.clone())?;
     if open && found.conversions > 0 {
         let refreshed = goal_with(crate::interfaces::refresh(cx, &equation.rhs)?)?;
@@ -2786,6 +2842,9 @@ impl Search<'_, '_> {
             *self.error.borrow_mut() = Some(e);
             return Some(t.clone());
         }
+        if let Some(found) = self.kept_if(t, under) {
+            return Some(found);
+        }
         if let Some(found) = self.carried(t, under) {
             return Some(found);
         }
@@ -2818,6 +2877,98 @@ impl Search<'_, '_> {
                 Some(Term::Var(under + 1))
             }
             Ok(None) => None,
+            Err(e) => {
+                *self.error.borrow_mut() = Some(e);
+                Some(t.clone())
+            }
+        }
+    }
+
+    /// Under [`Carrying::KeepingIf`], `t` if it is an `if` computed to
+    /// `elim.%match1 p a d y n t e` (`crate::carry::elim_helper`) whose test
+    /// `t` holds an occurrence: with the test replaced, and for `d` the
+    /// record of that test with `d`'s proofs, as they are, carried along
+    /// `t = t[x']`. The proposition `p` and the branches stay, so a branch
+    /// that uses its proof of `p` still type-checks, as a `cases` split on
+    /// the test leaves it (`Generalise::kept_if`, `matching.rs`). Once the
+    /// test is `True` or `False` the `if` is that branch, with the proof the
+    /// decision gives.
+    fn kept_if(&self, t: &Term, under: usize) -> Option<Term> {
+        let (carry, level, equation, Carrying::KeepingIf) = self.carry.as_ref()? else {
+            return None;
+        };
+        let level = *level;
+        let (head, args) = t.spine_icit();
+        let [
+            (prop, _),
+            (ty, _),
+            (d, _),
+            (yes, _),
+            (no, _),
+            (test, _),
+            (e, _),
+        ] = args[..]
+        else {
+            return None;
+        };
+        let g = self.cx.borrow().g();
+        if !matches!(head.strip_loc(), Term::Def(id) if Some(*id) == crate::carry::elim_helper(&g))
+            || !matches!(e.strip_loc(), Term::Refl)
+        {
+            return None;
+        }
+        let found = (|| -> Result<Option<Term>> {
+            let moved = |l| Ok(Term::Var(level + 2 - 1 - l));
+            let as_it_is = |p: &Term| {
+                crate::lift::replace_with_under(&g, p, level, under, &moved, &|_, _| None)
+            };
+            let matched = self.stats.borrow().matched;
+            let x =
+                crate::lift::replace_with_under(&g, test, level, under, &moved, &|t, under| {
+                    self.visit(t, under)
+                })?;
+            if self.stats.borrow().matched == matched || self.error.borrow().is_some() {
+                return Ok(None);
+            }
+            self.carried.set(true);
+            let s = as_it_is(test)?;
+            // `t = t[y]`, under the two binders of a `J`'s motive: `x'` is
+            // `y` there. The test's own proofs may mention the equation.
+            let depth = level + 2 + under;
+            let uses_equation = std::cell::Cell::new(false);
+            let of_y = crate::lift::replace(&g, &x, depth, &|l| {
+                uses_equation.set(uses_equation.get() || l == level + 1);
+                Ok(Term::Var(if l == level { 1 } else { depth + 1 - l }))
+            })?;
+            if uses_equation.get() {
+                return Ok(None);
+            }
+            let c = carry.along(&g, &s, of_y, &equation.shift(&g, under, 0)?)?;
+            let field = |k| Term::Proj(carry.decidable, k, Rc::new(d.clone()));
+            let (sound, complete) = match d.strip_loc() {
+                Term::Ctor(_, 0, fields) if fields.len() == 3 => {
+                    ((*fields[1]).clone(), (*fields[2]).clone())
+                }
+                _ => (field(1), field(2)),
+            };
+            let met = crate::carry::Met::Record(&sound, &complete);
+            let decision = carry.carried(&g, met, &s, &c, x.clone(), &as_it_is)?;
+            let parts = [
+                as_it_is(prop)?,
+                as_it_is(ty)?,
+                decision,
+                as_it_is(yes)?,
+                as_it_is(no)?,
+                x,
+                Term::Refl,
+            ];
+            let call = (parts.into_iter().zip(&args)).fold(head.clone(), |f, (a, (_, icit))| {
+                Term::App(Rc::new(f), Rc::new(a), *icit)
+            });
+            Ok(Some(call))
+        })();
+        match found {
+            Ok(found) => found,
             Err(e) => {
                 *self.error.borrow_mut() = Some(e);
                 Some(t.clone())
@@ -3759,6 +3910,7 @@ fn trace_attempt(
         Carrying::No => "no decision proofs carried",
         Carrying::WhereOther => "decision proofs carried where other",
         Carrying::Everywhere => "decision proofs carried everywhere",
+        Carrying::KeepingIf => "only the tests of `if`s replaced",
     };
     let calls = if calls { ", accessor calls met" } else { "" };
     let proofs = match proofs {

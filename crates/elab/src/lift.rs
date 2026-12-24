@@ -329,6 +329,10 @@ pub(crate) struct Preadmitted {
     /// What the declaration's attempts learnt about helpers that need a
     /// catch-all arm's marks ([`MarkRetries`]).
     pub marks: MarkRetries,
+    /// Where the kernel's declarations were after the last helper kept for
+    /// the next attempts, or before the first attempt: those since are a
+    /// failed attempt's own (`Elaborator::forget_failed_attempt`).
+    pub kept: Option<stitchwort_core::globals::KernelMark>,
 }
 
 /// Helpers the kernel refused while a variable they capture was marked by
@@ -350,9 +354,9 @@ pub(crate) struct MarkRetries {
     pub proofs_in_place: Vec<Span>,
     /// Refused so far, each with whether it is a lifted proof.
     pub refused: Vec<(Span, bool)>,
-    /// The names of the helpers the attempts given up for these declared:
-    /// the kernel keeps them, so the next attempt numbers its helpers past
-    /// them ([`keys`]) and no name is declared twice.
+    /// The names of the helpers the attempts given up for these declared. The
+    /// helpers themselves are forgotten; the next attempt still numbers its own
+    /// past them ([`keys`]), which leaves gaps and does no harm.
     pub taken: HashSet<String>,
 }
 
@@ -420,6 +424,7 @@ impl Preadmitted {
             && !self.deferred.get()
             && !self.declining
             && self.marks.is_clear()
+            && self.kept.is_none()
     }
 
     pub(crate) fn clear(&mut self) {
@@ -432,6 +437,7 @@ impl Preadmitted {
         self.deferred.set(false);
         self.declining = false;
         self.marks = MarkRetries::default();
+        self.kept = None;
     }
 
     /// Whether the next attempt elaborates the code at `span` again: it
@@ -2599,6 +2605,9 @@ impl Elaborator {
             if draft.local.is_some() {
                 return d;
             }
+            if let Some(split) = crate::cases::refused_split(self, draft, &d) {
+                return split;
+            }
             Diagnostic::error(
                 "E-MATCH-MOTIVE",
                 "this `match` can't be given a type: generalising its scrutinee makes the \
@@ -4279,6 +4288,9 @@ mod tests {
         assert!(!p.is_clear());
         p.clear();
         p.marks.taken.insert("f.go".into());
+        assert!(!p.is_clear());
+        p.clear();
+        p.kept = Some(stitchwort_core::Kernel::default().mark());
         assert!(!p.is_clear());
         p.clear();
         assert!(p.is_clear());

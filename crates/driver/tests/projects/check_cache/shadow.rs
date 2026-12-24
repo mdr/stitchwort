@@ -1005,6 +1005,59 @@ type Zzpair = { zzleft: Nat, zzright: Nat }
     clean(&[&dir, &cache]);
 }
 
+/// What a component wrote is read from the journal's logs, so the journal
+/// is open for a namespace checked without a key too: beside a file that
+/// doesn't parse, whose namespace and importers have none (SW-7904). Their
+/// lists then agree in every session, whatever else it has open; and a proof
+/// record made there keeps the names the proof defined, so the namespace
+/// that replays it once the other file is fixed is what a fresh check gives.
+#[test]
+fn a_file_that_does_not_parse_leaves_its_neighbours_records_whole() {
+    let a = "namespace P.A
+
+import P.B (one)
+
+theorem outer (n: Nat): n + 0 = n :=
+  theorem go (k: Nat): k + 0 = k := match k with
+    | 0 => byComputing
+    | Succ j => arithmetic
+  go n
+
+def two: Nat := one + 1
+";
+    let b = "namespace P.B
+
+def one: Nat := match 1 with
+  | 0 => 0
+  | Succ k => Succ k
+";
+    let c = "namespace P.C
+
+def three: Nat := 3
+";
+    let broken = format!("{b}\ndef bad: Nat := )\n");
+    let dir = temp_project(
+        "shadow-unparsed",
+        &[
+            ("src/P/A.sw", a),
+            ("src/P/B.sw", &broken),
+            ("src/P/C.sw", c),
+        ],
+    );
+    let cache = temp_cache("shadow-unparsed-cache");
+    let cold = checked(&dir, &cache);
+    assert_eq!(shadow(&cold).0, 0, "{cold:?}");
+    // `P.C` is reported from its entry now, with a mark open around it.
+    let warm = checked(&dir, &cache);
+    assert_eq!(shadow(&warm).0, 3, "{warm:?}");
+    write_file(&dir, "src/P/B.sw", b);
+    let fixed = checked(&dir, &cache);
+    assert_eq!(shadow(&fixed), (3, 3, 0, 0), "{fixed:?}");
+    assert_eq!(fixed.namespace_written, 2, "{fixed:?}");
+    assert_verifies(&dir, &cache);
+    clean(&[&dir, &cache]);
+}
+
 /// A namespace loads its library reach, not what its dot calls reach
 /// given what the session has loaded (SW-6397). `P.B`'s `u.zzf` could
 /// mean `Zzt.zzf` (in `Zzy.sw`, with an ability) once `Zzt`'s file is

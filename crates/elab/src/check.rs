@@ -269,10 +269,17 @@ pub struct Ctx<'e> {
     /// of `Nat.pow 2 (Succ k) ≠ 0 ∧ 1 < 2` are decided as written too, and
     /// no decision that settles today changes (`auto.rs`).
     pub(crate) parts_as_written: bool,
+    /// Set while `rewrite repeatedly` tries a rule: one that fails is
+    /// skipped, so a way that `rewrite` tries only after every other fails
+    /// isn't tried (`Carrying::KeepingIf`, `rewrite.rs`).
+    pub(crate) failure_skips_rule: bool,
     /// The levels of the unnamed guards' facts in scope (`if c` in a proof
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
     pub(crate) guard_facts: Vec<usize>,
+    /// The levels of the local helpers in scope that are partial with no
+    /// type written, each with what in its body is (messages only).
+    pub(crate) partial_helpers: Vec<(usize, Span)>,
     /// For some of [`Ctx::guard_facts`], the fact's type as written (a term
     /// in the context before its level), which the goal prints as it does a
     /// hypothesis's.
@@ -297,6 +304,10 @@ pub struct Ctx<'e> {
     /// against the statement ([`Ctx::statement`]), so each arm's right-hand
     /// side is checked against the statement too.
     pub(crate) statement_arms: bool,
+    /// Set by a pipe into a lambda in computation mode just before it checks
+    /// the `let` it stands for, and taken by that `let`: where the pipe
+    /// began ([`crate::pipe::Began`]).
+    pub(crate) pipe_began: Option<crate::pipe::Began>,
     /// Whether a pattern `let` on a proof, in a proof, stays a `match`
     /// rather than binding projections (`patlet.rs`): set while the `match`
     /// it falls back to is checked, so the `let`s inside aren't each tried
@@ -484,12 +495,15 @@ impl Saved {
             by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: c.fn_depth,

@@ -28,7 +28,7 @@ use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_proof_error};
 use crate::check::Ctx;
-use crate::module::{failed_name, unparsed_body};
+use crate::module::{Status, failed_name, unparsed_body};
 use crate::{Elaborator, Generated, Global, Result, interfaces};
 
 /// A placeholder of the module for the instance a mark asks for.
@@ -56,7 +56,19 @@ impl Elaborator {
                 // The type has an error of its own: checking the
                 // placeholder's signature, which names it, says so as any
                 // use of it would.
-                None => found.extend(self.group(&[(p.index, p.decl, &[])], false)),
+                None => {
+                    let errors = self.group(&[(p.index, p.decl, &[])], false);
+                    // The signature repeats the type's parameters, so it can
+                    // fail with the type's own error: it only waits for the
+                    // type then.
+                    let type_failed = (self.unit.module.items[p.index].deps.iter())
+                        .any(|dep| self.unit.module.items[dep.item].status == Status::Failed);
+                    if type_failed && !errors.is_empty() {
+                        found.push((p.index, self.failed_global(p.marked.name())));
+                    } else {
+                        found.extend(errors);
+                    }
+                }
             }
         }
         for group in self.holding_each_other(&types) {

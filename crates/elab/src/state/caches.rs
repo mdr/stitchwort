@@ -140,6 +140,13 @@ impl Caches {
     /// definitions in the world that remains: what may no longer be true
     /// goes.
     pub(crate) fn rewind(&mut self, _: &Mark, defs: usize) {
+        self.cost_wanted.get_mut().clear();
+        self.forget_from(defs);
+    }
+
+    /// Forgets what was worked out about the definitions numbered `defs` and
+    /// up, which are gone and whose numbers will be reused.
+    pub(crate) fn forget_from(&mut self, defs: usize) {
         // What is checked next may be the same syntax in a changed world.
         self.forget_dot_calls();
         let Caches {
@@ -157,7 +164,7 @@ impl Caches {
             unhashed,
         } = self;
         *default_dictionaries.get_mut() = Default::default();
-        cost_wanted.get_mut().clear();
+        cost_wanted.get_mut().retain(|id| id.0 < defs);
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);

@@ -48,7 +48,13 @@ pub(super) fn fallback_named(
         }
         (result, ..) => result,
     };
-    result.map_err(|e| crate::pipe::unrefined_note(cx, expr, expected, e))
+    result.map_err(|e| {
+        let e = crate::pipe::unrefined_note(cx, expr, expected, e);
+        match crate::dot::constructor_receiver_note(cx, expr, &e) {
+            Ok(Some(note)) => e.with_note(note),
+            _ => e,
+        }
+    })
 }
 
 /// `E-UNIVERSE` for `Void.absurd v` (or `v.absurd`) where a proposition is

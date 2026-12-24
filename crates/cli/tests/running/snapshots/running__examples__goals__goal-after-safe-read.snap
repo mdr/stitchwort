@@ -11,5 +11,8 @@ expression: output
     │                                       a: Nat
     │                                       b: Nat
     │                                       x: Nat
+    │                                       _: (xs.length <= a || x == 3) = False
+    │                                       _: (xs.getLt a == x) = False
+    │                                       _: (6 <= b || x == 4) = False
     │                                       ⊢ x < xs.length
 ────╯
