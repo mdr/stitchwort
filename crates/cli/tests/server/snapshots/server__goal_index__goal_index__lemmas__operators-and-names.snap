@@ -1,0 +1,10 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+4 lemmas, 0 goals without one
+
+operators-and-names goal 1: theorem onNatGoal1 (a: Nat) (b: Nat): (a < b && b <= a + 3 || b < a) = (gentle a b || b < a) := ?
+operators-and-names goal 2: theorem onIntGoal1 (a: Int) (b: Int) (h: a < b) (k: a ≤ b): (a < b && a <= b) = True := ?
+operators-and-names goal 3: theorem throughOrdGoal1 (t: Type) (ord: Ord t) (a: t) (b: t) (h: a < b): (a <= b || a < b) = True := ?
+operators-and-names goal 4: theorem hiddenGoal1 (count: Nat): count + Demo.Ops.count = Demo.Ops.count + count := ?

@@ -1,0 +1,9 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
+---
+3 lemmas, 0 goals without one
+
+hypothesis-keeps-calls goal 1: theorem fromAFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 2 (Leaf x)) = k): k = k := ?
+hypothesis-keeps-calls goal 2: theorem fromABigFactGoal1 (x: Nat) (k: Nat) (deep: depthAt k (grow 6 (Leaf x)) = k): k = k := ?
+hypothesis-keeps-calls goal 3: theorem afterRewriteGoal1 (x: Nat) (k: Nat) (b: Nat) (same: k = b) (deep: depthAt b (grow 2 (Leaf x)) = b): b = b := ?
