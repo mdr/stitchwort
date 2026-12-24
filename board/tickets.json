@@ -1,5 +1,5 @@
 {
-  "next": 7825,
+  "next": 7828,
   "tickets": [
     {
       "id": 47,
@@ -71459,15 +71459,15 @@
       "labels": [
         "kind:improvement"
       ],
-      "body": "From SW-7605 (DESIGN.md:967 plans the listing). Belongs with docs/proposals/host-abilities.md stage 2 if that is built.",
+      "body": "From SW-7605 (DESIGN.md:967 plans the listing). Belongs with docs/proposals/host-abilities.md stage 2 if that is built.\n\nModel result: Fable, worked, with SW-7789, 90 min (est. 75; about 25 lost to slow shell starts). Merging main, then the next batch.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
       "id": 7607,
       "title": "The playground refuses file operations only when they run, not before the program starts",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -71475,7 +71475,7 @@
       ],
       "body": "From SW-7605: operations answer 'not supported on this platform' mid-run.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -73348,9 +73348,9 @@
         "kind:feature"
       ],
       "epic": "microservice",
-      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.\n\nD4187: yes (Matt, 23 Dec 2026: 'yes, that's fine'). On Overmind.",
+      "body": "From SW-7706: Http.Status and Http.Header each write about 20 lines of ext and DecEq by hand.\n\nWaits for D4187: D179 (accepted) refused proof fields that aren't equations, because the kernel had no proof irrelevance then. It has now (SW-4674); a theorem that two Weights with equal grams are equal checks byComputing. Design ready, about 45 min: planner accepts any Prop field, the Hedberg loop goes, Ord and the extensionality lemmas share it.\n\nD4187: yes (Matt, 23 Dec 2026: 'yes, that's fine'). On Overmind.\n\nReview (docs/reviews/SW-7726-derived-equality.md, on lane/SW-7726-review): merge after small fixes. == never decides less than equality of the data; runners agree. A T.ext written by hand in another namespace than its type now clashes (E-EXTENSION-CLASH); none in aoc, rogue or tools/fmt.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74695,8 +74695,8 @@
     {
       "id": 7809,
       "title": "A handler's own refusal that quotes the caller isn't escaped for direction marks",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -74705,7 +74705,7 @@
       "epic": "microservice",
       "body": "SW-7777's report: the library's own messages are.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74816,8 +74816,8 @@
     {
       "id": 7817,
       "title": "Json.Faithful for Map: needs Map.fromList m.toList = m, and a law on Json.Key that a key's text reads back",
-      "status": "backlog",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof",
@@ -74832,7 +74832,7 @@
     {
       "id": 7818,
       "title": "An OpenAPI description from a service's routes: a paper with a working probe",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74840,7 +74840,7 @@
         "impact:medium"
       ],
       "epic": "microservice",
-      "body": "http.md §5.4 and first-service.md list it as later work. Paper only.",
+      "body": "http.md §5.4 and first-service.md list it as later work. Paper only.\n\nPaper done (lane/openapi-paper, fec5d9474f; its commit names SW-7777 by mistake). Model result: Fable, worked, 9 min. Step 1 started; D4196 asks about step 2 (a route that gives back a value); listing refusals waits until steps 1 to 3 are in use.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -74931,7 +74931,54 @@
         "kind:improvement",
         "impact:low"
       ],
-      "body": "From SW-7732's lane; includes whether to cache the late mark per level (762 of 2,233 declarations in List/Filter.sw ask, 0.19% more steps). Wait for the review of SW-7732's fixes.",
+      "body": "From SW-7732's lane; includes whether to cache the late mark per level (762 of 2,233 declarations in List/Filter.sw ask, 0.19% more steps). Wait for the review of SW-7732's fixes.\n\nReview of SW-7732's fixes: also follow the cx.unify callers for values from another context, and the case where a comparison runs before a parameter's type is solved still refuses a good program. A measurement on an AoC day with many unannotated lambdas would be worth having when performance work reopens.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7825,
+      "title": "OpenAPI step 1: a route and an address part keep the shape of what they read, and the library writes the OpenAPI document",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "Step 1 of docs/proposals/openapi.md (SW-7818). Requests only; answers wait for D4196.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7826,
+      "title": "audit's list of what a program can touch counts every operation a handler has an arm for, so a program that only reads a file is listed with file.write",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7606. Narrow it to the operations of an ability that the program actually performs. It never lists too few.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7827,
+      "title": "'T has no ext' gives no reason when the type's proof fields rule one out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "From the review of SW-7726. The note about a proof about a proof could also name the earlier field.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
