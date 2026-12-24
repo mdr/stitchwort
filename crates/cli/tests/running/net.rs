@@ -44,7 +44,7 @@ fn sources(name: &str) -> std::path::PathBuf {
 /// as the program, on a port the system picks: `Http.serve` says which.
 fn service_sources(name: &str) -> std::path::PathBuf {
     let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
-    let anywhere = quotes.replace("Http.serve (port := 8080)", "Http.serve (port := 0)");
+    let anywhere = quotes.replace("Http.serve (port := port ())", "Http.serve (port := 0)");
     assert_ne!(quotes, anywhere, "the service's `main` has changed");
     let dir = work_dir(name);
     std::fs::write(dir.join("serve.sw"), anywhere).expect("write the source");
@@ -493,7 +493,7 @@ const STOP_TIME: Duration = Duration::from_secs(3);
 fn stopping_sources(name: &str) -> std::path::PathBuf {
     let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let quick = quotes.replace(
-        "Http.serve (port := 8080) routes",
+        "Http.serve (port := port ()) routes",
         "Http.serve (port := 0) routes (settings := { stopTime = Std.Duration.ofSeconds 3 })",
     );
     assert_ne!(quotes, quick, "the service's `main` has changed");

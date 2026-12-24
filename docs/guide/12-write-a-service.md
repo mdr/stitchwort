@@ -203,17 +203,22 @@ test "links to a zone" :=
 
 <!-- snippet: quotes.sw#main -->
 ```stitchwort
-def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+--| The port to listen on: the environment's `PORT`, or 8080 without one.
+def port (): {Env, Fail} Nat :=
+  let text := Env.getOr "PORT" "8080"
+  (text.toNat.filter (n => n ≤ 65535)).orFail "PORT: expected a number up to 65535, got '${text}'"
+
+def main(): {IO, Fail, Partial} () := Env.real (() => Http.serve (port := port ()) routes)
 ```
 
-That is the server. `Http.serve` listens, then takes one connection at a time: it reads a request, answers it as `routes.answer` does, and closes the connection. It won't compile if a route can never answer because an earlier one takes all its addresses. `Fail` is in the row because the port may be taken; `Partial` because the loop runs until it is told to stop.
+That is the server. The port comes from outside, since whoever deploys a service chooses it: `port` reads the environment variable `PORT` and falls back to 8080; `Env.real` gives `main` the real environment (a test gives a list, `Env.fixed [("PORT", "9000")]`). A `PORT` that isn't a port stops the service before it listens, saying why: `PORT=http stitchwort run quotes.sw` prints `error: PORT: expected a number up to 65535, got 'http'`. Other settings are read the same way, each in a line or two; there is no settings framework to learn. `Http.serve` listens, then takes one connection at a time: it reads a request, answers it as `routes.answer` does, and closes the connection. It won't compile if a route can never answer because an earlier one takes all its addresses. `Fail` is in the row because the port may be taken; `Partial` because the loop runs until it is told to stop.
 
 ```sh
 $ stitchwort run quotes.sw
 listening on 127.0.0.1:8080
 ```
 
-It listens on this machine only. In a container, where the caller is another machine, write `Http.serve (port := 8080) routes (reach := Net.Interface.Everywhere)` (and `import Std (Net)`).
+It listens on this machine only. In a container, where the caller is another machine, write `Http.serve (port := port ()) routes (reach := Net.Interface.Everywhere)` (and `import Std (Net)`).
 
 In another terminal:
 
@@ -221,6 +226,7 @@ In another terminal:
 $ curl -i localhost:8080/zones/2
 HTTP/1.1 200 OK
 content-type: application/json
+date: Wed, 23 Dec 2026 23:50:00 GMT
 content-length: 62
 connection: close
 
@@ -229,6 +235,7 @@ connection: close
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":1000}'
 HTTP/1.1 200 OK
 content-type: application/json
+date: Wed, 23 Dec 2026 23:50:00 GMT
 content-length: 13
 connection: close
 
@@ -237,6 +244,7 @@ connection: close
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":0}'
 HTTP/1.1 422 Unprocessable Content
 content-type: application/json
+date: Wed, 23 Dec 2026 23:50:00 GMT
 content-length: 117
 connection: close
 
@@ -245,6 +253,7 @@ connection: close
 $ curl -i localhost:8080/quotes -d '{"postcode":"IV27 4AA"}'
 HTTP/1.1 400 Bad Request
 content-type: application/json
+date: Wed, 23 Dec 2026 23:50:00 GMT
 content-length: 55
 connection: close
 
@@ -261,11 +270,12 @@ listening on 127.0.0.1:8080
 $ curl localhost:8080/quotes -d '{"postcode":"IV27 4AA","grams":1000}'
 {"pence":320}
 $ kill 4711
+stopped
 $ wait 4711; echo $?
 0
 ```
 
-`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. On the first of either the server takes no more connections, finishes the request in hand and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
+`kill` sends SIGTERM, as a container's runtime does when it stops a service, and Ctrl-C sends SIGINT. On the first of either the server takes no more connections, finishes the request in hand, prints `stopped` and returns, so `main` ends and the program exits with status 0. A second signal, or 8 seconds, ends it at once.
 
 The answers `curl` showed are held by tests too, byte for byte: the example file ends with one for each, through `Http.Test.overBytes`, which runs a request's bytes through the same reader and writer the server uses (chapter 8). The reader is strict: a request whose end two programs could read differently is refused with a 400, so the service can sit behind a proxy.
 

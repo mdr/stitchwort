@@ -1,6 +1,6 @@
 -- Chapter 12: a service. POST /quotes prices a parcel, GET /zones/{id} gives
 -- a zone's rate and what a kilogram costs there, or `?grams=` of your choosing.
-import Std (Fail, Http, IO, Json, Nat, Option, Result, SafeNat, Text, Throw)
+import Std (Env, Fail, Http, IO, Json, Nat, Option, Result, SafeNat, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Route, Status)
 import Std.Http.Method (Get, Post)
 
@@ -92,7 +92,12 @@ def routes: Http.Routes e := [
 -- end routes
 
 -- begin main
-def main(): {IO, Fail, Partial} () := Http.serve (port := 8080) routes
+--| The port to listen on: the environment's `PORT`, or 8080 without one.
+def port (): {Env, Fail} Nat :=
+  let text := Env.getOr "PORT" "8080"
+  (text.toNat.filter (n => n ≤ 65535)).orFail "PORT: expected a number up to 65535, got '${text}'"
+
+def main(): {IO, Fail, Partial} () := Env.real (() => Http.serve (port := port ()) routes)
 -- end main
 
 -- begin tests
@@ -187,3 +192,7 @@ theorem quoteNeverOver ∀ (ask: Ask) (given: Quote)
           match zone == Offshore ∧ weight.grams > 10000 with
             | False => rewrite <- Result.okInjective answered then Tariff.neverOver zone weight
 -- end answered-never-over
+
+test "the port comes from PORT, and a bad one says so" :=
+  [[], [("PORT", "9000")], [("PORT", "http")]].map (variables => Fail.toResult (() => Env.fixed variables port))
+    == [Ok 8080, Ok 9000, Err "PORT: expected a number up to 65535, got 'http'"]
