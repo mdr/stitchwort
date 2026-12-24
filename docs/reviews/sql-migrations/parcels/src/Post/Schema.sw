@@ -45,5 +45,13 @@ def Schema.current: Sql.Schema := {
       references = [{ column = "courier", target = "couriers", key = "id" }],
       checks = ["CHECK ((grams > 0))"]
     }
+  ],
+  migrations = [
+    {
+      number = 1,
+      file = "0001_parcels.sql",
+      hash = "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"
+    },
+    { number = 2, file = "0002_sender.sql", hash = "a7586020e53f804f7868f6f116f23b33348f74eb75641a9822d3f71339b10d59" }
   ]
 }

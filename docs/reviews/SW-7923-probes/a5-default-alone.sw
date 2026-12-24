@@ -1,5 +1,3 @@
--- expect-error: E-TYPE-MISMATCH
--- Finding 1: this should check, and doesn't (the default is lost when the function is retyped total).
 -- (a) One function alone with a parameter default, retyped total: is its default kept? (Not a group: the baseline's behaviour.)
 import Std (Fail, IO, Nat)
 import Std.Effect (Effects)

@@ -41,6 +41,7 @@ def Parcels.table: Sql.Table Depot Parcel := {
   key = Parcels.id.unique,
   unique = [Parcels.tracking.unique],
   referredBy = [Depot.statusOf.back],
+  made = Some Parcels.id,
   rows = .parcels,
   put = depot rows => { depot | parcels = rows },
   stored = depot rows => byComputing
@@ -57,7 +58,8 @@ def Statuses.table: Sql.Table Depot Status := {
   stored = depot rows => byComputing
 }
 
---| The parcels, their `id` made by the database: `id bigint generated
+--| The parcels with their made column, for the laws to name: the table
+--| itself declares `id` as made by the database, `id bigint generated
 --| always as identity primary key`.
 def Parcels.made: Sql.Made Depot Parcel := Parcels.table.makes Parcels.id
 
@@ -67,7 +69,7 @@ def Parcel.booked (tracking owner: Text) (id: Nat): Parcel := { id, tracking, ow
 --| Books a parcel: the parcel, and its first status under the number the
 --| database gave the parcel, saved together or not at all.
 def book (tracking owner: Text): Sql.Add Depot :=
-  Parcels.made.insert (Parcel.booked tracking owner)
+  Parcels.table.add (Parcel.booked tracking owner)
     |> .then (parcel => Statuses.table.insert { parcel, kind = "booked" })
 
 def depot: Depot := {

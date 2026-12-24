@@ -79,6 +79,20 @@ def Sql.Expr.least [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Tot
 def Sql.Expr.greatest [auto numeric: Sql.Numeric a] (expr: Sql.Expr row a): Sql.Total row (Option Int) :=
   { text = "max(${expr.text})", of = rows => (expr.amounts rows).maximum, stored = Sql.Stored.the }
 
+--| The texts that are not null.
+def Sql.ByCodePoint.texts (by: Sql.ByCodePoint row a) (rows: List row): List Text :=
+  rows.filterMap (by.worded.words ∘ by.expr.column.get)
+
+--| The first text by code point that is not null, `None` when there are
+--| none: `min` under `collate "C"` ([`Sql.ByCodePoint`]).
+def Sql.ByCodePoint.least (by: Sql.ByCodePoint row a): Sql.Total row (Option Text) :=
+  { text = "min(${by.text})", of = rows => (by.texts rows).minimum, stored = Sql.Stored.the }
+
+--| The last text by code point that is not null, `None` when there are
+--| none.
+def Sql.ByCodePoint.greatest (by: Sql.ByCodePoint row a): Sql.Total row (Option Text) :=
+  { text = "max(${by.text})", of = rows => (by.texts rows).maximum, stored = Sql.Stored.the }
+
 --| The instance in scope, as a value to keep.
 def Sql.Stored.the [auto stored: Sql.Stored a]: Sql.Stored a := stored
 
@@ -223,12 +237,12 @@ def Sql.Groups.statement (groups: Sql.Groups db k t): Sql.Statement := groups.li
 --| A group's key, to order groups by: `.orderBy Sql.byKey.ascending`.
 --| Sent as the answer's first column.
 def Sql.byKey: Sql.Expr (Sql.Group k t) k :=
-  { text = "1", column = { name = "1", get = .key, put = group x => { group | key = x } } }
+  { text = "1", column = { name = "1", get = .key, put = group x => { group | key = x } }, ordinal = True }
 
 --| A group's total, to order groups by: `.orderBy Sql.byTotal.descending`.
 --| Sent as the answer's second column.
 def Sql.byTotal: Sql.Expr (Sql.Group k t) t :=
-  { text = "2", column = { name = "2", get = .total, put = group x => { group | total = x } } }
+  { text = "2", column = { name = "2", get = .total, put = group x => { group | total = x } }, ordinal = True }
 
 --| The groups in the given order.
 def Sql.Groups.orderBy (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group k t)):
@@ -333,3 +347,17 @@ test "Sql: a bound past bigint is settled without sending it" :=
         values = []
       }
     ∧ ((groups.having (Sql.atMost past)).listed.run [(1, Some 4), (2, None)]).map .key == [1]
+
+test "Sql: groups in their text keys' order by code point, and a text total" :=
+  let word: Sql.Column (Nat, Option Nat) Text :=
+    { name = "w", get = r => if r.fst == 1 then "apple" else "Zebra", put = r x => r }
+  let groups := Sql.Example.table.all.groupBy word.expr Sql.count
+  (groups.orderBy Sql.byKey.byCodePoint.ascending).statement.text
+    == "select \"w\", count(*) from \"pairs\" group by \"w\" order by 1 using ~<~"
+    ∧ (groups.orderBy Sql.byKey.byCodePoint.descending).statement.text
+      == "select \"w\", count(*) from \"pairs\" group by \"w\" order by 1 using ~>~"
+    ∧ ((groups.orderBy Sql.byKey.byCodePoint.ascending).run [(1, None), (2, None), (3, None)]).map .key
+      == ["Zebra", "apple"]
+    ∧ (Sql.Example.table.all.total word.byCodePoint.least).statement.text
+      == "select min(\"w\" collate \"C\") from \"pairs\""
+    ∧ (Sql.Example.table.all.total word.byCodePoint.greatest).run [(1, None), (2, None)] == [Some "apple"]
