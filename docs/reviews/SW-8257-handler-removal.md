@@ -228,7 +228,7 @@ that the pass asks for ([readers.patch](SW-8257/readers.patch), `STITCHWORT_8257
 | | read by both | the same rules | out of fuel before, read now | the same rules as the old reader with 100 times the fuel | read by neither |
 |---|---|---|---|---|---|
 | 24 generated programs, 8 to 10 abilities | 849 | 849 | 332 | 332 | 81 |
-| the library, with its tests | STD |
+| the library, with its tests | not run yet | | | | |
 
 A mapping is counted once for each program and place. Most steps for one mapping that both read:
 19,967 before, 1,575 now. None took more steps, and none went deeper.
@@ -256,7 +256,8 @@ under the fuel, so nothing changes there.
 mappings above, all in rows of about 10 abilities or more, stop at it after 1,500 to 2,100 steps, and
 their handlers stay, as today. Neither limit was raised.
 
-**The cliff.** TIMING
+**The cliff at 9.** Not timed yet. The loop of section 2 that took 9,400 ns a round there has its
+state's handler removed now.
 
 ## Repeating it
 
