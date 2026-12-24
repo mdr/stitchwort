@@ -901,8 +901,7 @@ theorem clampToAtMost ∀ (limit n: Nat): clampTo limit n ≤ limit := match fit
    │             ╰── limit: Nat
    │                 n: Nat
    │                 fits: n ≤ limit
-   │                 ⊢ (if True = True then n else limit) ≤ limit
-   │                   computes to n ≤ limit
+   │                 ⊢ n ≤ limit
 ───╯
 [GOAL] Goal: in `clampToAtMost`
    ╭─[ errors/split-goals.sw:7:14 ]
@@ -912,13 +911,12 @@ theorem clampToAtMost ∀ (limit n: Nat): clampTo limit n ≤ limit := match fit
    │              ╰── limit: Nat
    │                  n: Nat
    │                  fits: (n ≤ limit) = False
-   │                  ⊢ (if False = True then n else limit) ≤ limit
-   │                    computes to limit ≤ limit
+   │                  ⊢ limit ≤ limit
 ───╯
 2 goals open
 ```
 
-On `Nat`, the statement `a <= b` computes to `Nat.leq a b = True`, shown as `a ≤ b`, and the `Bool` `Nat.leq a b` alone as `a <= b`. Each goal is the statement with the branch's value put in (`if True = True then n else limit`), and the `computes to` line is what that computes to. In the `True` branch the computed goal is exactly `fits`, and in the `False` branch it is `limit ≤ limit`, which `Nat.leRefl limit` proves.
+On `Nat`, the statement `a <= b` computes to `Nat.leq a b = True`, shown as `a ≤ b`, and the `Bool` `Nat.leq a b` alone as `a <= b`. Each goal is the statement with the branch's value put in, so the `if` is at the branch it takes: `n` where `fits` holds, `limit` where it doesn't. In the `True` branch the goal is exactly `fits`, and in the `False` branch it is `limit ≤ limit`, which `Nat.leRefl limit` proves.
 
 The `match` looks for `e` in the goal as you wrote it first, so where it finds every occurrence there, the branches keep the goal's calls: matching on `flag` in `(if flag then double a else 0) = …` leaves `double a = …` in the `True` branch, not `a + a = …`. Here the condition is only inside `clampTo`, so it is found in what `clampTo limit n` computes to, and the branches show that.
 
@@ -977,6 +975,8 @@ theorem Span.readBack ∀ (span: Span): Span.read span.low span.high = Some span
 
 theorem Span.readValid ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = Some { low, high, ok } := rewrite ok
 ```
+
+A goal after that step shows the branch. The proof it holds is one the compiler made from the test's, written `…`; after `rewrite ok then ?` on `Span.read low high = None` the goal is `Some { low = low, high = high, ok = … } = None`.
 
 When the `if` is in the body of a `decreasing` function, `rewrite f.unfold` followed by a `match` on the condition splits it the same way (`examples/accept/match-if-decision-getlt.sw`). `match induct (f args)` often says more. It splits the goal along the function's own cases, one for each way through its `if`s (`eqIfTrue`, `eqIfFalseIfTrue`, …), and each case is given the condition's proof or refutation as a hypothesis, then the induction hypotheses:
 

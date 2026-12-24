@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `++` joins two texts, two lists or two `Std.Bytes`
+   ╭─[ reject/append-own-bytes.sw:6:33 ]
+   │
+ 6 │ def join (a b: Bytes): Bytes := a ++ b
+   │                                 ───┬──  
+   │                                    ╰──── this is a `Bytes`, another type than the library's `Std.Bytes`
+   │ 
+   │ Note: `++` isn't an interface: a type of your own needs its own function
+───╯

@@ -1,0 +1,15 @@
+-- expect-error: E-PARSE
+-- (d) The arms the messages of d1 suggest, pasted in: they don't check.
+import Std (Byte, Nat)
+
+def inList: List Byte → Nat
+  | [] => 0
+  | [10, .._] => 1
+  | [_, 13, .._] => 2
+  | [Byte.%mk value small] => 3
+  | [Byte.%mk value small, x, ..xs] => 4
+
+def inTuple: Pair Byte Byte → Nat
+  | (0, _) => 0
+  | (_, 0) => 1
+  | (Byte.%mk value small, x) => 2

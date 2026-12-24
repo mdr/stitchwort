@@ -1078,3 +1078,66 @@ fn a_note_during_a_retry_names_the_error_being_retried() {
         "{notes:?}"
     );
 }
+
+/// The notes of a failed comparison are read within a step limit, and left
+/// out past it (SW-7924). `(count 2^128).length` unfolds `Succ` by `Succ`
+/// without end, a chain of `Succ`s reads back as one node, so a node cap
+/// doesn't stop it, and every step keeps memory: the "is opaque" note, made
+/// only in a project that has an opaque definition, and `byComputing`'s
+/// "computing gives" each read a side towards the declaration's 10 billion
+/// steps, 61 GB at 4 billion. A read that runs the declaration out of steps
+/// is dropped like one cut short, so the error is the same either way: what
+/// shows a read with no limit of its own is the steps the check took.
+#[test]
+fn a_failed_comparisons_notes_are_read_within_a_step_limit() {
+    const HEAD: &str = "import Std (Eq, List, Nat)\n\n\
+        opaque def combine (a b: Nat): Nat := a + b\n\n\
+        def count: Nat → List Nat\n  | Zero => []\n  | Succ n => [n, ..count n]\n\n";
+    const DEEP: &str = "(count 340282366920938463463374607431768211456).length";
+    // What a check may take here (each read 2 million steps, `READ_STEPS`,
+    // and a message makes over a dozen), and where a read with no limit is
+    // stopped instead: at about 3 GB, a million of these steps keeping 30 MB
+    // or so.
+    const MOST: u64 = 70_000_000;
+    const STOP: u64 = 100_000_000;
+    let cases = [
+        (
+            format!("theorem deep (h: (count 5).length = 0): {DEEP} = 0 := h\n"),
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            format!("theorem used (h: {DEEP} = 0): 1 = 2 := h\n"),
+            "E-TYPE-MISMATCH",
+        ),
+        (
+            format!("theorem computed: {DEEP} = 5 := byComputing\n"),
+            "E-REFL",
+        ),
+        (
+            format!(
+                "theorem split (n: Nat): {DEEP} = n :=\n  \
+                 match n with\n    | Zero => byComputing\n    | Succ m => byComputing\n"
+            ),
+            "E-REFL",
+        ),
+    ];
+    let mut steps = Vec::new();
+    for (theorem, code) in cases {
+        let mut session = Session::new();
+        session.load("head.sw", HEAD).expect("checks");
+        session.elab.options.limits = Limits {
+            work: STOP,
+            ..Limits::default()
+        };
+        let before = session.elab.kernel.machine.budget.total_work();
+        let found = codes(session.load("deep.sw", &theorem));
+        let took = session.elab.kernel.machine.budget.total_work() - before;
+        assert!(
+            !found.is_empty() && found.iter().all(|c| *c == code),
+            "{theorem}: {found:?}"
+        );
+        steps.push((theorem, took));
+    }
+    assert!(steps.iter().all(|(_, took)| *took <= MOST), "{steps:#?}");
+    eprintln!("{steps:#?}");
+}

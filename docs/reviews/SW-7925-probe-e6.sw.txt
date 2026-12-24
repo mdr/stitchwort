@@ -1,0 +1,7 @@
+import Std (Nat)
+
+type R = { a0: Nat, a1: Nat, a2: Nat, a3: Nat, a4: Nat, a5: Nat, o0: a0 ≤ 5, o1: a1 ≤ 5, o2: a2 ≤ 5, o3: a3 ≤ 5, o4: a4 ≤ 5, o5: a5 ≤ 5 }
+
+def R.read (a0 a1 a2 a3 a4 a5: Nat): Option R := (if o0: a0 ≤ 5 then (if o1: a1 ≤ 5 then (if o2: a2 ≤ 5 then (if o3: a3 ≤ 5 then (if o4: a4 ≤ 5 then (if o5: a5 ≤ 5 then Some { a0, a1, a2, a3, a4, a5, o0, o1, o2, o3, o4, o5 } else None) else None) else None) else None) else None) else None)
+
+theorem viaCases ∀ (m a0 a1 a2 a3 a4 a5: Nat) (o0: a0 ≤ 5) (o1: a1 ≤ 5) (o2: a2 ≤ 5) (o3: a3 ≤ 5) (o4: a4 ≤ 5) (o5: a5 ≤ 5): (match m with | 0 => R.read a0 a1 a2 a3 a4 a5 | Succ k => R.read a0 a1 a2 a3 a4 a5) = Some { a0, a1, a2, a3, a4, a5, o0, o1, o2, o3, o4, o5 } := cases m then (rewrite o0 then rewrite o1 then rewrite o2 then rewrite o3 then rewrite o4 then rewrite o5 then (byComputing: 1 = 2))

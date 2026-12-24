@@ -1,0 +1,26 @@
+-- A transaction body with a closed row, as docs/reviews/serializable-rerun.md has it, but on an
+-- ability with a parameter: a body that performs something else should be refused with E-ABILITY
+-- (it is when `Db` has no parameter: remove `(db: Type)` and the arguments). Instead the
+-- compiler panics (SW-7980, 24 Dec 2026, batches 31 and 33):
+--
+--   internal error: variable at level 2 read back with 2 in scope: the caller is quoting outside
+--   the context the value was made in   (crates/core/src/value.rs:6771)
+--
+-- `quiet` alone checks. `State.modify` in place of `IO.print` panics the same way.
+import Std (Fail, IO, Throw)
+
+ability Db (db: Type) where
+  mark: Nat → {Db db} ()
+
+def Db.transaction (body: () → {Db db, Fail, Throw r} a): {Db db, Fail, Throw r} a :=
+  Db.mark 0
+  match Fail.toResult (() => Throw.toResult body) with
+    | Ok (Ok value) => value
+    | Ok (Err refusal) => Throw.throw refusal
+    | Err why => Fail.fail why
+
+def quiet (id: Nat): {Db Nat, Fail, Throw Text} Nat := Db.transaction (() => id)
+
+def loud (id: Nat): {Db Nat, Fail, Throw Text, IO} Nat := Db.transaction (() =>
+  IO.print "delivering ${id}"
+  quiet id)

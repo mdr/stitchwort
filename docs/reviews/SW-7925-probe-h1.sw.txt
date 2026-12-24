@@ -1,0 +1,17 @@
+import Std (Nat)
+
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def nest3 (low high: Nat): Option Span := (if o0: low ≤ high then (if o1: low ≤ high then (if o2: low ≤ high then Some { low, high, ok = o2 } else None) else None) else None)
+
+theorem t3 ∀ (low high: Nat) (ok: low ≤ high): nest3 low high = Some { low, high, ok } := rewrite ok
+
+def nest9 (low high: Nat): Option Span := (if o0: low ≤ high then (if o1: low ≤ high then (if o2: low ≤ high then (if o3: low ≤ high then (if o4: low ≤ high then (if o5: low ≤ high then (if o6: low ≤ high then (if o7: low ≤ high then (if o8: low ≤ high then Some { low, high, ok = o8 } else None) else None) else None) else None) else None) else None) else None) else None) else None)
+
+theorem t9 ∀ (low high: Nat) (ok: low ≤ high): nest9 low high = Some { low, high, ok } := rewrite ok
+
+def nest10 (low high: Nat): Option Span := (if o0: low ≤ high then (if o1: low ≤ high then (if o2: low ≤ high then (if o3: low ≤ high then (if o4: low ≤ high then (if o5: low ≤ high then (if o6: low ≤ high then (if o7: low ≤ high then (if o8: low ≤ high then (if o9: low ≤ high then Some { low, high, ok = o9 } else None) else None) else None) else None) else None) else None) else None) else None) else None) else None)
+
+theorem t10 ∀ (low high: Nat) (ok: low ≤ high): nest10 low high = Some { low, high, ok } := rewrite ok
+
+theorem t10b ∀ (low high: Nat) (ok: low ≤ high): nest10 low high = Some { low, high, ok } := rewrite ok, ok

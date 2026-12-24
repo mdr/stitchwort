@@ -1263,6 +1263,9 @@ enum NumberKind {
     /// The library's `Fin n`: a number pattern is `FZero` or `FSucc`
     /// (docs/proposals/fin-literals.md).
     Fin,
+    /// The core's `Byte`: a number pattern is the record pattern `{ value =
+    /// k, small = _ }` ([`Elaborator::byte_pattern`]).
+    Byte,
     /// Some other type, or not known.
     Other,
 }
@@ -4962,13 +4965,23 @@ impl Elaborator {
             out.extend(found);
             return out;
         }
-        let mut bodies = Vec::new();
-        let mut helpers = Vec::new();
+        let mut bodies: Vec<(DefId, Term)> = Vec::new();
+        let mut helpers: Vec<(DefId, Term)> = Vec::new();
         self.decl.local_helpers.clear();
         self.decl.preadmitted.borrow_mut().clear();
+        // Where the bodies begin again when a member is given another type
+        // after a body that calls it was checked (below).
+        let bodies_start = self.kernel.mark();
+        let reported = out.len();
+        // The members given a total row so far, each with the place that
+        // needed it.
+        let mut retyped: Vec<(DefId, Option<Span>)> = Vec::new();
+        let mut index = 0;
         // A deferred proof isn't elaborated: its theorem is left stated
         // below, where the full check defines it.
-        for (&(item, signature, equations), id) in members.iter().zip(&ids).filter(|_| !deferred) {
+        while index < members.len() && !deferred {
+            let ((item, signature, equations), id) = (members[index], &ids[index]);
+            index += 1;
             let Decl::Signature { name: def_name, .. } = signature else {
                 unreachable!()
             };
@@ -5015,17 +5028,37 @@ impl Elaborator {
                 let at = d.labels.first().map(|l| l.span);
                 match self.retype_total(signature, *id, start) {
                     Ok(true) => {
+                        let first = !retyped.iter().any(|(r, _)| r == id);
+                        if first {
+                            retyped.push((*id, at));
+                        }
+                        // An earlier member's body that calls this one was
+                        // checked against the type it had, so its call
+                        // passes a divergence index the new type doesn't
+                        // take, and the kernel would refuse it: every body
+                        // is checked again from the first, against the
+                        // types the members have now. Once for each member
+                        // retyped, so this ends.
+                        let stale = (bodies.iter().chain(&helpers))
+                            .flat_map(|(_, body)| body.subterms())
+                            .any(|(t, _)| matches!(t, Term::Def(d) if d == id));
+                        if first && stale {
+                            bodies.clear();
+                            helpers.clear();
+                            out.truncate(reported);
+                            self.attempt.lambda_warnings.take();
+                            self.decl.local_helpers.clear();
+                            self.keep_nothing_since(bodies_start.clone());
+                            self.forget_failed_run();
+                            index = 0;
+                            continue;
+                        }
                         let fired = retries::fire(retries::Site::RetypeTotal, None, d);
                         self.clear_metas();
                         self.attempt.branch_errors.take();
                         checked =
                             self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
                         fired.outcome(&checked);
-                        if checked.is_ok()
-                            && let Some(at) = at
-                        {
-                            self.tables.total_rows.insert(&self.session.owners, *id, at);
-                        }
                     }
                     Ok(false) => {}
                     Err(e) => checked = Err(e),
@@ -5035,6 +5068,11 @@ impl Elaborator {
                 Ok((body, joined)) => {
                     bodies.push((*id, body));
                     helpers.extend(joined);
+                    if let Some((_, Some(at))) = retyped.iter().find(|(r, _)| r == id) {
+                        self.tables
+                            .total_rows
+                            .insert(&self.session.owners, *id, *at);
+                    }
                 }
                 Err(d) => {
                     out.push((item, d));
@@ -6335,7 +6373,9 @@ impl Elaborator {
                 // A column of numbers (with variables and `_`) is compared with
                 // numbers. One with a `Zero` or `Succ` pattern is split into
                 // those constructors, and numbers in it count down as it's split.
-                // A column of `Int`s is split by sign first (see `pattern_ctor`).
+                // A column of `Int`s is split by sign first (see `pattern_ctor`),
+                // and one of `Byte`s into its record, whose `value` column is
+                // then compared with numbers.
                 if matches!(**pattern, Pattern::Num(..))
                     && !self.options.numbers_as_succ
                     && !rows.iter().any(|r| {
@@ -6343,7 +6383,7 @@ impl Elaborator {
                     })
                     && !matches!(
                         self.number_kind(types[j].as_ref())?,
-                        NumberKind::Int | NumberKind::Fin
+                        NumberKind::Int | NumberKind::Fin | NumberKind::Byte
                     )
                 {
                     return self.compile_numbers(rows, depth, columns, types, j, span);
@@ -6759,6 +6799,7 @@ impl Elaborator {
         // constructors a split leaves out.
         let default_missing = if others.is_empty() {
             let chars = self.decl.char_patterns.borrow();
+            let bytes = self.decl.byte_patterns.borrow();
             let as_chars: Option<Vec<String>> = by_key
                 .values()
                 .map(|rs| match &*rows[rs[0]].pats[j] {
@@ -6780,6 +6821,29 @@ impl Elaborator {
                             list_numbers(items.into_iter(), n),
                             escape_char(example)
                         ),
+                    )
+                }
+                // The values of number patterns on a `Byte`: the example is
+                // a byte too. With all 256 written there is none to offer;
+                // the case is still missing, since coverage doesn't read the
+                // record's proof that the value is under 256.
+                None if by_key.values().all(
+                    |rs| matches!(&*rows[rs[0]].pats[j], Pattern::Num(_, s) if bytes.contains(s)),
+                ) =>
+                {
+                    let listed = list_numbers(by_key.keys().map(|k| k.to_string()), by_key.len());
+                    let example = (0u32..=u32::from(u8::MAX))
+                        .map(BigUint::from)
+                        .find(|k| !by_key.contains_key(&k));
+                    (
+                        "bytes",
+                        match example {
+                            Some(example) => format!("{listed}, such as {example}"),
+                            None => format!(
+                                "{listed}: all 256 are written, but the last arm must still \
+                                 be a variable or `_`"
+                            ),
+                        },
                     )
                 }
                 None => {
@@ -7084,6 +7148,9 @@ impl Elaborator {
             }
             Pattern::Num(n, span) if self.number_kind(ty)? == NumberKind::Fin => {
                 self.fin_pattern(n, ty, *span).map(Some)
+            }
+            Pattern::Num(n, span) if self.number_kind(ty)? == NumberKind::Byte => {
+                self.byte_pattern(n, *span).map(Some)
             }
             Pattern::Record { fields, rest, span } => Ok(Some(match pattern {
                 Cow::Borrowed(Pattern::Record { fields, .. }) => {
@@ -7497,6 +7564,11 @@ impl Elaborator {
             {
                 NumberKind::Fin
             }
+            Value::Data(d, params)
+                if params.is_empty() && Some(d) == g.env.registry().loaded_data(Builtin::Byte) =>
+            {
+                NumberKind::Byte
+            }
             _ => NumberKind::Other,
         })
     }
@@ -7586,6 +7658,34 @@ impl Elaborator {
             .with_note(format!("a `Fin {n}` is a number below {n}")));
         }
         Ok(())
+    }
+
+    /// The constructor pattern for the number pattern `k` on a `Byte`: its
+    /// record's constructor around `k` on the `value` field and `_` on the
+    /// proof that it is small, as `'L'` is `MkChar 76 _`. Refused when `k`
+    /// is above 255, which no byte's value is.
+    fn byte_pattern<'a>(&self, k: &BigUint, span: Span) -> Result<CtorPattern<'a>> {
+        if *k > BigUint::from(u8::MAX) {
+            return Err(error(
+                "E-BYTE-LITERAL",
+                span,
+                format!("{k} is above 255, so it can't match a `Byte`"),
+            )
+            .with_note("a `Byte` is a number from 0 to 255"));
+        }
+        let data = (self.kernel.env.registry())
+            .loaded_data(Builtin::Byte)
+            .expect("the column's type is `Byte`");
+        self.decl.byte_patterns.borrow_mut().insert(span);
+        Ok(CtorPattern {
+            data,
+            ctor: 0,
+            args: vec![
+                Cow::Owned(Pattern::Num(k.clone(), span)),
+                Cow::Owned(Pattern::Wildcard(span)),
+            ],
+            span,
+        })
     }
 
     /// The constructor pattern for the `Int` literal `k` or `-k`.

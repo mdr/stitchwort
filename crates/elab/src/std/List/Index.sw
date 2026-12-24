@@ -249,6 +249,60 @@ theorem List.sumBySet ∀ (xs: List a) (i: Nat) (value fallback: a) (f: a → Na
       let later := List.sumBySet rest j value fallback f (arithmetic)
       rewrite List.sumByCons (rest.set j value) x f, List.sumByCons rest x f then arithmetic
 
+--| [`List.sumBySet`] from what was found at the index: putting `new` where
+--| `old` was changes the sum of `f` by their difference (the new sum and
+--| `f old` make the old sum and `f new`, so nothing is subtracted). The
+--| fact a ledger, a stock count or a scoreboard needs to say an update
+--| keeps, or moves, its total.
+theorem List.sumBySetFound ∀ (xs: List a) (index: Nat) (old new: a) (f: a → Nat)
+    (found: xs.get index = Some old):
+    (xs.set index new).sumBy f + f old = xs.sumBy f + f new :=
+  match xs, index with
+    | [x, ..rest], Zero =>
+      rewrite <- Option.someInjective found, List.sumByCons rest new f, List.sumByCons rest x f then arithmetic
+    | [x, ..rest], Succ before =>
+      rewrite List.sumByCons (rest.set before new) x f, List.sumByCons rest x f then
+        arithmetic [List.sumBySetFound rest before old new f found]
+
+--| Setting an index the list doesn't have changes no sum.
+theorem List.sumBySetPast ∀ (xs: List a) (index: Nat) (new: a) (f: a → Nat)
+    (past: xs.get index = None):
+    (xs.set index new).sumBy f = xs.sumBy f :=
+  match xs, index with
+    | [], _ => byComputing
+    | [x, ..rest], Succ before =>
+      rewrite List.sumByCons (rest.set before new) x f, List.sumByCons rest x f then
+        arithmetic [List.sumBySetPast rest before new f past]
+
+--| Putting `new` where `old` was changes a sum of numbers by their
+--| difference.
+theorem List.sumSet ∀ (xs: List Nat) (index old new: Nat)
+    (found: xs.get index = Some old):
+    (xs.set index new).sum + old = xs.sum + new :=
+  match xs, index with
+    | [x, ..rest], Zero =>
+      rewrite <- Option.someInjective found, List.sumCons new rest, List.sumCons x rest then arithmetic
+    | [x, ..rest], Succ before =>
+      rewrite List.sumCons x (rest.set before new), List.sumCons x rest then
+        arithmetic [List.sumSet rest before old new found]
+
+--| Setting an element and then mapping is mapping and then setting the
+--| mapped element.
+theorem List.mapSet ∀ (xs: List a) (index: Nat) (value: a) (f: a → b):
+    (xs.set index value).map f = (xs.map f).set index (f value) :=
+  match xs, index with
+    | [], _ => byComputing
+    | [x, ..rest], Zero => byComputing
+    | [x, ..rest], Succ before => Eq.cong (Cons (f x)) (List.mapSet rest before value f)
+
+--| [`List.sumBySetFound`] for a total written `(xs.map f).sum`, such as
+--| `(accounts.map (.pence)).sum`: replacing one account changes the total
+--| by the difference of the two balances.
+theorem List.sumMapSet ∀ (xs: List a) (index: Nat) (old new: a) (f: a → Nat)
+    (found: xs.get index = Some old):
+    ((xs.set index new).map f).sum + f old = (xs.map f).sum + f new :=
+  rewrite List.sumMap (xs.set index new) f, List.sumMap xs f then List.sumBySetFound xs index old new f found
+
 --| `withIndexFrom s xs` is each index of `xs`, plus `s`, with its element.
 theorem List.withIndexFromRange ∀ (xs: List a) (d: a) (s: Nat):
     List.withIndexFrom s xs = List.map (List.range 0 (List.length xs)) (i => MkPair (s + i) (List.getOr xs i d)) :=

@@ -196,20 +196,6 @@ test "each refusal, in the service's words" :=
       "400 {\"code\":\"bad_body\",\"message\":\"kind: no case \\\"gift\\\": expected \\\"deposit\\\" or \\\"transfer\\\"\"}",
       "200 [{\"kind\":\"deposit\",\"to\":0,\"pence\":300}]"]
 
---| Putting `new` where `old` was changes the total by their difference.
-theorem sumSet ∀ (xs: List Account) (i: Nat) (old new: Account)
-    (found: xs.get i = Some old):
-    ((xs.set i new).map (.pence)).sum + old.pence = (xs.map (.pence)).sum + new.pence :=
-  match xs, i with
-    | [x, ..rest], 0 =>
-      rewrite <- Option.someInjective found,
-          List.sumCons new.pence (rest.map (.pence)),
-          List.sumCons x.pence (rest.map (.pence)) then
-        arithmetic
-    | [x, ..rest], Succ j =>
-      rewrite List.sumCons x.pence ((rest.set j new).map (.pence)), List.sumCons x.pence (rest.map (.pence)) then
-        arithmetic [sumSet rest j old new found]
-
 --| A transfer neither makes money nor loses it.
 theorem Ledger.transferKeepsTotal ∀ (ledger: Ledger) (from to pence: Nat) (after: Ledger)
     (done: ledger.transfer from to pence = Ok after):
@@ -228,12 +214,13 @@ theorem Ledger.transferKeepsTotal ∀ (ledger: Ledger) (from to pence: Nat) (aft
                     rewrite List.getSetOther ledger.accounts from paid to other then foundTo
                   rewrite <- Result.okInjective done then
                     arithmetic [
-                      sumSet ledger.accounts from source paid foundFrom,
-                      sumSet
+                      List.sumMapSet ledger.accounts from source paid (.pence) foundFrom,
+                      List.sumMapSet
                         (ledger.accounts.set from paid)
                         to
                         target
                         { target | pence = target.pence + pence }
+                        (.pence)
                         stillThere
                     ]
 
@@ -244,7 +231,9 @@ theorem Ledger.depositAddsPence ∀ (ledger: Ledger) (to pence: Nat) (after: Led
   match found: ledger.accounts.get to with
     | Some account =>
       rewrite <- Result.okInjective done then
-        arithmetic [sumSet ledger.accounts to account { account | pence = account.pence + pence } found]
+        arithmetic [
+          List.sumMapSet ledger.accounts to account { account | pence = account.pence + pence } (.pence) found
+        ]
 
 --| Nobody pays out more than they hold.
 theorem Ledger.noOverdraft ∀ (ledger: Ledger) (from to pence has: Nat)
@@ -290,3 +279,29 @@ theorem Ledger.moveAddsWhatIsPaidIn ∀ (ledger: Ledger) (limit: Nat) (movement:
                 | Ok between =>
                   rewrite <- Result.okInjective done then
                     Ledger.transferKeepsTotal ledger from.toNat to.toNat pence.toNat between made
+
+--| Looking changes nothing: whatever `GET` is asked of the service, at any
+--| address and whatever the ledger holds, the ledger is afterwards as it was.
+--| Proof idea: `Http.Routes.everyRespond` over the routes inside `respond`,
+--| the property being what `respond` does with the routes' answer (`service`
+--| is its body with `answer ()` where the routes were); the two `Post`
+--| routes don't take a `GET`, and the others only read.
+theorem getChangesNothing ∀ (settings: Settings) (request: Request) (ledger: Ledger)
+    (looking: request.method = Get):
+    (State.run ledger (() => Http.answer (respond settings) request)).fst = ledger :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Ledger} Response := () =>
+        settings.guard request
+        answer ()
+      (State.run ledger (() => Http.answer (_ => service ()) request)).fst = ledger)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error bad => rewrite looking),
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (last => rewrite looking) (error bad => rewrite looking),
+      Http.Route.fixedKeeps _ _ _ _ _ (rewrite looking),
+      ()
+    )

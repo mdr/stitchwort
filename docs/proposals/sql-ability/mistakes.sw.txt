@@ -1,0 +1,230 @@
+-- What the compiler says of these, added to the end of parcels.sw (SW-7980). Each is a mistake
+-- the design counts on being refused, or a limit it met. `stitchwort check`, the compiler of
+-- 24 Dec 2026 (batch 33); the messages follow, shortened to 400 columns.
+
+-- 1. The two writes saved one at a time, with no transaction round them: the mark stays when
+--    the event is refused, so the rule's proof must not go through.
+def deliveredBadly (id: Nat): {Db Depot, Fail, Throw ApiError} Response :=
+  match Db.rows (parcelById id) with
+    | [] => Http.refuse Status.notFound "no_such_parcel" "no parcel has that number"
+    | [parcel, .._] =>
+      let _ := Db.save (Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id))
+      match Db.save (Events.table.insert { id, parcel = id, kind = "delivered" }) with
+        | Ok _ => Http.ok parcel.tracking
+        | Err _ => Http.refuse Status.conflict "already_delivered" "that parcel was delivered before"
+
+theorem deliveredBadlyKeepsRecorded ∀ (depot: Depot) (order: Db.Order) (id: Nat) (before: depot.Recorded):
+    ((Db.onModel depot order (() => Fail.toResult (() => Throw.toResult (() => deliveredBadly id)))).fst).Recorded :=
+  match found: order.arrange ((parcelById id).rows depot) with
+    | [] => before
+    | [parcel, ..rest] =>
+      match saved: (deliver id).apply depot with
+        | Ok after => deliverRecorded depot after id before saved
+        | Err clash => before
+
+-- 2. A query on one database, asked of another.
+type Ledger = { lines: List Nat }
+def misdirected (id: Nat): {Db Ledger, Fail} List Parcel := Db.rows (parcelById id)
+
+-- 3. Two databases in one function's row.
+def lines: Sql.Query Ledger Nat := { table = "lines", columns = ["n"], conditions = [], rows = .lines }
+def both (id: Nat): {Db Depot, Db Ledger, Fail} Nat := (Db.rows (parcelById id)).length + (Db.rows lines).length
+
+-- 4. An operation that answers rows of any type.
+ability Poly (db: Type) where
+  ask: [row: Type] → Sql.Query db row → {Poly db} List row
+
+-- 5. The whole-service theorem stated of `respond` itself, with the proof that checks in parcels.sw.
+theorem viaRespond ∀ (depot: Depot) (order: Db.Order) (request: Request) (before: depot.Recorded):
+    ((Db.onModel depot order (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Recorded :=
+  Http.Routes.everyRespond
+    [
+      Route.on Post (Path.from "parcels" |> .body Booking) book,
+      Route.on Post (Paths.parcel |> .at "delivery") delivered,
+      Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
+      Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
+      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals)
+    ]
+    request
+    (run => ((Db.onModel depot order (() => Fail.toResult (() => Throw.toResult run))).fst).Recorded)
+    before
+    (allowed => before)
+    (
+      Http.Route.onKeeps _ _ _ _ _
+        (booking =>
+          match saved: (Parcels.table.insert booking.parcel).apply depot with
+            | Ok after => bookRecorded depot after booking before saved
+            | Err clash => before)
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _
+        (id =>
+          match found: order.arrange ((parcelById id).rows depot) with
+            | [] => before
+            | [parcel, ..rest] =>
+              match saved: (deliver id).apply depot with
+                | Ok after => deliverRecorded depot after id before saved
+                | Err clash => before)
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (id => before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+
+
+-- 6. The same theorem with the delivery route's proof given as the handler's own lemma.
+theorem viaLemma ∀ (depot: Depot) (order: Db.Order) (request: Request) (before: depot.Recorded):
+    ((Db.onModel depot order (() =>
+      Fail.toResult (() =>
+        Throw.toResult (() =>
+          Http.Routes.respondUnchecked
+            [
+              Route.on Post (Path.from "parcels" |> .body Booking) book,
+              Route.on Post (Paths.parcel |> .at "delivery") delivered,
+              Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
+              Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
+              Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals)
+            ]
+            request)))).fst).Recorded :=
+  Http.Routes.everyRespond
+    [
+      Route.on Post (Path.from "parcels" |> .body Booking) book,
+      Route.on Post (Paths.parcel |> .at "delivery") delivered,
+      Route.on Get (Path.from "owners" |> .hole (Hole.text "owner") |> .at "parcels") listed,
+      Route.on Get (Path.from "couriers" |> .hole (Hole.nat "id") |> .at "grams") carried,
+      Route.fixed Get (Path.from "couriers" |> .at "grams") (() => totals)
+    ]
+    request
+    (run => ((Db.onModel depot order (() => Fail.toResult (() => Throw.toResult run))).fst).Recorded)
+    before
+    (allowed => before)
+    (
+      Http.Route.onKeeps _ _ _ _ _
+        (booking =>
+          match saved: (Parcels.table.insert booking.parcel).apply depot with
+            | Ok after => bookRecorded depot after booking before saved
+            | Err clash => before)
+        (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (id => deliveredKeepsRecorded depot order id before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
+      Http.Route.onKeeps _ _ _ _ _ (id => before) (error refused => before),
+      Http.Route.fixedKeeps _ _ _ _ _ before,
+      ()
+    )
+
+
+-- stitchwort check:
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ parcels.sw:648:23 ]
+--      │
+--  251 │ ╭─▶         match write.apply world.now with
+--      ┆ ┆
+--  253 │ ├─▶           | Err clash => resume (Err clash) world
+--      │ │
+--      │ ╰─────────────────────────────────────────────────────── this `match`
+--      │
+--  648 │             | Ok after => deliverRecorded depot after id before saved
+--      │                           ─────────────────────┬─────────────────────
+--      │                                                ╰─────────────────────── this has the `found` type below
+--      │
+--      ├─[ std/Sql/Sql.sw:385:3 ]
+--      │
+--  385 │ ╭─▶   match table.uniques.find (unique => !(unique.kept new)) with
+--      ┆ ┆
+--  394 │ ├─▶             | None => Ok after
+--      │ │
+--      │ ╰──────────────────────────────────── this `match`
+--      │
+--      │     Note 1: expected: ∀ (p ∈ (match Sql.Table.settle Parcels.table depot (depot.parcels.map (r => if … then … else r)) with …).fst.parcels) => p.delivered → ∃ (e ∈ (match Sql.Table.settle Parcels.table depot (List.map … …) with …).fst.events) => e.parcel = p.id
+--      │                found: after.Recorded
+--      │
+--      │     Note 2: they first differ at `(match (match if not … then Some … else if … then … else … with …) with …).fst` against `after`, in `p ∈ (match (match if not … then Some … else if … then … else … with …) with …).fst.parcels`
+--      │
+--      │     Note 3: `after.Recorded` is `∀ (p ∈ after.parcels) => p.delivered → ∃ (e ∈ after.events) => e.parcel = p.id`
+--      │
+--      │     Note 4: `(match …)` is a `match` written inside `Sql.Table.settle` and `Db.onModel`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it anoth
+--      │
+--      │     Note 5: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ parcels.sw:649:24 ]
+--      │
+--  251 │ ╭─▶         match write.apply world.now with
+--      ┆ ┆
+--  253 │ ├─▶           | Err clash => resume (Err clash) world
+--      │ │
+--      │ ╰─────────────────────────────────────────────────────── this `match`
+--      │
+--  649 │             | Err clash => before
+--      │                            ───┬──
+--      │                               ╰──── this has the `found` type below
+--      │
+--      ├─[ std/Sql/Sql.sw:385:3 ]
+--      │
+--  385 │ ╭─▶   match table.uniques.find (unique => !(unique.kept new)) with
+--      ┆ ┆
+--  394 │ ├─▶             | None => Ok after
+--      │ │
+--      │ ╰──────────────────────────────────── this `match`
+--      │
+--      │     Note 1: expected: ∀ (p ∈ (match Sql.Table.settle Parcels.table depot (depot.parcels.map (r => if … then … else r)) with …).fst.parcels) => p.delivered → ∃ (e ∈ (match Sql.Table.settle Parcels.table depot (List.map … …) with …).fst.events) => e.parcel = p.id
+--      │                found: depot.Recorded
+--      │
+--      │     Note 2: they first differ at `(match (match if not … then Some … else if … then … else … with …) with …).fst` against `depot`, in `p ∈ (match (match if not … then Some … else if … then … else … with …) with …).fst.parcels`
+--      │
+--      │     Note 3: `depot.Recorded` is `∀ (p ∈ depot.parcels) => p.delivered → ∃ (e ∈ depot.events) => e.parcel = p.id`
+--      │
+--      │     Note 4: `(match …)` is a `match` written inside `Sql.Table.settle` and `Db.onModel`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it anoth
+--      │
+--      │     Note 5: two different `(match …)` appear here, which print alike but are different hidden functions; two such functions are equal only when they split the same value and every branch gives the same result, and neither calls the definition it's written in; to prove something about both, name the step as a `def` and use it in both places
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: `Db` is used with different arguments: `Depot` and `Ledger`
+--      ╭─[ parcels.sw:653:61 ]
+--      │
+--  653 │ def misdirected (id: Nat): {Db Ledger, Fail} List Parcel := Db.rows (parcelById id)
+--      │                                                             ───────────┬──────────
+--      │                                                                        ╰──────────── here
+-- ─────╯
+-- [E-DUPLICATE] Error: `Db` appears twice in this row
+--      ╭─[ parcels.sw:657:21 ]
+--      │
+--  657 │ def both (id: Nat): {Db Depot, Db Ledger, Fail} Nat := (Db.rows (parcelById id)).length + (Db.rows lines).length
+--      │                     ───────────────┬───────────────
+--      │                                    ╰───────────────── here
+--      │
+--      │ Note: a row has each ability at most once
+-- ─────╯
+-- [E-ABILITY] Error: an operation's type must be `A -> {Poly …} B`
+--      ╭─[ parcels.sw:661:8 ]
+--      │
+--  661 │   ask: [row: Type] → Sql.Query db row → {Poly db} List row
+--      │        ─────────────────────────┬─────────────────────────
+--      │                                 ╰─────────────────────────── an operation's type must be `A -> {Poly …} B`
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: `Http.Routes.respondUnchecked […, …, …, …, …] request` here, but `respond request` is expected
+--      ╭─[ parcels.sw:666:3 ]
+--      │
+--  666 │ ╭─▶   Http.Routes.everyRespond
+--      ┆ ┆
+--  698 │ ├─▶     )
+--      │ │
+--      │ ╰─────────── this has the `found` type below
+--      │
+--      │     Note: expected: (Db.onModel depot order (_ => Fail.toResult (_ => Throw.toResult (_ => respond request)))).fst.Recorded
+--      │              found: (Db.onModel depot order (_ => Fail.toResult (_ => Throw.toResult (_ => Http.Routes.respondUnchecked … request)))).fst.Recorded
+-- ─────╯
+-- [E-TYPE-MISMATCH] Error: type mismatch
+--      ╭─[ parcels.sw:734:43 ]
+--      │
+--  734 │       Http.Route.onKeeps _ _ _ _ _ (id => deliveredKeepsRecorded depot order id before) (error refused => before),
+--      │                                           ──────────────────────┬─────────────────────
+--      │                                                                 ╰─────────────────────── this has the `found` type below
+--      │
+--      │ Note 1: expected: ∀ (p ∈ (Db.onModel depot order (_ => Fail.toResult (_ => Throw.toResult (_ => let r := …; …)))).fst.parcels) => p.delivered → ∃ (e ∈ (Db.onModel depot order (_ => Fail.toResult (_ => Throw.toResult …))).fst.events) => e.parcel = p.id
+--      │            found: (afterDelivery depot order id).Recorded
+--      │
+--      │ Note 2: they first differ at `o => R (R (R o))` against `Std.Effect.noInject`, in `Std.Effect.caseInject (MkSigMap (o => R (R …)) (o r => r)) (MkSigMap (o => R (R …)) (o r => r))`
+--      │
+--      │ Note 3: `(afterDelivery depot order id).Recorded` is `∀ (p ∈ ((handle (handle (handle … with …) with …) with …) { now = depot, kept = [depot], order = order }).fst.parcels) => p.delivered → ∃ (e ∈ ((handle … with …) …).fst.events) => e.parcel = p.id`
+-- ─────╯
+-- 6 errors: in `deliveredBadlyKeepsRecorded`, `misdirected`, `both` and 3 more

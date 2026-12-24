@@ -124,6 +124,41 @@ call, and the program is not reshaped:
 [proving-through-handlers.md](proving-through-handlers.md). What was
 missing was a message that points there (SW-7728).
 
+**Since then: facts about a whole service (SW-7941, 24 December 2026).**
+The route theorem of §2 walked a stand-in router with `cases`. For the
+library's own routes there are now laws, in `std/Http/RouteLaws.sw`:
+`Http.Routes.everyAnswer` proves a property of `routes.answer request`,
+for every request, from the same property of the library's 404 and 405
+and of each route in turn (`Http.Route.onKeeps`, `fixedKeeps`, `skips`).
+Guide chapter 12 has one on the quote service, `everyAnswerIsJson`, ten
+lines of proof, checked in under a second; a new route breaks it until
+the route has its proof, which is bug class 2 of the table above for the
+real library. What is still out of reach, and why:
+
+- **A service whose handlers perform abilities** (a count in `State`, the
+  lending desk of chapter 13) was out of reach when this was written, and
+  isn't now (SW-7967, [stateful-service-laws.md](stateful-service-laws.md)).
+  `Http.Routes.everyRespond` proves a fact of such a service when its
+  property is written over a thunk of the service's own type, holding the
+  service's body with `answer ()` where its routes were. `ledger.sw` has
+  `getChangesNothing` (a `GET` leaves the ledger as it was) with its
+  routes still inside `respond`. What is left is the order of a row's
+  tail (SW-7986): with two abilities of its own, as chapter 13's desk
+  has, a service's routes can't be found inside it. The desk's fact,
+  `lookingWritesNothing`, checks only with its routes rewritten as a
+  named list over the operations their handlers use
+  ([the file](stateful-service-laws/6-desk-named-routes.sw.txt)), and
+  proving mustn't reshape a program, so the guide's desk is as it was.
+
+SW-7968 closed the other two gaps of that day. Every `Http.Path` now
+carries a proof that it refuses only with 400 (the field `refusesBadly`,
+proved where each kind of path is built), so `onKeeps` hands the route's
+proof `bad: error.status.code = 400`; a path of segments and segment
+holes is `Http.Path.Quiet` and `onQuietKeeps` asks nothing about
+refusals; and `Http.Routes.underKeeps` carries the proofs through
+`..admin.under "admin"`. `docs/guide/examples/notes.sw` proves "nothing
+but a POST is ever answered 201" over a query, two bodies and a prefix.
+
 ## 1. Twelve bugs, with sources
 
 Each is a class of bug in ordinary back-end services with a public source.

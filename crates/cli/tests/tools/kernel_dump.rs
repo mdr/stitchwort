@@ -421,6 +421,68 @@ fn traces_a_rewrite_only_when_asked() {
     assert!(!run(Some("0")).contains("[rewrite]"));
 }
 
+/// A chain `rewrite o0 then rewrite o1 then …` over `if`s inside one
+/// another, on different tests, that fails at its end makes as many searches
+/// as it has rules, times a constant: no level runs the rest of the chain a
+/// second time (SW-7927 did at first, and nine levels made 78 times the
+/// searches of three). Counted in searches, not seconds.
+#[test]
+fn a_failing_chain_of_rewrites_over_nested_ifs_searches_once_a_level() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-if-chain-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let searches = |levels: usize, last: &str| {
+        let each = |f: &dyn Fn(usize) -> String, between: &str| {
+            (0..levels).map(f).collect::<Vec<_>>().join(between)
+        };
+        let fields = each(&|i| format!("a{i}: Nat"), ", ");
+        let proofs = each(&|i| format!("o{i}: a{i} ≤ 5"), ", ");
+        let names = each(&|i| format!("a{i}"), " ");
+        let record = format!(
+            "{}, {}",
+            each(&|i| format!("a{i}"), ", "),
+            each(&|i| format!("o{i}"), ", ")
+        );
+        let opened = each(&|i| format!("(if o{i}: a{i} ≤ 5 then "), "");
+        let closed = " else None)".repeat(levels);
+        let hypotheses = each(&|i| format!("(o{i}: a{i} ≤ 5)"), " ");
+        let chain = (0..levels - 1)
+            .map(|i| format!("rewrite o{i} then "))
+            .collect::<String>();
+        let source = format!(
+            "type R = {{ {fields}, {proofs} }}\n\n\
+             def R.read ({names}: Nat): Option R := {opened}Some {{ {record} }}{closed}\n\n\
+             theorem bad ∀ ({names}: Nat) {hypotheses}: R.read {names} = None := \
+             {chain}rewrite {last}o{}{}\n",
+            levels - 1,
+            if last.is_empty() { "" } else { "]" },
+        );
+        let path = dir.join(format!("chain{levels}{}.sw", last.len()));
+        std::fs::write(&path, source).expect("write source");
+        let out = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["check", "--no-cache"])
+            .arg(&path)
+            .env("STITCHWORT_TRACE_REWRITE", "bad")
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(
+            !out.status.success(),
+            "a false statement checked:\n{stderr}"
+        );
+        assert!(stderr.contains("1 error: in `bad`"), "{stderr}");
+        stderr.matches("[rewrite] attempt").count()
+    };
+    for last in ["", "repeatedly ["] {
+        let (three, nine) = (searches(3, last), searches(9, last));
+        assert!(three > 0, "no search traced");
+        assert!(
+            nine <= 6 * three,
+            "{nine} searches for nine levels against {three} for three (last rule `{last}…`)"
+        );
+    }
+    std::fs::remove_dir_all(&dir).ok();
+}
+
 /// `STITCHWORT_DUMP_KERNEL_RAW=1` prints the dumped terms without sugar: a
 /// decided `if` shows as its helper's call, not `if … then … else …`
 /// (SW-7023).
