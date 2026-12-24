@@ -17,7 +17,7 @@ type Sql.On (left: Type) (right: Type) = {
 --| Whether two rows go together: the left row's value is not null and
 --| equals the right row's. A null equals nothing, as in SQL.
 def Sql.On.matches (on: Sql.On left right) (l: left) (r: right): Bool :=
-  !((on.left.write l).isNull) && on.left.write l == on.right.write r
+  !((on.left.write l).isNull) && on.right.write r == on.left.write l
 
 --| From the rows that hold the reference to the rows they point at: at
 --| most one for each, when the target's key is kept
@@ -312,3 +312,77 @@ def Sql.Sorted.statement (sorted: Sql.Sorted db row out): Sql.Statement :=
     | Some count => [Raw " limit ", Hole (Whole count.toInt)]
   Sql.Statement.of
     (Sql.selectPieces sorted.columns sorted.source ++ [Raw " order by ${sorted.by.joinWith ", "}"] ++ limit)
+
+--| For this library's tests: [`Sql.Example.table`] read as referring to
+--| itself, a row's `b` being another row's `a`.
+def Sql.Example.above: Sql.On (Nat, Option Nat) (Nat, Option Nat) :=
+  { left = Sql.Example.b.field, right = Sql.Example.a.field }
+
+--| The other direction of [`Sql.Example.above`]: the rows whose `b` is
+--| this row's `a`.
+def Sql.Example.below: Sql.On (Nat, Option Nat) (Nat, Option Nat) :=
+  { left = Sql.Example.a.field, right = Sql.Example.b.field }
+
+--| Rows for this library's tests: 2 and 3 are below 1, 4 is below a row
+--| that isn't there, and 1 and 5 are below nothing.
+def Sql.Example.rows: List (Nat, Option Nat) := [(1, None), (2, Some 1), (3, Some 1), (4, Some 9), (5, None)]
+
+test "Sql: a join names its sides, so a table joins itself" :=
+  let joined := Sql.Example.table.all.join Sql.Example.table.all Sql.Example.above
+  joined.statement.text
+    == "select \"l\".\"a\", \"l\".\"b\", \"r\".\"a\", \"r\".\"b\" from (select \"a\", \"b\" from \"pairs\") as \"l\" join (select \"a\", \"b\" from \"pairs\") as \"r\" on \"l\".\"b\" = \"r\".\"a\""
+    ∧ joined.run Sql.Example.rows
+      == [{ left = (2, Some 1), right = (1, None) }, { left = (3, Some 1), right = (1, None) }]
+
+test "Sql: a left join keeps every left row, and a condition on the right is part of the match" :=
+  let narrowed := Sql.Example.table.all.where (Sql.Example.a.atMost 0)
+  let joined := Sql.Example.table.all.leftJoin Sql.Example.table.all Sql.Example.above
+  let none := Sql.Example.table.all.leftJoin narrowed Sql.Example.above
+  (joined.run Sql.Example.rows).map (.right.map .fst) == [None, Some 1, Some 1, None, None]
+    ∧ (none.run Sql.Example.rows).map (.right.map .fst) == [None, None, None, None, None]
+    ∧ none.statement
+      == {
+        text = "select \"l\".\"a\", \"l\".\"b\", \"r\".\"a\", \"r\".\"b\" from (select \"a\", \"b\" from \"pairs\") as \"l\" left join (select \"a\", \"b\" from \"pairs\" where \"a\" <= $1) as \"r\" on \"l\".\"b\" = \"r\".\"a\"",
+        values = [Whole 0]
+      }
+
+test "Sql: exists and not exists along a link, a null going with nothing" :=
+  let some := Sql.Example.table.all.whereAny Sql.Example.table.all Sql.Example.below
+  let none := Sql.Example.table.all.whereNone Sql.Example.table.all Sql.Example.above
+  (some.run Sql.Example.rows).map .fst == [1]
+    ∧ (none.run Sql.Example.rows).map .fst == [1, 4, 5]
+    ∧ some.statement.text
+      == "select \"a\", \"b\" from \"pairs\" where exists (select 1 from (select \"a\", \"b\" from \"pairs\") as \"sub\" where \"sub\".\"b\" = \"pairs\".\"a\")"
+    ∧ none.statement.text
+      == "select \"a\", \"b\" from \"pairs\" where not exists (select 1 from (select \"a\", \"b\" from \"pairs\") as \"sub\" where \"sub\".\"a\" = \"pairs\".\"b\")"
+
+test "Sql: a table called sub is not mistaken for the inner query" :=
+  let table := { Sql.Example.table | name = "sub" }
+  (table.all.whereAny table.all Sql.Example.below).statement.text
+    == "select \"a\", \"b\" from \"sub\" where exists (select 1 from (select \"a\", \"b\" from \"sub\") as \"sub2\" where \"sub2\".\"b\" = \"sub\".\"a\")"
+
+test "Sql: descending puts nulls first, and the answer may leave out what it is ordered by" :=
+  let sorted :=
+    Sql.Example.table.all
+      |> .sortBy Sql.Example.b.descending
+      |> .thenBy Sql.Example.a.ascending
+      |> .limit 3
+      |> .select (Sql.shape ((a: Nat) => a) |> .of Sql.Example.a.cell)
+  sorted.run Sql.Example.rows == [1, 5, 4]
+    ∧ sorted.statement
+      == { text = "select \"a\" from \"pairs\" order by \"b\" desc, \"a\" limit $1", values = [Whole 3] }
+
+test "Sql: chosen columns of a join, each from its side" :=
+  let chosen :=
+    Sql.Example.table.all.join Sql.Example.table.all Sql.Example.above
+      |> .select
+        (Sql.shape ((below above: Nat) => (below, above)) |> .of Sql.Example.a.ofLeft |> .of Sql.Example.a.ofRight)
+  chosen.run Sql.Example.rows == [(2, 1), (3, 1)]
+    ∧ chosen.statement.text
+      == "select \"l\".\"a\", \"r\".\"a\" from (select \"a\", \"b\" from \"pairs\") as \"l\" join (select \"a\", \"b\" from \"pairs\") as \"r\" on \"l\".\"b\" = \"r\".\"a\""
+
+test "Sql: whether there is any row is one answer" :=
+  let any := Sql.Example.table.all.where (Sql.Example.a.atLeast 99) |> .any
+  any.run Sql.Example.rows == [False]
+    ∧ any.run [(99, None)] == [True]
+    ∧ any.statement == { text = "select exists (select 1 from \"pairs\" where \"a\" >= $1)", values = [Whole 99] }

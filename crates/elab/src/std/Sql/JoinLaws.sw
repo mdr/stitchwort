@@ -1,0 +1,314 @@
+-- What an author may lean on about joins, `exists`, order and totals, by
+-- name. Each is about the model; that a database agrees with the model
+-- is tested against a real one, not proved
+-- (docs/proposals/sql-library.md, "Step 2").
+
+--| Every row of a join is a row of each side, and the two go together.
+theorem Sql.Query.joinSound ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b)
+    (state: db) (pair: Sql.Joined a b)
+    (found: pair ∈ (left.join right on).rows state):
+    (pair.left ∈ left.rows state) ∧ (pair.right ∈ right.rows state) ∧ (on.matches pair.left pair.right = True) :=
+  match List.memFlatMap.forward found with
+    | (l, inLeft, inMatches) =>
+      match List.memMapElim
+        (r => { left = l, right = r })
+        pair
+        ((right.rows state).filter (on.matches l))
+        inMatches with
+        | Witness r (Both kept same) =>
+          let both := List.memFilter (right.rows state) (on.matches l) kept
+          rewrite <- same then Both inLeft (Both both.left both.right)
+
+--| Two rows that go together, one of each side, are a row of the join.
+theorem Sql.Query.joinFinds ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b) (state: db) (l: a) (r: b)
+    (inLeft: l ∈ left.rows state)
+    (inRight: r ∈ right.rows state)
+    (together: on.matches l r = True):
+    { left = l, right = r } ∈ (left.join right on).rows state :=
+  List.memFlatMapIntro
+    (l => ((right.rows state).filter (on.matches l)).map (r => { left = l, right = r }))
+    l
+    { left = l, right = r }
+    (left.rows state)
+    inLeft
+    (List.memMap
+      ((right.rows state).filter (on.matches l))
+      r
+      (List.memFilterIntro (right.rows state) (on.matches l) inRight together)
+      (r => { left = l, right = r }))
+
+--| A left row is among what is found for it: with its first right row,
+--| or with `None`.
+theorem Sql.On.foundKeeps ∀ (on: Sql.On a b) (rights: List b) (l: a): ∃ (pair ∈ on.found rights l) => pair.left = l :=
+  match matching: rights.filter (on.matches l) with
+    | [] => ({ left = l, right = None }, Inl byComputing, byComputing)
+    | [first, ..rest] => ({ left = l, right = Some first }, Inl byComputing, byComputing)
+
+--| A left join loses no left row: each is in the answer, with a right
+--| row or with `None`.
+theorem Sql.Query.leftJoinKeeps ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b) (state: db) (l: a)
+    (inLeft: l ∈ left.rows state):
+    ∃ (pair ∈ (left.leftJoin right on).rows state) => pair.left = l :=
+  match on.foundKeeps (right.rows state) l with
+    | (pair, member, same) =>
+      (pair, List.memFlatMapIntro (on.found (right.rows state)) l pair (left.rows state) inLeft member, same)
+
+--| `whereAny` agrees with a join that isn't empty: a row is kept exactly
+--| when the join has a row with it on the left.
+theorem Sql.Query.whereAnyMeans ∀ (query: Sql.Query db a) (others: Sql.Query db b) (on: Sql.On a b) (state: db) (l: a):
+    (l ∈ (query.whereAny others on).rows state) ↔ (∃ (pair ∈ (query.join others on).rows state) => pair.left = l) :=
+  {
+    forward = kept =>
+      let both := List.memFilter (query.rows state) (r => (others.rows state).any (on.matches r)) kept
+      match (List.anyReads (others.rows state) (on.matches l)).forward both.right with
+        | (r, inOthers, together) =>
+          ({ left = l, right = r }, query.joinFinds others on state l r both.left inOthers together, byComputing),
+    backward = match
+      | (pair, member, same) =>
+        let sound := query.joinSound others on state pair member
+        rewrite <- same then
+          List.memFilterIntro
+            (query.rows state)
+            (r => (others.rows state).any (on.matches r))
+            sound.left
+            (List.anyOfMem (others.rows state) (on.matches pair.left) pair.right sound.right.right sound.right.left)
+  }
+
+--| Every row `whereNone` keeps is a row of the query that goes with no
+--| row of the others.
+theorem Sql.Query.whereNoneSound ∀ (query: Sql.Query db a) (others: Sql.Query db b) (on: Sql.On a b) (state: db) (l: a)
+    (kept: l ∈ (query.whereNone others on).rows state):
+    (l ∈ query.rows state) ∧ (∀ (r ∈ others.rows state) => on.matches l r = False) :=
+  let both := List.memFilter (query.rows state) (r => !((others.rows state).any (on.matches r))) kept
+  let none: (others.rows state).any (on.matches l) = False := Bool.notTrue _ both.right
+  Both both.left ((List.anyReadsFalse (others.rows state) (on.matches l)).forward none)
+
+--| The model's whole order is one a database may give.
+theorem Sql.Sorted.wholeAllowed ∀ (sorted: Sql.Sorted db row out) (state: db):
+    sorted.AllowsWhole state (sorted.whole state) :=
+  Both
+    (List.sortOnPerm (sorted.rows state) sorted.rank)
+    (List.sortBySorted
+      (first second => Ord.compare (sorted.rank first) (sorted.rank second))
+      (first second => Ord.leTotal (sorted.rank first) (sorted.rank second))
+      (sorted.rows state))
+
+--| What `run` gives is an answer a database may give.
+theorem Sql.Sorted.runAllowed ∀ (sorted: Sql.Sorted db row out) (state: db): sorted.Allows state (sorted.run state) :=
+  Witness (sorted.whole state) (Both (sorted.wholeAllowed state) byComputing)
+
+--| What a limit leaves is read from rows of the whole.
+theorem Sql.Sorted.cutFrom ∀ (sorted: Sql.Sorted db row out) (whole: List row) (shown: out)
+    (given: shown ∈ sorted.cut whole):
+    ∃ (r ∈ whole) => sorted.read r = shown :=
+  match limit: sorted.count with
+    | None =>
+      match List.memMapElim sorted.read shown whole given with
+        | Witness r (Both inWhole same) => (r, inWhole, same)
+    | Some count =>
+      match List.memMapElim sorted.read shown (whole.take count) given with
+        | Witness r (Both inTaken same) => (r, List.memTake whole r count inTaken, same)
+
+--| Everything in any answer a database may give to a sorted query, with
+--| or without a limit, is read from one of its rows on the model.
+theorem Sql.Sorted.allowedFrom ∀ [auto eq: DecEq row] (sorted: Sql.Sorted db row out) (state: db) (answer: List out)
+    (allowed: sorted.Allows state answer) (shown: out)
+    (given: shown ∈ answer):
+    ∃ (r ∈ sorted.rows state) => sorted.read r = shown :=
+  match allowed with
+    | Witness whole (Both isWhole cut) =>
+      match sorted.cutFrom whole shown (rewrite <- cut then given) with
+        | (r, inWhole, same) => (r, List.memPerm whole (sorted.rows state) isWhole.left r inWhole, same)
+
+--| Adding a row to the groups adds one row to them.
+theorem Sql.Members.addLength ∀ [auto eq: DecEq k] (get: row → k) (new: row) (groups: List (Sql.Members k row)):
+    (Sql.Members.add get new groups).sumBy (group => group.members.length)
+      = groups.sumBy (group => group.members.length) + 1 :=
+  match groups with
+    | [] => byComputing
+    | [first, ..rest] =>
+      match same: get new == first.key with
+        | True =>
+          rewrite List.sumByCons rest { key = first.key, members = [new, ..first.members] } (group =>
+                group.members.length),
+              List.sumByCons rest first (group => group.members.length) then
+            arithmetic
+        | False =>
+          rewrite List.sumByCons (Sql.Members.add get new rest) first (group => group.members.length),
+              List.sumByCons rest first (group => group.members.length),
+              Sql.Members.addLength get new rest then
+            arithmetic
+
+--| Grouping loses and repeats no row: the groups' rows are as many as
+--| the rows grouped.
+theorem Sql.Members.keepAll ∀ [auto eq: DecEq k] (get: row → k) (rows: List row):
+    (Sql.Members.of get rows).sumBy (group => group.members.length) = rows.length :=
+  match rows with
+    | [] => byComputing
+    | [first, ..rest] => rewrite Sql.Members.addLength get first (Sql.Members.of get rest), Sql.Members.keepAll get rest
+
+--| The counts of the groups add up to the count of all the rows.
+theorem Sql.From.countsAddUp ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Cell row k) (state: db):
+    List.sum (((from.groupBy key Sql.count).rows state).map (group => group.total)) = (from.rows state).length :=
+  Eq.trans
+    (List.sumMap ((from.groupBy key Sql.count).rows state) (group => group.total))
+    (Eq.trans
+      (List.sumByMap (Sql.Members.of key.get (from.rows state)) (group => group.total) (group =>
+        { key = group.key, total = group.members.length }))
+      (Sql.Members.keepAll key.get (from.rows state)))
+
+--| A group's total is the total of its rows: some group of the rows put
+--| together by key has this key and these rows.
+theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Cell row k) (total: Sql.Total row t)
+    (state: db) (group: Sql.Group k t)
+    (found: group ∈ (from.groupBy key total).rows state):
+    ∃ (members ∈ Sql.Members.of key.get (from.rows state)) => group
+      = { key = members.key, total = total.of members.members } :=
+  match List.memMapElim
+    (members => { key = members.key, total = total.of members.members })
+    group
+    (Sql.Members.of key.get (from.rows state))
+    found with
+    | Witness members (Both member same) => (members, member, same.flipped)
+
+--| Among rows whose key is kept, exactly one has a value that some row
+--| has and that is not null.
+--| By induction: once the head has the value, a later row with it would
+--| clash with the head, so the rest has none; until then the rest is
+--| asked.
+theorem Sql.Unique.oneWith ∀ (field: Sql.Field row) (value: Sql.Value) (rows: List row)
+    (notNull: value.isNull = False)
+    (kept: Sql.Unique.kept { fields = [field] } rows = True)
+    (some: rows.any (r => field.write r == value) = True):
+    (rows.filter (r => field.write r == value)).length = 1 :=
+  match rows with
+    | [head, ..rest] =>
+      match noClash: rest.any (Sql.Unique.clash { fields = [field] } head), keptRest: Sql.Unique.kept
+        { fields = [field] }
+        rest with
+        | False, True =>
+          match isIt: field.write head == value with
+            | True =>
+              let headIs: field.write head = value := DecEq.sound isIt
+              let none: rest.filter (r => field.write r == value) = [] :=
+                List.filterNone (r => field.write r == value) rest (r inRest =>
+                  match also: field.write r == value with
+                    | False => byComputing
+                    | True =>
+                      let rIs: field.write r = value := DecEq.sound also
+                      let apart :=
+                        (List.anyReadsFalse rest (Sql.Unique.clash { fields = [field] } head)).forward noClash r inRest
+                      let clash :=
+                        Sql.Unique.clashOfSame
+                          { fields = [field] }
+                          head
+                          r
+                          (rewrite headIs, notNull)
+                          (rewrite headIs, rIs)
+                      (Bool.falseNotTrue (Eq.trans apart.flipped clash)).impossible)
+              rewrite none
+            | False => Sql.Unique.oneWith field value rest notNull keptRest some
+
+--| With a sound reference, a join along it finds exactly one right row:
+--| when the target's key is kept, a row whose reference is not null and
+--| is present goes with exactly one row of the target. So joining along
+--| `link.toTarget` neither loses such a row nor repeats it.
+theorem Sql.Link.findsOne ∀ (link: Sql.Link db from to) (state: db) (r: from)
+    (kept: Sql.Unique.kept { fields = [link.key] } (link.targetRows state) = True)
+    (points: (link.column.write r).isNull = False)
+    (present: link.present state r = True):
+    ((link.targetRows state).filter (link.toTarget.matches r)).length = 1 :=
+  let some: (link.targetRows state).any (target => link.key.write target == link.column.write r) = True :=
+    Eq.trans (rewrite points) present
+  let same :=
+    List.filterCong
+      (link.targetRows state)
+      (link.toTarget.matches r)
+      (target => link.key.write target == link.column.write r)
+      (target => rewrite points)
+  rewrite same then Sql.Unique.oneWith link.key (link.column.write r) (link.targetRows state) points kept some
+
+--| What a left join's right side says of a left row: a right row that
+--| goes with it, or `None` only when no right row does.
+def Sql.On.Says (on: Sql.On a b) (rights: List b) (l: a): (right: Option b) → Prop
+  | Some r => (r ∈ rights) ∧ (on.matches l r = True)
+  | None => rights.any (on.matches l) = False
+
+--| What is found for a left row: the row itself with a right row that
+--| goes with it, or with `None` only when no right row does.
+--| By cases on the right rows that go with it: none, so the one answer
+--| is `None` and any right row that went with it would be among them; or
+--| some, and each answer is one of them.
+theorem Sql.On.foundSound ∀ (on: Sql.On a b) (rights: List b) (l: a) (pair: Sql.Joined a (Option b))
+    (member: pair ∈ on.found rights l):
+    pair.left = l ∧ on.Says rights l pair.right :=
+  match matching: rights.filter (on.matches l), member with
+    | [], Inl same =>
+      let none: rights.any (on.matches l) = False := (List.anyReadsFalse rights (on.matches l)).backward (r inRights =>
+        match goes: on.matches l r with
+          | False => byComputing
+          | True =>
+            let kept: r ∈ rights.filter (on.matches l) := List.memFilterIntro rights (on.matches l) inRights goes
+            let inNone: r ∈ ([]: List b) := kept
+            inNone.impossible)
+      rewrite <- same then Both byComputing none
+    | [first, ..rest], inFound =>
+      match List.memMapElim (r => { left = l, right = Some r }) pair [first, ..rest] inFound with
+        | Witness r (Both inMatching same) =>
+          let kept: r ∈ rights.filter (on.matches l) := rewrite matching then inMatching
+          let both := List.memFilter rights (on.matches l) kept
+          rewrite <- same then Both byComputing (Both both.left both.right)
+
+--| Every row of a left join is a row of the left side, with a right row
+--| that goes with it, or with `None` only when no right row does.
+theorem Sql.Query.leftJoinSound ∀ (left: Sql.Query db a) (right: Sql.Query db b) (on: Sql.On a b)
+    (state: db) (pair: Sql.Joined a (Option b))
+    (found: pair ∈ (left.leftJoin right on).rows state):
+    (pair.left ∈ left.rows state) ∧ on.Says (right.rows state) pair.left pair.right :=
+  match List.memFlatMap.forward found with
+    | (l, inLeft, inFound) =>
+      let sound := on.foundSound (right.rows state) l pair inFound
+      rewrite sound.left then Both inLeft sound.right
+
+--| Adding a row keeps each group's rows to those with its key.
+--| By induction on the groups: the new row joins the first group whose
+--| key it has, or is a group by itself, and no other group changes.
+theorem Sql.Members.addHaveKey ∀ [auto eq: DecEq k] (get: row → k) (new: row) (groups: List (Sql.Members k row))
+    (before: ∀ (group ∈ groups) (member ∈ group.members) => get member = group.key):
+    ∀ (group ∈ Sql.Members.add get new groups) (member ∈ group.members) => get member = group.key :=
+  match groups with
+    | [] => group isOnly member inIt =>
+      match isOnly with
+        | Inl same =>
+          let inNew: member ∈ [new] := rewrite <- same at inIt then inIt
+          match inNew with
+            | Inl isNew => rewrite <- same, <- isNew
+            | Inr none => none.impossible
+        | Inr none => none.impossible
+    | [first, ..rest] =>
+      match same: get new == first.key with
+        | True => group inGroups member inIt =>
+          match inGroups with
+            | Inl isFirst =>
+              let inBoth: member ∈ [new, ..first.members] := rewrite <- isFirst at inIt then inIt
+              match inBoth with
+                | Inl isNew => rewrite <- isFirst, <- isNew then DecEq.sound same
+                | Inr old => rewrite <- isFirst then before first (Inl byComputing) member old
+            | Inr inRest => before group (Inr inRest) member inIt
+        | False => group inGroups member inIt =>
+          match inGroups with
+            | Inl isFirst => before group (Inl isFirst) member inIt
+            | Inr inAdded =>
+              Sql.Members.addHaveKey get new rest
+                (other inOthers => before other (Inr inOthers))
+                group
+                inAdded
+                member
+                inIt
+
+--| Every row of a group has the group's key.
+theorem Sql.Members.haveKey ∀ [auto eq: DecEq k] (get: row → k) (rows: List row):
+    ∀ (group ∈ Sql.Members.of get rows) (member ∈ group.members) => get member = group.key :=
+  match rows with
+    | [] => group inNone => inNone.impossible
+    | [first, ..rest] => Sql.Members.addHaveKey get first (Sql.Members.of get rest) (Sql.Members.haveKey get rest)

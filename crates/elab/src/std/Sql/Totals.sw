@@ -75,11 +75,24 @@ def Sql.Query.total (query: Sql.Query db row) (total: Sql.Total row a): Sql.Rows
 --| A key with the total of the rows that have it.
 type Sql.Group (k: Type) (t: Type) = { key: k, total: t }
 
---| The different values of a list, each once.
-def Sql.distinct [auto eq: DecEq a]: (values: List a) → List a
-  | [] => []
+--| The rows of one group: a key, and the rows that have it.
+type Sql.Members (k: Type) (row: Type) = { key: k, members: List row }
+
+--| The groups with one more row: put with the rows that have its key, or
+--| a new group by itself when none has.
+def Sql.Members.add [auto eq: DecEq k] (get: row → k) (new: row):
+    (groups: List (Sql.Members k row)) → List (Sql.Members k row)
+  | [] => [{ key = get new, members = [new] }]
   | [first, ..rest] =>
-    if (Sql.distinct rest).any (value => value == first) then Sql.distinct rest else [first, ..Sql.distinct rest]
+    if get new == first.key then [{ key = first.key, members = [new, ..first.members] }, ..rest]
+    else [first, ..Sql.Members.add get new rest]
+
+--| Rows put into groups by a key: every row is in exactly one group, with
+--| the other rows that have its key ([`Sql.Members.keepAll`],
+--| [`Sql.Members.haveKey`]).
+def Sql.Members.of [auto eq: DecEq k] (get: row → k): (rows: List row) → List (Sql.Members k row)
+  | [] => []
+  | [first, ..rest] => Sql.Members.add get first (Sql.Members.of get rest)
 
 --| A total for each value of a key: `group by`. `bounds` holds the
 --| `having` conditions on the total.
@@ -103,8 +116,7 @@ def Sql.From.groupBy [auto eq: DecEq k] (from: Sql.From db row) (key: Sql.Cell r
     source = from.source,
     bounds = [],
     rows = state =>
-      (Sql.distinct ((from.rows state).map key.get)).map (value =>
-        { key = value, total = total.of ((from.rows state).filter (r => key.get r == value)) })
+      (Sql.Members.of key.get (from.rows state)).map (group => { key = group.key, total = total.of group.members })
   }
 
 --| The total of the query's rows with each value of `key`.
@@ -174,3 +186,57 @@ def Sql.Groups.sortBy (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group k
     count = None,
     read = group => group
   }
+
+test "Sql: a count of no rows is 0, a sum of none is null, and sumOrZero says 0" :=
+  let none := Sql.Example.table.all.where (Sql.Example.a.atLeast 99)
+  (none.total Sql.count).run Sql.Example.rows == [0]
+    ∧ (none.total Sql.Example.a.cell.sum).run Sql.Example.rows == [None]
+    ∧ (none.total Sql.Example.a.cell.sumOrZero).run Sql.Example.rows == [0]
+    ∧ (none.total Sql.Example.a.cell.least).run Sql.Example.rows == [None]
+    ∧ (none.total Sql.Example.a.cell.sum).statement
+      == { text = "select cast(sum(\"a\") as bigint) from \"pairs\" where \"a\" >= $1", values = [Whole 99] }
+
+test "Sql: totals pass over nulls" :=
+  let all := Sql.Example.table.all
+  (all.total Sql.count).run Sql.Example.rows == [5]
+    ∧ (all.total Sql.Example.b.cell.counted).run Sql.Example.rows == [3]
+    ∧ (all.total Sql.Example.b.cell.sum).run Sql.Example.rows == [Some 11]
+    ∧ (all.total Sql.Example.b.cell.least).run Sql.Example.rows == [Some 1]
+    ∧ (all.total Sql.Example.b.cell.greatest).run Sql.Example.rows == [Some 9]
+    ∧ (all.where Sql.Example.b.isNull |> .total Sql.Example.b.cell.sum).run Sql.Example.rows == [None]
+
+test "Sql: rows with a null key are one group" :=
+  let groups := Sql.Example.table.all.groupBy Sql.Example.b.cell Sql.Example.a.cell.sum |> .sortBy Sql.byKey.ascending
+  groups.run Sql.Example.rows
+    == [{ key = Some 1, total = Some 5 }, { key = Some 9, total = Some 4 }, { key = None, total = Some 6 }]
+    ∧ groups.statement.text == "select \"b\", cast(sum(\"a\") as bigint) from \"pairs\" group by \"b\" order by 1"
+
+test "Sql: a bound on a total, a null total being within none" :=
+  let groups :=
+    Sql.Example.table.all.groupBy Sql.Example.a.cell Sql.Example.b.cell.sum
+      |> .having (Sql.atMost 5)
+      |> .sortBy Sql.byKey.descending
+  groups.run Sql.Example.rows == [{ key = 3, total = Some 1 }, { key = 2, total = Some 1 }]
+    ∧ groups.statement
+      == {
+        text = "select \"a\", cast(sum(\"b\") as bigint) from \"pairs\" group by \"a\" having (cast(sum(\"b\") as bigint) <= $1) order by 1 desc",
+        values = [Whole 5]
+      }
+
+test "Sql: over a left join, count(*) counts the row with no right row and a counted right column doesn't" :=
+  let joined := Sql.Example.table.all.leftJoin Sql.Example.table.all Sql.Example.below
+  let star := joined.groupBy Sql.Example.a.ofLeft Sql.count |> .sortBy Sql.byKey.ascending
+  let counted := joined.groupBy Sql.Example.a.ofLeft Sql.Example.a.ifAny.counted |> .sortBy Sql.byKey.ascending
+  (star.run Sql.Example.rows).map .total == [2, 1, 1, 1, 1]
+    ∧ (counted.run Sql.Example.rows).map .total == [2, 0, 0, 0, 0]
+    ∧ counted.statement.text
+      == "select \"l\".\"a\", count(\"r\".\"a\") from (select \"a\", \"b\" from \"pairs\") as \"l\" left join (select \"a\", \"b\" from \"pairs\") as \"r\" on \"l\".\"a\" = \"r\".\"b\" group by \"l\".\"a\" order by 1"
+
+test "Sql: groups ordered by their total, nulls first when descending" :=
+  let groups :=
+    Sql.Example.table.all.groupBy Sql.Example.a.cell Sql.Example.b.cell.greatest
+      |> .sortBy Sql.byTotal.descending
+      |> .thenBy Sql.byKey.ascending
+      |> .limit 3
+  (groups.run Sql.Example.rows).map .key == [1, 5, 4]
+    ∧ groups.statement.text == "select \"a\", max(\"b\") from \"pairs\" group by \"a\" order by 2 desc, 1 limit $1"
