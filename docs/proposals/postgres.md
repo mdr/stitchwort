@@ -2,7 +2,9 @@
 
 **Status:** 23 December 2026, SW-7671; §5 corrected 24 December (SW-7857)
 after its transactions were tried in a small service,
-[SW-7851](../reviews/SW-7851-typed-database-probe.md) ("the probe"). A paper
+[SW-7851](../reviews/SW-7851-typed-database-probe.md) ("the probe"), and §3,
+§5 and §9 (SW-7862) after the client's conversation was tried against a
+pretend server and PostgreSQL 18.7, [SW-7860](../reviews/SW-7860-postgres-session-probe.md) ("the session probe"). A paper
 lane: nothing in the compiler or std changed. It is built after the first milestone (JSON over HTTP in,
 JSON over HTTP out); its job now is that nothing built before it has to be
 redone, and that we know its size. Follows host-abilities.md §5.4 (D4174:
@@ -14,7 +16,8 @@ How claims are marked: **[run]** checked or run today with the compiler of
 tonight's `main`, on the samples in [postgres/](postgres/); **[web]** read
 today on the page cited (through a summarising fetch: spot-check a quote
 before repeating it in public); **[guess]** my reasoning or estimate, not
-run and not read.
+run and not read; **[run, session]** in the session probe; **[real]** the
+same, seen from PostgreSQL 18.7.
 
 ## 0. The page that stands alone
 
@@ -70,7 +73,7 @@ postcode **[run]**.
 3. *`Sql` is an ordinary ability*; `Sql.transaction` is a scope that
    commits when its work returns. Work that throws, fails or is dropped
    never commits: the handler rolls it back before the connection is used
-   for anything else **[run, on the fake]**.
+   for anything else **[real]**.
 4. *Rows become records through a `row` mark* (`attribute row derives
    Sql.Record`), by column name. Numbers are read from their digits, so
    nothing is rounded; a null is read only by an `Option`.
@@ -205,6 +208,17 @@ body. Numbers are big-endian; a String is bytes then a zero. The
 StartupMessage has no type byte. `Frame.decodeEncode` is the theorem about
 this layer **[run]**.
 
+*A length has a limit, and an unknown type ends the connection.* wire.sw's
+decoder answers `None` both for "wait for more" and for a length under 4, so
+it would wait for ever on nonsense, and it reads the first bytes of an HTTP
+answer as a message of over a gigabyte. The reader needs three answers: wait, a
+message, or broken. The session probe refuses a type it doesn't know at once,
+and a message over 64 KiB (64 MiB for a row) **[run, session]**. libpq does the
+like, with 30,000 bytes for the types that are never long **[web:
+fe-protocol3.c]**, and the documentation advises closing on an unknown type,
+"since this probably indicates loss of message-boundary sync" **[web:
+protocol-flow.html]**.
+
 **Start-up and sign-in.**
 
 | Step | Messages |
@@ -253,7 +267,14 @@ for each column its name, table, type number and format) or NoData (`n`),
 DataRow (`D`) for each row, CommandComplete (`C`: a tag such as `SELECT 3`
 or `INSERT 0 1`), then ReadyForQuery (`Z`) with one byte: "`I` if idle …
 `T` if in a transaction block; or `E` if in a failed transaction block".
-That byte is the client's source of truth about transactions (§5).
+That byte is the client's source of truth about transactions (§5). An empty
+statement gives EmptyQueryResponse (`I`) in CommandComplete's place, which the
+session probe had missed until the real server sent one **[real]**.
+
+*Nothing is an answer until ReadyForQuery.* Outside a transaction block it is
+Sync that commits, after CommandComplete, so a client that takes `INSERT 0 1`
+to mean "saved" is wrong: with a constraint checked at the end, the server
+answered `INSERT 0 1`, then error 23505, then `Z` **[real]**.
 
 **Errors.** ErrorResponse (`E`) is a list of (code byte, String) ended by a
 zero. `S` (severity), `C` (the five-character SQLSTATE) and `M` (message)
@@ -261,26 +282,43 @@ are always present; unknown codes are to be ignored **[web:
 protocol-error-fields.html]**. After an error in the extended protocol the
 server "reads and discards messages until a Sync is reached, then issues
 ReadyForQuery", so one Sync per write means the client is never out of
-step: it reads until `Z`. NoticeResponse (`N`) has the same layout and can
+step: it reads until `Z`, and whatever arrives between, the first error and
+`Z`'s status are what the exchange ends with (proved over decoded messages:
+`Talk.readyAgain` **[run, session]**). NoticeResponse (`N`) has the same layout and can
 arrive at any time; it goes to `Log`.
 
-`Sql.Error` keeps the SQLSTATE and the message, with the detail, hint and
-constraint name when sent. Programs branch on the code (`23505`, a unique
-key taken), never on the message's words.
+`Sql.Error` keeps the SQLSTATE and the message, with the detail, hint, and
+the table's, constraint's and column's names when sent. Programs branch on the
+code (`23505`, a unique key taken), never on the message's words. What the
+server names **[real]**:
+
+| Code | Table (`t`) | Constraint (`n`) | Column (`c`) |
+|---|---|---|---|
+| 23505, a unique value taken | yes | `tools_name_key` | no |
+| 23503, a reference missing | yes | `loans_tool_fkey` | no |
+| 23514, a check broken | yes | `tools_check` | no |
+| 23502, a null refused | yes | no | yes |
+
+So a clash's column has to be found from its constraint (typed-database.md §2
+B). The detail quotes the value (`Key (name)=(saw) already exists.`), and so
+does the message of 22003 and 22P02: neither may go to the log.
 
 **Cancelling.** "The frontend opens a new connection to the server and
 sends a CancelRequest message" (the number 80877102, the process id, the
-key); "the cancellation signal might or might not have any effect". Used
-when a request is dropped while its statement runs (§5).
+key); "the cancellation signal might or might not have any effect". Not in the
+first version: with one connection no statement is dropped while it runs (§5),
+and one that is too slow has its connection closed. A pool may want it.
 
-**Not in the first version** **[guess]**: COPY, LISTEN/NOTIFY, replication,
+**Not in the first version** **[guess]**: cancelling, COPY, LISTEN/NOTIFY, replication,
 portals read a few rows at a time, the function-call message, GSS and
 OAuth sign-in.
 
 **Size.** About 25 message kinds are needed. The sample's 14 with their
 tests and two proofs are 234 lines **[run]**; all 25 with a connection's
 states (start-up, sign-in, one statement, recovery to `Z`) come to about
-650 lines, and SCRAM about 120 more on top of SW-7673's hashes **[guess]**.
+650 lines, and SCRAM about 120 more on top of SW-7673's hashes **[guess]**. The
+session probe's come to about 510, scopes and reconnecting included, without
+SCRAM **[run, session]**.
 
 ## 4. Values, types and rows
 
@@ -297,8 +335,7 @@ local time" in the session's zone, in a style that "follows DateStyle";
 datatype-datetime.html, datatype-binary.html]**. So the client pins them at
 start-up, in the StartupMessage's pairs: `client_encoding=UTF8`,
 `DateStyle=ISO`, `TimeZone=UTC`, `bytea_output=hex`, `IntervalStyle=iso_8601`
-**[guess: that the StartupMessage takes run-time settings is recalled, not
-re-read today]**. A pooler that resets sessions is a reason to check
+(the first three tried **[real]**). A pooler that resets sessions is a reason to check
 ParameterStatus rather than assume.
 
 **The types.** `Sql.Column a` says how an `a` is written as a parameter and
@@ -306,8 +343,9 @@ read from a column (the sample has `Text`, `Nat`, `Option`) **[run]**.
 
 | Postgres (type number **[web: pg_type.dat]**) | Stitchwort | Notes |
 |---|---|---|
-| `int2` 21, `int4` 23, `int8` 20 | `Int`, `Nat`, and new types over them | Read from digits, exact. A `Nat` reading a negative is a row error. A number too big for the column is the server's error 22003, never a silent wrap **[guess: the code]**. So the `row` mark must take a plain `Nat` or `Int`, and `ParcelId = new Nat`, which `@[json]` refuses because JSON's other end may round (D4176) |
-| `numeric` 1700 | a `Decimal` (digits and a scale; std has `Rat` but no decimal type today) | Exact both ways. `NaN`, `Infinity`, `-Infinity` are legal values **[web: datatype-numeric.html]**: a row error, unless the column type says otherwise |
+| `int2` 21, `int4` 23, `int8` 20 | `Int`, `Nat`, and new types over them | Read from digits, exact. A `Nat` reading a negative is a row error. A number too big for the column is the server's error 22003, never a silent wrap **[real]**, which a request can cause: a key too big for the column is a
+`None` from `find`, not a failure (typed-database.md §2 B). So the `row` mark must take a plain `Nat` or `Int`, and `ParcelId = new Nat`, which `@[json]` refuses because JSON's other end may round (D4176) |
+| `numeric` 1700 | a `Decimal` (digits and a scale; std has `Rat` but no decimal type today) | Exact both ways. A `sum` over an `int8` column is one, whatever its value **[real]**. `NaN`, `Infinity`, `-Infinity` are legal values **[web: datatype-numeric.html]**: a row error, unless the column type says otherwise |
 | `float8` 701 | nothing yet | `Float` is out of the first version (D4176), so there is no `Column Float`, and a `row` type with one is refused when the mark's instance is asked for |
 | `bool` 16 | `Bool` | "always emits either t or f" **[web]** |
 | `text` 25, `varchar` | `Text` | UTF-8, pinned |
@@ -361,20 +399,21 @@ is what §7's check is for.
 ```
 ability Sql where
   execute: Statement → {Sql} Result (List Row) Error
-  within: Statement → {Sql} Result (List Row) Error   -- `execute` from inside a transaction; internal
-  step: Step → {Sql} Result () Error                  -- Begin, Commit; internal
+  within: (Nat, Statement) → {Sql} Result (List Row) Error   -- `execute` from so many transactions deep; internal
+  step: (Nat, Step) → {Sql} Result () Error           -- Begin, Commit, and Rest at a request's end; internal
 
 def Sql.query [auto record: Record a] (statement: Statement): {Sql, Fail} List a
 
 def Sql.transaction (work: () → {Sql, Fail | e} a): {Sql, Fail | e} a :=
-  let _ := Sql.step Begin
-  let result := Sql.marked work            -- each `execute` in `work` becomes `within`
-  match Sql.step Commit with
+  let _ := Sql.step (0, Begin)
+  let result := Sql.marked work            -- each `execute` in `work` becomes `within (1, …)`, and each depth one more
+  match Sql.step (0, Commit) with
     | Ok _ => result
     | Err error => Fail.fail error.message
 ```
 
-**[run, probe]**; Pg.sw has the earlier form. (`execute` will also give the
+**[run, session]**; Pg.sw has the earliest form, and the first probe's mark had
+no depth ("A scope inside a scope", below, says why it needs one). (`execute` will also give the
 command's row count; `Sql.one` and `Sql.optional` are `query` with the list
 taken apart.)
 
@@ -400,7 +439,7 @@ or is dropped simply never reaches Commit. `Sql.transaction work`:
 
 | How `work` ends | What happens | Checked |
 |---|---|---|
-| Returns | Commit; a commit the server refuses is a `Fail`. *Any* return: a refusal returned as `Err` saves what was written before it, so a refusal is thrown | test "a transaction that returns is committed" **[run]**; the returned refusal **[run, probe]** |
+| Returns | Commit; a commit the server refuses is a `Fail`. *No error isn't enough:* in a failed block the server answers `COMMIT` with the tag `ROLLBACK` and no error **[real]**, so the client looks at the block's status before and the tag after. *Any* return: a refusal returned as `Err` saves what was written before it, so a refusal is thrown | test "a transaction that returns is committed" **[run]**; the returned refusal **[run, probe]** |
 | Throws, or fails | It goes on outwards; the handler rolls back, below | tests "a refusal thrown from a transaction takes back what came before it", "a failure of another kind…" **[run, probe]** |
 | A statement fails and the error is swallowed | The server refuses everything until the block ends ("queries will be rejected until block is ended" **[web]**); a Commit then rolls back, and the scope fails rather than return as if it had committed. A table's insert, whose clash is meant to be handled, therefore has a savepoint round it (typed-database.md §2 B) | tests "a clash the program handled…", without a savepoint and with one (which the fake takes on trust) **[run, probe]** |
 | Dropped: an outer handler never resumes (a time limit) | Neither Commit nor Rollback runs; no code of the scope's runs at all | test "work dropped mid-transaction…" **[run]** |
@@ -410,18 +449,28 @@ Dropped work is what effect handlers make easy to get wrong: there is no
 outside the dropped work, the scope's statements are marked, and the server
 tells the truth:
 
-1. The handler records, before it waits, that it is owed a ReadyForQuery.
+1. The handler hears each exchange out, to `Z` or to its own time limit,
+   before the program goes on; at the limit it closes the connection. So
+   no answer is ever owed on a connection that is kept. (This paper first had
+   the handler record that it was owed one, for work dropped mid-statement.
+   With one connection that can't be seen: whatever drops the handler while it
+   waits drops its record too **[guess: reasoned in the session probe, not
+   run]**. A pool whose record outlives a request needs the rule back.)
 2. Before a connection is used for anything else (a statement that isn't
    marked, the next `Begin`, the end of the request, its return to the pool),
-   the handler looks: owed an answer means the last work was
-   dropped mid-statement, so it sends CancelRequest on a new connection
-   and reads to `Z`, or simply closes; status `T` or `E` means a
-   transaction was left open, so it sends Rollback. An unmarked statement
+   the handler looks: a scope still open means its work was dropped, so it
+   sends Rollback. An unmarked statement
    is why the mark is needed: looking only at `Begin` and the pool, as this
    paper first had it, let the next plain statement on a single connection
    run inside the abandoned transaction, answer `Ok` and never be saved
    **[run, probe]**.
-3. If the connection is closed instead, the server does it: "for either
+3. A connection lost inside a transaction stays lost until the transaction
+   ends: every later statement of it is refused, and so is its Commit. A
+   program can swallow the first error, and a handler that then reconnected
+   would run the rest outside any transaction, each statement saved by itself
+   **[run, session]**; with the server stopped mid-transaction, nothing of it
+   was kept **[real]**.
+4. If the connection is closed instead, the server does it: "for either
    normal or abnormal termination, any open transaction is rolled back,
    not committed" **[web: protocol-flow.html]**.
 
@@ -433,17 +482,41 @@ in flight at disconnect may still commit. So a dropped request is safe
 exactly when its writes were inside `Sql.transaction`, which is why the
 framework's runner puts one round each request.
 
+*Reconnecting.* A server that restarts leaves a dead connection behind, and
+the question is whether to send the statement again:
+
+| The connection is found dead | Send again? |
+|---|---|
+| before anything is sent on it | yes |
+| after sending a read of the table functions | yes |
+| after sending a transaction's first statements | yes: without its `COMMIT` nothing of it can have been saved |
+| after sending a later statement of a transaction | no: what came before it is gone, so the transaction fails |
+| after sending a write outside a transaction, or the program's own SQL | no: it may have been saved |
+| after sending `COMMIT` | no: it may have been saved |
+
+The last two are a `Fail` that says nobody knows (code 08007, the standard's
+`transaction_resolution_unknown`), since the same silence came with the rows
+saved and with them lost **[run, session]**. To make the first row the usual
+one, the handler looks before it sends: outside a transaction, a `receive`
+that doesn't wait finds a connection the server has closed. Without the look a
+plain insert after a restart is a needless failure **[run, session]**.
+
 *Begin is lazy:* `Sql.step Begin` only notes that a transaction is wanted,
 and `BEGIN` travels in the same write as the first statement, so a request
 answered 401 or 404 opens nothing (request-pipeline.md's guess, and no
-extra round trip) **[guess: that BEGIN and a statement before one Sync
-behave as two statements in a block is read from the documentation's
-rules, not tried]**.
+extra round trip). `BEGIN` and a statement before one Sync are two statements
+in a block, `Z` saying `T` **[real]**.
 
-*A scope inside a scope* joins the outer one in the first version (the
-handler counts depth); savepoints are the later meaning. An inner scope whose
-work was dropped must spoil the outer one, so the mark has to carry the depth
-**[guess: the probe has no nesting]**. Retry
+*A scope inside a scope* is a savepoint. The mark carries the depth because an
+inner `Begin` is otherwise the same operation as a new transaction's after a
+dropped one, and joining the outer scope, as this paper first had it, would
+save half of what a dropped inner one wrote. A statement that arrives from less
+deep than the scopes open means the deeper ones were dropped, so the handler
+sends `ROLLBACK TO` first, and the outer scope goes on **[real]**. `SAVEPOINT`
+and `RELEASE` travel in the write of the statement after them, so a scope costs
+no round trip unless it is taken back: lending a tool, three statements in two
+scopes with a savepoint round the insert, is four writes with its `COMMIT`
+**[real]**. Retry
 on a serialisation failure re-runs `work`, which is only right if its other
 effects can be repeated: not in the first version, and then in the library,
 which sees the code.
@@ -486,8 +559,12 @@ Not recommended: an in-memory SQL engine in Stitchwort. It is a database's
 front half (thousands of lines), and wherever it differed from Postgres
 the tests would be wrong in the dangerous direction.
 
-One level down, a fake `Net` that plays a recorded conversation tests the
-client itself (host-abilities.md §5.1).
+One level down, a fake `Net` tests the client itself (host-abilities.md §5.1).
+A recorded conversation can be played back, and the session probe does so with
+the real server's bytes. But `Net.scripted`'s peers speak without waiting to be
+asked, so the look at an idle connection (§5) takes the next answer for news,
+unless the script puts a wait before each **[run, session]**. For errors and
+lost connections a peer that answers what it hears is worth more.
 
 ## 7. Checking statements against the schema
 
@@ -572,7 +649,11 @@ command can build in an empty database by itself.
 | 4 | **a time limit on `receive`** (or the concurrency layer's cancelling of a wait) | a silent server would hold a worker for ever | **no** |
 | 5 | **`close socket`**, at once | Terminate then close; a pool discards a broken connection; "closed, so rolled back" (§5) must not wait for a collector | **no** (only release on the last reference) |
 | 6 | **`secure (socket, serverName)`: start TLS on a connection already open**, the host checking the certificate | Postgres starts in the clear and upgrades after SSLRequest **[web]**. "Connect with TLS" alone only fits servers from 17, and then the host must let the ALPN name be set | **no** |
-| 7 | a second connection while the first waits | CancelRequest **[web]** | yes |
+| 7 | a second connection while the first waits | CancelRequest **[web]**, so not in the first version | yes |
+
+And a `receive` with a limit of zero that doesn't wait, for the look at an idle
+connection (§5): `Net` has it. For tests, a scripted peer that is a function of
+what it has heard (§6).
 
 Not needed: UDP, waiting on several sockets at once, Unix-domain sockets
 (local Postgres also listens on TCP). A server may accept connections
@@ -623,7 +704,7 @@ here).
 
 | # | Stage | Ends in | Size | Stop if |
 |---|---|---|---|---|
-| 1 | **The wire and one connection.** All the messages over `Bytes`, with `Frame.decodeEncode` restated; start-up with trust and cleartext sign-in; one statement by the extended protocol; errors and recovery to ReadyForQuery. Tests on a scripted `Net`, and a conformance command against a real Postgres (from Nix) that replaces §1's hand-built bytes with captured ones | a program that runs `select 1` against Postgres | 4 to 6 | the protocol code passes 1,000 lines without SCRAM: weigh a bound driver (host-abilities.md's rule was 1,500 with everything) |
+| 1 | **The wire and one connection.** All the messages over `Bytes`, with `Frame.decodeEncode` restated; start-up with trust and cleartext sign-in; one statement by the extended protocol; errors, recovery to ReadyForQuery and reconnecting (§5). Tests on a scripted `Net`, and a conformance command against a real Postgres (from Nix) that replaces §1's hand-built bytes with captured ones | a program that runs `select 1` against Postgres | 4 to 6 | the protocol code passes 1,000 lines without SCRAM: weigh a bound driver (host-abilities.md's rule was 1,500 with everything) |
 | 2 | **`Sql`.** `Statement` (with `template` public until question 1's feature lands), `Column` for the types of §4 that exist, `Record` by hand, `Sql.postgres`, `Sql.transaction` with the dropped-work rule, `Sql.fake`, `Sql.logged`; `Parcels.inSql` | layered.sw's `curl`, with the parcels in Postgres | 3 to 5 | a statement costs over a millisecond of our own time against a local server: profile before going on |
 | 3 | **SCRAM-SHA-256**, on SW-7673's primitives; then TLS through `Net.secure` | sign-in to a default installation; then to a hosted one | 3 to 5 | the iterated hash takes over 100 ms: ask the host for it |
 | 4 | **The `row` mark and literal statements** (the compiler side: question 1, and deriving-from-shape.md stage 2's library marks) | §0's program as written | 4 to 6 | the literal rule needs more than the numeral rule's shape: back to a note |
@@ -686,17 +767,16 @@ typed-database.md §8's second.
 
 ## 13. What I couldn't verify
 
-- No byte of the samples has met a real server. The layouts are the
-  documentation's, the bytes hand-assembled, and three of my hand counts
-  were wrong before the encoder corrected them.
+- wire.sw's own bytes haven't met a real server. The session probe's have,
+  PostgreSQL 18.7, with trust sign-in on this machine: no password, no TLS, no
+  second connection at once, so no lock was ever waited for.
 - SCRAM's arithmetic and SASLprep (RFC 5802, RFC 7677, RFC 4013) were not
   read today; §9's list is from memory.
-- That the StartupMessage accepts run-time settings; that `BEGIN` and a
-  statement before one Sync act as a block; that Postgres stores
-  microseconds; the SQLSTATE codes quoted (23505, 22003, 25P02, 40001).
-  All recalled.
-- int8's text form: the documentation's page doesn't state it; plain
-  decimal digits assumed.
+- That Postgres stores microseconds, and the code 40001: recalled here, read
+  since (typed-database.md §9). The rest that this list had as recalled is now
+  seen **[real]**: the StartupMessage takes run-time settings (`TimeZone` and
+  `DateStyle` came back as asked), the codes 23505, 22003 and 25P02, and int8
+  as plain decimal digits.
 - The quotations came through a summarising fetch. The Postgres ones were
   reported as verbatim from the downloaded pages; the libraries' ones
   should be spot-checked before anything public cites them. Two sources
