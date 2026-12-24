@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Run a command under a memory limit and a time limit.
+
+Usage: dev/cap MB SECONDS COMMAND [ARG...]      (task cap -- MB SECONDS …)
+
+For a probe that may run away: a check that might not end, a reproducer of
+a memory bug. Five times a second it sums the memory of COMMAND and every
+process descended from it. Past MB megabytes or SECONDS seconds it says
+which limit was passed and the figures, kills the whole tree and exits 137
+(memory) or 124 (time, as timeout(1) does). Otherwise it exits as COMMAND
+did. Told to stop itself (SIGTERM, SIGINT, SIGHUP), it kills the tree and
+exits 128 plus the signal, so stopping the cap stops the probe. Its last
+line on stderr gives the exit code, the peak and the time.
+
+The memory is what dev/memguard counts (docs/testing.md, "Memory"): on
+macOS the physical footprint, which includes what the system compressed or
+swapped out. `ps`'s rss leaves that out, and a cap on it let a probe reach
+61 GB under an 8 GB limit (SW-7922). On Linux it is Pss plus SwapPss.
+COMMAND keeps this terminal's stdin, stdout and stderr.
+"""
+
+import importlib.machinery
+import importlib.util
+import os
+import signal
+import subprocess
+import sys
+import time
+
+POLL_SECONDS = 0.2
+MB = 1024**2
+OVER_MEMORY, OVER_TIME = 137, 124
+
+
+def load_memguard():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "memguard")
+    loader = importlib.machinery.SourceFileLoader("memguard", path)
+    spec = importlib.util.spec_from_loader("memguard", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def passed(limit_mb, limit_seconds, used, elapsed):
+    """Which limit a sample is over, as (exit code, sentence), or None.
+    Memory is tested first: it is the one that harms the machine."""
+    if used > limit_mb * MB:
+        return OVER_MEMORY, (
+            f"over the memory limit: {used / MB:.0f} MB, limit {limit_mb:g} MB, after {elapsed:.0f} s"
+        )
+    if elapsed > limit_seconds:
+        return OVER_TIME, (
+            f"over the time limit: {elapsed:.0f} s, limit {limit_seconds:g} s, at {used / MB:.0f} MB"
+        )
+    return None
+
+
+def say(line):
+    sys.stderr.write(f"cap: {line}\n")
+    sys.stderr.flush()
+
+
+def main():
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0)
+    try:
+        limit_mb, limit_seconds, command = float(args[0]), float(args[1]), args[2:]
+    except (IndexError, ValueError):
+        command = []
+    if not command:
+        sys.exit("cap: usage: dev/cap MB SECONDS COMMAND [ARG...]")
+    guard = load_memguard()
+
+    start = time.monotonic()
+    # Its own process group, so a process whose parent has exited is still
+    # reached by the kill.
+    child = subprocess.Popen(command, start_new_session=True)
+
+    def kill():
+        # SIGKILL at once: a runaway given SIGTERM's two seconds of grace
+        # can take gigabytes more.
+        guard.signal_tree(child.pid, signal.SIGKILL)
+        child.wait()
+
+    def stopped(sig, _frame):
+        kill()
+        say(f"stopped by signal {sig}: killed the command")
+        sys.exit(128 + sig)
+
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, stopped)
+
+    peak, code = 0, None
+    while child.poll() is None:
+        used = sum(size for _, size, _ in guard.tree(child.pid))
+        peak = max(peak, used)
+        over = passed(limit_mb, limit_seconds, used, time.monotonic() - start)
+        if over:
+            code, why = over
+            kill()
+            say(f"{why} ({guard.METRIC}): killed the command")
+            break
+        time.sleep(POLL_SECONDS)
+    if code is None:
+        code = child.returncode
+        code = 128 - code if code < 0 else code
+    say(f"exit {code}, peak {peak / MB:.0f} MB, after {time.monotonic() - start:.0f} s")
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()
