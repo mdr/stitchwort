@@ -1,0 +1,11 @@
+(times from `date`; the whole trial ran much faster than the brief expected)
+07:49 start; read guide ch 12, 13; first `search` started in the background (153 s to check the library)
+07:50 invoices.sw first check: all 150 lines of service and tests elaborate first time; 2 proof errors (nonlinear arithmetic; `rewrite <-` when sum is a foldLeft)
+07:52 search '(_ ++ _).sum' --rewrite: E-TYPE-MISMATCH "++ joins two texts or two lists" in a search pattern; typed one side. 1 min
+07:53 invoices.sw checks after 4 proof round-trips (Nat, List, Result imports: message names the import; nonlinear fact via Nat.leMulLeft; bare `List.mapAppend` rewrote one of two places); tests pass at first run
+07:54 lint: followed L-IF-NAME-UNUSED, proof broke (unnamed `==` condition gives arithmetic no fact). probe if1.sw. 2 min
+07:54 invoices.sw run + curl on 18934: all as expected; stopped by PID, printed 'stopped'
+07:55 ledger.sw first check: Json import (good message); record update of a let-bound State.get () 'can't tell which record type' E-CANNOT-INFER. 1 min
+07:55 Route.on with a hole-less path: 'expected Path _, but this has type Http.FixedPath', no pointer to Route.fixed; grep of ch 8. 1 min. SafeNat.parse guess: no 'did you mean ofNat'; search by type found it. No std lemma for a sum after List.set: wrote sumSet (8 lines)
+07:56 bare rule twice (`rewrite List.sumCons, List.sumCons`): second is a silent no-op; error surfaces in arithmetic as foldLeft noise; naming the arguments works. probe rw2.sw. 2 min
+07:57 transferKeepsTotal, depositAddsPence first try with `match name: e with`; noOverdraft and refusedChangesNothing by `cases`

@@ -35,6 +35,54 @@ use crate::abstract_types::Use;
 use crate::check::{Ctx, check, infer, insert};
 use crate::{CtorPattern, Elaborator, Result, auto, error};
 
+impl Elaborator {
+    /// The error for looking inside record `d` (`doing` to it: "read a field
+    /// of", "match on", "build", "update") while its declaration is still
+    /// being checked, or `None` once it is finished. Until every type
+    /// declared together with it is accepted, the kernel gives it no
+    /// constructor (`define_data_group`), so there is no field to read and
+    /// nothing to build: a type's own fields, and those of the types defined
+    /// with it, can only name it.
+    pub(crate) fn unfinished_record(
+        &self,
+        d: DataId,
+        span: Span,
+        doing: &str,
+    ) -> Option<Diagnostic> {
+        let data = self.kernel.data(d);
+        if !data.record() || !data.ctors().is_empty() {
+            return None;
+        }
+        let name = data.name();
+        let module = &self.unit.module;
+        let owner = module.item.map(|item| &module.items[item].name);
+        let place = match owner {
+            Some(owner) if **owner == **name => "its own declaration".to_string(),
+            Some(owner) => {
+                format!("the declaration of `{owner}`, which is defined together with it")
+            }
+            None => "a declaration it is defined together with".to_string(),
+        };
+        Some(
+            Diagnostic::error(
+                "E-MUTUAL-CONSTRUCTOR",
+                format!("can't {doing} `{name}` in {place}"),
+            )
+            .with_label(span, format!("`{name}` isn't finished here"))
+            .with_note(format!(
+                "the fields of data types defined together can mention the types, like \
+                 `{name}`, but not what is inside their values: `{name}` has no fields until \
+                 all of them are finished"
+            ))
+            .with_note(format!(
+                "state this after the types instead: declare them without it, then a type \
+                 that holds the value beside the fact, as in `type Checked = {{ value: \
+                 {name}, fact: … }}`"
+            )),
+        )
+    }
+}
+
 /// What the elaborator knows about a record type, beyond its data type.
 pub(crate) struct RecordInfo {
     /// The generated projection for each field, in declaration order, or
@@ -238,7 +286,12 @@ impl Elaborator {
             None => None,
         };
         let d = match read.map(|t| force(g, t)).transpose()? {
-            Some(Value::Data(d, _)) if g.data(d).record() => d,
+            Some(Value::Data(d, _)) if g.data(d).record() => {
+                if let Some(e) = self.unfinished_record(d, span, "match on a") {
+                    return Err(e);
+                }
+                d
+            }
             Some(Value::Data(d, _)) => {
                 let e = error(
                     "E-NOT-A-RECORD",
@@ -1067,7 +1120,16 @@ fn unknown_field(g: &Ev, d: DataId, name: &ast::Name) -> Diagnostic {
 fn record_type(cx: &Ctx, ty: &Value, what: &str) -> Result<(DataId, Vec<Value>)> {
     let g = cx.g();
     match force(&g, ty.clone())? {
-        Value::Data(d, params) if g.data(d).record() => Ok((d, params.into_vec())),
+        Value::Data(d, params) if g.data(d).record() => {
+            let doing = match what {
+                "this update" => "update a",
+                _ => "build a",
+            };
+            match cx.e.unfinished_record(d, cx.span, doing) {
+                Some(e) => Err(e),
+                None => Ok((d, params.into_vec())),
+            }
+        }
         Value::Neutral(stitchwort_core::value::Head::Meta(_), _) => Err(cx
             .error(
                 "E-CANNOT-INFER",
@@ -1483,6 +1545,7 @@ fn changing_update(
     cx.e.check_abstract(d, fields_span(cx, fields), Use::Update)?;
     let data = g.data(d);
     if !data.record()
+        || data.ctors().is_empty()
         || data.params().is_empty()
         || fields
             .iter()

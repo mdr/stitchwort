@@ -1,0 +1,20 @@
+import Std (Json, Result, Text, SafeNat)
+
+def again (text: Text): Text := match Json.parse text with
+  | Ok json => json.toText
+  | Err e => "error"
+
+test "0e5" := again "0e5" == "?"
+test "0e-5" := again "0e-5" == "?"
+test "0.0e3" := again "0.0e3" == "?"
+test "-0e2" := again "-0e2" == "?"
+test "1e2" := again "1e2" == "?"
+test "10e-1" := again "10e-1" == "?"
+test "0.00" := again "0.00" == "?"
+
+@[json]
+type S = { n: SafeNat }
+
+test "0e5 whole" := (Json.decodeText "{\"n\":0e5}": Result S Json.Error).map (s => s.n.value) == Ok 7
+test "0.0 whole" := (Json.decodeText "{\"n\":0.0}": Result S Json.Error).map (s => s.n.value) == Ok 7
+test "10e-1 whole" := (Json.decodeText "{\"n\":10e-1}": Result S Json.Error).map (s => s.n.value) == Ok 7

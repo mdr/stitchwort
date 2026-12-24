@@ -1,0 +1,45 @@
+import Std (Empty, List, Nat, Option, Result, Text, Throw)
+
+theorem g1 ∀ (o: Option Empty): 1 = 2 := cases
+
+theorem g2 ∀ (xs: List Empty): 1 = 2 := cases
+
+theorem g3 ∀ (f: Nat -> Empty): 1 = 2 := cases
+
+theorem g4 ∀ (f: Empty -> Nat): 1 = 2 := cases
+
+theorem g5 ∀ (r: Result Empty Nat): 1 = 2 := cases
+
+type Tagged (n: Nat) = | Zero: Tagged 0 | One: Tagged 1
+
+theorem g6 ∀ (n: Nat) (t: Tagged n): 1 = 2 := cases
+
+theorem g7 ∀ (p: (Empty, Nat) -> Nat): 1 = 2 := cases
+
+type Holder = { e: Option Empty, n: Nat }
+
+theorem g8 ∀ (h: Holder): h.n = 0 := cases
+
+theorem g9 ∀ (h: 1 = 2 -> Empty): 1 = 2 := cases
+
+theorem g10 ∀ (h: ¬ (1 = 2)): 1 = 2 := cases
+
+type Refusal = | NoToken | UnknownToken
+
+def caller (header: Option Text): {Throw Refusal} Text :=
+  let Some ("Bearer " ++ token) := header else Throw.throw NoToken
+  if token == "s3cret" then "ada" else Throw.throw UnknownToken
+
+def whoIs (header: Option Text): Result Text Refusal := Throw.toResult (() => caller header)
+
+theorem g11 ∀ (header: Option Text) (refusal: Refusal)
+    (turnedAway: whoIs header = Err refusal):
+    refusal = NoToken :=
+  cases
+
+theorem g12 ∀ (header: Option Text) (name: Text)
+    (let: whoIs header = Ok name):
+    name = "bob" :=
+  cases
+
+theorem g13 ∀ (e: Option Empty) (n: Nat): n = 0 ∧ n = 0 := Both cases cases

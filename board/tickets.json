@@ -1,5 +1,5 @@
 {
-  "next": 7937,
+  "next": 7956,
   "tickets": [
     {
       "id": 47,
@@ -73175,7 +73175,7 @@
     {
       "id": 7716,
       "title": "++ on Bytes, and number literals as Byte patterns",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -73184,7 +73184,7 @@
       "epic": "microservice",
       "body": "Found by SW-7669: ++ is wired to Text and List, so it is Bytes.append a b; a Byte is matched through byte.value.",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -75184,17 +75184,19 @@
     {
       "id": 7839,
       "title": "W-MATCH-NOT-FOUND's note names cases too, and E-NONEXHAUSTIVE doesn't come first when the same match has an expression that wasn't found",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
-      "body": "Follow-ups of SW-7751 and SW-7835; on Overmind.",
+      "body": "Follow-ups of SW-7751 and SW-7835; on Overmind.\n\nMerged; its note was cut to one sentence. Batch 29 passed. Model result: Fable, worked.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "bbc151da52"
+      ]
     },
     {
       "id": 7840,
@@ -76329,17 +76331,19 @@
     {
       "id": 7911,
       "title": "examples/soundness has nothing that uses rewrite or cases: add false statements that each must refuse",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:test",
         "impact:medium"
       ],
-      "body": "From SW-7887's lane: a filter for them there selects nothing and passes. Take the false statements the reviews of SW-7730, SW-7731 and SW-7887 tried.",
+      "body": "From SW-7887's lane: a filter for them there selects nothing and passes. Take the false statements the reviews of SW-7730, SW-7731 and SW-7887 tried.\n\nEleven false statements in examples/soundness; their snapshots were made from the CLI's output and are to be confirmed by the next batch.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "bf7e07e46c"
+      ]
     },
     {
       "id": 7912,
@@ -76521,7 +76525,7 @@
     {
       "id": 7923,
       "title": "A group of functions that call each other can't handle Fail for {e}, though the same function alone can",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -76612,17 +76616,19 @@
     {
       "id": 7929,
       "title": "Nine recursive compiler functions need a stack guard or a Depth comment: recursion::self_recursion_is_guarded_or_stated fails",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:medium"
       ],
-      "body": "From SW-7759's lane, not from its change: wire_of, wire_value, with_head, checked_only, pattern_match, pattern_of, name in lint.rs, read_record, with_trees. Unseen since the broad check stopped on 23 Dec. For each: a stack guard if a program's nesting sets its depth, else a // Depth: comment that says what bounds it. Try deep input before deciding (a crash of the compiler is the bug to look for).",
+      "body": "From SW-7759's lane, not from its change: wire_of, wire_value, with_head, checked_only, pattern_match, pattern_of, name in lint.rs, read_record, with_trees. Unseen since the broad check stopped on 23 Dec. For each: a stack guard if a program's nesting sets its depth, else a // Depth: comment that says what bounds it. Try deep input before deciding (a crash of the compiler is the bug to look for).\n\nMerged. Model result: Fable, worked, 21 min for both SW-7933 and SW-7929 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "20a80ef66f"
+      ]
     },
     {
       "id": 7930,
@@ -76677,22 +76683,24 @@
     {
       "id": 7933,
       "title": "The compiler panics on a field of a record of the same group, read in a constructor's type",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
-      "body": "import Std (List, Nat, Text); import Std.List (length); type Menu = { title: Text, items: List Item }; type Item = | Sub (menu: Menu) (full: 0 < length menu.items) | Sep. E-INTERNAL, an index out of bounds in dot.rs (about line 1597 on main): the record's constructor doesn't exist yet. Should be checked, or refused in the reader's terms.",
+      "body": "import Std (List, Nat, Text); import Std.List (length); type Menu = { title: Text, items: List Item }; type Item = | Sub (menu: Menu) (full: 0 < length menu.items) | Sep. E-INTERNAL, an index out of bounds in dot.rs (about line 1597 on main): the record's constructor doesn't exist yet. Should be checked, or refused in the reader's terms.\n\nMerged. Model result: Fable, worked, 21 min for both SW-7933 and SW-7929 (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "20a80ef66f"
+      ]
     },
     {
       "id": 7934,
       "title": "Third newcomer's trial: two services written from the guide alone on 24 Dec's compiler, and what got in the way",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -76700,25 +76708,29 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "As SW-7769 and SW-7830 did. A paper: findings with programs, each checked against the board.",
+      "body": "As SW-7769 and SW-7830 did. A paper: findings with programs, each checked against the board.\n\nMerged. Two services in under ten minutes, twelve theorems; findings filed. Model result: Fable, worked, 16 min (est. 50).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "8768d5ff74"
+      ]
     },
     {
       "id": 7935,
       "title": "Audit of the night of 23 Dec: could any of its checker and generated-code changes let something false through, or refuse what was accepted?",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [
         "kind:docs",
         "impact:high"
       ],
-      "body": "Most of the night's 27 batches were built by Opus and Sonnet and checked lightly. False statements worth keeping go into examples/soundness (SW-7911).",
+      "body": "Most of the night's 27 batches were built by Opus and Sonnet and checked lightly. False statements worth keeping go into examples/soundness (SW-7911).\n\nMerged: docs/reviews/night-of-23-dec-audit.md. Nothing unsound, no new narrowing. Not covered: the handler runtime (second audit started), Host.Wire and IO.host, whole AoC and roguelike uncached. Model result: Fable, worked, 12 min (est. 60).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
-      "commits": []
+      "commits": [
+        "bf7e07e46c"
+      ]
     },
     {
       "id": 7936,
@@ -76732,6 +76744,306 @@
       ],
       "epic": "microservice",
       "body": "The end of SW-7704: main's doc_examples.rs still leaves them out (NOT_YET). A finished-looking but untested change is on origin/lane/SW-7704b at 59d39328e9 (17 lines added, the NOT_YET list removed), based on 6eb426d8fd. For Overmind.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7937,
+      "title": "A goal says which handler a computation is under when two differ: both print (handle c () with …)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/night-of-23-dec-audit.md, finding 1 (SW-7784). Where both sides are shown a note says where they differ; where one is shown nothing does.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7938,
+      "title": "Small display faults from the audit of 23 Dec: a function passed by name shown as x => c x; Json.Number.plain of 0e5 is 000000 and -0e2 is written back as 0e2",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "body": "docs/reviews/night-of-23-dec-audit.md, findings 4 and 5.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7939,
+      "title": "A costly hypothesis nothing needs makes byFacts fail with E-CASES-BUDGET",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/night-of-23-dec-audit.md, finding 6; the same on batch 3's compiler.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7940,
+      "title": "Second audit: does the runtime run handler programs as they are proved? Every runner compared",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "What SW-7935 didn't cover: crates/rt/src/direct/handlers.rs, handlers/partial.rs, lower.rs, the optimiser on handlers, effects.rs; Host.Wire and IO.host.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7941,
+      "title": "Facts about a whole service can be proved: laws for Http.Routes.respond and Http.answer that go from a request to its route's handler",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 1: 'a GET changes nothing' over Http.answer respond request is E-CASES-BUDGET in Http.Routes.respond, for two routes. Near: SW-7802.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7942,
+      "title": "L-IF-NAME-UNUSED's advice breaks the proof it speaks of: if n == 0 leaves arithmetic no fact",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 2. = 0 and < 1 work.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7943,
+      "title": "The same bare rule twice in a rewrite does nothing the second time, silently",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "body": "docs/reviews/third-service.md finding 3: rewrite List.sumCons, List.sumCons; with the arguments written it works, and List.mapAppend twice works.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7944,
+      "title": "Std: the sum after one element changes (List.set, List.mapSet, Map.insert)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 4; the trial's own sumSet is in docs/reviews/third-service/ledger.sw.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7945,
+      "title": "A record update on let-bound State.get () in a lambda gives E-CANNOT-INFER: every route handler is a lambda",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 5; the same cause as SW-3309.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7946,
+      "title": "Route.on with a path without holes says to use Route.fixed",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md finding 6: expected Path _, but this has type Http.FixedPath.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7947,
+      "title": "Small findings of the third trial: .sum printed two ways, search '(_ ++ _).sum' refused, @[json.digits] on a List Nat, near names for SafeNat.parse",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "microservice",
+      "body": "docs/reviews/third-service.md findings 7, 8, 10. Near: SW-2155.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7948,
+      "title": "Reading a record's constructor goes through an accessor that can say there is none: about 45 places index ctors()[0]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "body": "Found in SW-7933, which fixed the places a field's type can reach; the others looked unreachable while a group is pending, by inspection only.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7949,
+      "title": "Research: typed database access in Scala (Slick, Quill, ScalaSQL, doobie, Skunk), the same tasks in each",
+      "status": "done",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": [
+        "c6f906c311"
+      ]
+    },
+    {
+      "id": 7950,
+      "title": "Research: typed database access in Haskell, Unison, Lean, Idris, F#, OCaml, Ur/Web and Links, and what has been proved about queries",
+      "status": "done",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": [
+        "6a434c8b10"
+      ]
+    },
+    {
+      "id": 7951,
+      "title": "Research: approaches to typed, provable database access in Stitchwort, each tried as a program with a proof",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:high"
+      ],
+      "epic": "microservice",
+      "body": "Matt, 24 Dec 2026: 'the next step, which is DB integration. First, we need to do some research on how best to do typesafe DB / micro-ORM patterns in FP ... What are potential approaches in Stitchwort, where we have an empahsis on type safety and provability of correctness.' Research only; nothing about the design is decided. Earlier: docs/proposals/typed-database.md (SW-7770), postgres.md.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7952,
+      "title": "Goals print a ++ b for Bytes, as they do for lists and texts",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "SW-7716's question 1; orchestrator's call: yes. crates/core/src/pretty.rs.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7953,
+      "title": "A number as a Byte: (10: Byte) as an expression, not only a pattern",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "SW-7716's question 2; today Byte.wrap 10. Also: number patterns' missing case could say bytes rather than numbers.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7954,
+      "title": "++ for other types that can be joined (Array, NonEmptyList, Vec): an interface, or not",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "body": "SW-7716's question 3: a language design question; today the elaborator knows Text, List and Bytes.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7955,
+      "title": "STITCHWORT_DUMP_KERNEL_RAW shows implicit arguments; E-NOT-A-FUNCTION says when the argument was implicit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "body": "SW-7923: the dump hid the whole bug. With a line in docs/testing.md, Debugging inference.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []

@@ -1,0 +1,6 @@
+import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+
+@[json]
+type U = | A (tag: Text) | B (n: SafeNat)
+
+test "tag field out" := Json.encodeText (A "B") == "?"

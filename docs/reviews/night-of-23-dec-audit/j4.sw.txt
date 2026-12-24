@@ -1,0 +1,29 @@
+import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+
+@[json]
+type O = { a: Option (Option Text), b: Option (List Text), c: List (Option Text) }
+
+def O.parts (o: O): (Option (Option Text), Option (List Text), List (Option Text)) := (o.a, o.b, o.c)
+
+def back (o: O): Bool := (Json.decodeText (Json.encodeText o): Result O Json.Error).map .parts == Ok o.parts
+
+test "some none" := back { a = Some None, b = None, c = [None, Some "x"] }
+test "none" := back { a = None, b = Some [], c = [] }
+test "some some" := back { a = Some (Some "null"), b = Some ["a"], c = [Some "null"] }
+test "out" := Json.encodeText ({ a = Some None, b = None, c = [None, Some "x"] }: O) == "?"
+
+@[json]
+type W = { @[json.name "a\"b\\c\u{0}\u{1F600}"] k: Text }
+
+test "odd key" := (Json.decodeText (Json.encodeText ({ k = "\u{0}\"\\\u{1F600}\u{D7FF}" }: W)): Result W Json.Error).map .k == Ok "\u{0}\"\\\u{1F600}\u{D7FF}"
+
+@[json]
+type S = { n: SafeNat }
+
+test "big" := (Json.decodeText "{\"n\":9007199254740991}": Result S Json.Error).map (s => s.n.value) == Ok 9007199254740991
+test "too big" := (Json.decodeText "{\"n\":9007199254740992}": Result S Json.Error).map (s => s.n.value) == Ok 0
+test "frac" := (Json.decodeText "{\"n\":1.0}": Result S Json.Error).map (s => s.n.value) == Ok 1
+test "exp" := (Json.decodeText "{\"n\":1e2}": Result S Json.Error).map (s => s.n.value) == Ok 100
+test "neg zero" := (Json.decodeText "{\"n\":-0}": Result S Json.Error).map (s => s.n.value) == Ok 0
+test "dup key" := (Json.decodeText "{\"n\":1,\"n\":2}": Result S Json.Error).map (s => s.n.value) == Ok 1
+test "extra key" := (Json.decodeText "{\"n\":1,\"m\":2}": Result S Json.Error).map (s => s.n.value) == Ok 1

@@ -263,7 +263,10 @@ pub fn fixes_of(sources: &SourceMap, diagnostic: &Diagnostic) -> Vec<Fix> {
     ) else {
         return Vec::new();
     };
+    // No arms to add where a case listed may be impossible: the `match`
+    // didn't find an expression, and its warning has the fix.
     let arms: Vec<String> = (diagnostic.missing_data().into_iter())
+        .filter(|_| !diagnostic.is_missing_unrefined())
         .flat_map(|m| &m.fills[..m.fills.len().min(MissingCases::CAP)])
         .cloned()
         .collect();

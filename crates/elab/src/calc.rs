@@ -586,11 +586,11 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
 /// Whether `proof`'s type can't be inferred from it: `byComputing`, under
 /// whatever `let`s the step's proof has.
 fn checked_only(proof: &Term) -> bool {
-    match proof {
-        Term::Refl => true,
-        Term::Loc(_, inner) | Term::Let(_, _, _, inner, _, _) => checked_only(inner),
-        _ => false,
+    let mut proof = proof;
+    while let Term::Loc(_, inner) | Term::Let(_, _, _, inner, _, _) = proof {
+        proof = inner;
     }
+    matches!(proof, Term::Refl)
 }
 
 /// `x rel y` for an order or `↔`, as the body of a `J` motive.

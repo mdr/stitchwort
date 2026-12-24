@@ -1410,10 +1410,15 @@ fn thrown_handler(cx: &Ctx) -> Option<DefId> {
 
 /// The call `term` with definition `head` in place of the one it calls.
 fn with_head(term: &Term, head: DefId) -> Term {
-    match term.strip_loc() {
-        Term::App(f, a, icit) => Term::App(Rc::new(with_head(f, head)), a.clone(), *icit),
-        _ => Term::Def(head),
+    let mut arguments = Vec::new();
+    let mut called = term.strip_loc();
+    while let Term::App(f, a, icit) = called {
+        arguments.push((a.clone(), *icit));
+        called = f.strip_loc();
     }
+    (arguments.into_iter().rev()).fold(Term::Def(head), |f, (a, icit)| {
+        Term::App(Rc::new(f), a, icit)
+    })
 }
 
 /// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if

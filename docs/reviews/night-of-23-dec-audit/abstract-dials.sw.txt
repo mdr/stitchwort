@@ -1,0 +1,16 @@
+namespace Dials
+
+import Std (Nat, Option)
+
+abstract type Dial (highest: Nat) = {
+  position: Nat,
+  some: 0 < highest,
+  ok: position ≤ highest
+}
+
+def Dial.at [highest: Nat] (d: Dial highest): Nat := d.position
+
+def Dial.read (highest position: Nat): Option (Dial highest) :=
+  if some: 0 < highest then (if ok: position ≤ highest then Some { position, some, ok } else None) else None
+
+def Dial.isLow [highest: Nat] (d: Dial highest): Bool := d.position ≤ 1

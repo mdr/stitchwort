@@ -1,0 +1,6 @@
+import Std (Bool, Json, List, Nat, Option, Result, SafeNat, Text)
+
+@[json]
+type V = | @[json.name "x"] A (n: SafeNat) | @[json.name "x"] B (n: SafeNat)
+
+test "same ctor names" := Json.encodeText (B 1) == "?"

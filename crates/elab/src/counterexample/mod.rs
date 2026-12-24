@@ -1517,6 +1517,8 @@ fn derivation(
 
 /// Whether `term`'s own constructors rule out `pattern`.
 fn clashes(pattern: &Pattern, term: &Term) -> bool {
+    // Depth: the pattern's nesting, which is that of the hypothesis's side
+    // `pattern_of` read it from.
     match (pattern, term.strip_loc()) {
         (Pattern::Ctor(_, c, fields), Term::Ctor(_, at, arguments)) => {
             c != at
@@ -1555,6 +1557,9 @@ fn pattern_of(
     partial: bool,
     bound: &mut Vec<usize>,
 ) -> Option<Pattern> {
+    // Depth: the nesting of constructors in one side of a hypothesis, which
+    // the checker walked, with larger frames, to accept the statement. A list
+    // literal nests one level an item: 10,000 items are read (SW-7929).
     let other = partial.then_some(Pattern::Any);
     match term.strip_loc() {
         Term::Var(ix) => {
@@ -1586,6 +1591,7 @@ fn pattern_match(
     value: Value,
     full: &mut [Option<Term>],
 ) -> Result<Option<bool>, ResourceError> {
+    g.machine.budget.nesting("counterexample search")?;
     match pattern {
         Pattern::Any => Ok(Some(true)),
         Pattern::Var(p) => {
