@@ -1,0 +1,9 @@
+type Pos = { n: Nat, ok: 0 < n }
+
+def named (n: Nat): Option Pos := if zero: n == 0 then None else Some { n, ok = arithmetic }
+
+def unnamed (n: Nat): Option Pos := if n == 0 then None else Some { n, ok = arithmetic }
+
+def unnamedProp (n: Nat): Option Pos := if n = 0 then None else Some { n, ok = arithmetic }
+
+def unnamedLess (n: Nat): Option Pos := if n < 1 then None else Some { n, ok = arithmetic }
