@@ -2,7 +2,7 @@
 //! fires, and what it comes to (SW-6293, stage 0 of
 //! docs/proposals/error-retry-cost.md).
 //!
-//! A retry is elaborating something again after it failed. Nineteen sites do:
+//! A retry is elaborating something again after it failed. Twenty sites do:
 //!
 //! | [`Site`] | The second attempt |
 //! |---|---|
@@ -23,6 +23,7 @@
 //! | `by_variables` | an application propagated again with variable propagation off (`propagate`'s `by_variables` arm) |
 //! | `match_carried` | a `match` whose scrutinees overlap, checked again without the hypotheses it only carries along (`check_match_as_match`, SW-7730) |
 //! | `lambda_row` | a lambda whose type isn't written, its row made to hold what the body turned out to need (`check::infer::with_own_row`, SW-7886, SW-7883) |
+//! | `match_apart` | a `match` against its goal as it is, after it failed with the goal's unknowns kept from depending on the matched variables (`matching::apart_from_matched`, SW-8043) |
 //!
 //! For each, a count of fires (the first attempt failed, the second ran),
 //! rescues (the second succeeded) and fails-again (it failed too); for
@@ -70,9 +71,10 @@ pub(crate) enum Site {
     ByVariables,
     MatchCarried,
     LambdaRow,
+    MatchApart,
 }
 
-const N: usize = 19;
+const N: usize = 20;
 
 const NAMES: [&str; N] = [
     "pure_first",
@@ -94,6 +96,7 @@ const NAMES: [&str; N] = [
     "by_variables",
     "match_carried",
     "lambda_row",
+    "match_apart",
 ];
 
 #[derive(Clone, Copy, Default)]

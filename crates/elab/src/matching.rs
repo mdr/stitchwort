@@ -571,16 +571,166 @@ pub(crate) fn check_match_named(
     }
 }
 
-/// A `match`, lifted (§4.4). Made again without the partial unfold if it
+/// A `match`, lifted (§4.4): first with the unknowns of `goal` kept from
+/// depending on the variables matched ([`apart_from_matched`]), where it
+/// has any, then against `goal` as it is.
+pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+    let first = match apart_from_matched(cx, expr, goal)? {
+        Apart::Checked(term) => return Ok(term),
+        Apart::Unchanged => return check_match_retried(cx, expr, goal),
+        Apart::Failed(first) => first,
+    };
+    let fired = crate::retries::fire(crate::retries::Site::MatchApart, Some(expr.span()), &first);
+    let second = check_match_retried(cx, expr, goal);
+    fired.outcome(&second);
+    match second {
+        // The first error is the one to read: it was found with the arms'
+        // types comparable, where the second's usually says an unknown
+        // applied to a pattern isn't what an arm gives.
+        Err(e) if !crate::undo::fatal(&e) => Err(*first),
+        second => second,
+    }
+}
+
+/// What [`apart_from_matched`] did.
+enum Apart {
+    /// Nothing, or nothing kept: the `match` is still to be checked.
+    Unchanged,
+    Checked(Term),
+    /// It failed, and was undone.
+    Failed(Box<Diagnostic>),
+}
+
+/// A `match` against `goal`. Made again without the partial unfold if it
 /// fails after keeping a result of it ([`crate::unfold_path::retried`]):
 /// its motive, or a `match` or `rewrite` inside it, can leave an arm a goal
 /// partly folded that fails where the goal unfolded didn't.
-pub(crate) fn check_match(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
+fn check_match_retried(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {
     crate::unfold_path::retried(
         cx,
         |cx| check_match_once(cx, expr, goal),
         || as_written::report_retried(parts(expr).2),
     )
+}
+
+/// How far into its goal [`apart_from_matched`] looks: `Result (a, b) e`
+/// and the like.
+const UNKNOWN_DEPTH: usize = 3;
+
+/// The unknowns in `goal`, itself or in the arguments of a data type, that
+/// are applied to a variable the `match` splits (`matched`).
+fn unknowns_of_matched(
+    cx: &Ctx,
+    goal: &Value,
+    matched: &[usize],
+    depth: usize,
+    found: &mut Vec<Value>,
+) -> Result<()> {
+    let g = cx.g();
+    match stitchwort_core::value::force(&g, goal.clone())? {
+        Value::Data(_, args) if depth > 0 => {
+            for arg in &args {
+                unknowns_of_matched(cx, arg, matched, depth - 1, found)?;
+            }
+        }
+        Value::Neutral(Head::Meta(m), spine) => {
+            let mut holds = false;
+            for elim in spine.iter() {
+                let stitchwort_core::value::Elim::App(arg, _) = elim else {
+                    return Ok(());
+                };
+                let arg = stitchwort_core::value::force(&g, arg.clone())?;
+                holds |= matched.iter().any(|&level| is_var(&arg, level));
+            }
+            if holds {
+                found.push(Value::Neutral(Head::Meta(m), spine));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// A `match` on variables against a data type, not a proposition, holding
+/// an unknown that could depend on them: `r.map f` gives `match tokens with …` the type `Result
+/// (_a tokens) Fault`, since `_a` was made where `tokens` is in scope. In
+/// an arm `tokens` is a constructor's value, and no unknown applied to one
+/// is solved by comparing, so every arm that would say what `_a` is fails.
+///
+/// So the arms are first checked with each such unknown not depending on
+/// the matched variables, as the type of a `match` with no expected type
+/// doesn't ([`unknown_type`]). Nothing is kept if there is no such
+/// unknown, if that fails, or if it leaves one of them unknown: the caller
+/// then checks the `match` against `goal` as it is, which a type that does
+/// depend on a matched variable needs.
+fn apart_from_matched(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Apart> {
+    let (scrutinees, _, _, _) = parts(expr);
+    let matched: Vec<usize> = scrutinees.iter().filter_map(|s| variable(cx, s)).collect();
+    if matched.is_empty() {
+        return Ok(Apart::Unchanged);
+    }
+    // Only a data type in `Type` over unknowns, such as `Result _a Fault`.
+    // A statement's unknown usually does depend on what is matched, and its
+    // arms are proofs, costly to check in a try that then fails.
+    let g = cx.g();
+    let Value::Data(data, args) = stitchwort_core::value::force(&g, goal.clone())? else {
+        return Ok(Apart::Unchanged);
+    };
+    if g.data(data).sort() == stitchwort_core::Sort::Prop {
+        return Ok(Apart::Unchanged);
+    }
+    let mut found = Vec::new();
+    for arg in &args {
+        unknowns_of_matched(cx, arg, &matched, UNKNOWN_DEPTH - 1, &mut found)?;
+    }
+    if found.is_empty() {
+        return Ok(Apart::Unchanged);
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let written = cx.written_goal.clone();
+    let mut apart = Vec::new();
+    let mut narrowed = true;
+    for unknown in &found {
+        let mut ty = Term::Meta(cx.metas().new_meta(cx.span));
+        for (level, value) in cx.env.iter().enumerate() {
+            if is_var(value, level) && !matched.contains(&level) {
+                ty = Term::app(ty, Term::Var(cx.level() - 1 - level));
+            }
+        }
+        let fresh = cx.eval(&ty)?;
+        if !crate::undo::unify(cx, unknown, &fresh)? {
+            narrowed = false;
+            break;
+        }
+        apart.push(fresh);
+    }
+    let first = if narrowed {
+        match check_match_retried(cx, expr, goal) {
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            result => Some(result),
+        }
+    } else {
+        None
+    };
+    if let Some(Ok(term)) = &first {
+        let g = cx.g();
+        let mut settled = true;
+        for fresh in &apart {
+            settled &= !matches!(
+                stitchwort_core::value::force(&g, fresh.clone())?,
+                Value::Neutral(Head::Meta(_), _)
+            );
+        }
+        if settled {
+            return Ok(Apart::Checked(term.clone()));
+        }
+    }
+    snapshot.restore(cx);
+    cx.written_goal = written;
+    Ok(match first {
+        Some(Err(e)) => Apart::Failed(Box::new(e)),
+        _ => Apart::Unchanged,
+    })
 }
 
 fn check_match_once(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Term> {

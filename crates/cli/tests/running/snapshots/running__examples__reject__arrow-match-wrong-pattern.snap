@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/arrow-match-wrong-pattern.sw:19:20 ]
+    │
+ 19 │       let (weight, after, x) <- match rest with
+    │                    ────┬────  
+    │                        ╰────── expected `List Nat`, but this has type `(_, _)`
+    │ 
+    │ Note: a tuple pattern opens a pair, a proof of `∧` or a proof of `∃`; `List Nat` is built with `Nil` or `Cons`
+────╯
