@@ -83,6 +83,122 @@ fn lower_program(g: &Ev, limits: Limits, entry: &Term) -> Result<Program> {
     lower_roots(g, limits, Vec::new(), entry)
 }
 
+/// What a program reaches that runs as code of the runtime's own, not as
+/// its checked definitions: what `stitchwort audit` lists.
+#[derive(Default)]
+pub struct Reached {
+    /// The definitions the runtime replaces with native code, each with the
+    /// kind of thing it is, in declaration order.
+    pub natives: Vec<(DefId, &'static str)>,
+    /// The host operations of the table named in a definition that calls
+    /// `IO.host`, each with the first definition that names it, in the
+    /// table's order.
+    pub host: Vec<(&'static crate::host::table::Operation, DefId)>,
+    /// The definitions that call `IO.host` and hold no name of the table:
+    /// the name is worked out when the program runs, so it can't be listed.
+    pub unnamed: Vec<DefId>,
+    /// `IO`'s other operations, by constructor name (`%print`), each with
+    /// the first definition that performs it, or `None` for the entry.
+    pub io: Vec<(String, Option<DefId>)>,
+}
+
+/// What the program whose entry is `entry` reaches ([`Reached`]), found as
+/// lowering finds what to compile: a native or erased definition's body
+/// isn't followed. A host operation's name is a text at run time, so a
+/// definition counts as calling the operations whose names it holds, if it
+/// calls `IO.host` at all.
+pub fn reached(g: &Ev, limits: Limits, entry: &Term) -> Result<Reached> {
+    let _op = g.machine.budget.operation(Limits::stack_only(limits.stack));
+    let cx = Lowerer::new(g)?;
+    let failure = std::cell::RefCell::new(None);
+    let reach = specialise::reachable(&cx.spec, Vec::new(), &[entry], |id| match cx.shape(id) {
+        Ok(shape) => {
+            shape.result_erased || cx.native_op(id).is_some() || cx.fin_natives.contains_key(&id)
+        }
+        Err(e) => {
+            failure.borrow_mut().get_or_insert(e);
+            true
+        }
+    })?;
+    if let Some(e) = failure.into_inner() {
+        return Err(e);
+    }
+    let io = g.env.registry().loaded_data(Builtin::Io);
+    let host = g.env.registry().ctor(Builtin::IoHost).map(|(_, c)| c);
+    let mut found = Reached::default();
+    let scan = |by: Option<DefId>, term: &Term, found: &mut Reached| {
+        let mut calls = false;
+        let mut named = Vec::new();
+        for (t, _) in term.subterms() {
+            match t {
+                Term::Ctor(d, c, _) if Some(*d) == io && Some(*c) == host => calls = true,
+                Term::Ctor(d, c, _) if Some(*d) == io => {
+                    let name = g.data(*d).ctors()[*c].name.to_string();
+                    if found.io.iter().all(|(known, _)| *known != name) {
+                        found.io.push((name, by));
+                    }
+                }
+                Term::Chars(chars) => {
+                    let name: String = chars.as_slice().iter().collect();
+                    named.extend(crate::host::table::operation(&name));
+                }
+                _ => {}
+            }
+        }
+        let Some(by) = by.filter(|_| calls) else {
+            return;
+        };
+        if named.is_empty() {
+            found.unnamed.push(by);
+        }
+        for op in named {
+            if found.host.iter().all(|(known, _)| known.name != op.name) {
+                found.host.push((op, by));
+            }
+        }
+    };
+    scan(None, entry, &mut found);
+    for id in (0..g.env.defs().len()).map(DefId) {
+        if !(reach.used[id.0] || reach.empty[id.0]) {
+            continue;
+        }
+        if cx.shape(id)?.result_erased {
+            continue;
+        }
+        let kind = match cx.native_op(id) {
+            Some(PrimOp::Nat(_)) => Some("arithmetic on whole numbers"),
+            Some(PrimOp::Int(_) | PrimOp::NegSucc | PrimOp::IntEqual) => {
+                Some("arithmetic on integers")
+            }
+            Some(PrimOp::Text(_) | PrimOp::TextEqual) => Some("text"),
+            Some(PrimOp::Float(_)) => Some("floating-point numbers"),
+            Some(PrimOp::Array(_)) => Some("arrays"),
+            Some(PrimOp::Bytes(_)) => Some("bytes"),
+            Some(PrimOp::Delay(_) | PrimOp::Effect(_)) => {
+                Some("running abilities and their handlers")
+            }
+            Some(_) => Some("the runtime's own"),
+            None if cx.fin_natives.contains_key(&id) => Some("bounded numbers"),
+            None => None,
+        };
+        match kind {
+            Some(kind) => found.natives.push((id, kind)),
+            None => {
+                if let Some(body) = g.def(id).run_body() {
+                    scan(Some(id), body, &mut found);
+                }
+            }
+        }
+    }
+    let order = |name: &str| {
+        crate::host::table::TABLE
+            .iter()
+            .position(|op| op.name == name)
+    };
+    found.host.sort_by_key(|(op, _)| order(op.name));
+    Ok(found)
+}
+
 fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Result<Program> {
     let _op = g.machine.budget.operation(Limits::stack_only(limits.stack));
     let mut cx = Lowerer::new(g)?;

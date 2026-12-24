@@ -2,7 +2,8 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SRecord, SUnion)
+import Described.Shape (SNat, SText, SBool, SRecord, SUnion)
+import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
 --|
@@ -46,7 +47,10 @@ type Http.Hole (a: Type) = {
   kind: Text,
   anyText: Bool,
   read: Text → Option a,
-  show: a → Text
+  show: a → Text,
+  -- What `show` writes, for a description of the service (`Http.OpenApi`):
+  -- a number's digits or any text.
+  shape: Described.Shape := SText
 }
 
 --| Whether a text can be a segment of an address: any but the empty
@@ -76,7 +80,22 @@ def Http.Hole.readNat (text: Text): Option Nat :=
 --| A hole that takes a number written in digits, with no zero in front:
 --| `Hole.nat "id"`. `/zones/7` fits and `/zones/07` doesn't.
 def Http.Hole.nat (name: Text): Http.Hole Nat :=
-  { name, kind = "Nat", anyText = False, read = Http.Hole.readNat, show = Nat.toText }
+  { name, kind = "Nat", anyText = False, read = Http.Hole.readNat, show = Nat.toText, shape = SNat Digits }
+
+--| A hole that takes `true` or `false`, written exactly so:
+--| `Hole.bool "available"` reads `?available=true`. `True`, `1` and `yes`
+--| aren't this hole's.
+def Http.Hole.bool (name: Text): Http.Hole Bool := {
+  name,
+  kind = "Bool",
+  anyText = False,
+  read = text =>
+    if text == "true" then Some True
+    else if text == "false" then Some False
+    else None,
+  show = value => if value then "true" else "false",
+  shape = SBool
+}
 
 --| A hole for a program's own type that wraps another:
 --| `(Hole.nat "id").as "ParcelId" ParcelId (.value)`. `kind` is the name a
@@ -86,39 +105,46 @@ def Http.Hole.as (hole: Http.Hole a) (kind: Text) (wrap: a → b) (unwrap: b →
   kind,
   anyText = hole.anyText,
   read = text => (hole.read text).map wrap,
-  show = hole.show ∘ unwrap
+  show = hole.show ∘ unwrap,
+  shape = hole.shape
 }
 
 --| A hole for a type that only some of another's values are:
 --| `(Hole.text "status").refine "Status" Status.read Status.name`. A segment
 --| `read` refuses isn't this hole's.
-def Http.Hole.refine (hole: Http.Hole a) (kind: Text) (read: a → Option b) (show: b → a): Http.Hole b :=
-  { name = hole.name, kind, anyText = False, read = text => (hole.read text).flatMap read, show = hole.show ∘ show }
+def Http.Hole.refine (hole: Http.Hole a) (kind: Text) (read: a → Option b) (show: b → a): Http.Hole b := {
+  name = hole.name,
+  kind,
+  anyText = False,
+  read = text => (hole.read text).flatMap read,
+  show = hole.show ∘ show,
+  shape = hole.shape
+}
 
 --| One piece of a route's path, as data. A `Typed` piece keeps its reader's
 --| verdict on a text (`takes`), so routes can be compared without running
 --| handlers.
 type Http.Segment =
   | Fixed (text: Text)
-  | Typed (name: Text) (kind: Text) (anyText: Bool) (takes: Text → Bool)
+  | Typed (name: Text) (kind: Text) (anyText: Bool) (takes: Text → Bool) (shape: Described.Shape)
 
 --| The segment a hole reads.
 def Http.Segment.of (hole: Http.Hole a): Http.Segment :=
-  Typed hole.name hole.kind hole.anyText (text => (hole.read text).isSome)
+  Typed hole.name hole.kind hole.anyText (text => (hole.read text).isSome) hole.shape
 
 --| As a listing writes it: `parcels`, `{id: ParcelId}`.
 def Http.Segment.shown: (segment: Http.Segment) → Text
   | Fixed text => text
-  | Typed name kind _ _ => "{${name}: ${kind}}"
+  | Typed name kind _ _ _ => "{${name}: ${kind}}"
 
 --| Whether every text `later` takes, `segment` takes too, judged from the
 --| two alone: a hole covers a fixed segment it reads, and a hole of its own
 --| kind; a hole that takes any text covers everything.
 def Http.Segment.covers (segment later: Http.Segment): Bool := match segment, later with
   | Fixed a, Fixed b => a == b
-  | Fixed _, Typed _ _ _ _ => False
-  | Typed _ _ _ takes, Fixed b => takes b
-  | Typed _ kind anyText _, Typed _ other _ _ => anyText ∨ kind == other
+  | Fixed _, Typed _ _ _ _ _ => False
+  | Typed _ _ _ takes _, Fixed b => takes b
+  | Typed _ kind anyText _ _, Typed _ other _ _ _ => anyText ∨ kind == other
 
 --| An address being printed: its segments and its query, not yet encoded.
 type Http.Link = { segments: List Text, query: List (Text, Text) }
@@ -165,18 +191,24 @@ def Http.Fit.onPath: (fit: Http.Fit a) → Bool
   | NoFit => False
   | _ => True
 
+--| A query parameter a path reads, as data: its name, what a listing calls
+--| its kind, and the shape of what is written for it.
+type Http.QueryHole = { name: Text, kind: Text, shape: Described.Shape }
+
 --| A path with holes: `a` is what they hold, in order (`Path Nat`,
 --| `Path (ParcelId, Nat)`). Made from a [`Http.FixedPath`] by `.hole`,
 --| `.query`, `.body` or `.request`. A route's handler takes an `a`
---| ([`Http.Route.on`]), and [`Http.Path.link`] prints an address from one.
+--| ([`Http.Route.on`]), [`Http.Path.link`] prints an address from one, and
+--| [`Http.Request.to`] makes the request that the path reads one back from.
 type Http.Path (a: Type) = {
   shape: List Http.Segment,
-  -- The query parameters it reads, as name and kind, and its body's kind: for a listing.
-  queryHoles: List (Text, Text),
-  bodyKind: Option Text,
+  -- The query parameters it reads and its body's shape: for a listing, and a description of the service.
+  queryHoles: List Http.QueryHole,
+  bodyKind: Option Described.Shape,
   -- Reads from the segments not yet used, giving back those left over.
   read: Http.Request → List Text → Http.Fit (a, List Text),
-  print: a → Http.Link → Http.Link
+  -- Puts what the holes hold into a request being made: segments and query after those there, the body in place.
+  print: a → Http.Request → Http.Request
 }
 
 --| A path with no holes: `/`, `/parcels/new`. Made with [`Http.Path.from`]
@@ -211,7 +243,7 @@ def Http.FixedPath.path (path: Http.FixedPath): Http.Path () := {
     match Http.Path.strip path.segments segments with
       | Some rest => Fits ((), rest)
       | None => NoFit,
-  print = _ link => { link | segments = link.segments ++ path.segments }
+  print = _ request => { request | path = request.path ++ path.segments }
 }
 
 --| A path of one segment, read by `hole`.
@@ -226,7 +258,7 @@ def Http.Path.ofHole (hole: Http.Hole a): Http.Path a := {
           | Some value => Fits (value, rest)
           | None => NoFit
       | [] => NoFit,
-  print = value link => { link | segments = link.segments ++ [hole.show value] }
+  print = value request => { request | path = request.path ++ [hole.show value] }
 }
 
 --| A path of no segments that reads the query parameter `hole.name`. It
@@ -234,7 +266,7 @@ def Http.Path.ofHole (hole: Http.Hole a): Http.Path a := {
 --| another route's, and mustn't be refused here.
 def Http.Path.ofQuery (hole: Http.Hole a): Http.Path (Option a) := {
   shape = [],
-  queryHoles = [(hole.name, hole.kind)],
+  queryHoles = [{ name = hole.name, kind = hole.kind, shape = hole.shape }],
   bodyKind = None,
   read = request segments =>
     match segments with
@@ -252,10 +284,10 @@ def Http.Path.ofQuery (hole: Http.Hole a): Http.Path (Option a) := {
                   message = "${hole.name} isn't a ${hole.kind}",
                   details = JObject []
                 },
-  print = value link =>
+  print = value request =>
     match value with
-      | Some given => { link | query = link.query ++ [(hole.name, hole.show given)] }
-      | None => link
+      | Some given => { request | query = request.query ++ [(hole.name, hole.show given)] }
+      | None => request
 }
 
 --| What a listing calls a body of this shape: the type's name for a record
@@ -267,11 +299,13 @@ def Http.Hole.bodyKind: (shape: Described.Shape) → Text
 
 --| A path of no segments that reads the body as an `a`. Like the query, it
 --| fits only where the address has ended, so a body is never read for
---| another route's address.
+--| another route's address. In a request made from the path
+--| ([`Http.Request.to`]) the value is the body, as JSON; a link has no
+--| body, so [`Http.Path.link`] shows nothing of it.
 def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
   shape = [],
   queryHoles = [],
-  bodyKind = Some (Http.Hole.bodyKind (Json.shapeOf a)),
+  bodyKind = Some (Json.shapeOf a),
   read = request segments =>
     match segments with
       | [_, .._] => NoFit
@@ -279,16 +313,20 @@ def Http.Path.ofBody (a: Type) [auto codec: Json.Codec a]: Http.Path a := {
         match Throw.toResult (() => request.json a) with
           | Ok value => Fits (value, [])
           | Err error => Refused error,
-  print = _ link => link
+  print = value request => { request | body = (Json.encodeText value).utf8 }
 }
 
---| A path of no segments that holds the request itself.
+--| A path of no segments that holds the request itself. A request made
+--| from the path ([`Http.Request.to`]) takes the held request's headers
+--| and body, and nothing else of it: its method and address are the
+--| path's to say.
 def Http.Path.ofRequest: Http.Path Http.Request := {
   shape = [],
   queryHoles = [],
   bodyKind = None,
   read = request segments => Fits (request, segments),
-  print = _ link => link
+  print = held request =>
+    { request | headers = { entries = request.headers.entries ++ held.headers.entries }, body = held.body }
 }
 
 --| One path then another, holding what `combine` makes of what they hold.
@@ -305,9 +343,9 @@ def Http.Path.join (first: Http.Path a) (second: Http.Path b) (combine: a → b 
           | NoFit => NoFit
       | Refused error => Refused error
       | NoFit => NoFit,
-  print = value link =>
+  print = value request =>
     let (left, right) := split value
-    second.print right (first.print left link)
+    second.print right (first.print left request)
 }
 
 --| A segment read by `hole`, the path's first hole:
@@ -359,6 +397,17 @@ def Http.Path.body (path: Http.Path a) (b: Type) [auto codec: Json.Codec b]: Htt
 def Http.Path.request (path: Http.Path a): Http.Path (a, Http.Request) :=
   Http.Path.join path Http.Path.ofRequest (left right => (left, right)) (pair => pair)
 
+--| What the path prints into an empty request for `method`, whether or
+--| not its segments are ones an address can have.
+def Http.Request.printed (method: Http.Method) (path: Http.Path a) (holes: a): Http.Request :=
+  path.print holes { method, path = [], query = [], headers = Http.Headers.empty, body = Bytes.empty }
+
+--| [`Http.Request.to`] for a test, which fails when the holes hold
+--| something with no address:
+--| `routes.answer (Http.Test.to Get Paths.event (id, 2))`.
+def Http.Test.to (method: Http.Method) (path: Http.Path a) (holes: a): {Fail} Http.Request :=
+  (Http.Request.to method path holes).orFail "what the holes hold has no address: ${Http.Path.link path holes}"
+
 --| The address the path stands for, given what its holes hold:
 --| `Paths.event.link (ParcelId 7, 2)` is `/parcels/7/events/2`. Each piece
 --| is percent-encoded ([`Http.Link.encode`]). A text hole that holds the
@@ -366,14 +415,31 @@ def Http.Path.request (path: Http.Path a): Http.Path (a, Http.Request) :=
 --| one a server refuses or takes for another address; where the text
 --| comes from outside, ask [`Http.Path.address`].
 def Http.Path.link (path: Http.Path a) (holes: a): Text :=
-  Http.Link.text (path.print holes { segments = [], query = [] })
+  let request := Http.Request.printed Get path holes
+  Http.Link.text { segments = request.path, query = request.query }
 
 --| [`Http.Path.link`], or `None` when what the holes hold has no address:
 --| a segment would be the empty text, `.` or `..`
 --| ([`Http.Link.isSegment`]).
 def Http.Path.address (path: Http.Path a) (holes: a): Option Text :=
-  let link := path.print holes { segments = [], query = [] }
-  if link.segments.all Http.Link.isSegment then Some (Http.Link.text link) else None
+  (Http.Request.to Get path holes).map (request => Http.Link.text { segments = request.path, query = request.query })
+
+--| The request for `method` at the path, given what its holes hold: the
+--| request the path reads `holes` back from, so one that a route on the
+--| path answers. Its address is [`Http.Path.address`]'s, its body what a
+--| `.body` hole holds, as JSON, and it has no headers but those of a
+--| request a `.request` hole holds.
+--|
+--|   Http.Request.to Get Paths.event (ParcelId 7, 2)       -- GET /parcels/7/events/2
+--|   Http.Request.to Post Paths.quotes ask                 -- POST /quotes, with `ask` as its body
+--|
+--| `None` when what the holes hold has no address, as for `address`. The
+--| holes may hold values known only when the program runs, which
+--| [`Http.Test.get`]'s literal address can't; in a test,
+--| [`Http.Test.to`].
+def Http.Request.to (method: Http.Method) (path: Http.Path a) (holes: a): Option Http.Request :=
+  let request := Http.Request.printed method path holes
+  if request.path.all Http.Link.isSegment then Some request else None
 
 --| What the path reads from this address, if the address is its own and
 --| one a server reads ([`Http.Target.read`]): for a test that a link reads
@@ -392,8 +458,8 @@ def Http.Path.parse (path: Http.Path a) (target: Text): Option a :=
 type Http.Route (e: Effect.Effects) = {
   method: Http.Method,
   shape: List Http.Segment,
-  query: List (Text, Text),
-  body: Option Text,
+  query: List Http.QueryHole,
+  body: Option Described.Shape,
   run: Http.Request → Http.Fit (() → {Throw Http.ApiError, Fail | e} Http.Response)
 }
 
@@ -431,8 +497,8 @@ def Http.Route.address (route: Http.Route e): Text := "/" ++ (route.shape.map Ht
 def Http.Route.line (route: Http.Route e): Text :=
   Text.joinWith
     ([route.method.name, route.address]
-      ++ route.query.map (pair => "?${pair.fst}: ${pair.snd}")
-      ++ (route.body.map (kind => "body: ${kind}")).toList)
+      ++ route.query.map (hole => "?${hole.name}: ${hole.kind}")
+      ++ (route.body.map (shape => "body: ${Http.Hole.bodyKind shape}")).toList)
     " "
 
 --| A service's routes, in the order they are tried. Every handler may
@@ -601,6 +667,11 @@ theorem Http.Hole.natReadShow ∀ (name: Text) (n: Nat):
         (Text.toNatToText n)
     _ = Some n := Eq.cong (same => if same then Some n else None) (DecEq.refl n.toText)
 
+--| A boolean hole reads back what it shows.
+theorem Http.Hole.boolReadShow ∀ (name: Text) (value: Bool):
+    (Http.Hole.bool name).read ((Http.Hole.bool name).show value) = Some value :=
+  match value with | True | False => byComputing
+
 --| A text hole reads back what it shows, when that can be a segment: the
 --| empty text, `.` and `..` have no address to be read back from.
 theorem Http.Hole.textReadShow ∀ (name text: Text)
@@ -657,6 +728,11 @@ def Http.Tests.admin: Http.Routes e := [
   Http.Route.on Get (Http.Tests.Paths.parcelsOf |> .request) ((user, request) =>
     Http.ok "${(request.headers.get "x-user").getOrElse "nobody"} reads ${user}'s parcels"),
   Http.Route.on Post Http.Tests.Paths.refund (id => Http.ok "refunds ${id.value}")
+]
+
+def Http.Tests.toolRoutes: Http.Routes e := [
+  Http.Route.on Get (Http.Path.from "tools" |> .query (Http.Hole.bool "available")) (wanted =>
+    Http.ok (wanted.map Bool.not))
 ]
 
 def Http.Tests.parcelRoutes: Http.Routes e := [
@@ -770,6 +846,29 @@ test "Routes: a number in an address has one spelling, so a zero in front is ano
       == [Some (Http.Tests.parcel 7, 3), None, None]
     ∧ ["7", "07", "0", "00", "", "७"].map Http.Hole.readNat == [Some 7, None, Some 0, None, None, None]
 
+test "Routes: a boolean hole takes true and false and nothing else, and a route says which it wants" :=
+  [
+    Http.Test.get "/tools?available=true",
+    Http.Test.get "/tools?available=false",
+    Http.Test.get "/tools",
+    Http.Test.get "/tools?available=True",
+    Http.Test.get "/tools?available=1",
+    Http.Test.get "/tools?available="
+  ].map
+    (request =>
+      let response := Http.answer Http.Tests.toolRoutes.respond request
+      (response.status.code, response.body.toText.getOrElse "not UTF-8"))
+    == [
+      (200, "false"),
+      (200, "true"),
+      (200, "null"),
+      (400, Http.Tests.refusal "bad_query" "available isn't a Bool"),
+      (400, Http.Tests.refusal "bad_query" "available isn't a Bool"),
+      (400, Http.Tests.refusal "bad_query" "available isn't a Bool")
+    ]
+    ∧ Http.Tests.toolRoutes.describe == ["GET /tools ?available: Bool"]
+    ∧ ["true", "false", "TRUE", " true", ""].map (Http.Hole.bool "b").read == [Some True, Some False, None, None, None]
+
 test "Routes: a text hole holding nothing, . or .. has no address" :=
   ["", ".", "..", "...", "a.b"].map (user =>
     (Http.Tests.Paths.parcelsOf.link user, Http.Tests.Paths.parcelsOf.address user))
@@ -782,6 +881,26 @@ test "Routes: a text hole holding nothing, . or .. has no address" :=
     ]
     ∧ ["", ".", ".."].map (user => Http.Tests.Paths.parcelsOf.parse (Http.Tests.Paths.parcelsOf.link user))
       == [None, None, None]
+test "Routes: a request made from a path is answered by the route on it, holes known only at run time" :=
+  [7, 8].map (id => (Http.Request.to Get Http.Tests.Paths.event (Http.Tests.parcel id, 2)).map Http.Tests.told)
+    == [Some (200, "\"parcel 7 event 2\""), Some (200, "\"parcel 8 event 2\"")]
+test "Routes: a request made from a path carries its query and its body" :=
+  let ask: Http.Tests.Ask := { postcode = "IV27 4AA", grams = 1000 }
+  let quotes := Http.Path.from "quotes" |> .body Http.Tests.Ask
+  (Http.Request.to Post quotes ask).map (request =>
+    (request.path, Throw.toOption (() => request.json Http.Tests.Ask), quotes.link ask))
+    == Some (["quotes"], Some ask, "/quotes")
+    ∧ (Http.Request.to Get Http.Tests.Paths.search (Some Http.Tests.Stage.Booked)).map (.query)
+      == Some [("status", "booked")]
+    ∧ Http.Tests.told (Http.Test.to Post quotes ask) == (200, "\"quote 1000\"")
+test "Routes: a request made from a path with .request takes that request's headers" :=
+  let held := (Http.Test.get "/").withHeader "x-user" "ada"
+  (Http.Request.to Get (Http.Tests.Paths.parcelsOf |> .request) ("grace", held)).map (request =>
+    Http.Tests.told { request | path = ["admin", ..request.path] })
+    == Some (200, "\"ada reads grace's parcels\"")
+test "Routes: holes with no address make no request" :=
+  ["", ".", "..", "a.b"].map (user => (Http.Request.to Get Http.Tests.Paths.parcelsOf user).isSome)
+    == [False, False, False, True]
 test "Routes: routes.answer is one request to its answer, refusals and all" :=
   [Http.Test.get "/parcels/7", Http.Test.get "/nowhere", Http.Test.postText "/quotes" "{"].map (request =>
     (Http.Tests.parcelRoutes.answer request).status.code)

@@ -45,6 +45,9 @@ test "the listing" :=
 test "links come from the same paths" :=
   [Paths.book.link (Shelf 3, 7), Paths.search.link (Some "war & peace")]
     == ["/shelves/3/books/7", "/books?title=war%20%26%20peace"]
+test "and requests, for holes known only when the test runs" :=
+  [3, 4].map (shelf => Http.answer routes.respond (Http.Test.to Get Paths.book (Shelf shelf, 7)))
+    == [Http.ok "book 7 on shelf 3", Http.ok "book 7 on shelf 4"]
 -- end routes-tests
 
 -- begin routes-hidden

@@ -253,6 +253,10 @@ pub struct Ctx<'e> {
     /// The call whose automatic argument is being proved, named in an
     /// `E-AUTO-FALSE` message (`auto.rs`).
     pub(crate) auto_call: Option<crate::auto::Wanted>,
+    /// The record literal's field whose written value, `byComputing` alone,
+    /// is being checked: its error may say the field can be left out
+    /// (`rfl_against_other`).
+    pub(crate) by_computing_field: Option<String>,
     /// The left side of the `∧` or `∨` whose right side asked for the
     /// automatic argument being proved, for `E-AUTO-STUCK` (`auto.rs`).
     pub(crate) auto_beside: Option<Rc<crate::auto::Beside>>,
@@ -458,6 +462,7 @@ impl Saved {
             reify_display: c.reify_display.clone(),
             cases: c.cases.clone(),
             auto_call: None,
+            by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
             guard_facts: Vec::new(),
@@ -822,8 +827,12 @@ mod tests {
         // `a: Type0`, `ok: n = n`, `n: Type0`, proving `Type0 = Type0`.
         let cx = Ctx::from_parts(
             &e,
-            (0..3).map(Value::var).collect(),
-            vec![type0(), eq(Value::var(2), Value::var(2)), type0()],
+            (0..3).map(Value::var_unmarked).collect(),
+            vec![
+                type0(),
+                eq(Value::var_unmarked(2), Value::var_unmarked(2)),
+                type0(),
+            ],
             vec!["a".into(), "ok".into(), "n".into()],
             span(),
         );
@@ -839,7 +848,7 @@ mod tests {
         let e = Elaborator::new();
         let cx = Ctx::from_parts(
             &e,
-            vec![Value::var(0)],
+            vec![Value::var_unmarked(0)],
             vec![Value::Sort(Sort::Type(0))],
             vec!["b".into()],
             span(),
@@ -848,7 +857,7 @@ mod tests {
         let Term::Meta(m) = *meta.spine().0 else {
             panic!("an unknown")
         };
-        cx.metas().set_meta_instance(m, Value::var(0));
+        cx.metas().set_meta_instance(m, Value::var_unmarked(0));
         assert_eq!(cx.show(&cx.eval(&meta).expect("evaluates")), "b");
     }
 
@@ -952,7 +961,7 @@ mod tests {
         let source = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/check.rs"));
         let line = source
             .lines()
-            .position(|l| l.contains("Ok(unify(&self.u(), self.level(), a, b)?)"))
+            .position(|l| l.contains("Ok(unify(&self.u_typed(), self.level(), a, b)?)"))
             .map(|i| i + 1)
             .expect("the wrapper's forwarding line");
         let wrapper = format!("{this_file}:{line}");

@@ -1098,9 +1098,9 @@ pub(super) fn by_instance(
         return Ok(false);
     };
     let mut opened_args: Vec<Value> = args.iter().cloned().collect();
-    opened_args[open] = Value::var(level);
+    opened_args[open] = Value::var_unmarked(level);
     let mut opened = scope.to_vec();
-    opened.push(Elim::App(Value::var(level), Icit::Explicit));
+    opened.push(Elim::App(Value::var_unmarked(level), Icit::Explicit));
     let trail = g.store.meta_trail.borrow().len();
     if solve(
         g,
@@ -1315,7 +1315,7 @@ pub(super) fn types_apart(
         if depth == 0 {
             return Ok(false);
         }
-        let fresh = Value::var(level);
+        let fresh = Value::var_unmarked(level);
         return Ok(types_apart(g, level, d1, d2, depth - 1)?
             || types_apart(
                 g,

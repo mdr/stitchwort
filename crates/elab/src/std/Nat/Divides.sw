@@ -308,6 +308,34 @@ theorem Nat.subModSelf ∀ (column width: Nat) (past: width ≤ column): (column
       let shifted := Nat.modAddMul (column - Succ n) 1 (Succ n)
       rewrite back at shifted then Eq.flipped shifted
 
+--| Adding `z` to `x` without changing its remainder by `m` means `m` divides
+--| `z`: the converse of [`Nat.modAddOfModZero`].
+--|
+--| Proof idea: replace `x` and `z` by their remainders, both below `m`. Their
+--| sum is below `2 * m`, so its remainder is the sum itself or the sum less
+--| `m`; either way, being `x % m` again forces `z % m` to 0.
+theorem Nat.modZeroOfModAddSame ∀ (x z m: Nat) (same: (x + z) % m = x % m): z % m = 0 := match m with
+  | Zero =>
+    let sum := Nat.modZero (x + z)
+    let alone := Nat.modZero x
+    rewrite Nat.modZero z then arithmetic
+  | Succ k =>
+    let rest := z % Succ k
+    let column := x % Succ k
+    let restBelow: rest < Succ k := Nat.modLess z (Succ k) cases
+    let columnBelow: column < Succ k := Nat.modLess x (Succ k) cases
+    let wrapped: (column + rest) % Succ k = column := calc (column + rest) % Succ k
+      _ = (x + rest) % Succ k := Nat.modAddMod x rest (Succ k)
+      _ = (x + z) % Succ k := Nat.addModMod x z (Succ k)
+      _ = column := same
+    if fits: column + rest < Succ k then
+      let small := Nat.modSmall (column + rest) (Succ k) fits
+      arithmetic
+    else
+      let over := Nat.subModSelf (column + rest) (Succ k) arithmetic
+      let small := Nat.modSmall (column + rest - Succ k) (Succ k) arithmetic
+      arithmetic
+
 --| Stepping a counter that wraps at `d`: from a position `a < d`, one step
 --| then `n` more cross the same number of multiples of `d` as `Succ n` steps
 --| from `a`. The first step crosses one (the `Bool.toNat`) exactly when it

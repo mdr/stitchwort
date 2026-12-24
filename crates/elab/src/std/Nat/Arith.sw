@@ -847,6 +847,18 @@ theorem Nat.divMonoLeft ∀ (a b d: Nat) (below: a ≤ b): a / d ≤ b / d := ma
 theorem Nat.mulAddDivSmall ∀ (row width column: Nat) (small: column < width): (row * width + column) / width = row :=
   Nat.divUnique (row * width + column) width row column small byComputing
 
+--| Dividing `remainder + quotient * divisor` by `divisor` gives back both
+--| parts when `remainder < divisor`: [`Nat.divAddMul`] and [`Nat.modAddMul`]
+--| at a small first term, together.
+theorem Nat.divModAddMulSmall ∀ (divisor quotient remainder: Nat)
+    (small: remainder < divisor):
+    (remainder + quotient * divisor) / divisor = quotient ∧ (remainder + quotient * divisor) % divisor = remainder :=
+  let split := Nat.addComm remainder (quotient * divisor)
+  (
+    Nat.divUnique (remainder + quotient * divisor) divisor quotient remainder small split,
+    Nat.modUnique (remainder + quotient * divisor) divisor quotient remainder small split
+  )
+
 --| A cell number below the grid's size has its row below the height: dividing
 --| a number below `w * h` by `w` gives less than `h`.
 theorem Nat.divLtOfLtMul ∀ (i w h: Nat) (below: i < w * h): i / w < h := Nat.ltOfNotLe h (i / w) (notLe =>

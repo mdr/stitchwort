@@ -331,10 +331,10 @@ pub(super) fn abstract_once(
     else {
         return Ok(false);
     };
-    let env: Vec<Value> = (0..=level).map(Value::var).collect();
+    let env: Vec<Value> = (0..=level).map(Value::var_unmarked).collect();
     let body = eval(g, &env, &abstracted)?;
     let mut opened = spine.to_vec();
-    opened[at] = Elim::App(Value::var(level), icit);
+    opened[at] = Elim::App(Value::var_unmarked(level), icit);
     let trail = g.store.meta_trail.borrow().len();
     if solve(g, level + 1, m, &opened, &body)?
         && unify(
@@ -753,7 +753,7 @@ pub(super) fn rename_under(
 ) -> Renamed<Term> {
     let mut renaming = renaming.clone();
     renaming.insert(cod, dom);
-    let body = closure.apply(g, Value::var(cod))?;
+    let body = closure.apply(g, Value::var_unmarked(cod))?;
     rename_in(g, size, m, &renaming, dom + 1, cod + 1, &body, in_call)
 }
 

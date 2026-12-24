@@ -2523,7 +2523,7 @@ impl Elaborator {
                     let (ty, _) = crate::check::check_type(cx, &expr)?;
                     let ty = cx.eval(&ty)?;
                     cx.bind(&h.name, ty);
-                    env.push(Value::var(e.level));
+                    env.push(Value::var_unmarked(e.level));
                 }
                 let names = fact_names(hypotheses, facts.len());
                 for (i, (name, fact)) in names.iter().zip(facts).enumerate() {
@@ -2534,7 +2534,7 @@ impl Elaborator {
                     let ty = cx.eval(&ty)?;
                     cx.bind(name, ty);
                     env.push(match i.checked_sub(arm_facts) {
-                        Some(k) => Value::var(guards[k]),
+                        Some(k) => Value::var_unmarked(guards[k]),
                         None => Value::Sort(Sort::Prop),
                     });
                 }

@@ -214,7 +214,7 @@ impl Elaborator {
             return Err(wrong(cx, &value));
         }
         for (i, arg) in args[..np].iter().enumerate() {
-            if !cx.unify(arg, &Value::var(i))? {
+            if !cx.unify(arg, &cx.env[i])? {
                 return Err(wrong(cx, &value));
             }
         }

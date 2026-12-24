@@ -1,0 +1,6 @@
+# Starts a program with SIGINT and SIGQUIT at their defaults: a shell's
+# background job has them ignored, which a terminal's foreground job hasn't.
+import os, signal, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+signal.signal(signal.SIGQUIT, signal.SIG_DFL)
+os.execv(sys.argv[1], sys.argv[1:])
