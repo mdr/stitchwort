@@ -269,13 +269,13 @@ fn parse_value<'a>(tokens: &[Token<'a>], at: &mut usize) -> Result<Tree<'a>, Str
 
 #[cfg(test)]
 mod tests {
-    use stitchwort_syntax::{DEFAULT_STACK, SourceMap, parse_module_as_written};
+    use stitchwort_syntax::{DEFAULT_STACK, SourceMap, parse_module_within};
 
     use super::*;
 
     fn module(text: &str) -> Module {
         let file = SourceMap::new().add("t.sw", text);
-        parse_module_as_written(file, text, DEFAULT_STACK).expect("parses")
+        parse_module_within(file, text, DEFAULT_STACK).expect("parses")
     }
 
     fn same(a: &str, b: &str) -> bool {

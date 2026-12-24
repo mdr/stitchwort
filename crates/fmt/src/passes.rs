@@ -16,9 +16,7 @@
 use std::ops::Range;
 
 use stitchwort_syntax::tree::{Element, Node, NodeKind, SyntaxFile};
-use stitchwort_syntax::{
-    DEFAULT_STACK, FileId, SourceMap, Tok, parse_module_as_written, parse_tree,
-};
+use stitchwort_syntax::{DEFAULT_STACK, FileId, SourceMap, Tok, parse_module_within, parse_tree};
 
 pub use crate::merge::merge_parameters;
 pub use crate::parens::drop_parens;
@@ -257,7 +255,7 @@ pub fn trailing_comma(tree: &SyntaxFile, text: &str) -> Vec<Edit> {
             });
             let parses = |candidate: &str| {
                 let file = SourceMap::new().add("candidate.sw", candidate);
-                parse_module_as_written(file, candidate, DEFAULT_STACK).is_ok()
+                parse_module_within(file, candidate, DEFAULT_STACK).is_ok()
             };
             let closer = &tokens[first_token(*closer)];
             let mut candidate = text.to_string();
