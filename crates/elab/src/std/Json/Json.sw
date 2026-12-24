@@ -29,10 +29,7 @@ import Json.Whole (Whole, Fraction, TooBig)
 --|   7493 §2.1 forbids it): a `Text` holds only Unicode scalar values;
 --| - a byte order mark at the start (§8.1 lets a parser ignore one);
 --| - arrays and objects nested more than [`Json.maxDepth`] deep (§9 lets a
---|   parser set a limit);
---| - a number with more than [`Json.maxDigits`] digits in a row (§9 lets a
---|   parser limit range and precision): building a number costs more than
---|   its length, so a million digits would cost minutes.
+--|   parser set a limit).
 --|
 --| It has no limit on a text's size or a string's length.
 
@@ -93,8 +90,13 @@ def Json.Number.whole (number: Json.Number): Json.Whole :=
         let places := before + 1
         if places ≥ count then Fraction
         else
-          let unit := 10.pow places
-          if size % unit == 0 then Json.Whole.bounded number.digits.isNeg (size / unit) else Fraction
+          -- Whole if the last `places` digits are zeros, and then the
+          -- digits before them: asked of the digits' text, since ten to
+          -- the `places` costs the square of `places` to work out, and a
+          -- stranger chooses how long a fraction is.
+          let MkPair front back := size.toText.toList.splitAt (count - places)
+          if back.all (== '0') then Json.Whole.bounded number.digits.isNeg ((Text.fromList front).toNat.getOrElse 0)
+          else Fraction
 
 --| The whole number of this sign and size, if it is within the bounds.
 def Json.Whole.bounded (negative: Bool) (size: Nat): Json.Whole :=
@@ -273,6 +275,24 @@ test "Json: numbers are written as kept" :=
 test "Json: a string's quote, backslash and control characters are escaped, and nothing else" :=
   Json.quote "a\"b\\c\n\t\u{8}\u{c}\r\u{1}\u{1f}/é\u{1F600}\u{7f}"
     == "\"a\\\"b\\\\c\\n\\t\\b\\f\\r\\u0001\\u001f/é\u{1F600}\u{7f}\""
+
+--| A number with a fraction as a whole number, by the power of ten: what
+--| [`Json.Number.whole`] gives without working the power out.
+def Json.Tests.wholeByPower (digits: Int) (places: Nat): Json.Whole :=
+  let size := digits.natAbs
+  if size == 0 then Whole 0
+  else if places ≥ size.toText.length then Fraction
+  else if size % 10.pow places == 0 then Json.Whole.bounded digits.isNeg (size / 10.pow places)
+  else Fraction
+
+test "Json: a number with a fraction is whole as the power of ten says, over digits, signs and places" :=
+  let sizes := [0, 1, 7, 10, 90, 100, 105, 1200, 12000, 12005, 7000000, 9007199254740991, 9007199254740992,
+    90071992547409910, 90071992547409920000, 90071992547409910000, 123456789012345678901234567890000000000,
+    100000000000000000000000000000000000000000]
+  let numbers := sizes.flatMap (size =>
+    [size.toInt, size.toInt.neg].flatMap (digits => (List.range 1 44).map (places => (digits, places))))
+  numbers.all ((digits, places) =>
+    Json.Number.whole { digits, exponent = places.toInt.neg } == Json.Tests.wholeByPower digits places)
 
 test "Json: whole numbers, from the digits and the exponent" :=
   [
