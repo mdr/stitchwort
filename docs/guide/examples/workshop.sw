@@ -106,6 +106,10 @@ def Schema.current: Sql.Schema := {
 
 theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
 theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
+
+--| The service's tables, for `main` to give to `Sql.overPostgres`, which
+--| compares them with the schema once more when the service starts.
+def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 -- end schema
 
 -- begin queries
@@ -366,6 +370,6 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
     Clock.real (() =>
       Env.real (() =>
         let settings := Settings.read ()
-        Sql.overPostgres settings.database Schema.current (notes := noted) (() =>
+        Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
           Http.serveWith (port := settings.port) (request => respond request))))))
 -- end main

@@ -145,6 +145,10 @@ theorem mechanicsFit: Mechanics.table.faults Schema.current = [] := byDecision
 theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
 theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
 
+--| The service's tables, for `main` to give to `Sql.overPostgres`, which
+--| compares them with the schema once more when the service starts.
+def Tables.all: List Sql.Described := [Mechanics.table.described, Jobs.table.described, Charges.table.described]
+
 -- begin waiting
 --| The unfinished jobs nobody has taken on, the oldest first.
 def waiting: Sql.Ordered Shop Job Job :=
@@ -257,5 +261,5 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
   Entropy.system (() =>
     Clock.real (() =>
       Env.real (() =>
-        Sql.overPostgres (Postgres.Settings.fromEnv "WORKSHOP_DB") Schema.current (() =>
+        Sql.overPostgres (Postgres.Settings.fromEnv "WORKSHOP_DB") Schema.current (tables := Tables.all) (() =>
           Http.serveWith (port := 8080) (request => respond request))))))

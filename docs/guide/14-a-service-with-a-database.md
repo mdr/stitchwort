@@ -111,13 +111,17 @@ def Schema.current: Sql.Schema := {
 
 theorem jobsFit: Jobs.table.faults Schema.current = [] := byDecision
 theorem chargesFit: Charges.table.faults Schema.current = [] := byDecision
+
+--| The service's tables, for `main` to give to `Sql.overPostgres`, which
+--| compares them with the schema once more when the service starts.
+def Tables.all: List Sql.Described := [Jobs.table.described, Charges.table.described]
 ```
 
 `Schema.current` is the database's tables as they should be, as plain data: names, kinds, keys. It is a second description of the same tables, and it has two uses.
 
-The first is here. `Jobs.table.faults Schema.current` lists what a table's description says that the schema doesn't, and the two theorems say the list is empty. Rename a column in the schema and the theorem fails when the file is checked, with the list as its message. So the Stitchwort side can't fall behind the schema without the build saying so.
+The first is here. `Jobs.table.faults Schema.current` lists what a table's description says that the schema doesn't, and the two theorems say the list is empty. Rename a column in the schema and the theorem fails when the file is checked, with the list as its message. So the Stitchwort side can't fall behind the schema without the build saying so, as long as each table has its theorem. Nothing in the language asks for one, so the tables are also put in a list, `Tables.all`, which `main` gives to the service's start.
 
-The second use is when the service starts, when the schema is compared with the real database: that is in "The same program on PostgreSQL". There too you will see that this value is normally written by a tool from the migrations, not by hand.
+The second use is when the service starts. The schema is compared with that list and with the real database: that is in "The same program on PostgreSQL". There too you will see that this value is normally written by a tool from the migrations, not by hand.
 
 ## Queries and writes
 
@@ -444,7 +448,7 @@ def main (): {IO, Fail, Partial} () := Net.real (() =>
     Clock.real (() =>
       Env.real (() =>
         let settings := Settings.read ()
-        Sql.overPostgres settings.database Schema.current (notes := noted) (() =>
+        Sql.overPostgres settings.database Schema.current (tables := Tables.all) (notes := noted) (() =>
           Http.serveWith (port := settings.port) (request => respond request))))))
 ```
 
@@ -461,7 +465,11 @@ stop: the database has none of this program's tables: run the migrations on it, 
 
 That is this chapter's service started on an empty database; [Running it](#running-it) has the command filled in. On a database where only some of the migrations have run, the list names each file that has not.
 
-Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects. A service never runs statements against tables other than the ones its theorems were about.
+Differences that can't change what a statement means (an extra table, an extra column that may be null) are *notes*, which `notes := noted` prints. So there are two checks in a chain: the tables fit the schema, proved when the program is compiled; and the schema fits the database, checked when it connects.
+
+The first can be forgotten, so `tables := Tables.all` has it made at the start as well. A listed table that differs from the schema stops the service before it connects, theorem or no theorem. A table of the schema that isn't in the list is a note, and so is giving no list at all.
+
+With both checks made, a service never runs statements against tables other than the ones its theorems were about.
 
 **Migrations.** The tables are made by numbered SQL files; this service has one, [examples/workshop/migrations/0001_workshop.sql](examples/workshop/migrations/0001_workshop.sql), two `create table` statements. They are run by a program of their own, [examples/workshop-migrate.sw](examples/workshop-migrate.sw), a few lines round `Sql.Migrate.command`:
 
@@ -537,7 +545,7 @@ The first file has run, so it is never edited again. What to do now, in order:
    ```
 
    It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`.
-2. Check the program, and fix what no longer fits. `jobsFit` fails and names the column `jobs.mechanic`; once `Job` has the field, so does each place that builds a `Job`. A new table needs its own `faults` theorem, which nothing reminds you to write.
+2. Check the program, and fix what no longer fits. `jobsFit` fails and names the column `jobs.mechanic`; once `Job` has the field, so does each place that builds a `Job`. A new table needs its own `faults` theorem and a place in `Tables.all`. Nothing asks for them when the program is checked; the service's notes at the start name a table of the schema that isn't in the list.
 3. Run the tests: they need no database.
 4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
 
@@ -777,9 +785,9 @@ On a database the text is what runs. The model can't run SQL, so `meaning` gives
 <!-- output: audit workshop.sw --no-search -->
 ```
 ✓ everyRequestKeepsCharged
-    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:205) gives to the text `latestText`, which nothing checks against the text
 ✓ everyMixtureKeepsCharged
-    rests on the meaning `latest` (workshop.sw:201) gives to the text `latestText`, which nothing checks against the text
+    rests on the meaning `latest` (workshop.sw:205) gives to the text `latestText`, which nothing checks against the text
 What `main` trusts beyond the kernel (each explained by `--trust`):
   outside itself, it can do 17 things:
     IO.print, clock.now, clock.elapsed, clock.pause, env.get, entropy.bytes, net.listen, net.accept,

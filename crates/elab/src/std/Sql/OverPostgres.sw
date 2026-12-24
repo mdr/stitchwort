@@ -68,8 +68,15 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| remembered, so the next operation looks again, and a database put
 --| right is found right without a restart.
 --|
---| Only a server that can't be reached, or doesn't pass the check, when
---| the handler starts is the handler's own `Fail`: the program inside is
+--| **The program's tables** can be behind the schema too, when no theorem
+--| says that their [`Sql.Table.faults`] are none. Those given as `tables`
+--| are compared with it once, at the start, before anything is sent, and
+--| a difference stops the handler. The notes name each table of the
+--| schema that was not given.
+--|
+--| Only what is wrong when the handler starts is the handler's own
+--| `Fail`: tables that differ from the schema, a server that can't be
+--| reached, or one that doesn't pass the check; the program inside is
 --| then never run.
 --|
 --| **Only [`Sql.transaction`] begins a transaction.** A mark needs a
@@ -419,28 +426,37 @@ def Sql.Live.beginning
 --| fails, the connection is closed and the handler fails with its reason.
 --| A later connection's notes are not passed on.
 --|
+--| `tables` are the program's tables, `[Jobs.table.described,
+--| Charges.table.described]`: each is compared with `schema` before the
+--| first connection is made ([`Sql.Schema.compared`]). A difference is a
+--| stop, which `accepted` can pass. A table of the schema that isn't
+--| given is a note, and so is giving none.
+--|
 --| The handler needs the network, the clock and random bytes (a
 --| password sign-in's nonce), and `prog` may use all three itself: a
 --| token or an id from [`Entropy.bytes`] comes from the same handler
 --| that is round this one. A `prog` that uses none of them needn't
 --| name them.
 --|
---| The handler itself fails, with `Fail`, only when no connection that
---| passes the check can be made at the start. After that a broken database fails the operation
---| that met it, where the program asked; see the top of this file for
+--| The handler itself fails, with `Fail`, only at the start: when a table
+--| given differs from the schema, or no connection that passes the check
+--| can be made. After that a broken database fails the operation that
+--| met it, where the program asked; see the top of this file for
 --| what is sent, what is sent again, and what each failure says of what
 --| was saved.
 def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema) (tries: Nat := 3) (accepted: List Text := [])
-    (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
+    (tables: List Sql.Described := []) (notes: List Text → {Net, Clock, Entropy, Fail | e} () := _ => ())
     (prog: () → {Sql db, Net, Clock, Entropy, Fail | e} a):
     {Net, Clock, Entropy, Fail | e} a :=
   let door: Sql.Door := { settings, schema, accepted }
   let attempts := tries.max 1
+  let own := (schema.compared tables).allowing accepted
+  (if own.stops.isEmpty then () else Fail.fail "the program's tables are not what the schema says:\n${own.describe}")
   match door.connect with
     | Err why => Fail.fail why
     | Ok (connection, noted) =>
       -- A `notes` that fails stops the handler before the program starts: not with a connection held.
-      (match Fail.toResult (() => notes noted) with
+      (match Fail.toResult (() => notes (own.notes ++ noted)) with
         | Ok _ => ()
         | Err why =>
           let _ := connection.close

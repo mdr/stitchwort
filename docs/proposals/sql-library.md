@@ -467,6 +467,23 @@ can still write a table inside it: it is not looked for. Only the
 schema `public` is read; inheritance children and the server's
 `search_path` are not looked at.
 
+### The program's tables, compared at the start too (SW-8138)
+
+The `faults` theorems can be left out, and nothing said so: a service
+whose tables were a column behind its schema was checked, started and
+served. `Sql.overPostgres` now takes `tables := [Jobs.table.described,
+…]` and compares them with the schema before it connects. A difference is
+a stop, which `accepted` can pass. A table of the schema that isn't given
+is a note, and so is giving no list, so a program that says nothing of its
+tables runs as before and is told at every start (by `notes`).
+
+It is a note and not a stop because a program may use only some of a
+database's tables. Two other places were looked at. A type that asks for
+the proofs (`Sql.overPostgres` taking `faults = []` for each table) would
+refuse every program that has none today, and still couldn't see a table
+left out. A line from the `schema` command would be printed once, to
+whoever ran it, and the command doesn't know the program's tables.
+
 ### The migrations in the schema file (SW-8012)
 
 `Sql.Schema` has a second field, `migrations: List Sql.Schema.Migration
