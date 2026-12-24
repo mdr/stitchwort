@@ -3,6 +3,8 @@
 //! function values. Pure code only: it refuses `Delay`'s constants. Not the
 //! stage 2 machine, and not part of the crate's interface.
 
+mod bytes;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -24,6 +26,8 @@ pub enum V {
     Ctor(u32, Rc<[V]>),
     /// An `Array`: copied on every change, which the reference doesn't mind.
     Array(Rc<Vec<V>>),
+    /// A `Bytes`: its list of bytes, with no shared buffer behind a piece.
+    Bytes(Rc<[u8]>),
     Fun(Rc<Fun>),
     Erased,
 }
@@ -870,9 +874,7 @@ impl<'p> Interp<'p> {
                     FloatPrim::Bits => V::Nat(BigUint::from(a?)),
                 }
             }
-            // `Bytes`' natives are tested against their definitions on the
-            // real runners (the CLI's `running::bytes`).
-            PrimOp::Bytes(b) => return Err(format!("this interpreter has no `Bytes`: {b:?}")),
+            PrimOp::Bytes(b) => bytes::native(b, &args)?,
         })
     }
 }
