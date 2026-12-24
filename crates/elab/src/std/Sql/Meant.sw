@@ -64,31 +64,15 @@ type Sql.Meant (schema: Sql.Schema) (db: Type) (input: Type) (row: Type) = {
 --| (`way.arrange`), so that a test run both ways round catches a program
 --| leaning on an order the database doesn't promise.
 --|
---|   import Std (Fail, Sql, byDecision)
---|   import Std.Sql.Kind (TextKind)
---|   import Std.Sql.Way (Kept, Reversed)
+--| With `schema` and `others` as at [`Sql.Checked.fetch`]:
 --|
---|   def schema: Sql.Schema := {
---|     tables = [
---|       {
---|         name = "seats",
---|         columns = [{ name = "who", kind = TextKind, nullable = False }],
---|         key = ["who"],
---|         unique = [],
---|         references = []
---|       }
---|     ]
---|   }
+--|   import Std.Sql.Way (Reversed)
 --|
---|   def others: Sql.Meant schema (List Text) Text Text :=
---|     ({
---|       written = Sql.written "select who from seats where who <> $1" (Sql.Shape.of ((who: Text) => who) |> .column "who" (who => who)),
---|       fits = byDecision
---|     }: Sql.Checked schema Text Text)
---|       |> .meaning (me way seats => way.arrange (seats.filter (who => !(who == me))))
+--|   def othersMeant: Sql.Meant schema (List Text) Text Text :=
+--|     others.meaning (me way seats => way.arrange (seats.filter (who => !(who == me))))
 --|
 --|   test "on the model the meaning answers" :=
---|     (Sql.onModel ["ada", "bob", "cy"] Reversed (() => Fail.toResult (() => others.fetch "ada"))).snd == Ok ["cy", "bob"]
+--|     (Sql.onModel ["ada", "bob", "cy"] Reversed (() => Fail.toResult (() => othersMeant.fetch "ada"))).snd == Ok ["cy", "bob"]
 def Sql.Checked.meaning [schema: Sql.Schema]
     (checked: Sql.Checked schema input row) (means: input → Sql.Way → db → List row):
     Sql.Meant schema db input row :=

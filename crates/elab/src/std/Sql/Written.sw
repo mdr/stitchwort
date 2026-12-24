@@ -911,7 +911,28 @@ type Sql.Checked (schema: Sql.Schema) (input: Type) (row: Type) = {
 --| The text as a written statement, its parameters' kinds found from
 --| `input`; `shape` says how the answer's columns make a `row`.
 --|
---|   def latest: Sql.Checked Schema.current () Latest := {
+--|   import Std (Sql, byDecision)
+--|   import Std.Sql.Kind (IntegerKind, TextKind)
+--|
+--|   def schema: Sql.Schema := {
+--|     tables = [
+--|       {
+--|         name = "events",
+--|         columns = [
+--|           { name = "id", kind = IntegerKind, nullable = False },
+--|           { name = "parcel", kind = IntegerKind, nullable = False },
+--|           { name = "kind", kind = TextKind, nullable = False }
+--|         ],
+--|         key = ["id"],
+--|         unique = [],
+--|         references = []
+--|       }
+--|     ]
+--|   }
+--|
+--|   type Latest = { parcel: Nat, kind: Text }
+--|
+--|   def latest: Sql.Checked schema () Latest := {
 --|     written = Sql.written "select distinct on (parcel) parcel, kind from events order by parcel, id desc"
 --|       (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind),
 --|     fits = byDecision
