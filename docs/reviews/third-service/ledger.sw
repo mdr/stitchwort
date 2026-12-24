@@ -299,9 +299,9 @@ theorem getChangesNothing ∀ (settings: Settings) (request: Request) (ledger: L
     (allowed => rewrite looking)
     (
       Http.Route.skips _ _ _ (rewrite looking),
-      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error bad => rewrite looking),
       Http.Route.skips _ _ _ (rewrite looking),
-      Http.Route.onKeeps _ _ _ _ _ (last => rewrite looking) (error refused => rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (last => rewrite looking) (error bad => rewrite looking),
       Http.Route.fixedKeeps _ _ _ _ _ (rewrite looking),
       ()
     )

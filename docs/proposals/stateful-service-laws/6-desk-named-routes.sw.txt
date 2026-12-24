@@ -212,7 +212,7 @@ theorem lookingWritesNothing ∀ (settings: Settings) (request: Request) (desk: 
     (allowed => rewrite looking)
     (
       Http.Route.skips _ _ _ (rewrite looking),
-      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error bad => rewrite looking),
       Http.Route.skips _ _ _ (rewrite looking),
       ()
     )

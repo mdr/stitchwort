@@ -149,14 +149,15 @@ real library. What is still out of reach, and why:
   named list over the operations their handlers use
   ([the file](stateful-service-laws/6-desk-named-routes.sw.txt)), and
   proving mustn't reshape a program, so the guide's desk is as it was.
-- **A property that depends on a refusal's status** where a route has a
-  query or a body ("this service never answers 201 but from that
-  route"): `onKeeps` asks it of every refusal the path gives for the
-  request, and nothing yet says that the library's paths refuse only
-  with 400. A path of fixed segments and segment holes needs the lemma
-  that it never refuses.
-- **Routes under a prefix** (`..admin.under "admin"`): no lemma carries
-  `Keeps` through `under` or a spread.
+
+SW-7968 closed the other two gaps of that day. Every `Http.Path` now
+carries a proof that it refuses only with 400 (the field `refusesBadly`,
+proved where each kind of path is built), so `onKeeps` hands the route's
+proof `bad: error.status.code = 400`; a path of segments and segment
+holes is `Http.Path.Quiet` and `onQuietKeeps` asks nothing about
+refusals; and `Http.Routes.underKeeps` carries the proofs through
+`..admin.under "admin"`. `docs/guide/examples/notes.sw` proves "nothing
+but a POST is ever answered 201" over a query, two bodies and a prefix.
 
 ## 1. Twelve bugs, with sources
 
