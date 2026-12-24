@@ -34,6 +34,7 @@ impl<'e> Ctx<'e> {
             parts_as_written: false,
             failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
@@ -91,6 +92,7 @@ impl<'e> Ctx<'e> {
             parts_as_written: false,
             failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
@@ -224,6 +226,7 @@ impl<'e> Ctx<'e> {
         self.kinds.0.truncate(mark.level);
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
+        self.partial_helpers.retain(|(l, _)| *l < mark.level);
         self.guard_written.retain(|(l, _)| *l < mark.level);
         let scan = self.dictionary_scan.get_mut();
         if mark.level < scan.len {

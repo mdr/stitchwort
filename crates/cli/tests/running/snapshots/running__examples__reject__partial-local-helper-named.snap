@@ -5,6 +5,10 @@ expression: output
 [E-PARTIAL] Error: a computation that might not finish can't run here
     ╭─[ reject/partial-local-helper-named.sw:12:3 ]
     │
+ 10 │   let helper := (k: Nat) => spin k
+    │                             ───┬──  
+    │                                ╰──── it runs this, which is `Partial`
+    │ 
  12 │   helper n
     │   ────┬───  
     │       ╰───── `helper` is `Partial`: it might not finish

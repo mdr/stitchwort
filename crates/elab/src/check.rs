@@ -277,6 +277,9 @@ pub struct Ctx<'e> {
     /// arm), bound as `_`: the goal lists them under the context
     /// (display only).
     pub(crate) guard_facts: Vec<usize>,
+    /// The levels of the local helpers in scope that are partial with no
+    /// type written, each with what in its body is (messages only).
+    pub(crate) partial_helpers: Vec<(usize, Span)>,
     /// For some of [`Ctx::guard_facts`], the fact's type as written (a term
     /// in the context before its level), which the goal prints as it does a
     /// hypothesis's.
@@ -494,6 +497,7 @@ impl Saved {
             parts_as_written: false,
             failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
