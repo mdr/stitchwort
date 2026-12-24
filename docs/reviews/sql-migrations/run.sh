@@ -104,6 +104,11 @@ echo "== a column whose domain is never null, or is made from one that is, must 
 migrate schema 127.0.0.1 "$port" desk "$here/cases/needed" "$work/Needed.sw"
 
 echo
+echo "== moments and days are in the schema file, and a timestamp without a zone is not (SW-8146)"
+migrate schema 127.0.0.1 "$port" desk "$here/cases/times" "$work/Times.sw"
+grep -E '^import|name = ' "$work/Times.sw"
+
+echo
 echo "== create index concurrently beside another statement: refused before anything runs"
 createdb -h 127.0.0.1 -p "$port" -U desk beside
 migrate apply 127.0.0.1 "$port" desk beside "$here/cases/beside"

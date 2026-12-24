@@ -1,6 +1,6 @@
 import Sql.Way (Kept, Reversed)
 import Sql.Answer (Known, Cells, Broken)
-import Sql.Mark (Begin, Commit, TakeBack)
+import Sql.Mark (Begin, Commit, TakeBack, Spoil)
 import Sql.Wrong (NoColumn, NotOne)
 
 --| The `Sql` ability: a program's reads and writes of the database whose
@@ -89,7 +89,7 @@ type Sql.Answer (db: Type) =
   | Cells (heading: List (Text, Nat)) (rows: List (List (Option Text)))
   | Broken (why: Text) -- a real database gave no answer; the model never says this
 
---| What only [`Sql.transaction`] holds, and every [`Sql.Mark`] carries: a
+--| What only [`Sql.transaction`] holds, and every edge of one carries: a
 --| program can't make one, so it can't begin or end a transaction by
 --| hand. That is what lets a real database's handler run a transaction
 --| again: between a transaction's marks there is only the body
@@ -106,10 +106,17 @@ abstract type Sql.Closed = | Token
 --| A transaction's edges: its start, its end with everything saved, and
 --| its end with everything it saved taken back. Each needs a
 --| [`Sql.Closed`], so only [`Sql.transaction`] makes them.
+--|
+--| `Spoil` is no edge. It says that a read's answer didn't read, which
+--| only the program can find out: whatever is open can then only fail,
+--| even if the program catches the read's `Fail`. The library's reads
+--| send it ([`Sql.unreadable`]). A database's handler breaks the open
+--| transaction; outside one, and on the model, it changes nothing.
 type Sql.Mark =
   | Begin (closed: Sql.Closed)
   | Commit (closed: Sql.Closed)
   | TakeBack (closed: Sql.Closed)
+  | Spoil (why: Text)
 
 --| The operations, which are the library's own: a program reads with
 --| `fetch`, writes with `save` and joins them with [`Sql.transaction`].
@@ -118,7 +125,8 @@ type Sql.Mark =
 --| insert whose key the database makes, and answers the number made.
 --| `mark` is a transaction's
 --| edge; marks nest, an inner `TakeBack` undoing only what was saved
---| since its own `Begin`.
+--| since its own `Begin`. It also says that an answer didn't read
+--| (`Spoil`).
 --|
 --| Each can also answer that the database is broken (`Broken`, or `Err`
 --| with the reason), which `fetch`, `save` and [`Sql.transaction`] turn
@@ -130,15 +138,27 @@ ability Sql (db: Type) where
   add: Sql.Add db → {Sql db} Result (Result Nat Sql.Clash) Text
   mark: Sql.Mark → {Sql db} Result () Text
 
+--| Fails because a database's answer didn't read, naming the table, the
+--| column and what was wrong, and spoils the open transaction, if there is
+--| one: it then fails too, with the same reason, though the program catch
+--| this. Without that a program could catch the failure and have the
+--| transaction saved, which no theorem about the model has looked at.
+def Sql.unreadable (unread: Sql.Unread): {Sql db, Fail} a :=
+  let why := "the database's answer doesn't read: ${unread.words}"
+  let _ := Sql.mark (Spoil why)
+  Fail.fail why
+
 --| The read's answer. Fails only on a real database: when it is broken,
 --| or when what it sends back doesn't read as the read's rows (the tables
---| have changed under the program).
+--| have changed under the program, or a row holds what the program's type
+--| can't, such as a negative number for a `Nat`). Either way a
+--| transaction it was in can only fail.
 def Sql.Reading.fetch (reading: Sql.Reading db a): {Sql db, Fail} a := match Sql.ask reading.statement with
   | Known state way => reading.means way state
   | Cells heading rows =>
     match reading.read heading rows with
       | Ok answer => answer
-      | Err unread => Fail.fail "the database's answer doesn't read: ${unread.words}"
+      | Err unread => Sql.unreadable unread
   | Broken why => Fail.fail why
 
 --| Reads a database's rows one by one with `read`: the first row that
@@ -300,7 +320,8 @@ def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Thr
 type Sql.World (db: Type) = { now: db, kept: List db, way: Sql.Way }
 
 --| The world after a transaction's edge. A `Commit` or `TakeBack` with no
---| transaction open changes nothing.
+--| transaction open changes nothing, and nor does a `Spoil`: the
+--| model's answers all read.
 def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
   | Begin _ => { world | kept = [world.now, ..world.kept] }
   | Commit _ => { world | kept = world.kept.drop 1 }
@@ -308,6 +329,7 @@ def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
     match world.kept with
       | [] => world
       | [before, ..rest] => { world | now = before, kept = rest }
+  | Spoil _ => world
 
 --| Answers `prog` from the model, starting at `start`: the state left,
 --| then the result. A read is its meaning on the state now, arranged
@@ -338,15 +360,17 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
       | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
   go { now = start, kept = [], way }
 
---| What a transaction's edge is listed as by [`Sql.recording`].
+--| What a mark is listed as by [`Sql.recording`].
 def Sql.Mark.word: (mark: Sql.Mark) → Text
   | Begin _ => "begin"
   | Commit _ => "commit"
   | TakeBack _ => "take back"
+  | Spoil _ => "spoil"
 
 --| Passes every operation on to the handler outside, and lists what was
 --| sent, in order: each statement's text, and `begin`, `commit` or
---| `take back` for a transaction's edges. For a test of what a handler
+--| `take back` for a transaction's edges (and `spoil` after an answer that
+--| didn't read, which the model never gives). For a test of what a handler
 --| sends: `(Sql.onModel depot Kept (() => Sql.recording work)).snd.fst`.
 def Sql.recording (prog: () → {Sql db | e} a): {Sql db | e} (List Text, a) :=
   let go: List Text → {Sql db | e} (List Text, a) :=

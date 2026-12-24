@@ -1,0 +1,69 @@
+--- Sql.keeps
++++ Sql.keepsThroughFailures
+@@ -59,13 +59,13 @@
+ --| It keeps the rule, since the write does in whatever shop it finds. At the
+ --| gap the proof gives a pair: the rule holds there (`before`), and it holds
+ --| after the write in any later shop, `now`, that `kept` it.
+-theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
+-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => finished id pence))) :=
++theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id pence: Nat) (before: shop.Charged):
++    Sql.keepsThroughFailures Shop.Charged shop way why (() => Fail.toResult (() => Throw.toResult (() => finished id pence))) :=
+   match found: (jobById id).first.means way shop with
+     | None => before
+     | Some job => (
+       before,
+-      now kept =>
++      now why kept =>
+         match saved: (finish id pence).apply now with
+           | Ok after => finishCharged now after id pence kept saved
+           | Err clash => kept
+@@ -103,8 +103,8 @@
+ --| rule is kept. It is a theorem about the stand-in, so it would say too
+ --| little of a handler that asks twice, which could be given two prices, or
+ --| of a call that fails.
+-theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
+-    Sql.keeps Shop.Charged shop way (() =>
++theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (why: Text) (id pence: Nat) (before: shop.Charged):
++    Sql.keepsThroughFailures Shop.Charged shop way why (() =>
+       Fail.toResult (() => Throw.toResult (() => Parts.always pence (() => billed id)))) :=
+   match Sql.Closed.aroundIs with
+     | Witness closed same =>
+@@ -114,7 +114,7 @@
+           rewrite same then
+             (
+               before,
+-              now kept =>
++              now why kept =>
+                 match again: (jobById id).first.means way now with
+                   | None => kept
+                   | Some current =>
+--- Sql.keeps
++++ Sql.keepsThroughFailures
+@@ -61,8 +61,8 @@
+ def finishedTogether (id seconds: Nat): {Sql Event, Fail, Throw Text} () := Sql.transaction (() => finished id seconds)
+ 
+ --| In one transaction: kept.
+-theorem togetherKeeps ∀ (event: Event) (way: Sql.Way) (id seconds: Nat) (before: event.Fair):
+-    Sql.keeps Event.Fair event way (() => Fail.toResult (() => Throw.toResult (() => finishedTogether id seconds))) :=
++theorem togetherKeeps ∀ (event: Event) (way: Sql.Way) (why: Text) (id seconds: Nat) (before: event.Fair):
++    Sql.keepsThroughFailures Event.Fair event way why (() => Fail.toResult (() => Throw.toResult (() => finishedTogether id seconds))) :=
+   match Sql.Closed.aroundIs with
+     | Witness closed same =>
+       rewrite same then
+@@ -103,12 +103,12 @@
+ 
+ --| And the statement with others about is false. The runner is still in the
+ --| race when the handler reads, and has withdrawn when it writes.
+-theorem apartDoesNot: ¬(∀ (event: Event) (way: Sql.Way) (id seconds: Nat) => event.Fair
+-      → Sql.keeps Event.Fair event way (() => Fail.toResult (() => Throw.toResult (() => finished id seconds)))) :=
++theorem apartDoesNot: ¬(∀ (event: Event) (way: Sql.Way) (why: Text) (id seconds: Nat) => event.Fair
++      → Sql.keepsThroughFailures Event.Fair event way why (() => Fail.toResult (() => Throw.toResult (() => finished id seconds)))) :=
+   claimed =>
+-    let (_, others) := claimed (oneRunner False) Kept 1 9 (f none => Void.impossible none)
++    let (_, others) := claimed (oneRunner False) Kept "" 1 9 (f none => Void.impossible none)
+     let after: Event.Fair { oneRunner True | finishes = [{ runner = 1, seconds = 9 }] } :=
+-      others (oneRunner True) (f none => Void.impossible none)
++      others (oneRunner True) "" (f none => Void.impossible none)
+     match after _ (Inl byComputing) with
+       | (r, Inl same, _, running) =>
+         Void.impossible (Bool.falseNotTrue (rewrite <- same at running then running.flipped))

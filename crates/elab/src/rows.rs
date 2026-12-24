@@ -610,6 +610,81 @@ fn explain_defaulted(
 
 /// `unify::row_rule`, one test per row of its table, against the unifier
 /// directly (docs/proposals/effect-polymorphism.md §5.C.1).
+/// The note for unknown `m`, unsolved, when it is an implicit parameter of a
+/// handler (`db` of `Sql.overPostgres`) that its type writes only in the
+/// ability it handles (`Sql db`): nothing but a program that performs the
+/// ability can fix it. `None` for any other unknown, and where another
+/// unknown was made equal to it, as one that a performed operation left is.
+pub(crate) fn never_performed_note(e: &Elaborator, m: usize) -> Option<String> {
+    let (callee, param) = {
+        let metas = e.attempt.store.metas.borrow();
+        let meta = metas.get(m)?;
+        let linked = metas
+            .iter()
+            .any(|o| matches!(&o.solution, Some(Value::Neutral(Head::Meta(n), _)) if *n == m));
+        if linked {
+            return None;
+        }
+        (meta.callee?, meta.param.clone()?)
+    };
+    let def = e.kernel.def(callee);
+    let ability = handled_with(e, def.ty(), &param)?;
+    let callee = def.name();
+    Some(format!(
+        "`{callee}`'s implicit `{param}` is only in `{ability} {param}`, the ability it handles, and \
+         the program given never performs `{ability}`, so nothing says what `{param}` is. Write the \
+         program's type, as in `(…: () → {{{ability} T}} …)` with your own `T`, or give it with \
+         `[{param} := T]`"
+    ))
+}
+
+/// The ability in whose arguments alone `ty`'s implicit parameter `param` is
+/// mentioned, if there is one and the result type doesn't mention it (what
+/// `ty` ends in is what its caller sees, so the ability is handled).
+fn handled_with(e: &Elaborator, ty: &Term, param: &str) -> Option<String> {
+    let mut rest = ty;
+    loop {
+        let Term::Pi(x, icit, _, cod, _) = rest.strip_loc() else {
+            return None;
+        };
+        rest = cod;
+        if **x == *param && *icit == stitchwort_core::Icit::Implicit {
+            break;
+        }
+    }
+    let mut ability = None;
+    let mut ix = 0;
+    while let Term::Pi(_, _, dom, cod, _) = rest.strip_loc() {
+        let mut pending = vec![(&**dom, ix)];
+        while let Some((term, ix)) = pending.pop() {
+            let label = match term {
+                Term::Data(d, _) => e.tables.abilities.iter().find(|a| a.op_data == *d),
+                Term::App(..) => match term.spine().0 {
+                    Term::Def(id) => e.tables.abilities.iter().find(|a| a.res == *id),
+                    _ => None,
+                },
+                _ => None,
+            };
+            match (label, term) {
+                (Some(label), _) if term.mentions(ix) => {
+                    if ability.as_ref().is_some_and(|a| *a != label.name) {
+                        return None;
+                    }
+                    ability = Some(label.name.clone());
+                }
+                (Some(_), _) => {}
+                (None, Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..)) if *i == ix => {
+                    return None;
+                }
+                _ => term.for_each_child(|child, under| pending.push((child, ix + under))),
+            }
+        }
+        ix += 1;
+        rest = cod;
+    }
+    ability.filter(|_| !rest.mentions(ix))
+}
+
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;

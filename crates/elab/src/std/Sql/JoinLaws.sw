@@ -173,6 +173,57 @@ theorem Sql.From.groupMeans ∀ [auto eq: DecEq k] [auto stored: Sql.Stored k] (
     found with
     | Witness members (Both member same) => (members, member, same.flipped)
 
+--| What `least` answers is the value of some row, and at most the value
+--| of every row that has one: of moments, the earliest.
+theorem Sql.Expr.leastSound ∀ [auto extremal: Sql.Extremal a b] [auto ordered: Ord b] [auto plain: Sql.Plain b]
+    (expr: Sql.Expr row a) (rows: List row) (least: b)
+    (found: expr.least.of rows = Some least):
+    (∃ (r ∈ rows) => extremal.present (expr.column.get r) = Some least)
+      ∧ (∀ (r ∈ rows) (x: b) => extremal.present (expr.column.get r) = Some x → least <= x) :=
+  let (member, below) := List.minimumSome (expr.presents rows) least found
+  Both ((List.memFilterMap _ _ _).forward member) (r inRows x has =>
+    below x ((List.memFilterMap _ _ _).backward (r, inRows, has)))
+
+--| What `greatest` answers is the value of some row, and at least the
+--| value of every row that has one: of moments, the latest.
+theorem Sql.Expr.greatestSound ∀ [auto extremal: Sql.Extremal a b] [auto ordered: Ord b] [auto plain: Sql.Plain b]
+    (expr: Sql.Expr row a) (rows: List row) (greatest: b)
+    (found: expr.greatest.of rows = Some greatest):
+    (∃ (r ∈ rows) => extremal.present (expr.column.get r) = Some greatest)
+      ∧ (∀ (r ∈ rows) (x: b) => extremal.present (expr.column.get r) = Some x → x <= greatest) :=
+  let (member, above) := List.maximumSome (expr.presents rows) greatest found
+  Both ((List.memFilterMap _ _ _).forward member) (r inRows x has =>
+    above x ((List.memFilterMap _ _ _).backward (r, inRows, has)))
+
+--| A row passes `(Sql.dayOf field).passes (Sql.is day)` exactly when the
+--| moment's date is the day.
+theorem Sql.dayOfHolds ∀ (of: FieldOf row Instant) (day: Date) (r: row):
+    ((Sql.dayOf of).passes (Sql.is day)).holds r = ((of.get r).date == day) :=
+  cases
+
+--| A row passes `(Sql.atLeast moment).on field` exactly when the column's
+--| moment is that one or later.
+theorem Sql.atLeastHoldsInstant ∀ (of: FieldOf row Instant) (moment: Instant) (r: row):
+    ((Sql.atLeast moment).on of).holds r = (moment.sinceEpoch ≤ (of.get r).sinceEpoch) :=
+  cases
+
+--| A row passes the opposite exactly when the column's moment is earlier.
+theorem Sql.notAtLeastHoldsInstant ∀ (of: FieldOf row Instant) (moment: Instant) (r: row):
+    ((Sql.atLeast moment).on of).not.holds r = ((of.get r).sinceEpoch < moment.sinceEpoch) :=
+  cases
+
+--| The rows of a day are those from its first moment up to the first of
+--| the next day: asked for that way, an index on the column serves.
+theorem Sql.dayOfIsRange ∀ (of: FieldOf row Instant) (day: Date) (r: row):
+    ((Sql.dayOf of).passes (Sql.is day)).holds r
+      = (((Sql.atLeast (Instant.at day 0 0 0)).on of).and
+            ((Sql.atLeast (Instant.at (day.addDays 1) 0 0 0)).on of).not).holds r :=
+  rewrite Sql.dayOfHolds of day r,
+      Sql.Condition.andHolds,
+      Sql.atLeastHoldsInstant of (Instant.at day 0 0 0) r,
+      Sql.notAtLeastHoldsInstant of (Instant.at (day.addDays 1) 0 0 0) r then
+    Instant.dateIsRange (of.get r) day
+
 --| Among rows whose key is kept, exactly one has a value that some row
 --| has and that is not null.
 --| By induction: once the head has the value, a later row with it would
@@ -497,6 +548,8 @@ theorem Sql.Value.sentOfPresent ∀ (value: Sql.Value) (present: value.isNull = 
     | Sql.Value.Words text => byComputing
     | Sql.Value.Whole number => byComputing
     | Sql.Value.Flag flag => byComputing
+    | Sql.Value.Moment instant => byComputing
+    | Sql.Value.Day date => byComputing
 
 --| The cells written for a right row that was found are not those of no
 --| row: the column the join is on has a value, since a null goes with

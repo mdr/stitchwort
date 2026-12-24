@@ -1,0 +1,101 @@
+-- A transaction that commits a write only when a read in it fails. On the
+-- model no read in a transaction fails, so the write is always taken back,
+-- and the handler is proved to keep EVERY rule, by `before`. On PostgreSQL a
+-- read whose answer doesn't read (here a negative number in a Nat column)
+-- fails in the program, above the handler, which is not told: the
+-- transaction is not broken, and COMMIT saves the write. unread.sh runs it;
+-- unread-output.txt is what it printed (PostgreSQL from nixpkgs, 24 Dec 2026).
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+
+type Job = { id: Nat, pence: Nat }
+type Shop = { jobs: List Job }
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of (id pence => { id, pence }) |> .with (.id) |> .with (.pence))
+    (whole := job => byComputing)
+    (key := (.id))
+
+def schema: Sql.Schema := {
+  tables = [
+    {
+      name = "jobs",
+      columns = [
+        { name = "id", kind = Sql.Kind.IntegerKind, nullable = False },
+        { name = "pence", kind = Sql.Kind.IntegerKind, nullable = False }
+      ],
+      key = ["id"],
+      unique = [],
+      references = []
+    }
+  ]
+}
+
+def blot: Sql.Write Shop := Jobs.table.insert { id = 99, pence = 0 }
+
+--| WRONG: saves the blot when the read fails.
+def sly: {Sql Shop, Fail, Throw Text} Text := Sql.transaction (() =>
+  let _ := blot.save
+  match Fail.toResult (() => Jobs.table.all.fetch) with
+    | Ok _ => Throw.throw "nothing done"
+    | Err _ => "kept the write")
+
+--| Proved for every rule there is, "no job is numbered 99" among them.
+theorem slyKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => Throw.toResult (() => sly))) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        (match saved: blot.apply shop with
+          | Ok after => before
+          | Err clash => before)
+
+def smudge: Sql.Write Shop := Jobs.table.insert { id = 98, pence = 0 }
+
+--| WRONG: the failure seen inside the transaction comes out of it as a
+--| refusal, which the model never plays, and the smudge is saved outside.
+def twoFaced: {Sql Shop, Fail} Text :=
+  match Throw.toResult (() =>
+    Sql.transaction (() =>
+      match Fail.toResult (() => Jobs.table.all.fetch) with
+        | Ok _ => "fine"
+        | Err _ => Throw.throw "seen")) with
+    | Ok said => said
+    | Err _ =>
+      let _ := smudge.save
+      "smudged"
+
+theorem twoFacedKeeps ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsThroughFailures rule shop way why (() => Fail.toResult (() => twoFaced)) :=
+  match Sql.Closed.aroundIs with | Witness closed same => rewrite same then before
+
+--| And "smudged" is an answer it is proved never to give.
+theorem twoFacedNeverSmudges ∀ (rule: Shop → Prop) (shop: Shop) (way: Sql.Way) (why: Text) (before: rule shop):
+    Sql.keepsAnsweringThroughFailures rule
+      (left answer =>
+        match answer with
+          | Ok "smudged" => False
+          | _ => True)
+      shop
+      way
+      why
+      (() => Fail.toResult (() => twoFaced)) :=
+  match Sql.Closed.aroundIs with
+    | Witness closed same => rewrite same then ((before, byComputing), left kept => byComputing)
+
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
+  match Fail.toResult (() => Sql.overPostgres settings schema (() => Throw.toResult (() => sly))) with
+    | Err why => IO.print "failed: ${why}"
+    | Ok (Ok said) => IO.print "answered: ${said}"
+    | Ok (Err said) => IO.print "refused: ${said}"
+  match Fail.toResult (() => Sql.overPostgres settings schema (() => twoFaced)) with
+    | Err why => IO.print "failed: ${why}"
+    | Ok said => IO.print "answered: ${said}"
+
+def main (): {IO, Fail, Partial} () := match IO.args () with
+  | [port] if port.toNat.isSome => Net.real (() =>
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
+  | _ => IO.print "usage: PORT"

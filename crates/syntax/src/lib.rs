@@ -37,4 +37,7 @@ pub use parser::{
     parse_module_and_tree, parse_module_recovering, parse_module_within, parse_namespace_line,
     parse_result_type_within, parse_tree, record_braces,
 };
-pub use source::{FileId, SourceFile, SourceMap, Span, describe_span, record_sources};
+pub use source::{
+    FileId, RecordedSources, SourceFile, SourceMap, Span, describe_span, record_sources,
+    recorded_sources,
+};

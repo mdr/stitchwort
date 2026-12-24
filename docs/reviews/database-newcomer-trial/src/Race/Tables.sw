@@ -1,6 +1,6 @@
 -- The race's records, the model of its database, and its tables.
 namespace Race
-import Std (List, Nat, Option, Sql, Text)
+import Std (Instant, List, Nat, Option, Sql, Text)
 
 --| A running club. The database numbers the clubs.
 type Club = { id: Nat, name: Text }
@@ -15,8 +15,8 @@ type Runner = {
   category: Text
 }
 
---| A runner's arrival: the time taken, in seconds.
-type Finish = { runner: Nat, seconds: Nat }
+--| A runner's arrival: the time taken, in seconds, and when they crossed the line.
+type Finish = { runner: Nat, seconds: Nat, crossed: Instant }
 
 --| Everything the race's database holds: the model of it.
 type Event = { clubs: List Club, runners: List Runner, finishes: List Finish }
@@ -58,7 +58,10 @@ def Runners.table: Sql.Table Event Runner :=
 def Finishes.table: Sql.Table Event Finish :=
   Sql.table "finishes"
     (.finishes)
-    (Sql.Shape.of ((runner seconds: Nat) => { runner, seconds }) |> .with (.runner) |> .with (.seconds))
+    (Sql.Shape.of ((runner seconds: Nat) (crossed: Instant) => { runner, seconds, crossed })
+      |> .with (.runner)
+      |> .with (.seconds)
+      |> .with (.crossed))
     (whole := finish => byComputing)
     (key := (.runner))
     |> .withReference Event.finishOf

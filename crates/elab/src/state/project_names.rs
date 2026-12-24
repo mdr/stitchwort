@@ -68,6 +68,10 @@ pub(crate) enum Question {
     /// or a type whose kind isn't known, such as a std one, may be `ty`
     /// under another name): what an unknown field's hedged note offers.
     EndingOn(String),
+    /// Which project namespaces declare `name`, written with a dot
+    /// (`Items.table`), under a first part that isn't another namespace's
+    /// type: what an unknown name's note offers to import.
+    Declares(String),
 }
 
 impl Question {
@@ -83,6 +87,7 @@ impl Question {
             Question::Uses(_) => 7,
             Question::Extends(_) => 9,
             Question::EndingOn(_) => 10,
+            Question::Declares(_) => 11,
         }
     }
 
@@ -96,7 +101,8 @@ impl Question {
             | Question::Headed(s)
             | Question::Uses(s)
             | Question::Extends(s)
-            | Question::EndingOn(s) => s,
+            | Question::EndingOn(s)
+            | Question::Declares(s) => s,
             Question::Whole => "",
         }
     }
@@ -121,6 +127,7 @@ impl Question {
             // short name; an entry that asked it is a miss.
             9 => Question::Extends(text),
             10 => Question::EndingOn(text),
+            11 => Question::Declares(text),
             _ => return None,
         })
     }
@@ -139,6 +146,7 @@ impl std::fmt::Display for Question {
             Question::EndingOn(t) => write!(f, "which project definitions may be `{t}`"),
             Question::Headed(i) => write!(f, "which project definitions have a type headed `{i}`"),
             Question::Uses(k) => write!(f, "which project namespaces does `{k}` use"),
+            Question::Declares(n) => write!(f, "which project namespaces declare `{n}`"),
         }
     }
 }
@@ -370,7 +378,8 @@ impl ProjectNames {
             Question::Ending(_)
             | Question::Headed(_)
             | Question::Extends(_)
-            | Question::EndingOn(_) => {
+            | Question::EndingOn(_)
+            | Question::Declares(_) => {
                 let found = found(t, question);
                 part(&(found.len() as u64).to_le_bytes());
                 for (ns, key) in &found {
@@ -422,6 +431,16 @@ impl ProjectNames {
         let question = Question::Extends(target.to_string());
         self.record(|| question.clone());
         found(&self.tables, &question)
+    }
+
+    /// The project namespaces that declare `name`, written with a dot
+    /// ([`Question::Declares`]), sorted.
+    pub(crate) fn declaring(&self, name: &str) -> Vec<String> {
+        let question = Question::Declares(name.to_string());
+        self.record(|| question.clone());
+        (found(&self.tables, &question).into_iter())
+            .map(|(ns, _)| ns)
+            .collect()
     }
 
     /// The project namespaces project namespace `k` uses directly, sorted.
@@ -511,8 +530,8 @@ impl<'a> DocLinkView<'a> {
     }
 }
 
-/// The answer to [`Question::Ending`], [`Question::Headed`] or
-/// [`Question::Extends`], as `(namespace, key)` sorted by key; empty for
+/// The answer to [`Question::Ending`], [`Question::Headed`],
+/// [`Question::Extends`] or [`Question::Declares`], as `(namespace, key)` sorted by key; empty for
 /// any other question.
 fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
     let last = |s: &str| s.rsplit('.').next().unwrap_or(s).to_string();
@@ -559,6 +578,13 @@ fn found(t: &Tables, question: &Question) -> Vec<(String, String)> {
                 (defs.iter())
                     .filter(|(_, head)| last(head) == *i)
                     .map(move |(k, _)| (ns.clone(), k.clone()))
+            })
+            .collect(),
+        Question::Declares(name) => (t.declared.iter())
+            .filter_map(|(ns, keys)| {
+                let key = format!("{ns}.{name}");
+                let extends = matches!(t.extended.get(&key), Some(Some(_)));
+                (keys.contains_key(&key) && !extends).then(|| (ns.clone(), key))
             })
             .collect(),
         _ => Vec::new(),
@@ -722,6 +748,26 @@ mod tests {
         assert_eq!(p.extends("P.Tiles.List.area"), pairs(&[]));
         // `P.Shapes` declares `Shape`: its `Shape.size` is its own type's.
         assert_eq!(p.extends("P.Shapes.Shape.size"), pairs(&[]));
+    }
+
+    #[test]
+    fn a_dotted_name_is_found_where_no_other_type_is_extended() {
+        let mut p = names(&["P.Tables", "P.Area", "P.Use"]);
+        let one = |key: &str| HashMap::from_iter([(key.to_string(), KeyKind::Definition)]);
+        p.set_declared(BTreeMap::from([
+            ("P.Tables".to_string(), one("P.Tables.Items.table")),
+            ("P.Area".to_string(), one("P.Area.Shape.area")),
+        ]));
+        p.set_extended(BTreeMap::from([
+            ("P.Tables.Items.table".to_string(), None),
+            (
+                "P.Area.Shape.area".to_string(),
+                Some("P.Shapes.Shape".to_string()),
+            ),
+        ]));
+        assert_eq!(p.declaring("Items.table"), ["P.Tables"]);
+        assert!(p.declaring("table").is_empty());
+        assert!(p.declaring("Shape.area").is_empty());
     }
 
     #[test]

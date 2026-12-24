@@ -88,6 +88,11 @@ pub(crate) struct Decl {
     /// checked: a mismatch in the body that shows one says so
     /// (`numbers::explain_header_default`).
     pub(crate) header_literals: RefCell<Vec<crate::numbers::HeaderLiteral>>,
+    /// Set when the declaration's own type has a `match` or an `if` that
+    /// was read as a `Bool`, and so as the proposition that it is `True`,
+    /// though an arm of it states an equation (`logic::branching_statement`):
+    /// a failed proof of it says how to state the equations.
+    pub(crate) bool_statement: Cell<Option<&'static str>>,
     /// For a `let` of a `match` used where a `Bool` test is expected, the
     /// annotation a message suggested at each span, once one was worked out
     /// without unknowns: another attempt at the same body may have the
@@ -337,6 +342,9 @@ pub(crate) struct Decl {
     /// once, where the first check gave it one ability after another
     /// (`effects::RowSeed`). Empty otherwise.
     pub(crate) row_seeds: RefCell<Vec<crate::effects::RowSeed>>,
+    /// The lists, `if`s and `match`es of a body whose items are functions
+    /// with different abilities (`row_joins`).
+    pub(crate) row_joins: RefCell<crate::row_joins::Joins>,
     /// Whether an instance's signature is being elaborated: there, a data
     /// type's `auto` parameter must be written as a variable
     /// (docs/proposals/interfaces.md §7.5).
@@ -517,6 +525,10 @@ pub(crate) struct Decl {
     /// open (`effects::open_row_type`); `None` otherwise, when `_` in a row
     /// is an error.
     pub(crate) search_rows: RefCell<Option<Vec<crate::search::RowHole>>>,
+    /// The long searches of `cases` that failed, which the retries of the
+    /// proof around them would make again (`cases_failed.rs`). Kept across
+    /// the attempts at one body on purpose.
+    pub(crate) failed_cases: RefCell<crate::cases_failed::FailedCases>,
 }
 
 /// [`Decl::conjunction`].
@@ -608,6 +620,7 @@ impl Decl {
             arm_reach,
             failed_arms,
             header_literals,
+            bool_statement,
             bool_result_hints,
             no_propagation,
             no_hole_propagation,
@@ -658,6 +671,7 @@ impl Decl {
             hole_log,
             total_rows_only,
             row_seeds,
+            row_joins,
             in_instance_signature,
             generating_unsealed,
             leaf_log,
@@ -692,12 +706,14 @@ impl Decl {
             failed_instance,
             taken_proofs,
             search_rows,
+            failed_cases,
         } = self;
         let fields = [
             ("sides_capture", sides_capture.borrow().is_empty()),
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("failed_arms", failed_arms.borrow().is_empty()),
             ("header_literals", header_literals.borrow().is_empty()),
+            ("bool_statement", bool_statement.get().is_none()),
             ("bool_result_hints", bool_result_hints.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
             ("no_hole_propagation", no_hole_propagation.get() == 0),
@@ -754,6 +770,7 @@ impl Decl {
             ("hole_log", hole_log.borrow().is_none()),
             ("total_rows_only", !total_rows_only.get()),
             ("row_seeds", row_seeds.borrow().is_empty()),
+            ("row_joins", row_joins.borrow().is_unused()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("generating_unsealed", !generating_unsealed.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),
@@ -791,6 +808,7 @@ impl Decl {
             ("failed_instance", failed_instance.borrow().is_none()),
             ("taken_proofs", taken_proofs.borrow().is_empty()),
             ("search_rows", search_rows.borrow().is_none()),
+            ("failed_cases", failed_cases.borrow().is_empty()),
         ];
         fields
             .into_iter()

@@ -1,0 +1,4 @@
+failed: nothing of the transaction was saved: the database's answer doesn't read: jobs.pence: a negative number, and the type here is Nat
+failed: nothing of the transaction was saved: the database's answer doesn't read: jobs.pence: a negative number, and the type here is Nat
+jobs as psql reads them afterwards (id|pence):
+  1|-5

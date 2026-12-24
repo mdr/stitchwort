@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Items.table`
+   ╭─[ dotted-name-not-imported/src/nothing.sw:4:19 ]
+   │
+ 4 │ def count: Nat := Items.table.length + Items.first.id
+   │                   ─────┬─────  
+   │                        ╰─────── not in scope
+   │ 
+   │ Note: `Shop.Tables` declares `Items.table`: add `import Shop.Tables (Items)`
+───╯
+try: add `import Shop.Tables (Items)`
+[E-UNKNOWN-NAME] Error: unknown name `Items.table`
+   ╭─[ dotted-name-not-imported/src/everything.sw:8:19 ]
+   │
+ 8 │ def count: Nat := Items.table.length
+   │                   ─────┬─────  
+   │                        ╰─────── not in scope
+   │ 
+   │ Note: `Shop.Tables` declares `Items.table`: add `import Shop.Tables (Items)`, since `import Shop.Tables (..)` brings only names declared without a dot
+───╯

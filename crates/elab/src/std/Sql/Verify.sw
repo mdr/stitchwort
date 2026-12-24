@@ -1,4 +1,4 @@
-import Sql.Kind (TextKind, IntegerKind)
+import Sql.Kind (TextKind, IntegerKind, InstantKind)
 import Postgres.Status (Idle)
 
 --| `Sql.verify`: the check a service makes when it connects, before it
@@ -21,8 +21,9 @@ import Postgres.Status (Idle)
 --| - a table or a column of the schema is missing, or the table is a
 --|   view or a partitioned table;
 --| - a column has another kind, or a type the library has no kind for,
---|   or a narrower type than its kind (`integer`, `varchar(20)`): the
---|   database would refuse a value the model holds;
+--|   or a narrower type than its kind (`integer`, `varchar(20)`,
+--|   `timestamptz(3)`): the database would refuse a value the model
+--|   holds, or round it;
 --| - a column may be null on one side and not on the other;
 --| - a column of the schema has a nondeterministic collation, under
 --|   which the database takes texts of different bytes for equal
@@ -81,6 +82,23 @@ def Sql.Verify.Report.allowing (report: Sql.Verify.Report) (accepted: List Text)
 --| Every line of the report, the stops first.
 def Sql.Verify.Report.describe (report: Sql.Verify.Report): Text :=
   (report.stops.map (stop => "stop: ${stop}") ++ report.notes.map (note => "note: ${note}")).joinWith "\n"
+
+--| The program's tables compared with the schema, as [`Sql.overPostgres`]
+--| does at its start: the third side of the check, which needs no
+--| database. Each way a table differs ([`Sql.Table.faults`]) is a stop. A
+--| table of the schema that is not among those given gets a note, since
+--| nobody has said that it fits; a program may leave one out on purpose.
+def Sql.Schema.compared (schema: Sql.Schema) (tables: List Sql.Described): Sql.Verify.Report := {
+  stops = tables.flatMap (table => table.faults schema),
+  notes = match tables with
+    | [] => [
+      if !schema.tables.isEmpty => "the program's tables were not compared with the schema: give them to `Sql.overPostgres`, as `tables := [Jobs.table.described, …]`"
+    ]
+    | _ =>
+      [ for shape in schema.tables,
+            if !(tables.any (.name == shape.name)) =>
+        "the schema's table ${shape.name} is not among the tables given to `Sql.overPostgres`, so nothing compared it with the program's" ]
+}
 
 --| What one look at a database gives: its catalogue, and the rows of
 --| [`Sql.Verify.queries`]: `rules` (table, rule), `secured` (a table
@@ -152,8 +170,10 @@ def Sql.Verify.Seen.plain (seen: Sql.Verify.Seen) (wanted: Sql.Schema.Table): Sq
       ]
       | Some found => [
         for held in (Sql.Verify.typeOf seen name column.name).toList, if found.kind.name == column.kind.name
-          && held ∉ ["bigint", "text", "boolean",
-            "character varying"] => "${name}.${column.name} is ${held} in the database, narrower than the schema's ${column.kind.name}: a value the model holds would be refused there",
+          && held ∉ [
+            column.kind.catalogued,
+            "character varying"
+          ] => "${name}.${column.name} is ${held} in the database, narrower than the schema's ${column.kind.name}: a value the model holds would be ${if column.kind == InstantKind then "rounded" else "refused"} there",
         if found.kind.name
           != column.kind.name => "${name}.${column.name} is ${found.kind.name} in the database and ${column.kind.name} in the schema",
         if found.nullable
@@ -576,3 +596,37 @@ test "Sql.Verify: a column the database numbers passes when the schema says so, 
       == ["pets.id is numbered by the database (identity always), and the schema doesn't say so: a write that gives it a number is refused"]
     ∧ ((seen False).plain (wanted True)).stops
       == ["pets.id is numbered by the database in the schema, and not in the database: a row added without its number would not be given one"]
+
+test "Sql.verify: a column that keeps moments to the millisecond would round what is written" :=
+  let schema: Sql.Schema := {
+    tables = [
+      {
+        name = "races",
+        columns = [{ name = "began", kind = InstantKind, nullable = False }],
+        key = [],
+        unique = [],
+        references = []
+      }
+    ]
+  }
+  let stops := (number shown: Text) =>
+    ({
+          catalogue = {
+            relations = [[Some "races", Some "r"]],
+            columns = [["races", "began", number, shown, "true", "", ""].map Some],
+            constraints = [],
+            indexes = [],
+            triggers = []
+          },
+          rules = [],
+          secured = [],
+          given = [],
+          recordKept = True
+        }: Sql.Verify.Seen).against schema
+      |> .stops
+  stops "1184" "timestamp with time zone" == []
+    ∧ stops "1184" "timestamp(3) with time zone"
+      == ["races.began is timestamp(3) with time zone in the database, narrower than the schema's timestamptz: a value the model holds would be rounded there"]
+    ∧ stops "1114" "timestamp without time zone"
+      == ["races.began is timestamp without time zone in the database, a type the library can't read as the schema's timestamptz"]
+    ∧ stops "1082" "date" == ["races.began is date in the database and timestamptz in the schema"]
