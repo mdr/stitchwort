@@ -1,0 +1,81 @@
+namespace Probe
+
+import Std (Entry, FileError, FileInfo, FileKind, Files, IO, List, Path, Result, Text)
+
+def read (label: Text) (path: Text): {Files, IO} () :=
+  match Files.read path.toPath with
+    | Ok text => IO.print "read ${label}: Ok, ${text.length} characters, starts ${(text.take 12).toList.map (.toNat)}"
+    | Err error => IO.print "read ${label}: Err ${error}"
+
+def write (label: Text) (path: Text) (text: Text): {Files, IO} () :=
+  match Files.write (path.toPath, text) with
+    | Ok _ => IO.print "write ${label}: Ok"
+    | Err error => IO.print "write ${label}: Err ${error}"
+
+def list (label: Text) (path: Text): {Files, IO} () :=
+  match Files.list path.toPath with
+    | Ok entries => IO.print "list ${label}: Ok ${entries.map (entry => (entry.name.toList.map (.toNat), "${entry.kind}"))}"
+    | Err error => IO.print "list ${label}: Err ${error}"
+
+def info (label: Text) (path: Text): {Files, IO} () :=
+  match Files.info path.toPath with
+    | Ok found => IO.print "info ${label}: Ok ${found.kind} ${found.size}"
+    | Err error => IO.print "info ${label}: Err ${error}"
+
+def many (count: Nat) (char: Char): Text := Text.fromList (List.replicate count char)
+
+def all (label: Text) (path: Text): {Files, IO} () :=
+  read label path
+  info label path
+  list label path
+
+def main(): {IO} () := Files.onDisk (() =>
+  all "missing" "nothing.txt"
+  all "missing folder" "nowhere/a.txt"
+  all "file" "a.txt"
+  all "empty" "empty.txt"
+  all "folder" "sub"
+  all "file as folder" "a.txt/b"
+  all "no permission" "noperm.txt"
+  all "closed folder" "closed/in.txt"
+  all "closed folder itself" "closed"
+  all "not UTF-8" "bad.txt"
+  all "byte order mark" "bom.txt"
+  all "odd name" "odd/sp ace é\u{1F600}'\"*?\\.txt"
+  all "newline name" "odd/two\nlines"
+  all "link" "link"
+  all "link to folder" "sublink"
+  all "dangling" "dangling"
+  all "loop" "loop1"
+  all "NUL" "a\u{0}b"
+  all "empty path" ""
+  all "dot dot" "sub/../a.txt"
+  all "doubled slashes" "sub//./inner.txt"
+  all "long name" "${many 300 'x'}"
+  all "big" "big.txt"
+  all "fifo info only" "nothing-fifo"
+  list "odd folder" "odd"
+  list "top" "."
+  write "new" "new.txt" "new"
+  write "overwrite" "a.txt" "changed"
+  write "overwrite with empty" "empty2.txt" ""
+  write "folder missing" "nowhere/a.txt" "x"
+  write "onto folder" "sub" "x"
+  write "file as folder" "a.txt/b" "x"
+  write "read-only file" "readonly.txt" "x"
+  write "into read-only folder" "rofolder/new.txt" "x"
+  write "existing in read-only folder" "rofolder/there.txt" "x"
+  write "through link" "link2" "through"
+  write "through dangling" "dangling2" "made"
+  write "through loop" "loop1" "x"
+  write "NUL" "a\u{0}b" "x"
+  write "empty path" "" "x"
+  write "dot dot" ".." "x"
+  write "mode kept" "mode640.txt" "kept"
+  write "odd name" "odd/new \u{202e}é\n.txt" "odd"
+  write "long name" "${many 230 'y'}" "long"
+  write "too long name" "${many 300 'z'}" "long"
+  write "non-BMP text" "astral.txt" "\u{1F600}\u{0}é\u{FEFF}"
+  read "non-BMP back" "astral.txt"
+  list "top after" "."
+  list "odd after" "odd")

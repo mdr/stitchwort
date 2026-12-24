@@ -1,0 +1,53 @@
+namespace Probe
+
+import Std (Bytes, Host, IO, Int, List, Nat, Text)
+import Std.Host.Wire (Absent, Number, Words, Items)
+
+def shown: (wire: Host.Wire) → Text
+  | Absent => "Absent"
+  | Number value => "Number ${value}"
+  | Words text => "Words ${text.toList.map (.toNat)}"
+  | Items items => "Items [" ++ Text.join (shownAll items) ',' ++ "]"
+  | Host.Wire.Bytes bytes => "Bytes ${bytes.toList.length}"
+
+def shownAll: (wires: List Host.Wire) → List Text
+  | [] => []
+  | [wire, ..rest] => [shown wire, ..shownAll rest]
+
+def ask (name: Text) (argument: Host.Wire): {IO} () :=
+  IO.print "${name} ${shown argument} => ${shown (IO.host (name, argument))}"
+
+def deep: (depth: Nat) → Host.Wire
+  | Zero => Words "nothing.txt"
+  | Succ less => Items [deep less]
+
+def shapes: List Host.Wire := [
+  Absent,
+  Number 3,
+  Number (0 - 1),
+  Number 340282366920938463463374607431768211456,
+  Words "",
+  Words "a\u{0}b",
+  Items [],
+  Items [Words "nothing.txt"],
+  Items [Words "nothing.txt", Number 1],
+  Items [Number 1, Words "x"],
+  Items [Words "nothing/x", Words "x", Words "y"],
+  Items [Words "a\u{0}b", Words "x"],
+  Host.Wire.Bytes (Bytes.fromNats [110, 111]),
+  deep 100
+]
+
+def main(): {IO} () :=
+  shapes.forEach (shape =>
+    ask "stop.asked" shape
+    ask "stop.doing" shape
+    ask "stop.heed" shape
+    ask "stop.asked" shape)
+  ask "stop.doing" (Words "GET /a\nforged line \u{202e}desrever \u{2028}next\u{1b}[31m")
+  ask "stop.heed" (Number 1500)
+  IO.print "heeding"
+  ask "clock.pause" (Number 1000000000000)
+  ask "stop.asked" Absent
+  ask "clock.pause" (Number 30000)
+  IO.print "not ended"
