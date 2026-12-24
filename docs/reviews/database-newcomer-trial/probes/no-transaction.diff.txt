@@ -1,0 +1,33 @@
+--- race/src/Race/Service.sw	2026-12-24 14:38:01.451667447 +0000
++++ exp/src/Race/Service.sw	2026-12-24 14:38:15.510484447 +0000
+@@ -57,7 +57,7 @@
+ 
+ --| Reads the runner, decides, and records the finish, as one transaction:
+ --| a runner who has withdrawn can't finish.
+-def finished (id: Nat) (arrival: Arrival): {Sql Event, Fail, Throw ApiError} Response := Sql.transaction (() =>
++def finished (id: Nat) (arrival: Arrival): {Sql Event, Fail, Throw ApiError} Response := (
+   match (runnerById id).first.fetch with
+     | None => noSuchRunner
+     | Some runner =>
+--- race/src/Race/Proofs.sw	2026-12-24 14:38:01.451487404 +0000
++++ exp/src/Race/Proofs.sw	2026-12-24 14:38:15.515665606 +0000
+@@ -149,9 +149,7 @@
+         (error refused => before),
+       Http.Route.onKeeps _ _ _ _ _
+         ((id, arrival) =>
+-          match Sql.Closed.aroundIs with
+-            | Witness closed same =>
+-              rewrite same then
++          (
+                 match read: (runnerById id).first.means way event with
+                   | None => before
+                   | Some runner =>
+@@ -164,7 +162,7 @@
+                               (Sql.Query.firstFrom (runnerById id) way event runner read)
+                               out
+                               saved
+-                          | Err clash => before)
++                          | Err clash => before))
+         (error refused => before),
+       Http.Route.onKeeps _ _ _ _ _
+         (id =>

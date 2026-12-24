@@ -1,0 +1,10 @@
+-- Bool contradictions the older closer finds, and the same about an `Option`, which only the new step could find.
+import Std (Exists, List)
+def five: Nat := 5
+theorem same (m: Nat) (h: m = m): m = m := h
+theorem boolUnknown ∀ (g: Nat → Bool) (n: Nat) (yes: g n = True) (no: g n = False): ∃ (m: Nat) => m < 3 ∧ m = five :=
+  Witness _ (Both cases (byComputing: five = five))
+theorem optionUnknown ∀ (g: Nat → Option Nat) (n: Nat) (yes: g n = Some 1) (no: g n = None): ∃ (m: Nat) => m < 3 ∧ m = five :=
+  Witness _ (Both cases (byComputing: five = five))
+theorem boolLarge ∀ (g: List Nat → Bool) (n: Nat) (yes: g (List.replicate 3000 n) = True) (no: g (List.replicate 3000 n) = False): n = 5 := cases
+theorem optionLarge ∀ (g: List Nat → Option Nat) (n: Nat) (yes: g (List.replicate 3000 n) = Some 1) (no: g (List.replicate 3000 n) = None): n = 5 := cases

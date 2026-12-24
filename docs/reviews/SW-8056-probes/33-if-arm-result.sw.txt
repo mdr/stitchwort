@@ -1,0 +1,34 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def pickRun (c: Nat): {IO} Option Nat :=
+  let r := if c == 0 then Some ((if c == 0 then shout else whisper) "x") else None
+  None
+
+def arm (c: Nat): {IO} Nat :=
+  let r := if c == 0 then (if c == 0 then shout else whisper) "if arm" else 3
+  IO.print "after"
+  let q := match c with
+    | 0 => (if c == 0 then shout else whisper) "match arm"
+    | _ => 3
+  IO.print "after"
+  let s := (let y := 1; (if c == 0 then shout else whisper) "let body")
+  IO.print "after"
+  let u := (IO.print "seq"; (if c == 0 then shout else whisper) "seq end")
+  IO.print "after"
+  let v := if c == 0 then (if c == 0 then shout else whisper) "both arms" else (if c == 0 then shout else whisper) "other"
+  IO.print "after"
+  0
+
+def main(): {IO} () := IO.print "${arm 0}"

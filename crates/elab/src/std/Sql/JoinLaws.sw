@@ -230,6 +230,21 @@ theorem Sql.Link.findsOne ∀ (link: Sql.Link db from to) (state: db) (r: from)
       (target => rewrite points)
   rewrite same then Sql.Unique.oneWith link.key (link.column.write r) (link.targetRows state) points kept some
 
+--| While a link is intact, a row whose reference is not null goes with a
+--| row of the target. A saved write leaves it intact
+--| ([`Sql.Table.deleteIntact`]), and what the two rows then share is
+--| [`Sql.matchesSound`].
+theorem Sql.Link.intactFinds ∀ (link: Sql.Link db from to) (state: db)
+    (intact: link.back.intact state = True) (r: from)
+    (member: r ∈ link.rows state)
+    (points: (link.column.write r).isNull = False):
+    ∃ (target ∈ link.targetRows state) => link.toTarget.matches r target = True :=
+  let present: link.present state r = True := List.allMember (link.present state) (link.rows state) intact r member
+  let some: (link.targetRows state).any (target => link.key.write target == link.column.write r) = True :=
+    Eq.trans (rewrite points) present
+  let (target, there, same) := List.anyMember _ _ (List.anyToAny _ _ some)
+  (target, there, rewrite points then same)
+
 --| What is found for a left row: the row itself with a right row that
 --| goes with it, or with `None` only when no right row does.
 --| By cases on the right rows that go with it: none, so the one answer

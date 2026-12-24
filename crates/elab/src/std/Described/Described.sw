@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded)
-import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
+import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef)
 import Described.Step (InField, AtItem)
 
 --| `Described`: a description of a type, for libraries that read and write
@@ -50,6 +50,8 @@ type Described.Shape =
   | SNat (written: Described.Written)
   | SInt (written: Described.Written)
   | SText
+  -- Text in a known form, named as JSON Schema's `format` names it: "date-time", "date".
+  | SFormatted (format: Text)
   | SBool
   | SList (item: Described.Shape)
   | SOption (item: Described.Shape)
@@ -155,6 +157,17 @@ def Described.text: Described Text := {
   fromData = match
     | DText text => Ok text
     | _ => Described.notA "Text"
+}
+
+--| A value that is written as text in the form `format`
+--| ([`Described.Shape`]'s `SFormatted`): `write` gives the text and `read`
+--| takes it back, or gives the reason it can't.
+def Described.formatted (format: Text) (write: a → Text) (read: Text → Result a Text): Described a := {
+  shape = SFormatted format,
+  toData = value => DText (write value),
+  fromData = match
+    | DText text => (read text).mapError Described.Refusal.of
+    | _ => Described.notA format
 }
 
 --| A boolean is itself.

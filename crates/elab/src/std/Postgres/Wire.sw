@@ -1,4 +1,4 @@
-import Postgres.Frontend (Startup, Password, SaslInitial, SaslResponse, Bind, Describe, Execute, Sync, Terminate)
+import Postgres.Frontend (Startup, Password, SaslInitial, SaslResponse, Bind, Describe, Execute, Sync, Flush, Terminate)
 import Postgres.Auth (Accepted, Cleartext, Sasl, SaslContinue, SaslFinal, Unsupported)
 import Postgres.Backend (
   Authentication,
@@ -102,6 +102,7 @@ type Postgres.Frontend =
   | Describe -- asks for the portal's columns
   | Execute -- runs the portal to its end
   | Sync -- ends the write: the server answers ReadyForQuery, and commits outside a transaction
+  | Flush -- asks for what the server has ready, and is given no answer of its own
   | Terminate
 
 --| The largest message the server accepts: a gigabyte less one.
@@ -145,6 +146,7 @@ def Postgres.Frontend.written: Postgres.Frontend → Option Bytes
   | Describe => Some (Postgres.Wire.framed 68 (Bytes.fromNats [80, 0]))
   | Execute => Some (Postgres.Wire.framed 69 (Postgres.Wire.zero.append (Postgres.Wire.int32 0)))
   | Sync => Some (Postgres.Wire.framed 83 Bytes.empty)
+  | Flush => Some (Postgres.Wire.framed 72 Bytes.empty)
   | Terminate => Some (Postgres.Wire.framed 88 Bytes.empty)
 
 --| The message as bytes, or `None` for one the protocol can't carry: a
@@ -187,7 +189,8 @@ def Postgres.Status.describe: Postgres.Status → Text
 --| on: `23505` is a unique value taken. `table`, `column` and
 --| `constraint` are the names the server gives for the errors that have
 --| them: a broken constraint names itself and its table, a refused null
---| its column.
+--| its column. `position` is where in the statement's text the error was
+--| found, in characters from 1, for the errors that have a place there.
 --|
 --| The server's sentences are [`Secret`]s, since they quote values: the
 --| detail of a clash is `Key (name)=(saw) already exists.`, and the
@@ -203,7 +206,8 @@ type Postgres.Error = {
   schema: Option Text,
   table: Option Text,
   column: Option Text,
-  constraint: Option Text
+  constraint: Option Text,
+  position: Option Nat
 }
 
 --| The error in a line that is safe to log: its code, and the constraint
@@ -227,7 +231,8 @@ def Postgres.Error.ofFields (fields: List (Nat, Text)): Option Postgres.Error :=
         schema = fields.lookup 115,
         table = fields.lookup 116,
         column = fields.lookup 99,
-        constraint = fields.lookup 110
+        constraint = fields.lookup 110,
+        position = (fields.lookup 80).flatMap .toNat
       }
     | _, _ => None
 

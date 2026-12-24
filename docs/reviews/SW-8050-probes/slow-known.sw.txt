@@ -1,0 +1,10 @@
+-- Accepted before SW-8050: the value put in for `g n` makes the fact costly to compute.
+def slow: Nat → Bool → Bool
+  | 0, b => b
+  | Succ k, b => slow k (slow k b)
+
+def spend (o: Option Nat): Bool := match o with
+  | None => True
+  | Some k => slow k True
+
+theorem viaKnown ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 60) (fact: spend (g n) = True) (given: n = 5): n = 5 := cases

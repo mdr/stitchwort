@@ -2544,6 +2544,16 @@ impl Elaborator {
                      body; here, define it at top level instead",
                 )
             }
+            // In a definition's signature or body, a `match` is lifted: it
+            // was only met too early.
+            m if self.attempt.store.meta_frozen(m)
+                && matches!(self.unit.module.phase, Phase::Signature | Phase::Body) =>
+            {
+                lift::unfinished_match(
+                    self.attempt.store.metas.borrow()[m].span,
+                    self.unit.module.phase == Phase::Signature,
+                )
+            }
             m if self.attempt.store.meta_frozen(m) => {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 Diagnostic::error(
@@ -4703,7 +4713,10 @@ impl Elaborator {
                     let d = local::unfinished(d, &p.waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
                 }
-                Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
+                Err(early) => {
+                    let errors = self.attempt.branch_errors.borrow();
+                    return Err(local::admission_failed(d, &early, &errors[others..], owner));
+                }
             }
         }
     }

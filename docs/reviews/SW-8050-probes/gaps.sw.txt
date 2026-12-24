@@ -1,0 +1,5 @@
+-- Accepted by the compiler before SW-8050 as well.
+theorem number ∀ (g: Nat → Nat) (n: Nat) (known: g n = 0) (fact: (g n == 0) = False): n = 5 := cases
+theorem succ ∀ (g: Nat → Nat) (n k: Nat) (known: g n = Succ k) (fact: (g n == 0) = True): n = 5 := cases
+theorem two ∀ (g: Nat → Option Nat) (n m: Nat) (one: g n = Some 1) (other: g m = Some 2) (fact: (g n).isNone = (g m).isSome): n = 5 := cases
+theorem negated ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: g n ≠ Some 1): n = 5 := cases

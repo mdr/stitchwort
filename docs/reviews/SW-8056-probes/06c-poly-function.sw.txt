@@ -1,0 +1,25 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def twice (f: Nat → {e} Nat) (n: Nat): {e} Nat := f (f n)
+
+def once (f: Nat → {e} Nat) (n: Nat): {e} Nat := f n
+
+def closed(): {IO} Nat :=
+  let ys := (if 0 == 0 then twice else once) (x => x + 1) 1
+  let h: ys = 3 := byComputing
+  ys
+
+def main(): {IO} () :=
+  IO.print "${closed()}"

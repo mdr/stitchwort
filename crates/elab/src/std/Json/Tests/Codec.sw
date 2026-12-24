@@ -411,3 +411,28 @@ test "Json.Error.message: a direction mark in the text that was read is written 
     ∧ (Json.toNat Described.Written.Bounded (JText "x\u{2066}y")).mapError (.message)
       == Err "expected a whole number, found \"x\\u{2066}y\""
     ∧ Json.parse "\"x\u{202e}y\"" == Ok (JText "x\u{202e}y")
+
+test "Json: a moment and a day are their standard texts, both ways" :=
+  let moment := Instant.at (Date.of 2026 12 24) 14 8 1 (microsecond := 500000)
+  (Json.encodeText moment, Json.encodeText (Date.of 2026 12 24)) == ("\"2026-12-24T14:08:01.500Z\"", "\"2026-12-24\"")
+    ∧ Json.decodeText "\"2026-12-24T15:08:01.5+01:00\"" == Ok moment
+    ∧ Json.decodeText "\"2026-12-24\"" == Ok (Date.of 2026 12 24)
+    ∧ Json.decodeText "[\"2026-12-24\",null]" == Ok [Some (Date.of 2026 12 24), None]
+
+test "Json: what isn't a moment or a day is refused, saying what was expected" :=
+  let moment := (text: Text) => (Json.decodeText text: Result Instant Json.Error).mapError (.message)
+  let day := (text: Text) => (Json.decodeText text: Result Date Json.Error).mapError (.message)
+  [moment "\"2026-12-24\"", moment "\"2026-12-24T14:08:01\"", moment "1798121281"]
+    == [
+      Err "expected a moment such as \"2026-12-24T14:08:01Z\", found \"2026-12-24\"",
+      Err "expected a moment such as \"2026-12-24T14:08:01Z\", found \"2026-12-24T14:08:01\"",
+      Err "expected text, found 1798121281"
+    ]
+    ∧ day "\"24/12/2026\"" == Err "expected a day such as \"2026-12-24\", found \"24/12/2026\""
+
+test "Json: a moment after the year 9999 is written, and refused when read" :=
+  let late := Instant.at (Date.of 10000 1 1) 0 0 0
+  (Json.encodeText late, (Json.decode (Json.encode late) == Ok late)) == ("\"10000-01-01T00:00:00Z\"", False)
+
+test "Json.outline: a moment and a day say their form" :=
+  Json.outline (List Instant) == "[Text(date-time)]" ∧ Json.outline Date == "Text(date)"

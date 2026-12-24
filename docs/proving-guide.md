@@ -560,7 +560,8 @@ Import what you use: std's theorems live in namespaces that need an import
   3. **Closes**, before each split: computation; a contradiction (two
      constructors, `e = True` beside `e = False`, or a fact with no
      variables that its decision procedure says is false); a fact of the
-     goal's type; `then t`; the pair of proofs for a conjunction; `arithmetic`;
+     goal's type; `then t`; the pair of proofs for a conjunction; `x = Some v`
+     beside a fact it makes false, such as `x.isNone = True`; `arithmetic`;
      the goal's own decision procedure; an implication applied once to a
      fact that is its premise. A goal `A ↔ B` is its two directions, each
      `cases` under its hypothesis; `A ∨ B` takes the first side a closer
@@ -572,7 +573,9 @@ Import what you use: std's theorems live in namespaces that need an import
   stuck on a list (`rewrite f.unfold at h then cases`); do induction, or
   split a recursive value twice (recursion, `match induct`); chain
   implications or apply a `∀` fact (`byFacts`); rewrite with an equation with
-  no variable side (`rewrite h then cases`).
+  no variable side (`rewrite h then cases`). It puts one known value into
+  one fact, so `f x = Red`, `x = None` and `f None = Blue` stay open together
+  (`rewrite` the second at the first).
 
   `cases x, y then t` splits only what it names, in turn (`cases shape,
   connects`: `connects` is an `∨` once `shape` is split), then `t` and the

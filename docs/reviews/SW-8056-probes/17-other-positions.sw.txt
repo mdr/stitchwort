@@ -1,0 +1,21 @@
+import Std (Fail, IO, Nat, Text, List, Option, byComputing)
+
+def shout (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}"
+  1
+
+def whisper (tag: Text): {IO} Nat :=
+  IO.print "ran ${tag}, quietly"
+  2
+
+def bad (why: Text): {Fail} Nat := Fail.fail why
+
+def good (why: Text): {Fail} Nat := 5
+
+def scrut (c: Nat): {IO} Nat :=
+  match (if c == 0 then shout else whisper) "scrutinee" with
+    | 1 => 10
+    | _ => 20
+
+def main(): {IO} () :=
+  IO.print "${scrut 0}"

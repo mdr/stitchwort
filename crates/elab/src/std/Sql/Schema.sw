@@ -72,8 +72,8 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
     [ for other in schema.tables,
           reference in other.references,
           if reference.target == shape.name =>
-      (other.name, reference.column) ]
-  let listed := table.referredBy.map (referrer => (referrer.table, referrer.column))
+      (other.name, reference.column, reference.key) ]
+  let listed := table.referredBy.map (referrer => (referrer.table, referrer.column, referrer.key))
   let mine: List Sql.Schema.Reference :=
     table.references.map (reference => { column = reference.column, target = reference.target, key = reference.key })
   let gone := table.columns.filter (field => !(shape.columns.any (.name == field.name)))
@@ -102,8 +102,16 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
     for columns in shape.unique, if columns ∉ table.unique.map .columns => "${shape.name} ${Sql.Schema.listed columns} is unique in the schema and not here",
     for reference in mine, if reference ∉ shape.references => "${shape.name}.${reference.column} refers to ${reference.target}.${reference.key} here and not in the schema",
     for reference in shape.references, if reference ∉ mine => "${shape.name}.${reference.column} refers to ${reference.target}.${reference.key} in the schema and not here",
-    for pair in pointing, if pair ∉ listed => "${pair.fst}.${pair.snd} refers to ${shape.name} in the schema and is not in its referredBy",
-    for pair in listed, if pair ∉ pointing => "the referredBy of ${shape.name} lists ${pair.fst}.${pair.snd}, which the schema doesn't have"
+    for (from, column, key) in pointing, if (
+      from,
+      column,
+      key
+    ) ∉ listed => "${from}.${column} refers to ${shape.name}.${key} in the schema and is not in its referredBy",
+    for (from, column, key) in listed, if (
+      from,
+      column,
+      key
+    ) ∉ pointing => "the referredBy of ${shape.name} lists ${from}.${column} as referring to ${shape.name}.${key}, which the schema doesn't have"
   ]
 
 --| The ways the table's description and the schema differ, in words:
@@ -111,8 +119,8 @@ def Sql.Schema.Table.faults (shape: Sql.Schema.Table) (schema: Sql.Schema) (tabl
 --| null on one side only or numbered by the database on one side only,
 --| a key, unique constraint or reference that only
 --| one side has, and a reference to this table that its `referredBy`
---| leaves out (which would let the model delete a row a database
---| wouldn't). Empty when they agree, so a theorem that
+--| leaves out or has pointing at another column (which would let the
+--| model delete a row a database wouldn't). Empty when they agree, so a theorem that
 --| `table.faults schema = []`, proved by `byDecision`, stops the build
 --| when a description falls behind, and the error shows the list.
 def Sql.Table.faults (table: Sql.Table db row) (schema: Sql.Schema): List Text :=

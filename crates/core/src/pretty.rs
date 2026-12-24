@@ -238,17 +238,20 @@ pub fn term_calls(g: &Ev, names: &[Name], term: &Term) -> String {
     })
 }
 
-/// [`term_calls`] without the `if` sugar either, and with case-tree arms:
-/// every call as a call with all its arguments, so that a decided `if`
-/// shows its helper with the test and proof it is passed. For
+/// Prints `term` as the core term it is, with names but no notation: a bind
+/// as the call of `Effect.bind`, a wrapped value with its wrapper, a
+/// performed operation as `Call`, a handler and a lifted `match` as the calls
+/// they are, and case trees with their arms, so that two terms print alike
+/// only if they differ in what is left out. That is source locations, and,
+/// unless `hidden`, implicit arguments, annotations and the types of a `let`
+/// and an equation. For `stitchwort dev term --core` and
 /// `STITCHWORT_DUMP_KERNEL_RAW`.
-pub fn term_raw(g: &Ev, names: &[Name], term: &Term) -> String {
+pub fn term_core(g: &Ev, names: &[Name], term: &Term, hidden: bool) -> String {
     with_operation(g, || {
         let mut names = names.to_vec();
         let printer = Printer::new(g, None);
-        printer.calls.set(true);
-        printer.no_if.set(true);
-        printer.show_cases.set(true);
+        printer.core.set(true);
+        printer.show_hidden.set(hidden);
         printer.print(&mut names, term, Prec::Arrow)
     })
 }
@@ -1242,10 +1245,8 @@ struct Printer<'g> {
     ascii: Cell<bool>,
     /// Write calls as calls: no dot calls, no `++` for the appends.
     calls: Cell<bool>,
-    /// Leave out the `if` sugar too, so that a decided `if` shows as the
-    /// helper call it is, with its test and proof arguments
-    /// ([`term_raw`]).
-    no_if: Cell<bool>,
+    /// Write every node as what it is, with no notation ([`term_core`]).
+    core: Cell<bool>,
     /// Write a decided equation as the `a == b` that elaborates to it
     /// ([`Printer::decided_equation`]): in a goal, which is pasted back.
     equations: Cell<bool>,
@@ -1310,7 +1311,7 @@ impl<'g> Printer<'g> {
             show_moves: Cell::new(false),
             ascii: Cell::new(false),
             calls: Cell::new(false),
-            no_if: Cell::new(false),
+            core: Cell::new(false),
             equations: Cell::new(false),
             omit_ctor_implicit: Cell::new(false),
             unfold_not: Cell::new(false),
@@ -1508,6 +1509,9 @@ impl<'g> Printer<'g> {
     }
 
     fn go(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
+        if self.core.get() {
+            return self.go_core(names, term);
+        }
         if matches!(term, Term::Loc(..) | Term::Ann(..)) {
             return self.go_node(names, term);
         }
@@ -1551,6 +1555,180 @@ impl<'g> Printer<'g> {
         self.inside.set(inside);
         self.here.set(saved);
         result
+    }
+
+    /// [`Printer::go`] for [`term_core`]: each node as what it is. Every form
+    /// is matched here, none passed on to the methods that write notations.
+    #[inline(never)]
+    fn go_core(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
+        if self.g.machine.budget.stack_exhausted() {
+            self.elided.set(true);
+            return ("…".into(), Prec::Atom);
+        }
+        let hidden = self.show_hidden.get();
+        match term {
+            Term::Loc(_, t) => self.go(names, t),
+            Term::Ann(t, ty) => {
+                if !hidden {
+                    return self.go(names, t);
+                }
+                let t = self.print(names, t, Prec::Iff);
+                let ty = self.print(names, ty, Prec::Arrow);
+                (format!("({t}: {ty})"), Prec::Atom)
+            }
+            Term::Var(ix) => {
+                let name = names
+                    .len()
+                    .checked_sub(ix + 1)
+                    .map_or_else(|| format!("?{ix}"), |l| names[l].to_string());
+                (name, Prec::Atom)
+            }
+            Term::Def(id) => (self.g.def(*id).name.to_string(), Prec::Atom),
+            Term::Meta(m) => (format!("?{m}"), Prec::Atom),
+            Term::Refl => ("Refl".into(), Prec::Atom),
+            Term::Sort(_) | Term::Nat(_) => self.go_leaf(names, term),
+            Term::Chars(chars) => (format!("\"{}\"", escape(chars.as_slice(), '"')), Prec::Atom),
+            Term::Data(d, args) => {
+                let head = self.g.data(*d).name.to_string();
+                self.applied(names, head, args.iter().map(|a| &**a))
+            }
+            Term::Ctor(d, c, args) => {
+                let head = self.ctor_text(*d, *c);
+                self.applied(names, head, args.iter().map(|a| &**a))
+            }
+            Term::App(..) => {
+                let (head, args) = full_spine(term);
+                let mut text = self.print(names, head, Prec::App);
+                let mut any = false;
+                for (arg, icit) in args {
+                    let shown = match icit {
+                        Icit::Explicit => self.print(names, arg, Prec::Atom),
+                        _ if !hidden => continue,
+                        Icit::Implicit => format!("[{}]", self.print(names, arg, Prec::Arrow)),
+                        Icit::Auto => format!("[auto {}]", self.print(names, arg, Prec::Arrow)),
+                    };
+                    text.push(' ');
+                    text.push_str(&shown);
+                    any = true;
+                }
+                (text, if any { Prec::App } else { Prec::Atom })
+            }
+            Term::Pi(x, icit, a, b, _) => {
+                let dom = self.print(names, a, Prec::Iff);
+                let named = b.mentions(0);
+                let x = binder(x, names, b);
+                names.push(x.clone());
+                let cod = self.print(names, b, Prec::Arrow);
+                names.pop();
+                let dom = match icit {
+                    Icit::Explicit if !named => dom,
+                    Icit::Explicit => format!("({x}: {dom})"),
+                    Icit::Implicit => format!("[{x}: {dom}]"),
+                    Icit::Auto => format!("[auto {x}: {dom}]"),
+                };
+                (format!("{dom} → {cod}"), Prec::Arrow)
+            }
+            Term::Lam(..) => {
+                let base = names.len();
+                let mut params = Vec::new();
+                let mut body = term;
+                while let Term::Lam(x, icit, inner, _) = body.strip_loc() {
+                    let x = lambda_binder(x, names, inner);
+                    params.push(lambda_param(&x, *icit));
+                    names.push(x);
+                    body = inner;
+                }
+                let body = self.print(names, body, Prec::Arrow);
+                names.truncate(base);
+                (format!("{} => {body}", params.join(" ")), Prec::Arrow)
+            }
+            Term::Let(x, ty, v, b, _, _) => {
+                let ty = if hidden {
+                    format!(": {}", self.print(names, ty, Prec::Arrow))
+                } else {
+                    String::new()
+                };
+                // Above `Arrow`, so that a value which is itself a `let` is
+                // in brackets.
+                let value = self.print(names, v, Prec::Iff);
+                let x = binder(x, names, b);
+                names.push(x.clone());
+                let body = self.print(names, b, Prec::Arrow);
+                names.pop();
+                (format!("let {x}{ty} := {value}; {body}"), Prec::Arrow)
+            }
+            Term::Case(ix, d, branches) => {
+                let mut arms = Vec::new();
+                for (c, branch) in branches.iter().enumerate() {
+                    let base = names.len();
+                    let mut arm = self.ctor_text(*d, c);
+                    for name in &branch.names {
+                        let shown = match &branch.body {
+                            Some(body) => binder(name, names, body),
+                            None => readable(name, names),
+                        };
+                        arm.push(' ');
+                        arm.push_str(&shown);
+                        names.push(shown);
+                    }
+                    arm.push_str(" => ");
+                    arm.push_str(&match &branch.body {
+                        Some(body) => self.print(names, body, Prec::Arrow),
+                        None => "(impossible)".into(),
+                    });
+                    names.truncate(base);
+                    arms.push(arm);
+                }
+                self.core_case(names, *ix, &arms)
+            }
+            Term::NumCase(ix, arms, default) => {
+                let mut shown = Vec::new();
+                for arm in arms.iter() {
+                    let body = self.print(names, &arm.body, Prec::Arrow);
+                    shown.push(format!("{} => {body}", arm.value));
+                }
+                shown.push(format!("_ => {}", self.print(names, default, Prec::Arrow)));
+                self.core_case(names, *ix, &shown)
+            }
+            Term::Eq(ty, a, b) => {
+                let a = self.print(names, a, Prec::Range);
+                let b = self.print(names, b, Prec::Range);
+                match ty {
+                    Some(ty) if hidden => {
+                        let ty = self.print(names, ty, Prec::Arrow);
+                        (format!("({a} = {b}: {ty})"), Prec::Atom)
+                    }
+                    _ => (format!("{a} = {b}"), Prec::Eq),
+                }
+            }
+            Term::J(m, b, p, _) => self.applied(names, "J".into(), [&**m, &**b, &**p].into_iter()),
+            Term::Proj(d, i, t) => {
+                let t = self.print(names, t, Prec::Atom);
+                let field = &self.g.data(*d).ctors[0].fields[*i].0;
+                (format!("{t}.{field}"), Prec::Atom)
+            }
+            Term::Quot(form, args, _, _) => {
+                let mut head = form.name().to_string();
+                let (implicit, explicit) = args.split_at(form.implicit().min(args.len()));
+                if hidden {
+                    for arg in implicit {
+                        head.push_str(&format!(" [{}]", self.print(names, arg, Prec::Arrow)));
+                    }
+                }
+                let (text, _) = self.applied(names, head, explicit.iter().map(|a| &**a));
+                (text, Prec::App)
+            }
+        }
+    }
+
+    /// A case tree on variable `ix` with `arms` as written, for
+    /// [`Printer::go_core`].
+    fn core_case(&self, names: &mut Vec<Name>, ix: usize, arms: &[String]) -> (String, Prec) {
+        let scrutinee = self.print(names, &Term::Var(ix), Prec::Atom);
+        (
+            format!("case {scrutinee} of {{ {} }}", arms.join(" | ")),
+            Prec::Arrow,
+        )
     }
 
     /// A `Vec` or `NonEmptyList` in brackets where nothing fixes its type,
@@ -2541,8 +2719,7 @@ impl<'g> Printer<'g> {
             return Some(self.applied(names, format!("({composite})"), rest.iter().copied()));
         }
         // `if c then a else b`.
-        if !self.no_if.get()
-            && self.g.env.registry().is_def(Builtin::IfThenElse, *id)
+        if self.g.env.registry().is_def(Builtin::IfThenElse, *id)
             && let [cond, then, otherwise] = args
             && let Some(then) = self.unused_branch(names, then)
             && let Some(otherwise) = self.unused_branch(names, otherwise)
@@ -4541,9 +4718,6 @@ impl<'g> Printer<'g> {
     /// the call of its helper it computes to (`Decidable.elim.%match1 p r d
     /// (h => a) (h => b) t e`), whose test the decision `d` holds.
     fn decided_if(&self, names: &mut Vec<Name>, term: &Term, id: DefId) -> Option<(String, Prec)> {
-        if self.no_if.get() {
-            return None;
-        }
         let reg = self.g.env.registry();
         let elim = reg.def(Builtin::ElimDec)?;
         let (_, args) = full_spine(term);
@@ -4613,9 +4787,9 @@ impl<'g> Printer<'g> {
         ))
     }
 
-    /// [`made_decision_proof`], unless every call is shown as it is.
+    /// [`made_decision_proof`], unless the hidden arguments are asked for.
     fn is_made_proof(&self, term: &Term) -> bool {
-        !self.show_hidden.get() && !self.no_if.get() && made_decision_proof(self.g, term)
+        !self.show_hidden.get() && made_decision_proof(self.g, term)
     }
 
     /// The body of `t`, if it's a lambda whose body doesn't use its parameter:
@@ -5471,53 +5645,58 @@ fn text_literal(g: &Ev, term: &Term) -> Option<Vec<char>> {
 /// `None` for any other term, and for a `FieldOf` not known in full (a
 /// variable, a call).
 fn field_section(g: &Ev, term: &Term) -> Option<Vec<String>> {
-    match term {
-        Term::Ctor(d, 0, args) => {
-            let [steps, _, _, _, _, _, stamp] = &args[..] else {
-                return None;
-            };
-            if &*g.data(*d).path != "Std.FieldOf" {
-                return None;
-            }
-            let Term::Ctor(stamped, 0, _) = stamp.strip_loc() else {
-                return None;
-            };
-            if &*g.data(*stamped).path != "Std.FieldOf.Genuine" {
-                return None;
-            }
-            let pieces = list_pieces(g, steps, false)?;
-            (pieces.iter())
-                .map(|piece| match piece {
-                    ListPiece::Item(step) => match step.strip_loc() {
+    let mut names = Vec::new();
+    // What is still to read, the next last: a program can build a longer
+    // chain of `then`s than anyone writes, so it isn't walked by recursion.
+    let mut rest = vec![term.strip_loc()];
+    while let Some(term) = rest.pop() {
+        match term {
+            Term::Ctor(d, 0, args) => {
+                let [steps, _, _, _, _, _, stamp] = &args[..] else {
+                    return None;
+                };
+                if &*g.data(*d).path != "Std.FieldOf" {
+                    return None;
+                }
+                let Term::Ctor(stamped, 0, _) = stamp.strip_loc() else {
+                    return None;
+                };
+                if &*g.data(*stamped).path != "Std.FieldOf.Genuine" {
+                    return None;
+                }
+                for piece in &list_pieces(g, steps, false)? {
+                    let ListPiece::Item(step) = piece else {
+                        return None;
+                    };
+                    match step.strip_loc() {
                         Term::Ctor(d, 0, step) if &*g.data(*d).path == "Std.FieldOf.Step" => {
                             let [_, name] = &step[..] else { return None };
-                            Some(text_literal(g, name)?.into_iter().collect())
+                            names.push(text_literal(g, name)?.into_iter().collect());
                         }
-                        _ => None,
-                    },
-                    ListPiece::Spread(_) => None,
-                })
-                .collect()
-        }
-        Term::App(..) => {
-            let mut head = term;
-            while let Term::App(f, _, _) = head {
-                head = f.strip_loc();
+                        _ => return None,
+                    }
+                }
             }
-            let Term::Def(id) = head else { return None };
-            if &*g.def(*id).path != "Std.FieldOf.then" {
-                return None;
+            Term::App(..) => {
+                let mut head = term;
+                while let Term::App(f, _, _) = head {
+                    head = f.strip_loc();
+                }
+                let Term::Def(id) = head else { return None };
+                if &*g.def(*id).path != "Std.FieldOf.then" {
+                    return None;
+                }
+                let (_, args) = term.spine();
+                let [.., outer, inner] = args[..] else {
+                    return None;
+                };
+                rest.push(inner.strip_loc());
+                rest.push(outer.strip_loc());
             }
-            let (_, args) = term.spine();
-            let [.., outer, inner] = args[..] else {
-                return None;
-            };
-            let mut names = field_section(g, outer.strip_loc())?;
-            names.extend(field_section(g, inner.strip_loc())?);
-            Some(names)
+            _ => return None,
         }
-        _ => None,
     }
+    Some(names)
 }
 
 /// A list of character literals, as cons cells, ending in `Nil` or in a

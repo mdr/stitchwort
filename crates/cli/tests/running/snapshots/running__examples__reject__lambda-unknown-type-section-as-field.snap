@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/lambda-unknown-type-section-as-field.sw:15:32 ]
+    │
+ 15 │   let both := bothOf (.weight) weight
+    │                                ───┬──  
+    │                                   ╰──── expected `_ → _`, but this has type `FieldOf Item Nat`
+    │ 
+    │ Note: a section such as `.owner` is a field only where a `FieldOf` is already expected, and otherwise the function that reads it: to pass the field, write its type with it, `(.owner: FieldOf Item Nat)`
+────╯

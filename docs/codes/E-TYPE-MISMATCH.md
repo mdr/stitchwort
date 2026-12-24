@@ -12,7 +12,9 @@ def x: Text := "hi"
 
 `J` says it "can't tell what equation its last argument proves" when that argument's type is still open: an equation made of number literals (`(byComputing: 0.5 = 0.5)`) has no type until the rest of the declaration says one, but `J` needs it at once. Write the type on a literal, `(0.5: Float)`. `examples/reject/j-equation-mixed-types.sw` is the case.
 
-A function written where no type is expected yet, as an item of a list or a constructor's argument, says "the type of `x` isn't known here": its parameters take their types from the type expected of it, and there is none. Write them, `(x: Nat) => x + 1`. `examples/reject/lambda-unknown-type-list-item.sw` is the case. (Passed to a function, such a lambda is inferred instead, and what comes later settles its types.)
+A function written where no type is expected yet, as a constructor's argument, says "the type of `x` isn't known here": its parameters take their types from the type expected of it, and there is none. Write them, `(x: Nat) => x + 1`. `examples/reject/lambda-unknown-type-constructor-argument.sw` is the case. (Passed to a function, or as an item of a list, such a lambda is inferred instead, and what comes later settles its types.)
+
+A section such as `.weight` is a field, a `FieldOf Item Nat`, only where a `FieldOf` is already expected; anywhere else it is the function that reads the field. Where the two meet, as when a function of any type is given the section first and a field after it, write the field's type with it, `(.weight: FieldOf Item Nat)`. `examples/reject/lambda-unknown-type-section-as-field.sw` is the case.
 
 A method that performs an ability isn't run when a constructor stands before the dot: `NoSuchTool.refuse` is left as the computation, `{Fail} _`. Write the call in full, `Refusal.refuse NoSuchTool`. `examples/reject/method-on-a-constructor.sw` is the case.
 

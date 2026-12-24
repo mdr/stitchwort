@@ -915,6 +915,7 @@ fn the_trip_journal_checks() {
 const REVIEW_PROJECTS: &[(&str, &str)] = &[
     ("library-loans", "library-loans"),
     ("parcels", "sql-migrations/parcels"),
+    ("race", "database-newcomer-trial"),
 ];
 
 const REVIEW_PROGRAMS: &[&str] = &[

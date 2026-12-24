@@ -45,6 +45,10 @@ pub enum Kind {
     /// its type mentions another: the `match` may check without a
     /// scrutinee that is only carried along (SW-7730).
     ScrutineesOverlap,
+    /// A `match` in a definition was met before it was lifted, where only
+    /// a finished definition can be mentioned. The first label is that
+    /// `match` (SW-8102).
+    MatchUnfinished,
     /// `auto` could neither prove nor refute what it was asked.
     StuckGoal,
     /// `auto` found what it was asked false.

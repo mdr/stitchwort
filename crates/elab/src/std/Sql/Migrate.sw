@@ -1,5 +1,6 @@
 import Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Sql.Migrate.Mode (Plain, Quoted, Named, Tagging, Dollar, InLine, InBlock)
+import Postgres.Failure (SignInRejected, StatementRefused, Lost)
 
 --| `Sql.Migrate`: a database's schema kept as numbered SQL files, the
 --| migrations, which are the truth; a schema file written from them for
@@ -33,6 +34,20 @@ import Sql.Migrate.Mode (Plain, Quoted, Named, Tagging, Dollar, InLine, InBlock)
 --| must be alone in its file; it is run outside one and recorded after,
 --| so a failure between the two leaves it done and not recorded, and
 --| says so.
+--|
+--| **A file may take as long as it needs.** `apply` puts no limit on a
+--| statement, whatever `replyWithin` the connection has: a limit would
+--| give up on a file that the server then finishes. It looks after the
+--| connection instead ([`Sql.Migrate.waiting`]), so a server that has
+--| gone is still noticed. A statement that waits for a lock another
+--| program holds waits as long as that; `set local lock_timeout = '5s'`
+--| at the start of a file makes it fail instead.
+--|
+--| **What a failure says.** Whoever runs migrations wrote them, so a
+--| failure here holds the server's own sentences
+--| ([`Sql.Migrate.inFull`]), which elsewhere are kept back because they
+--| can quote a row's values. Show it to that person: not to a client of
+--| a service.
 
 --| A migration: its number, its file's name, and the file's text.
 type Sql.Migration = { number: Nat, file: Text, text: Text }
@@ -142,6 +157,14 @@ def Sql.Migrate.aloneOnly (statement: Text): Bool :=
 def Sql.Migrate.ownTransaction (statement: Text): Bool :=
   (Sql.Migrate.opening statement).take 1 ∈ [["begin"], ["commit"], ["rollback"], ["start"], ["end"], ["abort"]]
 
+--| Whether the statement runs a body that may commit for itself: `do` and
+--| `call`. PostgreSQL lets the body `commit` when the statement is the
+--| first of its file, and what it committed stays though a later
+--| statement fails.
+def Sql.Migrate.mayCommit (statement: Text): Bool := match Sql.Migrate.opening statement with
+  | [first, .._] => first == "call" || first == "do" || first.startsWith "do\$"
+  | [] => False
+
 --| How a migration is to be run: its statements in one transaction, or
 --| one statement outside any.
 type Sql.Migrate.Run = {
@@ -213,20 +236,35 @@ type Sql.Migrate.Catalogue = {
 --| The table the runner keeps its record in.
 def Sql.Migrate.recordTable: Text := "stitchwort_migrations"
 
+--| In SQL, whether the column `a` whose type is `t` is never null: by its
+--| own `not null`, or by its type's, which a domain can have, or that of
+--| the domain it is made from, and so on down.
+-- A domain over a `not null` domain has no `typnotnull` of its own.
+def Sql.Migrate.neverNull: Text :=
+  "(a.attnotnull or (with recursive under(needed, base) as (select t.typnotnull, t.typbasetype union all select b.typnotnull, b.typbasetype from under join pg_type b on b.oid = under.base) select bool_or(needed) from under))"
+
 --| The queries that read the catalogue of the schema `public`: tables
 --| and other relations; columns in their order; constraints with their
---| columns; unique indexes; triggers. Each is sorted by name, so the
+--| columns; unique indexes; triggers. A column with no default of its own
+--| has its type's, if that has one, as a domain can. Each is sorted by name, so the
 --| answer doesn't depend on the order things were made in.
-def Sql.Migrate.catalogueQueries: List Text :=
-  ["select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
-    "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), a.attnotnull::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), '') from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
-    "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
-    "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
-    "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"]
+def Sql.Migrate.catalogueQueries: List Text := [
+  "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
+  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), ${Sql.Migrate.neverNull}::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
+  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
+  "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
+  "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
+]
 
 --| A schema read from a catalogue, and what the catalogue holds that the
---| schema can't say, in words.
-type Sql.Migrate.Read = { schema: Sql.Schema, unsaid: List Text }
+--| schema can't say, in words. `unmet` names the columns, as
+--| `table.column`, that the schema leaves out and a new row must give
+--| ([`Sql.Migrate.Catalogue.unmet`]).
+type Sql.Migrate.Read = {
+  schema: Sql.Schema,
+  unsaid: List Text,
+  unmet: List Text
+}
 
 --| The kind of a column whose type has this number, if the library has
 --| one for it.
@@ -307,6 +345,21 @@ def Sql.Migrate.numbered (table column: Text): (numbering: List (Option Text)) �
   ]
   | _ => []
 
+--| Whether a column whose type the library has no kind for must be given
+--| all the same: it may not be null, and its last two cells (its
+--| identity and its default's text) say that nothing fills it in.
+def Sql.Migrate.mustBeGiven (notNull: Text): (numbering: List (Option Text)) → Bool := matches
+  | [Some "", Some ""] => notNull == "true"
+
+--| The columns, as `table.column`, that the library has no kind for and
+--| a new row must give. The library's inserts can't name such a column,
+--| so the database refuses every one of them.
+def Sql.Migrate.Catalogue.unmet (catalogue: Sql.Migrate.Catalogue): List Text :=
+  catalogue.columns.flatMap (match
+    | [Some table, Some column, Some number, _, Some notNull, ..numbering] =>
+      [if (Sql.Migrate.kindOf number).isNone && Sql.Migrate.mustBeGiven notNull numbering => "${table}.${column}"]
+    | _ => [])
+
 --| One table of the schema, and what the catalogue says of it that the
 --| schema can't.
 def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text): (Sql.Schema.Table, List Text) :=
@@ -322,7 +375,15 @@ def Sql.Migrate.Catalogue.table (catalogue: Sql.Migrate.Catalogue) (name: Text):
             ..Sql.Migrate.numbered name column numbering
           ]
         )
-        | None => (None, ["${name}.${column} is ${shown}, a type the library has no kind for: the column is left out"]))
+        | None =>
+          let refused :=
+            if Sql.Migrate.mustBeGiven notNull numbering then
+              ", and since it must be given and has no default, every insert the library sends would be refused"
+            else ""
+          (
+            None,
+            ["${name}.${column} is ${shown}, a type the library has no kind for: the column is left out${refused}"]
+          ))
     | _ => (None, ["${name}: a column's row was not understood"]))
   let constraints := (mine catalogue.constraints).map (Sql.Migrate.part name)
   let indexes := (mine catalogue.indexes).map (match
@@ -362,7 +423,11 @@ def Sql.Migrate.Catalogue.read (catalogue: Sql.Migrate.Catalogue): Sql.Migrate.R
     | [Some name, Some _] => (None, ["${name} is a foreign table"])
     | _ => (None, ["a relation's row was not understood"]))
   let tables := (relations.filterMap .fst).map catalogue.table
-  { schema = { tables = tables.map .fst }, unsaid = relations.flatMap .snd ++ tables.flatMap .snd }
+  {
+    schema = { tables = tables.map .fst },
+    unsaid = relations.flatMap .snd ++ tables.flatMap .snd,
+    unmet = catalogue.unmet
+  }
 
 --| A text as a Stitchwort text literal.
 def Sql.Migrate.literal (text: Text): Text :=
@@ -457,9 +522,10 @@ def Sql.Migrate.madeByEach: (migrations: List Sql.Schema.Migration) → List Tex
 --| numbers.
 def Sql.Migrate.recorded (connection: Postgres.Connection):
     {Net, Clock} (Result (List Sql.Schema.Migration) Text, Postgres.Connection) :=
-  match Sql.Migrate.ask connection
+  -- `Sql.verify` asks this from a running service, so a failure is in the words that are safe to log.
+  match connection.ask
     (Postgres.Query.plain "select number::text, file, hash from stitchwort_migrations order by number") with
-    | (Err why, after) => (Err why, after)
+    | (Err failure, after) => (Err failure.describe, after)
     | (Ok answer, after) => (
       Ok
         (answer.rows.filterMap (match some
@@ -484,12 +550,38 @@ def Sql.Migrate.files (folder: Path): {Files} Result (List Sql.Migration) Text :
 --| runner, so that two can't work on one database at once.
 def Sql.Migrate.lock: Text := "5718273645001"
 
---| Ask one statement, the failure in words.
+--| All the server said of an error: its code and message, where in the
+--| statement it was found, and on lines of their own its detail and its
+--| hint, if it gave them.
+--|
+--| The sentences can quote a row's values (`Key (name)=(saw) already
+--| exists.`), so this is for the person running migrations, never for a
+--| service's answer or its log: that is [`Postgres.Error.describe`].
+def Sql.Migrate.inFull (error: Postgres.Error): Text :=
+  let place := match error.position with
+    | Some character => " (at character ${character} of the statement, counted without comments)"
+    | None => ""
+  [
+        "${error.describe}: ${error.message.reveal}${place}",
+        for detail in error.detail.toList => "  detail: ${detail.reveal}",
+        for hint in error.hint.toList => "  hint: ${hint.reveal}"
+      ].joinWith "\n"
+
+--| A failure for the person running migrations: the server's refusals
+--| [in full](Sql.Migrate.inFull), and every other as
+--| [`Postgres.Failure.describe`] says it.
+def Sql.Migrate.said (failure: Postgres.Failure): Text := match failure with
+  | SignInRejected error => "sign-in refused: ${Sql.Migrate.inFull error}"
+  | StatementRefused error => Sql.Migrate.inFull error
+  | _ => failure.describe
+
+--| Ask one statement, the failure in words for the person running
+--| migrations.
 def Sql.Migrate.ask (connection: Postgres.Connection) (query: Postgres.Query):
     {Net, Clock} (Result Postgres.Answer Text, Postgres.Connection) :=
   match connection.ask query with
     | (Ok answer, after) => (Ok answer, after)
-    | (Err failure, after) => (Err failure.describe, after)
+    | (Err failure, after) => (Err (Sql.Migrate.said failure), after)
 
 --| Each migration with the hash of its text: SHA-256 of its UTF-8 bytes,
 --| in hex ([`Crypto.sha256Hex`]). It is what the database itself gives
@@ -499,8 +591,33 @@ def Sql.Migrate.ask (connection: Postgres.Connection) (query: Postgres.Query):
 def Sql.Migrate.hashed (migrations: List Sql.Migration): List (Sql.Migration, Text) :=
   migrations.map (migration => (migration, Crypto.sha256Hex migration.text))
 
+--| A statement's first words as it was written, for saying which one is
+--| meant: six at most, and no more than 60 characters.
+def Sql.Migrate.firstWords (statement: Text): Text :=
+  let opening := (statement.words.take 6).joinWith " "
+  if opening.length ≤ 60 ∧ statement.words.length ≤ 6 then opening else "${opening.take 60 |> .trim} …"
+
+--| Where in a file run in a transaction the server refused, given the
+--| statement's `place` ([`Postgres.Misstep`]): the statement's number and
+--| first words, or, after the file's own statements, at its record or at
+--| the end. Nothing for a file of one statement refused there, which
+--| leaves nothing to ask.
+def Sql.Migrate.placed (statements: List Text) (place: Option Nat): Text := match place with
+  | None => ""
+  | Some index =>
+    match List.get statements index with
+      | Some statement =>
+        if statements.length == 1 then ""
+        else " at statement ${index + 1} of ${statements.length}, `${Sql.Migrate.firstWords statement}`"
+      | None =>
+        if index == statements.length then " as it was being recorded, after all its statements"
+        else " at the end, as what its statements did was being saved"
+
 --| Run one migration and record it; `Ok` with a line saying what was
---| done.
+--| done. A file run in a transaction and refused left nothing behind,
+--| but for what a `do` or `call` in it committed for itself; if
+--| the connection was lost under it, nobody knows, and the record, which
+--| is in the same transaction, tells the next `apply`.
 def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) (hash: Text):
     {Net, Clock} (Result Text Text, Postgres.Connection) :=
   let record: Postgres.Query := {
@@ -509,9 +626,14 @@ def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) 
   }
   if run.alone then
     match connection.run (run.statements.map Postgres.Query.plain) with
+      | (Err (Lost why), after) => (
+        Err
+          "${run.migration.file} was sent, outside a transaction, and the connection was lost (${why.describe}): whether it is done is not known, and it is not recorded. Look at the database: if it is done, record it by hand before running again",
+        after
+      )
       | (Err failure, after) => (
         Err
-          "${run.migration.file} failed, outside a transaction, so what it had done stays (an index it was building is left invalid: drop it): ${failure.describe}",
+          "${run.migration.file} failed, outside a transaction, so what it had done stays (an index it was building is left invalid: drop it): ${Sql.Migrate.said failure}",
         after
       )
       | (Ok _, after) =>
@@ -519,14 +641,27 @@ def Sql.Migrate.runOne (connection: Postgres.Connection) (run: Sql.Migrate.Run) 
           | (Ok _, last) => (Ok "${run.migration.file}: run outside a transaction, then recorded", last)
           | (Err failure, last) => (
             Err
-              "${run.migration.file} was run, outside a transaction, and could not be recorded: record it by hand before running again: ${failure.describe}",
+              "${run.migration.file} was run, outside a transaction, and could not be recorded: record it by hand before running again: ${Sql.Migrate.said failure}",
             last
           ))
   else
-    match connection.run (run.statements.map Postgres.Query.plain ++ [record]) with
+    match connection.runPlacing (run.statements.map Postgres.Query.plain ++ [record]) with
       | (Ok _, after) => (Ok "${run.migration.file}: run and recorded, in one transaction", after)
-      | (Err failure, after) =>
-        (Err "${run.migration.file} failed, and nothing of it was kept: ${failure.describe}", after)
+      | (Err { failure = Lost why, .. }, after) => (
+        Err
+          "${run.migration.file} was sent, and the connection was lost (${why.describe}): whether it was kept is not known. Run `apply` again: it runs the file only if the database has no record of it",
+        after
+      )
+      | (Err { failure, place }, after) =>
+        let kept :=
+          if run.statements.any Sql.Migrate.mayCommit then
+            "nothing of it was kept, unless a `do` or `call` in it committed for itself (look at the database)"
+          else "nothing of it was kept"
+        (
+          Err
+            "${run.migration.file} failed${Sql.Migrate.placed run.statements place}, and ${kept}: ${Sql.Migrate.said failure}",
+          after
+        )
 
 --| Run migrations in order until one fails; the lines of those done.
 def Sql.Migrate.runAll (done: List Text):
@@ -566,12 +701,31 @@ def Sql.Migrate.locked (connection: Postgres.Connection) (migrations: List Sql.M
             | Err why => (Err why, read)
             | Ok runs => Sql.Migrate.runAll [] runs read
 
+--| The connection for running migrations on: an answer may take as long
+--| as the statement needs, and every 30 seconds of waiting the connection
+--| is tried ([`Postgres.Settings`]'s `probeEvery`), or as often as its
+--| settings already say.
+def Sql.Migrate.waiting (connection: Postgres.Connection): Postgres.Connection :=
+  let settings := connection.settings
+  { connection | settings = { settings | probeEvery = Some (settings.probeEvery.getOr (Duration.ofSeconds 30)) } }
+
 --| Run on a live database the migrations it hasn't run, in order, each
---| recorded with its text's hash; the lines say what was done. Nothing
+--| recorded with its text's hash; the lines say what was done. A file may
+--| take as long as it needs, whatever the connection's `replyWithin`; the
+--| connection comes back with the settings it had. Nothing
 --| runs when a recorded migration's file has changed or gone, when a
 --| file can't be run as it is written, or when another runner holds the
---| lock.
+--| lock. `Err` can hold the server's own sentences
+--| ([`Sql.Migrate.inFull`]): a service that migrates as it starts should
+--| not put it in an answer.
 def Sql.Migrate.apply (connection: Postgres.Connection) (migrations: List Sql.Migration):
+    {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
+  let (outcome, after) := Sql.Migrate.lockedApply (Sql.Migrate.waiting connection) migrations
+  (outcome, { after | settings = connection.settings })
+
+--| [`Sql.Migrate.apply`] on a connection that waits: take the lock, run
+--| what is to run, give the lock back.
+def Sql.Migrate.lockedApply (connection: Postgres.Connection) (migrations: List Sql.Migration):
     {Net, Clock} (Result (List Text) Text, Postgres.Connection) :=
   match Sql.Migrate.ask connection {
     text = "select pg_try_advisory_lock($1::bigint)::text",
@@ -593,11 +747,16 @@ def Sql.Migrate.apply (connection: Postgres.Connection) (migrations: List Sql.Mi
         }
         (outcome, released)
 
+--| Connect, or say which server couldn't be reached and why.
+def Sql.Migrate.reach (settings: Postgres.Settings): {Net, Clock, Entropy} Result Postgres.Connection Text :=
+  (Postgres.connect settings).mapError (failure =>
+    "${settings.address.host}:${settings.address.port}: ${Sql.Migrate.said failure}")
+
 --| Read a database's catalogue.
 def Sql.Migrate.catalogue (connection: Postgres.Connection):
     {Net, Clock} (Result Sql.Migrate.Catalogue Text, Postgres.Connection) :=
   match connection.run (Sql.Migrate.catalogueQueries.map Postgres.Query.plain) with
-    | (Err failure, after) => (Err failure.describe, after)
+    | (Err failure, after) => (Err (Sql.Migrate.said failure), after)
     | (Ok [relations, columns, constraints, indexes, triggers], after) => (
       Ok {
         relations = relations.rows,
@@ -618,16 +777,16 @@ def Sql.Migrate.catalogue (connection: Postgres.Connection):
 def Sql.Migrate.schemaOf (settings: Postgres.Settings) (migrations: List Sql.Migration):
     {Net, Clock, Entropy} Result Sql.Migrate.Read Text :=
   let scratch := "stitchwort_scratch_${(Clock.elapsed ()).toMicros}"
-  match Postgres.connect settings with
-    | Err failure => Err failure.describe
+  match Sql.Migrate.reach settings with
+    | Err why => Err why
     | Ok server =>
       match Sql.Migrate.ask server (Postgres.Query.plain "create database ${scratch}") with
         | (Err why, after) =>
           let _ := after.close
           Err why
         | (Ok _, made) =>
-          let read := match Postgres.connect { settings | database = scratch } with
-            | Err failure => Err failure.describe
+          let read := match Sql.Migrate.reach { settings | database = scratch } with
+            | Err why => Err why
             | Ok empty =>
               (match Sql.Migrate.apply empty migrations with
                 | (Err why, after) =>
@@ -653,55 +812,105 @@ def Sql.Migrate.header (files: List Text): List Text :=
     | several => "${several.length} migrations, the last ${several.last.getOr ""}"
   ["Written by `Sql.Migrate` from ${made}.", "Don't edit it: add a migration and write it again."]
 
+--| An argument that must say something, or that it is empty. An empty one
+--| is most often a variable a script didn't set, and PostgreSQL takes an
+--| empty database name for the user's own database.
+def Sql.Migrate.given (name written: Text): Result Text Text :=
+  if written.isEmpty then Err "${name} is empty" else Ok written
+
+--| An argument that an option in the wrong place would be taken for:
+--| `--check` is neither a host nor a namespace.
+def Sql.Migrate.notAnOption (name written: Text): Result Text Text :=
+  if written.startsWith "-" then Err "${name} is '${written}': `--check` goes straight after `schema`"
+  else Sql.Migrate.given name written
+
+--| How to reach the server the arguments name, or which of them is wrong.
+def Sql.Migrate.settings (host port user database: Text): Result Postgres.Settings Text :=
+  let host <- Sql.Migrate.notAnOption "HOST" host
+  let port <- (Postgres.portOf port).toResult "PORT is '${port}': expected a number up to 65535"
+  let user <- Sql.Migrate.given "USER" user
+  let database <- Sql.Migrate.given "DATABASE" database
+  Ok { address = { host, port }, user, database }
+
+--| The schema file's namespace, from the arguments after `OUT`: none, or
+--| one.
+def Sql.Migrate.spaceOf: (rest: List Text) → Result (Option Text) Text
+  | [] => Ok None
+  | [name] => (Sql.Migrate.notAnOption "NAMESPACE" name).map Some
+  | [_, extra, .._] => Err "'${extra}' is one argument too many: NAMESPACE is the last"
+
 --| What the migrations in `folder` make, on the server at `host`, and
---| the text of the schema file that says it.
-def Sql.Migrate.written (host port user folder: Text) (space: Option Text):
+--| the text of the schema file that says it. `rest` are the arguments
+--| after `OUT`.
+def Sql.Migrate.written (host port user folder: Text) (rest: List Text):
     {Net, Clock, Entropy, Files} Result (Sql.Migrate.Read, Text) Text :=
+  let settings <- Sql.Migrate.settings host port user "postgres"
+  let folder <- Sql.Migrate.given "MIGRATIONS" folder
+  let space <- Sql.Migrate.spaceOf rest
   let migrations <- Sql.Migrate.files folder.toPath
-  let read <- Sql.Migrate.schemaOf
-    { address = { host, port = port.toNat.getOr 5432 }, user, database = "postgres" }
-    migrations
+  let read <- Sql.Migrate.schemaOf settings migrations
   Ok (read, read.source space (Sql.Migrate.header (migrations.map .file)))
+
+--| Why `schema` fails though it wrote its file: the columns that make
+--| every insert impossible ([`Sql.Migrate.Read`]'s `unmet`), and what to
+--| do.
+def Sql.Migrate.Read.refusals (read: Sql.Migrate.Read): Option Text := match read.unmet with
+  | [] => None
+  | columns =>
+    Some
+      "${columns.joinWith ", "}: must be given, has no default, and has a type the library has no kind for, so every insert the library sends to that table would be refused. Give the column a default, or let it be null"
 
 --| The command a project runs, as a program's `main` gives it its
 --| arguments:
 --|
 --| - `schema HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes the schema
 --|   file `OUT` from the migrations in the folder `MIGRATIONS`, on an
---|   empty database it makes and drops on the server;
+--|   empty database it makes and drops on the server. It fails, with the
+--|   file written, when the schema leaves out a column that every new row
+--|   must give;
 --| - `schema --check HOST PORT USER MIGRATIONS OUT [NAMESPACE]` writes
 --|   nothing, and fails when `OUT` is not, byte for byte, what `schema`
 --|   would write: a migration was added or edited and the schema file
---|   not written again. It is for a build script;
+--|   not written again. It is for a build script. A column every new row
+--|   must give is printed again here, and is not a failure: the table may
+--|   be one the program only reads;
 --| - `apply HOST PORT USER DATABASE MIGRATIONS` runs on `DATABASE` the
 --|   migrations it hasn't run.
 --|
 --| It prints what it did, and what the schema can't say. `Ok` when all
---| went well.
+--| went well. An argument that can't be right (a port that isn't a
+--| number, an empty name) is refused by name before anything is reached,
+--| and a failure tells all the server said ([`Sql.Migrate.inFull`]).
 def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO} Result () Text := match arguments with
-  | ["schema", "--check", host, port, user, folder, out, ..space] =>
-    let (_, text) <- Sql.Migrate.written host port user folder space.head
+  | ["schema", "--check", host, port, user, folder, out, ..rest] =>
+    let (read, text) <- Sql.Migrate.written host port user folder rest
     (match Files.read out.toPath with
       | Err error => Err "${out} could not be read (${error}): write it with `schema`"
       | Ok kept =>
         if kept == text then
           IO.print "${out} is what the migrations give"
+          read.refusals.toList.forEach (why => IO.print "but ${why}")
           Ok ()
         else
           Err
             "${out} is not what the migrations in ${folder} give: a migration was added or changed since it was written. Write it again with `schema`")
-  | ["schema", host, port, user, folder, out, ..space] =>
-    let (read, text) <- Sql.Migrate.written host port user folder space.head
+  | ["schema", host, port, user, folder, out, ..rest] =>
+    let (read, text) <- Sql.Migrate.written host port user folder rest
     read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
     match Files.write (out.toPath, text) with
       | Ok _ =>
-        IO.print "wrote ${out}: ${read.schema.tables.length} tables"
-        Ok ()
+        IO.print
+          "wrote ${out}: ${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
+        (match read.refusals with
+          | None => Ok ()
+          | Some why => Err why)
       | Err error => Err "${error}"
   | ["apply", host, port, user, database, folder] =>
+    let settings <- Sql.Migrate.settings host port user database
+    let folder <- Sql.Migrate.given "MIGRATIONS" folder
     let migrations <- Sql.Migrate.files folder.toPath
-    (match Postgres.connect { address = { host, port = port.toNat.getOr 5432 }, user, database } with
-      | Err failure => Err failure.describe
+    (match Sql.Migrate.reach settings with
+      | Err why => Err why
       | Ok connection =>
         let (outcome, after) := Sql.Migrate.apply connection migrations
         let _ := after.close
@@ -713,7 +922,9 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
             lines.forEach IO.print
             Ok ()
           | Err why => Err why)
-  | _ => Err "usage: schema HOST PORT USER MIGRATIONS OUT [NAMESPACE], or: apply HOST PORT USER DATABASE MIGRATIONS"
+  | _ =>
+    Err
+        "usage: schema [--check] HOST PORT USER MIGRATIONS OUT [NAMESPACE], or: apply HOST PORT USER DATABASE MIGRATIONS"
 
 test "Sql.Migrate: a file's number is its name's first part" :=
   Sql.Migration.numbered "0002_sender.sql" == Some 2
@@ -742,6 +953,10 @@ test "Sql.Migrate: a statement that can't be in a transaction must be alone" :=
 -- The digest is `sha256sum`'s for a file of this one line, and what
 -- PostgreSQL's `encode(sha256(convert_to(…, 'UTF8')), 'hex')` gave when the
 -- database did the hashing.
+test "Sql.Migrate: `do` and `call` may commit for themselves, and a table named like them doesn't" :=
+  ["do $$ begin commit; end $$", "DO$$ begin end $$", "call tidy()"].all Sql.Migrate.mayCommit
+    ∧ !(["create table do_it (id bigint)", "document", ""].any Sql.Migrate.mayCommit)
+
 test "Sql.Migrate: a migration's hash is the SHA-256 of its text, in hex" :=
   let seats: Sql.Migration :=
     { number = 1, file = "0001_seats.sql", text = "create table seats (who text primary key);\n" }
@@ -842,8 +1057,26 @@ test "Sql.Migrate: a catalogue is read into a schema, and what it can't say is k
         "pets.price is numeric, a type the library has no kind for: the column is left out",
         "pets: the reference pets_owner_fkey is `on delete cascade`, where the library's model refuses the delete",
         "pets: the trigger pets_touch"]
+    ∧ read.unmet == []
     ∧ (read.source None ["made for a test"]).lines.take 4
       == ["-- made for a test", "--", "-- In the database and not said below:", "--   seen is a view"]
+
+test "Sql.Migrate: a column left out that a row must give is said to stop every insert, and one the database fills in isn't" :=
+  let column := (name notNull made filled: Text) =>
+    ["finishes", name, "1184", "timestamp with time zone", notNull, made, filled].map Some
+  let read := Sql.Migrate.Catalogue.read {
+    relations = [[Some "finishes", Some "r"]],
+    columns = [column "crossed" "true" "" "", column "seen" "true" "" "now()", column "left" "false" "" ""],
+    constraints = [],
+    indexes = [],
+    triggers = []
+  }
+  read.unmet == ["finishes.crossed"]
+    ∧ read.unsaid
+      == ["finishes.crossed is timestamp with time zone, a type the library has no kind for: the column is left out, and since it must be given and has no default, every insert the library sends would be refused",
+        "finishes.seen is timestamp with time zone, a type the library has no kind for: the column is left out",
+        "finishes.left is timestamp with time zone, a type the library has no kind for: the column is left out"]
+    ∧ read.refusals.isSome
 
 test "Sql.Migrate: a schema file's migrations are laid out as the formatter lays them" :=
   let hash := "2a0e4fc514a7355343daaab507d182f299f3d9ab9c9f650839ffd95ebdae4fad"
