@@ -1,0 +1,6 @@
+-- As slow-argument.sw, for a variable, with a `then`. Accepted before SW-8050.
+def slow: Nat → Bool → Bool
+  | 0, b => b
+  | Succ k, b => slow k (slow k b)
+
+theorem viaVariable ∀ (x: Option Nat) (h: Bool → Bool) (n: Nat) (known: x = Some 1) (fact: h (slow 60 True) = True) (given: n = 5): n = 5 := cases then given

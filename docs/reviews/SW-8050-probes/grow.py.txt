@@ -1,0 +1,10 @@
+def gen(name,k):
+    ks="\n".join(f"  (k{i}: g {i} = Some 1)" for i in range(k))
+    fs="\n".join(f"  (f{i}: h (g {i}) (pad {i}) = True)" for i in range(k))
+    open(name,"w").write(f"""-- {k} known values and {k} facts about them, none contradictory.
+theorem many ∀ (g: Nat → Option Nat) (h: Option Nat → Bool → Bool) (pad: Nat → Bool) (x y z w: Bool)
+{ks}
+{fs}:
+  ((x && y) || (z && w)) = ((w && z) || (y && x)) := cases
+""")
+for k in (5,10,20,40): gen(f"p/grow{k}.sw",k)

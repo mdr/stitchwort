@@ -619,6 +619,8 @@ const UNKNOWN_DEPTH: usize = 3;
 
 /// The unknowns in `goal`, itself or in the arguments of a data type, that
 /// are applied to a variable the `match` splits (`matched`).
+///
+/// Depth: `depth` counts down, from [`UNKNOWN_DEPTH`] at most.
 fn unknowns_of_matched(
     cx: &Ctx,
     goal: &Value,

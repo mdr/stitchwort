@@ -52,6 +52,11 @@
 //! `arithmetic` first ([`false_number_equation`], SW-7981): the splits
 //! follow what is stuck, which such a case may have no end of.
 //!
+//! There too, a hypothesis that says what constructor a stuck value is
+//! closes the case beside an equation that mentions the value and, with the
+//! constructor put in, equates different constructors (`x = Some v` beside
+//! `x.isNone = True`; [`by_known_value`], SW-8050).
+//!
 //! In the first try ([`Run::or_first`], SW-4472), a hypothesis `A ∨ B`,
 //! neither side known, is then split into a case with `A` and one with `B`,
 //! each a fact [`substitute`] may use ([`split_disjunction`]). A first try
@@ -342,6 +347,9 @@ pub(crate) struct Run {
     /// this try, so a try that fails pays for one such search, not one a
     /// case.
     false_equation_failed: Cell<bool>,
+    /// The steps [`by_known_value`] may still take in this try
+    /// ([`KNOWN_STEPS`] at first).
+    known_steps: Cell<u64>,
     /// The types of the facts with no variables whose decision procedure
     /// didn't say they are false ([`decided_false`]): a fact with no
     /// variables is the same in every case, so it is decided once a try.
@@ -800,6 +808,7 @@ fn attempt_once(
         direction: Cell::new(None),
         splitting: RefCell::new(None),
         false_equation_failed: Cell::new(false),
+        known_steps: Cell::new(KNOWN_STEPS),
     });
     let saved = cx.cases.replace(run.clone());
     let errors = cx.e.attempt.branch_errors.borrow().len();
@@ -1074,6 +1083,11 @@ fn node_splits(
             return Ok(term);
         }
         run.false_equation_failed.set(true);
+    }
+    // Before any split too, and after `t` and the closers, so a case they
+    // close keeps its proof, and `t` settles what the goal leaves unknown.
+    if let Some(term) = by_known_value(cx, run, goal)? {
+        return Ok(term);
     }
     if let Some(term) = open_parts(cx, run, goal)? {
         return Ok(term);
@@ -1640,6 +1654,9 @@ fn named_rest(
     goal: &Value,
     failed_body: Option<Diagnostic>,
 ) -> Result<Term> {
+    if let Some(term) = by_known_value(cx, run, goal)? {
+        return Ok(term);
+    }
     let g = cx.g();
     let mut candidates = named_candidates(cx, run, goal)?;
     if !candidates.is_empty() {
@@ -3028,6 +3045,338 @@ fn bool_clash(cx: &mut Ctx, goal: &Value, levels: &[usize]) -> Result<Option<Ter
     );
     absurd(cx, void_proof, goal).map(Some)
 }
+
+/// The most nodes of a normal form [`by_known_value`] reads, a fact's or a
+/// known value's: a larger one isn't looked at.
+const KNOWN_READ_BACK_NODES: u64 = 2_000;
+
+/// The most pairs of a known value and an equation that mentions it
+/// [`by_known_value`] tries in a case, the latest hypotheses first.
+const KNOWN_PAIRS: usize = 1_000;
+
+/// The most steps [`by_known_value`] takes in one case, and, below, in all
+/// the cases of one try. They are its own, not taken from [`STEPS`], so
+/// that a proof close to that limit doesn't go over it for a step that
+/// finds nothing.
+const KNOWN_CASE_STEPS: u64 = 200_000;
+const KNOWN_STEPS: u64 = 2_000_000;
+
+/// A hypothesis that says what constructor a stuck value is: `e = C …`, or
+/// `C … = e`.
+#[derive(Clone)]
+struct KnownValue {
+    level: usize,
+    ty: Value,
+    stuck: Value,
+    ctor: Value,
+    ctor_on_left: bool,
+}
+
+fn known_values(cx: &Ctx, levels: &[usize]) -> Result<Vec<KnownValue>> {
+    let g = cx.g();
+    let mut out = Vec::new();
+    for &level in levels {
+        let forced = stitchwort_core::value::force_ref(&g, &cx.types[level])?;
+        let Value::Eq(ty, l, r) = &*forced else {
+            continue;
+        };
+        let (l, r) = (force(&g, (**l).clone())?, force(&g, (**r).clone())?);
+        let ctor = |v: &Value| Ok::<_, Diagnostic>(ctor_side(&g, false, v)?.is_some());
+        let ctor_on_left = match (ctor(&l)?, ctor(&r)?) {
+            (true, false) if is_stuck(&r) => true,
+            (false, true) if is_stuck(&l) => false,
+            _ => continue,
+        };
+        let (stuck, ctor) = if ctor_on_left { (r, l) } else { (l, r) };
+        out.push(KnownValue {
+            level,
+            ty: (**ty).clone(),
+            stuck,
+            ctor,
+            ctor_on_left,
+        });
+    }
+    Ok(out)
+}
+
+/// A proof of `goal` from two hypotheses that can't both hold once one is
+/// put into the other: `known: e = C …` (or `C … = e`), which says what
+/// constructor the stuck value `e` is, and an equation `fact` that mentions
+/// `e` and, with `C …` in its place, computes to an equation of different
+/// constructors (`head.returned = Some day` beside `head.returned.isNone =
+/// True`, which is then `False = True`). A split replaces its value where
+/// the case shows it; what a definition folded away (`loan.isOpen`) comes
+/// to light later, and is then split as if nothing were known of it.
+///
+/// `e` is found in the fact's normal form, as a term; any function that
+/// computes on the constructor counts. The proof is `fact` carried along
+/// `known`, `J (y q => fact's type [y/e]) fact known`, bound by a `let`,
+/// and [`contradiction`] of that. The motive is checked first, as `rewrite`
+/// checks its own: something in the fact may depend on `e`.
+///
+/// It can't stand in for [`bool_clash`], which has no limits, comes before
+/// `t`, and closes a goal that holds an unknown.
+///
+/// Running out of steps, frames or size here means "not closed this way",
+/// never an error: a fact can be as costly to compute as it likes (`fits
+/// (Some 5000000)`), and the case may close without it. Not for a goal that
+/// holds an unknown, which this proof would leave unsolved.
+fn by_known_value(cx: &mut Ctx, run: &Run, goal: &Value) -> Result<Option<Term>> {
+    let levels = visible(cx);
+    let Some(found) = within_known_steps(cx, run, |cx| known_clash(cx, &levels))? else {
+        return Ok(None);
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let term = within_known_steps(cx, run, |cx| {
+        if holds_unknown(cx, goal)? {
+            return Ok(None);
+        }
+        refute_clash(cx, found, goal)
+    })?;
+    match &term {
+        Some(_) => run.closed.borrow_mut().contradiction += 1,
+        None => snapshot.restore(cx),
+    }
+    Ok(term)
+}
+
+/// `f` within what is left of [`KNOWN_CASE_STEPS`] and [`KNOWN_STEPS`], and
+/// as much big-number work as takes about as long; `None` too if that isn't
+/// enough.
+fn within_known_steps<T>(
+    cx: &mut Ctx,
+    run: &Run,
+    f: impl FnOnce(&mut Ctx) -> Result<Option<T>>,
+) -> Result<Option<T>> {
+    let left = run.known_steps.get();
+    if left == 0 {
+        return Ok(None);
+    }
+    let limits = stitchwort_core::Limits {
+        work: left.min(KNOWN_CASE_STEPS),
+        stack: 128 * 1024,
+        size: READ_BACK_NODES,
+        frames: 10_000,
+        native_frames: 10_000,
+    };
+    let before = cx.g().machine.budget.total_work();
+    let result = crate::omega::within_try(cx, limits, |cx| {
+        let words = cx.g().machine.budget.start_words(crate::unify::CHEAP_WORDS);
+        let result = f(cx);
+        if cx.g().machine.budget.end_words(words) {
+            return Ok(None);
+        }
+        result
+    });
+    let spent = cx.g().machine.budget.total_work().saturating_sub(before);
+    run.known_steps.set(left.saturating_sub(spent));
+    result.unwrap_or(Ok(None))
+}
+
+/// What [`known_clash`] found: the fact at level `fact`, whose type is
+/// `body` with `known`'s stuck value for `y` (under `y` and `q`), and `ty`,
+/// an equation of different constructors, with its constructor.
+struct KnownClash {
+    known: KnownValue,
+    fact: usize,
+    body: Term,
+    ty: Value,
+}
+
+fn known_clash(cx: &mut Ctx, levels: &[usize]) -> Result<Option<KnownClash>> {
+    let known = known_values(cx, levels)?;
+    if known.is_empty() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let n = cx.level();
+    let mut needles = Vec::new();
+    for k in known {
+        if let Some(needle) = quote_at_most(&g, n, &k.stuck, KNOWN_READ_BACK_NODES)? {
+            needles.push((k, needle, Vec::new()));
+        }
+    }
+    let mut by_root: HashMap<Root, Vec<usize>> = HashMap::default();
+    for (i, (_, needle, _)) in needles.iter().enumerate() {
+        if let Some(root) = root(needle, 0) {
+            by_root.entry(root).or_default().push(i);
+        }
+    }
+    // Each equation among the hypotheses, read back and walked once, for the
+    // known values it mentions. Neither the walk nor a comparison computes
+    // anything, so each node and each comparison is charged a step here.
+    let mut facts: Vec<(usize, Term)> = Vec::new();
+    for &level in levels {
+        let equation = matches!(
+            &*stitchwort_core::value::force_ref(&g, &cx.types[level])?,
+            Value::Eq(..)
+        );
+        if !equation {
+            continue;
+        }
+        let Some(fact) = quote_at_most(&g, n, &cx.types[level], KNOWN_READ_BACK_NODES)? else {
+            continue;
+        };
+        for (term, under) in fact.subterms() {
+            g.machine.budget.step()?;
+            let same_root = root(term, under).and_then(|root| by_root.get(&root));
+            for &i in same_root.into_iter().flatten() {
+                let (k, needle, mentioned_in) = &mut needles[i];
+                if k.level == level || mentioned_in.last() == Some(&facts.len()) {
+                    continue;
+                }
+                g.machine.budget.step()?;
+                if crate::matching::same_shifted(needle, term, under, 0) {
+                    mentioned_in.push(facts.len());
+                }
+            }
+        }
+        facts.push((level, fact));
+    }
+    let mut pairs = 0;
+    for (k, needle, mentioned_in) in &needles {
+        for (fact, fact_ty) in mentioned_in.iter().map(|&i| &facts[i]) {
+            pairs += 1;
+            if pairs > KNOWN_PAIRS {
+                return Ok(None);
+            }
+            // The fact's type under `y` and `q`, `y` in `e`'s place.
+            let body = crate::check::abstract_needle(&g, fact_ty, n, needle, 2, &Term::Var(1))?;
+            let mut env = cx.env[..n].to_vec();
+            env.push(k.ctor.clone());
+            env.push(k.ctor.clone());
+            let ty = eval(&g, &env, &body)?;
+            if !clashes(cx, &ty)? {
+                continue;
+            }
+            let mut kcx = crate::rewrite::kernel_context(cx)?;
+            kcx.bind("y".into(), k.ty.clone(), cx.mark_of_type(&k.ty));
+            let y = kcx.last_var();
+            kcx.bind(
+                "q".into(),
+                Value::Eq(
+                    Rc::new(k.ty.clone()).into(),
+                    Rc::new(k.stuck.clone()).into(),
+                    Rc::new(y).into(),
+                ),
+                ProofMark::Proof,
+            );
+            match crate::kernel::check_type(&mut kcx, &body) {
+                Ok(_) => {
+                    return Ok(Some(KnownClash {
+                        known: k.clone(),
+                        fact: *fact,
+                        body,
+                        ty,
+                    }));
+                }
+                Err(e) if crate::undo::fatal(&e) => return Err(e),
+                Err(_) => continue,
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// What a term is an application of, and to how many arguments: only terms
+/// with the same root can be the same.
+#[derive(PartialEq, Eq, Hash)]
+enum Root {
+    /// A variable, by its index outside the binders the term is under.
+    Var(usize, usize),
+    Def(stitchwort_core::DefId, usize),
+    Other(usize),
+}
+
+/// The root of `term`, found under `under` binders: `None` for one that
+/// applies a variable bound there, which nothing outside them can equal.
+fn root(term: &Term, under: usize) -> Option<Root> {
+    let mut head = term.strip_loc();
+    let mut args = 0;
+    while let Term::App(f, ..) = head {
+        head = f.strip_loc();
+        args += 1;
+    }
+    match head {
+        Term::Var(ix) => ix.checked_sub(under).map(|ix| Root::Var(ix, args)),
+        Term::Def(d) => Some(Root::Def(*d, args)),
+        _ => Some(Root::Other(args)),
+    }
+}
+
+/// Whether `ty` is an equation of different constructors, as
+/// [`different_ctors`] finds one.
+fn clashes(cx: &mut Ctx, ty: &Value) -> Result<bool> {
+    let mark = cx.mark();
+    let level = cx.level();
+    cx.bind_hidden(KNOWN.into(), ty.clone());
+    let clash = different_ctors(cx, level);
+    cx.reset(mark);
+    Ok(clash?.is_some())
+}
+
+fn refute_clash(cx: &mut Ctx, found: KnownClash, goal: &Value) -> Result<Option<Term>> {
+    let KnownClash {
+        known: k,
+        fact,
+        body,
+        ty,
+    } = found;
+    let g = cx.g();
+    let n = cx.level();
+    let lam2 = |body: Term| {
+        Term::Lam(
+            "y".into(),
+            Icit::Explicit,
+            Rc::new(Term::Lam(
+                "q".into(),
+                Icit::Explicit,
+                Rc::new(body),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        )
+    };
+    let at = |l: usize| Term::Var(n - 1 - l);
+    let equation = if k.ctor_on_left {
+        // `J (y q => y = C …) byComputing known : e = C …`.
+        let turn = Term::Eq(
+            Some(Rc::new(cx.quote_folded(&k.ty)?.shift(&g, 2, 0)?)),
+            Rc::new(Term::Var(1)),
+            Rc::new(cx.quote_folded(&k.ctor)?.shift(&g, 2, 0)?),
+        );
+        Term::transport(
+            Rc::new(lam2(turn)),
+            Rc::new(Term::Refl),
+            Rc::new(at(k.level)),
+            ProofMark::Unknown,
+        )
+    } else {
+        at(k.level)
+    };
+    let moved = Term::transport(
+        Rc::new(lam2(body)),
+        Rc::new(at(fact)),
+        Rc::new(equation),
+        ProofMark::Unknown,
+    );
+    let ty_term = cx.quote_folded(&ty)?;
+    let name = Name::from(KNOWN);
+    let mark = cx.mark();
+    let closed = (|| -> Result<Option<Term>> {
+        cx.define(None, name.clone(), ty, ty_term.clone(), moved.clone())?;
+        match different_ctors(cx, n)? {
+            Some(eq) => contradiction(cx, eq, goal).map(Some),
+            None => Ok(None),
+        }
+    })();
+    cx.reset(mark);
+    Ok(closed?.map(|term| Term::let_(name, ty_term, moved, term)))
+}
+
+/// The name [`by_known_value`] binds a fact under once a known value is put
+/// into it: not one a program can write.
+const KNOWN: &str = "%known";
 
 /// `Void.impossible` (or `Void.absurd`, for a goal that isn't a proposition)
 /// of `J (y q => D y) Trivial h`, where `D` is a helper that is `Unit` at

@@ -328,6 +328,8 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
 
 Both begin the same way. A write carries `does`, the model it leaves when it is saved, and the law `savedIs` says so (for an add, given the number): after that one rewrite the goal is about the tables as the write changed them, and the table the write didn't touch is as it was by computing. What is left is the rule's own argument. For `finish`, a job in the changed table either is the one just marked, whose charge was just inserted, or is an old one, unchanged, whose charge is still there (`List.memMapIf` splits a member of a conditionally changed list that way). For `book`, the hypothesis is `Allows`: every outcome a database may give, the job saved under any number no job had. The new job isn't done, and nothing leans on which number it got.
 
+A rule about two tables may also need what a foreign key says: that after a saved delete no row is left pointing at a removed one. The laws `deleteIntact`, `setIntact` and `changeIntact` of a table say it for each link in its `withReferrer`, and `Sql.Link.intactFinds` then gives, for a row that points, the row it points at.
+
 Then the whole service:
 
 <!-- snippet: workshop.sw#every-request -->
@@ -456,7 +458,7 @@ def main (): {IO, Fail} () :=
     | Err why => Fail.fail why
 ```
 
-It is apart from the service so that it can run when the service's own source no longer compiles against the old tables. `apply` runs the files not yet run, each in a transaction, and records each with a hash of its text; a recorded file that has since changed stops it. `schema` runs them on a scratch database and writes `Schema.current` from what they made, with the list of migrations in it: that list is how the service knows, at the start, that the database is behind. The `Schema.current` above was written that way (into a file of its own, which a project imports; here it is pasted into the one file). Nothing applies migrations when the service starts. [A second migration](#a-second-migration) goes through a change step by step, with both commands written out.
+It is apart from the service so that it can run when the service's own source no longer compiles against the old tables. `apply` runs the files not yet run, each in a transaction, and records each with a hash of its text; a recorded file that has since changed stops it. When a file fails, `apply` names it, shows all that PostgreSQL said, and stops; nothing of that file is kept, unless a `do` or `call` in it committed for itself. An argument that can't be right, such as a port that isn't a number, is refused by name before anything is reached. `schema` runs them on a scratch database and writes `Schema.current` from what they made, with the list of migrations in it: that list is how the service knows, at the start, that the database is behind. The `Schema.current` above was written that way (into a file of its own, which a project imports; here it is pasted into the one file). Nothing applies migrations when the service starts. [A second migration](#a-second-migration) goes through a change step by step, with both commands written out.
 
 **A conflict.** Every transaction is serializable, the strictest level, so a transaction's body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, up to `tries` times (3 unless said). That is safe because of the body's row: it can ask the database, refuse and fail, and nothing else, so running it twice does nothing twice. A body that is out of tries fails, and nothing of it is saved.
 
@@ -792,11 +794,10 @@ What else stands between the theorem and the real service is not in the list, be
 
 ## What isn't there
 
-- No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it, and if the column must be given and has no default, the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
+- No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it. If the column must be given and has no default, no row could be added to its table: `schema` still writes the file, but fails and says why, and the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
 - No warning for a handler that reads and writes outside a transaction, unless a theorem about it is stated with `Sql.keeps` ([Handlers](#handlers)).
 - No join of more than two tables with the pipes: write the SQL.
 - No count of the rows an update or a delete changed.
-- No law yet that a delete leaves every reference pointing at a row. The model refuses a delete that wouldn't, but a proof that needs the fact has to work it out itself.
 - No TLS, as said above.
 - One connection, and one request at a time, as in chapters 12 and 13.
 - A made number is all an add answers, and one add makes one number. Two rows that each need a made number are two adds in one `Sql.transaction`.

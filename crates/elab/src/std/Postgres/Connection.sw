@@ -110,6 +110,11 @@ type Postgres.Settings = {
   maxBytes: Nat := 268435456 -- the rows one write's answers may hold in all
 }
 
+--| The port a text names: a number up to 65535, in digits and nothing
+--| else. `None` is for the caller to refuse, never to guess a port for:
+--| the usual one may be another server's.
+def Postgres.portOf (written: Text): Option Nat := written.toNat.filter (n => n ≤ 65535)
+
 --| The settings a service reads from its environment, the variables
 --| named `prefix` and an underscore before each of:
 --|
@@ -149,7 +154,7 @@ def Postgres.Settings.fromEnv (prefix: Text): {Env, Fail} Postgres.Settings :=
   let host := filled "HOST" (Env.getOr "${prefix}_HOST" "127.0.0.1")
   let port :=
     let written := Env.getOr "${prefix}_PORT" "5432"
-    (written.toNat.filter (n => n ≤ 65535)).orFail "${prefix}_PORT: expected a number up to 65535, got '${written}'"
+    (Postgres.portOf written).orFail "${prefix}_PORT: expected a number up to 65535, got '${written}'"
   let user :=
     filled "USER"
       ((Env.get "${prefix}_USER").orFail "${prefix}_USER is not set: it says who to sign in to the database as")

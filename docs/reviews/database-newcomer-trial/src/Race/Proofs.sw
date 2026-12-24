@@ -56,34 +56,13 @@ theorem withdrawFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
               (rewrite Sql.isHoldsNat (.runner) id f, theirs then byDecision)
           Void.impossible (rewrite none at listed then listed))
 
---| After a runner is removed, every finish still has its runner: what the
---| database's foreign key says.
-theorem removeLeaves ∀ (event after: Event) (id: Nat)
-    (done: (remove id).apply event = Ok after):
-    after.finishes.all (Event.finishOf.present after) = True :=
-  let left := event.runners.filter (r => !(((Sql.is id).on (.id)).holds r))
-  match taken: Race.Runners.table.uniques.find (unique => !(unique.kept left)) with
-    | None =>
-      match missing: Race.Runners.table.references.find (reference =>
-        !(left.all (reference.present (Race.Runners.table.put event left)))) with
-        | None =>
-          match used: Race.Runners.table.referredBy.find (referrer =>
-            !(referrer.intact (Race.Runners.table.put event left))) with
-            | None =>
-              let holds :=
-                List.findNoneFails
-                  [Event.finishOf.back]
-                  (referrer => !(referrer.intact (Race.Runners.table.put event left)))
-                  used
-                  Event.finishOf.back
-                  (Inl byComputing)
-              rewrite <- Result.okInjective done then cases
-
---| A runner with a finish isn't removed.
+--| A runner with a finish isn't removed: the database's foreign key says
+--| so, and the library's law about a saved delete.
 theorem removeFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
     (done: (remove id).apply event = Ok after):
     after.Fair :=
-  let intact := removeLeaves event after id done
+  let intact :=
+    Race.Runners.table.deleteIntact event after ((Sql.is id).on (.id)) done Event.finishOf.back (Inl byComputing)
   rewrite (remove id).savedIs event after done at intact then
     rewrite (remove id).savedIs event after done then
       (f member =>
@@ -91,12 +70,10 @@ theorem removeFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
         match held: ((Sql.is id).on (.id)).holds r with
           | False => (r, List.memFilterIntro event.runners _ entered (rewrite held), isIt, running)
           | True =>
-            let there := List.allMember _ event.finishes intact f member
-            let (other, listed, same) := List.anyMember _ _ (List.anyToAny _ _ there)
+            let (other, listed, goes) := Event.finishOf.intactFinds _ intact f member byComputing
             let (_, notIt) := List.memFilter event.runners _ listed
-            let written: Sql.Value.Whole other.id.toInt = Sql.Value.Whole f.runner.toInt := DecEq.sound same
             let itsId: other.id = id :=
-              (cases: other.id = f.runner).trans (isIt.flipped.trans (Sql.isSound (.id) id r held))
+              (Sql.matchesSound (.runner) (.id) f other goes).trans (isIt.flipped.trans (Sql.isSound (.id) id r held))
             let passes: ((Sql.is id).on (.id)).holds other = True :=
               rewrite Sql.isHoldsNat (.id) id other, itsId then byDecision
             Void.impossible (Bool.falseNotTrue (rewrite passes at notIt then notIt)))

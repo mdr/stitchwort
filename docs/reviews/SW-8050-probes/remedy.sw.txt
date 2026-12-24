@@ -1,0 +1,2 @@
+type Color = | Red | Green | Blue
+theorem under ∀ (g: Nat → Option Nat) (f: Option Nat → Color) (n: Nat) (known: f (g n) = Red) (value: g n = None) (other: f None = Blue): n = 5 := rewrite value at known then cases

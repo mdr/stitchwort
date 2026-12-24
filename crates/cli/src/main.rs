@@ -559,7 +559,8 @@ enum DevCommand {
         /// Print the type as well, as `type: …` before `value: …`
         #[arg(long)]
         r#type: bool,
-        /// Print case trees with their arms, not as `case x of …`
+        /// Print case trees with their arms, not as `case x of …`; with
+        /// `--core`, print implicit arguments and types as well
         #[arg(long)]
         full: bool,
         /// Print each term as the kernel's own tree (Rust's Debug form), every
@@ -567,6 +568,15 @@ enum DevCommand {
         /// included — for explaining a hash move
         #[arg(long)]
         raw: bool,
+        /// Print each term as the core term it is, on one line, with names
+        /// but no notation: a bind as `Effect.bind m (x => …)` rather than
+        /// `let x := m; …`, the `doneIn`/`doneD` wrappers, handlers, lifted
+        /// matches' calls and case trees' arms all written out. Implicit
+        /// arguments and types (annotations, a `let`'s, an equation's) are
+        /// left out unless `--full` is given too; source locations always
+        /// are (`--raw` shows those)
+        #[arg(long, conflicts_with = "raw")]
+        core: bool,
         /// Also list the helpers the elaborator lifted out of the declaration
         /// (`NAME.%match1`, `NAME.%if1`, …), with their hashes
         #[arg(long)]
@@ -2867,6 +2877,7 @@ fn run(mut cli: Cli) -> ExitCode {
             r#type,
             full,
             raw,
+            core,
             helpers,
             run,
             std,
@@ -2876,6 +2887,7 @@ fn run(mut cli: Cli) -> ExitCode {
             r#type,
             full,
             raw,
+            core,
             helpers,
             run,
             std,
@@ -8816,6 +8828,7 @@ fn term_command(
     show_type: bool,
     cases: bool,
     raw: bool,
+    core: bool,
     helpers: bool,
     run: bool,
     std: bool,
@@ -8965,6 +8978,8 @@ fn term_command(
         let show = |term: &stitchwort_core::Term| {
             if raw {
                 format!("{term:#?}")
+            } else if core {
+                stitchwort_core::pretty::term_core(g, &[], term, cases)
             } else if cases {
                 stitchwort_core::pretty::term_with_cases(g, &[], term)
             } else {

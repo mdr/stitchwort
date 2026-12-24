@@ -1,0 +1,11 @@
+-- Accepted before SW-8050: `then` (or the fact it names) settles the witness.
+import Std (Exists)
+
+theorem pick ∀ (k: Nat): k = k := byComputing
+def five: Nat := 5
+
+theorem viaThen ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True): ∃ (m: Nat) => m = five :=
+  Witness _ (cases then (byComputing: five = five))
+
+theorem viaHypothesis ∀ (g: Nat → Option Nat) (n: Nat) (known: g n = Some 1) (fact: (g n).isNone = True) (given: n = five): ∃ (m: Nat) => m = five :=
+  Witness _ (cases then given)

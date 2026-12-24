@@ -126,6 +126,7 @@ A runner in the results can't be deleted, because the finish refers to the runne
 that fact, and it isn't in the library: `Sql.Table.deleteSaved` says what is left and that keys are
 distinct, not that references still hold. I took the library's `settle` apart by hand: `removeLeaves`,
 20 lines, plus most of `removeFair`. Every service with a link and a delete will want the same lemma.
+(Since added, as `Sql.Table.deleteIntact` and `Sql.Link.intactFinds`; `Proofs.sw` now uses them.)
 
 ### 6. A type named like its namespace makes the namespace's children disappear
 
