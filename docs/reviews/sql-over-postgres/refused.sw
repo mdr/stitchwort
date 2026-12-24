@@ -38,6 +38,8 @@ def Loans.table: Sql.Table Library Loan := Sql.table .loans (key := .id) |> .ref
 def Slips.table: Sql.Table Library Slip := Sql.table .slips (key := .id) |> .withMade .id |> .refersBy Library.slipOf
 
 --| The tables as refused.sh makes them.
+def tables: List Sql.Described := [Books.table.described, Loans.table.described, Slips.table.described]
+
 def schema: Sql.Schema := {
   tables = [
     {
@@ -156,7 +158,7 @@ def unread (): {Sql Library} List Text := [
 def onModel (way: Sql.Way): Result (List Text) Text := (Sql.onModel start way (() => Fail.toResult trial)).snd
 
 def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
-  match Fail.toResult (() => Sql.overPostgres settings schema trial) with
+  match Fail.toResult (() => Sql.overPostgres settings schema (tables := tables) trial) with
     | Err why => IO.print "failed: ${why}"
     | Ok lines =>
       lines.forEach IO.print
@@ -164,7 +166,7 @@ def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
       IO.print "the model says the same lines, rows reversed: ${onModel Reversed == Ok lines}"
 
 def runUnread (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
-  match Fail.toResult (() => Sql.overPostgres settings schema unread) with
+  match Fail.toResult (() => Sql.overPostgres settings schema (tables := tables) unread) with
     | Err why => IO.print "failed: ${why}"
     | Ok lines => lines.forEach IO.print
 

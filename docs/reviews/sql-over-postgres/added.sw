@@ -87,7 +87,8 @@ def onModel (way: Sql.Way): Result (List Text) Text :=
   (Sql.onModel ({ parcels = [], labels = [] }: Depot) way (() => Fail.toResult trial)).snd
 
 def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
-  match Fail.toResult (() => Sql.overPostgres settings schema trial) with
+  match Fail.toResult (() =>
+    Sql.overPostgres settings schema (tables := [Parcels.table.described, Labels.table.described]) trial) with
     | Err why => IO.print "failed: ${why}"
     | Ok lines =>
       lines.forEach IO.print
