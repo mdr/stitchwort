@@ -1,0 +1,356 @@
+import Sql.Answer (Cells)
+import Sql.Mark (Begin)
+import Sql.Clash (Taken)
+import Postgres.Status (Idle, InTransaction, FailedTransaction)
+
+-- Tests of `Sql.overPostgres` (Sql/OverPostgres.sw) against scripted
+-- servers, as Postgres/ConnectionTests.sw tests the connection: each says
+-- what the server is to hear, byte for byte, and what it answers, and ends
+-- by comparing where the handler left that script with nowhere. The
+-- statements are written by hand here, so that the scripts can be read;
+-- examples/accept/sql-service.sw has the library's own statements, and
+-- docs/reviews/postgres-conformance runs it against a real server.
+
+def Sql.Tests.plain (text: Text): Sql.Statement := { text, values = [] }
+
+--| A write of these statements, which never clashes.
+def Sql.Tests.writing (texts: List Text): Sql.Write () :=
+  { steps = texts.map (text => { statement = Sql.Tests.plain text }), apply = Ok }
+
+--| How a write ended, in a line.
+def Sql.Tests.how: (saved: Result () Sql.Clash) → Text
+  | Ok _ => "saved"
+  | Err clash => "refused: ${clash}"
+
+--| How many rows the statement gave.
+def Sql.Tests.count (text: Text): {Sql (), Fail} Nat := match Sql.ask (Sql.Tests.plain text) with
+  | Cells _ rows => rows.length
+  | _ => Fail.fail "the model answered"
+
+--| Books the last seat for ada: refuses if one is taken.
+def Sql.Tests.lastSeat (): {Sql (), Fail, Throw Text} Nat :=
+  let taken := Sql.Tests.count "select who from seats"
+  if 1 ≤ taken then Throw.throw "no seats left"
+  let _ := (Sql.Tests.writing ["insert into seats values ('ada')"]).save
+  taken + 1
+
+--| The booking as one transaction, and how it ended in a line.
+def Sql.Tests.booking (): {Sql (), Fail} Text := match Throw.toResult (() => Sql.transaction Sql.Tests.lastSeat) with
+  | Ok seat => "saved: seat ${seat}"
+  | Err why => "declined: ${why}"
+
+--| Runs `prog` over a connection to a server that keeps to `script` after
+--| the start: what `prog` gave or how the handler failed, and where the
+--| script was left (nowhere, if it was kept to and goodbye said).
+def Sql.Tests.talk (tries: Nat) (script: List Net.Exchange) (prog: () → {Sql (), Net, Clock, Fail} Text):
+    (Text, List Net.Unexpected) :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting [[Postgres.Tests.hello, ..script]] (() =>
+      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := tries) prog) with
+        | Ok said => said
+        | Err why => "failed: ${why}"))
+
+def Sql.Tests.committed: Net.Exchange :=
+  Postgres.Tests.hears ["COMMIT"] [Postgres.Tests.did "COMMIT", Postgres.Tests.ready Idle]
+
+def Sql.Tests.rolledBack: Net.Exchange :=
+  Postgres.Tests.hears ["ROLLBACK"] [Postgres.Tests.did "ROLLBACK", Postgres.Tests.ready Idle]
+
+def Sql.Tests.declined: Net.Exchange := Postgres.Tests.hears ["ROLLBACK TO SAVEPOINT body", "COMMIT"] [
+  Postgres.Tests.did "ROLLBACK",
+  Postgres.Tests.did "COMMIT",
+  Postgres.Tests.ready Idle
+]
+
+test "Sql.overPostgres: a transaction with nobody else about is one write more than its statements" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("saved: seat 1", [])
+
+test "Sql.overPostgres: a conflict at a statement rolls back and runs the body again, which may then refuse" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert (Postgres.Tests.conflict FailedTransaction),
+      Sql.Tests.rolledBack,
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("declined: no seats left", [])
+
+test "Sql.overPostgres: a conflict at COMMIT sends no ROLLBACK and runs the body again" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Postgres.Tests.hears ["COMMIT"] (Postgres.Tests.conflict Idle),
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("saved: seat 1", [])
+
+test "Sql.overPostgres: a refusal is believed only once committed, and a conflict there runs the body again" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+      Postgres.Tests.hears ["ROLLBACK TO SAVEPOINT body", "COMMIT"] [
+        Postgres.Tests.did "ROLLBACK",
+        Postgres.Tests.erred "40001",
+        Postgres.Tests.ready Idle
+      ],
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("saved: seat 1", [])
+
+test "Sql.overPostgres: a conflict on every try is a Fail that says nothing was saved, and the connection is closed" :=
+  Sql.Tests.talk 2
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.conflict FailedTransaction),
+      Sql.Tests.rolledBack,
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.erred "40P01", Postgres.Tests.ready FailedTransaction],
+      Sql.Tests.rolledBack,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.booking
+    == ("failed: the transaction met a conflict on each of its 2 tries; nothing of it was saved", [])
+
+test "Sql.overPostgres: a COMMIT whose answer is lost is a Fail that says nobody knows, and is never run again" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Postgres.Tests.on ["COMMIT"] [Net.Step.HangsUp]
+    ]
+    Sql.Tests.booking
+    == (
+      "failed: the connection was lost while committing, and nobody knows whether the transaction was saved: the server hung up",
+      []
+    )
+
+test "Sql.overPostgres: a connection lost before COMMIT, and any error but a conflict, saved nothing and say so" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.on Postgres.Tests.insert [Net.Step.HangsUp]
+    ]
+    Sql.Tests.booking
+    == (
+      "failed: the database failed inside a transaction, and nothing of it was saved: the connection was lost: the server hung up",
+      []
+    )
+    ∧ Sql.Tests.talk 3
+      [
+        Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+        Postgres.Tests.hears Postgres.Tests.insert [
+          Postgres.Tests.erred "23505",
+          Postgres.Tests.ready FailedTransaction
+        ],
+        Sql.Tests.rolledBack,
+        Postgres.Tests.goodbye
+      ]
+      Sql.Tests.booking
+      == ("failed: the database failed inside a transaction, and nothing of it was saved: error 23505", [])
+
+--| Reads, then fails: the transaction's body fails with `Fail`.
+def Sql.Tests.failing (): {Sql (), Fail, Throw Text} Nat :=
+  let taken := Sql.Tests.count "select who from seats"
+  Fail.fail "${taken} taken, and something else went wrong"
+
+test "Sql.overPostgres: a Fail in the body takes the transaction back, and then carries on as the program's" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      match Throw.toResult (() => Sql.transaction Sql.Tests.failing) with
+        | Ok _ => "saved"
+        | Err why => why)
+    == ("failed: 1 taken, and something else went wrong", [])
+
+test "Sql.overPostgres: a transaction that asks nothing sends nothing" :=
+  Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() =>
+    match Throw.toResult (() => Sql.transaction ((() => 4): () → {Sql (), Fail, Throw Text} Nat)) with
+      | Ok four => "${four}"
+      | Err why => why)
+    == ("4", [])
+
+--| What the program did, noted in a `State` of its own handled between
+--| the handler and the transaction, with the booking between two notes.
+def Sql.Tests.noted (): {Sql (), Net, Clock, Fail} Text :=
+  let (notes, said) := State.run ([]: List Text) (() =>
+    State.modify (notes => notes ++ ["before"])
+    let (asked, how) := Sql.recording Sql.Tests.booking
+    State.modify (notes => notes ++ asked ++ ["after"])
+    how)
+  "${said}; ${notes.joinWith ", "}"
+
+test "Sql.overPostgres: on a run again, what is handled between the handler and the transaction is as it was at Begin" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+      Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+      Postgres.Tests.hears ["COMMIT"] (Postgres.Tests.conflict Idle),
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    Sql.Tests.noted
+    == ("declined: no seats left; before, begin, select who from seats, take back, after", [])
+
+test "Sql.overPostgres: a statement outside a transaction that meets a conflict is sent again" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears ["select who from seats"] (Postgres.Tests.conflict Idle),
+      Postgres.Tests.hears ["select who from seats"] [Postgres.Tests.gave ["ada", "bob"], Postgres.Tests.ready Idle],
+      Postgres.Tests.hears Postgres.Tests.insert (Postgres.Tests.conflict Idle),
+      Postgres.Tests.hears Postgres.Tests.insert [Postgres.Tests.did "INSERT 0 1", Postgres.Tests.ready Idle],
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      let seats := Sql.Tests.count "select who from seats"
+      let saved := (Sql.Tests.writing ["insert into seats values ('ada')"]).save
+      "${seats} seats, ${saved.isOk}")
+    == ("2 seats, True", [])
+    ∧ Sql.Tests.talk 2
+      [
+        Postgres.Tests.hears ["select who from seats"] (Postgres.Tests.conflict Idle),
+        Postgres.Tests.hears ["select who from seats"] (Postgres.Tests.conflict Idle),
+        Postgres.Tests.goodbye
+      ]
+      (() => "${Sql.Tests.count "select who from seats"}")
+      == ("failed: the statement met a conflict on each of its 2 tries, and nothing was saved", [])
+
+--| A write of two steps, the second of which asks for its clash: no row
+--| back means the seat was taken.
+def Sql.Tests.twoSteps: Sql.Write () := {
+  steps = [
+    { statement = Sql.Tests.plain "insert into seats values ('ada')" },
+    {
+      statement = Sql.Tests.plain "insert into seats values ('bob') on conflict do nothing returning who",
+      noRow = Some (Taken "seats")
+    }
+  ],
+  apply = Ok
+}
+
+def Sql.Tests.secondStep: List Text := ["insert into seats values ('bob') on conflict do nothing returning who"]
+
+test "Sql.overPostgres: a write of several steps outside a transaction is one of its own, and a clash takes back the steps before it" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears
+        ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "insert into seats values ('ada')"]
+        [
+          Postgres.Tests.did "BEGIN",
+          Postgres.Tests.did "SAVEPOINT",
+          Postgres.Tests.did "INSERT 0 1",
+          Postgres.Tests.ready InTransaction
+        ],
+      Postgres.Tests.hears Sql.Tests.secondStep [Postgres.Tests.gave [], Postgres.Tests.ready InTransaction],
+      Sql.Tests.declined,
+      Postgres.Tests.goodbye
+    ]
+    (() => Sql.Tests.how Sql.Tests.twoSteps.save)
+    == ("refused: Taken \"seats\"", [])
+
+test "Sql.overPostgres: inside a transaction a clash at a later step goes back to a savepoint, and the transaction goes on" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears
+        ["BEGIN ISOLATION LEVEL SERIALIZABLE", "SAVEPOINT body", "SAVEPOINT write", "insert into seats values ('ada')"]
+        [
+          Postgres.Tests.did "BEGIN",
+          Postgres.Tests.did "SAVEPOINT",
+          Postgres.Tests.did "SAVEPOINT",
+          Postgres.Tests.did "INSERT 0 1",
+          Postgres.Tests.ready InTransaction
+        ],
+      Postgres.Tests.hears Sql.Tests.secondStep [Postgres.Tests.gave [], Postgres.Tests.ready InTransaction],
+      Postgres.Tests.hears ["ROLLBACK TO SAVEPOINT write", "RELEASE SAVEPOINT write", "select who from seats"] [
+        Postgres.Tests.did "ROLLBACK",
+        Postgres.Tests.did "RELEASE",
+        Postgres.Tests.gave ["rival"],
+        Postgres.Tests.ready InTransaction
+      ],
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      match Throw.toResult (() =>
+        Sql.transaction
+          ((() =>
+            let saved := Sql.Tests.twoSteps.save
+            "${Sql.Tests.how saved}, ${Sql.Tests.count "select who from seats"} taken"): ()
+            → {Sql (), Fail, Throw Text} Text)) with
+        | Ok said => said
+        | Err why => why)
+    == ("refused: Taken \"seats\", 1 taken", [])
+
+--| A transaction inside a transaction; the inner one refuses.
+def Sql.Tests.nested (): {Sql (), Fail, Throw Text} Text :=
+  let first := Sql.Tests.count "select who from seats"
+  let inner := Throw.toResult (() => Sql.transaction Sql.Tests.lastSeat)
+  let _ := (Sql.Tests.writing ["insert into seats values ('ada')"]).save
+  "${first}, ${inner}"
+
+test "Sql.overPostgres: a transaction inside another joins it as a savepoint, and its refusal takes back only its own writes" :=
+  Sql.Tests.talk 3
+    [
+      Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+      Postgres.Tests.hears ["SAVEPOINT nested", "select who from seats"] [
+        Postgres.Tests.did "SAVEPOINT",
+        Postgres.Tests.gave ["rival"],
+        Postgres.Tests.ready InTransaction
+      ],
+      Postgres.Tests.hears
+        ["ROLLBACK TO SAVEPOINT nested", "RELEASE SAVEPOINT nested", "insert into seats values ('ada')"]
+        [
+          Postgres.Tests.did "ROLLBACK",
+          Postgres.Tests.did "RELEASE",
+          Postgres.Tests.did "INSERT 0 1",
+          Postgres.Tests.ready InTransaction
+        ],
+      Sql.Tests.committed,
+      Postgres.Tests.goodbye
+    ]
+    (() =>
+      match Throw.toResult (() => Sql.transaction Sql.Tests.nested) with
+        | Ok said => said
+        | Err why => why)
+    == ("1, Err \"no seats left\"", [])
+
+test "Sql.overPostgres: a program that ends inside a transaction it began by hand has it taken back, and that is a Fail" :=
+  Sql.Tests.talk 3
+    [Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []), Sql.Tests.rolledBack, Postgres.Tests.goodbye]
+    (() =>
+      Sql.mark Begin
+      "${Sql.Tests.count "select who from seats"}")
+    == ("failed: the program ended inside a transaction, which was taken back", [])
+
+test "Sql.overPostgres: a server that can't be reached is a Fail, and the program's own Fail closes the connection" :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting [] (() =>
+      Fail.toResult (() =>
+        Sql.overPostgres Postgres.Tests.desk { tables = [] } ((() => "ran"): () → {Sql (), Net, Clock, Fail} Text))))
+    |> .fst
+    |> .isErr
+    ∧ Sql.Tests.talk 3 [Postgres.Tests.goodbye] (() => Fail.fail "the program's own")
+      == ("failed: the program's own", [])

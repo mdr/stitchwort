@@ -32,4 +32,6 @@ wait "$program"
 start || exit 1
 echo
 "$stitchwort" run "$here/parcels.sw" -- "$port"
+echo
+"$stitchwort" run "$here/../../../examples/accept/sql-service.sw" -- "$port"
 pg_ctl stop -m fast -D "$data" > /dev/null
