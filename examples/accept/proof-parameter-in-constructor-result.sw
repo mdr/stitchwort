@@ -3,7 +3,6 @@
 -- is `T p h`, since two proofs of `p` are equal.
 import Std (Nat)
 
-type T (p: Prop) (h: p): Nat → Type =
-  | Mk (h2: p): T p h2 0
+type T (p: Prop) (h: p): Nat → Type = | Mk (h2: p): T p h2 0
 
-def use (p: Prop) (h: p) (k: p): T p h 0 := Mk k
+def use (p: Prop) (h k: p): T p h 0 := Mk k
