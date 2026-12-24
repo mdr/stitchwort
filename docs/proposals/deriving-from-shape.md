@@ -930,6 +930,7 @@ theorem Json.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a] (x: a)
 | A constructor is the first with its tag | `@[json]` refuses a clash |
 | No field of a constructor is named as the union's tag key | `@[json]` refuses a clash |
 | A `Bounded` number is within ±(2^53 − 1) | the types `SafeNat` and `SafeInt` |
+| A `Quoted` number has at most `Json.maxDigits` (1,000) digits, the longest the codec reads (SW-7777) | nobody: `Json.text` and `Json.intText` write a `Nat` or `Int` of any size |
 | The data is laid out as the shape says (as many values as fields, a constructor the union has, a map's entries as key and value) | generated `toData`, by construction; not proved |
 | Free-form JSON's data is what `Json.toAny` makes | proved, `Json.faithfulJson` |
 | An option's value is not written as `null`: a reference under an option names a record or union | true of what `@[json]` writes (it refers only to the type itself); not proved |
@@ -942,26 +943,41 @@ is asked of depth (the value codec has no fuel).
 `Json.Faithful a codec` (`Json/Faithful.sw`) packs `fits` (in any scope)
 and `back` for all of a type's values, so that a type's proof is made of
 its fields': it is proved for `Text`, `Bool`, `SafeNat`, `SafeInt`, the
-`Nat` and `Int` forms of any size, `Json`, and `List` and `Option` of a
-faithful codec; `Map`'s is not proved. `Json/Tests/RoundTrip.sw` proves
+`Nat` and `Int` written in digits at any size, `Json`, and `List` and
+`Option` of a faithful codec; `Map`'s is not proved, and the quoted `Nat`
+and `Int` are not faithful, since one of over 1,000 digits is written and
+then refused. `Json/Tests/RoundTrip.sw` proves
 it by hand for a recursive union (`Tree`), 30 lines that a mark could
 generate. Stage 4's remaining work is that generation.
 
 The text law is stated, not proved:
 
 ```
-theorem Json.parseToText ∀ (json: Json) (apart: Json.keysApart json) (shallow: Json.depth json ≤ Json.maxDepth):
+theorem Json.parseToText ∀ (json: Json) (apart: Json.keysApart json) (shallow: Json.depth json ≤ Json.maxDepth)
+    (short: Json.digitsWithin Json.maxDigits json):
     Json.parse json.toText = Ok json
 ```
 
-(`Json.keysApart`, every object's keys different, and `Json.depth`, how
-deeply arrays and objects nest, are not defined yet.) Both conditions
-are needed: `{"a":null,"a":null}` is refused by the
-reader (a key a second time), and 129 arrays inside one another are
-refused as too deep; so `decodeText (encodeText x) = Ok x` is false for a
-free-form `Json` field holding either. For a marked type with no `Json`
-or `Map` field the first holds by the mark's checks; depth is bounded
-only for a type that does not hold itself.
+The conditions are defined (`Json/ParseToText.sw`, `Json/ReadNumber.sw`),
+and strings and numbers are proved to be read back (SW-7807:
+`Json.Reader.stringQuoted`, with no condition, and
+`Json.Reader.numberWritten`); arrays, objects and the theorem are not
+yet. All three conditions are needed: `{"a":null,"a":null}` is refused by
+the reader (a key a second time), 129 arrays inside one another are
+refused as too deep, and a number of 1,001 digits is refused as too long;
+so `decodeText (encodeText x) = Ok x` is false for a free-form `Json`
+field holding any of them. For a marked type with no `Json` or `Map`
+field the first holds by the mark's checks; depth is bounded only for a
+type that does not hold itself; the third holds of every `SafeNat` and
+`SafeInt` (`Json.digitsWithinInt`), and fails only for a `Nat` or `Int`
+written in digits at over 1,000 of them.
+
+The third condition is not true of everything the reader gives. The
+printer writes a number as its digits in one run, then `e` and the
+exponent; the reader limits each run of a text (before the point, after
+it, the exponent) to 1,000 digits. So `999…9.9` with 1,000 nines before
+the point is read, as a number of 1,001 digits, and that number's text is
+refused: `parse` then `toText` then `parse` fails for it.
 
 ### 5.7 Keeping the promise
 

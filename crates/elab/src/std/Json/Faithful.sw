@@ -3,8 +3,10 @@ import Described.Shape (SOption, SRef)
 
 -- `Json.Faithful`: a codec all of whose values are read back from their
 -- JSON, stated so that a type's proof is made of its fields' proofs. The
--- library's codecs are faithful (all but `Map`'s, which is not proved yet),
--- and a list or an option of a faithful codec is.
+-- library's codecs are faithful, and a list or an option of a faithful
+-- codec is. Two are not: `Map`'s is not proved yet, and the quoted forms of
+-- a `Nat` and an `Int` (`Json.text`, `Json.intText`) are read back only up
+-- to `Json.maxDigits` digits, so not for every value.
 
 --| Whether the shape is a reference to an enclosing shape.
 def Json.isRef: (shape: Described.Shape) → Bool := matches | SRef _
@@ -56,16 +58,8 @@ theorem Json.faithfulSafeInt: Json.Faithful SafeInt SafeInt.instJsonCodec :=
 theorem Json.faithfulDigits: Json.Faithful Nat Json.digits :=
   { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
 
---| A `Nat` of any size, written in quotes, is read back.
-theorem Json.faithfulQuoted: Json.Faithful Nat Json.text :=
-  { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
-
 --| An `Int` of any size, written as a number in digits, is read back.
 theorem Json.faithfulIntDigits: Json.Faithful Int Json.intDigits :=
-  { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
-
---| An `Int` of any size, written in quotes, is read back.
-theorem Json.faithfulIntQuoted: Json.Faithful Int Json.intText :=
   { whole = byComputing, fits = (scope x => byComputing), back = (x => byComputing) }
 
 --| The data of a list's items fits the items' shape.

@@ -11,10 +11,14 @@ import Json.Whole (Whole)
 -- checked against it value by value, or proved to pass it for every value.
 
 --| Whether a number of this size is written as `written` says and read
---| back: a `Bounded` one must be within 2^53 − 1, the others are any size.
+--| back: a `Bounded` one must be within 2^53 − 1, and a `Quoted` one have at
+--| most [`Json.maxDigits`] digits, which is as long a text as the codec
+--| reads a number from (an `Int` that is not negative is read from one
+--| digit more, which this does not count on). One in `Digits` is any size.
 def Json.withinBound: (written: Described.Written) → (size: Nat) → Bool
   | Bounded, size => Nat.leq size 9007199254740991
-  | _, _ => True
+  | Quoted, size => Nat.digitCount size <= Json.maxDigits
+  | Digits, _ => True
 
 --| Whether none of the fields is written under the name `key`.
 def Json.unnamed (key: Text) (fields: List Described.Field): Bool := !(fields.any (.name == key))
@@ -134,7 +138,9 @@ theorem Json.toNatOfNat ∀ (scope: Described.Scope) (written: Described.Written
   match written with
     | Bounded => rewrite Json.wholeOfInt (OfNat number) bounded
     | Digits => byComputing
-    | Quoted => rewrite Text.toNatToText number, DecEq.refl number.toText
+    | Quoted =>
+      let short: (Json.maxDigits < number.toText.length) = False := rewrite Nat.toTextLength number then arithmetic
+      rewrite short, Text.toNatToText number, DecEq.refl number.toText
 
 --| An `Int` written as `written` says is read back.
 theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written)
@@ -143,7 +149,16 @@ theorem Json.toIntOfInt ∀ (scope: Described.Scope) (written: Described.Written
   match written with
     | Bounded => rewrite Json.wholeOfInt number bounded
     | Digits => byComputing
-    | Quoted => rewrite Text.toIntToText number, DecEq.refl number.toText
+    | Quoted =>
+      match number with
+        | OfNat size =>
+          let short: (Json.maxDigits + 1 < (OfNat size).toText.length) = False :=
+            rewrite Nat.toTextLength size then arithmetic
+          rewrite short, Text.toIntToText (OfNat size), DecEq.refl (OfNat size).toText
+        | NegSucc less =>
+          let short: (Json.maxDigits + 1 < (NegSucc less).toText.length) = False :=
+            rewrite Nat.toTextLength (Succ less) then arithmetic
+          rewrite short, Text.toIntToText (NegSucc less), DecEq.refl (NegSucc less).toText
 
 --| JSON read as a value of the record or union a reference names is read
 --| as `Some` of it where an option of the reference is expected.

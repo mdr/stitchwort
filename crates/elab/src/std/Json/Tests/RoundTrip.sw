@@ -52,6 +52,18 @@ test "Json.fits: a bounded number over 2^53 − 1 is not read back; the others a
   ]
     == [True, False, False, True, False, False, True, True]
 
+test "Json.fits: a number in quotes of over 1,000 digits is not read back; one in digits is" :=
+  let longest := 10.pow 1000 - 1
+  let longer := 10.pow 1000
+  [
+    (Json.Tests.fits (SNat Quoted) (DNat longest), Json.Tests.readBack (SNat Quoted) (DNat longest)),
+    (Json.Tests.fits (SNat Quoted) (DNat longer), Json.Tests.readBack (SNat Quoted) (DNat longer)),
+    (Json.Tests.fits (SInt Quoted) (DInt (-longest.toInt)), Json.Tests.readBack (SInt Quoted) (DInt (-longest.toInt))),
+    (Json.Tests.fits (SInt Quoted) (DInt (-longer.toInt)), Json.Tests.readBack (SInt Quoted) (DInt (-longer.toInt))),
+    (Json.Tests.fits (SNat Digits) (DNat longer), Json.Tests.readBack (SNat Digits) (DNat longer))
+  ]
+    == [(True, True), (False, False), (True, True), (False, False), (True, True)]
+
 test "Json.fits: a reference inside an option must name a record or union" :=
   let inList := Described.Scope.empty.inside (SRecord "Outer" [])
   [
