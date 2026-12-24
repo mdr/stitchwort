@@ -1442,7 +1442,8 @@ pub(super) fn propagate(
         }
         return Ok(None);
     };
-    match plan.apply(cx, expr.span(), expected) {
+    let another_way = plan.by_variables || plan.by_arguments;
+    match checked_again(cx, another_way, |cx| plan.apply(cx, expr.span(), expected)) {
         Ok(term) => Ok(Some(Ok(term))),
         Err(e) if crate::undo::fatal(&e) => Err(e),
         // Without that rule the call has no plan: put back as it was, it is
@@ -1526,10 +1527,10 @@ pub(super) fn fallback_holding_lambdas(
     named: &Value,
 ) -> Result<Term> {
     let snapshot = crate::undo::Snapshot::take(cx);
-    let held = (|| {
+    let held = checked_again(cx, true, |cx| {
         let (term, found) = infer_expecting(cx, expr, expected, named, true)?;
         inferred_against(cx, expr, (term, found), expected, named)
-    })();
+    });
     let held_error = match held {
         Ok(term) => return Ok(term),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
