@@ -1,0 +1,51 @@
+import Std (Result)
+
+theorem named ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (other: p n = True → q n): q n :=
+  let b := p n
+  cases b then byFacts
+
+theorem namedApplied ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (other: p n = True → q n): q n :=
+  let b := p n
+  let here := lemma n
+  cases b then byFacts
+
+theorem plainIf ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (always: ∀ (m: Nat) => p m = True → q m): (if p n then q n else q n) :=
+  cases then byFacts
+
+theorem namedIf ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (always: ∀ (m: Nat) => p m = True → q m): (if p n then q n else q n) :=
+  let b := p n
+  cases b then byFacts
+
+theorem matched ∀ (p: Nat → Bool) (q: Nat → Prop) (n: Nat) (lemma: ∀ (m: Nat) => p m = False → q m)
+    (other: p n = True → q n): q n :=
+  match h: p n with
+    | True => byFacts
+    | False => byFacts
+
+def save (n: Nat): Result Nat Text := if n <= 5 then Ok (n + 1) else Err "too large"
+
+theorem saveSmall ∀ (n after: Nat) (saved: save n = Ok after): after ≤ 6 := cases then arithmetic
+
+def saved (n: Nat): Nat := match save n with
+  | Ok k => k
+  | Err _ => 0
+
+theorem plainListed ∀ (n: Nat): saved n ≤ 6 := cases then byFacts [saveSmall]
+
+theorem namedListed ∀ (n: Nat): saved n ≤ 6 :=
+  let saving := save n
+  cases saving then byFacts [saveSmall]
+
+theorem namedRule ∀ (n: Nat): saved n ≤ 6 :=
+  let saving := save n
+  let rule := saveSmall n
+  cases saving then byFacts
+
+theorem matchedListed ∀ (n: Nat): saved n ≤ 6 :=
+  match outcome: save n with
+    | Ok k => byFacts [saveSmall]
+    | Err why => byFacts

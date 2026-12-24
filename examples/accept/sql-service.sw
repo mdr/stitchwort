@@ -48,6 +48,7 @@ import Std.Sql.Clash (Taken)
 import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
 import Std.Sql.Way (Kept, Reversed)
 
+@[sql]
 type Parcel = {
   id: Nat,
   tracking: Text,
@@ -56,49 +57,34 @@ type Parcel = {
   courier: Option Nat,
   delivered: Bool
 }
+
+@[sql]
 type Courier = { id: Nat, name: Text }
+
 -- A parcel is delivered once: its delivery is keyed by the parcel.
+@[sql]
 type Event = { parcel: Nat, kind: Text }
+
 type Depot = {
   parcels: List Parcel,
   couriers: List Courier,
   events: List Event
 }
 
-def Depot.carriedBy: Sql.Link Depot Parcel Courier :=
-  Sql.link "parcels" (.parcels) (.courier) "couriers" (.couriers) (.id)
+def Depot.carriedBy: Sql.Link Depot Parcel Courier := Sql.link .parcels .courier (to := .couriers) (key := .id)
 
-def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link "events" (.events) (.parcel) "parcels" (.parcels) (.id)
+def Depot.eventOf: Sql.Link Depot Event Parcel := Sql.link .events .parcel (to := .parcels) (key := .id)
 
-def Couriers.table: Sql.Table Depot Courier :=
-  Sql.table "couriers"
-    (.couriers)
-    (Sql.Shape.of (id name => { id, name }) |> .with (.id) |> .with (.name))
-    (key := (.id))
-    |> .withReferrer Depot.carriedBy
+def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id) |> .referredToBy Depot.carriedBy
 
 def Parcels.table: Sql.Table Depot Parcel :=
-  Sql.table "parcels"
-    (.parcels)
-    (Sql.Shape.of (id tracking owner grams courier delivered => { id, tracking, owner, grams, courier, delivered })
-      |> .with (.id)
-      |> .with (.tracking)
-      |> .with (.owner)
-      |> .with (.grams)
-      |> .with (.courier)
-      |> .with (.delivered))
-    (key := (.id))
-    |> .withMade (.id)
-    |> .withUnique (.tracking)
-    |> .withReference Depot.carriedBy
-    |> .withReferrer Depot.eventOf
+  Sql.table .parcels (key := .id)
+    |> .withMade .id
+    |> .withUnique .tracking
+    |> .refersBy Depot.carriedBy
+    |> .referredToBy Depot.eventOf
 
-def Events.table: Sql.Table Depot Event :=
-  Sql.table "events"
-    (.events)
-    (Sql.Shape.of (parcel kind => { parcel, kind }) |> .with (.parcel) |> .with (.kind))
-    (key := (.parcel))
-    |> .withReference Depot.eventOf
+def Events.table: Sql.Table Depot Event := Sql.table .events (key := .parcel) |> .refersBy Depot.eventOf
 
 -- The database's tables, as data. Here by hand; a tool may write it from
 -- the migrations later.

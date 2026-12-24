@@ -2,7 +2,7 @@ import Http.Method (Get, Post)
 import Http.Segment (Fixed, Typed)
 import Http.Fit (Fits, Refused, NoFit)
 import Http.Found (Handler, BadRequest, WrongMethod, NoSuchPath)
-import Described.Shape (SNat, SText, SBool, SRecord, SUnion)
+import Described.Shape (SNat, SText, SFormatted, SBool, SRecord, SUnion)
 import Described.Written (Digits)
 
 --| Routes: which function answers which address, as a list of values.
@@ -52,7 +52,7 @@ type Http.Hole (a: Type) = {
   read: Text → Option a,
   show: a → Text,
   -- What `show` writes, for a description of the service (`Http.OpenApi`):
-  -- a number's digits or any text.
+  -- a number's digits, a day's form or any text.
   shape: Described.Shape := SText
 }
 
@@ -107,6 +107,44 @@ def Http.Hole.bool (name: Text): Http.Hole Bool := {
     else None,
   show = value => if value then "true" else "false",
   shape = SBool
+}
+
+--| A hole that takes a day as [`Date.text`] writes it, of the years 1 to
+--| 9999: `Hole.date "day"` reads `/rota/2026-12-24`. `2026-2-3`,
+--| `24/12/2026` and a day no month has, `2026-02-30`, aren't this hole's.
+--| A date outside those years has a link that isn't read back.
+def Http.Hole.date (name: Text): Http.Hole Date := {
+  name,
+  kind = "Date",
+  expects = "a day such as 2026-12-24",
+  anyText = False,
+  read = Date.read,
+  show = Date.text,
+  shape = SFormatted "date"
+}
+
+--| The moment `text` writes, if it writes it the one way [`Instant.text`]
+--| does, so that an address has one spelling: in UTC with a `Z`, and with a
+--| fraction of the second only where it isn't 0, in three digits or six.
+def Http.Hole.readInstant (text: Text): Option Instant :=
+  (Instant.read text).flatMap (instant => if instant.text == text then Some instant else None)
+
+--| A hole that takes a moment in the one way [`Instant.text`] writes it, of
+--| the years 1 to 9999: `Hole.instant "from"` reads
+--| `?from=2026-12-24T14:08:01Z`. Another spelling of the same moment isn't
+--| this hole's: `2026-12-24T15:08:01+01:00`, or a fraction that is 0,
+--| `2026-12-24T14:08:01.000Z`, which is what JavaScript's `toISOString`
+--| writes. For a hole that takes all of them, and prints this one:
+--| `(Hole.text "from").refine "Instant" Instant.read Instant.text`. A
+--| moment outside those years has a link that isn't read back.
+def Http.Hole.instant (name: Text): Http.Hole Instant := {
+  name,
+  kind = "Instant",
+  expects = "a moment in UTC such as 2026-12-24T14:08:01Z, with a fraction only if it isn't 0 (.500 or .000250)",
+  anyText = False,
+  read = Http.Hole.readInstant,
+  show = Instant.text,
+  shape = SFormatted "date-time"
 }
 
 --| A hole for a program's own type that wraps another:
@@ -822,6 +860,24 @@ theorem Http.Hole.boolReadShow ∀ (name: Text) (value: Bool):
     (Http.Hole.bool name).read ((Http.Hole.bool name).show value) = Some value :=
   match value with | True | False => byComputing
 
+--| A day hole reads back what it shows, for a day of the years 1 to 9999.
+theorem Http.Hole.dateReadShow ∀ (name: Text) (date: Date)
+    (inRange: 1 ≤ date.year ∧ date.year ≤ 9999):
+    (Http.Hole.date name).read ((Http.Hole.date name).show date) = Some date :=
+  Date.readText date inRange
+
+--| A moment hole reads back what it shows, for a moment of the years 1 to
+--| 9999 in UTC.
+theorem Http.Hole.instantReadShow ∀ (name: Text) (instant: Instant)
+    (inRange: 1 ≤ instant.date.year ∧ instant.date.year ≤ 9999):
+    (Http.Hole.instant name).read ((Http.Hole.instant name).show instant) = Some instant :=
+  calc (Instant.read instant.text).flatMap (found => if found.text == instant.text then Some found else None)
+    _ = (Some instant).flatMap (found => if found.text == instant.text then Some found else None) :=
+      Eq.cong
+        (read => Option.flatMap read (found => if found.text == instant.text then Some found else None))
+        (Instant.readText instant inRange)
+    _ = Some instant := Eq.cong (same => if same then Some instant else None) (DecEq.refl instant.text)
+
 --| A text hole reads back what it shows, when that can be a segment: the
 --| empty text, `.` and `..` have no address to be read back from.
 theorem Http.Hole.textReadShow ∀ (name text: Text)
@@ -1018,6 +1074,57 @@ test "Routes: a boolean hole takes true and false and nothing else, and a route 
     ]
     ∧ Http.Tests.toolRoutes.describe == ["GET /tools ?available: Bool"]
     ∧ ["true", "false", "TRUE", " true", ""].map (Http.Hole.bool "b").read == [Some True, Some False, None, None, None]
+
+def Http.Tests.rota: Http.Path (Date, Option Instant) :=
+  Http.Path.from "rota" |> .hole (Http.Hole.date "day") |> .query (Http.Hole.instant "from")
+
+def Http.Tests.rotaRoutes: Http.Routes e := [
+  Http.Route.on Get Http.Tests.rota ((day, from) =>
+    Http.ok "${day.addDays 1} ${(from.map (.text)).getOrElse "all day"}")
+]
+
+test "Routes: a day in an address and a moment in a query, and what is neither" :=
+  let refused := (given: Text) =>
+    (
+      400,
+      Http.Tests.refusal "bad_query"
+        "from: expected a moment in UTC such as 2026-12-24T14:08:01Z, with a fraction only if it isn't 0 (.500 or .000250), got '${given}'"
+    )
+  let nowhere := (404, Http.Tests.refusal "no_such_route" "nothing here")
+  [
+    Http.Test.get "/rota/2026-12-31",
+    Http.Test.get "/rota/2026-12-31?from=2026-12-31T09:30:00Z",
+    Http.Test.get "/rota/2026-12-31?from=2026-12-31T09%3A30%3A00.500Z",
+    Http.Test.get "/rota/2026-02-30",
+    Http.Test.get "/rota/2026-2-3",
+    Http.Test.get "/rota/today",
+    Http.Test.get "/rota/2026-12-31?from=noon",
+    Http.Test.get "/rota/2026-12-31?from=2026-12-31T09:30:00",
+    Http.Test.get "/rota/2026-12-31?from=2026-12-31T10:30:00%2B01:00",
+    Http.Test.get "/rota/2026-12-31?from=2026-12-31T09:30:00.000Z"
+  ].map
+    (request =>
+      let response := Http.Tests.rotaRoutes.answer request
+      (response.status.code, Http.Tests.bodyText response))
+    == [
+      (200, "\"2027-01-01 all day\""),
+      (200, "\"2027-01-01 2026-12-31T09:30:00Z\""),
+      (200, "\"2027-01-01 2026-12-31T09:30:00.500Z\""),
+      nowhere,
+      nowhere,
+      nowhere,
+      refused "noon",
+      refused "2026-12-31T09:30:00",
+      refused "2026-12-31T10:30:00+01:00",
+      refused "2026-12-31T09:30:00.000Z"
+    ]
+    ∧ Http.Tests.rotaRoutes.describe == ["GET /rota/{day: Date} ?from: Instant"]
+
+test "Routes: a link with a day and a moment reads back" :=
+  let holes := (Date.of 2026 12 31, Some (Instant.at (Date.of 2026 12 31) 9 30 0 (microsecond := 250)))
+  Http.Tests.rota.link holes == "/rota/2026-12-31?from=2026-12-31T09%3A30%3A00.000250Z"
+    ∧ Http.Tests.rota.parse (Http.Tests.rota.link holes) == Some holes
+    ∧ (Http.Tests.rotaRoutes.answer (Http.Test.to Get Http.Tests.rota holes)).status.code == 200
 
 test "Routes: a text hole holding nothing, . or .. has no address" :=
   ["", ".", "..", "...", "a.b"].map (user =>

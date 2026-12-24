@@ -30,6 +30,7 @@ pub(crate) enum Target {
     Field,
     /// A record type.
     Record,
+    Interface,
     /// A plain definition (not a theorem, instance, synonym or export).
     Definition,
     /// An exported definition.
@@ -49,6 +50,7 @@ impl Target {
             Target::Ctor => "a constructor",
             Target::Field => "a field",
             Target::Record => "a record",
+            Target::Interface => "an interface",
             Target::Definition => "a definition",
             Target::Export => "an exported definition",
             Target::Local => "a local definition",
@@ -99,6 +101,7 @@ pub(crate) const SHARED_WRITE: &str = "shared.write";
 pub(crate) const SHARED_WHOLE: &str = "shared.whole";
 
 /// One attribute the compiler knows.
+#[derive(Clone, Copy)]
 pub(crate) struct Spec {
     pub(crate) name: &'static str,
     /// Where it may be written.
@@ -191,6 +194,21 @@ pub(crate) const REGISTRY: &[Spec] = &[
         argument: "LINT",
         doc: "the lint of that name (`match-some`) doesn't report on the declaration; one \
               `allow` per lint, as many as needed (docs/syntax.md, \"Lints\")",
+    },
+    Spec {
+        name: crate::marks::MARK,
+        targets: &[Target::Interface],
+        argument: "NAME",
+        doc: "in the standard library only: declares the mark `@[NAME]`, which gives a record \
+              its instance of the interface, made by the interface's `begin`, `field` (given \
+              each of the record's fields) and `finish` (docs/syntax.md, \"Marks\")",
+    },
+    Spec {
+        name: crate::marks::MARK_HELP,
+        targets: &[Target::Interface],
+        argument: "TEXT",
+        doc: "beside `@[mark]`: what the type of a marked record's field must be, and what to do \
+              with one that isn't, for the error about such a field",
     },
     Spec {
         name: "json",
@@ -321,7 +339,7 @@ enum Place<'a> {
 
 /// The attributes of one place, checked: each one's spec and argument.
 struct Checked<'a> {
-    attrs: Vec<(&'static Spec, &'a Attribute, &'a str)>,
+    attrs: Vec<(Spec, &'a Attribute, &'a str)>,
 }
 
 impl Checked<'_> {
@@ -333,9 +351,16 @@ impl Checked<'_> {
     }
 }
 
+/// The attributes there are: the registry's, and the marks the library
+/// declares.
+fn known_names() -> impl Iterator<Item = &'static str> {
+    let declared = crate::marks::all().filter(|m| m.made == crate::marks::Made::Folded);
+    (REGISTRY.iter().map(|s| s.name)).chain(declared.map(|m| m.name))
+}
+
 /// The note listing what there is.
 fn known() -> String {
-    let names: Vec<String> = REGISTRY.iter().map(|s| format!("`{}`", s.name)).collect();
+    let names: Vec<String> = known_names().map(|name| format!("`{name}`")).collect();
     let list = match names.as_slice() {
         [init @ .., last] if !init.is_empty() => format!("{} and {last}", init.join(", ")),
         _ => names.join(""),
@@ -344,18 +369,26 @@ fn known() -> String {
 }
 
 /// The spec of attribute `a`, or `E-ATTRIBUTE-UNKNOWN`.
-fn spec(a: &Attribute) -> Result<&'static Spec> {
+fn spec(a: &Attribute) -> Result<Spec> {
     if let Some(spec) = REGISTRY.iter().find(|s| s.name == a.name.text) {
-        return Ok(spec);
+        return Ok(*spec);
+    }
+    if let Some(mark) = crate::marks::all().find(|m| m.name == a.name.text) {
+        return Ok(Spec {
+            name: mark.name,
+            targets: &[Target::DataType, Target::Record],
+            argument: "",
+            doc: "the type gets the instance the library's mark gives, written from its \
+                  declaration",
+        });
     }
     let mut d = Diagnostic::error(
         "E-ATTRIBUTE-UNKNOWN",
         format!("unknown attribute `{}`", a.name.text),
     )
     .with_label(a.name.span, "not an attribute the compiler knows");
-    let near = REGISTRY
-        .iter()
-        .map(|s| (crate::scope::edit_distance(s.name, &a.name.text), s.name))
+    let near = known_names()
+        .map(|name| (crate::scope::edit_distance(name, &a.name.text), name))
         .filter(|(d, _)| *d <= 3)
         .min();
     if let Some((_, best)) = near {
@@ -688,6 +721,7 @@ impl Elaborator {
         if attrs.is_empty() {
             return Ok(DefinitionAttributes::default());
         }
+        self.declare_marks();
         let place = if *synonym {
             Place::Other("a type synonym")
         } else if *instance {
@@ -729,6 +763,7 @@ impl Elaborator {
         if attrs.is_empty() {
             return Ok(None);
         }
+        self.declare_marks();
         let place = if *theorem {
             Place::Other("a local theorem")
         } else {
@@ -747,11 +782,23 @@ impl Elaborator {
             attrs,
             ctors,
             record,
+            interface,
             ..
         } = decl
         else {
             return Ok(());
         };
+        if *interface && let Some(a) = attrs.iter().find(|a| a.name.text == crate::marks::MARK) {
+            check(attrs, Place::Target(Target::Interface))?;
+            if !self.unit.loading_prelude {
+                return Err(Diagnostic::error(
+                    "E-ATTRIBUTE",
+                    "only the standard library can declare a mark so far",
+                )
+                .with_label(a.span, "here"));
+            }
+            return Ok(());
+        }
         let marked = attrs.iter().any(is_mark)
             || ctors.iter().any(|c| {
                 c.attrs.iter().any(is_mark) || c.fields.iter().any(|b| b.attrs.iter().any(is_mark))

@@ -141,8 +141,7 @@ def addSaw: Request := keyed (Http.Test.post "/tools" ({ name = "saw", count = 1
 def borrowSaw: Request := keyed (Http.Test.request Post "/tools/1/loans" "".utf8)
 -- end served
 
-def codes (outcome: (Disk, Result (List Response) Text)): Result (List Nat) Text :=
-  outcome.snd.map (.map (.status.code))
+def codes (outcome: (Disk, Result (List Response) Text)): Result (List Nat) Text := outcome.snd.map (.map .status.code)
 
 test "added, lent, and then none is left" :=
   codes (served Disk.empty [addSaw, borrowSaw, borrowSaw, Http.Test.get "/tools/1", Http.Test.get "/tools/2"])
@@ -155,7 +154,7 @@ test "nothing changes without the key" :=
 -- begin restart
 test "a restart finds what was saved" :=
   let before := served Disk.empty [addSaw, borrowSaw]
-  (served before.fst [Http.Test.get "/tools/1"]).snd.map (.map (.body.toText))
+  (served before.fst [Http.Test.get "/tools/1"]).snd.map (.map .body.toText)
     == Ok [Some "{\"name\":\"saw\",\"owned\":1,\"lent\":1}"]
 
 test "a damaged file stops the service, and is left as it was" :=

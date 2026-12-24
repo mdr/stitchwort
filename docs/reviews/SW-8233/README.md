@@ -25,7 +25,7 @@ how often the proof around it was.
 
 The small forms are the tests: `the_parts_beside_a_failed_one_are_elaborated_once`
 (`crates/driver/tests/elaboration/nesting.rs`),
-`examples/reject/proof-tuple-list-part-missing.sw`,
+`examples/reject/proof-tuple-one-proof-missing.sw`,
 `examples/accept/failed-part-passes-another-way.sw`, and
 `a_long_check_says_which_errors_it_has_found`
 (`crates/cli/tests/tools/check_early.rs`).

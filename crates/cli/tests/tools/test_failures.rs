@@ -183,6 +183,149 @@ fn a_failed_test_names_the_false_part_and_where_values_differ() {
     insta::assert_snapshot!("failed_parts", run(&dir, &["--no-cache"]));
 }
 
+/// SW-8255: a test that is false for an item of a list names the item, and
+/// shows what its comparison came to, also through a function of the
+/// program's.
+const ITEMS: &str = r##"import Std (Array, Fail, List, Nat, Set, Text)
+
+type Order = { id: Nat, lines: List Nat }
+
+def Order.fine (order: Order): Bool := order.lines.length < 3 && order.lines.all (line => line > 0)
+def small (n: Nat): Bool := n < 3
+def allSmall (numbers: List Nat): Bool := numbers.all small
+def odd (n: Nat): {Fail} Bool := if n == 0 then Fail.fail "zero" else n % 2 == 1
+
+test "all" := [1, 2, 3, 4].all (n => n < 3)
+test "all, equal" := [[1], [2, 3]].all (list => list.length == 1)
+test "all, one of two" := [1, 2].all (n => n > 0 && n != 2)
+test "all, a proposition" := [1, 2].all (n => n > 0 ∧ n = 1)
+test "all, by name" := [1, 2, 3].all small
+test "all, not a comparison" := [True, False].all (x => x)
+test "all of all" := [[1, 2], [3, 0]].all (list => list.all (n => n > 0))
+test "a helper" := allSmall [1, 5]
+test "records" := [{ id = 1, lines = [2] }, { id = 2, lines = [4, 0] }].all .fine
+test "under a let" :=
+  let limit := 2
+  [1, 2].all (n => n < limit)
+test "an operand" := small 1 && [7].all small
+test "characters" := "aBc".all (char => char != 'B')
+test "not strict" := [9].all (n => 10 <= n)
+test "strict, a numeral" := [9].all (n => n > 10)
+test "an array" := [3, 4].toArray.all (n => n < 4)
+test "a let's value" :=
+  let fine := [1, 2].all small && [5].all small
+  fine
+test "a long item" := [List.range 0 1000].all (list => list.isEmpty)
+test "any" := [1, 2, 3].any (n => n > 5)
+test "any of one" := [1].any (n => n > 5)
+test "any of none" := ([]: List Nat).any (n => n > 5)
+test "a set" := [1, 2].toSet.all (n => n == 1)
+test "not" := !([1, 2].all (n => n < 3))
+test "may fail" := [1, 2].all odd
+"##;
+
+#[test]
+fn a_failed_all_names_the_item_and_shows_its_comparison() {
+    let dir = folder_with("items", ITEMS);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_items", shown);
+    // Every runner explains a failure alike.
+    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+}
+
+/// SW-8271: a test that performs `Fail` or runs partial code is explained as
+/// one that does neither: through what it computes first, and through the
+/// functions it calls that may fail.
+const PERFORMING: &str = r##"import Std (Fail, List, Nat, Text, Throw)
+
+type Order = { id: Nat, lines: List Nat }
+
+def Order.fine (order: Order): Bool := order.lines.length < 3 && order.lines.all (line => line > 0)
+def digit (c: Text): {Fail} Nat := c.toNatOrFail
+def order (c: Text): {Fail} Order := { id = c.toNatOrFail, lines = [1, c.toNatOrFail] }
+def odd (n: Nat): {Fail} Bool := if n == 0 then Fail.fail "zero" else n % 2 == 1
+def bothOdd (a b: Text): {Fail} Bool := odd (digit a) && odd (digit b)
+def ordersFine (texts: List Text): {Fail} Bool :=
+  let orders := texts.map order
+  orders.all .fine
+def steps: Nat → {Partial} Nat
+  | 0 => 0
+  | n => 1 + steps (n - 1)
+def quick (n: Nat): {Partial} Bool := steps n < 3
+
+test "of a parsed order" := (order "0").lines.all (n => n > 0)
+test "under a let" :=
+  let parsed := order "0"
+  parsed.id == 0 && parsed.lines.all (n => n > 0)
+test "a check that may fail" := [1, 3, 4].all odd
+test "in a lambda" := [1, 3, 4].all (n => odd n)
+test "two that may fail" := bothOdd "3" "4"
+test "a helper" := ordersFine ["1", "0"]
+test "any" := [2, 4].any odd
+test "a match" := match digit "3" with
+  | 3 => [1, 2].all (n => n < 2)
+  | _ => False
+test "throws, handled" := Throw.toResult (() => if digit "3" == 3 then Throw.throw "late" else 4) == Ok 4
+test "partial, under a let" :=
+  let count := steps 3
+  [1, 2, 3].all (n => n < count)
+test "partial, in a lambda" := [1, 2, 3].all (n => steps n < 3)
+test "partial, a helper" := quick 1 && quick 5
+test "partial, and may fail" := [1, 2].all (n => steps (digit "3") < n)
+test "fails" := (order "x").lines.all (n => n > 0)
+"##;
+
+#[test]
+fn a_failed_test_that_performs_abilities_is_explained() {
+    let dir = folder_with("performing", PERFORMING);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_performing", shown);
+    for runner in ["--reference", "--machine"] {
+        assert_eq!(shown, run(&dir, &["--no-cache", runner]), "{runner}");
+    }
+}
+
+/// SW-8271: a failing test is followed through `!`, `||`, an `if` and a
+/// `match`, and into the sets and maps it asks something of.
+const BRANCHES: &str = r##"import Std (List, Map, Nat, Option, Result, Set, Text)
+
+def parity (n: Nat): Bool := match n % 2 with
+  | 0 => False
+  | _ => n < 10
+def isFree (status: Nat) (body: Text): Bool := if status == 200 then body == "free" else False
+def succeeded (answer: Result Nat Text): Bool := match answer with
+  | Ok status => status == 200
+  | Err _ => False
+def isClosed (status: Nat): Bool := status == 404 || status == 410 || status > 499
+
+test "not" := !([1, 2].all (n => n < 3))
+test "not, a comparison" := ¬(1 + 1 = 2)
+test "or" := 1 == 2 || 2 == 3
+test "or, propositions" := 1 = 2 ∨ 2 = 3
+test "or, in a helper" := isClosed 200
+test "if" := if 2 == 2 then 3 == 4 else True
+test "if, a constant" := isFree 409 "free"
+test "if, a comparison" := isFree 200 "taken"
+test "match, a comparison" := succeeded (Ok 404)
+test "match, a constant" := succeeded (Err "gone")
+test "match on a number" := parity 13
+test "match on a number, a constant" := parity 2
+test "and, then a match" := parity 3 && parity 4
+test "a set" := [1, 2].toSet.all (n => n == 1)
+test "a set, any" := [1, 2].toSet.any (n => n == 3)
+test "a map" := [(1, 2), (3, 4)].toMap.all (key value => value < 4)
+test "a map, any" := [(1, 2), (3, 4)].toMap.any (key value => value < key)
+test "an option" := (Some 3).all (n => n < 3)
+"##;
+
+#[test]
+fn a_failed_test_is_followed_through_its_branches() {
+    let dir = folder_with("branches", BRANCHES);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_branches", shown);
+    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+}
+
 /// SW-3736: a failing `match` shows the comparison of the arm that ran,
 /// as a comparison written outside the `match` does.
 const MATCHES: &str = r##"import Std (List, Result)

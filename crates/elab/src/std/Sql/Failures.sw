@@ -20,14 +20,12 @@ import Sql.Mark (Begin, Unmeant)
 --|
 --|   import Std (Fail, Result, Sql, Text)
 --|
+--|   @[sql]
 --|   type Courier = { id: Nat, name: Text }
+--|
 --|   type Depot = { couriers: List Courier }
 --|
---|   def Couriers.table: Sql.Table Depot Courier :=
---|     Sql.table "couriers"
---|       (.couriers)
---|       (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
---|       (key := (.id))
+--|   def Couriers.table: Sql.Table Depot Courier := Sql.table .couriers (key := .id)
 --|
 --|   def names: {Sql Depot, Fail} List Text := Couriers.table.all.fetch.map .name
 --|

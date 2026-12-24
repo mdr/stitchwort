@@ -8,7 +8,10 @@ type Charge = { job: Nat, pence: Nat }
 type Shop = { charges: List Charge }
 
 def Charges.table: Sql.Table Shop Charge :=
-  Sql.table "charges"
-    (.charges)
-    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence) |> .with (.pence))
-    (key := (.job))
+  Sql.table .charges
+    (key := .job)
+    [columns := Sql.Shape.of ((job pence: Nat) => { job, pence })
+      |> .with (.job)
+      |> .with (.pence)
+      |> .with (.pence)
+      |> .columns]

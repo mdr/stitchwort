@@ -26,7 +26,9 @@ import Described.Written (Bounded, Digits, Quoted)
 --| - each address and method, with `HEAD` beside every `GET`, which a `Get`
 --|   route answers too;
 --| - each path and query parameter, with the schema of its hole
---|   (`Hole.nat` is a whole number from 0, `Hole.text` a string);
+--|   (`Hole.nat` is a whole number from 0, `Hole.text` a string,
+--|   `Hole.date` and `Hole.instant` strings whose `format` is `date` and
+--|   `date-time`);
 --| - each request body's schema, from its type's JSON shape, under
 --|   `components`: a record is an object, a union one object for each
 --|   constructor told apart by its tag, a `SafeNat` a whole number up to
@@ -720,6 +722,11 @@ test "OpenApi: a parameter has its hole's schema, also through .as and .refine" 
       (.field "parameters")).map
       (.toText)
       == Some "[{\"name\":\"available\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"boolean\"}}]"
+    ∧ ((Http.Tests.OpenApi.at (Http.OpenApi.document "Rota" "1" Http.Tests.rotaRoutes) "/rota/{day}" "get").flatMap
+      (.field "parameters")).map
+      (.toText)
+      == Some
+          "[{\"name\":\"day\",\"in\":\"path\",\"required\":true,\"schema\":{\"type\":\"string\",\"format\":\"date\"}},{\"name\":\"from\",\"in\":\"query\",\"required\":false,\"schema\":{\"type\":\"string\",\"format\":\"date-time\"}}]"
 
 --| Two types called `Ask` with different contents, each holding itself.
 def Http.Tests.OpenApi.askByPost: Described.Shape :=

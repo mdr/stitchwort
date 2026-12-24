@@ -3,9 +3,9 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: `event.runners` here, but `now.runners` is expected
-    ╭─[ reject/sql-keeps-no-transaction.sw:68:20 ]
+    ╭─[ reject/sql-keeps-no-transaction.sw:64:20 ]
     │
- 68 │                   (Sql.Query.firstFrom (runnerById id) way event runner read)
+ 64 │                   (Sql.Query.firstFrom (runnerById id) way event runner read)
     │                    ────────────────────────────┬────────────────────────────  
     │                                                ╰────────────────────────────── this has the `found` type below
     │ 
@@ -13,11 +13,11 @@ expression: output
     │          found: runner ∈ event.runners.filter …
 ────╯
 [L-SPLIT-TRANSACTION] Warning: `finished` changes the database because of what it read there, and somebody else may change it in between
-    ╭─[ reject/sql-keeps-no-transaction.sw:51:7 ]
+    ╭─[ reject/sql-keeps-no-transaction.sw:47:7 ]
     │
- 51 │ ╭─▶       match (record id seconds).save with
+ 47 │ ╭─▶       match (record id seconds).save with
     ┆ ┆   
- 53 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
+ 49 │ ├─▶         | Err _ => Throw.throw "that runner has finished already"
     │ │                                                                       
     │ ╰─────────────────────────────────────────────────────────────────────── written here (`Sql.Write.save`): what `Sql.Reading.fetch` found may no longer be so
     │     

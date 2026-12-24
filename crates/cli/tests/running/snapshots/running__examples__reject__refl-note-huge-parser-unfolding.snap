@@ -23,5 +23,5 @@ expression: output
      │     
      │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
      │     
-     │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Parse.satisfy`: source has no name for it. To state a lemma about it, make it a local `def` there and write `Parse.satisfy.name` (docs/syntax.md, "Proving things about a definition with an inner `match`", which also says when the same `match` written again is equal to it)
+     │     Note 4: `(match …)` is the `match` marked "this `match`" above, inside `Parse.satisfy`, a library definition: source has no name for it. Prove this from the library's theorems about it (`stitchwort search Parse.satisfy` finds some), rather than by computing into the definition
 ─────╯

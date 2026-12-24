@@ -133,6 +133,7 @@ mod cases;
 mod cases_failed;
 mod facts;
 mod failed_part;
+pub mod false_part;
 mod numbers;
 mod omega;
 mod omega_search;

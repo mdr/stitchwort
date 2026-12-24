@@ -116,6 +116,7 @@ use stitchwort_core::{DataId, DefId, Ev, Icit, Name, Term, Value};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::check::{Ctx, builtin_ctor, builtin_data, builtin_def};
+use crate::false_part::Step;
 use crate::interfaces::{self, Attempt};
 use crate::reads::Ask;
 use crate::{Elaborator, Global};
@@ -940,7 +941,8 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 AsWritten::No => true,
                 AsWritten::Unknown => false,
             };
-            if let Some(proof) = from_facts(cx, &goal)? {
+            let mut cut_short = false;
+            if let Some(proof) = from_facts(cx, &goal, &mut cut_short)? {
                 return Ok(proof);
             }
             let latest_first: Vec<usize> = (0..cx.level()).rev().collect();
@@ -1037,8 +1039,18 @@ pub fn prove(cx: &mut Ctx, goal: &Value, depth: usize) -> Result<Term> {
                 ),
             }
             .with_kind(Kind::StuckGoal);
+            // Not inside `cases`, which takes the failure as a sign to split
+            // further and has `arithmetic` of its own.
+            let written_out = cut_short
+                && depth == 0
+                && cx.cases.is_none()
+                && crate::omega::proves_written_out(cx, &goal, cx.span)?;
             let mut error = match how {
                 Some((_, note)) => error.with_note(note),
+                None if written_out => error.with_note(format!(
+                    "`arithmetic` proves it: `auto` stops at a smaller limit. Prove it first, \
+                     `let ok: {shown} := arithmetic`"
+                )),
                 None => error.with_generic_note(if spliced.is_some() {
                     "for a text made while the program runs, test it there, with `if h: … then … \
                      else …`, and say what happens when it fails"
@@ -1678,247 +1690,32 @@ fn character_kind(cx: &Ctx, item: &Value) -> Result<Option<&'static str>> {
 
 /// [`false_part`]'s notes, or the error that stopped it.
 fn false_part_notes(cx: &mut Ctx, test: &Value) -> Result<Vec<String>> {
-    /// The most steps followed: operands taken, definitions unfolded.
-    const STEPS: usize = 64;
-    /// The most items of a list an `all` is tried on.
-    const ITEMS: usize = 10_000;
     let g = cx.g();
-    let (bool, true_) = builtin_ctor(cx, Builtin::True)?;
-    let Some(if_then_else) = g.env.registry().loaded_def(Builtin::IfThenElse) else {
-        return Ok(Vec::new());
-    };
-    let holds = |env: &[Value], term: &Term| -> Result<Option<bool>> {
-        let value = stitchwort_core::value::eval(&g, env, term)?;
-        Ok(match force(&g, value)? {
-            Value::Ctor(d, c, _) if d == bool => Some(c == true_),
-            _ => None,
-        })
-    };
-    let lambda = |term: &Term| match term.strip_loc() {
-        Term::Lam(name, _, body, _) => Some((name.clone(), body.clone())),
-        _ => None,
-    };
-    let is_false = |term: &Term| {
-        matches!(term.strip_loc(), Term::Ctor(d, c, fields)
-            if *d == bool && *c != true_ && fields.is_empty())
-    };
-    // The term followed, which is false, with the values and the names of
-    // the variables it is under.
-    let mut env: Vec<Value> = cx.env.to_vec();
-    let mut names: Vec<Name> = cx.shown_names(false);
-    let mut term = Rc::new(stitchwort_core::value::quote_as_written_shown(
-        &g,
-        cx.level(),
-        test,
-    )?);
-    // The definition whose body `term` is part of, once one is unfolded.
-    let mut inside: Option<String> = None;
-    let part_note = |names: &[Name], term: &Term, inside: &Option<String>| {
-        let shown = stitchwort_core::pretty::term_for_message_in(&g, cx.e, names, term);
-        let shown = crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN);
-        match inside {
-            Some(definition) => {
-                format!("the part of it that is false is `{shown}`, in `{definition}`")
-            }
-            None => format!("the part of it that is false is `{shown}`"),
-        }
-    };
+    let term = stitchwort_core::value::quote_as_written_shown(&g, cx.level(), test)?;
+    let why = crate::false_part::follow(cx.e, &g, cx.env.to_vec(), cx.shown_names(false), term)?;
     let mut notes = Vec::new();
-    // The note for the false operand found last, not yet among `notes`: a
-    // later one inside it says more.
-    let mut part: Option<String> = None;
-    // `a && b`, which is `if a then b else False` with each branch a thunk:
-    // `a`, the thunk's parameter (which its body doesn't use) and `b`.
-    let and = |term: &Term| -> Option<(Term, Name, Rc<Term>)> {
-        let (Term::Def(id), args) = term.spine() else {
-            return None;
-        };
-        let [_, cond, then, otherwise] = args[..] else {
-            return None;
-        };
-        let (unused, then) = lambda(then)?;
-        let (_, otherwise) = lambda(otherwise)?;
-        (*id == if_then_else && is_false(&otherwise)).then(|| (cond.clone(), unused, then))
-    };
-    for _ in 0..STEPS {
-        if let Some(outermost) = and(&term) {
-            // `a && b && c` is `(a && b) && c`: the chain is taken from its
-            // first operand out, so each operand is computed once, not once
-            // for every `&&` it is under.
-            let mut chain = vec![outermost];
-            while chain.len() < STEPS
-                && let Some(inner) = and(&chain[chain.len() - 1].0)
-            {
-                chain.push(inner);
-            }
-            let first = chain[chain.len() - 1].0.clone();
-            match holds(&env, &first)? {
-                Some(false) => {
-                    part = Some(part_note(&names, &first, &inside));
-                    term = Rc::new(first);
-                    continue;
-                }
-                Some(true) => {}
-                None => break,
-            }
-            // The first of the second operands that is false. The whole
-            // is false, so the outermost's is if none before it is.
-            let mut found = None;
-            while let Some((_, unused, then)) = chain.pop() {
-                env.push(Value::Refl);
-                let holds = match chain.is_empty() {
-                    true => Some(false),
-                    false => holds(&env, &then)?,
-                };
-                if holds == Some(false) {
-                    found = Some((unused, then));
-                    break;
-                }
-                env.pop();
-                if holds.is_none() {
-                    break;
-                }
-            }
-            let Some((unused, then)) = found else {
-                break;
-            };
-            names.push(unused);
-            part = Some(part_note(&names, &then, &inside));
-            term = then;
-            continue;
-        }
-        let (head, args) = term.spine();
-        let Term::Def(id) = head else {
-            break;
-        };
-        let def = g.def(*id);
-        // `xs.all p`: the first item `p` is false for, then `p`'s body on it.
-        if matches!(&**def.path(), "Std.List.all" | "List.all")
-            && let [.., xs, p] = args[..]
-        {
-            let test = stitchwort_core::value::eval(&g, &env, p)?;
-            let text = g.env.builtins().text.as_ref();
-            let mut rest = force(&g, stitchwort_core::value::eval(&g, &env, xs)?)?;
-            let mut failing = None;
-            for _ in 0..ITEMS {
-                let fields: Vec<Value> = match (&rest, text) {
-                    (Value::Chars(chars), Some(text)) => {
-                        stitchwort_core::chars::split(text, chars).1
-                    }
-                    (Value::Ctor(_, _, fields), _) => fields.iter().cloned().collect(),
-                    _ => break,
-                };
-                let [item, tail] = &fields[..] else {
-                    break;
-                };
-                let result = stitchwort_core::value::apply(&g, test.clone(), item.clone())?;
-                if matches!(force(&g, result)?, Value::Ctor(d, c, _) if d == bool && c != true_) {
-                    failing = Some(item.clone());
-                    break;
-                }
-                rest = force(&g, tail.clone())?;
-            }
-            let Some(item) = failing else {
-                break;
-            };
-            notes.extend(part.take());
-            let kind = character_kind(cx, &item)?;
-            notes.push(format!(
-                "the first item it is false for is `{}`{}",
-                crate::shown::cut_to(&cx.show_as_written(&item), COMPUTED_SHOWN),
-                kind.map(|kind| format!(", {kind}")).unwrap_or_default()
-            ));
-            let Some((name, body)) = lambda(p) else {
-                break;
-            };
-            env.push(item);
-            names.push(name);
-            term = body;
-            continue;
-        }
-        // `(Throw.toOption prog).isSome`, a check that stops at the first
-        // rule broken: what `prog` threw, which names the rule.
-        if matches!(&**def.path(), "Std.Option.isSome" | "Option.isSome")
-            && let [.., option] = args[..]
-            && let (Term::Def(handler), _) = option.spine()
-            && matches!(
-                &**g.def(*handler).path(),
-                "Std.Throw.toOption" | "Throw.toOption"
-            )
-            && let Some(to_result) = thrown_handler(cx)
-        {
-            let kept = with_head(option, to_result);
-            let (result, err) = builtin_ctor(cx, Builtin::ResultErr)?;
-            if let Value::Ctor(d, c, fields) =
-                force(&g, stitchwort_core::value::eval(&g, &env, &kept)?)?
-                && d == result
-                && c == err
-                && let Some(thrown) = fields.last()
-            {
-                notes.extend(part.take());
-                let shown = cx.show_as_written(&force(&g, thrown.clone())?);
+    for step in &why.steps {
+        match step {
+            Step::Part(part) => notes.push(part.note()),
+            Step::Item { item, .. } => {
+                let kind = character_kind(cx, item)?;
                 notes.push(format!(
-                    "the check stops with {}",
-                    crate::shown::cut_to(&shown, 2 * COMPUTED_SHOWN)
+                    "the first item it is false for is `{}`{}",
+                    crate::shown::cut_to(&cx.show_as_written(item), COMPUTED_SHOWN),
+                    kind.map(|kind| format!(", {kind}")).unwrap_or_default()
                 ));
             }
-            break;
+            // The list is in the test shown above.
+            Step::NoItem { .. } => {}
+            Step::Threw(thrown) => notes.push(format!(
+                "the check stops with {}",
+                crate::shown::cut_to(&cx.show_as_written(thrown), 2 * COMPUTED_SHOWN)
+            )),
+            // Said of a failing test only.
+            Step::Neither(_) | Step::Denied(_) | Step::If { .. } | Step::Match { .. } => {}
         }
-        // A call of a definition whose body is the next thing to follow.
-        if def.opaque() {
-            break;
-        }
-        let Some(mut body) = def.computing_body().cloned() else {
-            break;
-        };
-        let mut called = Vec::with_capacity(args.len());
-        let mut parameters = Vec::with_capacity(args.len());
-        let mut whole = true;
-        for arg in &args {
-            let Some((name, inner)) = lambda(&body) else {
-                whole = false;
-                break;
-            };
-            called.push(stitchwort_core::value::eval(&g, &env, arg)?);
-            parameters.push(name);
-            body = inner;
-        }
-        if !whole {
-            break;
-        }
-        inside = Some(cx.e.written(def.path()));
-        env = called;
-        names = parameters;
-        term = body;
     }
-    notes.extend(part);
     Ok(notes)
-}
-
-/// `Throw.toResult`, which keeps what a computation threw where
-/// `Throw.toOption` drops it; they take the same arguments. Looked up for a
-/// message only, in a file that a use of `Throw.toOption` has loaded.
-fn thrown_handler(cx: &Ctx) -> Option<DefId> {
-    crate::reads::for_diagnostic(|| match cx.e.resolve_any("%key:Std.Throw.toResult") {
-        crate::scope::Resolved::Found {
-            global: Global::Def(id),
-            ..
-        } => Some(id),
-        _ => None,
-    })
-}
-
-/// The call `term` with definition `head` in place of the one it calls.
-fn with_head(term: &Term, head: DefId) -> Term {
-    let mut arguments = Vec::new();
-    let mut called = term.strip_loc();
-    while let Term::App(f, a, icit) = called {
-        arguments.push((a.clone(), *icit));
-        called = f.strip_loc();
-    }
-    (arguments.into_iter().rev()).fold(Term::Def(head), |f, (a, icit)| {
-        Term::App(Rc::new(f), a, icit)
-    })
 }
 
 /// What `side` computes to, for `E-AUTO-FALSE`'s note: its normal form if
@@ -2273,8 +2070,9 @@ const FACT_LEMMAS: &[(&str, usize)] = &[("Std.Nat.nonzeroOfSuccLe", 2), ("Std.Na
 /// A proof of a goal that computing doesn't decide, from the facts in scope:
 /// `d ≠ 0` from a fact `Succ k ≤ d` (`0 < d`, `1 ≤ d`, `2 ≤ d`, …) or from
 /// `Nat.toInt d ≠ 0`'s `d ≠ 0`, or, in a module that loads `arithmetic`'s library,
-/// an arithmetic goal `arithmetic` proves from them within a small budget.
-fn from_facts(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
+/// an arithmetic goal `arithmetic` proves from them within a small budget
+/// (`cut_short` is set where it gave up at that).
+fn from_facts(cx: &mut Ctx, goal: &Value, cut_short: &mut bool) -> Result<Option<Term>> {
     if let Some(proof) = attempt(cx, |cx| nonzero_from_positive(cx, goal))? {
         return Ok(Some(proof));
     }
@@ -2282,7 +2080,7 @@ fn from_facts(cx: &mut Ctx, goal: &Value) -> Result<Option<Term>> {
         return Ok(Some(proof));
     }
     if cx.e.arithmetic_for_auto() {
-        return crate::omega::prove_for_auto(cx, goal, cx.span);
+        return crate::omega::prove_for_auto(cx, goal, cx.span, cut_short);
     }
     Ok(None)
 }
