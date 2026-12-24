@@ -290,6 +290,13 @@ are `{"type":"string","format":"date-time"}` and `"format":"date"`; a descriptio
 format today, and gets one. Http's `date` header uses the same calendar function, which moves from `Http.Date` to
 `Date`; reading HTTP dates waits for a feature that needs it.
 
+**As built** (SW-8145, on a provisional yes to D-c): the two instances are in `Json/Codec.sw`, made by
+`Json.Codec.formatted`, and a description's shape has `SFormatted "date-time"` beside `SText`. Writing can't refuse (a
+codec's `encode` always gives JSON), so a moment outside the years 1 to 9999 is written with the year's own digits and
+refused when read. For the same reason the round trip is a law with a range, `Json.decodeEncodeInstant` and
+`Json.decodeEncodeDate`, and not `Json.Faithful`, which is about every value. The codecs that write a number instead
+aren't built.
+
 ## 6. What other libraries do, and regret
 
 All **[looked up]** today, each in the library's own documentation.

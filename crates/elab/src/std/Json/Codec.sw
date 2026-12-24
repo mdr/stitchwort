@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Described.Step (InField, AtItem)
 import Json.Step (AtKey, AtIndex)
 import Json.Error (Mismatch)
@@ -17,6 +17,8 @@ import Json.Whole (Whole, Fraction, TooBig)
 --   fraction, no exponent.
 -- - `Json.text`: the digits in quotes. Reading takes only what is written.
 -- - text, booleans, lists: themselves.
+-- - `Instant`, `Date`: their standard text, `"2026-12-24T14:08:01Z"` and
+--   `"2026-12-24"`.
 -- - a map with text keys: an object.
 -- - a record: an object of its fields. A field that is `None` is left out,
 --   unless the field has a default: a missing key then means the default,
@@ -37,8 +39,8 @@ import Json.Whole (Whole, Fraction, TooBig)
 --| The promise that values of `a` can be written as JSON and read back: an
 --| instance holds the description of `a` that [`Json.encode`] and
 --| [`Json.decode`] work from. The library gives instances for text,
---| booleans, `SafeNat`, `SafeInt`, lists, options, maps with text or number keys and
---| `Json`. A function has none, and neither has a plain `Nat` or `Int`
+--| booleans, `SafeNat`, `SafeInt`, `Instant`, `Date`, lists, options, maps
+--| with text or number keys and `Json`. A function has none, and neither has a plain `Nat` or `Int`
 --| ([`Json.digits`] says why).
 --|
 --| A program's own type has one where it gives one. For a record:
@@ -136,6 +138,7 @@ def Json.ofData (scope: Described.Scope): (shape: Described.Shape) → (data: De
   | SInt Quoted, DInt number => JText number.toText
   | SInt _, DInt number => Json.int number
   | SText, DText text => JText text
+  | SFormatted _, DText text => JText text
   | SBool, DBool bool => JBool bool
   | SList item, DList items => JList (Json.ofItems scope (scope.resolve item) items)
   | SOption _, DCase 0 [] => JNull
@@ -235,6 +238,7 @@ def Json.expects: (shape: Described.Shape) → Text
   | SNat _ => "a whole number"
   | SInt _ => "a whole number"
   | SText => "text"
+  | SFormatted _ => "text"
   | SBool => "true or false"
   | SList _ => "a list"
   | SRef _ => "an object"
@@ -277,6 +281,7 @@ def Json.toData (scope: Described.Scope): (shape: Described.Shape) → (json: Js
   | SNat written, json => Json.toNat written json
   | SInt written, json => Json.toInt written json
   | SText, JText text => Ok (DText text)
+  | SFormatted _, JText text => Ok (DText text)
   | SBool, JBool bool => Ok (DBool bool)
   | SList item, JList items => (Json.toItems scope (scope.resolve item) 0 items).map DList
   | SOption _, JNull => Ok Json.noneData
@@ -408,6 +413,7 @@ def Json.outlineOf: (shape: Described.Shape) → Text
   | SInt Digits => "Int"
   | SInt Quoted => "\"Int\""
   | SText => "Text"
+  | SFormatted format => "Text(${format})"
   | SBool => "Bool"
   | SList item => "[${Json.outlineOf item}]"
   | SOption item => "${Json.outlineOf item}?"
@@ -458,6 +464,32 @@ instance SafeNat.instJsonCodec: Json.Codec SafeNat := { described = Described.sa
 
 --| A `SafeInt` is a JSON number; see `SafeNat.instJsonCodec`.
 instance SafeInt.instJsonCodec: Json.Codec SafeInt := { described = Described.safeInt }
+
+--| A codec for a type whose values are text in a known form: `format` is
+--| the form's name in JSON Schema (`date-time`), which an OpenAPI document
+--| gives, and `expected` says what a text should have been when `read` finds
+--| no value in it: `expected a day such as "2026-12-24", found "tomorrow"`.
+--| `read (write x)` should be `Some x`; then `x` is read back from its JSON
+--| ([`Json.decodeEncodeFormatted`]).
+def Json.Codec.formatted (format expected: Text) (write: a → Text) (read: Text → Option a): Json.Codec a := {
+  described = Described.formatted format write (text =>
+    (read text).toResult "expected ${expected}, found ${(JText text).brief}")
+}
+
+--| An `Instant` is its text in JSON, `"2026-12-24T14:08:01Z"`, which is RFC
+--| 3339's: it says what it is, where a number wouldn't say seconds or
+--| milliseconds. Reading takes what [`Instant.read`] does, an offset such as
+--| `+01:00` too. The years 1 to 9999 are read back
+--| ([`Json.decodeEncodeInstant`]); a moment outside them has no RFC 3339
+--| text, and what is written for it is refused when read.
+instance Instant.instJsonCodec: Json.Codec Instant :=
+  Json.Codec.formatted "date-time" "a moment such as \"2026-12-24T14:08:01Z\"" Instant.text Instant.read
+
+--| A `Date` is its text in JSON, `"2026-12-24"`. Reading takes what
+--| [`Date.read`] does: the years 1 to 9999, which are read back
+--| ([`Json.decodeEncodeDate`]).
+instance Date.instJsonCodec: Json.Codec Date :=
+  Json.Codec.formatted "date" "a day such as \"2026-12-24\"" Date.text Date.read
 
 --| A list is a JSON array.
 instance List.instJsonCodec [auto codec: Json.Codec a]: Json.Codec (List a) :=

@@ -1,6 +1,6 @@
 import Described.Data (DNat, DInt, DText, DBool, DList, DCase)
 import Described.Written (Bounded, Digits, Quoted)
-import Described.Shape (SNat, SInt, SText, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
+import Described.Shape (SNat, SInt, SText, SFormatted, SBool, SList, SOption, SMap, SRecord, SUnion, SRef, SAny)
 import Json.Whole (Whole, Fraction)
 
 -- What is written as JSON is read back: `Json.decodeEncode`, and the fact
@@ -62,6 +62,7 @@ def Json.fits (scope: Described.Scope): (shape: Described.Shape) → (data: Desc
   | SNat written, DNat number => Json.withinBound written number
   | SInt written, DInt number => Json.withinBound written number.natAbs
   | SText, DText _ => True
+  | SFormatted _, DText _ => True
   | SBool, DBool _ => True
   | SList item, DList items => Json.fitsItems scope (scope.resolve item) items
   | SOption _, DCase 0 [] => True
@@ -444,6 +445,7 @@ theorem Json.toFoundBare ∀ (scope: Described.Scope) (all: List Described.Field
     | SRef ref, _, _ =>
       Json.toFoundRef scope all name ref (scope.resolve (SRef ref)) default json inner more finds byComputing bare read
     | SText, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
+    | SFormatted _, JText _, None | Some _ => rewrite finds, <- Result.okInjective read
     | SBool, JBool _, None | Some _ => rewrite finds, <- Result.okInjective read
     | _, JNull | JBool _ | JNumber _ | JText _ | JList _ | JObject _, None | Some _ => cases then (rewrite finds, read)
 
@@ -461,6 +463,7 @@ theorem Json.toDataOfData ∀ (scope: Described.Scope) (shape: Described.Shape)
     Json.toData scope shape (Json.ofData scope shape data) = Ok data :=
   match shape, data with
     | SText, DText _ => byComputing
+    | SFormatted _, DText _ => byComputing
     | SBool, DBool _ => byComputing
     | SNat written, DNat number => Json.toNatOfNat scope written number fits
     | SInt written, DInt number => Json.toIntOfInt scope written number fits
@@ -639,3 +642,24 @@ theorem Json.decodeEncode ∀ [a: Type] [auto codec: Json.Codec a]
     (back: Json.valueOf (Json.dataOf x) = Ok x):
     Json.decode (Json.encode x) = Ok x :=
   rewrite Json.toDataOfData Described.Scope.empty codec.described.shape (codec.described.toData x) fits, back
+
+--| A value written as text in a known form is read back from its JSON, if
+--| `read` finds it in the text `write` gives.
+theorem Json.decodeEncodeFormatted ∀ [a: Type] (format expected: Text) (write: a → Text) (read: Text → Option a) (x: a)
+    (back: read (write x) = Some x):
+    let codec := Json.Codec.formatted format expected write read
+    Json.decode [codec := codec] (Json.encode [codec := codec] x) = Ok x :=
+  rewrite back
+
+--| A moment in the years 1 to 9999 is read back from its JSON.
+theorem Json.decodeEncodeInstant ∀ (instant: Instant)
+    (inRange: 1 ≤ instant.date.year ∧ instant.date.year ≤ 9999):
+    Json.decode (Json.encode instant) = Ok instant :=
+  Json.decodeEncodeFormatted "date-time" "a moment such as \"2026-12-24T14:08:01Z\"" Instant.text Instant.read instant
+    (Instant.readText instant inRange)
+
+--| A date in the years 1 to 9999 is read back from its JSON.
+theorem Json.decodeEncodeDate ∀ (date: Date)
+    (inRange: 1 ≤ date.year ∧ date.year ≤ 9999):
+    Json.decode (Json.encode date) = Ok date :=
+  Json.decodeEncodeFormatted "date" "a day such as \"2026-12-24\"" Date.text Date.read date (Date.readText date inRange)
