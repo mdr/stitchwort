@@ -1220,8 +1220,9 @@ written, `parse_module_as_written`, so a misused mark never stops `fmt`;
 SW-7747). The module orders the placeholder as the instance it stands for
 (`instance_edges` in `crates/elab/src/module.rs`: after its type, after
 the instances of the same interface for the types its type names, and
-after every instance of another interface whose declaration doesn't
-mention this one: that one waits for the mark's), and at its turn
+after every instance of another interface that can't need this one: one
+that can, by naming the interface or by using a function that asks for it
+at the type, waits for the mark's), and at its turn
 `crates/elab/src/derive_mark.rs` reads the checked type: a field is a
 proof by its sort, a data field whose type depends on another field is
 refused, and each other data field is asked for its instance directly,
@@ -1236,9 +1237,10 @@ per data field (`T.%json%field%NAME`, so that a type without a codec is
 found there, at the field's own type), a pair of functions for each list
 or option that holds `T` again, and `instance T.%instJson: [a: _] → [auto
 …: Json.Codec a] → Json.Codec (T a)`. `%` keeps the names out of reach of
-source. Still by syntax: that a field holds the type itself (in `List` and
+source. Still by syntax: how a field holds the type itself (in `List` and
 `Option`, by those names), and types that hold each other, which SW-7759's
-next stages take up.
+next stages take up; what stage 1's review says to them is in
+[SW-7759-stage-1.md](../reviews/SW-7759-stage-1.md).
 
 **What it leaves from the paper's stage 2 and 3.**
 

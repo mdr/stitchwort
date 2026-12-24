@@ -18,7 +18,7 @@
 use stitchwort_core::value::{eval, force, unused};
 use stitchwort_core::{DataId, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::Decl;
-use stitchwort_syntax::marks::{self, Marked};
+use stitchwort_syntax::marks::{self, FieldKind, Marked};
 use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::attributes::{FieldProblem, mark_field_error, mark_proof_error};
@@ -40,12 +40,22 @@ impl Elaborator {
         let Some(d) = self.declared_type(&marked.name().text) else {
             return self.group(&[(index, placeholder, &[])], false);
         };
-        let proofs: Vec<Vec<bool>> = (self.kernel.data(d).ctors().iter())
-            .map(|ctor| ctor.field_sorts.iter().map(|s| *s == Sort::Prop).collect())
+        let kinds: Vec<Vec<FieldKind>> = (self.kernel.data(d).ctors().iter())
+            .map(|ctor| {
+                (ctor.fields.iter().zip(&ctor.field_sorts))
+                    .map(|((_, ty), sort)| {
+                        if *sort == Sort::Prop {
+                            FieldKind::Proof
+                        } else if crate::derive::mentions_group(ty, &[d]) {
+                            FieldKind::HoldsItself
+                        } else {
+                            FieldKind::Data
+                        }
+                    })
+                    .collect()
+            })
             .collect();
-        let is_proof =
-            |c: usize, k: usize| proofs.get(c).and_then(|fields| fields.get(k)) == Some(&true);
-        let generated = match marks::generate(marked, &is_proof) {
+        let generated = match marks::generate(marked, &|c, k| kinds[c][k]) {
             Ok(generated) => generated,
             Err(e) => return self.failed_mark(index, placeholder, marked, vec![*e]),
         };

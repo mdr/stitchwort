@@ -48,7 +48,7 @@ use stitchwort_core::budget::NO_ANSWER;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::{DataId, DefId};
+use stitchwort_core::{DataId, DefId, Icit, Term};
 use stitchwort_syntax::ast::{self, BinOp, Clause, Decl, Expr, Module, Pattern};
 use stitchwort_syntax::{Diagnostic, FileId, Kind as ErrorKind, Limit, Severity, Span};
 
@@ -296,6 +296,17 @@ pub(crate) struct ModuleState {
     pub marked: HashMap<usize, MarkedItem>,
     /// The types whose mark the parser refused, each at its mark.
     pub refused_marks: Vec<ast::Name>,
+}
+
+/// What an instance may need of its module's other instances
+/// ([`Elaborator::instance_edges`]).
+#[derive(Default)]
+struct MayUse {
+    /// What is named.
+    names: Vec<Global>,
+    /// The interfaces named, and those that what is named finds an instance
+    /// of (`[auto _: Json.Codec a]`).
+    interfaces: Vec<Global>,
 }
 
 /// A placeholder for the instance a mark asks for.
@@ -2866,6 +2877,29 @@ impl Elaborator {
                 }
             }
         }
+        // And by what their declarations may need: `{ send = Json.encodeText }`
+        // for a `Crate` needs its `Json.Codec`, though it names neither the
+        // interface nor the instance. Only where the declaration, or a
+        // definition or type of the module it uses, names the type too. After the
+        // edges above, so that these never displace one of them.
+        let mut read = HashMap::default();
+        let may_use: Vec<(usize, MayUse)> = (instances.iter())
+            .map(|&x| (x, self.may_use(x, items, &mut read)))
+            .collect();
+        for &y in &instances {
+            let (Some(wanted), Some(head)) = (
+                self.unit.module.items[y].interface,
+                self.unit.module.items[y].head,
+            ) else {
+                continue;
+            };
+            let reached = self.reachable(y);
+            for (x, may_use) in &may_use {
+                if may_use.interfaces.contains(&wanted) && may_use.names.contains(&head) {
+                    add(self, &reached, *x, y);
+                }
+            }
+        }
         // The instance a mark asks for is made from the marked type, so
         // it waits as a definition would whose body is that type's
         // declaration. Of the instances of its own interface, written or
@@ -2873,8 +2907,8 @@ impl Elaborator {
         // names: waiting for every one above it would put it before one
         // below it that it holds. An instance of any other interface it
         // waits for whether named or not (a proof field may be decided by
-        // one), unless that instance's declaration mentions this one's
-        // interface: then the edge above has it wait for this one. These
+        // one), unless that instance may need this one: then an edge above
+        // has it wait for this one. These
         // edges come before the definitions': otherwise a definition
         // between the marked type and such an instance would wait for the
         // mark's instance, and the edge that matters would close a cycle
@@ -3057,6 +3091,98 @@ impl Elaborator {
         seen
     }
 
+    /// What instance `from` may need of the module's other instances: what
+    /// its declaration names, and those of the module it uses: a definition,
+    /// whose own needs are met when it is checked, or a type, whose fields it
+    /// may take (`Json.encodeText order.line`). `read` keeps what each
+    /// declaration names.
+    fn may_use(
+        &mut self,
+        from: usize,
+        items: &[Item],
+        read: &mut HashMap<usize, MayUse>,
+    ) -> MayUse {
+        let mut found = MayUse::default();
+        let mut seen = HashSet::default();
+        let mut pending = vec![from];
+        while let Some(i) = pending.pop() {
+            if !seen.insert(i) {
+                continue;
+            }
+            let named = (read.entry(i)).or_insert_with(|| self.instance_needs(i, items));
+            found.names.extend(named.names.iter().copied());
+            found.interfaces.extend(named.interfaces.iter().copied());
+            pending.extend(named.names.iter().filter_map(|global| match global {
+                Global::Unchecked(j) => (!self.unit.module.items[*j].instance).then_some(*j),
+                _ => None,
+            }));
+        }
+        found
+    }
+
+    /// What item `i`'s declaration names, and the interfaces it names or
+    /// that a function it names finds an instance of.
+    fn instance_needs(&mut self, i: usize, items: &[Item]) -> MayUse {
+        let mut found = MayUse::default();
+        for (r, _) in decl_refs(items[i].decl, items[i].equations) {
+            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+            self.unit.module.file = Some(self.unit.module.items[i].file);
+            let Some((global, _)) = self.named_type_first(&n.text) else {
+                continue;
+            };
+            found.names.push(global);
+            found.interfaces.push(global);
+            match global {
+                Global::Def(id) => {
+                    let mut ty = self.kernel.def(id).ty().strip_loc();
+                    while let Term::Pi(_, icit, dom, cod, _) = ty {
+                        if *icit == Icit::Auto
+                            && let Term::Data(d, _) = dom.strip_loc()
+                        {
+                            found.interfaces.push(Global::Data(*d));
+                        }
+                        ty = cod.strip_loc();
+                    }
+                }
+                Global::Unchecked(j) => {
+                    let Decl::Signature { ty, .. } = items[j].decl else {
+                        continue;
+                    };
+                    self.unit.module.file = Some(self.unit.module.items[j].file);
+                    let mut ty = ty;
+                    while let Expr::Pi { cod, .. } | Expr::Arrow(_, cod) = ty {
+                        if let Expr::Pi {
+                            auto: true, dom, ..
+                        } = ty
+                            && let Some(interface) = type_head(dom)
+                            && let Some((global, _)) = self.named_type_first(&interface.text)
+                        {
+                            found.interfaces.push(global);
+                        }
+                        ty = cod;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.unit.module.file = None;
+        found
+    }
+
+    /// What `name` names here, and its key: of a type and its constructor
+    /// of the same name (a new type's), the type.
+    fn named_type_first(&self, name: &str) -> Option<(Global, String)> {
+        match self.resolve(name) {
+            crate::scope::Resolved::Found { global, key, .. } => Some((global, key.to_string())),
+            crate::scope::Resolved::Ambiguous(keys, _) => {
+                let (key, _) = self.type_and_constructor(&keys)?;
+                let (global, _) = self.scope.stored(key)?;
+                Some((*global, key.to_string()))
+            }
+            _ => None,
+        }
+    }
+
     /// Whether `item`'s declaration names `wanted` (or something in its
     /// namespace).
     fn mentions_global(&mut self, index: usize, item: &Item, wanted: Global) -> bool {
@@ -3071,7 +3197,7 @@ impl Elaborator {
             let n = match r {
                 Ref::Name(n) | Ref::Dot(n, _, _) => n,
             };
-            if let crate::scope::Resolved::Found { global, key, .. } = self.resolve(&n.text)
+            if let Some((global, key)) = self.named_type_first(&n.text)
                 && (global == wanted || members.as_ref().is_some_and(|m| key.starts_with(m)))
             {
                 found = true;
