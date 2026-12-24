@@ -10,6 +10,8 @@ import Effect.AlwaysTreeOf (AlwaysCall)
 --| each `spec` of that line). So a parser guarantee is the runner's lemma
 --| applied to the combinators' lemmas:
 --|
+--|   -- … the program's own `Token`, `token` and `tokenSpec`, and its lemma `readsToken`
+--|
 --|   theorem parseReads (input: Text) (lines: List (List Token))
 --|       (parsed: Fail.toResult (() => Parse.eachLine input (() => Parse.many token)) = Ok lines):
 --|       List.All2 (Parse.Each tokenSpec) (input.lines.map Text.toList) lines :=

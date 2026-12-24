@@ -4,6 +4,9 @@
 --| handler (`Fail.toResult`, `Fail.orElse`, ...) decides what failing means.
 --| `Abort` is the same without the message.
 --|
+--|   import Std (Fail)
+--|   import Std.Fail (ensure, need)
+--|
 --|   def turn (t: Text): {Fail} Int :=
 --|     let (c, rest) := need t.uncons "expected a turn like L68, got '${t}'"
 --|     ensure (c == 'L' || c == 'R') "expected L or R, got '${t}'"
@@ -39,6 +42,8 @@ def Fail.ensure (ok: Bool) (msg: Text): {Fail} () := if ok then () else Fail.fai
 --| is `True`: a check that both stops the computation and proves a fact the
 --| rest needs, such as a recursive call's decreasing measure. Bind the proof
 --| by pattern, or read the box's `proof` field.
+--|
+--|   import Std (Fail)
 --|
 --|   def countdown (rounds: Nat): {Fail} Nat
 --|       decreasing rounds
