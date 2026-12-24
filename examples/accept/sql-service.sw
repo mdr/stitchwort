@@ -330,34 +330,14 @@ def Depot.Recorded (depot: Depot): Prop :=
 theorem deliverRecorded ∀ (depot after: Depot) (id: Nat) (before: depot.Recorded)
     (done: (deliver id).apply depot = Ok after):
     after.Recorded :=
-  let mark := Parcels.table.set [Parcels.delivered.to True] (Parcels.id.is id)
-  let log := Events.table.insert { id, parcel = id, kind = "delivered" }
-  match Sql.Write.thenSaved mark log depot after done with
-    | Witness middle (Both marked logged) =>
-      let isMiddle :=
-        (Sql.Table.setSaved Parcels.table depot middle [Parcels.delivered.to True] (Parcels.id.is id) marked).left
-      let isAfter :=
-        (Sql.Table.insertSaved Events.table middle after { id, parcel = id, kind = "delivered" } logged).left
-      (rewrite isAfter, isMiddle then
-        (p member wasDelivered =>
-          let wasOld :=
-            List.memMapElim
-              (r => if (Parcels.id.is id).holds r then Sql.Change.all [Parcels.delivered.to True] r else r)
-              p
-              depot.parcels
-              member
-          match wasOld with
-            | Witness old (oldMember, same) =>
-              match isIt: (Parcels.id.is id).holds old with
-                | True => (
-                  { id, parcel = id, kind = "delivered" },
-                  Inl byComputing,
-                  (rewrite <- same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
-                )
-                | False =>
-                  let unchanged: old = p := same
-                  match before old oldMember (rewrite unchanged then wasDelivered) with
-                    | (e, eMember, eIsIts) => (e, Inr eMember, rewrite <- unchanged then eIsIts)))
+  (rewrite (deliver id).savedIs depot after done then
+    (p member wasDelivered =>
+      match List.memMapIf _ _ _ p member with
+        | (old, _, Inl (isIt, same)) =>
+          (_, Inl byComputing, rewrite same then (Sql.Column.isSound Parcels.id id old isIt).flipped)
+        | (old, wasThere, Inr (_, same)) =>
+          match before old wasThere (rewrite <- same then wasDelivered) with
+            | (e, eMember, eIsIts) => (e, Inr eMember, rewrite same then eIsIts)))
 
 --| The depot the delivery handler leaves, whatever it answered.
 def afterDelivery (depot: Depot) (way: Sql.Way) (id: Nat): Depot :=
@@ -382,8 +362,7 @@ theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (befo
 theorem bookRecorded ∀ (depot after: Depot) (booking: Booking) (before: depot.Recorded)
     (done: (Parcels.table.insert booking.parcel).apply depot = Ok after):
     after.Recorded :=
-  let isAfter := (Sql.Table.insertSaved Parcels.table depot after booking.parcel done).left
-  (rewrite isAfter then
+  (rewrite (Parcels.table.insert booking.parcel).savedIs depot after done then
     (p member wasDelivered =>
       match member with
         | Inl same =>
