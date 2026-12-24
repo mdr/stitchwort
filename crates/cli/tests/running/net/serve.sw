@@ -16,6 +16,9 @@ def name: (error: Net.Error) → Text
   | Net.Error.TooSlow => "TooSlow"
   | Net.Error.Stale => "Stale"
   | Net.Error.TooMany => "TooMany"
+  | Net.Error.NoSuchName => "NoSuchName"
+  | Net.Error.Refused => "Refused"
+  | Net.Error.TimedOut => "TimedOut"
   | Net.Error.Other why => "Other: ${why}"
 
 -- Every wait's limit: long enough that a busy machine doesn't time out a

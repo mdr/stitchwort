@@ -117,6 +117,9 @@ def Http.Serve.why: (error: Net.Error) → Text
   | Net.Error.TooSlow => "the caller didn't take the bytes in time"
   | Net.Error.Stale => "the connection is closed"
   | Net.Error.TooMany => "too many connections are open"
+  | Net.Error.NoSuchName => "no address was found for the name"
+  | Net.Error.Refused => "nothing is listening there"
+  | Net.Error.TimedOut => "no connection was made in time"
   | Net.Error.Other why => why
 
 --| The address an interface listens at.
