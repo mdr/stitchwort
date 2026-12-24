@@ -68,10 +68,27 @@ pub struct AbilityInfo {
     pub elim: DefId,
     /// Operation names, in constructor order.
     pub ops: Vec<String>,
-    /// Where it sorts in a row: the library's first, then by full logical
-    /// name (`Std.IO`, `Main.Counter`, `Day05.Log`). Rows list abilities in
-    /// this order, which depends only on names.
-    pub order: (bool, String),
+    /// Where it sorts in a row. Rows list abilities in this order.
+    pub order: RowOrder,
+}
+
+/// Where an ability sorts in a row, compared field by field in the order
+/// written here: the abilities that only stop first, then the library's,
+/// then by name. It is worked out once, where the ability is declared, and
+/// kept with it in the check cache, so every reader of the declaration
+/// gets the same order (docs/proposals/row-order-control-first.md).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct RowOrder {
+    /// Whether a handler can resume one of its operations. It can't when
+    /// every operation's result is a type with no constructors (`Fail`,
+    /// `Throw`, `Abort`): the library's rows name those before their tail
+    /// (`{Throw ApiError, Fail | e}`), and with them first a row written out
+    /// has them where such a row does.
+    pub resumes: bool,
+    /// Declared outside the library.
+    pub outside_library: bool,
+    /// The full logical name (`Std.IO`, `Main.Counter`, `Day05.Log`).
+    pub path: String,
 }
 
 /// A row: abilities (each at most once), then a tail, and whether it's
@@ -1011,7 +1028,7 @@ fn ability_arity(
     );
     // The library's parsers of text read characters; its other abilities'
     // arguments have no such usual choice.
-    if cx.e.tables.abilities[ability].order.1 == "Std.Parse" {
+    if cx.e.tables.abilities[ability].order.path == "Std.Parse" {
         note.push_str(", such as `{Parse Char}` for a parser of text");
     }
     d.with_note(note)
@@ -1071,7 +1088,8 @@ fn not_allowed(cx: &Ctx, label: &Label, to: &Row) -> Diagnostic {
         ));
     // The library's `Files`: `main` can't have it in its row, so the likely
     // fix there is the handler for the real disk.
-    if cx.e.tables.abilities[label.ability].order == (false, "Std.Files".to_string()) {
+    let order = &cx.e.tables.abilities[label.ability].order;
+    if !order.outside_library && order.path == "Std.Files" {
         error.with_note(
             "in `main`, wrap the body in `Files.onDisk`, which performs `Files` on the real disk: `def main(): {IO} () := Files.onDisk (() => …)`",
         )

@@ -1,6 +1,7 @@
 # Row order: abilities that only stop come first
 
-Status: proposal (SW-8067), 24 December 2026. Not built. Follows SW-8045
+Status: built (SW-8067), 24 December 2026. The two decisions at the end
+were made by the orchestrator, not by Matt. Follows SW-8045
 (`docs/reviews/SW-8045/`) and sits beside `row-tail-order.md` (SW-7986).
 
 ## The problem
@@ -24,10 +25,12 @@ library or not, full name) where it is (library or not, full name) today.
 Nothing a user writes changes.
 
 **How the compiler knows.** It computes it from the declaration: every
-operation's result type is `Empty` (and there is at least one operation).
-That is a comparison with the kernel's `Empty`, made once where the
-ability is declared (`AbilityInfo::order`, `crates/elab/src/lib.rs`), not
-a name. In the library it picks `Fail`, `Throw` and `Abort`; not `Each`,
+operation's result type is a type with no constructors, such as the
+library's `Empty` (and there is at least one operation). That is read
+from the kernel's own record of the type, once, where the ability is
+declared (`Elaborator::some_operation_resumes`, `crates/elab/src/lib.rs`),
+and kept with the declaration (`effects::RowOrder`); no name is compared.
+In the library it picks `Fail`, `Throw` and `Abort`; not `Each`,
 whose `fork` resumes. A user's own `Abort`-like ability gets the same
 place with nothing to write, and a library's row `{Quit, Fail | e}` over a
 user's ability fits the same way.
@@ -38,6 +41,39 @@ that name two abilities before the tail are `{Throw ApiError, Fail | e}`
 (25 signatures) and Net's `{Net, Clock, Entropy, Fail | e}` (14); the
 others name one. And it is where the pain is: a handler stops being a
 plain value, and its moves stop computing away, when it may refuse.
+
+**The edges** (`examples/reject/row-order-stopping-first.sw` prints a row
+holding one of each). The result type is taken as the kernel computes it
+with the ability's parameters and the operation's argument unknown:
+
+- an alias (`def Never: Type := Empty`) counts, and so does a user's own
+  empty type (`type Nothing: Type`);
+- an `opaque def` that is `Empty` inside does not: its body is hidden
+  from every reader, its own file included, so no one could see why the
+  ability sorted first. An abstract type has constructors, which the
+  kernel keeps whoever asks, so it doesn't count either;
+- a type that has constructors and no values (`Fin 0`) does not: the
+  rule looks at constructors, not at whether a value can be made;
+- `ability Odd (t: Type) where odd: () → {Odd t} t` does not, at `Empty`
+  or anywhere: an ability sorts in one place whatever its arguments.
+  `Throw err` does, since its result doesn't mention `err`;
+- an ability and a row that uses it in one file, the use written above
+  the declaration or below it: the same order, since the declaration is
+  checked before anything that names it.
+
+The answer never depends on who is looking, because it is computed once
+and stored: the check cache's entry for the declaration holds it, and a
+declaration read from the cache, from source or in the editor is the
+same record (`an_ability_read_from_the_cache_sorts_where_it_did`).
+
+**Where the key is read** (for review): `effects.rs`, three sorts, all
+by `AbilityInfo::order`: a written row (`labels.sort_by` where a row
+expression is read), a row born sorted in the second check
+(`sort_by_key` in `row_with`'s caller) and `rows_out_of_order`. Written
+and read in `cache/rows.rs` (the `Codec`), printed in `cache/dump.rs`,
+and part of the smart cache's answer about an ability in
+`cache/shadow.rs`. Two messages read its name (`Std.Parse`,
+`Std.Files`).
 
 ## The alternatives
 
@@ -91,9 +127,10 @@ Rows print in kernel order, so goals, hover and messages show
 `{Fail, Throw ApiError, State Nat}` where they showed `{Fail, State Nat,
 Throw ApiError}`; source and generated docs keep the order written. The
 "moved to a row in another order" note of SW-8045 stays for the cases
-above. Its reject example now checks and becomes an accept example;
-chapter 13 and `Http.RouteLaws` lose the paragraph saying a handler's
-lemma doesn't fit its route.
+above, and its reject example now has `Abort` in the service's row
+(`examples/reject/moved-rows-print-alike.sw`); without it the example
+checks (`examples/accept/handler-lemma-fits-its-route.sw`). Chapter 13
+and `Http.RouteLaws` say a handler's lemma is its route's proof.
 
 ## Cost
 
@@ -101,12 +138,27 @@ The terms change of every declaration whose row holds a resumable
 ability that sorts before `Fail` or `Throw` today (`Clock`, `Each`,
 `Emit`, `Env` and `Entropy` before both; `Files`, `IO`, `Net`, `Parse`,
 `Sql` and `State` before `Throw`): hashes move widely, and the check
-cache's row entry gains the new field. Not measured
-across the library or the applications: the experiment checked the
-SW-8045 example and the trial (31 theorems audit clean, each route's
-proof the handler's lemma, rules 1 and 2 in 47 lines).
+cache's row entry gains the new field (format 60). The declarations
+that move are those with such a row somewhere in their terms: functions
+and theorems over a service or a handler with state (`Http` with
+`State`, `Sql`, `Net`, `Clock`), parsers that may fail (`{Parse t,
+Fail}`), and `main`s in `{IO, Fail}`. A declaration whose rows hold only
+stopping abilities, or none, keeps its terms.
 
-## Decision
+**Measured** (24 December): the 23 library files whose rows name a
+stopping ability beside another check. The trial's `Rules.sw` as on main
+checks unchanged; with `respondSteps` proved from one lemma per handler
+(`docs/reviews/SW-8045/rules-by-handler-lemmas.sw.txt`) it checks too,
+285 lines against 283, each route's proof one line, and the compiler
+before the change refuses it at the first route. Not measured: the whole
+library, the applications, the hash snapshots (the batch records them).
 
-Sort abilities whose operations all return `Empty` first, computed from
-the declaration, with no attribute and no new syntax? Recommended: yes.
+## Decisions
+
+Both the orchestrator's calls, 24 December 2026, not Matt's:
+
+1. Sort abilities whose operations all return a type with no
+   constructors first, computed from the declaration, with no attribute
+   and no new syntax: yes.
+2. Leave the general rule (joining moves) unbuilt until one of the two
+   remaining cases turns up in a real proof: yes.

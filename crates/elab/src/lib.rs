@@ -2866,6 +2866,52 @@ impl Elaborator {
     /// declarations (see `effects`): the data type of its operations
     /// (constructors `A.op`), `A.res` giving each operation's result type,
     /// and the eliminator `A.elim` that handlers use.
+    /// Whether a handler can resume some operation of the ability just
+    /// declared: whether some operation's result isn't a type with no
+    /// constructors (an ability with no operations counts as resuming).
+    /// `res` is its result function, `op_data` its operations' type, with
+    /// `params` parameters and `ops` operations.
+    ///
+    /// The result is read as the kernel computes it with the parameters
+    /// and the argument unknown, so an alias of `Empty` counts and an
+    /// opaque definition that is `Empty` inside doesn't: nothing outside
+    /// it can tell. The type must have no constructors at all, so
+    /// `Fin 0` doesn't count either, nor `Throw`-like `op: () → {A t} t`
+    /// at an empty `t`: an ability sorts in one place whatever its
+    /// arguments.
+    fn some_operation_resumes(
+        &self,
+        res: DefId,
+        op_data: DataId,
+        params: usize,
+        ops: usize,
+    ) -> Result<bool> {
+        // The variables stand for the parameters and an operation's
+        // argument, and only the head of each result is read: nothing
+        // compares them with a proof, so they carry no mark.
+        let g = self.ev();
+        let mut result_of = eval(&g, &[], &Term::Def(res))?;
+        for level in 0..params {
+            result_of = stitchwort_core::value::apply(&g, result_of, Value::var_unmarked(level))?;
+        }
+        for op in 0..ops {
+            let performed = eval(
+                &g,
+                &[Value::var_unmarked(params)],
+                &Term::ctor(op_data, op, vec![Term::Var(0)]),
+            )?;
+            let result = stitchwort_core::value::apply(&g, result_of.clone(), performed)?;
+            let stops = match stitchwort_core::value::force(&g, result)? {
+                Value::Data(id, _) => g.data(id).ctors().is_empty(),
+                _ => false,
+            };
+            if !stops {
+                return Ok(true);
+            }
+        }
+        Ok(ops == 0)
+    }
+
     fn ability(&mut self, decl: &Decl) -> Result<()> {
         self.generating_unsealed(|e| e.ability_generated(decl))
     }
@@ -3177,6 +3223,7 @@ impl Elaborator {
             unreachable!("just defined");
         };
 
+        let resumes = self.some_operation_resumes(res, op_data, params.len(), sigs.len())?;
         let index = self.tables.abilities.len();
         self.tables.abilities.push(effects::AbilityInfo {
             name: scope::display(&ability_key).to_string(),
@@ -3184,12 +3231,14 @@ impl Elaborator {
             res,
             elim,
             ops: sigs.iter().map(|(op, ..)| op.text.clone()).collect(),
-            order: (
-                !ability_key.starts_with("Std."),
-                self.unit
+            order: effects::RowOrder {
+                resumes,
+                outside_library: !ability_key.starts_with("Std."),
+                path: self
+                    .unit
                     .path(&scope::display(&ability_key).into())
                     .to_string(),
-            ),
+            },
         });
         self.scope
             .insert(&ability_key, Global::Ability(index), ability.span, false);

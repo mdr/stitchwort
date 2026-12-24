@@ -256,6 +256,12 @@ The law is `Http.Routes.everyRespond`, and its property has to be written one wa
 
 <!-- snippet: counting-rule.sw#rule -->
 ```
+theorem bumpGrows ∀ (request: Request) (count by: Nat):
+    count ≤ (State.run count (() => Http.answer (_ => bumpAnswer by) request)).fst :=
+  match by == 0 with
+    | True => arithmetic
+    | False => arithmetic
+
 theorem respondGrows ∀ (request: Request) (count: Nat):
     count ≤ (State.run count (() => Http.answer respond request)).fst :=
   Http.Routes.everyRespond _ request
@@ -265,20 +271,15 @@ theorem respondGrows ∀ (request: Request) (count: Nat):
     cases
     (allowed => cases)
     (
-      Http.Route.onKeeps _ _ _ _ _
-        (by =>
-          match by == 0 with
-            | True => arithmetic
-            | False => arithmetic)
-        (error bad => cases),
+      Http.Route.onKeeps _ _ _ _ _ (by => bumpGrows request count by) (error bad => cases),
       Http.Route.fixedKeeps _ _ _ _ _ cases,
       ()
     )
 ```
 
-The `let`, with the service's own row written out, is what lets `_` find the routes inside `respond`. A written row keeps its abilities sorted (`Fail`, `State`, `Throw`), the routes keep `Throw` and `Fail` first, and the `let` is where an answer goes from one order to the other, as it does inside `respond`. Written without it, as chapter 12's `(answer => … answer () …)`, the theorem is refused: nothing then says the routes perform `State`, the property is read as one about routes that perform nothing, and those can't be the routes of `respond`.
+The `let`, with the service's own row written out, is what lets `_` find the routes inside `respond`: it says the routes perform the service's abilities. Written without it, as chapter 12's `(answer => … answer () …)`, the theorem is refused: nothing then says the routes perform `State`, the property is read as one about routes that perform nothing, and those can't be the routes of `respond`.
 
-The same moves are why the first route is proved in place, with a `match` on what its handler decides, and not by a lemma about `bumpAnswer` proved apart. Such a lemma has the handler moved once, the route's goal has it moved three times, and where the handler decides something the two aren't equal by computing: the mismatch prints the handler as `(bumpAnswer by as {…})`, once on one side and three times on the other. For a larger service, prove first what any one request may do to the state, in place over the routes, and then each rule from that: [library-loans](../reviews/library-loans/src/Village/Rules.sw) does.
+Each route's proof is a fact about its handler: the first is the lemma `bumpGrows`, proved apart, about `bumpAnswer` answered as the service answers it. Its statement is the route's goal exactly, because the handler's row and the routes' row are the same list. A row keeps its abilities in an order: abilities that can only stop a computation (`Fail`, `Throw`, `Abort`, and any ability every one of whose operations returns `Empty`) come first, then the others, the library's before yours and by name, and a row with a tail (`{Throw ApiError, Fail | e}`, the routes' row) keeps the abilities it names before the tail. So `{Throw ApiError, Fail, State Nat}` is `Fail`, `Throw`, `State`, whichever way it is reached, and goals and messages print it in that order. Where two rows do hold the same abilities in different orders (a service that performs `Abort` too, say, which sorts before `Fail`), a computation is moved from one to the other; a lemma then may not fit, and the mismatch shows the moves as `(bumpAnswer by as {…})`. For a larger service, see [library-loans](../reviews/library-loans/src/Village/Rules.sw).
 
 ## Running it
 
