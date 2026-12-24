@@ -4,7 +4,7 @@ A `match h: e` generalises the goal and hypotheses that hold `e`, but its search
 
 A `match` over a proof (`e`'s type is a proposition) isn't warned about: splitting the proof is what the `match` is for, and a proof is never expected in the goal.
 
-A `match` on several expressions looks for all of them before deciding any. If the program tests the second only after the first came out one way, the second is inside an arm of the first decision and appears in a hypothesis only once the first is decided, so it isn't found. When another of the `match`'s expressions was found, a note says to nest the two: `match` on the first alone, and on the second inside its arm.
+A `match` on several expressions looks for all of them before deciding any. If the program tests the second only after the first came out one way, the second is inside an arm of the first decision and appears in a hypothesis only once the first is decided, so it isn't found. When another of the `match`'s expressions was found, a note says to nest the two: `match` on the first alone, and on the second inside its arm; or to leave the splitting to `cases`, which takes the decisions in the program's order. If the same `match` is also told a case is missing (`E-NONEXHAUSTIVE`), that error marks the expression not found and offers no arm to add: with the hypotheses unrefined, a case they rule out isn't dropped, so the case may be impossible.
 
 ```sw broken
 import Std (Nat)

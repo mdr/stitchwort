@@ -21,5 +21,16 @@ theorem nested ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 :
     match s: small b with
       | Some y => arithmetic
 
-theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := match half a, small b with
-  | Some x, Some y => arithmetic
+theorem byCases ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 := cases
+
+-- The missing `Some _, None` is a case `got` rules out, once `small b` is
+-- found: the error says so, and doesn't offer to add it (SW-7839).
+theorem atOnce ∀ (a b total: Nat) (got: sum a b = Some total): 0 < total + 1 :=
+  match half a, small b with
+    | Some x, Some y => arithmetic
+
+-- Both expressions are in the goal, and the cases are really missing: the
+-- error is the plain one, with the arms to add.
+theorem allFound ∀ (a b: Nat): (half a, small b) = (half a, small b) :=
+  match half a, small b with
+    | Some x, Some y => byComputing

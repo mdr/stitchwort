@@ -167,6 +167,11 @@ pub struct Detail {
     /// what follows that phrase on the first line, and whether it is in the
     /// error's own words rather than a list of patterns (SW-1975).
     pub missing_words: Option<MissingWords>,
+    /// For `E-NONEXHAUSTIVE` from a proof's `match` that didn't find one of
+    /// its expressions: the hypotheses weren't refined for it, so a case
+    /// listed may be one they rule out, and adding the cases is not the
+    /// fix to offer.
+    pub missing_unrefined: bool,
     /// For `E-UNKNOWN-NAME` worded `unknown name \`name\``: the name, which
     /// the report's failed-import checks compare (SW-1975).
     pub unknown_name: Option<String>,
@@ -446,6 +451,18 @@ impl Diagnostic {
     /// `unknown name \`name\`` ([`Detail::unknown_name`]).
     pub fn with_unknown_name(mut self, name: impl Into<String>) -> Self {
         self.detail_mut().unknown_name = Some(name.into());
+        self
+    }
+
+    /// [`Detail::missing_unrefined`].
+    pub fn is_missing_unrefined(&self) -> bool {
+        self.detail.as_ref().is_some_and(|d| d.missing_unrefined)
+    }
+
+    /// Marks the missing cases as reported with the hypotheses unrefined
+    /// ([`Detail::missing_unrefined`]).
+    pub fn with_missing_unrefined(mut self) -> Self {
+        self.detail_mut().missing_unrefined = true;
         self
     }
 
