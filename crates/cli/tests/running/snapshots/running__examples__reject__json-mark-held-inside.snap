@@ -12,5 +12,5 @@ expression: output
    │                                     ─────────┬─────────  
    │                                              ╰─────────── the type itself, inside another type
    │ 
-   │ Note: a marked type may hold itself directly, with the same parameters, and in `List` and `Option`; for anything else give `Folder` an instance of `Json.Codec` by hand
+   │ Note: a marked type may hold itself directly, with the same parameters, and in `List` and `Option`. In place of a pair or another type around it, hold a record of your own marked `@[json]`, whose field may hold `Folder` in turn; or give `Folder` an instance of `Json.Codec` by hand
 ───╯

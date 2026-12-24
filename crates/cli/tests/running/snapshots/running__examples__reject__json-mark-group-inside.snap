@@ -12,7 +12,7 @@ expression: output
    │                                    ──────┬─────  
    │                                          ╰─────── `File`, which holds `Folder`, inside another type
    │ 
-   │ Note: marked types may hold each other directly, with the same parameters, and in `List` and `Option`; for anything else give `Folder` an instance of `Json.Codec` by hand
+   │ Note: marked types may hold each other directly, with the same parameters, and in `List` and `Option`. In place of a pair or another type around it, hold a record of your own marked `@[json]`, whose field may hold `File` in turn; or give `Folder` an instance of `Json.Codec` by hand
 ───╯
 [E-MARK-FIELD] Error: `File` can't be marked `@[json]`: its field `archive` holds `Folder` in a way the mark can't follow
     ╭─[ reject/json-mark-group-inside.sw:11:24 ]
@@ -24,5 +24,5 @@ expression: output
     │                        ─────┬─────  
     │                             ╰─────── `Folder`, which holds `File`, inside another type
     │ 
-    │ Note: marked types may hold each other directly, with the same parameters, and in `List` and `Option`; for anything else give `File` an instance of `Json.Codec` by hand
+    │ Note: marked types may hold each other directly, with the same parameters, and in `List` and `Option`. In place of a pair or another type around it, hold a record of your own marked `@[json]`, whose field may hold `Folder` in turn; or give `File` an instance of `Json.Codec` by hand
 ────╯

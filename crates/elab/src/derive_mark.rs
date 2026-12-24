@@ -337,22 +337,31 @@ impl Elaborator {
                     } else {
                         format!("`{}`", field.name.text)
                     };
-                    if (0..k).any(|j| ty.mentions(k - 1 - j)) {
+                    if let Some(j) = (0..k).rev().find(|j| ty.mentions(k - 1 - j)) {
+                        let earlier = &ctor.fields[j].0;
                         errors.push(
                             Diagnostic::error(
                                 "E-MARK-FIELD",
                                 format!(
                                     "`{ty_name}` can't be marked `@[{}]`: the type of its field \
-                                     {what} depends on a field before it",
+                                     {what} depends on `{earlier}`, a field before it",
                                     mark.name
                                 ),
                             )
-                            .with_label(field.ty.span(), "depends on another field")
+                            .with_label(field.ty.span(), format!("depends on `{earlier}`"))
                             .with_label(marked.at, "marked here")
                             .with_note(
                                 "a field's form is fixed by the type, so it can't follow from \
-                                 another field's value: give the type its conversion by hand",
-                            ),
+                                 another field's value",
+                            )
+                            .with_note(format!(
+                                "where `{earlier}` only limits which values are allowed, give \
+                                 `{0}` a type that stands alone and say the limit in a proof \
+                                 field after it, which is checked when a value is read: `{{ \
+                                 size: SafeNat, slot: SafeNat, fits: slot.value < size.value \
+                                 }}`. Otherwise give the type its conversion by hand",
+                                field.name.text
+                            )),
                         );
                         continue;
                     }
