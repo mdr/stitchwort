@@ -2454,12 +2454,26 @@ pub(crate) fn has_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
     meets_unsolved(cx, v)
 }
 
+/// [`has_unsolved`], not counting the unknowns `besides` holds: for a
+/// caller that knows what they stand for can't matter to it.
+pub(crate) fn has_unsolved_besides(
+    cx: &Ctx,
+    v: &Value,
+    besides: &dyn Fn(usize) -> bool,
+) -> Result<bool> {
+    meets_unsolved_besides(cx, v, besides)
+}
+
 /// [`has_unsolved`], with no bound on big-number work.
 fn meets_unsolved(cx: &Ctx, v: &Value) -> Result<bool> {
+    meets_unsolved_besides(cx, v, &|_| false)
+}
+
+fn meets_unsolved_besides(cx: &Ctx, v: &Value, besides: &dyn Fn(usize) -> bool) -> Result<bool> {
     let g = cx.g();
     // The erased placeholder (`ELIDED`) is no unknown, and no index into
     // the store.
-    let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none();
+    let unsolved = |m: usize| m != ELIDED && g.meta_solution(m).is_none() && !besides(m);
     let met = crate::check::within_read_steps(&g, || {
         stitchwort_core::value::normal_form_meets(&g, cx.level(), v, SCAN_LIMIT, &unsolved)
     })?;

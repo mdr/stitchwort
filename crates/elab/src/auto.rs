@@ -56,6 +56,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
+use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, conv, force, force_solved, is_folded, unfold_folded};
@@ -365,16 +366,68 @@ impl Elaborator {
         self.attempt.obligations.borrow().len()
     }
 
+    /// The unknowns that stand for a proof still to come: an `[auto]`
+    /// obligation outstanding whose goal is a proposition, and the call of a
+    /// proof lifted to a theorem of its own, which is an unknown until the
+    /// declaration's helpers are lifted (`lift::lift_proof`): in a computing
+    /// definition, that one is what a term holds in the obligation's place.
+    /// Which proof it turns out to be changes nothing a term holding it
+    /// computes to or equals (rules I and F, docs/core.md), so a fact or
+    /// goal that mentions it says the same before and after. Not one of
+    /// these: an interface's instance, an implicit argument, a `?` or a
+    /// lifted `match`'s call, which may be data.
+    fn outstanding_proofs(&self) -> HashSet<usize> {
+        let mut out: HashSet<usize> = (self.attempt.drafts.borrow().iter())
+            .filter(|d| d.proof)
+            .map(|d| d.meta)
+            .collect();
+        let obligations = self.attempt.obligations.borrow().clone();
+        for ob in obligations {
+            let Term::Meta(m) = ob.meta.spine().0 else {
+                continue;
+            };
+            let m = *m;
+            let cx = Ctx::from_parts(self, ob.env, ob.types, ob.names, ob.span);
+            if cx.mark_of_type(&ob.goal) == stitchwort_core::ProofMark::Proof {
+                out.insert(m);
+            }
+        }
+        out
+    }
+
+    /// Whether one of `values`, in `cx`, mentions an unknown other than a
+    /// proof still to come ([`Elaborator::outstanding_proofs`], worked out
+    /// into `proofs` the first time it's needed): in the context of
+    /// `if xs.getLt a == x then … else e`, checked as a `match` on its test,
+    /// `e` has the fact `(xs.getLt a [?] == x) = False`.
+    pub(crate) fn open_but_for_proofs<'v>(
+        &self,
+        cx: &Ctx,
+        values: impl IntoIterator<Item = &'v Value>,
+        proofs: &mut Option<HashSet<usize>>,
+    ) -> Result<bool> {
+        for value in values {
+            if !interfaces::has_unsolved(cx, value)? {
+                continue;
+            }
+            let proofs = proofs.get_or_insert_with(|| self.outstanding_proofs());
+            if interfaces::has_unsolved_besides(cx, value, &|m| proofs.contains(&m))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// The first error of searching now, as the queue will later, for an
     /// obligation queued since `since` whose goal and context are settled
-    /// (no unknown in them) and not an interface's. With `keep`, each proof
-    /// found is kept (the queue then finds its obligation solved, and
-    /// doesn't search again); the caller undoes them with the rest of what
-    /// it did if it doesn't keep that. Without, the proofs are dropped, so
-    /// the queue proves them as it would have. `None` where each can be
-    /// proved, or may yet be (a goal or context with an unknown, or an
-    /// error that isn't the search's): a later step may fill a hypothesis
-    /// in and make the goal provable.
+    /// ([`Elaborator::open_but_for_proofs`]) and not an interface's. With
+    /// `keep`, each proof found is kept (the queue then finds its obligation
+    /// solved, and doesn't search again); the caller undoes them with the
+    /// rest of what it did if it doesn't keep that. Without, the proofs are
+    /// dropped, so the queue proves them as it would have. `None` where each
+    /// can be proved, or may yet be (a goal or context with another unknown,
+    /// or an error that isn't the search's): a later step may fill a
+    /// hypothesis in and make the goal provable.
     pub(crate) fn unprovable_since(&self, since: usize, keep: bool) -> Result<Option<Diagnostic>> {
         let new: Vec<Obligation> = self
             .attempt
@@ -384,6 +437,7 @@ impl Elaborator {
             .skip(since)
             .cloned()
             .collect();
+        let mut proofs = None;
         for ob in new {
             if interfaces::interface_goal(self, &ob.goal)?.is_some() {
                 continue;
@@ -392,16 +446,8 @@ impl Elaborator {
             cx.set_written_scope(ob.written, ob.scope);
             cx.auto_call = ob.call.clone();
             cx.auto_beside = ob.beside.clone();
-            let mut unsolved = interfaces::has_unsolved(&cx, &ob.goal)?;
-            if !unsolved {
-                for ty in cx.types.iter() {
-                    if interfaces::has_unsolved(&cx, ty)? {
-                        unsolved = true;
-                        break;
-                    }
-                }
-            }
-            if unsolved {
+            let values = std::iter::once(&ob.goal).chain(cx.types.iter());
+            if self.open_but_for_proofs(&cx, values, &mut proofs)? {
                 continue;
             }
             let placeholder = cx.eval(&ob.meta)?;
@@ -437,7 +483,8 @@ impl Elaborator {
     /// [`Elaborator::unprovable_since`], as `cases then t` asks it of `t`:
     /// a `t` whose `[auto]` arguments fail in the context as it is, such as
     /// one tried before the split that settles them, mustn't close the case
-    /// (SW-7005). A goal or context with an unknown is skipped.
+    /// (SW-7005). A goal or context with an unknown that isn't a proof still
+    /// to come is skipped.
     pub(crate) fn failing_obligation(&self, from: usize) -> Result<Option<Diagnostic>> {
         self.unprovable_since(from, false)
     }
