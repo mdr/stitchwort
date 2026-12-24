@@ -86,9 +86,24 @@ type Sql.Answer (db: Type) =
   | Cells (heading: List (Text, Nat)) (rows: List (List (Option Text)))
   | Broken (why: Text) -- a real database gave no answer; the model never says this
 
+--| What only [`Sql.transaction`] holds, and every [`Sql.Mark`] carries: a
+--| program can't make one, so it can't begin or end a transaction by
+--| hand. That is what lets a real database's handler run a transaction
+--| again: between a transaction's marks there is only the body
+--| `Sql.transaction` was given, whose row is closed.
+--|
+--| It is an abstract type with nothing to read. A handler of [`Sql`]
+--| written outside the library is passed marks and may pass them on; one
+--| that kept a mark and performed it later would break this.
+abstract type Sql.Closed = | Token
+
 --| A transaction's edges: its start, its end with everything saved, and
---| its end with everything it saved taken back.
-type Sql.Mark = | Begin | Commit | TakeBack
+--| its end with everything it saved taken back. Each needs a
+--| [`Sql.Closed`], so only [`Sql.transaction`] makes them.
+type Sql.Mark =
+  | Begin (closed: Sql.Closed)
+  | Commit (closed: Sql.Closed)
+  | TakeBack (closed: Sql.Closed)
 
 --| The operations, which are the library's own: a program reads with
 --| `fetch`, writes with `save` and joins them with [`Sql.transaction`].
@@ -180,6 +195,35 @@ def Sql.Groups.fetch (groups: Sql.Groups db k t): {Sql db, Fail} List (Sql.Group
 --| is a transaction of its own.
 def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := (Sql.write write).orFail
 
+--| [`Sql.transaction`] given what it marks its edges with. A program has
+--| no [`Sql.Closed`] to call it with; it is here for theorems, which meet
+--| it through [`Sql.Closed.aroundIs`].
+def Sql.transactionWith (closed: Sql.Closed) (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
+  (Sql.mark (Begin closed)).orFail
+  match Fail.toResult (() => Throw.toResult body) with
+    | Ok (Ok value) =>
+      (Sql.mark (Commit closed)).orFail
+      value
+    | Ok (Err refusal) =>
+      (Sql.mark (TakeBack closed)).orFail
+      Throw.throw refusal
+    | Err why =>
+      let _ := Sql.mark (TakeBack closed)
+      Fail.fail why
+
+--| [`Sql.transaction`], where a [`Sql.Closed`] can be made.
+def Sql.Closed.around (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
+  Sql.transactionWith Sql.Closed.Token body
+
+--| Every transaction is [`Sql.transactionWith`] one [`Sql.Closed`]: how a
+--| theorem about a handler with a transaction in it gets at what the
+--| transaction does. The model never looks at the `Sql.Closed`, so the
+--| handler computes once the goal is rewritten with this:
+--| `match Sql.Closed.aroundIs with | Witness closed same => rewrite same then …`.
+theorem Sql.Closed.aroundIs: ∃ (closed: Sql.Closed) => ∀ [db r a: Type] (body: ()
+      → {Sql db, Fail, Throw r} a) => Sql.Closed.around body = Sql.transactionWith closed body :=
+  Witness Sql.Closed.Token (body => byComputing)
+
 --| Runs `body` as one transaction: what it saved is kept when it returns,
 --| and taken back when it throws or fails, the refusal or failure then
 --| going on to the caller. Only the database, `Fail` and the body's own
@@ -195,18 +239,7 @@ def Sql.Write.save (write: Sql.Write db): {Sql db, Fail} Result () Sql.Clash := 
 --| On a real database it fails, with `Fail`, when the database breaks
 --| under it: then nothing of it was saved, unless the failure says that
 --| nobody knows (the connection was lost while it was being committed).
-def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a :=
-  (Sql.mark Begin).orFail
-  match Fail.toResult (() => Throw.toResult body) with
-    | Ok (Ok value) =>
-      (Sql.mark Commit).orFail
-      value
-    | Ok (Err refusal) =>
-      (Sql.mark TakeBack).orFail
-      Throw.throw refusal
-    | Err why =>
-      let _ := Sql.mark TakeBack
-      Fail.fail why
+def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Throw r} a := Sql.Closed.around body
 
 --| The model as [`Sql.onModel`] holds it: the state now, the state to go
 --| back to for each transaction that is open (innermost first), and the
@@ -216,9 +249,9 @@ type Sql.World (db: Type) = { now: db, kept: List db, way: Sql.Way }
 --| The world after a transaction's edge. A `Commit` or `TakeBack` with no
 --| transaction open changes nothing.
 def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
-  | Begin => { world | kept = [world.now, ..world.kept] }
-  | Commit => { world | kept = world.kept.drop 1 }
-  | TakeBack =>
+  | Begin _ => { world | kept = [world.now, ..world.kept] }
+  | Commit _ => { world | kept = world.kept.drop 1 }
+  | TakeBack _ =>
     match world.kept with
       | [] => world
       | [before, ..rest] => { world | now = before, kept = rest }
@@ -243,9 +276,9 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
 
 --| What a transaction's edge is listed as by [`Sql.recording`].
 def Sql.Mark.word: (mark: Sql.Mark) → Text
-  | Begin => "begin"
-  | Commit => "commit"
-  | TakeBack => "take back"
+  | Begin _ => "begin"
+  | Commit _ => "commit"
+  | TakeBack _ => "take back"
 
 --| Passes every operation on to the handler outside, and lists what was
 --| sent, in order: each statement's text, and `begin`, `commit` or

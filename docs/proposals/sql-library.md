@@ -872,12 +872,35 @@ that can't be reached when the handler starts fails the handler itself.
 `docs/reviews/sql-over-postgres/outage.sh` stops and starts a real server
 under the service: 200, then 500s, then 200 (`outage-output.txt`).
 
-**A program that leaves a transaction another way.** Through
-`Sql.transaction` it can't: the body's row is closed, and the function
-handles both things the body can do to leave. A program that sends
-`Sql.mark Begin` itself and never ends the transaction keeps it open (the
-handler's state and the server agree on that, so later statements run
-inside it), and when the program ends the handler rolls it back and fails.
+**Only `Sql.transaction` begins a transaction** (SW-8020's finding 1). The
+review ran a program that performed `Sql.mark Begin` itself, acted outside
+the database between the marks, and was run again at a real 40001 with
+that act done twice. Now every `Sql.Mark` carries a `Sql.Closed`, an
+abstract type with one value that only its home can build
+(`Sql.Closed.around`, which is what `Sql.transaction` calls). A program
+that writes `Sql.mark (Begin …)` has nothing to put there: building one is
+`E-ABSTRACT`, and the witness of the lemma below can't be taken out of its
+proof (`E-PROP-ELIM`); `docs/reviews/sql-over-postgres/forged-marks.sw.txt`
+has the three attempts and what the compiler says. So "running again is
+safe" holds as written.
+
+What it costs:
+
+- A theorem that computes through a transaction opens it first, since the
+  home's functions are sealed: `match Sql.Closed.aroundIs with | Witness
+  closed same => rewrite same then …`, three lines, after which the model
+  computes as before (it never looks at the `Sql.Closed`). The example's
+  two such proofs and the library's one have them; no statement changed.
+- Handlers of `Sql` outside the library can still be written: they are
+  passed marks, can tell which edge each is, and pass them on
+  (`Sql.recording` is one). What an author loses is making a mark: a
+  handler can't begin a transaction of its own invention, and a test
+  can't send a bare `Begin`.
+- Not closed: a handler of `Sql` written between the program and
+  `Sql.overPostgres` sees a re-run transaction's operations each time (a
+  logging handler logs them twice), and one that kept a mark it was passed
+  and performed it later would begin a transaction by hand. Both take a
+  handler written for the purpose.
 
 Not here yet: comparing the live database with `schema` on connecting
 (SW-8008's `Sql.verify`, called where the handler connects), a key the

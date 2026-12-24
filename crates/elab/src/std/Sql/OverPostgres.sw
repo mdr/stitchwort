@@ -27,7 +27,8 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| the body runs again from its beginning, up to `tries` times in all.
 --| Running again is safe because the body's row is closed: it can ask the
 --| database, fail and refuse, and nothing else, so nothing it did outside
---| the database can happen twice. Whatever the program handles between
+--| the database can happen twice (and only `Sql.transaction` can begin
+--| one, below). Whatever the program handles between
 --| this handler and the transaction (a `State` of its own, say) is, on a
 --| run again, as it was when the transaction began.
 --|
@@ -57,9 +58,15 @@ import Postgres.Closing (Committed, Again, Unsaved, Unanswered)
 --| Only a server that can't be reached when the handler starts is the
 --| handler's own `Fail`: the program inside is then never run.
 --|
---| A program that ends inside a transaction it began with
---| [`Sql.mark`](Sql) and never finished has it taken back, and that is
---| the handler's `Fail` too. [`Sql.transaction`] can't be left that way.
+--| **Only [`Sql.transaction`] begins a transaction.** A mark needs a
+--| [`Sql.Closed`], which a program can't make, so between a transaction's
+--| marks there is only the body `Sql.transaction` was given, and running
+--| it again does nothing twice outside the database. Two things are still
+--| seen twice on a run again, both the author's own doing: a handler of
+--| [`Sql`] written between the program and this one sees the
+--| transaction's operations each time it runs, and one that kept a mark
+--| it was passed and performed it later would begin a transaction by
+--| hand.
 -- docs/proposals/sql-ability.md; docs/reviews/serializable-rerun.md has the rules.
 
 --| A statement as it goes to the server: the text as it is, each value
@@ -346,7 +353,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
                     | (Err why, after) => resume (Err why) (Sql.Live.idle after))
           | Sql.mark mark, resume => live =>
             match mark, live.broken with
-              | Begin, None =>
+              | Begin _, None =>
                 if live.depth == 0 then
                   (match Sql.Live.ready settings schema live.connection with
                     | Err why => resume (Err why) live
@@ -363,12 +370,12 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
                     unsent = live.unsent ++ [Postgres.Query.plain "SAVEPOINT nested"]
                   }
               -- A transaction begun inside a broken one is not begun: its `Begin` fails where it stands.
-              | Begin, Some why => resume (Err why) live
+              | Begin _, Some why => resume (Err why) live
               | _, Some why =>
                 resume
                   (Err why)
                   (if 1 < live.depth then { live | depth = live.depth - 1 } else Sql.Live.idle live.connection)
-              | Commit, None =>
+              | Commit _, None =>
                 if live.depth == 0 then resume (Err "a transaction was committed that was never begun") live
                 else if 1 < live.depth then
                   resume (Ok ()) { live |
@@ -385,7 +392,7 @@ def Sql.overPostgres (settings: Postgres.Settings) (schema: Sql.Schema)
                         | None => resume (Err "a conflict, and no transaction to run again") (Sql.Live.idle after))
                     | (Unsaved why, after) => resume (Err (Sql.Live.unsaved why)) (Sql.Live.idle after)
                     | (Unanswered why, after) => resume (Err (Sql.Live.nobodyKnows why)) (Sql.Live.idle after))
-              | TakeBack, None =>
+              | TakeBack _, None =>
                 if live.depth == 0 then resume (Err "a transaction was taken back that was never begun") live
                 else if 1 < live.depth then
                   resume (Ok ()) { live |

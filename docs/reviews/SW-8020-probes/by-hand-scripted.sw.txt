@@ -1,0 +1,33 @@
+-- REVIEW PROBES (SW-8020)
+
+--| A transaction begun by hand, with something done outside the database
+--| between its marks: a note in a State handled OUTSIDE the handler.
+def Sql.Tests.byHand (): {Sql (), Net, Clock, Fail, State (List Text)} Text :=
+  Sql.mark Begin
+  let taken := Sql.Tests.count "select who from seats"
+  State.modify (notes => notes ++ ["mail sent: ${taken} taken"])
+  let _ := (Sql.Tests.writing ["insert into seats values ('ada')"]).save
+  Sql.mark Sql.Mark.Commit
+  "done"
+
+test "PROBE: by hand, what is done outside between the marks" :=
+  Clock.fixed (Instant.ofSeconds 0) (() =>
+    Net.expecting
+      [
+        [
+          Postgres.Tests.hello,
+          Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []),
+          Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+          Postgres.Tests.hears ["COMMIT"] (Postgres.Tests.conflict Idle),
+          Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun ["rival"]),
+          Postgres.Tests.hears Postgres.Tests.insert Postgres.Tests.inserted,
+          Sql.Tests.committed,
+          Postgres.Tests.goodbye
+        ]
+      ]
+      (() =>
+        State.run ([]: List Text) (() =>
+          match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } (tries := 3) Sql.Tests.byHand) with
+            | Ok said => said
+            | Err why => "failed: ${why}")))
+    == (([], "x"), [])

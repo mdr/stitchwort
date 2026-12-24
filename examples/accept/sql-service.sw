@@ -364,17 +364,21 @@ def afterDelivery (depot: Depot) (way: Sql.Way) (id: Nat): Depot :=
   (Sql.onModel depot way (() => Fail.toResult (() => Throw.toResult (() => delivered id)))).fst
 
 --| The whole handler keeps it, with its refusals: answered 200, 404 or
---| 409, every delivered parcel still has its event. Proof idea: split on
---| what the read found and on whether the write was saved; a refusal
---| leaves the depot it began with.
+--| 409, every delivered parcel still has its event. Proof idea: open the
+--| transaction with the library's lemma (`Sql.Closed.aroundIs`), then
+--| split on what the read found and on whether the write was saved; a
+--| refusal leaves the depot it began with.
 theorem deliveredKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (id: Nat) (before: depot.Recorded):
     (afterDelivery depot way id).Recorded :=
-  match found: way.arrange ((parcelById id).rows depot) with
-    | [] => before
-    | [parcel, ..rest] =>
-      match saved: (deliver id).apply depot with
-        | Ok after => deliverRecorded depot after id before saved
-        | Err clash => before
+  match Sql.Closed.aroundIs with
+    | Witness closed same =>
+      rewrite same then
+        match found: way.arrange ((parcelById id).rows depot) with
+          | [] => before
+          | [parcel, ..rest] =>
+            match saved: (deliver id).apply depot with
+              | Ok after => deliverRecorded depot after id before saved
+              | Err clash => before
 
 -- ── The whole service ────────────────────────────────────────────────────
 
@@ -429,12 +433,15 @@ theorem everyRequestKeepsRecorded ∀ (depot: Depot) (way: Sql.Way) (request: Re
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _
         (id =>
-          match found: way.arrange ((parcelById id).rows depot) with
-            | [] => before
-            | [parcel, ..rest] =>
-              match saved: (deliver id).apply depot with
-                | Ok after => deliverRecorded depot after id before saved
-                | Err clash => before)
+          match Sql.Closed.aroundIs with
+            | Witness closed same =>
+              rewrite same then
+                match found: way.arrange ((parcelById id).rows depot) with
+                  | [] => before
+                  | [parcel, ..rest] =>
+                    match saved: (deliver id).apply depot with
+                      | Ok after => deliverRecorded depot after id before saved
+                      | Err clash => before)
         (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (owner => before) (error refused => before),
       Http.Route.onKeeps _ _ _ _ _ (id => before) (error refused => before),

@@ -1,0 +1,18 @@
+-- Three ways a program might try to begin a transaction by hand, and what
+-- the compiler says of each (SW-8020 finding 1; the batch 38 compiler, 24 Dec 2026).
+
+import Std (Exists, Fail, Result, Sql, Text, Throw)
+import Std.Exists (Witness)
+
+-- 1. Build the mark's `Sql.Closed`.
+def byHand (): {Sql ()} Result () Text := Sql.mark (Sql.Mark.Begin Sql.Closed.Token)
+-- [E-ABSTRACT] Error: `Closed` is abstract: it can't be built by hand outside `Std.Sql.Closed`
+
+-- 2. Take the one the library's lemma says exists.
+def stolen: Sql.Closed := match Sql.Closed.aroundIs with
+  | Witness closed _ => closed
+-- [E-PROP-ELIM] Error: can't match on a proof of `Exists` to produce data
+
+-- 3. Write it as an empty record.
+def empty (): {Sql (), Fail, Throw Text} () := Sql.transactionWith ({}: Sql.Closed) (() => ())
+-- [E-NOT-A-RECORD] Error: this record literal needs a record

@@ -1,5 +1,4 @@
 import Sql.Answer (Cells)
-import Sql.Mark (Begin)
 import Sql.Clash (Taken)
 import Postgres.Status (Idle, InTransaction, FailedTransaction)
 
@@ -363,14 +362,6 @@ test "Sql.overPostgres: a transaction inside another joins it as a savepoint, an
         | Ok said => said
         | Err why => why)
     == ("1, Err \"no seats left\"", [])
-
-test "Sql.overPostgres: a program that ends inside a transaction it began by hand has it taken back, and that is a Fail" :=
-  Sql.Tests.talk 3
-    [Postgres.Tests.hears Postgres.Tests.begin (Postgres.Tests.begun []), Sql.Tests.rolledBack, Postgres.Tests.goodbye]
-    (() =>
-      let _ := Sql.mark Begin
-      "${Sql.Tests.count "select who from seats"}")
-    == ("failed: the program ended inside a transaction, which was taken back", [])
 
 test "Sql.overPostgres: a server that can't be reached is a Fail, and the program's own Fail closes the connection" :=
   Clock.fixed (Instant.ofSeconds 0) (() =>

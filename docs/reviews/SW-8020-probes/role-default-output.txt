@@ -1,0 +1,2 @@
+isolation, lone: serializable
+isolation, in a transaction: serializable
