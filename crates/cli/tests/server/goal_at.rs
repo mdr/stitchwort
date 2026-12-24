@@ -611,3 +611,22 @@ fn goal_at_in_the_standard_library() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A point inside a library file's `test` has an answer too, with the
+/// test's own `let`s in scope: the file's tests are checked with it, as
+/// `check --std` checks them (SW-8011).
+#[test]
+fn goal_at_inside_a_library_files_test() {
+    let dir = folder("std-test");
+    let std = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+    let line = std_line("Net/Net.sw", r#"callers.map (.heard) == ["GET /"]"#);
+    let at = format!("{}:{line}", std.join("Net/Net.sw").display());
+    let (code, out, err) = goal(&dir, &["--at", &at, "--json"]);
+    assert_eq!(code, 0, "{out}{err}");
+    let answer: Value = serde_json::from_str(&out).unwrap();
+    let declaration = answer["declaration"].as_str().unwrap_or_default();
+    assert!(declaration.starts_with("test "), "{out}");
+    let locals = answer["context"]["locals"].as_array().unwrap();
+    assert!(locals.iter().any(|l| l["name"] == "callers"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
