@@ -1575,13 +1575,7 @@ pub(crate) fn attempt(
     arg: &Value,
 ) -> Result<Attempt> {
     match (attempt_here(cx, ob, interface, arg), &ob.note) {
-        (Err(mut d), Some(note)) if d.code == "E-INSTANCE-NONE" => {
-            // The obligation's note names the right `[auto …]` to add, so
-            // the general "ask for its instance" note (`none`) says less.
-            d.notes
-                .retain(|n| !n.contains(" is a type variable: ask for its instance"));
-            Err(d.with_note(note.clone()))
-        }
+        (Err(d), Some(note)) if d.kind == Kind::NoInstance => Err(d.with_note(note.clone())),
         (result, _) => result,
     }
 }
@@ -1717,7 +1711,7 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
                         &format!("which type `{}` is about", cx.show(&target)),
                     )));
                 }
-                _ => return Err(none(cx, interface, &goal, None)),
+                _ => return Err(none(cx, ob, interface, &goal, None)),
             }
         }
         Value::Data(d, args) if !former => (*d, args.clone()),
@@ -1730,12 +1724,12 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
                     &format!("which type `{}` is", cx.show(&target)),
                 )));
             }
-            return Err(none(cx, interface, &goal, None));
+            return Err(none(cx, ob, interface, &goal, None));
         }
-        _ => return Err(none(cx, interface, &goal, None)),
+        _ => return Err(none(cx, ob, interface, &goal, None)),
     };
     let Some(info) = cx.e.tables.instances.get(&(interface, head)) else {
-        return Err(none(cx, interface, &goal, Some(head)));
+        return Err(none(cx, ob, interface, &goal, Some(head)));
     };
     if !info.valid {
         let name = info.name.clone();
@@ -1840,7 +1834,7 @@ fn attempt_here(cx: &mut Ctx, ob: &Obligation, interface: DataId, arg: &Value) -
                 names.push(x.clone());
                 declared = cod;
             }
-            return Err(none(cx, interface, &goal, None).with_note(format!(
+            return Err(none(cx, ob, interface, &goal, None).with_note(format!(
                 "`{name}` is the instance for `{}`, and it's `{}`, which this isn't",
                 g.data(head).name(),
                 pretty::term(&g, &names, declared)
@@ -2024,8 +2018,14 @@ pub(crate) fn failed_signature_notes(e: &Elaborator, interface: DataId) -> Vec<S
         .collect()
 }
 
-/// `E-INSTANCE-NONE`, with what might help.
-fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diagnostic {
+/// `E-INSTANCE-NONE` for `goal`, that of `ob`, with what might help.
+fn none(
+    cx: &Ctx,
+    ob: &Obligation,
+    interface: DataId,
+    goal: &Value,
+    head: Option<DataId>,
+) -> Diagnostic {
     let g = cx.g();
     let e = cx.e;
     // A derived instance that wasn't built because a field's instance has
@@ -2165,9 +2165,12 @@ fn none(cx: &Ctx, interface: DataId, goal: &Value, head: Option<DataId>) -> Diag
                 ));
             }
         }
+        // The obligation's own note names the right `[auto …]` to add, and
+        // [`attempt`] adds it.
         None => {
-            if let Value::Neutral(Head::Var(_, _, _), _) =
-                force(&g, arg.clone()).unwrap_or(arg.clone())
+            if ob.note.is_none()
+                && let Value::Neutral(Head::Var(_, _, _), _) =
+                    force(&g, arg.clone()).unwrap_or(arg.clone())
             {
                 d = d.with_note(format!(
                     "`{}` is a type variable: ask for its instance with `[auto {dict}: {}]`",
