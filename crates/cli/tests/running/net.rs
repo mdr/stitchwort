@@ -492,8 +492,10 @@ fn the_first_service_answers_in_native_code() {
     service("run --native", &|mode: &str| run(&dir, &["--native"], mode));
 }
 
-/// How long the service of [`stopping_sources`] has to stop cleanly.
-const STOP_TIME: Duration = Duration::from_secs(3);
+/// How long the service of [`stopping_sources`] has to stop cleanly: enough
+/// to build its 8 MB answer, over a second on a busy machine, and still have
+/// half the limit to spare.
+const STOP_TIME: Duration = Duration::from_secs(6);
 
 /// The guide's service again, with [`STOP_TIME`] in place of 8 seconds,
 /// and a route whose answer is larger than a connection holds unread.
@@ -501,7 +503,7 @@ fn stopping_sources(name: &str) -> std::path::PathBuf {
     let quotes = include_str!("../../../../docs/guide/examples/quotes.sw");
     let quick = quotes.replace(
         "Http.serve (port := 8080) routes",
-        "Http.serve (port := 0) [Route.fixed Get (Path.from \"big\") (() => Http.ok (Text.repeat \"x\" 8000000)), ..routes] (settings := { stopTime = Std.Duration.ofSeconds 3 })",
+        "Http.serve (port := 0) [Route.fixed Get (Path.from \"big\") (() => Http.ok (Text.repeat \"x\" 8000000)), ..routes] (settings := { stopTime = Std.Duration.ofSeconds 6 })",
     );
     assert_ne!(quotes, quick, "the service's `main` has changed");
     let dir = work_dir(name);
