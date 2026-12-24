@@ -76189,8 +76189,8 @@
     {
       "id": 7902,
       "title": "A failed arithmetic proof with many records in scope lists every fact: 64 facts and about 100 atoms for sixty records; cap what is shown",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:improvement",
@@ -77134,8 +77134,8 @@
     {
       "id": 7961,
       "title": "Std: membership is kept by List.sortWith and sortOn",
-      "status": "next",
-      "agent": "",
+      "status": "doing",
+      "agent": "Fable",
       "where": "",
       "labels": [
         "kind:proof",
