@@ -1,0 +1,46 @@
+import Std (List, Nat, Text, Unit, Option)
+
+-- a Prop parameter: the field is a proof
+type Holding (p: Prop) = { n: Nat, h: p }
+def holding: Holding (1 ≤ 2) := { n = 1, h = byComputing }
+test "prop parameter" := holding == holding && holding ≠ { n = 2, h = byComputing }
+
+-- a subsingleton that isn't a proposition is data
+type WithUnit = { n: Nat, u: Unit }
+test "unit" := ({ n = 1, u = () }: WithUnit) == { n = 1, u = () }
+
+-- proof between data fields, data after proof
+type Mid = { a: Nat, ok: 1 ≤ a, b: Nat, ok2: a ≤ a + b, c: Text }
+def mid (a b: Nat) (c: Text) [auto ok: 1 ≤ a] : Mid := { a, ok, b, ok2 = Nat.leAddRight a b, c }
+
+-- a function-valued proof
+type Fn = { xs: List Nat, all: ∀ (x: Nat) => x ∈ xs → x ≤ 100 }
+
+-- an existential
+type Ex = { n: Nat, some: ∃ (k: Nat) => n = k + k }
+
+-- negation
+type Neg = { n: Nat, nz: n ≠ 0 }
+def negEq (a b: Neg): Bool := a == b && !(a < b)
+
+-- several constructors with proofs
+type Shape =
+  | Circle (r: Nat) (pos: 1 ≤ r)
+  | Rect (w: Nat) (h: Nat) (pos: 1 ≤ w ∧ 1 ≤ h)
+  | Dot
+test "shape" := Circle 1 byComputing == Circle 1 byComputing && Circle 1 byComputing ≠ Rect 1 1 (byComputing, byComputing) && Dot < Circle 1 byComputing
+
+-- a proof over a big literal
+type Big = { n: Nat, ok: n ≤ Nat.pow 2 4096, eq: Nat.pow 3 2000 = Nat.pow 3 2000 }
+def big: Big := { n = 5, ok = byComputing, eq = byComputing }
+test "big" := big == big
+
+-- mutual group with proofs
+type Even2 = | Z | SE (n: Nat) (ok: 1 ≤ n) (o: Odd2)
+type Odd2 = | SO (e: Even2) (ok: 1 ≤ 2 ∨ 2 ≤ 1)
+test "mutual" := SE 1 byComputing (SO Z (Inl byComputing)) == SE 1 byComputing (SO Z (Inl byComputing))
+
+theorem midExt ∀ (x y: Mid) (a: x.a = y.a) (b: x.b = y.b) (c: x.c = y.c): x = y := Mid.ext x y a b c
+theorem fnExt ∀ (x y: Fn) (a: x.xs = y.xs): x = y := Fn.ext x y a
+def fnEq (x y: Fn): Bool := x == y
+def exEq (x y: Ex): Bool := x == y && !(x < y)

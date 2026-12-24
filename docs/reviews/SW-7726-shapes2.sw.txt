@@ -1,0 +1,38 @@
+import Std (List, Nat, Text, Option, Map, Set, Ord, Int)
+
+-- a proof about a recursive field
+
+-- a proof about a directly recursive field
+
+-- a proof whose statement has an `if` and a `match` in it
+type Odd = { n: Nat, m: Option Nat, ok: (if n == 0 then 1 else n) ≤ 5 ∧ m.getOr 0 ≤ 7 }
+def odd: Odd := { n = 0, m = Some 7, ok = (byComputing, byComputing) }
+test "odd" := odd == odd && !(odd < odd)
+theorem oddExt ∀ (a b: Odd) (n: a.n = b.n) (m: a.m = b.m): a = b := Odd.ext a b n m
+
+-- a parameter that is a proof, and a value parameter the proof mentions
+type Bounded (hi: Nat) (pos: 1 ≤ hi) = { n: Nat, ok: n ≤ hi }
+def bounded: Bounded 3 byComputing := { n = 2, ok = byComputing }
+test "bounded" := bounded == bounded
+
+-- a type's own dictionary parameter, with a proof over it
+type Keyed (k: Type) [auto ord: Ord k] = { keys: List k, table: Map k Nat, ok: ∀ (x: k) => x ∈ keys → table.contains x = True }
+def keyedEq (a b: Keyed Nat): Bool := a == b && !(a < b)
+
+-- an implicit data field the proof mentions
+type Imp = | MkImp [n: Nat] (xs: List Nat) (ok: xs.length = n)
+def impEq (a b: Imp): Bool := a == b
+
+-- two parameters, one used only in a proof, one only in data
+type Two (a: Type) (b: Type) = { item: a, ok: ∀ (y: b) => y = y }
+def two: Two Nat (Nat → Nat) := { item = 1, ok = y => byComputing }
+test "two" := two == two && !(two < two)
+theorem twoExt ∀ (x y: Two Nat (Nat → Nat)) (same: x.item = y.item): x = y := Two.ext x y same
+
+-- 12 data fields with a proof after each
+type Wide = { a1: Nat, p1: 1 ≤ a1 ∨ a1 = 0, a2: Nat, p2: a1 ≤ a1 + a2, a3: Nat, p3: a2 ≤ a2 + a3, a4: Nat, p4: a3 ≤ a3 + a4,
+  a5: Nat, p5: a4 ≤ a4 + a5, a6: Nat, p6: a5 ≤ a5 + a6, a7: Nat, p7: a6 ≤ a6 + a7, a8: Nat, p8: a7 ≤ a7 + a8,
+  a9: Nat, p9: a8 ≤ a8 + a9, a10: Nat, p10: a9 ≤ a9 + a10, a11: Nat, p11: a10 ≤ a10 + a11, a12: Nat, p12: a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8 + a9 + a10 + a11 + a12 = a12 + a11 + a10 + a9 + a8 + a7 + a6 + a5 + a4 + a3 + a2 + a1 }
+def wideEq (a b: Wide): Bool := a == b && !(a < b)
+theorem wideExt ∀ (x y: Wide) (e1: x.a1 = y.a1) (e2: x.a2 = y.a2) (e3: x.a3 = y.a3) (e4: x.a4 = y.a4) (e5: x.a5 = y.a5) (e6: x.a6 = y.a6) (e7: x.a7 = y.a7) (e8: x.a8 = y.a8) (e9: x.a9 = y.a9) (e10: x.a10 = y.a10) (e11: x.a11 = y.a11) (e12: x.a12 = y.a12): x = y :=
+  Wide.ext x y e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12

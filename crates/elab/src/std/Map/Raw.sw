@@ -360,7 +360,8 @@ def Map.Tree.Balanced: (tree: Map.Tree k v) → Prop
 --| A raw map: a tree, the proof that its keys are in order, and the proof
 --| that its stored sizes are right, and the proof that it is balanced (all
 --| erased at run time). So every raw map's tree is O(log n) deep
---| (`Map.Raw.heightLog`).
+--| (`Map.Raw.heightLog`). `==` on raw maps compares trees, not entries:
+--| compare `Map`s.
 type Map.Raw (k: Type) (v: Type) [auto ord: Ord k] = {
   tree: Map.Tree k v,
   ordered: Map.Tree.Ordered ord tree,
