@@ -235,6 +235,18 @@ def Crypto.Pbkdf2.firstBlock (prf: Bytes → Bytes → Bytes) (password salt: By
 def Crypto.pbkdf2HmacSha256 (password salt: Bytes) (iterations: Nat): Bytes :=
   Crypto.Pbkdf2.firstBlock Crypto.hmacSha256 password salt iterations
 
+--| Bytes in hexadecimal, two lowercase digits a byte, as digests are
+--| written: `Crypto.hex (Bytes.fromNats [0, 171])` is `"00ab"`.
+def Crypto.hex (bytes: Bytes): Text :=
+  let digit := (n: Nat) => ("0123456789abcdef".slice n (n + 1))
+  Text.concat (bytes.toNats.map (byte => digit (byte / 16) ++ digit (byte % 16)))
+
+--| The SHA-256 of a text's UTF-8 bytes, in hex: what `sha256sum` prints
+--| for a file holding exactly that text, and what PostgreSQL's
+--| `encode(sha256(convert_to(text, 'UTF8')), 'hex')` gives.
+--| `Crypto.sha256Hex "abc"` begins `ba7816bf`.
+def Crypto.sha256Hex (text: Text): Text := Crypto.hex (Crypto.sha256 text.utf8)
+
 --| Whether the two are the same bytes: `a == b` ([`Crypto.sameBytesIff`]).
 --| When a program runs, the time it takes depends on the lengths only, not
 --| on where the two differ (as far as the library, Rust's `subtle`,

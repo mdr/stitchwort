@@ -349,9 +349,10 @@ places in `Tables.sw` that said `owner`.)
 **`apply`**, on a live database:
 
 - *What has run* is recorded in `stitchwort_migrations` (number, file,
-  hash, time). The hash is SHA-256 of the file's text, computed by the
-  database (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`): std has no
-  hash function.
+  hash, time). The hash is SHA-256 of the file's text in hex,
+  `Crypto.sha256Hex` (SW-8007). Until std could hash, the database
+  computed it (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`), which
+  gives the same text, so records made then still match.
 - *Refused, with nothing run:* a recorded file whose text has changed, or
   that is gone or renamed; a new file numbered before one that has run;
   two files with one number; a file that opens or ends a transaction
