@@ -147,8 +147,8 @@ pub fn generate_program_with(
     for &id in &used {
         let info = codegen.try_info(id)?;
         let def = g.def(id);
-        // A host operation with no JavaScript beside it (the disk's and the
-        // sockets', so far) would stop the program half way, at its first
+        // A host operation with no JavaScript beside it (the sockets', so
+        // far) would stop the program half way, at its first
         // call. So a program is refused before it runs if a definition it
         // reaches calls `IO.host` and holds such an operation's name.
         if let Some(body) = def.body()
@@ -166,7 +166,7 @@ pub fn generate_program_with(
                 ),
             )
             .with_note(
-                "run it without `--js`: `stitchwort run` and built executables read and write files, and listen on sockets",
+                "run it without `--js`: `stitchwort run` and built executables listen on sockets",
             ));
         }
         if let Some(prim) = g.env.builtins().primitive(id) {
@@ -232,6 +232,7 @@ pub fn generate_program_with(
     js.push_str(&codegen.hoisted_vars());
     js.push_str(
         &RUNNER
+            .replace("@HOST_SUPPORT@", stitchwort_rt::files::JS)
             .replace("@HOST_OPERATIONS@", &host_operations())
             .replace(
                 "@WIRE_DEPTH@",
@@ -785,7 +786,7 @@ import { execFileSync as __execFileSync } from "node:child_process";
   // (`Bytes`); `waits` says it may wait, so the output is written out
   // first, as before a read. A map, not an object, so that a name such as
   // "constructor" finds nothing.
-  const HOST = new Map([
+@HOST_SUPPORT@  const HOST = new Map([
 @HOST_OPERATIONS@  ]);
   // A `Host.Wire` as plain data, and back. `Items` may nest `room` deep,
   // as on the other runners. An answer that is none of the five is

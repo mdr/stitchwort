@@ -303,6 +303,14 @@ pub struct AtReport {
     pub total: Totals,
     pub budget: AtBudget,
     pub warnings: Vec<String>,
+    /// Those of `warnings` that [`render_text`] doesn't print as they are:
+    /// ones the reader can do nothing about (comparisons with the library's
+    /// own declarations that ran out of steps), and ones the text says more
+    /// briefly (the `--candidates` hint is in its totals line, and the
+    /// suggestions dropped in the file get one line between them). The JSON
+    /// has them all.
+    #[serde(skip)]
+    pub unprinted: Vec<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -1599,15 +1607,22 @@ impl Session {
                 if gave_up.len() > 3 { " and more" } else { "" }
             ));
         }
+        let mut unprinted = Vec::new();
         if budget.truncated {
-            warnings.push(format!(
+            let truncated = format!(
                 "{} declarations match the target; the first {} were tried (--candidates N for more)",
                 budget.matched, budget.tried
-            ));
+            );
+            unprinted.push(truncated.clone());
+            warnings.push(truncated);
         }
-        if let Some(w) = crate::search::out_of_budget_warning(&self.elab.ev(), &closing.found.stats)
+        if let Some(ran_out) =
+            crate::search::out_of_budget_warning(&self.elab.ev(), &closing.found.stats)
         {
-            warnings.push(w);
+            if ran_out.library_only {
+                unprinted.push(ran_out.text.clone());
+            }
+            warnings.push(ran_out.text);
         }
         if options.lead_with_closer && !tactics.is_empty() {
             // A tactic closes the goal: the lemmas that do too are noise
@@ -1664,6 +1679,7 @@ impl Session {
             total: totals,
             budget,
             warnings,
+            unprinted,
         })
     }
 
@@ -1784,6 +1800,7 @@ fn simplest_report(
             ..AtBudget::default()
         },
         warnings: Vec::new(),
+        unprinted: Vec::new(),
     }
 }
 
@@ -1942,6 +1959,7 @@ fn ran_out_opening(found: &FoundGoal, file: &str, options: &AtOptions) -> AtRepo
             "the time ran out ({} s) while opening the goal, before any candidate was tried: --time for more",
             options.time.as_secs_f32()
         )],
+        unprinted: Vec::new(),
     }
 }
 
@@ -2606,6 +2624,7 @@ impl Session {
             };
             let mut again = self.search_at(&found, &display, &full, &scope, None)?;
             again.warnings.append(&mut report.warnings);
+            again.unprinted.append(&mut report.unprinted);
             report = again;
         }
         if !simplest_holds {
@@ -2627,9 +2646,9 @@ impl Session {
             report.results = results;
         }
         for d in dropped {
-            (report.warnings).push(format!(
-                "checked at the goal but not in the file, so dropped: {d}"
-            ));
+            let dropped = format!("checked at the goal but not in the file, so dropped: {d}");
+            report.unprinted.push(dropped.clone());
+            report.warnings.push(dropped);
         }
         if in_file.unchecked > 0 {
             report.warnings.push(format!(
@@ -2792,16 +2811,29 @@ pub fn render_text(report: &AtReport) -> String {
     }
     let t = &report.total;
     out.push_str(&format!(
-        "\n{} closing, {} applicable, {} rewrites; tried {} of {} matching declarations, {} checks\n",
+        "\n{} closing, {} applicable, {} rewrites; tried {} of {} matching declarations{}, {} checks\n",
         t.closing,
         t.applicable,
         t.rewrites,
         report.budget.tried,
         report.budget.matched,
+        if report.budget.truncated {
+            " (--candidates N for more)"
+        } else {
+            ""
+        },
         report.budget.checks
     ));
-    for w in &report.warnings {
+    for w in (report.warnings.iter()).filter(|w| !report.unprinted.contains(w)) {
         out.push_str(&format!("warning: {w}\n"));
+    }
+    match report.budget.in_file.map_or(0, |f| f.rejected) {
+        0 => {}
+        n => out.push_str(&format!(
+            "warning: {n} suggestion{} closed the goal as it stands but not written in the file, so {} listed (--json says why)\n",
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "isn't" } else { "aren't" }
+        )),
     }
     out
 }

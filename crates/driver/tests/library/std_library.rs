@@ -639,6 +639,34 @@ fn a_library_file_may_use_dot_notation_on_a_loaded_file() {
         .unwrap();
 }
 
+#[test]
+fn a_library_file_may_bind_the_result_of_its_own_function() {
+    // SW-7693: `let h <- Nat.halfX n` reads an `Option` directly, with no
+    // `Monad` instance, so `A.sw` doesn't need `Monad`'s file. The index
+    // said so, but checking the file itself couldn't see the type of its
+    // own function's result and asked for the file, which wasn't loaded.
+    let files = [
+        (
+            "A.sw",
+            "def Nat.halfX (n: Nat): Option Nat := if n == 0 then None else Some (n / 2)\n\
+             def Nat.quarterX (n: Nat): Option Nat :=\n  let h <- Nat.halfX n\n  Nat.halfX h\n",
+        ),
+        ("Monad.sw", "type Monad = | Marker\n"),
+        (
+            "Option.sw",
+            "def Option.flatMap (option: Option a) (f: a → Option b): Option b := match option with\n  \
+             | None => None\n  | Some value => f value\n",
+        ),
+    ];
+    let mut session = Session::with_library_files(&files, false, false).unwrap();
+    session
+        .load(
+            "t.sw",
+            "import Std (Nat)\ndef x : Option Nat := Nat.quarterX 8\n",
+        )
+        .unwrap();
+}
+
 /// Library files for dot notation by namespace (SW-234): `Clock` is a type
 /// declared in one file, with functions in it and in another.
 const DOT_FILES: &[(&str, &str)] = &[

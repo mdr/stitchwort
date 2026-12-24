@@ -95,7 +95,7 @@ def groups (xs: List Nat): List (Text, Bool) :=
           ∧ (piece != Bytes.fromNats [..spec, 0]))
     ),
     ("toText", pieces (piece spec => piece.toText == toTextSpec spec)),
-    ("toTextLossy", b.toTextLossy.toList == Bytes.decodeLossy n xs)
+    ("toTextLossy", pieces (piece spec => piece.toTextLossy.toList == Bytes.decodeLossy spec.length spec))
   ]
 
 def report (name: Text) (results: List (Text, Bool)): {IO} () :=
@@ -122,6 +122,14 @@ def textGroups (text: Text): List (Text, Bool) :=
     (
       "cut anywhere",
       (0 ..< text.utf8.length + 2).all (i => (text.utf8.take i).toText == toTextSpec (text.utf8.toNats.take i))
+    ),
+    (
+      "lossy, cut anywhere at both ends",
+      text.utf8.toTextLossy == text
+        ∧ (0 ..< text.utf8.length + 2).all (from =>
+          (0 ..< text.utf8.length + 2).all (to =>
+            (text.utf8.slice from to).toTextLossy.toList
+              == Bytes.decodeLossy (to - from) (sliceSpec text.utf8.toNats from to)))
     )
   ]
 
@@ -197,4 +205,10 @@ def main(): {IO} () :=
   IO.print (shown [226, 40, 161])
   IO.print (shown [255])
   IO.print "${(Bytes.fromNats [104, 255, 226, 130, 105, 240, 157, 132, 158]).toTextLossy}"
+  -- The Unicode Standard's tables 3-8 to 3-11 (chapter 3, "U+FFFD
+  -- Substitution of Maximal Subparts"): 8, 8, 5 and 2, and 4 replacements.
+  IO.print "${(Bytes.fromNats [192, 175, 224, 128, 191, 240, 129, 130, 65]).toTextLossy}"
+  IO.print "${(Bytes.fromNats [237, 160, 128, 237, 191, 191, 237, 175, 65]).toTextLossy}"
+  IO.print "${(Bytes.fromNats [244, 145, 146, 147, 255, 65, 128, 191, 66]).toTextLossy}"
+  IO.print "${(Bytes.fromNats [225, 128, 226, 240, 145, 146, 241, 191, 65]).toTextLossy}"
   IO.print "${"GET /".utf8} ${("GET /".utf8.slice 1 3).toNats} ${"€".utf8.find 0 (Bytes.fromNats [130])}"

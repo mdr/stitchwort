@@ -31,6 +31,38 @@ def Text.any (text: Text) (p: Char → {e} Bool): {e} Bool := text.toList.any p
 
 theorem Text.anyToList ∀ (text: Text) (p: Char → Bool): Text.any text p = List.any text.toList p := byComputing
 
+--| Whether a character changes the direction text is shown in without
+--| being seen itself: the Arabic letter mark U+061C, the left-to-right and
+--| right-to-left marks U+200E and U+200F, the embeddings and overrides
+--| U+202A to U+202E, and the isolates U+2066 to U+2069. After U+202E a
+--| terminal or an editor shows what follows backwards, so text from a
+--| stranger that holds one can make a line read as something it isn't.
+def Char.changesDirection (char: Char): Bool :=
+  let code := char.toNat
+  code == 1564 ∨ code == 8206 ∨ code == 8207 ∨ (8234 ≤ code ∧ code ≤ 8238) ∨ (8294 ≤ code ∧ code ≤ 8297)
+
+--| A character as its escape, with four hexadecimal digits: `\u{202e}`.
+def Char.escapeOnto (char: Char) (rest: List Char): List Char :=
+  let digit := (value: Nat) => ("0123456789abcdef".toList.get (value % 16)).getOrElse '0'
+  let code := char.toNat
+  ['\\', 'u', '{', digit (code / 4096), digit (code / 256), digit (code / 16), digit code, '}', ..rest]
+
+--| The text with each character that [`Char.changesDirection`] written as
+--| its escape, `\u{202e}`, so that what is shown is what is there: for a
+--| line a program prints, or a message it sends, that holds text it was
+--| given. Other text is unchanged.
+def Text.showingDirection (text: Text): Text :=
+  if text.any Char.changesDirection then
+    Text.fromList
+      (text.toList.foldRight [] (char rest => if char.changesDirection then char.escapeOnto rest else [char, ..rest]))
+  else text
+
+test "Text.showingDirection: a direction mark is written out, other text is as it was" :=
+  "abc\u{202e}dcba \u{2066}x\u{200f}".showingDirection == "abc\\u{202e}dcba \\u{2066}x\\u{200f}"
+    ∧ "plain é \u{1F600}".showingDirection == "plain é \u{1F600}"
+    ∧ ['\u{61c}', '\u{200e}', '\u{202a}', '\u{2069}', '\u{2029}', '\u{202f}', '\u{2065}', 'a'].map (.changesDirection)
+      == [True, True, True, True, False, False, False, False]
+
 --| Whether every character satisfies `p`: as [`List.all`] on [`Text.toList`]
 --| ([`Text.allToList`]). `p` may perform abilities; it stops being called once a
 --| character fails it.

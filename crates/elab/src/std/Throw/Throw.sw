@@ -5,7 +5,11 @@
 --| stops with `Throw.throw error`; a handler (`Throw.toResult`,
 --| `Throw.recover`, `Throw.orFail`, ...) decides what the error becomes.
 --|
+--|   import Std (Map, Throw)
+--|
 --|   type QuoteError = | TooHeavy (grams: Nat) | NoDelivery (postcode: Text)
+--|
+--|   def rates: Map Text Nat := [("IV27 4AA", 70)].toMap
 --|
 --|   def price (postcode: Text) (grams: Nat): {Throw QuoteError} Nat :=
 --|     Throw.ensure (grams ≤ 30000) (TooHeavy grams)

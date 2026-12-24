@@ -24,6 +24,8 @@ import Std (Function)
 --| of one copies it.
 --|
 --| ```
+--| import Std (Function)
+--|
 --| def squareOf: Nat → Nat := Function.memoiseOn [1, 2, 3].toSet (n => n * n)
 --| -- squareOf 3 = 9, and squareOf 10 = 100 (10 is not a key, so `f` runs)
 --| ```
@@ -51,6 +53,8 @@ theorem Function.memoiseOnSame ∀ [auto ord: Ord k] (keys: Set k) (f: k → v):
 --| lists them). Apply it once and keep the function; see `memoiseOn`.
 --|
 --| ```
+--| import Std (Function)
+--|
 --| def negated: Bool → Bool := Function.memoise (b => !b)
 --| -- negated True = False
 --| ```
@@ -65,6 +69,8 @@ theorem Function.memoiseSame ∀ [auto fin: Finite k] [auto ord: Ord k] (f: k �
 --| `f`. Apply it once and keep the function; see [`Function.memoiseOn`].
 --|
 --| ```
+--| import Std (Function)
+--|
 --| def triangle: Nat → Nat := Function.memoiseBelow 100 (n => n * (n + 1) / 2)
 --| -- triangle 4 = 10, and triangle 200 = 20100 (past the table, `f` runs)
 --| ```

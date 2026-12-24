@@ -6301,10 +6301,79 @@ impl Generalise<'_> {
         Some((|| {
             let mut out = head.clone();
             for (k, (a, icit)) in args.iter().enumerate() {
-                let a = self.inside(k != 5).apply_under(g, a, under)?;
+                // Only the decision, and where its record can't be built
+                // the decision is generalised as the other arguments are.
+                let kept = match k {
+                    2 => self.kept_call(g, tr, a, under),
+                    _ => None,
+                };
+                let a = match kept {
+                    Some(Ok(decision)) => decision,
+                    Some(Err(e)) if crate::undo::fatal(&e) => return Err(e),
+                    Some(Err(_)) | None => self.inside(k != 5).apply_under(g, a, under)?,
+                };
                 out = Term::App(Rc::new(out), Rc::new(a), *icit);
             }
             Ok(out)
+        })())
+    }
+
+    /// The decision `d` of an `if` generalised by [`Generalise::kept_if`]
+    /// that isn't a record built in place but a call a scrutinee is inside
+    /// (`Bool.decEq (isSmall n) True`, for `if h: isSmall n`, split on
+    /// `isSmall n`): the record of its test with the scrutinee replaced,
+    /// and its proofs, as they are, carried along the test's equation
+    /// `d.holds[s] = d.holds[X]`, made from the scrutinee's. So it still
+    /// decides the `if`'s proposition, which keeps the scrutinee.
+    ///
+    /// `None` with two scrutinees inside the decision: the proofs would
+    /// have to be carried along both equations at once, and along one the
+    /// record's test (every scrutinee replaced) isn't the equation's right
+    /// side. The decision is then generalised as usual.
+    fn kept_call(&self, g: &Ev, tr: &Transport, d: &Term, under: usize) -> Option<Result<Term>> {
+        if matches!(d.strip_loc(), Term::Ctor(..)) {
+            return None;
+        }
+        let mut inside = self.exprs.iter().enumerate().filter_map(|(i, e)| {
+            let e = (*e)?;
+            (d.subterms())
+                .any(|(t, u)| same_shifted(e, t, under + u, 0))
+                .then_some(i)
+        });
+        let (i, None) = (inside.next()?, inside.next()) else {
+            return None;
+        };
+        let level = (*tr.equations.get(i)?)?;
+        Some((|| {
+            let e = self.exprs[i].expect("found above");
+            let field = |k| Term::Proj(tr.carry.decidable, k, Rc::new(d.clone()));
+            let (holds, sound, complete) = (field(0), field(1), field(2));
+            let var = |l| self.var(l);
+            let s = lift::replace_with_under(g, &holds, self.base, under, &var, &|_, _| None)?;
+            let x = self.inside(false).apply_under(g, &holds, under)?;
+            let inner = under + 2;
+            let ty = lift::replace_with_under(
+                g,
+                &holds.shift(g, 2, 0)?,
+                self.base,
+                inner,
+                &var,
+                &|t, u| same_shifted(e, t, u, 0).then(|| Term::Var(u - inner + 1)),
+            )?;
+            let c = Term::Var(self.depth + under - 1 - level);
+            let c = tr.carry.along(g, &s, ty, &c)?;
+            // The proofs are about the test as it was: nothing in them is
+            // generalised.
+            let as_they_are = Generalise {
+                exprs: &[],
+                transport: None,
+                proofs: &[],
+                ..self.inside(false)
+            };
+            let met = crate::carry::Met::Record(&sound, &complete);
+            tr.carry.carried(g, met, &s, &c, x, &|part| {
+                as_they_are.apply_under(g, part, under)
+            })
         })())
     }
 
