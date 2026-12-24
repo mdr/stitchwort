@@ -236,17 +236,25 @@ type Sql.Migrate.Catalogue = {
 --| The table the runner keeps its record in.
 def Sql.Migrate.recordTable: Text := "stitchwort_migrations"
 
+--| In SQL, whether the column `a` whose type is `t` is never null: by its
+--| own `not null`, or by its type's, which a domain can have, or that of
+--| the domain it is made from, and so on down.
+-- A domain over a `not null` domain has no `typnotnull` of its own.
+def Sql.Migrate.neverNull: Text :=
+  "(a.attnotnull or (with recursive under(needed, base) as (select t.typnotnull, t.typbasetype union all select b.typnotnull, b.typbasetype from under join pg_type b on b.oid = under.base) select bool_or(needed) from under))"
+
 --| The queries that read the catalogue of the schema `public`: tables
 --| and other relations; columns in their order; constraints with their
 --| columns; unique indexes; triggers. A column with no default of its own
 --| has its type's, if that has one, as a domain can. Each is sorted by name, so the
 --| answer doesn't depend on the order things were made in.
-def Sql.Migrate.catalogueQueries: List Text :=
-  ["select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
-    "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), a.attnotnull::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
-    "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
-    "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
-    "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"]
+def Sql.Migrate.catalogueQueries: List Text := [
+  "select c.relname, c.relkind::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'v', 'm', 'p', 'f') and c.relname <> 'stitchwort_migrations' order by c.relname",
+  "select c.relname, a.attname, a.atttypid::text, format_type(a.atttypid, a.atttypmod), ${Sql.Migrate.neverNull}::text, a.attidentity::text, coalesce((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = a.attrelid and d.adnum = a.attnum), t.typdefault, '') from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and c.relname <> 'stitchwort_migrations' order by c.relname, a.attnum",
+  "select r.relname, con.conname, con.contype::text, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.conkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.conrelid and a.attnum = k.num), ''), coalesce(f.relname, ''), coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(con.confkey) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = con.confrelid and a.attnum = k.num), ''), con.confdeltype::text, con.confupdtype::text, con.condeferrable::text, pg_get_constraintdef(con.oid) from pg_constraint con join pg_class r on r.oid = con.conrelid join pg_namespace n on n.oid = r.relnamespace left join pg_class f on f.oid = con.confrelid where n.nspname = 'public' and r.relname <> 'stitchwort_migrations' order by r.relname, con.contype, 4, con.conname",
+  "select r.relname, i.relname, coalesce((select string_agg(a.attname, ',' order by k.ord) from unnest(ix.indkey::int2[]) with ordinality as k(num, ord) join pg_attribute a on a.attrelid = ix.indrelid and a.attnum = k.num), ''), (ix.indpred is not null or ix.indexprs is not null)::text, exists (select 1 from pg_constraint con where con.conindid = ix.indexrelid)::text, ix.indnullsnotdistinct::text, ix.indisvalid::text from pg_index ix join pg_class i on i.oid = ix.indexrelid join pg_class r on r.oid = ix.indrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and ix.indisunique and r.relname <> 'stitchwort_migrations' order by r.relname, 3, i.relname",
+  "select r.relname, t.tgname from pg_trigger t join pg_class r on r.oid = t.tgrelid join pg_namespace n on n.oid = r.relnamespace where n.nspname = 'public' and not t.tgisinternal and r.relname <> 'stitchwort_migrations' order by r.relname, t.tgname"
+]
 
 --| A schema read from a catalogue, and what the catalogue holds that the
 --| schema can't say, in words. `unmet` names the columns, as
@@ -891,7 +899,8 @@ def Sql.Migrate.command (arguments: List Text): {Net, Clock, Entropy, Files, IO}
     read.unsaid.forEach (note => IO.print "not in the schema file's data: ${note}")
     match Files.write (out.toPath, text) with
       | Ok _ =>
-        IO.print "wrote ${out}: ${read.schema.tables.length} tables"
+        IO.print
+          "wrote ${out}: ${read.schema.tables.length} ${if read.schema.tables.length == 1 then "table" else "tables"}"
         (match read.refusals with
           | None => Ok ()
           | Some why => Err why)
