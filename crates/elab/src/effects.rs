@@ -665,6 +665,7 @@ pub fn decode(cx: &Ctx, op_type: &Value) -> Result<Option<Row>> {
                     }
                     x => {
                         no_duplicates(cx, &labels)?;
+                        note_beside(cx, &x, &labels);
                         return Ok(Some(Row {
                             labels,
                             tail: Some(x),
@@ -675,6 +676,26 @@ pub fn decode(cx: &Ctx, op_type: &Value) -> Result<Option<Row>> {
                 }
             }
             _ => return Ok(None),
+        }
+    }
+}
+
+/// Notes that a row was read with `labels` before the unknown `tail`, if
+/// `tail` is the row argument of a call ([`RowBirth::beside`]).
+fn note_beside(cx: &Ctx, tail: &Value, labels: &[Label]) {
+    let Value::Neutral(Head::Meta(unknown), _) = tail else {
+        return;
+    };
+    if labels.is_empty() {
+        return;
+    }
+    let mut births = cx.e.attempt.row_births.borrow_mut();
+    let Some(birth) = (births.iter_mut().rev()).find(|b| b.unknown == *unknown && !b.own) else {
+        return;
+    };
+    for label in labels {
+        if !birth.beside.contains(&label.ability) {
+            birth.beside.push(label.ability);
         }
     }
 }
@@ -1958,6 +1979,7 @@ impl RowNeeds {
                 own: true,
                 row: row.clone().unwrap_or(tail),
                 seeded: (!seed.is_empty()).then_some(seed),
+                beside: Vec::new(),
             });
         }
         Ok(row)
@@ -2009,6 +2031,7 @@ impl RowNeeds {
 /// the row argument of a call ([`parameter_row_born`]). It is an unknown,
 /// after the abilities it was known to need, and grows as the code performs
 /// abilities, each new one going after those it has.
+#[derive(Clone)]
 pub(crate) struct RowBirth {
     /// The unknown the row ended in: an undo to before it was made takes the
     /// row with it.
@@ -2019,6 +2042,9 @@ pub(crate) struct RowBirth {
     row: Value,
     /// What it was seeded with ([`RowSeed`]), if it was.
     seeded: Option<Vec<usize>>,
+    /// For a call's row argument, the abilities the call's own type names
+    /// before it: `Fail` for the `e` of `Fail.toResult`'s `{Fail | e}`.
+    beside: Vec<usize>,
 }
 
 /// What a row starts with when its body is checked a second time: the
@@ -2087,7 +2113,8 @@ pub(crate) fn trace_seeds(e: &crate::Elaborator, seeds: &[RowSeed]) {
 /// kernel checked its uses against, and no such case has been made to
 /// happen.
 pub(crate) fn seeded_rows_hold_their_seeds(e: &crate::Elaborator) -> bool {
-    let births = e.attempt.row_births.borrow();
+    // A copy: reading a row may note what stands beside it (`note_beside`).
+    let births = e.attempt.row_births.borrow().clone();
     let Some(first) = births.first() else {
         return true;
     };
@@ -2125,6 +2152,7 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
         own: false,
         row: value,
         seeded: (!seeded.is_empty()).then_some(seeded),
+        beside: Vec::new(),
     });
     Ok(())
 }
@@ -2138,8 +2166,17 @@ pub(crate) fn parameter_row_born(cx: &Ctx, unknown: &Term) -> Result<()> {
 /// terms sees two instances of every definition taking the row (SW-7986).
 ///
 /// A row holding the recursion signature of a partial group is left alone.
+///
+/// So is a call's row argument that repeats an ability the call's type names
+/// before it. A handler called where the ability it handles is in the row
+/// around has one: `Fail.toResult (() => …)` in a function that may fail
+/// takes the whole row around for `e`, `Fail` with it. Given all of that at
+/// once, `{Fail | e}` would be refused as naming `Fail` twice, and the whole
+/// second check with it (SW-8287). Left alone, `e` is taken from the row
+/// around again, which is in order this time if it was given a seed.
 pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
-    let births = e.attempt.row_births.borrow();
+    // A copy: reading a row may note what stands beside it (`note_beside`).
+    let births = e.attempt.row_births.borrow().clone();
     let Some(first) = births.first() else {
         return Vec::new();
     };
@@ -2162,7 +2199,7 @@ pub(crate) fn rows_out_of_order(e: &crate::Elaborator) -> Vec<RowSeed> {
         }
         let mut sorted = abilities.clone();
         sorted.sort_by(|&a, &b| (e.tables.abilities[a].order).cmp(&e.tables.abilities[b].order));
-        if sorted == abilities {
+        if sorted == abilities || birth.beside.iter().any(|a| abilities.contains(a)) {
             continue;
         }
         seeds.push(RowSeed {
