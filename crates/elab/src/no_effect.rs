@@ -65,8 +65,10 @@ pub(crate) fn check_value(cx: &Ctx, expr: &Expr, term: &Term, ty: &Value) -> Res
         }
         return Ok(());
     }
+    // A computation kept as a value isn't run by being a line: the line was
+    // judged not to perform, so nothing runs what it made.
     if crate::effects::comp_parts(cx, &forced)?.is_some() {
-        return Ok(());
+        return warn_with(cx, expr, UNRUN.to_string());
     }
     warn(cx, expr, &forced)
 }
@@ -173,7 +175,6 @@ pub(crate) fn warn(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
     if !applies(expr) {
         return Ok(());
     }
-    let span = expr.span();
     let note = match ty {
         Value::Pi(_, Icit::Explicit, dom, _, _) => {
             let unit = builtin_data(cx, Builtin::UnitType).ok();
@@ -201,6 +202,20 @@ pub(crate) fn warn(cx: &Ctx, expr: &Expr, ty: &Value) -> Result<()> {
         }
         _ => "remove the line, or bind its value with `let` if it's meant for later".to_string(),
     };
+    warn_with(cx, expr, note)
+}
+
+/// The note for a line whose value is a computation nothing runs.
+const UNRUN: &str = "its value is a computation that is never run: the line only makes it. Call \
+                     what performs it on this line, or bind it with `let` if it's meant for later";
+
+/// Records the warning for the statement line `expr` with `note`. Once per
+/// line.
+fn warn_with(cx: &Ctx, expr: &Expr, note: String) -> Result<()> {
+    if !applies(expr) {
+        return Ok(());
+    }
+    let span = expr.span();
     let mut seen = cx.e.attempt.lambda_warnings.borrow_mut();
     if seen
         .iter()
