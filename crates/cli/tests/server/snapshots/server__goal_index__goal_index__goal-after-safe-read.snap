@@ -1,0 +1,59 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "facts": [
+        "_: (xs.length <= a || x == 3) = False",
+        "_: (xs.getLt a == x) = False",
+        "_: (6 <= b || x == 4) = False"
+      ],
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "x",
+          "type": "Nat"
+        }
+      ],
+      "lemma": "theorem goalAfterReadGoal1 (xs: List Nat) (a: Nat) (b: Nat) (x: Nat) (h: (xs.length <= a || x == 3) = False) (h2: (xs.getLt a == x) = False) (h3: (6 <= b || x == 4) = False): x < xs.length := ?",
+      "target": "x < xs.length"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\na: Nat\nb: Nat\nx: Nat\n_: (xs.length <= a || x == 3) = False\n_: (xs.getLt a == x) = False\n_: (6 <= b || x == 4) = False\n⊢ x < xs.length",
+        "range": [
+          11,
+          34,
+          11,
+          35
+        ]
+      }
+    ],
+    "message": "in `goalAfterRead`",
+    "notes": [],
+    "range": [
+      11,
+      34,
+      11,
+      35
+    ],
+    "severity": "goal"
+  }
+]
