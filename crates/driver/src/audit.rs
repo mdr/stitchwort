@@ -114,6 +114,10 @@ pub struct TheoremAudit {
     pub error: Option<ErrorPlace>,
     /// The axioms it depends on, allowed or not (only if it checked).
     pub axioms: Vec<&'static str>,
+    /// The meanings given to SQL text that it rests on (only if it
+    /// checked): definitions nothing checks against their texts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub meanings: Vec<crate::meanings::Meaning>,
     /// The counterexample search's verdict and line (only if it checked
     /// and the search ran).
     pub search: Option<SearchSummary>,
@@ -269,6 +273,7 @@ impl Session {
                 open_goals: Vec::new(),
                 error,
                 axioms: Vec::new(),
+                meanings: Vec::new(),
                 search: None,
                 findings: vec![Finding {
                     check,
@@ -345,6 +350,7 @@ impl Session {
             open_goals: goals.clone(),
             error: None,
             axioms: Vec::new(),
+            meanings: Vec::new(),
             search: None,
             findings: Vec::new(),
         };
@@ -385,6 +391,10 @@ impl Session {
             Status::Checked => {}
         }
         audit.axioms = walk.axioms(g, id).into_iter().collect();
+        let marks = walk.marks(g);
+        audit.meanings = (walk.meanings(g, id).into_iter())
+            .map(|giver| marks.describe(self, g, giver))
+            .collect();
         let refused: Vec<&str> = (audit.axioms.iter().copied())
             .filter(|a| !options.allowed.contains(*a))
             .collect();

@@ -1033,6 +1033,28 @@ fn bytes(s: &Shapes, op: PrimOp, b: BytesNative, args: &[&Value]) -> Value {
         BytesNative::ToTextLossy => Value::text(Text::from(&*String::from_utf8_lossy(
             bytes_of(args[0]).as_slice(),
         ))),
+        BytesNative::Sha256 => Value::bytes(Bytes::from(
+            &crate::crypto::sha256(bytes_of(args[0]).as_slice())[..],
+        )),
+        BytesNative::HmacSha256 => Value::bytes(Bytes::from(
+            &crate::crypto::hmac_sha256(bytes_of(args[0]).as_slice(), bytes_of(args[1]).as_slice())
+                [..],
+        )),
+        BytesNative::Pbkdf2HmacSha256 => Value::bytes(Bytes::from(
+            &crate::crypto::pbkdf2_hmac_sha256(
+                bytes_of(args[0]).as_slice(),
+                bytes_of(args[1]).as_slice(),
+                crate::crypto::iterations(args[2]),
+            )[..],
+        )),
+        BytesNative::Xor => Value::bytes(Bytes::whole(crate::crypto::xor(
+            bytes_of(args[0]).as_slice(),
+            bytes_of(args[1]).as_slice(),
+        ))),
+        BytesNative::SameBytes => boolean(
+            s,
+            crate::crypto::same_bytes(bytes_of(args[0]).as_slice(), bytes_of(args[1]).as_slice()),
+        ),
     }
 }
 

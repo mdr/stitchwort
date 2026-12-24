@@ -7,7 +7,7 @@
 -- What happened is noted in a `State` handled outside the database's
 -- handler, which a run again does not put back. conflict.sh runs it.
 
-import Std (Bool, Clock, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, State, Text, Throw)
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, State, Text, Throw)
 import Std.Sql.Answer (Cells)
 import Std.Postgres.Ended (Saved, Declined, NotSaved, NobodyKnows)
 
@@ -35,7 +35,7 @@ def rival (): {Postgres.Asking, Throw Text} Text :=
   let _ := Postgres.Asking.ask { text = "insert into seats values ('rival')" }
   "the rival saw ${seen} taken"
 
-def rivalBooks (settings: Postgres.Settings): {Net, Clock} Text := match Postgres.connect settings with
+def rivalBooks (settings: Postgres.Settings): {Net, Clock, Entropy} Text := match Postgres.connect settings with
   | Err failure => "the rival can't connect: ${failure.describe}"
   | Ok connection =>
     let (ended, after) := connection.transaction (tries := 1) rival
@@ -48,8 +48,8 @@ def rivalBooks (settings: Postgres.Settings): {Net, Clock} Text := match Postgre
 
 --| Passes every operation on, noting each read, and after the first read
 --| of all lets the rival book.
-def withRival (settings: Postgres.Settings) (prog: () → {Sql (), Net, Clock, State (List Text) | e} a):
-    {Sql (), Net, Clock, State (List Text) | e} a :=
+def withRival (settings: Postgres.Settings) (prog: () → {Sql (), Net, Clock, Entropy, State (List Text) | e} a):
+    {Sql (), Net, Clock, Entropy, State (List Text) | e} a :=
   handle prog () with
     | return value => value
     | Sql.ask statement, resume =>
@@ -76,7 +76,7 @@ def schema: Sql.Schema := {
   ]
 }
 
-def run (settings: Postgres.Settings): {Net, Clock, IO} () :=
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
   let (notes, ended) := State.run ([]: List Text) (() =>
     Fail.toResult (() =>
       Sql.overPostgres settings schema (() =>
@@ -92,6 +92,7 @@ def run (settings: Postgres.Settings): {Net, Clock, IO} () :=
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | [port] if port.toNat.isSome => Net.real (() =>
-    Clock.real (() =>
-      run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" }))
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
   | _ => IO.print "usage: PORT"

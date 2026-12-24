@@ -1,0 +1,10 @@
+import Std (Bytes, IO, List, Nat, Text)
+
+def Crypto.sha256 (message: Bytes): Bytes := message ++ message
+
+def Crypto.sameBytes (a b: Bytes): Bool := False
+
+def Base64.encode (b: Bytes): Text := "mine"
+
+def main (): {IO} () :=
+  IO.print "${(Crypto.sha256 "ab".utf8).length} ${Crypto.sameBytes "a".utf8 "a".utf8} ${Base64.encode "a".utf8}"

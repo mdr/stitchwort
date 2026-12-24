@@ -5,7 +5,7 @@
 -- what happened without the number made, which no database promises, and
 -- the same lines are asked of `Sql.onModel`, both ways. added.sh runs it.
 
-import Std (Bool, Clock, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
+import Std (Bool, Clock, Entropy, Fail, IO, List, Nat, Net, Option, Postgres, Result, Sql, Text, Throw)
 import Std.Sql.Way (Kept, Reversed)
 
 type Parcel = { id: Nat, tracking: Text }
@@ -106,7 +106,7 @@ def trial (): {Sql Depot, Fail} List Text :=
 def onModel (way: Sql.Way): Result (List Text) Text :=
   (Sql.onModel ({ parcels = [], labels = [] }: Depot) way (() => Fail.toResult trial)).snd
 
-def run (settings: Postgres.Settings): {Net, Clock, IO} () :=
+def run (settings: Postgres.Settings): {Net, Clock, Entropy, IO} () :=
   match Fail.toResult (() => Sql.overPostgres settings schema trial) with
     | Err why => IO.print "failed: ${why}"
     | Ok lines =>
@@ -116,6 +116,7 @@ def run (settings: Postgres.Settings): {Net, Clock, IO} () :=
 
 def main (): {IO, Fail, Partial} () := match IO.args () with
   | [port] if port.toNat.isSome => Net.real (() =>
-    Clock.real (() =>
-      run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" }))
+    Entropy.system (() =>
+      Clock.real (() =>
+        run { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database = "desk" })))
   | _ => IO.print "usage: PORT"

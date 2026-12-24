@@ -2147,6 +2147,9 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
                 return false;
             }
         },
+        // A step for each round, so that a count no run could finish ends
+        // as out of steps.
+        PrimOp::Bytes(BytesNative::Pbkdf2HmacSha256) => crate::crypto::steps(args[2]),
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
         PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat) => {
@@ -2180,7 +2183,8 @@ pub fn charges_steps(op: PrimOp, number_words: bool) -> bool {
                 BytesNative::FromList
                     | BytesNative::Append
                     | BytesNative::Concat
-                    | BytesNative::Utf8,
+                    | BytesNative::Utf8
+                    | BytesNative::Pbkdf2HmacSha256,
             )
             | PrimOp::Text(
                 TextNative::TextRepeat
@@ -2586,6 +2590,12 @@ pub const LOOP_CODE: u64 = 3;
 /// `main` reaches is compiled. `frames` (the caller's frames pending) is
 /// unused since then; native code has written its steps to the context.
 ///
+/// The one failure is a native's result costing more steps than are left
+/// ([`charge_prim`]: `Text.repeat` or `Array.replicate` as a function value
+/// given a huge count): the context then has the error, every value passed
+/// in has been dropped, and the plan says it holds none (`rest` is 0, the
+/// only field compiled code reads after a failure).
+///
 /// # Safety
 /// `context` is the running context; `f` and `args` point at values native
 /// code owns; `plan` at an `ApplyPlan` header followed by room for its
@@ -2814,7 +2824,15 @@ pub unsafe extern "C" fn sw_apply_prepare(
                         // separate object from the context.
                         if !charge_prim(unsafe { &mut *context }, &program.shapes, op, &refs) {
                             // The error is in the context; the values this
-                            // call owns are dropped as it returns.
+                            // call owns are dropped as it returns. The plan
+                            // is told so: nothing else has written it on
+                            // this path, so `rest` is whatever the stack
+                            // held (or the count of an earlier step, whose
+                            // values were moved out again), and compiled
+                            // code releases that many values on a failure.
+                            // SAFETY: the caller's contract: `plan` points
+                            // at a plan's header.
+                            unsafe { (*plan).rest = 0 };
                             return;
                         }
                         crate::prims::eval(&program.shapes, op, &refs)

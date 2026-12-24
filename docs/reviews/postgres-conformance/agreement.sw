@@ -18,6 +18,7 @@ import Std (
   Bool,
   Clock,
   DecEq,
+  Entropy,
   ExitStatus,
   IO,
   List,
@@ -1143,22 +1144,23 @@ def compare (connection: Postgres.Connection) (seed count: Nat): {Net, Clock, IO
   (0 ..< 3).foldLeft fixed (soFar round => soFar.round (seed + round) count)
 
 def main (): {IO} ExitStatus := Net.real (() =>
-  Clock.real (() =>
-    match IO.args () with
-      | [portText, database, seedText, countText] =>
-        let seed := seedText.toNat.getOr 1
-        let settings: Postgres.Settings :=
-          { address = { host = "127.0.0.1", port = portText.toNat.getOr 5432 }, user = "desk", database }
-        (match Postgres.connect settings with
-          | Err failure =>
-            IO.print "can't connect: ${failure.describe}"
-            ExitStatus.failure
-          | Ok connection =>
-            let run := compare connection seed (countText.toNat.getOr 40)
-            let _ := run.connection.close
-            IO.print
-              "${database}, seed ${seed}: ${run.compared} comparisons, ${run.differences} differences, ${run.knownSeen} known differences"
-            if run.differences == 0 ∧ run.connection.isOpen then ExitStatus.success else ExitStatus.failure)
-      | _ =>
-        IO.print "usage: stitchwort run agreement.sw -- PORT DATABASE SEED COUNT"
-        ExitStatus.of 2))
+  Entropy.system (() =>
+    Clock.real (() =>
+      match IO.args () with
+        | [portText, database, seedText, countText] =>
+          let seed := seedText.toNat.getOr 1
+          let settings: Postgres.Settings :=
+            { address = { host = "127.0.0.1", port = portText.toNat.getOr 5432 }, user = "desk", database }
+          (match Postgres.connect settings with
+            | Err failure =>
+              IO.print "can't connect: ${failure.describe}"
+              ExitStatus.failure
+            | Ok connection =>
+              let run := compare connection seed (countText.toNat.getOr 40)
+              let _ := run.connection.close
+              IO.print
+                "${database}, seed ${seed}: ${run.compared} comparisons, ${run.differences} differences, ${run.knownSeen} known differences"
+              if run.differences == 0 ∧ run.connection.isOpen then ExitStatus.success else ExitStatus.failure)
+        | _ =>
+          IO.print "usage: stitchwort run agreement.sw -- PORT DATABASE SEED COUNT"
+          ExitStatus.of 2)))

@@ -185,17 +185,16 @@ read against the schema when the file is checked.
 type Latest = { parcel: Nat, kind: Text }
 
 def latestEvents: Sql.Checked Schema.current () Latest := {
-  written = {
-    text = "select distinct on (parcel) parcel, kind from events order by parcel, id desc",
-    given = Sql.Given.none,
-    shape = Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind
-  },
+  written = Sql.written
+    "select distinct on (parcel) parcel, kind from events order by parcel, id desc"
+    (Sql.Shape.of ((parcel: Nat) (kind: Text) => { parcel, kind }) |> .column "parcel" .parcel |> .column "kind" .kind),
   fits = byDecision
 }
 ```
 
 `Sql.Written input row` is the text, the parameters' types (`Sql.Given`,
-from `none`, `one` and `and`; the values travel apart as `$1`, `$2`) and
+found from `input` by `Sql.written`: `()`, a value, or pairs of them; the
+values travel apart as `$1`, `$2`) and
 the answer's shape (the `Sql.Shape` a table uses; `.column name get` adds
 a column of the answer). `written.faults schema` reads the text and
 lists what is wrong; `Sql.Checked schema input row` is a written
@@ -350,9 +349,10 @@ places in `Tables.sw` that said `owner`.)
 **`apply`**, on a live database:
 
 - *What has run* is recorded in `stitchwort_migrations` (number, file,
-  hash, time). The hash is SHA-256 of the file's text, computed by the
-  database (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`): std has no
-  hash function.
+  hash, time). The hash is SHA-256 of the file's text in hex,
+  `Crypto.sha256Hex` (SW-8007). Until std could hash, the database
+  computed it (`encode(sha256(convert_to($1, 'UTF8')), 'hex')`), which
+  gives the same text, so records made then still match.
 - *Refused, with nothing run:* a recorded file whose text has changed, or
   that is gone or renamed; a new file numbered before one that has run;
   two files with one number; a file that opens or ends a transaction
@@ -806,7 +806,7 @@ Laws: `Sql.fetchOnModel`, `Sql.saveOnModel` (a read is its meaning, a
 write its `apply`), and for each query type `fetchAllowed` (whichever
 way the model answers is an answer a database may give).
 
-Not here yet: SQL text as a `Reading`.
+SQL text as a read: "SQL text through the ability", below.
 
 ## Step 4: the handler over PostgreSQL (SW-7999)
 
@@ -932,7 +932,7 @@ first reference `Missing`, then the first `StillUsed`):
 
 | Write | Asked first |
 |---|---|
-| `insert`, and an `add`, into a table that holds references | is the key or a unique value taken (so a row both taken and pointing at nothing is `Taken` on both sides); then, for each reference with a value, is the target's row there |
+| `insert`, and an `add`, into a table that holds references | is the key or a unique value taken (so a row both taken and pointing at nothing is `Taken` on both sides); then, for each reference with a value, is the target's row there: `select 1 from "books" where "id" = $1` |
 | `change`, `set` | the unique guards as before; for each reference column given a value, is the target's row there, unless the write touches no row; for each reference to a key column being given a value, does a row of the other table point at the old one |
 | `delete` | for each reference to the table, does a row of the other table point at a row to be removed |
 
@@ -1019,7 +1019,76 @@ transaction it is run again at a conflict or a connection lost before
 (`before` first), no row, `unfit`, a refusal before sending, and a refused
 add inside a transaction that then goes on.
 
-Not here yet: SQL text as a `Reading`.
+## SQL text through the ability (`Sql/Meant.sw`, SW-8054)
+
+A checked statement is run like any read: `checked.fetch values`, in
+`{Sql db, Fail}`. On a database the text is sent with its values apart
+and the answer read by its shape.
+
+**On the model a text has no meaning unless its author gives one**
+(D4209, provisional). Nothing in the library says what rows a text gives,
+so without a meaning the model fails, naming the text, and never answers
+empty (`Sql.Checked.fetchOnModel`): a test that reaches such a statement
+fails loudly, where an empty answer would pass a test for the wrong
+reason. With one, the model answers with it:
+
+```
+def heaviest: Sql.Meant Schema.current Depot Nat Top := heaviestText.meaning (places way depot =>
+  (way.arrange depot.parcels).filter (parcel => (depot.parcels.filter (.before parcel)).length < places)
+    |> .map (parcel => { owner = parcel.owner, tracking = parcel.tracking, grams = parcel.grams }))
+```
+
+`checked.meaning means` is a `Sql.Meant schema db input row`: the checked
+text and a plain function `input → Sql.Way → db → List row`. A database
+never sees the function and the model never reads the text; nothing
+checks one against the other. `meant.fetch values` is its
+`Sql.Reading`'s fetch, and `Sql.Meant.fetchOnModel` says that on the
+model it answers what the meaning says and leaves the state alone, which
+is where a proof starts. Queries only: there are no writes as text.
+
+`examples/accept/sql-service.sw` has the route: `GET /owners/heaviest`,
+each owner's heaviest parcel, by `row_number() over (partition by owner
+order by grams desc, id)`, which the pipes can't say. Its test runs on
+the model both ways round; a second test shows the same text without a
+meaning failing there; `topIsHeaviest` proves, from the meaning, that no
+parcel of the owner is heavier than the one answered; and the trial
+against a real PostgreSQL sends the route and compares the answer with
+the model's, which is the only check that text and meaning agree, and
+only on the trial's rows.
+
+**What the author's file shows.** The SQL, the row type and the meaning,
+and still two things more: the answer's shape (which field each column
+fills) and `fits = byDecision`. `Sql.written` took away the parameters'
+kinds (`given = Sql.Given.one.and Sql.Given.one` is now found from the
+input type). The other two need the compiler:
+- the shape needs a derived instance for a record of stored fields (there
+  is none for `Sql.Shape`, as `@[json]` is for JSON);
+- the proof of fit can be an automatic argument (`[auto fits:
+  written.faults schema = []]`), and the error for a wrong text is then
+  the fault itself, but only while the input is one value: with a pair
+  the automatic proof runs before the pair's instance is settled and
+  stops (`E-AUTO-STUCK`, "values that aren't known here"), where
+  `byDecision` at the same place decides it. One call that works for
+  some input types and not others would be worse than the line it saves.
+
+**`audit` lists meanings as trusted** (SW-8064). A definition gives a
+meaning when its body calls `Sql.Checked.meaning` or builds a `Sql.Meant`
+by hand (`crates/driver/src/meanings.rs`). `stitchwort audit FILE` lists
+the givers `main` reaches as a third kind of trust, beside operations and
+natives; `--trust` explains them, each with its place and the name of the
+definition that holds its text. And a theorem that depends on a giver,
+through its statement or its proof, is printed with a line for each, as
+`topIsHeaviest` is:
+
+```
+✓ topIsHeaviest
+    rests on the meaning `heaviest` (sql-service.sw:220) gives to the text `heaviestText`, which nothing checks against the text
+```
+
+It is found by the walk that finds a theorem's axioms, so it follows
+every definition the theorem mentions. A theorem about a meaning that is
+a parameter (the library's own `Sql.Meant.fetchOnModel`) rests on none.
+It is a note, not a failure: there is no allowlist of meanings.
 
 ## A key the database makes (SW-8004)
 

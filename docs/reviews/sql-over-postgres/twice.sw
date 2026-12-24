@@ -2,7 +2,7 @@
 -- State and a recording handled between the handler and the transaction
 -- (SW-7999): the continuation from Begin is resumed twice. Prints what the
 -- std test "on a run again…" expects, on whichever runner runs it.
-import Std (Clock, Fail, IO, Instant, List, Nat, Net, Postgres, Result, Sql, State, Text, Throw)
+import Std (Clock, Entropy, Fail, IO, Instant, List, Nat, Net, Postgres, Result, Sql, State, Text, Throw)
 import Std.Sql.Answer (Cells)
 import Std.Postgres.Status (Idle)
 
@@ -52,9 +52,10 @@ def script: List Net.Exchange := [
 ]
 
 def main (): {IO} () :=
-  let (said, left) := Clock.fixed (Instant.ofSeconds 0) (() =>
-    Net.expecting [script] (() =>
-      match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } noted) with
-        | Ok said => said
-        | Err why => "failed: ${why}"))
+  let (said, left) := Entropy.predictable 0 (() =>
+    Clock.fixed (Instant.ofSeconds 0) (() =>
+      Net.expecting [script] (() =>
+        match Fail.toResult (() => Sql.overPostgres Postgres.Tests.desk { tables = [] } noted) with
+          | Ok said => said
+          | Err why => "failed: ${why}")))
   IO.print "${said} (${left.length} unexpected)"

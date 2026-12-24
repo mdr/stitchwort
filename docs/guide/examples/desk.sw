@@ -183,3 +183,29 @@ theorem Desk.faithful: Json.IsFaithful Desk :=
 theorem Desk.fileReadBack ∀ (desk: Desk): Json.decodeText (Json.encodeText desk) = Ok desk :=
   Desk.faithful.textReadBack desk byComputing byComputing byComputing
 -- end read-back
+
+-- begin looking
+--| Looking writes nothing: whatever `GET` is asked of the service, at any
+--| address and whatever it knows, the disk is afterwards as it was. Proof
+--| idea: `Http.Routes.everyRespond` over the routes inside `respond`, the
+--| property being what `respond` does with the routes' answer (`service` is
+--| its body with `answer ()` where the routes were); the two `Post` routes
+--| don't take a `GET`, and the other only reads.
+theorem lookingWritesNothing ∀ (settings: Settings) (request: Request) (desk: Desk) (disk: Disk)
+    (looking: request.method = Get):
+    (Files.simulate disk (() => State.run desk (() => Http.answer (respond settings) request))).fst = disk :=
+  Http.Routes.everyRespond _ request
+    (answer =>
+      let service: () → {Throw ApiError, Fail, State Desk, Files} Response := () =>
+        settings.guard request
+        answer ()
+      (Files.simulate disk (() => State.run desk (() => Http.answer (_ => service ()) request))).fst = disk)
+    (rewrite looking)
+    (allowed => rewrite looking)
+    (
+      Http.Route.skips _ _ _ (rewrite looking),
+      Http.Route.onKeeps _ _ _ _ _ (id => rewrite looking then cases) (error refused => rewrite looking),
+      Http.Route.skips _ _ _ (rewrite looking),
+      ()
+    )
+-- end looking
