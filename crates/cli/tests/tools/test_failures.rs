@@ -183,6 +183,56 @@ fn a_failed_test_names_the_false_part_and_where_values_differ() {
     insta::assert_snapshot!("failed_parts", run(&dir, &["--no-cache"]));
 }
 
+/// SW-8255: a test that is false for an item of a list names the item, and
+/// shows what its comparison came to, also through a function of the
+/// program's.
+const ITEMS: &str = r##"import Std (Array, Fail, List, Nat, Set, Text)
+
+type Order = { id: Nat, lines: List Nat }
+
+def Order.fine (order: Order): Bool := order.lines.length < 3 && order.lines.all (line => line > 0)
+def small (n: Nat): Bool := n < 3
+def allSmall (numbers: List Nat): Bool := numbers.all small
+def odd (n: Nat): {Fail} Bool := if n == 0 then Fail.fail "zero" else n % 2 == 1
+
+test "all" := [1, 2, 3, 4].all (n => n < 3)
+test "all, equal" := [[1], [2, 3]].all (list => list.length == 1)
+test "all, one of two" := [1, 2].all (n => n > 0 && n != 2)
+test "all, a proposition" := [1, 2].all (n => n > 0 ∧ n = 1)
+test "all, by name" := [1, 2, 3].all small
+test "all, not a comparison" := [True, False].all (x => x)
+test "all of all" := [[1, 2], [3, 0]].all (list => list.all (n => n > 0))
+test "a helper" := allSmall [1, 5]
+test "records" := [{ id = 1, lines = [2] }, { id = 2, lines = [4, 0] }].all .fine
+test "under a let" :=
+  let limit := 2
+  [1, 2].all (n => n < limit)
+test "an operand" := small 1 && [7].all small
+test "characters" := "aBc".all (char => char != 'B')
+test "not strict" := [9].all (n => 10 <= n)
+test "strict, a numeral" := [9].all (n => n > 10)
+test "an array" := [3, 4].toArray.all (n => n < 4)
+test "a let's value" :=
+  let fine := [1, 2].all small && [5].all small
+  fine
+test "a long item" := [List.range 0 1000].all (list => list.isEmpty)
+test "any" := [1, 2, 3].any (n => n > 5)
+test "any of one" := [1].any (n => n > 5)
+test "any of none" := ([]: List Nat).any (n => n > 5)
+test "a set" := [1, 2].toSet.all (n => n == 1)
+test "not" := !([1, 2].all (n => n < 3))
+test "may fail" := [1, 2].all odd
+"##;
+
+#[test]
+fn a_failed_all_names_the_item_and_shows_its_comparison() {
+    let dir = folder_with("items", ITEMS);
+    let shown = run(&dir, &["--no-cache"]);
+    insta::assert_snapshot!("failed_items", shown);
+    // Every runner explains a failure alike.
+    assert_eq!(shown, run(&dir, &["--no-cache", "--reference"]));
+}
+
 /// SW-3736: a failing `match` shows the comparison of the arm that ran,
 /// as a comparison written outside the `match` does.
 const MATCHES: &str = r##"import Std (List, Result)

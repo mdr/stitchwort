@@ -967,8 +967,8 @@ fn failure_in(session: &Session, errors: &[Diagnostic]) -> String {
 }
 
 /// A failed test's `detail` (the values of a comparison's sides, and where
-/// they first differ) and `part` (which part of the test is false, when it
-/// isn't the whole), as the members of the test's object, each leading with
+/// they first differ), `part` (which part of the test is false, when it
+/// isn't the whole) and `notes`, as the members of the test's object, each leading with
 /// a comma.
 fn failure_json(failure: Option<&stitchwort_driver::driver::Failure>) -> String {
     let Some(failure) = failure else {
@@ -995,6 +995,10 @@ fn failure_json(failure: Option<&stitchwort_driver::driver::Failure>) -> String 
             p.line,
             p.column
         ));
+    }
+    if !failure.notes.is_empty() {
+        let notes: Vec<String> = failure.notes.iter().map(|n| json_string(n)).collect();
+        out.push_str(&format!(r#","notes":[{}]"#, notes.join(",")));
     }
     out
 }
@@ -1123,6 +1127,16 @@ mod tests {
             "{whole}"
         );
         assert!(!whole.contains(r#""part""#), "{whole}");
+        // An `all` names the item it is false for.
+        let item = test(
+            "import Std (List)\n\ntest \"small\" := [1, 5].all (n => n < 3)\n",
+            "",
+            true,
+        );
+        assert!(
+            item.contains(r#""notes":["the first item it is false for is `5`, at [1]""#),
+            "{item}"
+        );
     }
 
     #[test]

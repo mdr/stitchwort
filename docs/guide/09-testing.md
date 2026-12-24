@@ -86,14 +86,19 @@ test "parses strictly" := parseStrictly "1,x" == [1]
       right: 2
       in: List.length (parse "1,x") == 2  (failing/tests.sw:13:41)
   ✗ sorted              ran  (evaluated to False)
-  ✗ all small           ran  (evaluated to False)
+  ✗ all small           ran  (`<` is False)
+      left:  3
+      right: 3
+      in: n < 3  (failing/tests.sw:15:52)
+      note: the first item it is false for is `3`, at [2]
   ✗ parses strictly     ran  (failed: expected a whole number, got 'x')
 5 test(s): 0 passed, 5 failed (0 from the cache)
 ```
 
 - **"parses the example"** shows both lists and the path to the first difference (`[2]`; for nested values something like `[0].tags[2]`, with the two parts found there, or the two constructors if they differ). Two long texts are shown around the place they part. `Bytes` that are the UTF-8 of a text, such as a response's body, are shown as the text, `"{\"pence\":320}".utf8`, and compared as texts; other bytes as their length and first bytes in hex, `<3 bytes: ff 00 0d>`. A value of a type with a `Show` instance you wrote is shown by it, so a `Show` that hides a secret hides it here too.
 - **"both parts"** is an `&&` of comparisons: the failure names the first one that was false, with its text and position (`in:`).
-- **"sorted"** and **"all small"** are neither, so all the test can say is that the condition was `False`. When a test like that fails, rewrite it as a comparison to see the values: `parse "3,1,2" == [1, 2, 3]` would show what `parse` gave.
+- **"all small"** asks something of every item of a list: the failure names the first item it is false for, with its place in the list, and compares the two sides for that item. It does the same through a function of yours that calls `all`. For an `any` that finds nothing, it shows the list.
+- **"sorted"** is none of these, so all the test can say is that the condition was `False`. When a test like that fails, rewrite it as a comparison to see the values: `parse "3,1,2" == [1, 2, 3]` would show what `parse` gave.
 - **"parses strictly"** calls code that may fail ([below](#testing-effectful-code)), and it did: the test fails with the message.
 
 A test that is a `match` shows the comparison in the arm that ran, so `test "parses" := match parse text with | Ok tree => tree.dump == expected | Err _ => False` says what `tree.dump` was and what `expected` was, as `tree.dump == expected` would outside the `match`. (If the arm that ran is `Err _ => False`, or a guarded arm, there is no comparison to show.)

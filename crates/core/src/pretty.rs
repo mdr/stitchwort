@@ -865,6 +865,13 @@ pub fn term_for_message_full_bool_in(
     })
 }
 
+/// The operator (`==`, `!=`, `<` or `<=`) and the sides of `term`, if it is
+/// a `Bool` comparison as one elaborates.
+pub fn bool_comparison<'t>(g: &Ev, term: &'t Term) -> Option<(&'static str, &'t Term, &'t Term)> {
+    let (op, _, left, right) = Printer::new(g, None).operation(term)?;
+    matches!(op, "==" | "!=" | "<" | "<=").then_some((op, left, right))
+}
+
 /// The longest a term may be in a goal (docs/proposals/lsp-goal-holes.md
 /// §3.3): a goal is the one place the whole term matters.
 const GOAL_LIMIT: usize = 4000;
