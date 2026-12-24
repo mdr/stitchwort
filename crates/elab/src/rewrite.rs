@@ -1058,6 +1058,17 @@ pub(super) fn flip_mismatch(cx: &Ctx, proof: &Piped, dom: &Value) -> Diagnostic 
 /// Explicit arguments left off the end are unknowns, as if written `_`
 /// (`rewrite Nat.addComm` is `rewrite Nat.addComm _ _`).
 fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
+    // A `rewrite` inside the rule's own proof (`e (rewrite ok)`) is no rule
+    // of the `rewrite repeatedly` this one may be listed in: its failure
+    // skips nothing, so it takes every way a `rewrite` has.
+    let outer = std::mem::replace(&mut cx.failure_skips_rule, false);
+    let equation = elaborate_rule_proof(cx, rule, place);
+    cx.failure_skips_rule = outer;
+    equation
+}
+
+/// [`elaborate_rule`]'s work.
+fn elaborate_rule_proof(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equation> {
     if rule.unfold {
         return repeatedly::unfold_equation(cx, rule);
     }
