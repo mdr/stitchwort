@@ -826,7 +826,7 @@ With `signIn = Password secret` the client signs in by SCRAM-SHA-256: the passwo
 
 `Files` is the ability for the disk, separate from `IO`: a function whose row says only `{Files}` can read and write files and nothing else (it can't print), and its handler decides which files: a pretend disk in a test, the real one in `main`. `{IO}` promises nothing of the kind: it means everything outside the program, the disk included. It has four operations, each on a whole file or one folder, and each returns a `Result`, so a missing file is a value to handle rather than a crash:
 
-- `Files.read path` gives the file's text (`NotText` if its bytes aren't UTF-8);
+- `Files.read path` gives the file's text (`NotText` if its bytes aren't UTF-8). It reads ordinary files only: a pipe or a device is an `OtherError` at once, so use `IO.readAll`, not `/dev/stdin`, for standard input;
 - `Files.write (path, text)` replaces the file whole, or creates it, but never creates a folder. The text goes to a temporary file that is then renamed over the old one, so a program stopped halfway never leaves a half-written file;
 - `Files.list path` gives a folder's entries (`Entry`: a `name` and a `kind`, `File`, `Folder` or `Other`), sorted by name;
 - `Files.info path` gives a `FileInfo`: the `kind` and the `size` in bytes.

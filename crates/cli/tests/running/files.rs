@@ -376,6 +376,104 @@ def main(): {IO} () := Files.onDisk (() =>
     }
 }
 
+/// The longest [`output_in_time`] gives a run, which takes a few seconds:
+/// long enough for a loaded machine.
+#[cfg(unix)]
+const LONGEST_RUN: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// `command`'s output in `dir`, or a failed test if it takes over
+/// [`LONGEST_RUN`]: it is then ended, so that a run which waits for ever
+/// doesn't outlive the test.
+#[cfg(unix)]
+fn output_in_time(mut command: Command, dir: &Path) -> Output {
+    let mut child = command
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start stitchwort");
+    let started = std::time::Instant::now();
+    // What it says is far too short to fill a pipe before it ends.
+    while child.try_wait().expect("ask about the run").is_none() {
+        if started.elapsed() > LONGEST_RUN {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("still running after {LONGEST_RUN:?}: {command:?}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    child.wait_with_output().expect("the run's output")
+}
+
+/// A pipe nobody writes to is refused at once on every runner, by its own
+/// name and through a link, and so is a device; what is listed and told of
+/// a pipe is as for anything that is neither a file nor a folder. A file
+/// through a link is read, and one of `/proc`, which says it is empty.
+#[cfg(unix)]
+#[test]
+fn reading_a_pipe_nobody_writes_to_is_an_error_and_not_a_wait() {
+    let source = work_dir("pipe-source").join("pipe.sw");
+    std::fs::write(
+        &source,
+        r#"import Std (FileError, FileKind, Files, IO, List, Path, Result, Text)
+
+def say (path: Text): {Files, IO} () := match Files.read path.toPath with
+  | Ok text => IO.print (if text.length == 0 then "${path}: empty" else "${path}: read")
+  | Err error => IO.print "${error}"
+
+def isOther: FileKind → Bool := matches | FileKind.Other
+
+def main(): {IO} () := Files.onDisk (() =>
+  say "pipe"
+  say "to-pipe"
+  say "/dev/null"
+  say "to-file"
+  say "empty.txt"
+  say "/proc/self/status"
+  IO.print "${(Files.info "pipe".toPath).map (info => isOther info.kind)}"
+  IO.print "${(Files.list ".".toPath).map (found => found.map (.name))}")
+"#,
+    )
+    .expect("write the program");
+    let dir = work_dir("pipe");
+    let made = Command::new("mkfifo").arg(dir.join("pipe")).status();
+    assert!(made.expect("run mkfifo").success());
+    std::os::unix::fs::symlink("pipe", dir.join("to-pipe")).expect("link");
+    std::fs::write(dir.join("file.txt"), "ordinary").expect("write");
+    std::fs::write(dir.join("empty.txt"), "").expect("write");
+    std::os::unix::fs::symlink("file.txt", dir.join("to-file")).expect("link");
+    let proc = if cfg!(target_os = "linux") {
+        "/proc/self/status: read"
+    } else {
+        "/proc/self/status: no such file or folder"
+    };
+    let mut runners: Vec<&[&str]> = vec![&["--machine"], &["--reference"], &["--js"]];
+    if cfg!(feature = "native") {
+        runners.push(&["--native"]);
+    }
+    for flags in runners {
+        let mut command = common::cli_with("run", flags);
+        command.args(["--cache-dir", CACHE]).arg(&source);
+        let ran = output_in_time(command, &dir);
+        assert!(ran.status.success(), "{flags:?}: {}", text(&ran.stderr));
+        assert_eq!(
+            text(&ran.stdout),
+            format!(
+                "pipe: not a regular file, so it isn't read\n\
+                 to-pipe: not a regular file, so it isn't read\n\
+                 /dev/null: not a regular file, so it isn't read\n\
+                 to-file: read\n\
+                 empty.txt: empty\n\
+                 {proc}\n\
+                 Ok True\n\
+                 Ok [\"empty.txt\", \"file.txt\", \"pipe\", \"to-file\", \"to-pipe\"]\n"
+            ),
+            "{flags:?}"
+        );
+    }
+}
+
 /// `main` can't have `Files` in its own row: the error says what to write.
 #[test]
 fn a_main_with_files_in_its_row_is_told_to_wrap_its_body() {

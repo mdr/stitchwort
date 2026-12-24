@@ -250,9 +250,9 @@ pub const TABLE: &[Operation] = &[
     // The disk, for `Files.onDisk`: the answers' shapes are in
     // [`crate::files`], and Node's bodies are in [`crate::files::JS`],
     // which the JavaScript runner puts before its table.
-    // They don't count as waiting: a regular file answers at once, and the
-    // program's output was never written out before one. (A read of a pipe
-    // by its path can wait; nothing depends on what was printed before it.)
+    // They don't count as waiting: a regular file answers at once, and a
+    // read refuses anything else. (A write to a pipe by its path can wait
+    // for a reader; nothing depends on what was printed before it.)
     Operation {
         name: "file.read",
         does: "reads a file",
