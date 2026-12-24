@@ -1,0 +1,5 @@
+# expect-error: E-UNKNOWN-NAME
+# Shop.Tables declares `Items.table` and no type `Items`. Each of the other
+# files writes `Items.table` without `import Shop.Tables (Items)`, and is
+# told that line.
+sources: [src]

@@ -51,7 +51,6 @@ def Jobs.table: Sql.Table Shop Job :=
       |> .with (.bike)
       |> .with (.owner)
       |> .with (.done))
-    (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)
     |> .withReferrer Shop.chargeOf
@@ -60,7 +59,6 @@ def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
     (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
-    (whole := charge => byComputing)
     (key := (.job))
     |> .withReference Shop.chargeOf
 -- end tables

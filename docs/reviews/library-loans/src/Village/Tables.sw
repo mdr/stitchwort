@@ -34,7 +34,6 @@ def Books.table: Sql.Table Library Book :=
   Sql.table "books"
     (.books)
     (Sql.Shape.of ((id: Nat) (title: Text) => { id, title }) |> .with (.id) |> .with (.title))
-    (whole := book => byComputing)
     (key := (.id))
     |> .withReferrer Library.ofBook
 
@@ -42,7 +41,6 @@ def Readers.table: Sql.Table Library Reader :=
   Sql.table "readers"
     (.readers)
     (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
-    (whole := reader => byComputing)
     (key := (.id))
     |> .withReferrer Library.borrower
 
@@ -56,7 +54,6 @@ def Loans.table: Sql.Table Library Loan :=
       |> .with (.lent)
       |> .with (.due)
       |> .with (.returned))
-    (whole := loan => byComputing)
     (key := (.id))
     |> .withReference Library.ofBook
     |> .withReference Library.borrower

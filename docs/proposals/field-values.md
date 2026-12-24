@@ -362,7 +362,9 @@ Four things were tried, each in a small file first.
   parameter) is refused where it is declared: "a default must work for
   any values of the earlier parameters". It would take the compiler
   trying `r => byComputing` for an automatic `∀ … = …` (a language
-  change, not made here). So `whole` is still written.
+  change, not made here). So `whole` is still written. (Since SW-8113 it
+  isn't: the library asks for it as `Sql.Shape.Whole`, whose
+  decision `Sql.Shape.decWhole` compares by computing.)
 - **`set` and `delete` as `where`.** `table.set changes (.id) (Sql.is
   id)` and `table.delete (.id) (Sql.is id)`; the forms that take a
   condition are `setThat` and `deleteThat`, as `whereThat` is, and the

@@ -337,7 +337,7 @@ fn ambiguities(expr: &Expr, out: &mut Vec<Ambiguity>) {
         Expr::Bracketed(e, _) | Expr::NamedArg(_, e, ..) | Expr::Effect(_, e) => {
             ambiguities(e, out)
         }
-        Expr::Ann(e, _, _) => ambiguities(e, out),
+        Expr::Ann(e, _, _) | Expr::Field(e, ..) => ambiguities(e, out),
         Expr::Pi { dom, cod, .. } => {
             ambiguities(dom, out);
             ambiguities(cod, out);

@@ -9,6 +9,10 @@
 //! - the natives: definitions the runtime runs as code of its own, each
 //!   named by the definition it stands for, which is what proofs are about.
 //!
+//! And whether it may not end: whether `main`'s own type says `Partial`.
+//! That needs no search, since `Partial` can't be handled: whatever runs
+//! code that has it says it too.
+//!
 //! "Reaches" is as lowering finds it ([`stitchwort_rt::lower::reached`]), so
 //! it errs on the side of listing: an operation in a branch never taken is
 //! listed. A handler's clause is counted only for an operation of its
@@ -49,6 +53,8 @@ pub struct Native {
 /// What a program trusts beyond the kernel.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Trust {
+    /// Whether `main`'s type says `Partial`, so that nothing shows it ends.
+    pub partial: bool,
     /// What it can do outside itself, `IO`'s own operations first.
     pub operations: Vec<Operation>,
     /// Definitions that call `IO.host` with a name worked out at run time,
@@ -115,6 +121,7 @@ impl Session {
             .map(|giver| marks.describe(self, g, giver))
             .collect();
         Ok(Trust {
+            partial: main.partial,
             meanings,
             operations,
             unnamed: {
@@ -137,6 +144,11 @@ impl Trust {
     pub fn summary(&self) -> String {
         let mut out =
             String::from("What `main` trusts beyond the kernel (each explained by `--trust`):\n");
+        if self.partial {
+            out.push_str(
+                "  it may not end: the type of `main` says `Partial`, so nothing shows that it does\n",
+            );
+        }
         if self.operations.is_empty() && self.unnamed.is_empty() {
             out.push_str("  outside itself, it can do nothing: it performs no operation of `IO`\n");
         } else {
@@ -171,8 +183,17 @@ impl Trust {
         let mut out = String::from(
             "What `main` trusts beyond the kernel\n\n\
              The kernel checks every definition and proof. These things about a running\n\
-             program are outside what it checks.\n\n\
-             1. What the program can do outside itself. A program touches the world only\n   \
+             program are outside what it checks.\n\n",
+        );
+        if self.partial {
+            out.push_str(
+                "It may not end: the type of `main` says `Partial`, as the type of any code that\n\
+                 runs something not shown to finish must. A server that runs until it is stopped\n\
+                 is one such program; a loop that never ends by mistake would be another.\n\n",
+            );
+        }
+        out.push_str(
+            "1. What the program can do outside itself. A program touches the world only\n   \
              through the operations below. One is listed if code that `main` can reach\n   \
              performs it, even in a branch it never takes. Of what a handler does, the\n   \
              part for one operation of its ability counts only if the program's code\n   \

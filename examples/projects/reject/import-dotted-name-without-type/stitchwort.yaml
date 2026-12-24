@@ -1,0 +1,4 @@
+# expect-error: E-IMPORT-UNKNOWN
+# `import N (T.f)` is for a function added to a type. `Items` is no type,
+# only the first part of names, and the error says to import that.
+sources: [src]

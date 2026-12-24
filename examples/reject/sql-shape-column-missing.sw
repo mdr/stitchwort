@@ -14,6 +14,5 @@ def Jobs.table: Sql.Table Shop Job :=
     (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
       |> .with (.id)
       |> .with (.bike))
-    (whole := job => byComputing)
     (key := (.id))
     |> .withMade (.id)

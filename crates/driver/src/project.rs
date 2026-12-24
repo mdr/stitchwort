@@ -26,6 +26,7 @@ const PARSE_ERROR: &str = "E-PARSE";
 const NAMESPACE_NOT_FIRST: &str = "E-NAMESPACE-NOT-FIRST";
 
 /// Which namespaces a command needs.
+#[derive(Clone)]
 pub enum Target {
     Everything,
     Namespaces(Vec<String>),
@@ -477,6 +478,7 @@ impl Session {
                 let mut warnings = warnings.clone();
                 let styled: Vec<_> = ns.files.iter().copied().zip(ns.modules()).collect();
                 self.statement_style(&mut warnings, &styled);
+                stitchwort_elab::progress::note_finished(name, &warnings);
                 diagnostics.extend(warnings);
                 continue;
             }
@@ -647,7 +649,13 @@ impl Session {
         let found = self
             .elab
             .elaborate_namespace(Some(name), &units, Some(&dependencies));
-        self.namespace_outcome(ns, first_new_def, found)
+        let checked = self.namespace_outcome(ns, first_new_def, found);
+        // The recovered declarations of a file that doesn't parse are a
+        // guess, and an interface pass leaves the proofs for later.
+        if ns.parse_errors.is_empty() && !self.elab.interface_pass_of(name) {
+            stitchwort_elab::progress::note_finished(name, &checked.0);
+        }
+        checked
     }
 
     /// The rewind test's hook: check the namespace, rewind, so that it is

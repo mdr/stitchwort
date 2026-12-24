@@ -2321,6 +2321,49 @@ def offset: Int := shifted 1 2
     );
 }
 
+/// `named-arguments` leaves alone the parts of a date or a time in the order
+/// they are written, whatever the function is called; another order, a gap or
+/// lengths of time still fire (SW-8160).
+#[test]
+fn named_arguments_stays_quiet_on_the_parts_of_a_date_or_a_time() {
+    let quiet = r#"import Std (Date, Instant, Nat)
+
+def christmas: Date := Date.of 2026 12 24
+
+def placed: Instant := Instant.at christmas 14 8 1
+
+def sinceMidnight (hour minute: Nat): Nat := hour * 60 + minute
+
+def lunch: Nat := sinceMidnight 12 30
+"#;
+    let codes = lint_codes("dates.sw", quiet);
+    assert!(!codes.contains(&"L-NAMED-ARGUMENTS"), "{codes:?}");
+    let loud = r#"import Std (Nat)
+
+def backwards (day month: Nat): Nat := month * 31 + day
+
+def apart (hour second: Nat): Nat := hour * 3600 + second
+
+def lasting (hours minutes: Nat): Nat := hours * 60 + minutes
+
+def among (month day limit: Nat): Nat := (month * 31 + day) % (limit + 1)
+
+def one: Nat := backwards 3 4
+
+def two: Nat := apart 3 4
+
+def three: Nat := lasting 3 4
+
+def four: Nat := among 3 4 5
+"#;
+    let codes = lint_codes("not-dates.sw", loud);
+    assert_eq!(
+        codes.iter().filter(|c| **c == "L-NAMED-ARGUMENTS").count(),
+        4,
+        "{codes:?}"
+    );
+}
+
 /// The conjunction-record note names the definition the facts come from: a
 /// parameter's type, or the theorem the chain is taken from (SW-6839, T-C1).
 #[test]
