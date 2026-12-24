@@ -1,23 +1,5 @@
 -- Chapter 12: a service whose handlers ask another service, over a connection it makes itself.
-import Std (
-  Bytes,
-  Clock,
-  Duration,
-  Emit,
-  Fail,
-  Http,
-  IO,
-  Instant,
-  List,
-  Nat,
-  Net,
-  Option,
-  Pair,
-  Result,
-  Socket,
-  Text,
-  Throw
-)
+import Std (Bytes, Duration, Fail, Http, IO, List, Nat, Net, Option, Result, Socket, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Response, Route, Status)
 import Std.Http.Method (Get)
 import Std.Net.Received (Arrived)
@@ -71,7 +53,7 @@ def respond (request: Http.Request): {Throw ApiError, Fail, Stock} Response :=
       Route.on Get Paths.item (item =>
         match Stock.count item with
           | Ok count => Http.ok "${count} in stock"
-          | Err _ => Http.refuse (Status.of 503) "warehouse_down" "the warehouse isn't answering")
+          | Err _ => Http.refuse Status.serviceUnavailable "warehouse_down" "the warehouse isn't answering")
     ]
     request
 -- end respond
@@ -94,31 +76,12 @@ type Ran = {
 --| each `accept` and each `connect`: a caller of the service, then the
 --| warehouse it calls for that caller's request.
 def served (faults: Net.Faults) (peers: List (List Net.Step)): {Partial} Ran :=
-  let ((_, after), seconds) := Clock.fixed (Instant.ofSeconds 0) (() =>
-    let ran := Net.scriptedTimed faults peers (() =>
-      Emit.toListIn (() =>
-        Fail.toResult (() =>
-          Stock.overNet (() =>
-            Http.serveOver
-              {
-                now = () => Clock.now (),
-                elapsed = () => Clock.elapsed (),
-                pause = duration => Clock.pause duration,
-                say = line => Emit.emit line
-              }
-              Net.Interface.Loopback
-              8080
-              {}
-              (request => Http.outcome respond request)))))
-    (ran, (Clock.elapsed ()).toMillis / 1000))
-  let heard := (peer: Net.Caller) => (Bytes.concat peer.got).toTextLossy
-  let callers := after.filter (peer => peer.connectedTo == None)
-  let called := after.filter (peer => peer.connectedTo != None)
+  let ran := Http.Test.scripted peers (faults := faults) (() => Stock.overNet (() => Http.Test.serve respond))
   {
-    answered = callers.map (peer => ((heard peer).splitOnce "\r\n").map (.fst) |> .getOr (heard peer)),
-    asked = called.map heard,
-    called = called.filterMap (peer => peer.connectedTo.map (.host)),
-    seconds
+    answered = ran.statuses,
+    asked = ran.called.map .heard,
+    called = ran.called.filterMap (.connectedTo.map (.host)),
+    seconds = ran.elapsed.toMillis / 1000
   }
 
 def caller: List Net.Step := [Says "GET /stock/nails HTTP/1.1\r\nHost: shop\r\n\r\n".utf8]

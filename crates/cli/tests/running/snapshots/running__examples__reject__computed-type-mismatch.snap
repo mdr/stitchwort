@@ -1,0 +1,37 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-FOLD] Hint: this definition is a right fold: write it with `List.foldRight`
+    ╭─[ reject/computed-type-mismatch.sw:14:5 ]
+    │
+ 14 │ def CellAt (name: Text): List Column → Type
+    │     ───┬──  
+    │        ╰──── `CellAt name rest` is `rest.foldRight z (column acc => …)`
+ 15 │   | [] => ()
+    │           ─┬  
+    │            ╰── `z`, what the empty list gives
+ 16 │   | [column, ..rest] => Pick (column.name == name) (Pick column.nullable (Option Nat) Nat) (CellAt name rest)
+    │                         ──────────────────────────────────────────┬─────────────────────────────────────────  
+    │                                                                   ╰─────────────────────────────────────────── the step, `…` above, with `acc` for this call on `rest`
+    │ 
+    │ Note: `List.foldRight xs initial step` runs `step` over the list from the right, stack-safe; where `map`, `filter`, `sumBy`, `all` or `any` says it, prefer that. There is no quick fix: the definition becomes another term, so proofs that use its equations (`f.eq1`, `f.eq2`, `match induct`) or compute it need restating with `List.foldRight`'s lemmas, and a definition kept recursive for its proofs can stay as it is (`@[allow "fold"]`)
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/computed-type-mismatch.sw:18:55 ]
+    │
+ 18 │ def courierOf (cell: CellAt "courier" schema): Nat := cell
+    │                                                       ──┬─  
+    │                                                         ╰─── expected `Nat`, but this has type `CellAt "courier" schema`
+    │ 
+    │ Note: `CellAt "courier" schema` is `Option Nat`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/computed-type-mismatch.sw:20:67 ]
+    │
+ 20 │ def gramsOf (cells: List (CellAt "courier" schema)): List Text := cells
+    │                                                                   ──┬──  
+    │                                                                     ╰──── expected `List Text`, but this has type `List (CellAt "courier" schema)`
+    │ 
+    │ Note: `CellAt "courier" schema` is `Option Nat`
+────╯

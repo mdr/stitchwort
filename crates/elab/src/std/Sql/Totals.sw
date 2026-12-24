@@ -37,7 +37,7 @@ type Sql.Total (row: Type) (a: Type) = {
 def Sql.count: Sql.Total row Nat := { text = "count(*)", of = .length, stored = Sql.Stored.the }
 
 --| How many rows have a value here that is not null: `count(column)`.
---| Of a left join's right side (`column.ifAny.counted`) it is how many
+--| Of a left join's right side (`(Sql.ifAny (.id)).counted`) it is how many
 --| right rows there are, 0 for a left row with none.
 def Sql.Expr.counted [auto stored: Sql.Stored a] (expr: Sql.Expr row a): Sql.Total row Nat := {
   text = "count(${expr.text})",
@@ -234,18 +234,18 @@ def Sql.Groups.run (groups: Sql.Groups db k t) (state: db): List (Sql.Group k t)
 --| What is sent.
 def Sql.Groups.statement (groups: Sql.Groups db k t): Sql.Statement := groups.listed.statement
 
---| A group's key, to order groups by: `.orderBy Sql.byKey.ascending`.
+--| A group's key, to order groups by: `.ordered Sql.byKey.ascending`.
 --| Sent as the answer's first column.
 def Sql.byKey: Sql.Expr (Sql.Group k t) k :=
   { text = "1", column = { name = "1", get = .key, put = group x => { group | key = x } }, ordinal = True }
 
---| A group's total, to order groups by: `.orderBy Sql.byTotal.descending`.
+--| A group's total, to order groups by: `.ordered Sql.byTotal.descending`.
 --| Sent as the answer's second column.
 def Sql.byTotal: Sql.Expr (Sql.Group k t) t :=
   { text = "2", column = { name = "2", get = .total, put = group x => { group | total = x } }, ordinal = True }
 
 --| The groups in the given order.
-def Sql.Groups.orderBy (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group k t)):
+def Sql.Groups.ordered (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group k t)):
     Sql.Ordered db (Sql.Group k t) (Sql.Group k t) :=
   {
     name = groups.name,
@@ -260,34 +260,35 @@ def Sql.Groups.orderBy (groups: Sql.Groups db k t) (order: Sql.Order (Sql.Group 
   }
 
 test "Sql: a count of no rows is 0, a sum of none is null, and sumOrZero says 0" :=
-  let none := Sql.Example.table.all.where (Sql.Example.a.atLeast 99)
+  let none := Sql.Example.table.all.where Sql.Example.a (Sql.orMore 99)
   (none.total Sql.count).run Sql.Example.rows == 0
-    ∧ (none.total Sql.Example.a.expr.sum).run Sql.Example.rows == None
-    ∧ (none.total Sql.Example.a.expr.sumOrZero).run Sql.Example.rows == 0
-    ∧ (none.total Sql.Example.a.expr.least).run Sql.Example.rows == None
-    ∧ (none.total Sql.Example.a.expr.sum).statement
+    ∧ (none.total (Sql.the Sql.Example.a).sum).run Sql.Example.rows == None
+    ∧ (none.total (Sql.the Sql.Example.a).sumOrZero).run Sql.Example.rows == 0
+    ∧ (none.total (Sql.the Sql.Example.a).least).run Sql.Example.rows == None
+    ∧ (none.total (Sql.the Sql.Example.a).sum).statement
       == { text = "select cast(sum(\"a\") as bigint) from \"pairs\" where \"a\" >= $1", values = [Whole 99] }
 
 test "Sql: totals pass over nulls" :=
   let all := Sql.Example.table.all
   (all.total Sql.count).run Sql.Example.rows == 5
-    ∧ (all.total Sql.Example.b.expr.counted).run Sql.Example.rows == 3
-    ∧ (all.total Sql.Example.b.expr.sum).run Sql.Example.rows == Some 11
-    ∧ (all.total Sql.Example.b.expr.least).run Sql.Example.rows == Some 1
-    ∧ (all.total Sql.Example.b.expr.greatest).run Sql.Example.rows == Some 9
-    ∧ (all.where Sql.Example.b.isNull |> .total Sql.Example.b.expr.sum).run Sql.Example.rows == None
+    ∧ (all.total (Sql.the Sql.Example.b).counted).run Sql.Example.rows == 3
+    ∧ (all.total (Sql.the Sql.Example.b).sum).run Sql.Example.rows == Some 11
+    ∧ (all.total (Sql.the Sql.Example.b).least).run Sql.Example.rows == Some 1
+    ∧ (all.total (Sql.the Sql.Example.b).greatest).run Sql.Example.rows == Some 9
+    ∧ (all.where Sql.Example.b Sql.isNull |> .total (Sql.the Sql.Example.b).sum).run Sql.Example.rows == None
 
 test "Sql: rows with a null key are one group" :=
-  let groups := Sql.Example.table.all.groupBy Sql.Example.b.expr Sql.Example.a.expr.sum |> .orderBy Sql.byKey.ascending
+  let groups :=
+    Sql.Example.table.all.groupBy (Sql.the Sql.Example.b) (Sql.the Sql.Example.a).sum |> .ordered Sql.byKey.ascending
   groups.run Sql.Example.rows
     == [{ key = Some 1, total = Some 5 }, { key = Some 9, total = Some 4 }, { key = None, total = Some 6 }]
     ∧ groups.statement.text == "select \"b\", cast(sum(\"a\") as bigint) from \"pairs\" group by \"b\" order by 1"
 
 test "Sql: a bound on a total, a null total being within none" :=
   let groups :=
-    Sql.Example.table.all.groupBy Sql.Example.a.expr Sql.Example.b.expr.sum
+    Sql.Example.table.all.groupBy (Sql.the Sql.Example.a) (Sql.the Sql.Example.b).sum
       |> .having (Sql.atMost 5)
-      |> .orderBy Sql.byKey.descending
+      |> .ordered Sql.byKey.descending
   groups.run Sql.Example.rows == [{ key = 3, total = Some 1 }, { key = 2, total = Some 1 }]
     ∧ groups.statement
       == {
@@ -297,8 +298,9 @@ test "Sql: a bound on a total, a null total being within none" :=
 
 test "Sql: over a left join, count(*) counts the row with no right row and a counted right column doesn't" :=
   let joined := Sql.Example.table.all.leftJoin Sql.Example.table.all Sql.Example.below
-  let star := joined.groupBy Sql.Example.a.ofLeft Sql.count |> .orderBy Sql.byKey.ascending
-  let counted := joined.groupBy Sql.Example.a.ofLeft Sql.Example.a.ifAny.counted |> .orderBy Sql.byKey.ascending
+  let star := joined.groupBy (Sql.ofLeft Sql.Example.a) Sql.count |> .ordered Sql.byKey.ascending
+  let counted :=
+    joined.groupBy (Sql.ofLeft Sql.Example.a) (Sql.ifAny Sql.Example.a).counted |> .ordered Sql.byKey.ascending
   (star.run Sql.Example.rows).map .total == [2, 1, 1, 1, 1]
     ∧ (counted.run Sql.Example.rows).map .total == [2, 0, 0, 0, 0]
     ∧ counted.statement.text
@@ -306,8 +308,8 @@ test "Sql: over a left join, count(*) counts the row with no right row and a cou
 
 test "Sql: groups ordered by their total, nulls first when descending" :=
   let groups :=
-    Sql.Example.table.all.groupBy Sql.Example.a.expr Sql.Example.b.expr.greatest
-      |> .orderBy Sql.byTotal.descending
+    Sql.Example.table.all.groupBy (Sql.the Sql.Example.a) (Sql.the Sql.Example.b).greatest
+      |> .ordered Sql.byTotal.descending
       |> .thenBy Sql.byKey.ascending
       |> .limit 3
   (groups.run Sql.Example.rows).map .key == [1, 5, 4]
@@ -316,9 +318,9 @@ test "Sql: groups ordered by their total, nulls first when descending" :=
 test "Sql: a total's cell is read by its type, whatever its column is called" :=
   let all := Sql.Example.table.all
   (all.total Sql.count).read [{ name = "count", number = 20, text = Some "5" }] == Ok 5
-    ∧ (all.total Sql.Example.b.expr.sum).read [{ name = "sum", number = 20, text = None }] == Ok None
-    ∧ (all.total Sql.Example.b.expr.sum).read [{ name = "sum", number = 20, text = Some "11" }] == Ok (Some 11)
-    ∧ (all.total Sql.Example.b.expr.sum).read [{ name = "sum", number = 1700, text = Some "11" }]
+    ∧ (all.total (Sql.the Sql.Example.b).sum).read [{ name = "sum", number = 20, text = None }] == Ok None
+    ∧ (all.total (Sql.the Sql.Example.b).sum).read [{ name = "sum", number = 20, text = Some "11" }] == Ok (Some 11)
+    ∧ (all.total (Sql.the Sql.Example.b).sum).read [{ name = "sum", number = 1700, text = Some "11" }]
       == Err {
         table = "pairs",
         column = "cast(sum(\"b\") as bigint)",
@@ -327,7 +329,7 @@ test "Sql: a total's cell is read by its type, whatever its column is called" :=
     ∧ all.any.read [{ name = "exists", number = 16, text = Some "t" }] == Ok True
 
 test "Sql: a group is read as its key, then its total" :=
-  let groups := Sql.Example.table.all.groupBy Sql.Example.b.expr Sql.Example.a.expr.sum
+  let groups := Sql.Example.table.all.groupBy (Sql.the Sql.Example.b) (Sql.the Sql.Example.a).sum
   groups.read [{ name = "b", number = 20, text = None }, { name = "sum", number = 20, text = Some "6" }]
     == Ok { key = None, total = Some 6 }
 
@@ -337,7 +339,7 @@ def Sql.Total.cell (total: Sql.Total row a) (name: Text) (x: a): Sql.Cell :=
   { name, number = total.stored.kind.number, text = (total.stored.write x).sent }
 
 test "Sql: a bound past bigint is settled without sending it" :=
-  let groups := Sql.Example.table.all.groupBy Sql.Example.a.expr Sql.Example.b.expr.sum
+  let groups := Sql.Example.table.all.groupBy (Sql.the Sql.Example.a) (Sql.the Sql.Example.b).sum
   let past := 9223372036854775808
   (groups.having (Sql.atLeast past)).listed.statement
     == { text = "select \"a\", cast(sum(\"b\") as bigint) from \"pairs\" group by \"a\" having (false)", values = [] }
@@ -346,18 +348,23 @@ test "Sql: a bound past bigint is settled without sending it" :=
         text = "select \"a\", cast(sum(\"b\") as bigint) from \"pairs\" group by \"a\" having (cast(sum(\"b\") as bigint) is not null)",
         values = []
       }
-    ∧ ((groups.having (Sql.atMost past)).listed.run [(1, Some 4), (2, None)]).map .key == [1]
+    ∧ ((groups.having (Sql.atMost past)).listed.run [{ a = 1, b = Some 4 }, { a = 2, b = None }]).map .key == [1]
 
 test "Sql: groups in their text keys' order by code point, and a text total" :=
-  let word: Sql.Column (Nat, Option Nat) Text :=
-    { name = "w", get = r => if r.fst == 1 then "apple" else "Zebra", put = r x => r }
-  let groups := Sql.Example.table.all.groupBy word.expr Sql.count
-  (groups.orderBy Sql.byKey.byCodePoint.ascending).statement.text
+  let word: Sql.Expr Sql.Example.Pair Text :=
+    { text = "\"w\"", column = { name = "w", get = r => if r.a == 1 then "apple" else "Zebra", put = r x => r } }
+  let groups := Sql.Example.table.all.groupBy word Sql.count
+  (groups.ordered Sql.byKey.byCodePoint.ascending).statement.text
     == "select \"w\", count(*) from \"pairs\" group by \"w\" order by 1 using ~<~"
-    ∧ (groups.orderBy Sql.byKey.byCodePoint.descending).statement.text
+    ∧ (groups.ordered Sql.byKey.byCodePoint.descending).statement.text
       == "select \"w\", count(*) from \"pairs\" group by \"w\" order by 1 using ~>~"
-    ∧ ((groups.orderBy Sql.byKey.byCodePoint.ascending).run [(1, None), (2, None), (3, None)]).map .key
+    ∧ ((groups.ordered Sql.byKey.byCodePoint.ascending).run [
+          { a = 1, b = None },
+          { a = 2, b = None },
+          { a = 3, b = None }
+        ]).map .key
       == ["Zebra", "apple"]
     ∧ (Sql.Example.table.all.total word.byCodePoint.least).statement.text
       == "select min(\"w\" collate \"C\") from \"pairs\""
-    ∧ (Sql.Example.table.all.total word.byCodePoint.greatest).run [(1, None), (2, None)] == Some "apple"
+    ∧ (Sql.Example.table.all.total word.byCodePoint.greatest).run [{ a = 1, b = None }, { a = 2, b = None }]
+      == Some "apple"

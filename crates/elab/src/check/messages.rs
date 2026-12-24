@@ -1047,7 +1047,30 @@ impl<'e> Ctx<'e> {
         let (Ok(fe), Ok(ff)) = (force(&g, expected.clone()), force(&g, found.clone())) else {
             return;
         };
-        if depth == 0 || !same_type_head(&fe, &ff) {
+        if depth == 0 {
+            return;
+        }
+        if !same_type_head(&fe, &ff) {
+            // A type computed from values (`CellAt "courier" schema`) is
+            // what the mismatch is about, whatever its head: its text names
+            // the column, and only what it computes to says why it doesn't
+            // fit (SW-7962).
+            for (side, forced) in [(expected, &fe), (found, &ff)] {
+                if self.computed_from_values(side) {
+                    let shown = self.show(side);
+                    let full = self.show_unfolded(forced);
+                    let short = |text: &str| text.chars().count() <= LONG_MISMATCH;
+                    let note = format!("`{shown}` is `{full}`");
+                    if shown != full
+                        && full != "…"
+                        && short(&shown)
+                        && short(&full)
+                        && !notes.contains(&note)
+                    {
+                        notes.push(note);
+                    }
+                }
+            }
             return;
         }
         let mut name = |alias: &Value, unfolded: &Value| {
@@ -1092,6 +1115,30 @@ impl<'e> Ctx<'e> {
                 }
             }
         }
+    }
+
+    /// Whether `value` is a call, kept as written, that gives a type of
+    /// data and takes a value, not only types: a type computed from data,
+    /// where `Q` or `Pair a` only names one. Not a proposition, whose
+    /// unfolding is its definition, and not a value compared inside a type.
+    fn computed_from_values(&self, value: &Value) -> bool {
+        let Value::Call(id, spine, _) = value else {
+            return false;
+        };
+        let g = self.g();
+        let mut ty = g.def(*id).ty_value().clone();
+        let mut takes_value = false;
+        for _ in 0..spine.len() {
+            let Ok(Value::Pi(_, _, domain, codomain, _)) = force(&g, ty) else {
+                return false;
+            };
+            takes_value |= !matches!(force(&g, (*domain).clone()), Ok(Value::Sort(_)));
+            let Ok(next) = codomain.apply(&g, Value::dummy_var()) else {
+                return false;
+            };
+            ty = next;
+        }
+        takes_value && matches!(force(&g, ty), Ok(Value::Sort(sort)) if sort != Sort::Prop)
     }
 
     /// D230: inside a generalised `match`, a mismatch whose types still

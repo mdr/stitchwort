@@ -268,7 +268,10 @@ impl NameMap {
         {
             return Some(renamed);
         }
-        for m in self.ctors.iter().chain(&self.ops).chain(&self.fields) {
+        let members = (self.ctors.iter().map(|m| (m, false)))
+            .chain(self.ops.iter().map(|m| (m, false)))
+            .chain(self.fields.iter().map(|m| (m, true)));
+        for (m, field) in members {
             let Some(rest) = name
                 .strip_prefix(m.owner.as_str())
                 .and_then(|r| r.strip_prefix('.'))
@@ -287,6 +290,10 @@ impl NameMap {
                 .filter(|tail| tail.is_empty() || tail.starts_with('%'))
             {
                 format!("%{}{tail}", m.new)
+            } else if let Some(parts) = component.strip_prefix('%')
+                && let Some(renamed) = mark_part_renamed(parts, m, field)
+            {
+                renamed
             } else {
                 continue;
             };
@@ -294,6 +301,27 @@ impl NameMap {
         }
         None
     }
+}
+
+/// A mark's generated name for a member (`%json%field%owner`, or
+/// `%json%field%Circle%radius` for a constructor's field), given without
+/// its first `%`, after the rename `m`: a field is its last part, a
+/// constructor any part after the mark's own two. `None` if it names
+/// neither.
+fn mark_part_renamed(parts: &str, m: &MemberRename, field: bool) -> Option<String> {
+    let mut parts: Vec<&str> = parts.split('%').collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let last = parts.len() - 1;
+    let mut changed = false;
+    for (i, part) in parts.iter_mut().enumerate().skip(2) {
+        if *part == m.old && (!field || i == last) {
+            *part = &m.new;
+            changed = true;
+        }
+    }
+    changed.then(|| format!("%{}", parts.join("%")))
 }
 
 /// `name` with segment `old` of its equation branch renamed to `new`, if
@@ -397,6 +425,18 @@ impl Problems {
     /// "renaming `h` to `n` would change what `step` means
     /// (src/Day05.sw, line 12)".
     pub fn describe(&self, doing: &str) -> Vec<String> {
+        self.describe_renamed(doing, None)
+    }
+
+    /// [`Self::describe`] for a rename of the members in `names`. What a
+    /// mark such as `@[json]` generated for a type is spoken of as the
+    /// type's and the mark's, in one line for all of it; with `names`, a
+    /// renamed field or constructor of that type is named as the key or
+    /// tag that would change, with the attribute that keeps it.
+    pub fn describe_renamed(&self, doing: &str, names: Option<&NameMap>) -> Vec<String> {
+        use stitchwort_elab::marks::Mark;
+        let short = |full: &str| full.rsplit('.').next().unwrap_or(full).to_string();
+        let mut marked: Vec<(&str, &str)> = Vec::new();
         let mut out = Vec::new();
         for d in &self.diagnostics {
             let what = match d.severity {
@@ -415,8 +455,48 @@ impl Problems {
                 (Some(path), Some(range)) => format!(" ({path}, line {})", range[0] + 1),
                 _ => format!(" (in `{}`)", c.namespace),
             };
+            if let Some((mark, ty)) = Mark::generated_for(&c.name) {
+                if marked.contains(&(mark.name, ty)) {
+                    continue;
+                }
+                marked.push((mark.name, ty));
+                let member = names.and_then(|names| {
+                    // `ty` is as named in its namespace, an owner in full.
+                    let full = format!("{}.{ty}", c.namespace);
+                    let of = |ms: &'_ [MemberRename]| {
+                        (ms.iter().find(|m| m.owner == ty || m.owner == full))
+                            .map(|m| (m.old.clone(), m.new.clone()))
+                    };
+                    of(&names.fields)
+                        .map(|m| (m, "key", "field"))
+                        .or_else(|| of(&names.ctors).map(|m| (m, "tag", "constructor")))
+                });
+                let ty = short(ty);
+                out.push(match member {
+                    Some(((old, new), what, member)) => format!(
+                        "{doing} would change what `@[{mark}]` writes and reads for `{ty}`{at}: the \
+                         {what} `{old}` would become `{new}`; to keep it, write \
+                         `@[{attr} \"{old}\"]` before the {member} first, and the rename then \
+                         changes only the name",
+                        mark = mark.name,
+                        attr = mark.rename,
+                    ),
+                    None => format!(
+                        "{doing} would change what `@[{}]` writes and reads for `{ty}`{at}",
+                        mark.name
+                    ),
+                });
+                continue;
+            }
             let because = match &c.uses {
-                Some(other) => format!(", because it uses `{other}`"),
+                Some(other) => match Mark::generated_for(other) {
+                    Some((mark, ty)) => format!(
+                        ", because it uses what `@[{}]` writes and reads for `{}`",
+                        mark.name,
+                        short(ty)
+                    ),
+                    None => format!(", because it uses `{other}`"),
+                },
                 None => String::new(),
             };
             if c.undecided {
