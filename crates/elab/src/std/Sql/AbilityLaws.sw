@@ -29,6 +29,30 @@ theorem Sql.Rows.fetchAllowed ∀ (rows: Sql.Rows db row) (way: Sql.Way) (state:
     rows.Allows state (rows.reading.means way state) :=
   way.arrangePerm (rows.rows state)
 
+--| The model answers a one-answer read with the answer a database gives,
+--| whichever way round.
+theorem Sql.One.fetchAllowed ∀ (one: Sql.One db a) (way: Sql.Way) (state: db):
+    one.Allows state (one.reading.means way state) :=
+  byComputing
+
+--| The first row a query answers is one of its rows.
+theorem Sql.Query.firstFrom ∀ [auto eq: DecEq row] (query: Sql.Query db row) (way: Sql.Way) (state: db) (r: row)
+    (found: query.first.means way state = Some r):
+    r ∈ query.rows state :=
+  match arranged: way.arrange (query.rows state) with
+    | [head, ..rest] =>
+      let same: head = r := Option.someInjective found
+      List.memPerm _ _ (way.arrangePerm (query.rows state)) r (rewrite arranged, same then Inl byComputing)
+
+--| A query whose first row is `None` has no rows.
+theorem Sql.Query.firstNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state: db)
+    (none: query.first.means way state = None):
+    query.rows state = [] :=
+  match arranged: way.arrange (query.rows state) with
+    | [] =>
+      let same := List.permLength _ _ (way.arrangePerm (query.rows state))
+      List.lengthZero _ (rewrite arranged at same then same.flipped)
+
 --| Whichever way the model answers the groups, it is an answer a
 --| database may give.
 theorem Sql.Groups.fetchAllowed ∀ (groups: Sql.Groups db k t) (way: Sql.Way) (state: db):
@@ -166,7 +190,28 @@ test "Sql: a join, chosen columns, a total and groups are fetched" :=
         (all.orderBy Sql.Example.a.descending |> .limit 2).fetch.map .fst,
         (all.groupBy Sql.Example.b.expr Sql.count).fetch.length
       )))
-  outcome.snd == Ok ([(2, 1), (3, 1)], [1, 2, 3, 4, 5], [5], [5, 4], 3)
+  outcome.snd == Ok ([(2, 1), (3, 1)], [1, 2, 3, 4, 5], 5, [5, 4], 3)
+
+test "Sql: any and a total fetch one answer, and a read by key one row or none" :=
+  let all := Sql.Example.table.all
+  let outcome := Sql.onModel Sql.Example.rows Reversed (() =>
+    Fail.toResult (() =>
+      (
+        (all.where (Sql.Example.a.is 2)).any.fetch,
+        (all.where (Sql.Example.a.is 9)).any.fetch,
+        (all.total Sql.count).fetch,
+        (all.where (Sql.Example.a.is 2)).first.fetch.map .fst,
+        (all.where (Sql.Example.a.is 9)).first.fetch.map .fst
+      )))
+  outcome.snd == Ok (True, False, 5, Some 2, None)
+
+test "Sql: a one-answer read of a database's rows wants exactly one" :=
+  let count := (Sql.Example.table.all.total Sql.count).reading
+  let heading := [("count", 20)]
+  count.read heading [[Some "5"]] == Ok 5
+    ∧ (count.read heading []).mapError (.wrong) == Err (Sql.Wrong.NotOne 0)
+    ∧ (count.read heading [[Some "5"], [Some "6"]]).mapError (.wrong) == Err (Sql.Wrong.NotOne 2)
+    ∧ ((Sql.Example.table.all.where (Sql.Example.a.is 9)).first.read [("a", 20), ("b", 20)] []).isOk
 
 test "Sql: a saved write changes the model, a refused one doesn't" :=
   Sql.onModel [(1, None)] Kept (() =>

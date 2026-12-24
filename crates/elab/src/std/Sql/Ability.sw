@@ -1,7 +1,7 @@
 import Sql.Way (Kept, Reversed)
 import Sql.Answer (Known, Cells, Broken)
 import Sql.Mark (Begin, Commit, TakeBack)
-import Sql.Wrong (NoColumn)
+import Sql.Wrong (NoColumn, NotOne)
 
 --| The `Sql` ability: a program's reads and writes of the database whose
 --| model is `db`. A handler asks with `fetch`, writes with `save`, and
@@ -163,9 +163,31 @@ def Sql.Query.reading (query: Sql.Query db row): Sql.Reading db (List row) :=
 def Sql.From.reading (from: Sql.From db row): Sql.Reading db (List row) :=
   Sql.Reading.unordered from.statement from.name from.rows from.read
 
---| A finished select (chosen columns, a total, `any`) as a read.
+--| A finished select (chosen columns) as a read.
 def Sql.Rows.reading (rows: Sql.Rows db row): Sql.Reading db (List row) :=
   Sql.Reading.unordered rows.statement "the answer" rows.rows rows.read
+
+--| A one-answer read (`any`, a total) as a read: the model's answer,
+--| either way round. A database must send exactly one row.
+def Sql.One.reading (one: Sql.One db a): Sql.Reading db a := {
+  statement = one.statement,
+  means = way state => one.value state,
+  read = heading rows =>
+    match Sql.Reading.rowsRead "the answer" one.read heading rows with
+      | Ok [answer] => Ok answer
+      | Ok others => Err { table = "the answer", column = "", wrong = NotOne others.length }
+      | Err unread => Err unread
+}
+
+--| The first of the query's rows as a read, or `None` when it has none:
+--| for a read by key, which has one row or none. When the query has
+--| several rows the answer is one of them and nothing says which, on
+--| the model (the first, the model's way round) as on a database.
+def Sql.Query.first (query: Sql.Query db row): Sql.Reading db (Option row) := {
+  statement = query.statement,
+  means = way state => (query.reading.means way state).head,
+  read = heading rows => (query.reading.read heading rows).map (.head)
+}
 
 --| The ordered rows as a read: tied rows come the model's way round.
 def Sql.Ordered.reading (ordered: Sql.Ordered db row out): Sql.Reading db (List out) := {
@@ -185,9 +207,12 @@ def Sql.Query.fetch (query: Sql.Query db row): {Sql db, Fail} List row := query.
 --| All the rows of a join, in an order that means nothing.
 def Sql.From.fetch (from: Sql.From db row): {Sql db, Fail} List row := from.reading.fetch
 
---| The select's rows, in an order that means nothing. A total is a list
---| of one.
+--| The select's rows, in an order that means nothing.
 def Sql.Rows.fetch (rows: Sql.Rows db row): {Sql db, Fail} List row := rows.reading.fetch
+
+--| The one answer of `any` or of a total over all the rows: `if
+--| (openOf book).any.fetch then …`, `(all.total Sql.count).fetch + 1`.
+def Sql.One.fetch (one: Sql.One db a): {Sql db, Fail} a := one.reading.fetch
 
 --| The rows in their order, cut to the limit; tied rows either way round.
 def Sql.Ordered.fetch (ordered: Sql.Ordered db row out): {Sql db, Fail} List out := ordered.reading.fetch
