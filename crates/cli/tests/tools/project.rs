@@ -211,6 +211,27 @@ fn check_one_namespace() {
     succeeds(&dir, &["check", "Day"]);
 }
 
+/// A project's warnings, and a file's, are always printed: `--warnings`,
+/// which the library's own check needs, is taken and changes nothing.
+#[test]
+fn check_takes_warnings_and_prints_the_same() {
+    let dir = project(
+        "check_takes_warnings",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/Shop.sw", "namespace Shop\n\ndef price: Nat := ?\n"),
+        ],
+    );
+    for target in ["Shop", "src/Shop.sw"] {
+        let plain = stitchwort(&dir, &["check", target]);
+        let asked = stitchwort(&dir, &["check", "--warnings", target]);
+        assert_eq!(asked.status.code(), plain.status.code(), "{}", err(&asked));
+        assert_eq!(err(&asked), err(&plain));
+        let shown = format!("{}{}", out(&asked), err(&asked));
+        assert!(shown.contains("[GOAL]"), "{shown}");
+    }
+}
+
 /// `check --exact A` checks `A` and what it imports, not the namespaces under
 /// it: an error in `A.B` is left alone unless `A` imports it (SW-5592).
 #[test]

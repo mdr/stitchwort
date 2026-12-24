@@ -581,6 +581,10 @@ impl<'e> Ctx<'e> {
             Some(note) => d.with_note(note),
             None => d,
         };
+        let d = match term.and_then(|t| self.wrapping_note(&self.show_term(t), expected, found)) {
+            Some(note) => d.with_note(note),
+            None => d,
+        };
         // What an alias stands for helps against an expected type shown
         // unfolded, not against the statement as written.
         let mut notes = Vec::new();
@@ -1184,6 +1188,56 @@ impl<'e> Ctx<'e> {
             "two things are to be shown here, and this is a proof of the {which} only, \
              `{proved}`; left to show is `{left}`: write the two as a pair, `{pair}`, and \
              the goal of `?` is what is left"
+        ))
+    }
+
+    /// The note where a value is given and a type is expected that holds a
+    /// value of any type in one of its constructors: `Some day` where an
+    /// `Option Date` is expected and `day: Date` given, `Ok n` for a `Result
+    /// Nat Text`. The constructor's one field is of a type that is a
+    /// parameter, and that parameter is `found` here; none if two
+    /// constructors fit. `shown` is the value, written into the note if it
+    /// is a name or a literal.
+    pub(crate) fn wrapping_note(
+        &self,
+        shown: &str,
+        expected: &Value,
+        found: &Value,
+    ) -> Option<String> {
+        let g = self.g();
+        let (d, c) = g.machine.budget.aside(crate::assume::side_limits(), || {
+            let Ok(Value::Data(d, args)) = force(&g, expected.clone()) else {
+                return None;
+            };
+            let data = g.data(d);
+            if data.new_type() || !matches!(data.sort(), Sort::Type(_)) {
+                return None;
+            }
+            let params = data.params().len();
+            let mut fit = data.ctors().iter().enumerate().filter(|(_, ctor)| {
+                let ([(_, ty)], [false]) = (&ctor.fields[..], &ctor.implicit[..]) else {
+                    return false;
+                };
+                let Term::Var(ix) = ty.strip_loc() else {
+                    return false;
+                };
+                let held = params.checked_sub(ix + 1).and_then(|at| args.get(at));
+                held.is_some_and(|held| {
+                    stitchwort_core::value::conv(&g, self.level(), held, found) == Ok(true)
+                })
+            });
+            match (fit.next(), fit.next()) {
+                (Some((c, _)), None) => Some((d, c)),
+                _ => None,
+            }
+        })?;
+        let ctor = self.e.ctor_written(d, c);
+        let one_word = shown.chars().count() <= HEADLINE_PART
+            && !shown.contains(|c: char| c.is_whitespace() || "…%_([{-".contains(c));
+        let value = if one_word { shown } else { "(…)" };
+        Some(format!(
+            "to make `{}` of it, write `{ctor} {value}`",
+            self.show(expected)
         ))
     }
 

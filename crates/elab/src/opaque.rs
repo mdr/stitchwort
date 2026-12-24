@@ -202,13 +202,9 @@ impl Elaborator {
         let set = kernel::transparency_set(&self.ev(), id, ids)?;
         *self.decl.owner_unfolding.borrow_mut() = Some(unfolding.clone());
         self.decl.owner_helpers.borrow_mut().clear();
-        // A glued call keeps its unfolding for as long as the metavariable
-        // epoch stands; a different set may unfold it differently.
-        self.attempt.store.metas_taken_back();
-        let guard = self.kernel.machine.transparent.set(set);
+        let guard = (self.attempt.store).open_only(&self.kernel.machine.transparent, set);
         let result = body(self);
         drop(guard);
-        self.attempt.store.metas_taken_back();
         *self.decl.owner_unfolding.borrow_mut() = None;
         let helpers = std::mem::take(&mut *self.decl.owner_helpers.borrow_mut());
         if result.is_ok() && !helpers.is_empty() {
@@ -245,8 +241,7 @@ impl Elaborator {
         let def = self.kernel.def(id);
         if self.decl.owner_unfolding.borrow().is_some() && def.opaque() && !def.theorem() {
             self.decl.owner_helpers.borrow_mut().push(id);
-            self.kernel.machine.transparent.insert(id);
-            self.attempt.store.metas_taken_back();
+            (self.attempt.store).open_also(&self.kernel.machine.transparent, id);
         }
     }
 
