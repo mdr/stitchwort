@@ -301,8 +301,7 @@ theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => 
 -- begin handlers-keep
 --| Booking a job keeps the rule, with other requests using the database too.
 theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: shop.Charged):
-    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => booked booking
-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)) :=
+    Sql.keeps Shop.Charged shop way (Sql.outcome (() => booked booking)) :=
   match ran: (book booking.bike booking.owner).onModel way shop with
     | Ok (id, after) =>
       bookCharged shop after booking.bike booking.owner id before (Sql.Add.onModelSaved _ way shop after id ran)
@@ -310,8 +309,7 @@ theorem bookedKeeps ∀ (shop: Shop) (way: Sql.Way) (booking: Booking) (before: 
 
 --| And so does finishing one.
 theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
-    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => finished id bill
-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)) :=
+    Sql.keeps Shop.Charged shop way (Sql.outcome (() => finished id bill)) :=
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
@@ -330,11 +328,9 @@ theorem finishedKeeps ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (be
 --| each route; a route that only reads leaves the shop as it was, and the
 --| two that write have the two theorems above.
 theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
-    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+    Sql.keeps Shop.Charged shop way (Sql.outcome (() => respond request)) :=
   Http.Routes.everyRespond _ request
-    (answer =>
-      let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
-      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
+    (answer => Sql.keeps Shop.Charged shop way (Sql.outcome (() => answer ())))
     before
     (allowed => before)
     (
@@ -351,17 +347,13 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
 --| However many requests come, and however the things they do to the
 --| database fall between one another, every finished job has its charge.
 theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request)) (before: shop.Charged):
-    (Sql.mixed
-      (request => () => Fail.toResult (() => Throw.toResult (() => respond request)))
-      shop
-      turns).now.Charged :=
+    (Sql.mixed (request => Sql.outcome (() => respond request)) shop turns).now.Charged :=
   Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
 -- end every-mixture
 
 -- begin answers
 --| When finishing is answered with a success, the job has its charge.
 theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (before: shop.Charged):
-    let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => finished id bill
     Sql.keepsAnswering Shop.Charged
       (left answer =>
         match answer with
@@ -369,7 +361,7 @@ theorem finishedAnswers ∀ (shop: Shop) (way: Sql.Way) (id: Nat) (bill: Bill) (
           | _ => Unit)
       shop
       way
-      (() => Fail.toResult (() => Throw.toResult service)) :=
+      (Sql.outcome (() => finished id bill)) :=
   match Sql.Closed.aroundIs with
     | Witness closed same =>
       rewrite same then
