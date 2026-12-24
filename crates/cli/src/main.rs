@@ -7340,6 +7340,7 @@ fn print_audit(
             "theorems": audits,
             "trust": trusts.iter().map(|(file, trust)| serde_json::json!({
                 "file": file,
+                "partial": trust.partial,
                 "operations": trust.operations,
                 "unnamed": trust.unnamed,
                 "natives": trust.natives,
