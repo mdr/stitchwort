@@ -59,4 +59,4 @@ test "an if and a match" :=
 
 test "an ability with an argument" := zedding (() => Emit.toListIn telling) = (["telling"], 7)
 
-def main (): {IO} () := IO.print "${run inList} ${run untyped} ${run (() => inMatch 1)}"
+def main (): {IO} () := IO.print "${run inList} ${run untyped} ${run (() => inIf False)} ${run (() => inMatch 1)}"
