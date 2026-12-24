@@ -1,5 +1,5 @@
 {
-  "next": 8084,
+  "next": 8087,
   "tickets": [
     {
       "id": 47,
@@ -78718,7 +78718,7 @@
     {
       "id": 8052,
       "title": "Native code crashes (SIGSEGV, exit 139, nothing printed) where the machine says 'ran out of resources'",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -78726,7 +78726,7 @@
         "impact:high"
       ],
       "epic": "effects-native",
-      "body": "Found by SW-8000's review, already on main. let slow := Crypto.pbkdf2HmacSha256 p p, then [1].map slow, then [Nat.pow 2 (n + 67)].map slow under run --native; the same with Text.repeat \"ab\" on batch 39's compiler. Probe: docs/reviews/SW-8000-probes/native-crash.sw.txt (input 3). Should: print what was printed before, then 'ran out of resources'.",
+      "body": "Found by SW-8000's review, already on main. let slow := Crypto.pbkdf2HmacSha256 p p, then [1].map slow, then [Nat.pow 2 (n + 67)].map slow under run --native; the same with Text.repeat \"ab\" on batch 39's compiler. Probe: docs/reviews/SW-8000-probes/native-crash.sw.txt (input 3). Should: print what was printed before, then 'ran out of resources'.\n\nCause: sw_apply_prepare left the apply plan's rest unset when a native applied as a function value ran out of steps, and compiled code then released that many values. One line in crates/rt/src/native_abi.rs. Never a wrong result. Model result: Fable, worked, 55 min (est. 45).",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -79227,6 +79227,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by SW-8061: queue::search_pending reads only attempt.obligations.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8084,
+      "title": "Mid-size counts still ask for the memory: Array.replicate 5_000_000_000 x passes the step limit and asks for about 120 GB",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "Found by SW-8052, not probed. A limit that knows about memory is a design question.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8085,
+      "title": "Multiplying ever larger numbers isn't charged for their size when a program runs: a small recursion ran over 60 s with no out-of-resources report",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Found by SW-8052.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 8086,
+      "title": "run --native under ulimit -v fails to reserve its stack, where plain run falls back to the machine with a warning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "Found by SW-8052.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
