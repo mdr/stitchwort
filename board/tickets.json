@@ -1,5 +1,5 @@
 {
-  "next": 7886,
+  "next": 7887,
   "tickets": [
     {
       "id": 47,
@@ -72187,7 +72187,7 @@
     {
       "id": 7655,
       "title": "arithmetic doesn't use a record's proof field until it is named (let ok := weight.ok), and shows a counterexample the type rules out",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74312,7 +74312,7 @@
         "impact:high"
       ],
       "epic": "microservice",
-      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.\n\nOne lemma check still fails (toResultMapGoal1); Sonnet stopped with two ways on, now with Opus.",
+      "body": "Obstacles 4 and 9, mistake 5 of the newcomer trial. The mismatch between rows goes to SW-7768's lane; goals are left.\n\nOne lemma check still fails (toResultMapGoal1); Sonnet stopped with two ways on, now with Opus.\n\nFinished at 6adf2b8217: a call the compiler ran first is shown where it was written; 252 goals offer a lemma, up from 242. Clashes with main in pretty.rs, so back to the author to merge. Model result: Opus, worked, about 45 min of work (89 by the clock, queuing).",
       "created": "2026-12-23",
       "updated": "2026-12-24",
       "commits": []
@@ -74397,7 +74397,7 @@
     {
       "id": 7790,
       "title": "An [auto] proof argument fails inside a test's body: SafeNat.ofBounded grams light, under let grams := 1200 and if light: …, 'involves values that aren't known here'; the same in a def works",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -74406,7 +74406,7 @@
       ],
       "body": "",
       "created": "2026-12-23",
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "commits": []
     },
     {
@@ -74663,7 +74663,7 @@
     {
       "id": 7807,
       "title": "JSON text round trip: Json.parse json.toText = Ok json, for distinct keys and depth within the reader's limit",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "",
       "labels": [
@@ -75540,7 +75540,7 @@
         "kind:bug",
         "impact:medium"
       ],
-      "body": "Reproducer: docs/reviews/postgres-session-probe/local-helper-row.sw.txt (SW-7860).\n\nFixed at d851084c1f, under review: an unannotated local helper gets an index of its own for whether e may be partial. Kernel unchanged. Guide chapter 8, syntax.md and core.md corrected (closes SW-3255). Two examples' hashes move. Model result: Opus, worked, 46 min (est. 45).",
+      "body": "Reproducer: docs/reviews/postgres-session-probe/local-helper-row.sw.txt (SW-7860).\n\nFixed at d851084c1f, under review: an unannotated local helper gets an index of its own for whether e may be partial. Kernel unchanged. Guide chapter 8, syntax.md and core.md corrected (closes SW-3255). Two examples' hashes move. Model result: Opus, worked, 46 min (est. 45).\n\nReview: merge. No way found to a total value or proof resting on partial code; a wrong choice by the elaborator is a term the kernel refuses. 18,630 library hashes identical. Merged for batch 19 with its documentation corrections.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
@@ -75878,6 +75878,22 @@
         "impact:medium"
       ],
       "body": "From SW-7807: match code with | 0 | … | 92 => … | _ => …; stringEscapedCode has a pattern of 93 nested Succs because of it.",
+      "created": "2026-12-24",
+      "updated": "2026-12-24",
+      "commits": []
+    },
+    {
+      "id": 7886,
+      "title": "A local helper with no written type is refused in a definition that says Partial itself ({Partial | e} or {Partial}); E-PARTIAL's own note leads people there",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "microservice",
+      "body": "From SW-7863's review: def g (say: Nat → {Partial | e} Nat) (n: Nat): {Partial | e} Nat := let h := (k: Nat) => say k; spin (h n). Writing h's type is the way round. divergence_in_scope finds no index there, so the helper gets a total row. Same pass: a second label on the partial call inside the helper (`h` is Partial now hides spin k). When fixed, drop the limit in docs/syntax.md. Probes: scratchpad lane-7863r.",
       "created": "2026-12-24",
       "updated": "2026-12-24",
       "commits": []
