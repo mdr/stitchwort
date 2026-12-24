@@ -488,6 +488,31 @@ impl Session {
         self.run_selected(cache, &|test| test.library && keep(test), Runner::Reference)
     }
 
+    /// [`Session::run_library_tests_where`], on the machine where it can,
+    /// as [`Session::run_tests_fast_where`] runs a program's.
+    pub fn run_library_tests_fast_where(
+        &self,
+        cache: &Cache,
+        keep: impl Fn(&stitchwort_elab::TestDecl) -> bool,
+    ) -> Vec<TestResult> {
+        self.run_selected(cache, &|test| test.library && keep(test), Runner::Machine)
+    }
+
+    /// [`Session::run_library_tests_where`], as native code where it can,
+    /// as [`Session::run_tests_native_where`] runs a program's.
+    pub fn run_library_tests_native_where(
+        &self,
+        cache: &Cache,
+        keep: impl Fn(&stitchwort_elab::TestDecl) -> bool,
+        native: &dyn NativeTests,
+    ) -> Vec<TestResult> {
+        self.run_selected(
+            cache,
+            &|test| test.library && keep(test),
+            Runner::Native(native),
+        )
+    }
+
     /// The tests `selected` that `cache` has no result for, lowered together
     /// for the machine, if they can be, with those tests. One that can't be
     /// lowered with the others is left out (and runs on the reference
