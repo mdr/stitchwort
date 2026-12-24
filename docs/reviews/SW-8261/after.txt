@@ -1,0 +1,42 @@
+== desk
+select "id", "bike", "opened", "waiting" from "jobs" where "waiting" = $1 order by "opened", "id" limit $2
+the oldest waiting job: Some 2, the model Some 2
+same      the oldest waiting: a row
+one of    the oldest waiting, ties left: the server Some 2, the model [Some 2, Some 4], allowed [2, 3, 4]
+one of    the newest, nulls first: the server Some 5, the model [Some 5, Some 6], allowed [5, 6]
+same      the newest that has a moment: a row
+same      only nulls to order by: a row
+same      no rows: none
+same      a text by code point: a row
+same      a text by code point, backwards: a row
+same      a text by code point, backwards, without the null: a row
+same      of the first three: a row
+same      of the first none: none
+same      one value of the first: a row
+same      the busiest group: a row
+same      no group: none
+same      of a join: a row
+same      of a left join: a row
+select exists (select 1 from (select "opened" as "key", count(*) as "total" from "jobs" group by "opened" having (count(*) > $1)) as "groups" limit $2)
+done
+== desk_en
+select "id", "bike", "opened", "waiting" from "jobs" where "waiting" = $1 order by "opened", "id" limit $2
+the oldest waiting job: Some 2, the model Some 2
+same      the oldest waiting: a row
+one of    the oldest waiting, ties left: the server Some 2, the model [Some 2, Some 4], allowed [2, 3, 4]
+one of    the newest, nulls first: the server Some 5, the model [Some 5, Some 6], allowed [5, 6]
+same      the newest that has a moment: a row
+same      only nulls to order by: a row
+same      no rows: none
+same      a text by code point: a row
+same      a text by code point, backwards: a row
+same      a text by code point, backwards, without the null: a row
+same      of the first three: a row
+same      of the first none: none
+same      one value of the first: a row
+same      the busiest group: a row
+same      no group: none
+same      of a join: a row
+same      of a left join: a row
+select exists (select 1 from (select "opened" as "key", count(*) as "total" from "jobs" group by "opened" having (count(*) > $1)) as "groups" limit $2)
+done
