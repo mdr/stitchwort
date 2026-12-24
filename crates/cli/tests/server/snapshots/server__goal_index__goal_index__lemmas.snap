@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-264 lemmas, 55 goals without one
+272 lemmas, 55 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -92,6 +92,14 @@ bounded-quantifiers goal 9: theorem nestedGoal1 (grid: List (List Nat)): ∀ (ro
 bounded-quantifiers goal 10: theorem groupedGoal1 (xs: List Nat): ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a := ?
 bounded-quantifiers goal 11: theorem mixedGoal1 (xs: List Nat): ∀ (n: Nat) (x ∈ xs) => n ≤ x + n := ?
 bounded-quantifiers goal 12: theorem namedGoal1 (xs: List Nat): ∀ (x: Nat) (h: x ∈ xs) => h = h := ?
+bytes-append-goals goal 1: theorem emptyRightGoal1 (x: Bytes): x ++ Bytes.empty = x := ?
+bytes-append-goals goal 2: theorem byNameGoal1 (x: Bytes) (y: Bytes): x ++ y = y := ?
+bytes-append-goals goal 3: theorem nestedLeftGoal1 (x: Bytes) (y: Bytes) (z: Bytes): (x ++ y) ++ z = x ++ y ++ z := ?
+bytes-append-goals goal 4: theorem lengthsGoal1 (x: Bytes) (y: Bytes): (x ++ y).length = x.length + y.length := ?
+bytes-append-goals goal 5: theorem listsGoal1 (x: Bytes) (y: Bytes): (x ++ y).toList = x.toList ++ y.toList := ?
+bytes-append-goals goal 6: theorem partialGoal1 (x: Bytes): Bytes.append x = Bytes.append x := ?
+bytes-append-goals goal 7: theorem bareGoal1: Bytes.append = Bytes.append := ?
+bytes-append-goals goal 8: theorem mappedGoal1 (x: Bytes) (ys: List Bytes): ys.map (Bytes.append x) = ys.map (y => x ++ y) := ?
 call-under-binder goal 1: theorem shownGoal1 (xs: List Nat): xs.any isSmall = xs.any (n => isSmall n) := ?
 catch-all-facts goal 1: theorem numbersGoal1 (p: Nat → Prop): p 5 := ?
 catch-all-facts goal 2: theorem numbersGoal2 (p: Nat → Prop): p 7 := ?
