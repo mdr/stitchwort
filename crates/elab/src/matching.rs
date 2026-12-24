@@ -2061,11 +2061,15 @@ impl crate::queue::Check for WaitingMatch {
         let error = e.unsolved_error(m);
         // An unknown in what the `match` is on, which its arms would have
         // settled (`| Ok request => price request`) had they been read.
-        let matched = (self.exprs.iter()).any(|s| {
-            [&s.term, &s.ty_term]
-                .iter()
-                .any(|t| first_meta(t, &|x| x == m).is_some())
-        });
+        // Only for a written `match e with`: a clause lambda, `e |> match …`,
+        // is already the other way round (and may still wait, under an
+        // ability row).
+        let matched = matches!(self.kind, MatchKind::Match)
+            && (self.exprs.iter()).any(|s| {
+                [&s.term, &s.ty_term]
+                    .iter()
+                    .any(|t| first_meta(t, &|x| x == m).is_some())
+            });
         Some(if matched {
             error.with_note(
                 "a `match` reads its arms only once it knows the type of what it matches, so \
