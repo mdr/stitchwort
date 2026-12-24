@@ -2565,10 +2565,18 @@ fn miscounted_proofs(cx: &Ctx, expr: &Expr, expected: &Value) -> Option<Diagnost
 /// each argument that is the same in all of them, and so on into the arguments
 /// that differ. `None` where they share no argument.
 fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
+    /// How deep in the statements' arguments what they share is looked for.
+    const SHARED_LEVELS: usize = 16;
     use stitchwort_core::value::same_term;
     /// `terms`, moved under one more variable, with that variable for what
     /// they share. Sets `found` where there is something.
-    fn without_shared(g: &Ev, terms: &[&Term], found: &mut bool) -> Option<Vec<Term>> {
+    /// Depth: at most `levels`, which a message has no use for more of.
+    fn without_shared(
+        g: &Ev,
+        terms: &[&Term],
+        levels: usize,
+        found: &mut bool,
+    ) -> Option<Vec<Term>> {
         // A name or a number is as short as what would stand for it.
         let short = |t: &Term| match t.strip_loc() {
             Term::Var(_) | Term::Def(_) | Term::Nat(_) => true,
@@ -2582,11 +2590,14 @@ fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
                 *found = true;
                 Some(vec![Term::Var(0); parts.len()])
             }
-            false => without_shared(g, parts, found),
+            false => without_shared(g, parts, levels - 1, found),
         };
         let moved = |terms: &[&Term]| -> Option<Vec<Term>> {
             terms.iter().map(|t| t.shift(g, 1, 0).ok()).collect()
         };
+        if levels == 0 {
+            return moved(terms);
+        }
         // An equation, or a type with parameters.
         let equations: Option<Vec<_>> = (terms.iter())
             .map(|t| match t.strip_loc() {
@@ -2654,7 +2665,12 @@ fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
         .map(|s| stitchwort_core::value::quote_as_written_shown(&g, cx.level(), s).ok())
         .collect::<Option<Vec<Term>>>()?;
     let mut found = false;
-    let made = without_shared(&g, &terms.iter().collect::<Vec<_>>(), &mut found)?;
+    let made = without_shared(
+        &g,
+        &terms.iter().collect::<Vec<_>>(),
+        SHARED_LEVELS,
+        &mut found,
+    )?;
     let mut names = cx.shown_names(false);
     names.push(Name::from("…"));
     found.then(|| {
@@ -2669,6 +2685,7 @@ fn differing_parts(cx: &Ctx, statements: &[Value]) -> Option<Vec<String>> {
 fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let g = cx.g();
     let total = tuple_parts(expr);
+    let open_parts = crate::failed_part::applies(cx, expr.span())?;
     // The links walked so far, outermost first: each one's data type and
     // the term of its first part.
     let mut links: Vec<(DataId, Term)> = Vec::new();
@@ -2682,7 +2699,9 @@ fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
         let Some(link) = proof_chain(cx, *d) else {
             break;
         };
-        let first = check(cx, a, &params[0])?;
+        // A witness is in the later parts' goals, so it is never left open.
+        let open = open_parts && matches!(link, Builtin::And);
+        let first = tuple_part(cx, a, &params[0], open)?;
         goal = match link {
             Builtin::Exists => {
                 let witness = cx.eval(&first)?;
@@ -2721,7 +2740,7 @@ fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
         &forced,
         Value::Data(d, _) if proof_chain(cx, *d).is_some()
     );
-    let mut term = check(cx, rest, &goal).map_err(|error| {
+    let mut term = tuple_part(cx, rest, &goal, open_parts).map_err(|error| {
         if last_stands_for_rest && !matches!(unbracket(rest), Expr::Tuple(..)) {
             error.with_note(format!(
                 "the last of these {total} parts must prove all of `{}`",
@@ -2734,6 +2753,17 @@ fn proof_tuple_parts(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term
     for (d, first) in links.into_iter().rev() {
         term = Term::ctor(d, 0, vec![first, term]);
     }
+    Ok(term)
+}
+
+/// One part of the tuple of a proof, or, with `open`, that part left open
+/// where the body failed in another ([`crate::failed_part`]).
+fn tuple_part(cx: &mut Ctx, part: &Expr, goal: &Value, open: bool) -> Result<Term> {
+    if open && let Some(term) = crate::failed_part::leave_open(cx, part.span(), goal)? {
+        return Ok(term);
+    }
+    let term = check(cx, part, goal)?;
+    crate::failed_part::part_checked(cx, part.span());
     Ok(term)
 }
 

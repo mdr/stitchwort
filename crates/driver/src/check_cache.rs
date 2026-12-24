@@ -452,23 +452,54 @@ fn entries_kept(unit: &str) -> usize {
 /// `cache_unit`).
 const LIBRARY_UNIT_PREFIX: &str = "std.";
 
-static FIRST_LIBRARY_MISS: std::sync::OnceLock<fn(&Path)> = std::sync::OnceLock::new();
+static LIBRARY_MISSES: std::sync::Mutex<Option<LibraryMisses>> = std::sync::Mutex::new(None);
 
-/// Calls `tell` the first time, in this process, a directory's check cache
-/// has no entry for a library file, with the cache directory: the file is
-/// about to be checked from source, and so, usually, is the rest of what the
-/// command loads of the library. For a command that loads the whole library
-/// (`search`), to say what the wait is for before it starts: a cold library
-/// takes a minute or more, and a warm one a second or two. The first `tell`
-/// installed stays.
-pub fn on_first_library_miss(tell: fn(&Path)) {
-    let _ = FIRST_LIBRARY_MISS.set(tell);
+/// Library files a check cache had no entry for, and when to say so.
+struct LibraryMisses {
+    tell: fn(&Path),
+    after: Duration,
+    /// When the first one was met.
+    since: Option<std::time::Instant>,
+    told: bool,
+}
+
+impl LibraryMisses {
+    /// Counts a miss at `now`: whether to tell of it, which is once, at the
+    /// first miss that comes `after` or longer since the first of all.
+    fn miss(&mut self, now: std::time::Instant) -> bool {
+        let since = *self.since.get_or_insert(now);
+        let tell = !self.told && now.duration_since(since) >= self.after;
+        self.told |= tell;
+        tell
+    }
+}
+
+/// Calls `tell` once, in this process, with the cache directory, when library
+/// files have no entry in its check cache and so are checked from source:
+/// a cold library takes a minute or more, and a warm one a second or two, so
+/// a command can say what the wait is for. `tell` is called at the first such
+/// file that is met `after` or longer since the first of all: with
+/// `Duration::ZERO` before any is checked, for a command that loads the whole
+/// library (`search`), and with a few seconds only when there is a wait. The
+/// first `tell` installed stays.
+pub fn on_library_misses(after: Duration, tell: fn(&Path)) {
+    let mut misses = LIBRARY_MISSES.lock().unwrap_or_else(|e| e.into_inner());
+    misses.get_or_insert(LibraryMisses {
+        tell,
+        after,
+        since: None,
+        told: false,
+    });
 }
 
 fn library_file_has_no_entry(check_dir: &Path) {
-    static TOLD: std::sync::Once = std::sync::Once::new();
-    if let Some(tell) = FIRST_LIBRARY_MISS.get() {
-        TOLD.call_once(|| tell(check_dir.parent().unwrap_or(check_dir)));
+    let mut misses = LIBRARY_MISSES.lock().unwrap_or_else(|e| e.into_inner());
+    let tell = (misses.as_mut())
+        .filter(|m| !m.told)
+        .and_then(|m| m.miss(std::time::Instant::now()).then_some(m.tell));
+    drop(misses);
+    if let Some(tell) = tell {
+        tell(check_dir.parent().unwrap_or(check_dir));
     }
 }
 
@@ -1996,7 +2027,9 @@ mod tests {
     #[test]
     fn the_first_library_miss_is_told_once() {
         static TOLD: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
-        on_first_library_miss(|dir| TOLD.lock().unwrap().push(dir.to_path_buf()));
+        on_library_misses(Duration::ZERO, |dir| {
+            TOLD.lock().unwrap().push(dir.to_path_buf())
+        });
         let dir = std::env::temp_dir().join(format!(
             "stitchwort-check-cache-first-miss-{}",
             std::process::id()
@@ -2012,6 +2045,22 @@ mod tests {
         assert!(cache.read("std.Nat.Arith", &key).is_none());
         assert_eq!(*TOLD.lock().unwrap(), vec![dir.clone()]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// With a wait asked for, a miss is told of only once that long has gone
+    /// by since the first, and then no more.
+    #[test]
+    fn a_library_miss_is_told_after_the_wait_and_once() {
+        let mut misses = LibraryMisses {
+            tell: |_| (),
+            after: Duration::from_secs(3),
+            since: None,
+            told: false,
+        };
+        let start = std::time::Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let told: Vec<bool> = [0, 1, 2, 4, 5, 60].map(|s| misses.miss(at(s))).into();
+        assert_eq!(told, [false, false, false, true, false, false]);
     }
 
     /// A folder holding many old builds is trimmed to the two newest other

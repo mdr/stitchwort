@@ -54,6 +54,14 @@ theorem Sql.Query.firstNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state:
       let same := List.permLength _ _ (way.arrangePerm (query.rows state))
       List.lengthZero _ (rewrite arranged at same then same.flipped)
 
+--| A query that fetched the empty list has no rows
+--| ([`Sql.Query.noneFound`] is what that says of the table).
+theorem Sql.Query.fetchNone ∀ (query: Sql.Query db row) (way: Sql.Way) (state: db)
+    (none: query.reading.means way state = []):
+    query.rows state = [] :=
+  let same := List.permLength _ _ (way.arrangePerm (query.rows state))
+  List.lengthZero _ (rewrite none at same then same.flipped)
+
 --| Whichever way the model answers the groups, it is an answer a
 --| database may give.
 theorem Sql.Groups.fetchAllowed ∀ (groups: Sql.Groups db k t) (way: Sql.Way) (state: db):

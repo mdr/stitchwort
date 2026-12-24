@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-IMPORT-UNKNOWN] Error: `Desk.Schema` has no type `Schema`
+   ╭─[ import-namesake-dotted/src/desk.sw:5:21 ]
+   │
+ 5 │ import Desk.Schema (Schema.current)
+   │                     ───────┬──────  
+   │                            ╰──────── `Desk.Schema` has no type `Schema`
+   │ 
+   │ Note: `Desk.Schema` declares `Schema.current`, but `Schema` isn't a type: write `import Desk.Schema (Schema)`, which brings every name that starts `Schema.`
+───╯
+[E-UNKNOWN-NAME] Error: unknown name `Schema.current`
+   ╭─[ import-namesake-dotted/src/desk.sw:7:15 ]
+   │
+ 7 │ test "one" := Schema.current == 1
+   │               ───────┬──────  
+   │                      ╰──────── not in scope
+   │ 
+   │ Note: `Desk.Schema` declares `Schema.current`: add `import Desk.Schema (Schema)`
+───╯
+try: add `import Desk.Schema (Schema)`

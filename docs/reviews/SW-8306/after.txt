@@ -1,0 +1,269 @@
+== agree.sw in desk
+-- byKey and byTotal
+same      a number as key, ascending, a null one last: 5
+same      a number as key, descending, a null one first: 5
+same      a text as key, by code point: 5
+same      a text as key, by code point, backwards: 5
+same      a sum, ascending, a null one last: 5
+same      a sum, descending, a null one first: 5
+same      a text as total, by code point: 3
+same      a text as total, by code point, backwards: 3
+same      a day as key: 4
+same      a day as key, backwards: 4
+same      a moment as key: 6
+same      a moment as total: 7
+-- where, having and a limit
+same      by total, count more than 1 of those past 1: 1
+same      by key, sum at least 6 of those past 1: 2
+same      a limit before thenBy: 3
+same      a limit after thenBy: 3
+same      a limit of none: 0
+-- several keys
+same      two keys, the first, then the second: 7
+same      two keys, the second, then the first: 7
+same      two keys, by the total first: 7
+same      three keys, the last first: 7
+same      three keys, by the total first: 7
+same      three keys, by the day of the second: 7
+-- groups of a join
+same      a join, by a side's total: 4
+same      a left join, by the left key: 5
+same      a left join, by the right total: 2
+same      a left join, two keys: 6
+-- the fields
+same      (.key) of groups by total: 5
+same      (.total) of groups by total: 5
+same      (.key) of groups by key, by code point: 5
+same      (.total) of groups by key: 5
+same      (.key) of groups by id: 7
+same      (.total) of groups by id, its day: 7
+same      byKey's day: 6
+same      (.total) of a join's groups by its left total: 3
+-- chosen of the groups
+same      byTotal chosen: 5
+same      byKey chosen, a text: 5
+same      byKey's day chosen: 6
+same      (.total), then (.key), chosen: 5
+same      the second of two keys chosen: 7
+done
+== agree.sw in desk_en
+-- byKey and byTotal
+same      a number as key, ascending, a null one last: 5
+same      a number as key, descending, a null one first: 5
+same      a text as key, by code point: 5
+same      a text as key, by code point, backwards: 5
+same      a sum, ascending, a null one last: 5
+same      a sum, descending, a null one first: 5
+same      a text as total, by code point: 3
+same      a text as total, by code point, backwards: 3
+same      a day as key: 4
+same      a day as key, backwards: 4
+same      a moment as key: 6
+same      a moment as total: 7
+-- where, having and a limit
+same      by total, count more than 1 of those past 1: 1
+same      by key, sum at least 6 of those past 1: 2
+same      a limit before thenBy: 3
+same      a limit after thenBy: 3
+same      a limit of none: 0
+-- several keys
+same      two keys, the first, then the second: 7
+same      two keys, the second, then the first: 7
+same      two keys, by the total first: 7
+same      three keys, the last first: 7
+same      three keys, by the total first: 7
+same      three keys, by the day of the second: 7
+-- groups of a join
+same      a join, by a side's total: 4
+same      a left join, by the left key: 5
+same      a left join, by the right total: 2
+same      a left join, two keys: 6
+-- the fields
+same      (.key) of groups by total: 5
+same      (.total) of groups by total: 5
+same      (.key) of groups by key, by code point: 5
+same      (.total) of groups by key: 5
+same      (.key) of groups by id: 7
+same      (.total) of groups by id, its day: 7
+same      byKey's day: 6
+same      (.total) of a join's groups by its left total: 3
+-- chosen of the groups
+same      byTotal chosen: 5
+same      byKey chosen, a text: 5
+same      byKey's day chosen: 6
+same      (.total), then (.key), chosen: 5
+same      the second of two keys chosen: 7
+done
+== places.sw
+## select byTotal
+sent:   select "total" from (select "bike" as "key", count(*) as "total" from "jobs" group by "bike") as "groups" order by "total" desc
+model:  [2, 1]
+server: [2, 1]
+## select byKey
+sent:   select "key" from (select "bike" as "key", count(*) as "total" from "jobs" group by "bike") as "groups" order by "key" collate "C"
+model:  ["blue", "red"]
+server: ["blue", "red"]
+## select byKey.dayOf
+sent:   select ("key" at time zone 'UTC')::date as "day in UTC" from (select "opened" as "key", count(*) as "total" from "jobs" group by "opened") as "groups" order by "key"
+model:  ["2026-12-24", "2026-12-25"]
+server: ["2026-12-24", "2026-12-25"]
+## order by byKey.dayOf
+sent:   select "key", "total" from (select "opened" as "key", count(*) as "total" from "jobs" group by "opened") as "groups" order by ("key" at time zone 'UTC')::date
+model:  [2, 1]
+server: [2, 1]
+## where byTotal is 5
+sent:   select "key", "total" from "counts" where "total" = $1 order by "key"
+model:  [1, 8]
+server: [1, 8]
+## where byTotal is at most 2
+sent:   select "key", "total" from "counts" where "total" <= $1 order by "key"
+model:  [7]
+server: [7]
+## groupBy byTotal
+sent:   select "total", count(*) from "counts" group by "total"
+model:  [5, 1]
+server: [5, 1]
+## groupByAll byTotal, byKey
+sent:   select "total", count(*), "key" from "counts" group by "total", "key"
+model:  [(5, 8), (1, 7), (5, 1)]
+server: [(5, 8), (1, 7), (5, 1)]
+## having the greatest byKey
+sent:   select "total", max("key") from "counts" group by "total" having (max("key") >= $1)
+model:  [Some 8, Some 7]
+server: [Some 8, Some 7]
+## sum of byTotal
+sent:   select cast(coalesce(sum("total"), 0) as bigint) from "counts"
+model:  11
+server: 11
+## greatest byTotal
+sent:   select max("total") from "counts"
+model:  Some 5
+server: Some 5
+## counted byTotal
+sent:   select count("total") from "counts"
+model:  3
+server: 3
+## select byTotal from the table
+sent:   select "total" from "counts"
+model:  [5, 1, 5]
+server: [5, 1, 5]
+## groups by bike, ordered (Sql.descending (.total))
+sent:   select "key", "total" from (select "bike" as "key", count(*) as "total" from "jobs" group by "bike") as "groups" order by "total" desc
+model:  [2, 1]
+server: [2, 1]
+## groups by a column total, ordered (Sql.ascending (.total))
+sent:   select "key", "total" from (select "total" as "key", count(*) as "total" from "bills" group by "total") as "groups" order by "total"
+model:  [1, 2]
+server: [1, 2]
+## groups by a column total, select (Sql.the (.total))
+sent:   select "total" from (select "total" as "key", count(*) as "total" from "bills" group by "total") as "groups" order by "key"
+model:  [2, 1]
+server: [2, 1]
+done
+== fields.sw
+## ordered (Sql.descending (.total))
+sent:   select "key", "total" from (select "total" as "key", count(*) as "total" from "bills" group by "total") as "groups" order by "total" desc
+model:  [2, 1]
+server: [2, 1]
+## ordered (Sql.ascending (.key))
+sent:   select "key", "total" from (select "total" as "key", count(*) as "total" from "bills" group by "total") as "groups" order by "key"
+model:  [2, 1]
+server: [2, 1]
+## ordered (Sql.byCodePoint (.key)).ascending
+sent:   select "key", "total" from (select "id" as "key", max("paid") as "total" from "entries" group by "id") as "groups" order by "key" collate "C"
+model:  ["a", "b"]
+server: ["a", "b"]
+## ordered (Sql.dayOf (.total)).ascending
+sent:   select "key", "total" from (select "id" as "key", max("paid") as "total" from "entries" group by "id") as "groups" order by ("total" at time zone 'UTC')::date
+model:  ["b", "a"]
+server: ["b", "a"]
+## thenBy (Sql.byCodePoint (.key)).ascending
+sent:   select "key", "total" from (select "id" as "key", count(*) as "total" from "entries" group by "id") as "groups" order by "total", "key" collate "C"
+model:  ["a", "b"]
+server: ["a", "b"]
+## groupByAll, ordered Sql.byKey.second.ascending
+sent:   select "key.fst", "total", "key.snd" from (select "total" as "key.fst", count(*) as "total", "id" as "key.snd" from "bills" group by "total", "id") as "groups" order by "key.snd"
+model:  [(5, 1), (5, 2), (9, 3)]
+server: [(5, 1), (5, 2), (9, 3)]
+## a join, ordered (Sql.ascending (.right.total))
+sent:   select "l"."id", "l"."due", "l"."left.due", "r"."id", "r"."total" from (select "id", "due", "left.due" from "trips") as "l" join (select "id", "total" from "bills") as "r" on "l"."id" = "r"."id" order by "right.total"
+model:  [1, 2]
+server FAILED: the database refused a statement: error 42703
+## a join, ordered (Sql.ascending (.left.due))
+sent:   select "l"."id", "l"."due", "l"."left.due", "r"."id", "r"."total" from (select "id", "due", "left.due" from "trips") as "l" join (select "id", "total" from "bills") as "r" on "l"."id" = "r"."id" order by "left.due"
+model:  [1, 2]
+server: [2, 1]
+## a select into a record of the author's, then thenBy
+sent:   select "id" from "bills" order by "total" desc, "id" desc
+model:  [3, 2, 1]
+server: [3, 2, 1]
+done
+== the names, asked of the server itself, in desk_en
+group by a name that is both a column and the answer's: the column's
+-- select "groups" as "key", count(*) as "total" from "items" group by "total", "groups" order by 1, 2
+1|1
+1|1
+1|1
+2|1
+2|1
+3|1
+3|1
+-- select "total" as "key", count(*) as "total" from "items" group by "total" having count(*) > 1 order by 1
+5|2
+|2
+order by such a name: the answer's when it stands alone, the column's inside an expression
+-- select "total" as "key", count(*) as "total" from "items" group by "total" order by "total" desc, 1
+5|2
+|2
+1|1
+7|1
+9|1
+-- select "total" as "key", count(*) as "total" from "items" group by "total" order by "total" + 0 desc
+|2
+9|1
+7|1
+5|2
+1|1
+a text keeps its column's collation through the query of its own
+-- select "key" from "items" group by "key" order by "key"
+apple
+École
+zebra
+Zebra
+
+-- select "key" from (select "key" as "key" from "items" group by "key") as "groups" order by "key"
+apple
+École
+zebra
+Zebra
+
+-- select "key" from (select "key" as "key" from "items" group by "key") as "groups" order by "key" collate "C"
+Zebra
+apple
+zebra
+École
+
+the plans, by place as before and from the query of its own
+-- explain (costs off) select "key", count(*) from "items" group by "key" order by 2 desc, 1 using ~<~ limit 1
+Limit
+  ->  Sort
+        Sort Key: (count(*)) DESC, key USING ~<~
+        ->  HashAggregate
+              Group Key: key
+              ->  Seq Scan on items
+-- explain (costs off) select "key", "total" from (select "key" as "key", count(*) as "total" from "items" group by "key") as "groups" order by "total" desc, "key" collate "C" limit 1
+Limit
+  ->  Sort
+        Sort Key: groups.total DESC, groups.key COLLATE "C"
+        ->  Subquery Scan on groups
+              ->  HashAggregate
+                    Group Key: items.key
+                    ->  Seq Scan on items
+-- explain (costs off) select "id", count(*) from "items" group by "id" order by 1
+GroupAggregate
+  Group Key: id
+  ->  Index Only Scan using items_pkey on items
+-- explain (costs off) select "key", "total" from (select "id" as "key", count(*) as "total" from "items" group by "id") as "groups" order by "key"
+GroupAggregate
+  Group Key: items.id
+  ->  Index Only Scan using items_pkey on items

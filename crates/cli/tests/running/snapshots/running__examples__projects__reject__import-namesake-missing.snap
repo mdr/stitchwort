@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Schema.current`
+   ╭─[ import-namesake-missing/src/desk.sw:5:15 ]
+   │
+ 5 │ test "one" := Schema.current == 1
+   │               ───────┬──────  
+   │                      ╰──────── not in scope
+   │ 
+   │ Note: `Desk.Schema` declares `Schema.current`: add `import Desk.Schema (Schema)`
+───╯
+try: add `import Desk.Schema (Schema)`

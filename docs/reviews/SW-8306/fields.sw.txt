@@ -1,0 +1,86 @@
+-- SW-8306: a field of an answer's row (a group's `key` and `total`, a join's
+-- `left` and `right`) given where a column's SQL is made, on the model and on
+-- PostgreSQL. The tables have columns called `key` and `total` themselves.
+import Std (Bool, Clock, Date, Entropy, Fail, IO, Instant, List, Nat, Net, Option, Postgres, Result, Show, Sql, Text)
+
+@[sql]
+type Bill = { id: Nat, total: Nat }
+
+@[sql]
+type Entry = { id: Text, key: Text, total: Instant, paid: Instant }
+
+type Side = { due: Nat }
+
+--| Its columns are `id`, `due` and `left.due`.
+type Trip = { id: Nat, due: Nat, left: Side }
+
+type Book = { bills: List Bill, entries: List Entry, trips: List Trip }
+
+--| An answer of the author's own, with a field called as a column is.
+type Shown = { total: Nat }
+
+def Bills.table: Sql.Table Book Bill := Sql.table .bills (key := .id)
+
+def Entries.table: Sql.Table Book Entry := Sql.table .entries (key := .id)
+
+def Trips.table: Sql.Table Book Trip :=
+  Sql.table .trips (key := .id)
+    [columns := Sql.Shape.of ((id due side: Nat) => { id, due, left = { due = side } })
+      |> .with .id
+      |> .with .due
+      |> .with .left.due
+      |> .columns]
+
+def eve: Date := Date.of 2026 12 24
+
+def book: Book := {
+  bills = [{ id = 1, total = 5 }, { id = 2, total = 5 }, { id = 3, total = 9 }],
+  entries = [
+    { id = "a", key = "z", total = Instant.at eve 9 0 0, paid = Instant.at (eve.addDays 2) 9 0 0 },
+    { id = "b", key = "y", total = Instant.at (eve.addDays 1) 9 0 0, paid = Instant.at eve 9 0 0 }
+  ],
+  trips = [{ id = 1, due = 1, left = { due = 8 } }, { id = 2, due = 2, left = { due = 7 } }]
+}
+
+def said [auto show: Show a] (name sent: Text) (model: a) (fetch: () → {Sql Book, Fail} a): {Sql Book, IO} () :=
+  let _ := IO.print "## ${name}"
+  let _ := IO.print "sent:   ${sent}"
+  let _ := IO.print "model:  ${model}"
+  match Fail.toResult fetch with
+    | Ok found => IO.print "server: ${found}"
+    | Err why => IO.print "server FAILED: ${why}"
+
+def places: {Sql Book, Fail, IO} () :=
+  let bills := Bills.table.all
+  let q := bills.groupBy (Sql.the (.total)) Sql.count |> .ordered (Sql.descending (.total))
+  let _ := said "ordered (Sql.descending (.total))" q.statement.text ((q.run book).map .total) (() => q.fetch.map .total)
+  let q := bills.groupBy (Sql.the (.total)) Sql.count |> .ordered (Sql.ascending (.key))
+  let _ := said "ordered (Sql.ascending (.key))" q.statement.text ((q.run book).map .total) (() => q.fetch.map .total)
+  let perEntry := Entries.table.all.groupBy (Sql.the (.id)) (Sql.the (.paid)).greatest
+  let q := perEntry.ordered (Sql.byCodePoint (.key)).ascending
+  let _ := said "ordered (Sql.byCodePoint (.key)).ascending" q.statement.text ((q.run book).map .key) (() => q.fetch.map .key)
+  let q := perEntry.ordered (Sql.dayOf (.total)).ascending
+  let _ := said "ordered (Sql.dayOf (.total)).ascending" q.statement.text ((q.run book).map .key) (() => q.fetch.map .key)
+  let q := Entries.table.all.groupBy (Sql.the (.id)) Sql.count |> .ordered Sql.byTotal.ascending |> .thenBy (Sql.byCodePoint (.key)).ascending
+  let _ := said "thenBy (Sql.byCodePoint (.key)).ascending" q.statement.text ((q.run book).map .key) (() => q.fetch.map .key)
+  let q := bills.groupByAll (Sql.the (.total), Sql.the (.id)) Sql.count |> .ordered Sql.byKey.second.ascending
+  let _ := said "groupByAll, ordered Sql.byKey.second.ascending" q.statement.text ((q.run book).map .key) (() => q.fetch.map .key)
+  let pairs := Trips.table.all.join bills { left = Sql.field (.id), right = Sql.field (.id) }
+  let q := pairs.ordered (Sql.ascending (.right.total))
+  let _ := said "a join, ordered (Sql.ascending (.right.total))" q.statement.text ((q.run book).map .left.id) (() => q.fetch.map .left.id)
+  let q := pairs.ordered (Sql.ascending (.left.due))
+  let _ := said "a join, ordered (Sql.ascending (.left.due))" q.statement.text ((q.run book).map .left.id) (() => q.fetch.map .left.id)
+  let choice: Sql.Choice Bill Shown := Sql.Choice.of ((total: Nat) => { total }) |> .with (Sql.the (.id))
+  let q := bills.ordered (Sql.descending (.total)) |> .select choice |> .thenBy (Sql.descending (.id))
+  said "a select into a record of the author's, then thenBy" q.statement.text ((q.run book).map .total) (() => q.fetch.map .total)
+
+def main (): {IO} () := match IO.args () with
+  | [port, database] =>
+    let settings: Postgres.Settings :=
+      { address = { host = "127.0.0.1", port = port.toNat.getOr 0 }, user = "desk", database }
+    match Net.real (() =>
+      Entropy.system (() =>
+        Clock.real (() => Fail.toResult (() => Sql.overPostgres settings { tables = [] } (() => places))))) with
+      | Ok _ => IO.print "done"
+      | Err why => IO.print "failed: ${why}"
+  | _ => IO.print "usage: PORT DATABASE"
