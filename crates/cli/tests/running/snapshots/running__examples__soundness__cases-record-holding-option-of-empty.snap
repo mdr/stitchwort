@@ -1,0 +1,23 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` couldn't close the case it reached by the splits h = { e = e✝, n = n✝ } (fallback)
+   ╭─[ soundness/cases-record-holding-option-of-empty.sw:9:43 ]
+   │
+ 9 │ theorem noCount ∀ (h: Holder): h.n = 0 := cases
+   │                                           ──┬──  
+   │                                             ╰──── this `cases`
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           h = { e = None, n = 1 }
+   │         `h.n = 0` is false at those values:
+   │           left:  1
+   │           right: 0
+   │ 
+   │ Note 2: goal: n✝ = 0
+   │ 
+   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 4: it split `h` as a fallback, though the goal wasn't stuck on it
+───╯

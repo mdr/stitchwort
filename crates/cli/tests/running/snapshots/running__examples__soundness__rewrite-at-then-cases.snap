@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CASES] Error: `cases` found nothing to split on, and nothing closes the goal
+   ╭─[ soundness/rewrite-at-then-cases.sw:5:80 ]
+   │
+ 5 │ theorem moved ∀ (n m: Nat) (h: n = m) (k: n = 0): m = 1 := rewrite h at k then cases
+   │                                                                                ──┬──  
+   │                                                                                  ╰──── this `cases`
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 0
+   │           m = 0
+   │         `n = m` holds
+   │         `n = 0` holds
+   │         `m = 1` is false at those values:
+   │           left:  0
+   │           right: 1
+   │ 
+   │ Note 2: h: n = m
+   │ 
+   │ Note 3: k: m = 0
+   │ 
+   │ Note 4: goal: m = 1
+   │ 
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+───╯

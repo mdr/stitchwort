@@ -1,0 +1,46 @@
+import Std (Nat, Option, Result, Text, Throw, arithmetic)
+
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+theorem f1 ∀ (n: Nat) (h: n = 0): n = 1 := rewrite h
+
+theorem f2 ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = None := cases
+
+theorem f3 ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = None := rewrite ok
+
+theorem f4 ∀ (low high: Nat) (over: (low <= high) = False): Span.read high low = None := rewrite over
+
+theorem f5 ∀ (o: Option Void): Void := cases
+
+theorem f6 ∀ (a b: Span): a.low ≤ b.high := arithmetic
+
+theorem f7 ∀ (a: Span): a.high ≤ a.low := arithmetic
+
+theorem f8 ∀ (span: Span): Span.read span.high span.low = Some span := match span with
+  | { low, high, ok } => rewrite ok
+
+type Refusal = | NoToken | UnknownToken
+
+def caller (header: Option Text): {Throw Refusal} Text :=
+  let Some ("Bearer " ++ token) := header else Throw.throw NoToken
+  if token == "s3cret" then "ada" else Throw.throw UnknownToken
+
+def whoIs (header: Option Text): Result Text Refusal := Throw.toResult (() => caller header)
+
+theorem f9 ∀ (header: Option Text) (refusal: Refusal)
+    (turnedAway: whoIs header = Err refusal):
+    refusal = NoToken :=
+  cases
+
+type Loop = | MkLoop (inner: Loop)
+
+theorem f10 ∀ (l: Loop) (n: Nat): n = 0 := cases
+
+theorem f11 ∀ (f: Nat -> Void) (n: Nat): n = 0 := cases
+
+theorem f12 ∀ (xs: List Void) (n: Nat): n = 0 := cases
+
+theorem f13 ∀ (low high: Nat) (ok: low ≤ high) (none: Span.read high low = None): Void :=
+  rewrite ok at none then cases

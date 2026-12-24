@@ -1,0 +1,35 @@
+namespace Use
+
+import Std (Nat, Option)
+import Dials (Dial)
+
+theorem u1 ∀ (n: Nat) (d: Dial n): d.at ≤ n := arithmetic
+
+theorem u2 ∀ (n: Nat) (d: Dial n): d.at ≤ n := cases
+
+theorem u3 ∀ (n p: Nat) (some: 0 < n) (ok: p ≤ n): (Dial.read n p).isSome = True := cases
+
+theorem u4 ∀ (n p: Nat) (some: 0 < n) (ok: p ≤ n): (Dial.read n p).isSome = True := rewrite some, ok
+
+theorem u5 ∀ (n p: Nat) (none: (0 < n) = False): Dial.read n p = None := rewrite none
+
+def mine (n p: Nat): Nat := match Dial.read n p with
+  | Some d => 1
+  | None => 0
+
+theorem u6 ∀ (n p: Nat) (some: 0 < n) (ok: p ≤ n): mine n p = 1 := cases
+
+theorem u7 ∀ (n p: Nat) (d: Dial n) (got: Dial.read n p = Some d): d.at = p := cases
+
+theorem u8 ∀ (n: Nat) (d: Dial n) (low: d.isLow): d.at ≤ 1 := cases
+
+theorem u9 ∀ (d: Dial 0): 1 = 2 := cases
+
+theorem u10 ∀ (n: Nat) (d e: Dial n) (same: d.at = e.at): d = e := cases
+
+theorem u11 ∀ (n: Nat) (d e: Dial n) (same: (d == e) = True): d.at = e.at := cases
+
+theorem u12: (Dial.read 3 2).isSome = True := byComputing
+
+theorem u13 ∀ (n p: Nat) (some: 0 < n) (ok: p ≤ n): (Dial.read n p).isSome = True :=
+  match e: 0 < n with | True => match f: p ≤ n with | True => byComputing

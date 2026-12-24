@@ -1,0 +1,48 @@
+import Std (List, Nat, Option, Result, Text, byFacts)
+
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+type Wide = { a: Nat, b: Nat, c: Nat, d: Nat, p1: a ≤ b, p2: b ≤ c, p3: c ≤ d, p4: a * b ≤ c * d ∨ d = 0, p5: ∀ (k: Nat) => k ≤ k + a }
+
+def slow: Nat -> Nat
+  | 0 => 1
+  | Succ n => slow n + slow n
+
+-- arithmetic with many records in scope, goal needing none of the fields
+theorem a1 ∀ (s1 s2 s3 s4: Span) (w1 w2 w3: Wide) (n m: Nat) (h: n < m): n + 1 ≤ m := arithmetic
+
+-- arithmetic fails, a later closer of cases succeeds
+theorem a2 ∀ (s1 s2 s3: Span) (w1 w2: Wide) (xs: List Nat) (h: xs.length = 0): xs = [] := cases
+
+-- a costly call in a hypothesis that nothing needs
+theorem a3 ∀ (x: Nat) (w: Wide) (h: slow 22 = x) (n: Nat) (k: n = 5): n = 5 ∧ n < 9 := byFacts
+
+theorem a4 ∀ (x: Nat) (s: Span) (h: slow 22 = x) (b: Bool): (b && True) = b := cases
+
+-- records with fields in the goal, as before
+theorem a5 ∀ (s: Span) (t: Span) (same: s.high = t.low): s.low ≤ t.high := arithmetic
+
+theorem a6 ∀ (s: Span): s.low ≤ s.high := s.ok
+
+-- an option of a record
+theorem a7 ∀ (o: Option Span) (n: Nat) (h: o = None) (k: n = 2): n + 1 = 3 := arithmetic
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+theorem a8 ∀ (low high: Nat) (span: Span) (got: Span.read low high = Some span): span.low = low :=
+  match e: low ≤ high with
+    | True => cases
+    | False => cases
+
+def width (s: Span): Nat := s.high - s.low
+
+theorem a9 ∀ (s: Span): s.low + width s = s.high := arithmetic
+
+theorem a10 ∀ (s: Span) (n: Nat) (h: n ≤ s.low): n ≤ s.high := arithmetic
+
+def pick (n: Nat) (h: 3 ≤ n): Nat := n
+
+def useIf (n: Nat): Nat := if h: 3 ≤ n then pick n h else if n = 1 then 1 else 0
+
+def orElse (n m: Nat): Nat := if n = 0 || m = 0 then 0 else if h: 3 ≤ n then pick n h else 1
+
+theorem a11 ∀ (n: Nat) (h: 3 ≤ n): useIf n = n := cases
