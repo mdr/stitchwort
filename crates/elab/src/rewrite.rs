@@ -533,6 +533,16 @@ pub(crate) struct Places {
     /// The rules whose unknowns were solved with a value the goal doesn't
     /// write, with that place and the left side it was taken as, shown.
     invented: Vec<(Span, String, String)>,
+    /// How many `rewrite`s inside one another are listening.
+    depth: usize,
+    /// How many second tries the outermost of them and those inside it have
+    /// made.
+    tries: usize,
+    /// Whether a second try is running.
+    trying: bool,
+    /// Whether one of them has said of its failure what a rule took a place
+    /// as: said once, by the innermost.
+    said: bool,
 }
 
 impl Places {
@@ -541,12 +551,21 @@ impl Places {
             && self.as_written.is_empty()
             && self.alternatives.is_empty()
             && self.invented.is_empty()
+            && self.depth == 0
+            && self.tries == 0
+            && !self.trying
+            && !self.said
     }
 }
 
 /// The steps a second try gets beyond what the first took: enough to find
 /// the other place where the first failed early.
 const SECOND_TRY_STEPS: u64 = UNCONFIRMED_BUDGET;
+
+/// The second tries one `rewrite` and those in the proof after its `then`
+/// get between them. With none made inside another, a failing chain of
+/// `rewrite`s costs at most this many times more than it did, however long.
+const SECOND_TRIES: usize = 3;
 
 /// `run`, a goal `rewrite` (`expr`), and where it fails after a rule with
 /// unknowns took a place that fits only by computing while another fits as
@@ -555,8 +574,13 @@ const SECOND_TRY_STEPS: u64 = UNCONFIRMED_BUDGET;
 /// x` has `xs.sum` computing to the same as `[0, ..xs].sum`, before the
 /// place that was meant. Only then, and kept only if it checks: a `rewrite`
 /// that checks as it always has is unchanged, and one that fails either way
-/// fails as the first try did, made again for its error and its state. A
+/// fails with the first try's error, with nothing run a third time. A
 /// failure after a rule made up a value the goal doesn't write says so.
+///
+/// A `rewrite` checked inside a second try gets none of its own, and the
+/// outermost one and those after its `then` share [`SECOND_TRIES`], so a
+/// failing chain costs a constant times what it did, not a power of its
+/// length.
 fn as_written_first(
     cx: &mut Ctx,
     expr: &Expr,
@@ -585,7 +609,22 @@ fn as_written_first(
     if cx.e.decl.rewrite_places.borrow().watched.iter().any(mine) {
         return run(cx);
     }
-    (cx.e.decl.rewrite_places.borrow_mut().watched).extend(rules.iter().map(|rule| rule.span));
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.watched.extend(rules.iter().map(|rule| rule.span));
+        places.depth += 1;
+    }
+    let forget = |cx: &Ctx, watched: bool| {
+        forget(cx, watched);
+        if !watched {
+            let mut places = cx.e.decl.rewrite_places.borrow_mut();
+            places.depth -= 1;
+            if places.depth == 0 {
+                places.tries = 0;
+                places.said = false;
+            }
+        }
+    };
     let before = Snapshot::take(cx);
     let work = cx.g().machine.budget.total_work();
     let first = run(cx);
@@ -603,21 +642,30 @@ fn as_written_first(
             (places.invented.iter().find(|(span, ..)| mine(span))).cloned(),
         )
     };
-    let noted = |error: Diagnostic| match &invented {
-        Some((span, place, taken)) => error
-            .with_label(
-                *span,
-                format!("this took `{place}` as `{taken}`, which it is only by computing"),
-            )
-            .with_note(
-                "a rule with nothing after its name takes the first place that fits, computing if \
-             it must; to rewrite another place, give the rule its arguments",
-            ),
-        None => error,
+    let noted = |cx: &Ctx, error: Diagnostic| match &invented {
+        Some((span, place, taken))
+            if !std::mem::replace(&mut cx.e.decl.rewrite_places.borrow_mut().said, true) =>
+        {
+            error
+                .with_label(
+                    *span,
+                    format!("this took `{place}` as `{taken}`, which it is only by computing"),
+                )
+                .with_note(
+                    "a rule with nothing after its name takes the first place that fits, \
+                     computing if it must; to rewrite another place, give the rule its arguments",
+                )
+        }
+        _ => error,
     };
-    if !alternative {
+    let allowed = {
+        let places = cx.e.decl.rewrite_places.borrow();
+        !places.trying && places.tries < SECOND_TRIES
+    };
+    if !alternative || !allowed {
+        let error = noted(cx, error);
         forget(cx, false);
-        return Err(noted(error));
+        return Err(error);
     }
     crate::metrics::emit(
         "STITCHWORT_REWRITE_METRICS",
@@ -627,11 +675,17 @@ fn as_written_first(
     before.restore(cx);
     let before = Snapshot::take(cx);
     forget(cx, true);
-    (cx.e.decl.rewrite_places.borrow_mut().as_written).extend(rules.iter().map(|rule| rule.span));
+    {
+        let mut places = cx.e.decl.rewrite_places.borrow_mut();
+        places.as_written.extend(rules.iter().map(|rule| rule.span));
+        places.tries += 1;
+        places.trying = true;
+    }
     let spent = cx.g().machine.budget.total_work().saturating_sub(work);
     let mut steps = spent.saturating_add(SECOND_TRY_STEPS);
     let g = cx.g();
     let second = g.machine.budget.limited(&mut steps, || run(cx));
+    cx.e.decl.rewrite_places.borrow_mut().trying = false;
     forget(cx, true);
     match second {
         Ok(Some(term)) => {
@@ -650,9 +704,9 @@ fn as_written_first(
         Ok(None) | Err(_) => {}
     }
     before.restore(cx);
-    let again = run(cx);
+    let error = noted(cx, error);
     forget(cx, false);
-    again.map_err(noted)
+    Err(error)
 }
 
 /// Whether `t` fits `pattern`, a rule's left side with unknowns of its own
