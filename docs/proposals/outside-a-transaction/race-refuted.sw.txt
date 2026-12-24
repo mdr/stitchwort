@@ -1,0 +1,52 @@
+namespace Race.Loose
+import Race (..)
+import Std (Bool, Fail, Http, List, Nat, Option, Result, Sql, Text, Throw, Void, byDecision, byComputing)
+import Std.Http (ApiError, Request, Response)
+import Std.Sql.Way (Kept)
+
+type Among (db: Type) = { world: Sql.World db, used: Bool }
+
+def Among.atBreak (here: Among db) (rule: db → Prop) (go: Among db → Prop): Prop :=
+  match here.used, here.world.kept with
+    | True, [] => rule here.world.now ∧ ∀ (now: db) => rule now → go { world = { here.world | now }, used = True }
+    | _, _ => go { here | used = True }
+
+def keepsAmong (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a): Prop :=
+  let go: Among db → Prop :=
+    handle prog() with
+      | return result => here => rule here.world.now
+      | Sql.ask statement, resume => here =>
+        here.atBreak rule (here => resume (Sql.Answer.Known here.world.now here.world.way) here)
+      | Sql.write write, resume => here =>
+        here.atBreak rule (here =>
+          match write.apply here.world.now with
+            | Ok after => resume (Ok (Ok ())) { here | world = { here.world | now = after } }
+            | Err clash => resume (Ok (Err clash)) here)
+      | Sql.add add, resume => here =>
+        here.atBreak rule (here =>
+          match add.onModel here.world.way here.world.now with
+            | Ok saved => resume (Ok (Ok saved.fst)) { here | world = { here.world | now = saved.snd } }
+            | Err clash => resume (Ok (Err clash)) here)
+      | Sql.mark mark, resume => here =>
+        match mark with
+          | Sql.Mark.Begin _ => here.atBreak rule (here => resume (Ok ()) { here | world = here.world.marked mark })
+          | _ => resume (Ok ()) { here | world = here.world.marked mark }
+  go { world = { now = start, kept = [], way }, used = False }
+
+def Event.Fair (event: Event): Prop :=
+  ∀ (f ∈ event.finishes) => ∃ (r ∈ event.runners) => r.id = f.runner ∧ r.withdrawn = False
+
+def ran (withdrawn: Bool): Event := {
+  clubs = [],
+  runners = [{ id = 1, bib = 5, name = "ada", club = None, category = "open", withdrawn }],
+  finishes = []
+}
+
+
+theorem looseIsRefused (claimed: ∀ (event: Event) (before: event.Fair) => keepsAmong Event.Fair event Kept (() => Fail.toResult (() => Throw.toResult (() => finished 1 { seconds = 9 })))): Void :=
+  let (_, others) := claimed (ran False) (f member => Void.impossible member)
+  let after: Event.Fair { ran True | finishes = [{ runner = 1, seconds = 9 }] } :=
+    others (ran True) (f member => Void.impossible member)
+  match after _ (Inl byComputing) with
+    | (r, Inl isAda, _, running) => Void.impossible (Bool.falseNotTrue (rewrite <- isAda at running then running.flipped))
+    | (_, Inr none, _) => Void.impossible none

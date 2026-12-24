@@ -1,0 +1,55 @@
+--- Proofs.sw
++++ Proofs.sw
+@@ -5,6 +5,38 @@
+ import Std.Http (ApiError, Request, Response)
+ import Std.Sql.Clash (CantHold, IsMade, Missing, NotMade, StillUsed, Taken)
+ 
++--| `rule` holds whenever `prog` leaves the database to others: at its end,
++--| and between two operations not in one transaction, where the database
++--| may become anything that keeps the rule.
++type Among (db: Type) = { world: Sql.World db, used: Bool }
++
++def Among.atBreak (here: Among db) (rule: db → Prop) (go: Among db → Prop): Prop :=
++  match here.used, here.world.kept with
++    | True, [] => rule here.world.now ∧ ∀ (now: db) => rule now → go { world = { here.world | now }, used = True }
++    | _, _ => go { here | used = True }
++
++def keepsAmong (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a): Prop :=
++  let go: Among db → Prop :=
++    handle prog() with
++      | return result => here => rule here.world.now
++      | Sql.ask statement, resume => here =>
++        here.atBreak rule (here => resume (Sql.Answer.Known here.world.now here.world.way) here)
++      | Sql.write write, resume => here =>
++        here.atBreak rule (here =>
++          match write.apply here.world.now with
++            | Ok after => resume (Ok (Ok ())) { here | world = { here.world | now = after } }
++            | Err clash => resume (Ok (Err clash)) here)
++      | Sql.add add, resume => here =>
++        here.atBreak rule (here =>
++          match add.onModel here.world.way here.world.now with
++            | Ok saved => resume (Ok (Ok saved.fst)) { here | world = { here.world | now = saved.snd } }
++            | Err clash => resume (Ok (Err clash)) here)
++      | Sql.mark mark, resume => here =>
++        match mark with
++          | Sql.Mark.Begin _ => here.atBreak rule (here => resume (Ok ()) { here | world = here.world.marked mark })
++          | _ => resume (Ok ()) { here | world = here.world.marked mark }
++  go { world = { now = start, kept = [], way }, used = False }
++
+ --| Everyone in the results is entered and has not withdrawn. It is about
+ --| two tables, so no constraint of the database says it.
+ def Event.Fair (event: Event): Prop :=
+@@ -107,11 +139,11 @@
+ --| four that write leans on its lemma above, with what the handler read
+ --| before it wrote.
+ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Request) (before: event.Fair):
+-    ((Sql.onModel event way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Fair :=
++    keepsAmong Event.Fair event way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+   Http.Routes.everyRespond _ request
+     (answer =>
+       let service: () → {Throw ApiError, Fail, Sql Event} Response := () => answer ()
+-      ((Sql.onModel event way (() => Fail.toResult (() => Throw.toResult service))).fst).Fair)
++      keepsAmong Event.Fair event way (() => Fail.toResult (() => Throw.toResult service)))
+     before
+     (allowed => before)
+     (

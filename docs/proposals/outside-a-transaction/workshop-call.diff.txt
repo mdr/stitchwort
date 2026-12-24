@@ -1,0 +1,133 @@
+--- workshop.sw
++++ workshop-call.sw
+@@ -28,6 +28,38 @@
+ import Std.Sql.Kind (TextKind, IntegerKind, BooleanKind)
+ import Std.Sql.Way (Kept, Reversed)
+ 
++--| `rule` holds whenever `prog` leaves the database to others: at its end,
++--| and between two operations not in one transaction, where the database
++--| may become anything that keeps the rule.
++type Among (db: Type) = { world: Sql.World db, used: Bool }
++
++def Among.atBreak (here: Among db) (rule: db → Prop) (go: Among db → Prop): Prop :=
++  match here.used, here.world.kept with
++    | True, [] => rule here.world.now ∧ ∀ (now: db) => rule now → go { world = { here.world | now }, used = True }
++    | _, _ => go { here | used = True }
++
++def keepsAmong (rule: db → Prop) (start: db) (way: Sql.Way) (prog: () → {Sql db} a): Prop :=
++  let go: Among db → Prop :=
++    handle prog() with
++      | return result => here => rule here.world.now
++      | Sql.ask statement, resume => here =>
++        here.atBreak rule (here => resume (Sql.Answer.Known here.world.now here.world.way) here)
++      | Sql.write write, resume => here =>
++        here.atBreak rule (here =>
++          match write.apply here.world.now with
++            | Ok after => resume (Ok (Ok ())) { here | world = { here.world | now = after } }
++            | Err clash => resume (Ok (Err clash)) here)
++      | Sql.add add, resume => here =>
++        here.atBreak rule (here =>
++          match add.onModel here.world.way here.world.now with
++            | Ok saved => resume (Ok (Ok saved.fst)) { here | world = { here.world | now = saved.snd } }
++            | Err clash => resume (Ok (Err clash)) here)
++      | Sql.mark mark, resume => here =>
++        match mark with
++          | Sql.Mark.Begin _ => here.atBreak rule (here => resume (Ok ()) { here | world = here.world.marked mark })
++          | _ => resume (Ok ()) { here | world = here.world.marked mark }
++  go { world = { now = start, kept = [], way }, used = False }
++
+ -- begin records
+ --| A bicycle left for repair. The database numbers the jobs.
+ type Job = { id: Nat, bike: Text, owner: Text, done: Bool }
+@@ -292,11 +324,11 @@
+ --| that only reads leaves the shop as it was, and the two that write lean
+ --| on the two theorems above.
+ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
+-    ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Charged :=
++    keepsAmong Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
+   Http.Routes.everyRespond _ request
+     (answer =>
+       let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
+-      ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult service))).fst).Charged)
++      keepsAmong Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
+     before
+     (allowed => before)
+     (
+@@ -326,30 +358,51 @@
+     )
+ -- end every-request
+ 
+--- begin settings
+-type Settings = { database: Postgres.Settings, port: Nat }
+ 
+---| The database from `WORKSHOP_DB_HOST`, `_PORT`, `_USER`, `_NAME` and
+---| `_PASSWORD`, and the port to listen on from `WORKSHOP_PORT`.
+-def Settings.read (): {Env, Fail} Settings :=
+-  let written := Env.getOr "WORKSHOP_PORT" "8080"
+-  {
+-    database = Postgres.Settings.fromEnv "WORKSHOP_DB",
+-    port = (written.toNat.filter (n => n ≤ 65535)).orFail
+-      "WORKSHOP_PORT: expected a number up to 65535, got '${written}'"
+-  }
+--- end settings
+-
+--- begin main
+---| What the check of the database noted on connecting, printed before
+---| the first request is taken.
+-def noted (notes: List Text): {IO} () := notes.forEach (note => IO.print "the database: ${note}")
+-
+-def main (): {IO, Fail, Partial} () := Net.real (() =>
+-  Entropy.system (() =>
+-    Clock.real (() =>
+-      Env.real (() =>
+-        let settings := Settings.read ()
+-        Sql.overPostgres settings.database Schema.current (notes := noted) (() =>
+-          Http.serveWith (port := settings.port) (request => respond request))))))
+--- end main
++--| Another service: what the parts for a bicycle cost.
++ability Parts where
++  priceOf: Text → {Parts} Nat
++
++def notFound: {Throw ApiError} a := Http.refuse Status.notFound "no_such_job" "no job has that number"
++
++--| Reads, asks the other service with no transaction open, then reads
++--| again, decides and writes as one transaction.
++def billed (id: Nat): {Sql Shop, Parts, Fail, Throw ApiError} Response :=
++  match (jobById id).first.fetch with
++    | None => notFound
++    | Some job =>
++      let pence := Parts.priceOf job.bike
++      Sql.transaction (() =>
++        match (jobById id).first.fetch with
++          | None => notFound
++          | Some now =>
++            if now.bike != job.bike then Http.refuse Status.conflict "changed" "the job has changed"
++            else
++              match (finish id pence).save with
++                | Ok _ => Http.ok now.bike
++                | Err _ => Http.refuse Status.conflict "already_finished" "that job was finished before")
++
++--| The other service, answering `pence` whatever it is asked.
++def Parts.always (pence: Nat) (prog: () → {Parts | e} a): {e} a :=
++  handle prog() with
++    | return result => result
++    | Parts.priceOf bike, resume => resume pence
++
++theorem billedKeeps ∀ (shop: Shop) (way: Sql.Way) (id pence: Nat) (before: shop.Charged):
++    keepsAmong Shop.Charged shop way (() =>
++      Fail.toResult (() => Throw.toResult (() => Parts.always pence (() => billed id)))) :=
++  match Sql.Closed.aroundIs with
++    | Witness closed same =>
++        match found: (jobById id).first.means way shop with
++          | None => before
++          | Some job =>
++            rewrite same then (before, now kept =>
++              match again: (jobById id).first.means way now with
++                | None => kept
++                | Some current =>
++                  match changed: current.bike != job.bike with
++                    | True => kept
++                    | False =>
++                      match saved: (finish id pence).apply now with
++                        | Ok after => finishCharged now after id pence kept saved
++                        | Err clash => kept)

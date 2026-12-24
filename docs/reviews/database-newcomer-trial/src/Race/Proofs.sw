@@ -84,11 +84,11 @@ theorem removeFair ∀ (event after: Event) (id: Nat) (before: event.Fair)
 --| four that write leans on its lemma above, with what the handler read
 --| before it wrote.
 theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Request) (before: event.Fair):
-    ((Sql.onModel event way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Fair :=
+    Sql.keeps Event.Fair event way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
   Http.Routes.everyRespond _ request
     (answer =>
       let service: () → {Throw ApiError, Fail, Sql Event} Response := () => answer ()
-      ((Sql.onModel event way (() => Fail.toResult (() => Throw.toResult service))).fst).Fair)
+      Sql.keeps Event.Fair event way (() => Fail.toResult (() => Throw.toResult service)))
     before
     (allowed => before)
     (
@@ -165,3 +165,10 @@ theorem everyRequestKeepsFair ∀ (event: Event) (way: Sql.Way) (request: Reques
       Http.Route.fixedKeeps _ _ _ _ _ before,
       ()
     )
+
+--| However many requests come, and however the things they do to the
+--| database fall between one another, everyone in the results is entered
+--| and has not withdrawn.
+theorem everyMixtureKeepsFair ∀ (event: Event) (turns: List (Sql.Turn Request)) (before: event.Fair):
+    (Sql.mixed (request => () => Fail.toResult (() => Throw.toResult (() => respond request))) event turns).now.Fair :=
+  Sql.everyMixtureKeeps Event.Fair _ event turns (request way now => everyRequestKeepsFair now way request) before

@@ -46,7 +46,7 @@ def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.j
 def Jobs.table: Sql.Table Shop Job :=
   Sql.table "jobs"
     (.jobs)
-    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) => { id, bike, owner, done })
+    (Sql.Shape.of (id bike owner done => { id, bike, owner, done })
       |> .with (.id)
       |> .with (.bike)
       |> .with (.owner)
@@ -59,7 +59,7 @@ def Jobs.table: Sql.Table Shop Job :=
 def Charges.table: Sql.Table Shop Charge :=
   Sql.table "charges"
     (.charges)
-    (Sql.Shape.of ((job pence: Nat) => { job, pence }) |> .with (.job) |> .with (.pence))
+    (Sql.Shape.of (job pence => { job, pence }) |> .with (.job) |> .with (.pence))
     (whole := charge => byComputing)
     (key := (.job))
     |> .withReference Shop.chargeOf
@@ -192,7 +192,7 @@ type Latest = { owner: Text, bike: Text }
 --| the file is checked.
 def latestText: Sql.Checked Schema.current Nat Latest := {
   written = Sql.written "with ranked as (select owner, bike, row_number() over (partition by owner order by id desc) as place from jobs) select owner, bike from ranked where place <= $1"
-    (Sql.Shape.of ((owner bike: Text) => { owner, bike }) |> .column "owner" .owner |> .column "bike" .bike),
+    (Sql.Shape.of (owner bike => { owner, bike }) |> .column "owner" .owner |> .column "bike" .bike),
   fits = byDecision
 }
 
@@ -285,18 +285,23 @@ theorem bookCharged ∀ (shop after: Shop) (bike owner: Text) (id: Nat)
         | Inr old => before j old wasDone))
 -- end writes-keep
 
+-- begin empty
+--| A shop with no jobs has no finished job without a charge.
+theorem emptyCharged: ({ jobs = [], charges = [] }: Shop).Charged := (j none => Void.impossible none)
+-- end empty
+
 -- begin every-request
 --| Whatever is asked of the service, every finished job still has its
---| charge. Proof idea: the law of whole services
---| (`Http.Routes.everyRespond`) asks one proof for each route; a route
---| that only reads leaves the shop as it was, and the two that write lean
---| on the two theorems above.
+--| charge, with other requests using the database too. Proof idea: the
+--| law of whole services (`Http.Routes.everyRespond`) asks one proof for
+--| each route; a route that only reads leaves the shop as it was, and the
+--| two that write lean on the two theorems above.
 theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Request) (before: shop.Charged):
-    ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult (() => respond request)))).fst).Charged :=
+    Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult (() => respond request))) :=
   Http.Routes.everyRespond _ request
     (answer =>
       let service: () → {Throw ApiError, Fail, Sql Shop} Response := () => answer ()
-      ((Sql.onModel shop way (() => Fail.toResult (() => Throw.toResult service))).fst).Charged)
+      Sql.keeps Shop.Charged shop way (() => Fail.toResult (() => Throw.toResult service)))
     before
     (allowed => before)
     (
@@ -325,6 +330,17 @@ theorem everyRequestKeepsCharged ∀ (shop: Shop) (way: Sql.Way) (request: Reque
       ()
     )
 -- end every-request
+
+-- begin every-mixture
+--| However many requests come, and however the things they do to the
+--| database fall between one another, every finished job has its charge.
+theorem everyMixtureKeepsCharged ∀ (shop: Shop) (turns: List (Sql.Turn Request)) (before: shop.Charged):
+    (Sql.mixed
+      (request => () => Fail.toResult (() => Throw.toResult (() => respond request)))
+      shop
+      turns).now.Charged :=
+  Sql.everyMixtureKeeps Shop.Charged _ shop turns (request way now => everyRequestKeepsCharged now way request) before
+-- end every-mixture
 
 -- begin settings
 type Settings = { database: Postgres.Settings, port: Nat }
