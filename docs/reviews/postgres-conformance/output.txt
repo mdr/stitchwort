@@ -37,9 +37,9 @@ book SW1 for ada: saved
 book SW2 for ada: saved
 book SW3 for bob: saved
 book SW1 again, as parcel 4: refused, Taken "parcels"
-book SW4 with a courier that isn't there: not saved, error 23503 (parcels_courier_fkey)
+book SW4 with a courier that isn't there: refused, Missing "parcels" "courier" "couriers"
 deliver parcel 2, with its event: saved
-deliver parcel 9, which isn't there: not saved, error 23503 (events_parcel_fkey)
+deliver parcel 9, which isn't there: refused, Missing "events" "parcel" "parcels"
 ada's parcels of 10 g and over, lightest first:
   select "id", "tracking", "owner", "grams", "courier", "delivered" from "parcels" where ("owner" = $1) and ("grams" >= $2) order by "grams", "id"
   values ["ada", "10"]
@@ -62,4 +62,5 @@ events:
 200 ["SW2","SW1"]
 200 "1700"
 200 ["7: 1700","none: 25"]
+200 ["ada: SW1","bob: SW3","cy: SW4"]
 the model's answers are the same: True

@@ -1,6 +1,6 @@
 namespace Village
 
-import Std (Clock, Env, Fail, Http, IO, Net, Postgres, SafeNat, Sql, Text, Throw)
+import Std (Clock, Entropy, Env, Fail, Http, IO, Net, Postgres, SafeNat, Sql, Text, Throw)
 import Std.Http (ApiError, Hole, Path, Request, Response, Route)
 import Std.Http.Method (Get, Post)
 
@@ -55,7 +55,7 @@ def settings (): {Env, Fail} Postgres.Settings :=
   }
 
 --| Fails unless the database is the one the migrations make.
-def checked (settings: Postgres.Settings): {Net, Clock, Fail, IO} () := match Postgres.connect settings with
+def checked (settings: Postgres.Settings): {Net, Clock, Entropy, Fail, IO} () := match Postgres.connect settings with
   | Err failure => Fail.fail failure.describe
   | Ok connection =>
     let (report, after) := Sql.verify connection Schema.current
@@ -67,10 +67,11 @@ def checked (settings: Postgres.Settings): {Net, Clock, Fail, IO} () := match Po
         if report.stops.isEmpty then () else Fail.fail (Text.join report.stops '\n')
 
 def main(): {IO, Fail, Partial} () := Net.real (() =>
-  Clock.real (() =>
-    Env.real (() =>
-      let settings := settings ()
-      let port := (Env.getOr "PORT" "8080").toNat.orFail "PORT: expected a number"
-      checked settings
-      Sql.overPostgres settings Schema.current (() =>
-        Http.serveWith (port := port) (request => respond (today ()) request)))))
+  Entropy.system (() =>
+    Clock.real (() =>
+      Env.real (() =>
+        let settings := settings ()
+        let port := (Env.getOr "PORT" "8080").toNat.orFail "PORT: expected a number"
+        checked settings
+        Sql.overPostgres settings Schema.current (() =>
+          Http.serveWith (port := port) (request => respond (today ()) request))))))

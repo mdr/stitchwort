@@ -1,0 +1,10 @@
+namespace Crash
+
+import Std (Bytes, Crypto, IO, List, Nat, Option, Text)
+
+def main (): {IO} () :=
+  let n := ((IO.readLine ()).flatMap (line => line.trim.toNat)).getOr 0
+  let p := "pw".utf8
+  let slow := Crypto.pbkdf2HmacSha256 p p
+  IO.print "a ${([1].map slow).length}"
+  IO.print "b ${([Nat.pow 2 (n + 67)].map slow).length}"

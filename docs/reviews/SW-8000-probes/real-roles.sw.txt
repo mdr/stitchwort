@@ -1,0 +1,32 @@
+-- Signs in to a real PostgreSQL as roles with awkward names and passwords
+-- (all made up; roles.sh creates them).
+import Std (Clock, Duration, Entropy, Env, IO, List, Nat, Net, Option, Postgres, Result, Secret, Text)
+import Std.Postgres.SignInWith (Password)
+
+def attempt (port: Nat) (label user password: Text): {Net, Clock, Entropy, IO} () :=
+  let settings: Postgres.Settings :=
+    { address = { host = "127.0.0.1", port }, user, database = "desk", signIn = Password (Secret.of password) }
+  match Postgres.connect settings with
+    | Err failure => IO.print "${label}: ${failure.describe}"
+    | Ok connection =>
+      let (answer, after) := connection.ask (Postgres.Query.plain "select current_user")
+      let _ := after.close
+      match answer with
+        | Ok said => IO.print "${label}: signed in, ${said.rows.map (.map (.getOr "null"))}"
+        | Err failure => IO.print "${label}: signed in, then ${failure.describe}"
+
+def main (): {IO} () := Entropy.system (() =>
+  Net.real (() =>
+    Clock.real (() =>
+      match (IO.args ()).map .toNat with
+        | [Some port] =>
+          attempt port "a name with , and =" "a,b=c" "pw-one"
+          attempt port "a 100-character password" "longpw" (Text.repeat "0123456789" 10)
+          attempt port "a 64-character password" "pw64" (Text.repeat "abcdefgh" 8)
+          attempt port "a 65-character password" "pw65" (Text.repeat "abcdefgh" 8 ++ "i")
+          attempt port "a password with a tab and spaces" "tabby" "a\tb  c"
+          attempt port "a password with , = and quotes" "punct" "p,=\"'\\x"
+          attempt port "1 iteration" "one" "pw-two"
+          attempt port "100,000 iterations" "many" "pw-three"
+          attempt port "the wrong password for the long one" "longpw" (Text.repeat "0123456789" 9 ++ "012345678x")
+        | _ => IO.print "usage: roles.sw -- PORT")))
