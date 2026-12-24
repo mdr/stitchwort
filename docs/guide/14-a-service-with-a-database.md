@@ -8,7 +8,7 @@ You need to know SQL, and nothing of the library, `Std.Sql`. The plan of the cha
 - The database has a *model*: an ordinary record holding a list of rows for each table. Every query and write means something on the model, so tests run with no database, and theorems are about the model.
 - The service's handlers perform the ability `Sql`. A test handles it with the model; `main` handles it with a connection to PostgreSQL. The handlers are the same code both times.
 
-The whole program is [examples/workshop.sw](examples/workshop.sw). `POST /jobs` books a bicycle in, `POST /jobs/2/finish` finishes a job and charges for it, `GET /owners/ada/jobs` lists an owner's jobs, and `GET /takings` is everything charged so far.
+The whole program is [examples/workshop.sw](examples/workshop.sw). `POST /jobs` books a bicycle in, `POST /jobs/2/finish` finishes a job and charges for it, `GET /owners/ada/jobs` lists an owner's jobs, and `GET /takings` is everything charged so far. Near the end the workshop grows, with a second migration, a join and a total for each group: that part is [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw).
 
 ## Records, and the model
 
@@ -63,7 +63,7 @@ A `Sql.Table Shop Job` says where the jobs are, in the database and in the model
 - `whole`, the proof that the columns given are the whole record: build a row from its own columns and you have the row. It is always `byComputing`, and it is what fails when two columns are swapped;
 - the `key`, the primary key's column.
 
-The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column (not used here).
+The pipes after it add what only some tables have: `.withMade (.id)` says the database numbers this column itself (`generated always as identity`; a row of such a table is added with `table.add`, below), and `.withUnique` adds a unique column ([used below](#a-column-that-may-be-null-and-a-unique-one)).
 
 A foreign key is a `Sql.Link`, a value of its own because both its tables name it: the table that holds the column says `.withReference`, and the table referred to says `.withReferrer`. That is also why the link is given both tables' names and rows and can't take them from the tables: each table is defined with the link, so the link can't be defined with the tables. With the link on both, the model refuses what the database would: a charge for a job that isn't there (the clash `Missing`), and deleting a job that has a charge (`StillUsed`).
 
@@ -146,7 +146,7 @@ def finish (id pence: Nat): Sql.Write Shop :=
   Jobs.table.set [Sql.to (.done) True] (.id) (Sql.is id) |> .then (Charges.table.insert { job = id, pence })
 ```
 
-A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way.
+A `Sql.Write` is one or more statements saved together or not at all: `.then` joins two. `set` is an `update`: the list says which columns get which values, and the field and test after it say which rows, as they do for `where`. `table.delete (.id) (Sql.is id)` is written the same way. One that matches no row is saved all the same, having changed nothing.
 
 `book` is a `Sql.Add`, not a `Sql.Write`, because it answers something: the number the database gave the new job. `add` takes the row as a function of that number.
 
@@ -223,6 +223,10 @@ The handlers perform `Sql Shop`: `query.fetch` asks, and `write.save` and `add.s
 `save` answers `Result … Sql.Clash`: a clash is a constraint's refusal (a key taken, a row referred to that is missing), and it is a value because the service should decide what to tell the caller. Anything else that goes wrong with a database is a `Fail`, which the server turns into a 500.
 
 `finished` reads, decides and writes, and those must not be separated by another request's write. `Sql.transaction` makes its body one transaction. `first` asks for one row at most.
+
+**What goes wrong without it.** The service still compiles, and its tests still pass. Think of a race's results, where a runner who has withdrawn can't finish. The handler reads the runner, sees that they are still in the race, and records the finish. Without a transaction, another request can withdraw the runner between the read and the write. Both requests are answered as if all were well, and the results hold a runner who has withdrawn. That was seen on a real database, with two copies of a service. With the transaction, the same steps gave one success and one 409.
+
+Nothing in Stitchwort points this out today. The tests don't, and nor does a theorem about every request, like the one [below](#a-rule-about-every-request): on the model one request is answered alone, so nothing can come between its read and its write. Such a theorem can be proved of the handler without its transaction, and be false of the service. So make it a habit: a handler that reads and then writes does both inside one `Sql.transaction`.
 
 The job's number is answered with `[codec := Json.digits]`: a JSON number with every digit written. A `Nat` has no JSON codec unless one is named, because a program that reads JSON numbers as floats rounds a whole number past 2^53 without saying so. `SafeNat` is the type that stays below that, and a database's `bigint` needn't.
 
@@ -432,7 +436,7 @@ def main (): {IO, Fail} () :=
     | Err why => Fail.fail why
 ```
 
-It is apart from the service so that it can run when the service's own source no longer compiles against the old tables. `apply` runs the files not yet run, each in a transaction, and records each with a hash of its text; a recorded file that has since changed stops it. `schema` runs them on a scratch database and writes `Schema.current` from what they made, with the list of migrations in it: that list is how the service knows, at the start, that the database is behind. The `Schema.current` above was written that way (into a file of its own, which a project imports; here it is pasted into the one file). Nothing applies migrations when the service starts. The order of a change is: write the migration, write the schema again, fix what no longer compiles (the `faults` theorems say what), run `apply`, start the new service.
+It is apart from the service so that it can run when the service's own source no longer compiles against the old tables. `apply` runs the files not yet run, each in a transaction, and records each with a hash of its text; a recorded file that has since changed stops it. `schema` runs them on a scratch database and writes `Schema.current` from what they made, with the list of migrations in it: that list is how the service knows, at the start, that the database is behind. The `Schema.current` above was written that way (into a file of its own, which a project imports; here it is pasted into the one file). Nothing applies migrations when the service starts. [A second migration](#a-second-migration) goes through a change step by step, with both commands written out.
 
 **A conflict.** Every transaction is serializable, the strictest level, so a transaction's body can be read as if it ran alone. The price is that PostgreSQL may refuse one whose reads another transaction has made stale. `overPostgres` then runs the body again from its beginning, up to `tries` times (3 unless said). That is safe because of the body's row: it can ask the database, refuse and fail, and nothing else, so running it twice does nothing twice. A body that is out of tries fails, and nothing of it is saved.
 
@@ -440,7 +444,15 @@ It is apart from the service so that it can run when the service's own source no
 
 ## Running it
 
-With a PostgreSQL on this machine and a database `workshop` owned by a user `workshop`:
+This needs a PostgreSQL with a database `workshop` and a user `workshop`. If you have PostgreSQL's programs and no server running, these lines make one to try things on, in a folder `pgdata`. It asks for no password and listens only on this machine:
+
+```sh
+$ initdb -D pgdata -A trust -U workshop
+$ pg_ctl start -w -D pgdata -l pgdata/server.log -o "-c listen_addresses=127.0.0.1 -c port=5432 -c unix_socket_directories="
+$ createdb -h 127.0.0.1 -U workshop workshop
+```
+
+`pg_ctl stop -D pgdata` stops it, and deleting the folder removes it. Then, in the folder [examples](examples/):
 
 ```sh
 $ stitchwort run workshop-migrate.sw -- apply 127.0.0.1 5432 workshop workshop workshop/migrations
@@ -464,9 +476,235 @@ $ curl localhost:8080/takings
 
 Stop the database under the service and the next request is a 500, with the reason in the service's log and not in the answer (`500 GET /takings: can't reach the database: can't connect: Refused`). Start the database again and the request after that is answered: the service connected again by itself.
 
+## A second migration
+
+The workshop takes on mechanics, and wants to know who has which job. That is a new table, and a new column on an old one, so it is a second file beside the first, [0002_mechanics.sql](examples/workshop-mechanics/migrations/0002_mechanics.sql):
+
+```sql
+create table mechanics (
+  id bigint generated always as identity primary key,
+  name text not null unique
+);
+
+alter table jobs add column mechanic bigint references mechanics (id);
+```
+
+The first file has run, so it is never edited again. What to do now, in order:
+
+1. Write the schema again from both files. `schema` takes the server's address and port, a user, the folder of migrations and the file to write:
+
+   ```sh
+   $ stitchwort run workshop-migrate.sw -- schema 127.0.0.1 5432 workshop workshop-mechanics/migrations Schema.sw
+   wrote Schema.sw: 3 tables
+   ```
+
+   It names no database because it makes an empty one, runs every file on it, reads the tables back and drops it. So the user must be allowed to create databases, and the workshop's own data isn't touched. In a project, add the file's namespace as a last argument: `… src/Workshop/Schema.sw Workshop.Schema`.
+2. Check the program, and fix what no longer fits. `jobsFit` fails and names the column `jobs.mechanic`; once `Job` has the field, so does each place that builds a `Job`. A new table needs its own `faults` theorem, which nothing reminds you to write.
+3. Run the tests: they need no database.
+4. Stop the old service and run the new file on the real database. `apply` skips the first file, which it has recorded:
+
+   ```sh
+   $ stitchwort run workshop-migrate.sw -- apply 127.0.0.1 5432 workshop workshop workshop-mechanics/migrations
+   0002_mechanics.sql: run and recorded, in one transaction
+   ```
+
+5. Start the new service.
+
+Started before step 4, the new service stops and says that `0002_mechanics.sql` has not been run. Started after it, the old one stops too, because the database is ahead of it.
+
+For a build script there is `schema --check`, with the same arguments after it. It writes nothing, and fails if the schema file isn't what the migrations give, which is how a forgotten step 1 is found.
+
+## A column that may be null, and a unique one
+
+The new parts are in a second program, [examples/workshop-mechanics.sw](examples/workshop-mechanics.sw), which has only what is new and the tables it needs. In the real service they go beside the old routes, and the theorem about every request asks one more proof for each new route.
+
+<!-- snippet: workshop-mechanics.sw#records -->
+```stitchwort
+--| Someone who mends bicycles. No two have the same name.
+type Mechanic = { id: Nat, name: Text }
+
+--| A bicycle left for repair. `mechanic` is `None` until somebody takes it on.
+type Job = {
+  id: Nat,
+  bike: Text,
+  owner: Text,
+  done: Bool,
+  mechanic: Option Nat
+}
+
+--| What a finished job cost, in pence.
+type Charge = { job: Nat, pence: Nat }
+
+type Shop = { mechanics: List Mechanic, jobs: List Job, charges: List Charge }
+```
+
+A column that may be null is an `Option`: `mechanic: Option Nat` is `None` until somebody takes the job on. A column that is `not null` is the plain type. If the two sides disagree, the `faults` theorem says so.
+
+<!-- snippet: workshop-mechanics.sw#tables -->
+```stitchwort
+def Shop.chargeOf: Sql.Link Shop Charge Job := Sql.link "charges" (.charges) (.job) "jobs" (.jobs) (.id)
+
+--| A job may have a mechanic: `jobs.mechanic` refers to `mechanics.id`.
+def Shop.mechanicOf: Sql.Link Shop Job Mechanic := Sql.link "jobs" (.jobs) (.mechanic) "mechanics" (.mechanics) (.id)
+
+def Mechanics.table: Sql.Table Shop Mechanic :=
+  Sql.table "mechanics"
+    (.mechanics)
+    (Sql.Shape.of ((id: Nat) (name: Text) => { id, name }) |> .with (.id) |> .with (.name))
+    (whole := mechanic => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withUnique (.name)
+    |> .withReferrer Shop.mechanicOf
+
+def Jobs.table: Sql.Table Shop Job :=
+  Sql.table "jobs"
+    (.jobs)
+    (Sql.Shape.of ((id: Nat) (bike owner: Text) (done: Bool) (mechanic: Option Nat) =>
+      { id, bike, owner, done, mechanic })
+      |> .with (.id)
+      |> .with (.bike)
+      |> .with (.owner)
+      |> .with (.done)
+      |> .with (.mechanic))
+    (whole := job => byComputing)
+    (key := (.id))
+    |> .withMade (.id)
+    |> .withReference Shop.mechanicOf
+    |> .withReferrer Shop.chargeOf
+```
+
+`.withUnique (.name)` is the `unique` of the migration. The link from a job to its mechanic is written as the one from a charge to its job was, though it starts from a column that may be null: a job with no mechanic refers to nothing, and is allowed. `jobs` now has a link in each direction, so it has both pipes. `Charges.table` is as before.
+
+<!-- snippet: workshop-mechanics.sw#waiting -->
+```stitchwort
+--| The unfinished jobs nobody has taken on, the oldest first.
+def waiting: Sql.Ordered Shop Job Job :=
+  Jobs.table.all |> .whereIs (.done) False |> .where (.mechanic) Sql.isNull |> .orderBy (.id)
+
+def jobsFor (mechanic: Nat): Sql.Query Shop Job := Jobs.table.all |> .whereIs (.mechanic) (Some mechanic)
+```
+
+`Sql.isNull` finds the nulls. To compare with a value, give an `Option`: `Some mechanic`.
+
+A unique column is there for its clash:
+
+<!-- snippet: workshop-mechanics.sw#handlers -->
+```stitchwort
+@[json]
+type Hire = { name: Text }
+
+--| Takes a mechanic on. The database refuses a name somebody has.
+def hired (hire: Hire): {Sql Shop, Fail, Throw ApiError} Response :=
+  match (Mechanics.table.add (id => { id, name = hire.name })).save with
+    | Ok id => Http.created [codec := Json.digits] id
+    | Err (Taken _) => Http.refuse Status.conflict "name_taken" "there is a mechanic of that name"
+    | Err _ => Http.refuse Status.conflict "not_hired" "the mechanic could not be added"
+
+--| Gives a job to a mechanic: 404 for no such job, 409 for no such mechanic.
+def given (job mechanic: Nat): {Sql Shop, Fail, Throw ApiError} Response := Sql.transaction (() =>
+  match (jobById job).first.fetch with
+    | None => Http.refuse Status.notFound "no_such_job" "no job has that number"
+    | Some _ =>
+      match (Jobs.table.set [Sql.to (.mechanic) (Some mechanic)] (.id) (Sql.is job)).save with
+        | Ok _ => Http.noContent
+        | Err _ => Http.refuse Status.conflict "no_such_mechanic" "no mechanic has that number")
+```
+
+A name that somebody has is `Taken "mechanics"`, and `hired` answers it with a 409. There is no need to look for the name first. The database decides, so two requests with one name can't both be saved. `Taken` also stands for a primary key that is taken; it names the table and not the column.
+
+`given` does read first, for another reason. An update or a delete that matches no row is not a clash: it saves nothing and answers `Ok`. To answer 404 for a job that isn't there, ask for the job, in the same transaction. `Http.noContent` is a 204, an answer with no body.
+
+The test runs the service on the model, as before (`statuses` is `served` with only the status codes kept):
+
+<!-- snippet: workshop-mechanics.sw#statuses -->
+```stitchwort
+test "a name that is taken is a 409, whichever way the database answers" :=
+  let hire := Http.Test.post "/mechanics" ({ name = "kit" }: Hire)
+  statuses Kept [hire, hire] == [201, 409] ∧ statuses Reversed [hire, hire] == [201, 409]
+```
+
+## A join, and a total for each group
+
+Who has which bicycle is in two tables:
+
+<!-- snippet: workshop-mechanics.sw#joins -->
+```stitchwort
+type Assigned = { bike: Text, mechanic: Text }
+
+--| Each job somebody has taken on, with the mechanic's name.
+def assigned: Sql.Ordered Shop (Sql.Joined Job Mechanic) Assigned :=
+  Jobs.table.all.join Mechanics.table.all Shop.mechanicOf.toTarget
+    |> .ordered (Sql.ofLeft (.id)).ascending
+    |> .select
+      (Sql.Choice.of (bike mechanic => { bike, mechanic }) |> .with (Sql.ofLeft (.bike)) |> .with (Sql.ofRight (.name)))
+```
+
+`a.join b on` is each row of `a` with each row of `b` that goes with it. The condition is not written again: it is the link's. `Shop.mechanicOf.toTarget` goes from the job to the mechanic it refers to, and `.fromTarget` goes the other way. To narrow either side, put its `.whereIs` on that side's query before joining.
+
+A row of the join is a `Sql.Joined Job Mechanic`, so a column needs its side: `Sql.ofLeft (.bike)` is the job's, `Sql.ofRight (.name)` the mechanic's. `.select` picks the columns to answer. It takes a `Sql.Choice`, which is written like a table's shape: the function that builds the answer, then one `.with` for each value. Without a `select` the answer is the pairs, with `.left` and `.right`.
+
+A job with no mechanic is in no row of this join, as in SQL. `leftJoin` keeps it, with `None` on the right, and `Sql.ifAny (.name)` is then the name as an `Option`.
+
+<!-- snippet: workshop-mechanics.sw#groups -->
+```stitchwort
+--| What each owner has paid in all, in pence, the most first.
+def spent: Sql.Ordered Shop (Sql.Group Text Int) (Sql.Group Text Int) :=
+  Charges.table.all.join Jobs.table.all Shop.chargeOf.toTarget
+    |> .groupBy (Sql.ofRight (.owner)) (Sql.ofLeft (.pence)).sumOrZero
+    |> .ordered Sql.byTotal.descending
+    |> .thenBy Sql.byKey.byCodePoint.ascending
+```
+
+`groupBy` takes the column to group by and the total to take of each group. The total can be `Sql.count` or a column's `.sum`, `.sumOrZero`, `.least` or `.greatest`. A row of the answer is a `Sql.Group`, with a `key` and a `total`, and `Sql.byKey` and `Sql.byTotal` put the groups in order. Text has to say which order it means: `byCodePoint` is the only one there is, and it puts capitals before small letters. On one table there are no sides, and the column is `Sql.the (.pence)`, as in `takings`.
+
+Both queries run on the model like any other:
+
+<!-- snippet: workshop-mechanics.sw#tests -->
+```stitchwort
+def shop: Shop := {
+  mechanics = [{ id = 1, name = "mo" }, { id = 2, name = "sam" }],
+  jobs = [
+    { id = 1, bike = "red tourer", owner = "ada", done = True, mechanic = Some 2 },
+    { id = 2, bike = "tandem", owner = "ada", done = True, mechanic = Some 1 },
+    { id = 3, bike = "blue folder", owner = "bob", done = True, mechanic = Some 2 },
+    { id = 4, bike = "trike", owner = "cy", done = False, mechanic = None }
+  ],
+  charges = [{ job = 1, pence = 2500 }, { job = 2, pence = 4000 }, { job = 3, pence = 900 }]
+}
+
+test "a job nobody has taken on is waiting, and in no line of the join" :=
+  waiting.run shop |> .map .bike == ["trike"]
+    ∧ assigned.run shop
+      == [
+        { bike = "red tourer", mechanic = "sam" },
+        { bike = "tandem", mechanic = "mo" },
+        { bike = "blue folder", mechanic = "sam" }
+      ]
+
+test "each owner's total; cy, with no charge, has no group" :=
+  spent.run shop == [{ key = "ada", total = 6500 }, { key = "bob", total = 900 }]
+```
+
+A group exists only if some row is in it: `cy` has paid nothing, and is not in the list with a 0.
+
+On the database of [Running it](#running-it), once the second migration has run and `stitchwort run workshop-mechanics.sw` is started with the same `WORKSHOP_DB_USER`:
+
+```sh
+$ curl localhost:8080/mechanics -d '{"name":"mo"}'
+1
+$ curl localhost:8080/mechanics -d '{"name":"mo"}'
+{"code":"name_taken","message":"there is a mechanic of that name"}
+$ curl -X POST localhost:8080/jobs/1/mechanic/1
+$ curl localhost:8080/jobs/assigned
+["tandem: mo"]
+$ curl localhost:8080/owners/spent
+["ada: 4000"]
+```
+
 ## SQL text, for what a query can't say
 
-The pipes cover selects of one table, joins, groups and totals. They don't cover everything SQL can say: a window function, say. For those, write the SQL:
+The pipes cover selects of one table, joins of two, groups and totals. They don't cover everything SQL can say: a join of three tables, say, or a window function. For those, write the SQL:
 
 <!-- snippet: workshop.sw#text -->
 ```stitchwort
@@ -528,10 +766,15 @@ audited 5 theorems and 7 generated lemmas: 0 failed, 0 with warnings, 12 passed
 
 The last list is the one this chapter adds. Nothing checks `latest`'s function against its text, so a theorem that leans on it holds on a database only as far as the two agree; `audit` names each such meaning, and names it again under any theorem that rests on it. `everyRequestKeepsCharged` is one: it is about every route of `respond`, and on the model the route `/owners/latest` is answered by that function. Here the route only reads, so the rule would survive a wrong meaning; `audit` doesn't look that far, and says what the theorem's statement mentions.
 
-What else stands between the theorem and the real service is not in the list, because it is the library's and not this program's. The model says what each statement the pipes build means; that PostgreSQL agrees is tested, not proved, by running generated statements on both and comparing (`task test:postgres`). And the theorem is about one request at a time on the model: that concurrent requests behave as some order of single ones is what serializable transactions promise.
+What else stands between the theorem and the real service is not in the list, because it is the library's and not this program's. The model says what each statement the pipes build means; that PostgreSQL agrees is tested, not proved, by running generated statements on both and comparing (`task test:postgres`). And the theorem is about one request at a time on the model: that concurrent requests behave as some order of single ones is what serializable transactions promise, and they promise it only of what is inside one. A handler that reads in one transaction and writes in another [is not covered](#handlers).
 
 ## What isn't there
 
+- No dates or times. A column holds text, whole numbers or a truth value, and nothing else: no decimals, no `uuid`, no `json` either. `schema` leaves a column of another type out of the schema file and says so. The service can then neither read nor write it, and if the column must be given and has no default, the service refuses to start. Until there is a type for times, keep one as a whole number in a `bigint`, such as seconds since 1970.
+- No warning for a handler that reads and writes outside a transaction ([Handlers](#handlers)).
+- No join of more than two tables with the pipes: write the SQL.
+- No count of the rows an update or a delete changed.
+- No law yet that a delete leaves every reference pointing at a row. The model refuses a delete that wouldn't, but a proof that needs the fact has to work it out itself.
 - No TLS, as said above.
 - One connection, and one request at a time, as in chapters 12 and 13.
 - A made number is all an add answers, and one add makes one number. Two rows that each need a made number are two adds in one `Sql.transaction`.
