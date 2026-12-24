@@ -312,11 +312,16 @@ number in a `Nat` column, the library's `fetch` failed and the database's handle
 catch that and be saved. Since SW-8181 `fetch` says so with a mark, `Spoil`, and the handler rolls the
 transaction back **[run on PostgreSQL: `docs/reviews/sql-over-postgres/refused.sh`]**.
 
-**Not covered: a program that can tell the model from a database.** Two are proved to keep every rule, and
-break one on PostgreSQL **[run: `told-apart.sw.txt`]**:
+**A text with no meaning (SW-8186).** The model only fails on an SQL text with no meaning beside it, and a
+database answers. So a handler that used the rows was proved to keep every rule, and broke one on PostgreSQL
+**[run: `told-apart.sw.txt`, `unmeant`]**. Now nothing can be proved of a program where the model meets such a
+text, with `Sql.keeps` or with failures: `fetch` says so with a mark, `Unmeant`, the program is `Stuck` there,
+and what is left to prove is `Sql.NeedsMeaning text`, which has no proofs. The laws about mixtures didn't
+change, since a request that keeps a rule is never stuck.
 
-- One fetches an SQL text with no meaning beside it. The model only fails there, and a database answers, so no
-  proof sees what the program does with the rows. `Sql.keeps` has the same gap.
+**Not covered: a program that can tell the model from a database.** One is proved to keep every rule, and
+breaks one on PostgreSQL **[run: `told-apart.sw.txt`, `raw`]**:
+
 - One performs `Sql.ask` itself and looks whether it was given `Known` or `Cells`. The library's own functions
   never show a program the difference.
 

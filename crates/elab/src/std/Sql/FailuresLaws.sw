@@ -19,15 +19,15 @@ def Sql.Attempts.Next.Keeps (on: Sql.Attempts.Next db a) (rule: db → Prop) (le
     | Onwards rest => ∀ (now: db) (why: Text) => rule now → (rest now why).Keeps rule ends endsFailed
 
 --| A piece that goes well leaves the rule kept.
-theorem Sql.Attempts.wentKeeps ∀ (attempts: Sql.Attempts db a) (rule: db → Prop) (ends: db → a → Prop)
+theorem Sql.Attempts.wentKeeps ∀ (attempts: Sql.Attempts db a) (now: db) (rule: db → Prop) (ends: db → a → Prop)
     (endsFailed: Prop → a → Prop) (within: ∀ (left: db) (answer: a) => ends left answer → rule left)
     (alsoWell: ∀ (well: Prop) (answer: a) => endsFailed well answer → well) (kept: attempts.Keeps rule ends endsFailed):
-    rule attempts.went.fst ∧ attempts.went.snd.Keeps rule attempts.went.fst ends endsFailed :=
+    rule (attempts.went now).fst ∧ (attempts.went now).snd.Keeps rule (attempts.went now).fst ends endsFailed :=
   match attempts with
     | Last left answer => (within left answer kept, kept)
     | Then left rest => kept
-    | OrEnds well answer => well.wentKeeps rule ends endsFailed within alsoWell (alsoWell _ answer kept)
-    | OrGoesOn well rest => well.wentKeeps rule ends endsFailed within alsoWell kept.left
+    | OrEnds well answer => well.wentKeeps now rule ends endsFailed within alsoWell (alsoWell _ answer kept)
+    | OrGoesOn well rest => well.wentKeeps now rule ends endsFailed within alsoWell kept.left
 
 --| After a piece that fails, from a state that keeps the rule.
 theorem Sql.Attempts.failedKeeps ∀ (attempts: Sql.Attempts db a) (rule: db → Prop) (ends: db → a → Prop)
@@ -49,7 +49,7 @@ def Sql.Attempts.Mixture.Sound (mixture: Sql.Attempts.Mixture request db a) (rul
   rule mixture.now
     ∧ (∀ (one ∈ mixture.open) => ∀ (now: db) (why: Text) => rule now
       → (one.next now why).Keeps rule (ends one.asked) (endsFailed one.asked))
-    ∧ (∀ (piece ∈ mixture.lost) => ∀ (now: db) (why: Text) => rule now → rule (piece now why).went.fst)
+    ∧ (∀ (piece ∈ mixture.lost) => ∀ (now: db) (why: Text) => rule now → rule ((piece now why).went now).fst)
     ∧ ∀ (one ∈ mixture.answered) => ends one.asked one.left one.answer
 
 --| A mixture stays sound when one of its requests has done a piece that
@@ -132,7 +132,12 @@ theorem Sql.Attempts.Mixture.turnSound ∀ (mixture: Sql.Attempts.Mixture reques
               ""
               ruled
           let (left, onwards) :=
-            (next mixture.now "").wentKeeps rule (ends asked) (endsFailed asked) (within asked) (alsoWell asked) kept
+            (next mixture.now "").wentKeeps mixture.now rule
+              (ends asked)
+              (endsFailed asked)
+              (within asked)
+              (alsoWell asked)
+              kept
           mixture.afterSound rule ends endsFailed place asked _ _ sound left onwards
     | Fails place why =>
       match at: mixture.open.drop place with
@@ -153,13 +158,13 @@ theorem Sql.Attempts.Mixture.turnSound ∀ (mixture: Sql.Attempts.Mixture reques
                   (every mixture.now why ruled)
                   failed
               let lands: ∀ (piece ∈ [next, ..mixture.lost]) => ∀ (now: db) (why: Text) => rule now
-                → rule (piece now why).went.fst :=
+                → rule ((piece now why).went now).fst :=
                 piece member =>
                   match member with
                     | Inl new =>
                       rewrite <- new then
                         (now why kept =>
-                          ((next now why).wentKeeps rule
+                          ((next now why).wentKeeps now rule
                             (ends asked)
                             (endsFailed asked)
                             (within asked)
@@ -268,6 +273,13 @@ theorem Sql.everyMixtureAnswersThroughFailures ∀ (rule: db → Prop) (holds: r
         (one none => Void.impossible none)
       )
   (ruled, (one member => (answered one member).right))
+
+--| [`Sql.Checked.fetchKeepsNothing`] for [`Sql.keepsThroughFailures`].
+theorem Sql.Checked.fetchKeepsNothingThroughFailures ∀ [schema: Sql.Schema]
+    (checked: Sql.Checked schema input row)
+    (values: input) (rule: db → Prop) (start: db) (way: Sql.Way) (why: Text):
+    ¬(Sql.keepsThroughFailures rule start way why (() => Fail.toResult (() => checked.fetch values))) :=
+  (left: Sql.NeedsMeaning checked.written.text) => match left with | ()
 
 --| For this library's tests: adds the pair 1; if that fails, counts the
 --| pairs and adds the pair 2.

@@ -1,6 +1,6 @@
 import Sql.Way (Kept, Reversed)
 import Sql.Answer (Known, Cells, Broken)
-import Sql.Mark (Begin, Commit, TakeBack, Spoil)
+import Sql.Mark (Begin, Commit, TakeBack, Spoil, Unmeant)
 import Sql.Wrong (NoColumn, NotOne)
 
 --| The `Sql` ability: a program's reads and writes of the database whose
@@ -112,11 +112,19 @@ abstract type Sql.Closed = | Token
 --| even if the program catches the read's `Fail`. The library's reads
 --| send it ([`Sql.unreadable`]). A database's handler breaks the open
 --| transaction; outside one, and on the model, it changes nothing.
+--|
+--| `Unmeant` is no edge either. It says that the model was asked an SQL
+--| text that has no meaning there, so a database would answer what the
+--| model can't. [`Sql.Checked.fetch`] sends it, on the model only, before
+--| it fails. Nothing can then be proved of the program with
+--| [`Sql.keeps`] and its likes ([`Sql.NeedsMeaning`]); every handler,
+--| [`Sql.onModel`] included, takes no notice of it.
 type Sql.Mark =
   | Begin (closed: Sql.Closed)
   | Commit (closed: Sql.Closed)
   | TakeBack (closed: Sql.Closed)
   | Spoil (why: Text)
+  | Unmeant (text: Text)
 
 --| The operations, which are the library's own: a program reads with
 --| `fetch`, writes with `save` and joins them with [`Sql.transaction`].
@@ -126,7 +134,7 @@ type Sql.Mark =
 --| `mark` is a transaction's
 --| edge; marks nest, an inner `TakeBack` undoing only what was saved
 --| since its own `Begin`. It also says that an answer didn't read
---| (`Spoil`).
+--| (`Spoil`), or that a text has no meaning on the model (`Unmeant`).
 --|
 --| Each can also answer that the database is broken (`Broken`, or `Err`
 --| with the reason), which `fetch`, `save` and [`Sql.transaction`] turn
@@ -320,8 +328,8 @@ def Sql.transaction (body: () → {Sql db, Fail, Throw r} a): {Sql db, Fail, Thr
 type Sql.World (db: Type) = { now: db, kept: List db, way: Sql.Way }
 
 --| The world after a transaction's edge. A `Commit` or `TakeBack` with no
---| transaction open changes nothing, and nor does a `Spoil`: the
---| model's answers all read.
+--| transaction open changes nothing, and nor does a `Spoil` (the
+--| model's answers all read) or an `Unmeant`.
 def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
   | Begin _ => { world | kept = [world.now, ..world.kept] }
   | Commit _ => { world | kept = world.kept.drop 1 }
@@ -330,6 +338,7 @@ def Sql.World.marked (world: Sql.World db): (mark: Sql.Mark) → Sql.World db
       | [] => world
       | [before, ..rest] => { world | now = before, kept = rest }
   | Spoil _ => world
+  | Unmeant _ => world
 
 --| Answers `prog` from the model, starting at `start`: the state left,
 --| then the result. A read is its meaning on the state now, arranged
@@ -360,12 +369,14 @@ def Sql.onModel (start: db) (way: Sql.Way) (prog: () → {Sql db | e} a): {e} (d
       | Sql.mark mark, resume => world => resume (Ok ()) (world.marked mark)
   go { now = start, kept = [], way }
 
---| What a mark is listed as by [`Sql.recording`].
-def Sql.Mark.word: (mark: Sql.Mark) → Text
-  | Begin _ => "begin"
-  | Commit _ => "commit"
-  | TakeBack _ => "take back"
-  | Spoil _ => "spoil"
+--| What a mark is listed as by [`Sql.recording`]. An `Unmeant` isn't
+--| listed: no database is sent anything for it.
+def Sql.Mark.words: (mark: Sql.Mark) → List Text
+  | Begin _ => ["begin"]
+  | Commit _ => ["commit"]
+  | TakeBack _ => ["take back"]
+  | Spoil _ => ["spoil"]
+  | Unmeant _ => []
 
 --| Passes every operation on to the handler outside, and lists what was
 --| sent, in order: each statement's text, and `begin`, `commit` or
@@ -384,5 +395,5 @@ def Sql.recording (prog: () → {Sql db | e} a): {Sql db | e} (List Text, a) :=
           | Ok (Ok key) => add.rest key
           | _ => []
         resume answer (sent ++ (add.before ++ add.steps ++ after).map (.statement.text))
-      | Sql.mark mark, resume => sent => resume (Sql.mark mark) (sent ++ [mark.word])
+      | Sql.mark mark, resume => sent => resume (Sql.mark mark) (sent ++ mark.words)
   go []

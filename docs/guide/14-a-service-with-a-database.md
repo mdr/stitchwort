@@ -780,6 +780,8 @@ def newest: {Sql Shop, Fail} Response :=
 
 On a database the text is what runs. The model can't run SQL, so `meaning` gives it a function to answer with instead: what you say the text means. Tests and theorems use the function.
 
+Without `meaning` the text can still be fetched, and a database answers it. On the model the fetch fails and says which text has no meaning. A theorem stated with `Sql.keeps` then can't be proved of any handler that may get to that fetch: what is left to prove is `Sql.NeedsMeaning "select …"`, which has no proof. Give the text a meaning and the theorem is about the rows it gives.
+
 ## What is trusted
 
 `stitchwort audit` lists what a program's facts rest on ([chapter 10](10-proofs.md)):
@@ -819,7 +821,7 @@ What else stands between the theorem and the real service is not in the list, be
 - **Each request's own in its order.** The theorem also takes that order to have the things one request does in the order it did them. PostgreSQL's documentation doesn't say this in so many words. It does say that a transaction sees the data committed before it began, so a request finds what it saved earlier. We believe the rest, for a single server, from how PostgreSQL finds conflicts; it would not be so for reads sent to a replica.
 - **One order of rows in a transaction.** Without an `order by`, PostgreSQL may give the same rows in another order each time. The model gives them in one order throughout a transaction. A handler that reads the same rows twice in one transaction, and minds if their order differs, isn't covered. Between two statements outside a transaction nothing is assumed.
 
-Four things are outside the theorems altogether. One is code that catches a `Fail` from the database and goes on, unless its theorem is stated with `Sql.keepsThroughFailures`, as said [above](#a-rule-about-every-request). One is other programs: anything else that writes these tables, a migration or an `update` typed by hand included, has to keep the rule as well. One is what a handler does with the rows of an SQL text that has no meaning written beside it: on the model such a text only fails, so no theorem sees them. And one is what the database held before the service started.
+Three things are outside the theorems altogether. One is code that catches a `Fail` from the database and goes on, unless its theorem is stated with `Sql.keepsThroughFailures`, as said [above](#a-rule-about-every-request). One is other programs: anything else that writes these tables, a migration or an `update` typed by hand included, has to keep the rule as well. And one is what the database held before the service started.
 
 ## What isn't there
 

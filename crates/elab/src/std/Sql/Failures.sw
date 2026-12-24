@@ -1,8 +1,8 @@
 import Sql.Answer (Known, Broken)
-import Sql.Attempts (Last, Then, OrEnds, OrGoesOn)
+import Sql.Attempts (Last, Then, OrEnds, OrGoesOn, Stuck)
 import Sql.Attempts.Next (Over, Onwards)
 import Sql.Attempts.Turn (Arrives, GoesOn, Fails, Lands, Stops)
-import Sql.Mark (Begin)
+import Sql.Mark (Begin, Unmeant)
 
 --| What it means that a handler keeps a rule even when the database fails
 --| it.
@@ -61,18 +61,24 @@ import Sql.Mark (Begin)
 --| The other two begin a piece, and `well` is the piece if it goes well.
 --| If it fails, the program of `OrEnds` ends there and answers `answer`,
 --| and the one of `OrGoesOn` uses the database again, with `rest`.
+--|
+--| `Stuck text`, as in [`Sql.Pieces`]: the program asked for `text`, which
+--| has no meaning on the model, so what it does isn't known.
 type Sql.Attempts (db: Type) (a: Type) =
   | Last (left: db) (answer: a)
   | Then (left: db) (rest: db → Text → Sql.Attempts db a)
   | OrEnds (well: Sql.Attempts db a) (answer: a)
   | OrGoesOn (well: Sql.Attempts db a) (rest: db → Text → Sql.Attempts db a)
+  | Stuck (text: Text)
 
 --| `well`, or, if it fails, what `failed` does. `failed` is the program
 --| after the failure, so it has no transaction open and its next operation
 --| is another piece: it is a `Last` or a `Then`, and the state in it is
 --| not looked at, since a failure doesn't say what state it left.
 --|
---| The third case is never reached, and only makes the function total.
+--| The third case is reached only by a program that sends an `Unmeant`
+--| itself there, whose `failed` is a `Stuck`; then nothing can be proved
+--| of it. Otherwise it only makes the function total.
 --| [`Sql.attempts`] resumes the failed program with the database used and
 --| no transaction open. From there [`Sql.Attempts.World.attempt`] gives a
 --| `Then` for every operation and every `Begin`, a `Commit`, `TakeBack` or
@@ -143,13 +149,15 @@ def Sql.attempts (way: Sql.Way) (prog: () → {Sql db} a): db → Text → Sql.A
           | Begin _ =>
             before.attempt (inside => resume (Ok ()) { inside | world = inside.world.marked mark }) (why inside =>
               resume (Err why) inside)
+          | Unmeant text => Stuck text
           | _ => resume (Ok ()) { before | world = before.world.marked mark }
   start why => go { world = { now = start, kept = [], way }, used = False, why }
 
 --| `rule` holds at every gap and, by `ends`, at the end, as for
 --| [`Sql.Pieces.Keeps`]. If a failure is caught and the program goes on,
 --| that is asked of what it does next, from any state that keeps `rule`.
---| `endsFailed` adds what is asked when it ends there.
+--| `endsFailed` adds what is asked when it ends there. Of a program that is
+--| `Stuck` nothing can be proved.
 def Sql.Attempts.Keeps (attempts: Sql.Attempts db a) (rule: db → Prop)
     (ends: db → a → Prop) (endsFailed: Prop → a → Prop):
     Prop :=
@@ -159,6 +167,7 @@ def Sql.Attempts.Keeps (attempts: Sql.Attempts db a) (rule: db → Prop)
     | OrEnds well answer => endsFailed (well.Keeps rule ends endsFailed) answer
     | OrGoesOn well rest =>
       well.Keeps rule ends endsFailed ∧ ∀ (now: db) (why: Text) => rule now → (rest now why).Keeps rule ends endsFailed
+    | Stuck text => Sql.NeedsMeaning text
 
 --| [`Sql.keeps`], and also if the database fails: `prog`, begun in the
 --| state `start`, keeps `rule` whatever others do meanwhile, as long as
@@ -191,7 +200,8 @@ def Sql.Attempts.Keeps (attempts: Sql.Attempts db a) (rule: db → Prop)
 --| **Which to use.** Use this one for a program that catches a `Fail` from
 --| the database outside a transaction and then uses the database again; for
 --| any other, [`Sql.keeps`] is simpler and its proof is the same. What
---| both leave to trust is listed at [`Sql.mixedWithFailures`].
+--| both leave to trust is listed at [`Sql.mixedWithFailures`]. For both an
+--| SQL text needs a meaning ([`Sql.NeedsMeaning`]).
 --|
 --| As for `Sql.keeps`, `prog` performs [`Sql`] only, and what is said of
 --| another ability is said of the stand-in that handles it.
@@ -216,12 +226,16 @@ type Sql.Attempts.Next (db: Type) (a: Type) =
   | Over (answer: a)
   | Onwards (rest: db → Text → Sql.Attempts db a)
 
---| The first piece, gone well: the state it leaves, and what comes next.
-def Sql.Attempts.went: (attempts: Sql.Attempts db a) → (db, Sql.Attempts.Next db a)
+--| The first piece, gone well, from the state `now`: the state it leaves,
+--| and what comes next. A piece that is `Stuck` does nothing and stays so:
+--| what a database would do isn't known, and no program that keeps a rule
+--| has one.
+def Sql.Attempts.went (attempts: Sql.Attempts db a) (now: db): (db, Sql.Attempts.Next db a) := match attempts with
   | Last left answer => (left, Over answer)
   | Then left rest => (left, Onwards rest)
-  | OrEnds well _ => well.went
-  | OrGoesOn well _ => well.went
+  | OrEnds well _ => well.went now
+  | OrGoesOn well _ => well.went now
+  | Stuck text => (now, Onwards (_ _ => Stuck text))
 
 --| The first piece, failed: what comes next. `None` for a program that
 --| ends without using the database, which has nothing to fail.
@@ -230,6 +244,7 @@ def Sql.Attempts.failed: (attempts: Sql.Attempts db a) → Option (Sql.Attempts.
   | Then _ _ => None
   | OrEnds _ answer => Some (Over answer)
   | OrGoesOn _ rest => Some (Onwards rest)
+  | Stuck _ => None
 
 --| What happens next in a mixture of requests whose database may fail
 --| ([`Sql.mixedWithFailures`]). `Arrives`, `GoesOn` and `Stops` are as in
@@ -284,7 +299,7 @@ def Sql.Attempts.Mixture.turn (mixture: Sql.Attempts.Mixture request db a) (serv
     match mixture.open.drop place with
       | [] => mixture
       | [{ asked, next }, .._] =>
-        let (left, on) := (next mixture.now "").went
+        let (left, on) := (next mixture.now "").went mixture.now
         mixture.after place asked left on
   | Fails place why =>
     match mixture.open.drop place with
@@ -297,7 +312,7 @@ def Sql.Attempts.Mixture.turn (mixture: Sql.Attempts.Mixture request db a) (serv
     match mixture.lost.drop place with
       | [] => mixture
       | [piece, .._] => { mixture |
-        now = (piece mixture.now "").went.fst,
+        now = ((piece mixture.now "").went mixture.now).fst,
         lost = mixture.lost.take place ++ mixture.lost.drop (place + 1)
       }
 
@@ -320,11 +335,10 @@ def Sql.Attempts.Mixture.turn (mixture: Sql.Attempts.Mixture request db a) (serv
 --|   that moment. That is PostgreSQL's promise about serializable
 --|   transactions, taken to cover one whose `COMMIT` lost its answer.
 --|
---| Two kinds of program are not covered, because they can tell the model
---| from a database: one that uses the rows of an SQL text with no meaning
---| ([`Sql.Checked.fetch`], which on the model only fails), and one that
---| performs the operations of [`Sql`] itself and looks at the
---| [`Sql.Answer`] it is given.
+--| One kind of program is not covered, because it can tell the model from a
+--| database: one that performs the operations of [`Sql`] itself and looks
+--| at the [`Sql.Answer`] it is given, or that handles them itself and
+--| keeps back an `Unmeant` ([`Sql.Mark`]).
 def Sql.mixedWithFailures (serve: request → () → {Sql db} a) (start: db) (turns: List (Sql.Attempts.Turn request)):
     Sql.Attempts.Mixture request db a :=
   turns.foldLeft { now = start, open = [], lost = [], answered = [] } (mixture turn => mixture.turn serve turn)
