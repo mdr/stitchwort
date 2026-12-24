@@ -250,7 +250,9 @@ no column trackng; the nearest is tracking: at character 11, before `trackng fro
 expected `select`, and found `update`: at character 0, …
 ```
 
-The error is at the statement's own `fits = byDecision` line.
+The error is at the statement's own `fits = byDecision` line, and its
+note lists the faults one to a line, each in full (`E-AUTO-FALSE`: the
+first twelve, up to 1,000 characters each, and a count of the rest).
 
 **A text made at run time.** `fits = byDecision` on a text with a
 variable in it is refused when the file is checked (`E-AUTO-STUCK`: "only

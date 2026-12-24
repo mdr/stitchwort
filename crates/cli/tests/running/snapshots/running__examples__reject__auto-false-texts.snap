@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-AUTO-FALSE] Error: `faults described schema = []` is false, so `byDecision` can't be called
+    ╭─[ reject/auto-false-texts.sw:36:54 ]
+    │
+ 36 │ def parcels: Fitting := { wanted = described, fits = byDecision }
+    │                                                      ─────┬────  
+    │                                                           ╰────── this needs a proof that can't exist
+    │ 
+    │ Note: `faults described schema` is a list of 3 texts:
+    │         "the schema has no column owner: was it renamed, or is a migration not yet written?"
+    │         "the column grams is text in the schema and integer in the table's description"
+    │         "the column grams may be null in one of the schema and the description and not in the other"
+────╯
