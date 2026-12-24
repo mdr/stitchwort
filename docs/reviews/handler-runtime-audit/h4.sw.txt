@@ -1,0 +1,48 @@
+namespace Probe
+
+-- Each answer belongs to its request, through a user handler whose clause
+-- asks the host, with prints between, and the same computation under
+-- `IO.simulate`, where every host operation answers `Absent` (asNat: 0).
+-- Reference meaning:
+--   ask 3
+--   ask 4
+--   mid 34
+--   ask 9
+--   real 349
+--   (["ask 3", "ask 4", "mid 0", "ask 9", "words: none"], 0)
+--   words: deep ünï ✓
+import Std (Host, IO, List, Option)
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+def viaHost (prog: () → {Ask, IO} a): {IO} a :=
+  handle prog() with
+    | return x => x
+    | Ask.ask n, k =>
+      IO.print "ask ${n}"
+      k (IO.host ("wire.echo", Host.Wire.Items [Host.Wire.Number (OfNat n)]) |> first)
+
+def first: (wire: Host.Wire) → Nat
+  | Host.Wire.Items [item, .._] => item.asNat
+  | _ => 0
+
+def words(): {IO} () :=
+  match (IO.host ("wire.echo", Host.Wire.Words "deep ünï ✓")).asText with
+    | Some text => IO.print "words: ${text}"
+    | None => IO.print "words: none"
+
+def work(): {Ask, IO} Nat :=
+  let a := Ask.ask 3
+  let b := Ask.ask 4
+  IO.print "mid ${a * 10 + b}"
+  let c := Ask.ask 9
+  words ()
+  a * 100 + b * 10 + c
+
+def main(): {IO} () :=
+  let quiet := IO.simulate [] (() => viaHost work)
+  let real := viaHost (() => (Ask.ask 3 * 10 + Ask.ask 4) |> (ab => (IO.print "mid ${ab}"; ab * 10 + Ask.ask 9)))
+  IO.print "real ${real}"
+  IO.print "${quiet}"
+  words ()

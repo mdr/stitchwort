@@ -1,0 +1,62 @@
+namespace Probe
+
+import Std (Array, List, State)
+
+ability Ask where
+  ask: Nat → {Ask} Nat
+
+type Paused: Type = | Finished (x: Nat) (cells: List Nat) | Wait (n: Nat) (k: Nat → Paused)
+
+-- The handler's state is an array it changes at each step, and each paused
+-- point keeps a resume that still holds the array as it was there.
+def start (prog: () → {Ask} Nat): Array Nat → Paused :=
+  handle prog() with
+    | return x => arr => Finished x arr.toList
+    | Ask.ask n, k => arr => Wait n (v => k v (arr.set (n % 4) (v + (arr.get (n % 4)).getOrElse 0)))
+
+def Paused.feed: Paused → Nat → Paused
+  | Finished x cells, _ => Finished x cells
+  | Wait n k, v => k v
+
+def Paused.show: Paused → Text
+  | Finished x cells => "fin ${x} ${cells}"
+  | Wait n k => "wait ${n}"
+
+def asks(): {Ask} Nat :=
+  let a := Ask.ask 0
+  let b := Ask.ask (a % 2)
+  let c := Ask.ask 0
+  a * 100 + b * 10 + c
+
+-- The same with the array in std's State, and the paused points outside it.
+def startState (prog: () → {Ask, State (Array Nat)} Nat): Paused :=
+  let go: Paused := handle (State.run (Array.replicate 4 0) prog) with
+    | return p => Finished p.snd p.fst.toList
+    | Ask.ask n, k => Wait n (v => k v)
+  go
+
+def asksState(): {Ask, State (Array Nat)} Nat :=
+  let a := Ask.ask 0
+  State.modify (arr => arr.set 0 a)
+  let b := Ask.ask 1
+  State.modify (arr => arr.set (b % 4) (b + (arr.get 0).getOrElse 0))
+  let c := Ask.ask 2
+  State.modify (arr => arr.set 3 c)
+  a + b + c
+
+def main(): {IO} () :=
+  let p0 := start asks (Array.replicate 4 0)
+  let p1 := p0.feed 1
+  let p2 := p0.feed 2
+  let q1 := p1.feed 3
+  let q2 := p1.feed 4
+  let q3 := p2.feed 5
+  IO.print "u1 ${(q1.feed 6).show} | ${(q2.feed 7).show} | ${(q3.feed 8).show} | ${(q1.feed 9).show} | ${(q3.feed 1).show}"
+  IO.print "u2 ${(p0.feed 1 |> .feed 3 |> .feed 6).show} | ${p1.show} ${q1.show}"
+  let s0 := startState asksState
+  let s1 := s0.feed 1
+  let s2 := s0.feed 2
+  let t1 := s1.feed 3
+  let t2 := s1.feed 5
+  let t3 := s2.feed 6
+  IO.print "u3 ${(t1.feed 7).show} | ${(t2.feed 8).show} | ${(t3.feed 9).show} | ${(t1.feed 1).show} | ${(s2.feed 1 |> .feed 1).show}"
