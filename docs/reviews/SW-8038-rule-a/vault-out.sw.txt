@@ -1,0 +1,9 @@
+-- The home never offers a way to get the pass out of a vault.
+namespace Thief
+import Vaults (Pass, Vault, Entry, Wraps)
+import Std (Nat)
+
+def inside [pass: Pass] (same: (Entry.entry: Vault) = Wraps.wrap pass): Pass := pass
+
+-- both sides compute through the home's instances; the unknown is the key
+def c03Key: Pass := inside byComputing

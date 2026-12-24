@@ -1559,16 +1559,31 @@ impl Elaborator {
         global: Global,
     ) -> Option<(DataId, crate::abstract_types::Use<'static>)> {
         use crate::abstract_types::Use;
+        let shown = || (self.shown_outside(global)).map(|(d, stated)| (d, Use::Shown("", stated)));
         match global {
             Global::Ctor(d, _) if self.abstract_outside(d).is_some() => Some((d, Use::Build)),
+            Global::Ctor(..) => shown(),
             Global::Def(id) => match self.abstract_field(id) {
                 Some((d, _)) if self.abstract_outside(d).is_some() => Some((d, Use::Read(""))),
                 _ => match self.abstract_ext(id) {
                     Some(d) if self.abstract_outside(d).is_some() => Some((d, Use::Ext)),
-                    _ => None,
+                    _ => shown(),
                 },
             },
             _ => None,
+        }
+    }
+
+    /// `what`, with the name as written where it has one to say.
+    fn abstract_use_named<'n>(
+        what: crate::abstract_types::Use<'static>,
+        name: &'n str,
+    ) -> crate::abstract_types::Use<'n> {
+        match what {
+            crate::abstract_types::Use::Shown(_, stated) => {
+                crate::abstract_types::Use::Shown(name, stated)
+            }
+            other => other,
         }
     }
 
@@ -2989,6 +3004,7 @@ impl Elaborator {
                     .expect("a `new` type's pair");
                 let (global, span) = self.scope.stored(ctor_key).expect("in scope");
                 if let Some((d, what)) = self.abstract_global(*global) {
+                    let what = Self::abstract_use_named(what, &name.text);
                     return Err(self.abstract_error(d, name.span, what));
                 }
                 Ok((*global, *span, ctor_key.to_string()))
@@ -3340,7 +3356,10 @@ impl Elaborator {
                     let field = self.abstract_field(id).map(|(_, f)| f).unwrap_or_default();
                     self.abstract_error(d, name.span, crate::abstract_types::Use::Read(&field))
                 }
-                _ => self.abstract_error(d, name.span, what),
+                _ => {
+                    let what = Self::abstract_use_named(what, &name.text);
+                    self.abstract_error(d, name.span, what)
+                }
             };
         }
         if let Some(context) = &self.unit.file_mode

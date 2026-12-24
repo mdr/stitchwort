@@ -49,6 +49,11 @@ pub(crate) struct Caches {
     /// definition, whose type, and everything it refers to, never changes;
     /// definitions are only ever added, so an entry never goes stale.
     pub(crate) result_heads: RefCell<Vec<Option<Option<DataId>>>>,
+    /// The abstract types whose representation each final definition's
+    /// type shows (`Elaborator::abstract_shown`): asked each time the
+    /// definition is named, and fixed once it is final, like
+    /// `result_heads`.
+    pub(crate) abstract_shown: RefCell<Vec<Option<std::rc::Rc<[DataId]>>>>,
     /// The candidates `auto::decision_procedures` tries after the current
     /// module's own definitions, in order, once worked out, with what the
     /// order was worked out from (`auto::DecisionOrder`).
@@ -100,6 +105,7 @@ impl Caches {
             dot_failed: _,
             cong_candidates,
             result_heads,
+            abstract_shown,
             decision_order,
             performs,
             time_skips,
@@ -114,6 +120,7 @@ impl Caches {
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().clear();
+        abstract_shown.get_mut().clear();
         unhashed.get_mut().clear();
         *decision_order.get_mut() = None;
         performs.get_mut().clear();
@@ -154,6 +161,7 @@ impl Caches {
             dot_failed: _,
             cong_candidates,
             result_heads,
+            abstract_shown,
             decision_order,
             performs,
             time_skips,
@@ -168,6 +176,9 @@ impl Caches {
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
+        // A surviving definition's entry names only data types declared
+        // before it, which survive too.
+        abstract_shown.get_mut().truncate(defs);
         // Data types' numbers aren't known here: theirs go.
         (unhashed.get_mut()).retain(|key, _| matches!(key, HashKey::Def(id) if id.0 < defs));
         time_skips.get_mut().retain(|(id, _), _| id.0 < defs);

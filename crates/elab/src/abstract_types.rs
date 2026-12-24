@@ -20,9 +20,9 @@ use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most}
 use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
-use crate::Elaborator;
 use crate::check::{Ctx, Result};
 use crate::scope::display;
+use crate::{Elaborator, Global};
 
 /// Key `key`, in `home`, as written from outside it: `Tally.vote` for
 /// `Counts.Tally.vote` in `Counts`. Keys of the library's homes, which are
@@ -92,6 +92,20 @@ pub(crate) enum Use<'a> {
     /// `T.ext`, whose statement names T's fields: the one generated for a
     /// record, or one the home wrote that way.
     Ext,
+    /// Naming a declaration whose statement shows the representation
+    /// ([`Elaborator::shown_outside`]), with the name as written.
+    Shown(&'a str, Stated),
+}
+
+/// The kind of declaration whose statement shows a representation.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Stated {
+    /// A definition whose type is a proposition.
+    Lemma,
+    /// Any other definition: its type is indexed by the representation.
+    Value,
+    /// A constructor of another type, from its fields or its result.
+    Constructor,
 }
 
 impl Elaborator {
@@ -408,7 +422,13 @@ impl Elaborator {
                 Some(d) if self.abstract_outside(d).is_some() => {
                     Err(self.abstract_error(d, span, Use::Ext))
                 }
-                _ => Ok(()),
+                _ => match self.shown_outside(Global::Def(id)) {
+                    Some((d, stated)) => {
+                        let name = display(self.kernel.def(id).path()).to_string();
+                        Err(self.abstract_error(d, span, Use::Shown(&name, stated)))
+                    }
+                    None => Ok(()),
+                },
             },
         }
     }
@@ -438,6 +458,144 @@ impl Elaborator {
                 _ => false,
             })
             .then_some(d)
+    }
+
+    /// The abstract types whose representation `types` show: one of whose
+    /// constructors, field reads or matches is written in them. A term the
+    /// checker works out is copied from a type, so a type that shows a
+    /// representation is how a hidden value reaches a namespace that can't
+    /// write one (docs/proposals/abstract-values-worked-out.md §2).
+    fn shown_by<'t>(&self, types: impl Iterator<Item = &'t Term>) -> Vec<DataId> {
+        let homes = self.tables.abstract_homes_all();
+        let accessor_of = |f: DefId| {
+            homes.keys().copied().find(|d| {
+                (self.tables.records.get(d))
+                    .is_some_and(|record| record.projections.contains(&Some(f)))
+            })
+        };
+        let mut shown = Vec::new();
+        for ty in types {
+            for (term, _) in ty.subterms() {
+                let d = match term {
+                    Term::Ctor(d, ..) | Term::Proj(d, ..) | Term::Case(_, d, _) => {
+                        homes.contains_key(d).then_some(*d)
+                    }
+                    Term::Def(f) => accessor_of(*f),
+                    _ => None,
+                };
+                if let Some(d) = d
+                    && !shown.contains(&d)
+                {
+                    shown.push(d);
+                }
+            }
+        }
+        shown
+    }
+
+    /// [`Self::shown_by`] the type of definition `id`. Remembered once
+    /// `id` is final (`Caches::abstract_shown`).
+    pub(crate) fn abstract_shown(&self, id: DefId) -> Rc<[DataId]> {
+        if self.tables.abstract_homes_all().is_empty() {
+            return Rc::from([]);
+        }
+        // A memo keyed by a declaration: a hit is a read of it, as a miss
+        // is, so a read list doesn't depend on what this session had
+        // worked out before (as `auto::result_head`).
+        crate::reads::note_row(stitchwort_core::globals::HashKey::Def(id));
+        if let Some(Some(shown)) = self.caches.abstract_shown.borrow().get(id.0) {
+            return shown.clone();
+        }
+        let paused = self.kernel.env.pause_reads();
+        let saved = crate::reads::take();
+        let def = self.kernel.def(id);
+        let shown: Rc<[DataId]> = self.shown_by(std::iter::once(def.ty())).into();
+        let fixed = def.state() == State::Final;
+        if let Some(saved) = saved {
+            crate::reads::resume(saved);
+        }
+        self.kernel.env.resume_reads(paused);
+        if fixed {
+            let mut memo = self.caches.abstract_shown.borrow_mut();
+            if memo.len() <= id.0 {
+                memo.resize(id.0 + 1, None);
+            }
+            memo[id.0] = Some(shown.clone());
+        }
+        shown
+    }
+
+    /// The abstract type whose representation the statement of `global`
+    /// shows, if the declaration being elaborated is outside its home, and
+    /// what kind of declaration `global` is: a definition by its type, a
+    /// constructor by its fields and its result. Outside the home such a
+    /// declaration is as hidden as the representation, since using it
+    /// hands the checker a hidden value to copy.
+    pub(crate) fn shown_outside(&self, global: Global) -> Option<(DataId, Stated)> {
+        let (shown, stated): (Rc<[DataId]>, Stated) = match global {
+            Global::Def(id) => {
+                let shown = self.abstract_shown(id);
+                if shown.is_empty() {
+                    return None;
+                }
+                let lemma = self.kernel.def(id).proof();
+                (shown, if lemma { Stated::Lemma } else { Stated::Value })
+            }
+            Global::Ctor(d, c) => {
+                if self.tables.abstract_homes_all().is_empty() {
+                    return None;
+                }
+                crate::reads::note_row(stitchwort_core::globals::HashKey::Data(d));
+                let paused = self.kernel.env.pause_reads();
+                let saved = crate::reads::take();
+                let constructor = &self.kernel.data(d).ctors()[c];
+                let types =
+                    (constructor.fields.iter().map(|(_, ty)| ty)).chain(constructor.result.iter());
+                let shown = self.shown_by(types);
+                if let Some(saved) = saved {
+                    crate::reads::resume(saved);
+                }
+                self.kernel.env.resume_reads(paused);
+                (shown.into(), Stated::Constructor)
+            }
+            _ => return None,
+        };
+        let d = (shown.iter().copied()).find(|d| self.abstract_outside(*d).is_some())?;
+        if stitchwort_core::env_flag::env_flag("STITCHWORT_ABSTRACT_SHOWN_COUNT") {
+            self.count_shown(global, d, stated);
+            return None;
+        }
+        Some((d, stated))
+    }
+
+    /// One line on standard error for a use that [`Self::shown_outside`]
+    /// would refuse: what is named, the declaration naming it, and whether
+    /// that is in a statement, a proof or a program.
+    fn count_shown(&self, global: Global, d: DataId, stated: Stated) {
+        let named = match global {
+            Global::Def(id) => self.kernel.def(id).path().to_string(),
+            Global::Ctor(data, c) => {
+                let data = self.kernel.data(data);
+                format!("{}.{}", data.path(), data.ctors()[c].name)
+            }
+            _ => String::new(),
+        };
+        let owner = self.decl.owner.borrow();
+        let user = match owner.first() {
+            Some(key) => key.clone(),
+            None => format!("{}(a test or an expression)", self.root()),
+        };
+        let place = if self.unit.module.phase != crate::module::Phase::Body {
+            "statement"
+        } else if matches!(self.body_erased(), Ok(Some(true))) {
+            "proof"
+        } else {
+            "program"
+        };
+        eprintln!(
+            "abstract-shown: {named} ({stated:?}, shows {}) used in {user}: {place}",
+            display(&self.data_key(d))
+        );
     }
 
     /// `E-ABSTRACT` if `d` is abstract and the declaration being elaborated
@@ -486,6 +644,19 @@ impl Elaborator {
                 ),
                 format!("compares `{short}`s field by field"),
             ),
+            Use::Shown(name, stated) => (
+                format!(
+                    "`{short}` is abstract: `{name}` states its representation, so it can't be \
+                     used outside `{home}`"
+                ),
+                match stated {
+                    Stated::Lemma => format!("a lemma stated with what a `{short}` is made of"),
+                    Stated::Value => format!("its type is stated with what a `{short}` is made of"),
+                    Stated::Constructor => {
+                        format!("a constructor stated with what a `{short}` is made of")
+                    }
+                },
+            ),
         };
         let functions = self.abstract_functions(d);
         // Named as the type is, from the namespace it is declared in:
@@ -517,6 +688,23 @@ impl Elaborator {
             error = error.with_note(format!(
                 "outside `{home}` a pattern can name a whole `{short}`, with a variable or `_`, \
                  but not what is inside it"
+            ));
+        }
+        if let Use::Shown(name, stated) = what {
+            error = error.with_note(format!(
+                "the checker copies values from the types it meets, so using `{name}` outside \
+                 `{home}` could hand a program a `{short}` that `{home}` never made, or a field \
+                 it never gave out. {}",
+                match stated {
+                    Stated::Lemma => format!(
+                        "A lemma for use outside is stated with `{short}`'s functions in place of \
+                         its fields and constructors"
+                    ),
+                    Stated::Value | Stated::Constructor => format!(
+                        "In `{home}`, state the type with one of `{short}`'s functions in place \
+                         of the constructor"
+                    ),
+                }
             ));
         }
         // The standard library's own type, used from a program: its home

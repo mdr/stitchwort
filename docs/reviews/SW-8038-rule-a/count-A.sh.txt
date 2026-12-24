@@ -1,0 +1,32 @@
+#!/usr/bin/env zsh
+# Counts uses, outside an abstract type's home, of declarations whose statement shows
+# its representation (rule A of SW-8038), over the library files and examples that
+# involve abstract types. $1: the worktree, $2: the scratch folder, $3: std | examples.
+W=$1
+S=$2
+B=$S/count-A
+export STITCHWORT_ABSTRACT_SHOWN_COUNT=1 STITCHWORT_JOBS=2
+words='abstract type|Bag|BiMap|Secret|Socket|Listener|Sql|FieldOf'
+if [[ $3 == std ]]; then
+  cd $W
+  files=($(grep -rlE "$words" --include='*.sw' crates/elab/src/std | sort))
+  echo "std files: $#files"
+  for f in $files; do
+    echo "=== $f"
+    nice -n 19 $B check --std --std-dir crates/elab/src/std --cache-dir $S/cache-A-std $f 2>&1 | grep -E '^abstract-shown|^\[E-|error' | sort | uniq -c
+  done
+else
+  files=($(grep -rlE "$words" --include='*.sw' $W/examples/accept $W/examples/reject $W/examples/goals $W/examples/soundness | sort))
+  echo "example files: $#files"
+  for f in $files; do
+    echo "=== ${f#$W/}"
+    nice -n 19 $B check --cache-dir $S/cache-A-ex $f 2>&1 | grep '^abstract-shown' | sort | uniq -c
+  done
+  projects=($(grep -rlE "$words" --include='*.sw' $W/examples/projects | sed -E 's|/src/.*||; s|/[^/]*\.sw$||' | sort -u))
+  echo "example projects: $#projects"
+  for p in $projects; do
+    echo "=== ${p#$W/}"
+    (cd $p && nice -n 19 $B check --cache-dir $S/cache-A-ex 2>&1 | grep '^abstract-shown' | sort | uniq -c)
+  done
+fi
+echo EXIT

@@ -1,0 +1,15 @@
+-- Probe for SW-8038: no statement shows the representation; two instances compute.
+namespace Vaults
+import Std (Nat)
+
+abstract type Pass = | Token
+
+abstract type Vault = { key: Pass, n: Nat }
+
+interface Entry (a: Type) = { entry: a }
+
+instance Vault.instEntry: Entry Vault := { entry = { key = Token, n = 1 } }
+
+interface Wraps (a: Type) (b: Type) = { wrap: a → b }
+
+instance Vault.instWraps: Wraps Pass Vault := { wrap = pass => { key = pass, n = 1 } }
