@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PATTERN-REPEAT] Error: `key` is written twice in this handler clause
+   ╭─[ reject/handler-clause-repeat.sw:9:29 ]
+   │
+ 9 │   | Door.open (key, floor), key => key floor
+   │                ─┬─          ─┬─  
+   │                 ╰──────────────── first written here
+   │                              │   
+   │                              ╰─── written again here
+   │ 
+   │ Note: a clause's argument has to match every value, so a repeat can't compare two parts, and one `key` would hide the other; give each its own name
+───╯

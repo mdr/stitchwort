@@ -354,9 +354,9 @@ pub(crate) struct MarkRetries {
     pub proofs_in_place: Vec<Span>,
     /// Refused so far, each with whether it is a lifted proof.
     pub refused: Vec<(Span, bool)>,
-    /// The names of the helpers the attempts given up for these declared:
-    /// the kernel keeps them, so the next attempt numbers its helpers past
-    /// them ([`keys`]) and no name is declared twice.
+    /// The names of the helpers the attempts given up for these declared. The
+    /// helpers themselves are forgotten; the next attempt still numbers its own
+    /// past them ([`keys`]), which leaves gaps and does no harm.
     pub taken: HashSet<String>,
 }
 

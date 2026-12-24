@@ -158,13 +158,13 @@ impl Caches {
             performs,
             time_skips,
             time_methods,
-            // Wanted by the declaration still being checked.
-            cost_wanted: _,
+            cost_wanted,
             consume,
             default_dictionaries,
             unhashed,
         } = self;
         *default_dictionaries.get_mut() = Default::default();
+        cost_wanted.get_mut().retain(|id| id.0 < defs);
         *consume.get_mut() = Default::default();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);

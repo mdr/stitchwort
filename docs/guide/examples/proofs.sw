@@ -687,6 +687,16 @@ theorem Spot.lookupAtMost ∀ (spots: Set Spot) (at: Spot):
   Set.containsTimeAtMost spots at _ 11 (other => Spot.compareCostAtMost at other)
 -- end method-cost
 
+-- begin read-back
+type Span = { low: Nat, high: Nat, ok: low ≤ high }
+
+def Span.read (low high: Nat): Option Span := if ok: low ≤ high then Some { low, high, ok } else None
+
+theorem Span.readBack ∀ (span: Span): Span.read span.low span.high = Some span := cases
+
+theorem Span.readValid ∀ (low high: Nat) (ok: low ≤ high): Span.read low high = Some { low, high, ok } := rewrite ok
+-- end read-back
+
 -- begin induct-if
 def entryAt (xs: List Nat) (position: Nat): Nat
     decreasing position

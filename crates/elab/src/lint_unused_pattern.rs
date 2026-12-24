@@ -1,6 +1,7 @@
 //! `L-UNUSED-PATTERN`: a name a pattern binds and nothing uses. The pattern
 //! is a match arm's, a lambda's (`((a, b)) => a`), a `let`'s, a clause
-//! lambda's, a comprehension generator's, or an equation arm's; a name
+//! lambda's, a comprehension generator's, a handler clause's argument when
+//! it is taken apart, or an equation arm's; a name
 //! inside a parameter's destructuring pattern counts too, but a plain
 //! parameter does not (an instance's method or an interface's
 //! implementation may ignore one, and a proof may keep a hypothesis for
@@ -14,7 +15,7 @@
 use stitchwort_core::collections::HashSet;
 
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{Decl, Expr, Name, Pattern};
+use stitchwort_syntax::ast::{Clause, Decl, Expr, Name, Pattern};
 
 use crate::lint::UNUSED_PATTERN;
 use crate::module::{Ref, free_names_of};
@@ -140,6 +141,18 @@ impl Elaborator {
                         let mut exprs: Vec<&Expr> = alt.guard.iter().map(|g| &g.cond).collect();
                         exprs.extend(alt.body.iter());
                         report_unused(binders, &exprs, theorem, found);
+                    }
+                }
+                Expr::Handle { clauses, .. } | Expr::Reify { clauses, .. } => {
+                    for clause in clauses {
+                        // An argument given a plain name is a parameter.
+                        if let Clause::Op { arg, body, .. } = clause
+                            && !matches!(arg, Pattern::Var(_))
+                        {
+                            let mut binders = Vec::new();
+                            self.unused_candidates(arg, &mut binders);
+                            report_unused(binders, &[body], theorem, found);
+                        }
                     }
                 }
                 Expr::LocalDefs { defs, .. } => {

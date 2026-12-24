@@ -356,6 +356,10 @@ impl Elaborator {
         base: (usize, usize),
         skip: usize,
     ) -> Option<Vec<(usize, Diagnostic)>> {
+        // A record holds what the logs hold (as `def_record_start`'s).
+        if !self.session.journal.is_open() {
+            return None;
+        }
         let (unit, own, statement_hashes, origin, parts) =
             self.proof_record_key(members, ids, base)?;
         self.scope.begin_component_uses();

@@ -125,6 +125,24 @@ def counting (start: Nat) (prog: () → {Counter | e} a): {e} a :=
 test "numbered" := counting 1 (() => label ["tea", "milk"]) == ["1. tea", "2. milk"]
 ```
 
+An operation takes one argument, so one that needs two things takes a tuple or a record. The clause can take it apart where it names it, as a `let` would:
+
+<!-- snippet: abilities.sw#clause-pattern -->
+```stitchwort
+ability Courier where
+  quote: (Text, Nat) → {Courier} Option Nat
+
+def pretendCourier (prog: () → {Courier | e} a): {e} a :=
+  handle prog() with
+    | return result => result
+    | quote (town, weight), resume => resume (if town == "Rockall" then None else Some (weight * 2))
+
+test "a quote" := pretendCourier (() => quote ("Leeds", 21)) == Some 42
+test "no service" := pretendCourier (() => quote ("Rockall", 21)) == None
+```
+
+The pattern has to match every value, since the clause answers every `quote`. To treat some arguments differently, use `if` or `match` inside the clause.
+
 State kept by a handler like this is common enough that std has it ready made: `Std.State` is an ability with `get`, `put` and `modify`, and handlers `State.run`, `State.eval` and `State.exec` that start from a value and give back the final state, the result or both ([syntax.md](../syntax.md#state)). `Counter` stays here because writing a handler is what this chapter teaches; with `State`, the same numbering needs no ability of its own:
 
 <!-- snippet: abilities.sw#std-state -->

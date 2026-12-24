@@ -912,6 +912,43 @@ fn unused_pattern_stays_quiet_where_the_name_is_used_or_meant_unused() {
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }
 
+/// A handler clause's argument taken apart is linted as a `let` pattern is:
+/// a name nothing uses, whose fix writes `_`, and one that hides another.
+/// A plain name for the argument is a parameter, as before.
+#[test]
+fn a_handler_clause_s_pattern_is_linted_as_a_let_s() {
+    let (path, _) = example("handler-clause-patterns.sw");
+    let text = "ability Ask where
+  ask: (Text, Nat) → {Ask} Nat
+  tell: Nat → {Ask} ()
+
+def run (n: Nat) (prog: () → {Ask} Nat): Nat := handle prog() with
+  | return x => x + n
+  | ask (from, n), resume => resume n
+  | tell told, resume => resume ()
+";
+    let before = checked(&path, text);
+    let found: Vec<(&str, &str)> = lints(&before)
+        .iter()
+        .map(|d| {
+            let span = d.labels[0].span;
+            (d.code, &text[span.start as usize..span.end as usize])
+        })
+        .collect();
+    assert_eq!(found, [("L-UNUSED-PATTERN", "from"), ("L-SHADOW", "n")]);
+    // `L-SHADOW` has no fix, so without it.
+    let text = text
+        .replace("(n: Nat) (prog", "(start: Nat) (prog")
+        .replace("x + n", "x + start");
+    let before = checked(&path, &text);
+    let fixed = with_fixes("handler-clause-patterns.sw", &text, &before);
+    assert!(
+        fixed.contains("| ask (_, n), resume => resume n"),
+        "{fixed}"
+    );
+    checked(&path, &fixed);
+}
+
 #[test]
 fn shadow_names_the_binder_it_hides_and_has_no_fix() {
     let (path, text) = example("lint-shadow.sw");

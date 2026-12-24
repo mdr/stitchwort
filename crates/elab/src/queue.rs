@@ -894,6 +894,29 @@ pub(crate) fn waiting_since(cx: &Ctx, before: usize) -> bool {
     (before..q.len()).any(|i| !matches!(q.state(i), State::Done))
 }
 
+/// The unknowns the number literals queued since the queue had `before`
+/// items wait on, each its literal's type, which is all that settling it
+/// solves; `None` if anything but a literal queued since still waits.
+pub(crate) fn literals_waiting_since(cx: &Ctx, before: usize) -> Result<Option<Vec<usize>>> {
+    let g = cx.g();
+    let q = &cx.e.attempt.queue;
+    let mut on = Vec::new();
+    for i in before..q.len() {
+        if matches!(q.state(i), State::Done) {
+            continue;
+        }
+        let head = match q.waiting(i) {
+            Some(needs) if q.check(i).literal().is_some() => head_meta(&g, &needs)?,
+            _ => None,
+        };
+        let Some(m) = head else {
+            return Ok(None);
+        };
+        on.push(m);
+    }
+    Ok(Some(on))
+}
+
 pub(crate) fn pending(cx: &Ctx) -> Result<HashSet<usize>> {
     let g = cx.g();
     let q = &cx.e.attempt.queue;

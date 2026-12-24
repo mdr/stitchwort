@@ -68,7 +68,7 @@ fn parts(expr: &Expr) -> Option<(Vec<(&Pattern, &Expr)>, &Expr)> {
     };
     if !matches!(
         kind,
-        MatchKind::Let | MatchKind::Lambda | MatchKind::Generator
+        MatchKind::Let | MatchKind::ClauseArgument | MatchKind::Lambda | MatchKind::Generator
     ) || scrutinees.len() != alt.patterns.len()
         || (*kind == MatchKind::Let && scrutinees.len() != 1)
     {

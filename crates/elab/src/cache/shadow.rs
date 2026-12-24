@@ -498,7 +498,8 @@ impl Elaborator {
         &mut self,
         members: &[(usize, &Decl, &[Decl])],
     ) -> Option<ShadowPending> {
-        if !self.shadow_possible() {
+        // A list says what the component wrote as the logs hold it.
+        if !self.shadow_possible() || !self.session.journal.is_open() {
             return None;
         }
         let ns = self.unit.module.namespace.clone()?;

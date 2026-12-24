@@ -42,10 +42,11 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, Spine, apply, force};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Sort, Term, Value};
+use stitchwort_syntax::ast;
 use stitchwort_syntax::ast::{
     BinOp, Bracket, Clause, Expr, Mode, Name as AstName, NodeId, Pattern,
 };
-use stitchwort_syntax::{Diagnostic, Kind};
+use stitchwort_syntax::{Diagnostic, Kind, Span};
 
 use crate::Global;
 use crate::check::{
@@ -1412,13 +1413,20 @@ fn partial_in_total(cx: &Ctx, term: &Term) -> Diagnostic {
         }
         _ => "this is `Partial`: it might not finish".to_string(),
     };
-    cx.error(
-        "E-PARTIAL",
-        "a computation that might not finish can't run here",
-        label,
-    )
-    .with_kind(Kind::Partial)
-    .with_note(
+    let mut error = cx
+        .error(
+            "E-PARTIAL",
+            "a computation that might not finish can't run here",
+            label,
+        )
+        .with_kind(Kind::Partial);
+    if let Term::Var(ix) = head
+        && let Some(level) = cx.level().checked_sub(ix + 1)
+        && let Some((_, cause)) = cx.partial_helpers.iter().find(|(l, _)| *l == level)
+    {
+        error = error.with_label(*cause, "it runs this, which is `Partial`");
+    }
+    error.with_note(
         "code whose type doesn't say `Partial` must finish, so it can't run anything that might \
          not; if this is a function's body, add `Partial` to its type (`-> {Partial} …`); if it \
          is a callback, the function taking it must allow a partial callback",
@@ -1458,6 +1466,7 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         && div_state(cx, &dt)? == DivState::Unknown
     {
         if from.partial {
+            cx.e.attempt.lambda_rows.borrow_mut().ran_partial = Some(cx.span);
             cx.unify_settling(&dt, &div_ctor(cx, Builtin::DivMay)?)?;
         } else if let Some(df) = &from.div {
             cx.unify_settling(&dt, df)?;
@@ -1468,6 +1477,7 @@ fn lift(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term
         (None, None) => lift_plain(cx, term, from, &to, t),
         (None, Some(dt)) => {
             if from.partial {
+                note_lacking(cx, &from, &to)?;
                 return Err(partial_in_bare(cx, &term));
             }
             let plain = to.without_div();
@@ -1570,6 +1580,188 @@ fn divergent_in_total(cx: &Ctx) -> Diagnostic {
     )
 }
 
+/// What rows of lambdas whose types aren't written turned out to need, noted
+/// where the body didn't fit (`Attempt::lambda_rows`).
+#[derive(Clone, Default)]
+pub(crate) struct LambdaRows {
+    /// What the last row found too narrow lacked.
+    lacking: Option<Lacking>,
+    /// Where an unknown divergence was last settled as `MayDiverge`: the
+    /// partial computation run there.
+    ran_partial: Option<Span>,
+    /// The last lambda found partial, and what in its body is.
+    partial_lambda: Option<(Span, Span)>,
+}
+
+/// What a row had no room for.
+#[derive(Clone)]
+struct Lacking {
+    partial: bool,
+    labels: Vec<Label>,
+    /// The tail of the row.
+    tail: Option<Value>,
+    /// What was run there.
+    at: Span,
+}
+
+/// Notes what `to` lacks to run a computation in `from`, the one at the
+/// current position: everything at once, since each time a lambda's row is
+/// found to lack something its body is checked again.
+fn note_lacking(cx: &Ctx, from: &Row, to: &Row) -> Result<()> {
+    // As the row now stands: its tail may have taken an ability since it was
+    // read.
+    let to = refresh(cx, to)?;
+    let labels = (from.labels.iter())
+        .filter(|l| to.position(l.ability).is_none())
+        .cloned()
+        .collect();
+    cx.e.attempt.lambda_rows.borrow_mut().lacking = Some(Lacking {
+        partial: from.partial && !to.partial,
+        labels,
+        tail: to.tail,
+        at: cx.span,
+    });
+    Ok(())
+}
+
+/// What a lambda's row must hold besides what its body adds to an unknown
+/// one: found by checking the body and failing.
+///
+/// A row is worked out from what the body runs, in order, and one of those
+/// can fix it too early. A computation in a row variable `e` makes the row
+/// exactly `{e}`, and an ability performed after it has nowhere to go,
+/// though the row is `{Ask | e}` (performed first, it leaves the rest of the
+/// row unknown, for `e` to fill). And a row is total until it's known to be
+/// partial.
+#[derive(Default)]
+pub(crate) struct RowNeeds {
+    /// What in the body is partial, if the row must be.
+    partial: Option<Span>,
+    labels: Vec<Label>,
+}
+
+impl RowNeeds {
+    pub(crate) fn partial(&self) -> bool {
+        self.partial.is_some()
+    }
+
+    /// Adds what `row`, the lambda's own as its body left it, was last found
+    /// to lack, if that is something new: then the body is worth checking
+    /// again. `false` when the failure was about something else.
+    pub(crate) fn learn(&mut self, cx: &Ctx, row: &Value) -> Result<bool> {
+        let lacking = cx.e.attempt.lambda_rows.borrow_mut().lacking.take();
+        let Some(Lacking {
+            partial,
+            labels,
+            tail: Some(tail),
+            at,
+        }) = lacking
+        else {
+            return Ok(false);
+        };
+        // The row of something inside the body (a handler of its own, a
+        // lambda with a type written) isn't this one's to widen.
+        let own = decode_row_value(cx, row)?.and_then(|row| row.tail);
+        if !matches!(own, Some(own) if cx.conv_now(&own, &tail)?) {
+            return Ok(false);
+        }
+        let mut learnt = false;
+        if partial && self.partial.is_none() {
+            self.partial = Some(at);
+            learnt = true;
+        }
+        for label in labels {
+            if self.labels.iter().all(|l| l.ability != label.ability) {
+                self.labels.push(label);
+                learnt = true;
+            }
+        }
+        Ok(learnt)
+    }
+
+    /// The abilities needed, then `tail`; `None` if there are none. An
+    /// ability's arguments are unknowns: those it was performed with may
+    /// mention unknowns of the check that failed, undone since.
+    pub(crate) fn row(&self, cx: &Ctx, tail: Value) -> Result<Option<Value>> {
+        if self.labels.is_empty() {
+            return Ok(None);
+        }
+        let mut labels = Vec::new();
+        for label in &self.labels {
+            let args = if label.ability == REC {
+                // The group's own request type, which has no unknowns.
+                label.args.clone()
+            } else {
+                let data = cx.e.tables.abilities[label.ability].op_data;
+                crate::check::fresh_telescope(cx, cx.g().data(data).params())?
+            };
+            labels.push(Label {
+                ability: label.ability,
+                args,
+            });
+        }
+        labels.sort_by_key(|label| {
+            (label.ability != REC).then(|| cx.e.tables.abilities[label.ability].order.clone())
+        });
+        row_value(
+            cx,
+            &Row {
+                labels,
+                tail: Some(tail),
+                partial: false,
+                div: None,
+            },
+        )
+        .map(Some)
+    }
+}
+
+/// Before a lambda's body is checked: what is noted from here on is its own.
+/// Returns where the lambda around it, if any, ran something partial, for
+/// [`end_lambda_row`].
+pub(crate) fn begin_lambda_row(cx: &Ctx) -> Option<Span> {
+    let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
+    noted.lacking = None;
+    noted.ran_partial.take()
+}
+
+/// After a lambda's body is checked: what is noted from here on is the
+/// lambda around it's, which had run something partial at `around`.
+pub(crate) fn end_lambda_row(cx: &Ctx, around: Option<Span>) {
+    cx.e.attempt.lambda_rows.borrow_mut().ran_partial = around;
+}
+
+/// Notes that the lambda at `at` turned out partial, if it did, for the
+/// message where it is called ([`settle_let_lambda`]).
+pub(crate) fn note_partial_lambda(
+    cx: &Ctx,
+    at: Span,
+    needs: &RowNeeds,
+    divergence: Option<&Value>,
+) -> Result<()> {
+    let partial = match divergence {
+        Some(d) => div_state(cx, d)? == DivState::MayDiverge,
+        None => false,
+    };
+    let mut noted = cx.e.attempt.lambda_rows.borrow_mut();
+    let cause = needs.partial.or(noted.ran_partial);
+    if partial {
+        noted.partial_lambda = cause.map(|cause| (at, cause));
+    }
+    Ok(())
+}
+
+/// What makes `value`, a lambda just inferred (or one directly in it, `(x: A)
+/// => (y: B) => …`), partial, to be noted beside its name once it's bound
+/// (`Ctx::partial_helpers`).
+fn partial_cause(cx: &Ctx, value: &Expr) -> Option<Span> {
+    let noted = cx.e.attempt.lambda_rows.borrow().partial_lambda;
+    noted.and_then(|(at, cause)| {
+        let whole = value.span();
+        (at.file == whole.file && whole.start <= at.start && at.end <= whole.end).then_some(cause)
+    })
+}
+
 /// Makes the rows `from` and `to` agree for moving a computation from one
 /// into the other: unknown tails solved, abilities the context doesn't list
 /// yet added to its unknown tail, and the arguments of the abilities in
@@ -1629,7 +1821,10 @@ fn align(cx: &mut Ctx, from: &Row, to: &Row) -> Result<(Row, Row)> {
             }
             match extend(cx, &to, missing.clone())? {
                 Some(wider) => to = wider,
-                None => return Err(not_allowed(cx, first)),
+                None => {
+                    note_lacking(cx, &from, &to)?;
+                    return Err(not_allowed(cx, first));
+                }
             }
         }
     }
@@ -1759,6 +1954,7 @@ pub(crate) fn note_passed(cx: &Ctx, found: &Value, expected: &Value) {
 /// [`lift`] for two rows without divergence indices.
 fn lift_plain(cx: &mut Ctx, term: Term, from: Row, to: &Row, t: &Value) -> Result<Term> {
     if from.partial && !to.partial {
+        note_lacking(cx, &from, to)?;
         return Err(partial_in_total(cx, &term));
     }
     // A computation in a bare row `{f}` is a `CompIn f t`: what it is
@@ -2093,7 +2289,31 @@ pub fn settle_let_lambda(cx: &Ctx, value: &Expr, ty: Value) -> Result<Value> {
 pub fn close_inferred_row(cx: &Ctx, row: &Value) -> Result<()> {
     if let Some(row) = decode_row_value(cx, row)?
         && !row.labels.is_empty()
-        && let Some(tail) = &row.tail
+    {
+        close_tail(cx, &row)?;
+    }
+    Ok(())
+}
+
+/// Closes `row`, the row of a lambda whose body was checked again as partial
+/// (`check::infer::with_own_row`), if it ends in an unknown. The unknown may
+/// depend on the variables in scope, so left open it would come apart where
+/// one of them is replaced: in the arm of a `match`, or in a call that gives
+/// the lambda around this one its argument.
+///
+/// Not for a lambda found partial at once, where a divergence index is in
+/// scope: its row stays open, since a later use may need it wider (`{Partial |
+/// e}` beside a callback in `e`).
+pub(crate) fn close_partial_row(cx: &Ctx, row: &Value) -> Result<()> {
+    if let Some(row) = decode_row_value(cx, row)? {
+        close_tail(cx, &row)?;
+    }
+    Ok(())
+}
+
+/// Solves the tail of `row` as the empty row, if it is an unknown.
+fn close_tail(cx: &Ctx, row: &Row) -> Result<()> {
+    if let Some(tail) = &row.tail
         && is_unknown(cx, tail)?
     {
         cx.unify_settling(tail, &crate::rows::empty_row_in(cx)?)?;
@@ -2183,6 +2403,19 @@ fn mapping(cx: &mut Ctx, from: &Row, to: &Row) -> Result<Term> {
                 Some(u) => cx.unify(t, u)?,
                 None => false,
             };
+            if !same && is_unknown(cx, t)? {
+                return Err(cx
+                    .error(
+                        "E-ABILITY",
+                        "this may perform abilities that aren't allowed here",
+                        "which abilities it may perform couldn't be worked out",
+                    )
+                    .with_kind(Kind::Ability)
+                    .with_note(
+                        "if this calls a local helper with no type, write the helper's type: \
+                         `let helper: Nat → {Partial} Nat := …`",
+                    ));
+            }
             if !same {
                 return Err(cx
                     .error(
@@ -3836,6 +4069,8 @@ fn comp_check_in_unhinted(
 ) -> Result<Term> {
     cx.g().machine.budget.nesting(crate::check::PASS)?;
     let _memo = crate::performs_memo::scope(cx.e, expr);
+    // Taken here, so that a `let` checked later or further in never sees it.
+    let pipe_began = cx.pipe_began.take();
     // The forms that branch or handle have no call to note their type
     // for hover ([`comp_call`] does for the rest).
     if matches!(
@@ -3874,6 +4109,8 @@ fn comp_check_in_unhinted(
             // The variable's type as written, for dot notation: the
             // annotation, or the value's.
             let mut written = None;
+            let mut cause = None;
+            let level = cx.level();
             let (term, ty, effectful) = match ty {
                 Some(ty) => {
                     let ty = crate::Elaborator::settled_annotation(cx, ty)?;
@@ -3913,6 +4150,12 @@ fn comp_check_in_unhinted(
                 None => {
                     let (term, ty) = crate::Elaborator::settled_let(cx, value)?;
                     let ty = settle_let_lambda(cx, value, ty)?;
+                    if let Some(began) = pipe_began
+                        && crate::pipe::only_arms_say(cx, &began, &name.text, body, &ty)?
+                    {
+                        return arms_first(cx, row, t, name, (term, ty), body, as_written);
+                    }
+                    cause = partial_cause(cx, value);
                     written = crate::dot::written_of(cx, &term)?;
                     (term, ty, false)
                 }
@@ -3922,6 +4165,7 @@ fn comp_check_in_unhinted(
                 if let Some(w) = written {
                     cx.set_written(w);
                 }
+                cx.partial_helpers.extend(cause.map(|at| (level, at)));
                 comp_check_in(cx, body, row, t, as_written)
             })
         }
@@ -5829,6 +6073,7 @@ fn pipe_call(
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
     let mut bound = Vec::new();
+    let began = crate::pipe::Began::now(cx);
     let value = if piped_passed(cx, f)? {
         value.clone()
     } else {
@@ -5843,7 +6088,10 @@ fn pipe_call(
                 body: body.clone(),
                 span: *span,
             };
-            comp_infer(cx, &as_let, row)?
+            cx.pipe_began = Some(began);
+            let result = comp_infer(cx, &as_let, row);
+            cx.pipe_began = None;
+            result?
         }
         Expr::TypedLam(name, Mode::Explicit, ty, body, span) => {
             let as_let = Expr::Let {
@@ -5884,6 +6132,36 @@ fn pipe_call(
     }
     let result = wrap(cx, row, bound, result, &ty)?;
     Ok((result, ty))
+}
+
+/// `value |> match | …` where only the arms say what type `value`, a `term`
+/// of type `ty`, has ([`crate::pipe::only_arms_say`]): `body`, the `match`,
+/// is checked with `name` a variable of that type, as in a definition that
+/// performs nothing, where the pipe applies a lambda (`pipe.rs`). Matching a
+/// variable reads the arms at once; matching a transparent `let`'s value, as
+/// [`sequence`] would bind it, waits for the type first.
+#[inline(never)]
+fn arms_first(
+    cx: &mut Ctx,
+    row: &Row,
+    t: &Value,
+    name: &AstName,
+    (term, ty): (Term, Value),
+    body: &Expr,
+    as_written: bool,
+) -> Result<Term> {
+    cx.e.note_let_binder(cx, name, &ty);
+    let ty_term = cx.quote_folded(&ty)?;
+    let mark = cx.mark();
+    cx.bind(&name.text, ty);
+    let result = comp_check_in(cx, body, row, t, as_written);
+    cx.reset(mark);
+    Ok(Term::let_(
+        name.text.as_str().into(),
+        ty_term,
+        term,
+        result?,
+    ))
 }
 
 /// Runs `e` first if it performs operations, binding its result to a fresh
@@ -6359,7 +6637,14 @@ fn op_call(
                     row = wider;
                     row.position(a).expect("just added")
                 }
-                None => return Err(not_allowed(cx, &label)),
+                None => {
+                    let performed = Row {
+                        labels: vec![label.clone()],
+                        ..Row::empty()
+                    };
+                    note_lacking(cx, &performed, &row)?;
+                    return Err(not_allowed(cx, &label));
+                }
             }
         }
     };
@@ -6551,7 +6836,12 @@ pub fn pure_let(
     // until `e`'s type is known) is resumed where `name` is used, as it
     // would be with the value written there (D3819).
     let owned = cx.e.owned_by_let(cx, queued, &term);
+    let cause = match ann {
+        Some(_) => None,
+        None => partial_cause(cx, value),
+    };
     let mark = cx.mark();
+    let level = cx.level();
     let x: stitchwort_core::Name = name.text.as_str().into();
     let result = cx
         .define(
@@ -6563,6 +6853,7 @@ pub fn pure_let(
         )
         .and_then(|()| {
             cx.own_checks(owned);
+            cx.partial_helpers.extend(cause.map(|at| (level, at)));
             if let Some(w) = written {
                 cx.set_written(w);
             }
@@ -6632,6 +6923,33 @@ fn done_value(cx: &Ctx, c: &Term) -> Result<Option<Term>> {
 }
 
 // Handlers
+
+/// `| op p, k => body` for a `p` that isn't a name, `_` or `()`: the
+/// generated name the clause gives its argument, and `let p := x; body` on it.
+/// The `let` comes after `k`, so the clause has the term of one written with
+/// that `let` as its first line (docs/proposals/handler-clause-patterns.md §4).
+pub(crate) fn take_apart(p: &Pattern, body: &Expr) -> (ast::Name, Expr) {
+    let x = ast::Name {
+        text: "%arg0".to_string(),
+        span: p.span(),
+    };
+    let span = p.span().to(body.span());
+    let taken_apart = Expr::Match {
+        scrutinees: vec![ast::Scrutinee {
+            name: None,
+            expr: Expr::Var(x.clone()),
+        }],
+        alts: vec![ast::Alt {
+            patterns: vec![p.clone()],
+            guard: None,
+            body: Some(body.clone()),
+            span,
+        }],
+        span,
+        kind: ast::MatchKind::ClauseArgument,
+    };
+    (x, taken_apart)
+}
 
 /// `handle body with clauses`, as a computation in `out` returning a `t`.
 fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -> Result<Term> {
@@ -6785,7 +7103,8 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
         elim_term = Term::app_icit(elim_term, cx.quote_folded(v)?, Icit::Implicit);
     }
     elim_term = Term::app_icit(elim_term, cx.quote_folded(&r)?, Icit::Implicit);
-    for (i, (_, arg, k, body)) in op_clauses.into_iter().enumerate() {
+    for (i, (_, arg, k, mut body)) in op_clauses.into_iter().enumerate() {
+        let taken_apart;
         let field_ty = cx.g().data(op_data).ctors()[i].fields[0].1.clone();
         let dom = stitchwort_core::value::eval(&cx.g(), &handled.args, &field_ty)?;
         let mark = cx.mark();
@@ -6800,12 +7119,11 @@ fn handle(cx: &mut Ctx, body: &Expr, clauses: &[Clause], out: &Row, t: &Value) -
                 }
                 "_".to_string()
             }
-            other => {
-                return Err(Diagnostic::error(
-                    "E-HANDLER",
-                    "a clause's argument is a name, `_` or `()`",
-                )
-                .with_label(other.span(), "here"));
+            pattern => {
+                let (x, rest) = take_apart(pattern, body);
+                taken_apart = rest;
+                body = &taken_apart;
+                x.text
             }
         };
         let x_level = cx.level();

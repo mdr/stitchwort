@@ -65,14 +65,10 @@ impl Elaborator {
             Ok(plan) => plan,
             Err(_) => return Ok(()),
         };
-        // `T.%mk%P%k`, the proof fields' types, unless `==` made them.
+        // `T.%mk%P%k`, the proof fields' types.
         for (k, kind) in plan.fields[0][0].iter().enumerate() {
             if *kind == crate::derive::Field::Proof {
-                let ctor = &self.kernel.data(d).ctors()[0].name;
-                let key = Self::member_key(&self.data_key(d), &format!("%{ctor}%P%{k}"));
-                if self.scope.get(&key).is_none() {
-                    self.derive_proof_type(d, 0, k)?;
-                }
+                self.derive_proof_type(d, 0, k)?;
             }
         }
         self.clear_metas();

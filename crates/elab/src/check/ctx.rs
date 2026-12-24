@@ -32,12 +32,15 @@ impl<'e> Ctx<'e> {
             by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: None,
@@ -87,12 +90,15 @@ impl<'e> Ctx<'e> {
             by_computing_field: None,
             auto_beside: None,
             parts_as_written: false,
+            failure_skips_rule: false,
             guard_facts: Vec::new(),
+            partial_helpers: Vec::new(),
             guard_written: Vec::new(),
             guard_copies: Rc::from([]),
             guard_splits: Rc::from([]),
             statement: None,
             statement_arms: false,
+            pipe_began: None,
             kept_matches: false,
             statement_params: Vec::new(),
             fn_depth: None,
@@ -220,6 +226,7 @@ impl<'e> Ctx<'e> {
         self.kinds.0.truncate(mark.level);
         self.lets.0.truncate(mark.level);
         self.guard_facts.retain(|&l| l < mark.level);
+        self.partial_helpers.retain(|(l, _)| *l < mark.level);
         self.guard_written.retain(|(l, _)| *l < mark.level);
         let scan = self.dictionary_scan.get_mut();
         if mark.level < scan.len {

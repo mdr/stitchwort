@@ -268,3 +268,40 @@ fn an_import_clash_note_suggests_a_name_that_resolves() {
         load(&[("a.sw", &fixed)]);
     }
 }
+
+/// A constructor may have the name of a type declared before it or after,
+/// in the same file or another of the namespace, with a namespace line or
+/// without: where a type is written the name means the type, so the type is
+/// checked first (SW-7879, SW-7908).
+#[test]
+fn a_constructor_named_as_a_type_in_any_order() {
+    let holds = "type Shape = | Circle (circle: Circle) | Point\n\n\
+                 def Shape.radius: Shape → Nat\n  | Shape.Circle { radius } => radius\n  | Point => 0\n\n\
+                 test \"held\" := Shape.radius (Shape.Circle { radius = 3 }) == 3\n";
+    let held = "type Circle = { radius: Nat }\n\n\
+                test \"by itself\" := ({ radius = 1 }: Circle) < { radius = 2 }\n";
+    let tree = "type Tree = | Branch (branch: Branch) | Leaf\n\n\
+                def Tree.leaves: Tree → Nat\n  | Tree.Branch branch => Branch.leaves branch\n  | Leaf => 1\n\n\
+                test \"mutual\" := Tree.leaves (Tree.Branch { left = Leaf, right = Leaf }) == 2\n";
+    let branch = "type Branch = { left: Tree, right: Tree }\n\n\
+                  def Branch.leaves: Branch → Nat\n  | { left, right } => left.leaves + right.leaves\n";
+    let weighed = "type Load = | Grams (grams: Grams) | Empty\n\n\
+                   test \"a new type\" := Load.Grams (Grams.Grams 3) == Load.Grams (Grams.Grams 3)\n";
+    let grams = "type Grams = new Nat\n";
+    for (first, second) in [(holds, held), (tree, branch), (weighed, grams)] {
+        for (first, second) in [(first, second), (second, first)] {
+            for line in ["", "namespace Shop.Shapes\n\n"] {
+                let mut session = Session::new();
+                if let Err(errors) = session.load("a.sw", &format!("{line}{first}\n{second}")) {
+                    panic!("{errors:#?}");
+                }
+                passes(&session);
+            }
+            let line = "namespace Shop.Shapes\n\n";
+            passes(&load(&[
+                ("a.sw", &format!("{line}{first}")),
+                ("b.sw", &format!("{line}{second}")),
+            ]));
+        }
+    }
+}

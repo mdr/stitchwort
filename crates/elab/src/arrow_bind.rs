@@ -355,7 +355,7 @@ fn last_line(function: &Expr) -> Option<&Expr> {
     loop {
         e = match e {
             Expr::Match {
-                kind: MatchKind::Lambda | MatchKind::Let,
+                kind: MatchKind::Lambda | MatchKind::Let | MatchKind::ClauseArgument,
                 alts,
                 ..
             } if alts.len() == 1 => alts[0].body.as_ref()?,
