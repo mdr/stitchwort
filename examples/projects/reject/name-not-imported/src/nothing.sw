@@ -1,0 +1,16 @@
+-- Imports nothing.
+namespace Shop.Nothing
+
+-- The library has an `Item` too.
+def spare: Item := { id = 2 }
+
+-- A constructor comes with its type.
+def isOwing: Bool := Owing == Owing
+
+-- Two namespaces declare it.
+def rows: List Row := []
+
+-- Shop.Prices uses this namespace, so it can't be imported here.
+def dear: Price := 100
+
+def limit: Nat := 1000

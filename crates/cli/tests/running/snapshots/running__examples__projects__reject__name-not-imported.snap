@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Item`
+   ╭─[ name-not-imported/src/nothing.sw:5:12 ]
+   │
+ 5 │ def spare: Item := { id = 2 }
+   │            ──┬─  
+   │              ╰─── not in scope
+   │ 
+   │ Note 1: `Shop.Tables` declares `Item`: add `import Shop.Tables (Item)`
+   │ 
+   │ Note 2: the library has `Std.Sql.Written.Item`: write it in full, or `import Std.Sql.Written (Item)`
+───╯
+try: add `import Shop.Tables (Item)`
+[E-UNKNOWN-NAME] Error: unknown name `Owing`
+   ╭─[ name-not-imported/src/nothing.sw:8:22 ]
+   │
+ 8 │ def isOwing: Bool := Owing == Owing
+   │                      ──┬──  
+   │                        ╰──── not in scope
+   │ 
+   │ Note: `Shop.Tables` declares `Status.Owing`: add `import Shop.Tables (Status)`
+───╯
+try: add `import Shop.Tables (Status)`
+[E-UNKNOWN-NAME] Error: unknown name `Row`
+    ╭─[ name-not-imported/src/nothing.sw:11:16 ]
+    │
+ 11 │ def rows: List Row := []
+    │                ─┬─  
+    │                 ╰─── not in scope
+    │ 
+    │ Note 1: the project declares `Row` in `Shop.Stock` and `Row` in `Shop.Tables`: import the one you mean, as in `import Shop.Stock (Row)`
+    │ 
+    │ Note 2: the library has `Std.Omega.Row`: write it in full, or `import Std.Omega (Row)`
+────╯
+[E-UNKNOWN-NAME] Error: unknown name `Price`
+    ╭─[ name-not-imported/src/nothing.sw:14:11 ]
+    │
+ 14 │ def dear: Price := 100
+    │           ──┬──  
+    │             ╰──── not in scope
+────╯
