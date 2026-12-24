@@ -9288,6 +9288,7 @@ fn enter_branch<'e>(cx: &mut Ctx<'e>, start: BranchStart<'_, '_>) -> Result<Box<
     let refined = cx.refined(x, &value, split_goal)?;
     let goal = refined.goal.clone();
     let saved_values = cx.narrow_refined(refined);
+    cx.restate(x)?;
     let mut field_env = params.to_vec();
     for ((_, field_ty), (name, field)) in ctor.fields.iter().zip(names.iter().zip(&fields)) {
         let ty = eval(&g, &field_env, field_ty)?;

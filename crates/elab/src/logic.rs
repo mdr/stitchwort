@@ -416,6 +416,21 @@ pub(crate) fn bool_operand(cx: &mut Ctx, expr: &Expr, what: &str) -> Result<Term
     condition_bool(cx, expr, condition)
 }
 
+/// [`bool_operand`], with the proposition `expr` states, if it was read as
+/// one.
+pub(crate) fn stated_operand(
+    cx: &mut Ctx,
+    expr: &Expr,
+    what: &str,
+) -> Result<(Term, Option<Term>)> {
+    let condition = condition(cx, expr, what)?;
+    let prop = match &condition {
+        Condition::Decided { prop, .. } | Condition::Waiting { prop, .. } => Some(prop.clone()),
+        Condition::Bool(_) | Condition::Conjunction { .. } => None,
+    };
+    Ok((condition_bool(cx, expr, condition)?, prop))
+}
+
 /// [`bool_operand`] of the condition `expr` reads as.
 fn condition_bool(cx: &mut Ctx, expr: &Expr, condition: Condition) -> Result<Term> {
     let term = match condition {
