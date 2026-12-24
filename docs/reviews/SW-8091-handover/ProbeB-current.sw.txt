@@ -1,0 +1,11 @@
+namespace Village
+
+import Std (Fail, Sql, Throw)
+
+--| After a lend on the model, no book is on two open loans (the trial's
+--| first form, by plain `cases`).
+theorem lendKeepsCases ∀ (library: Library) (way: Sql.Way) (book reader today: Nat)
+    (before: library.OneLoanEach):
+    Library.OneLoanEach
+      (Sql.onModel library way (() => Fail.toResult (() => Throw.toResult (() => lend book reader today)))).fst :=
+  cases
